@@ -267,8 +267,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "whether the direction of the effect size generated from the regression coefficient p-value should be flipped - logical",
     "p-value of the regression coefficient - numeric")
 
-  cols_pre_means = c("reverse_means_pre_post", "mean_pre_exp", "mean_pre_sd_exp", "mean_pre_se_exp", "mean_pre_se_nexp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
-                     "mean_pre_nexp", "mean_pre_sd_nexp", "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp",
+  # Names and descriptions are matched POSITIONALLY (data.frame(t(inf)) then
+  # colnames <- cols), so the two vectors must be in the same order: this one had
+  # mean_pre_se_nexp in position 5, and five columns carried a neighbour's
+  # description (AUDIT-2026-09-07). test-audit-2026-09-07-remaining-majors.R pins it.
+  cols_pre_means = c("reverse_means_pre_post", "mean_pre_exp", "mean_pre_sd_exp", "mean_pre_se_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
+                     "mean_pre_nexp", "mean_pre_sd_nexp", "mean_pre_se_nexp", "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp",
                      "reverse_mean_change", "mean_change_exp", "mean_change_nexp",
                      "mean_change_sd_exp", "mean_change_sd_nexp",
                      "mean_change_se_exp", "mean_change_se_nexp",
@@ -372,15 +376,15 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "correlation between the outcome and covariate(s) (multiple correlation when multiple covariates are included in the ANCOVA model) - numeric",
     "number of covariates in the ANCOVA model - numeric",
 
+    # statistic-major, in the order of cols_ancova_mean above (positional match)
     "adjusted mean of participants in the experimental/exposed group - numeric",
+    "adjusted mean of participants in the non-experimental/non-exposed group - numeric",
     "adjusted standard deviation of participants in the experimental/exposed group - numeric",
+    "adjusted standard deviation of participants in the non-experimental/non-exposed group - numeric",
     "adjusted standard error of participants in the experimental/exposed group - numeric",
+    "adjusted standard error of participants in the non-experimental/non-exposed group - numeric",
     "lower bound of the adjusted 95% CI of the mean of the experimental/exposed group - numeric",
     "upper bound of the adjusted 95% CI of the mean of the experimental/exposed group - numeric",
-
-    "adjusted mean of participants in the non-experimental/non-exposed group - numeric",
-    "adjusted standard deviation of participants in the non-experimental/non-exposed group - numeric",
-    "adjusted standard error of participants in the non-experimental/non-exposed group - numeric",
     "lower bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group - numeric",
     "upper bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group - numeric",
 
@@ -583,11 +587,15 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "ICC type: 'agreement' (ICC(2,1)), 'consistency' (ICC(3,1)), or the average-measures forms 'ICC(2,k)' / 'ICC(3,k)' - character")
 
     cols_irr = c(
-      # survival
-    "reverse_irr", "time_exp", "time_nexp", "baseline_rate")
+      # survival. The event counts are what the sole IRR route (es_from_cases_time)
+      # consumes; the sheet used to omit them, so it could not produce an IRR
+      # (AUDIT-2026-09-07).
+    "reverse_irr", "n_cases_exp", "n_cases_nexp", "time_exp", "time_nexp", "baseline_rate")
 
     inf_irr = c(
       "whether the direction of the effect size generated from the number of cases & times should be flipped - logical",
+      "number of cases/events in the exposed group - numeric",
+      "number of cases/events in the non exposed group - numeric",
       "person-time of disease-free observation in the exposed group - numeric",
       "person-time of disease-free observation in the non-exposed group - numeric",
       "incidence rate of events in the non-exposed/control group (events per person-time) - numeric"
@@ -640,9 +648,11 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       }
     } else if (measure %in% c("dw", "gw", "mdw")) {
       if (type_of_measure == "natural") {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means, inf_paired_statistics,
+        # the endpoint means are needed beside the baseline ones by the top-ranked
+        # within-group routes (means_*_pre_post_single_group)
+        dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means, inf_means_post, inf_paired_statistics,
                              inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means, cols_paired_statistics,
+        colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means, cols_means_post, cols_paired_statistics,
                            cols_input_crude, cols_input_adjusted)
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means, inf_paired_statistics,

@@ -150,6 +150,13 @@
 #'  \tab \cr
 #' }
 #'
+#' The returned \code{icc_se_source} column names the regime that set the standard
+#' error: \code{"reported_se"}, \code{"reported_ci"} or \code{"closed_form"}
+#' (\code{NA} when no SE could be obtained). A reported confidence interval is
+#' returned at its \strong{own bounds}, mapped onto the analysis scale (on the
+#' Bonett scale the bounds swap, \eqn{\ln(1 - \cdot)} being decreasing), rather than
+#' rebuilt symmetrically about the estimate from the SE read off its width.
+#'
 #' @examples
 #' es_from_icc(
 #'   icc = 0.80, n_sample = 50, n_measurements = 2, icc_type = "agreement"
@@ -354,10 +361,36 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     if (length(drop_i)) icc_es_se[drop_i] <- NA_real_
   }
 
+  # Name the SE's provenance. info_used stays "icc" (it is the route name the
+  # hierarchy selects on); this column says which of the three regimes set the
+  # weight, which the output otherwise did not reveal.
+  icc_se_source <- rep(NA_character_, n)
+  icc_se_source[from_nk] <- "closed_form"
+  icc_se_source[from_ci] <- "reported_ci"
+  icc_se_source[from_se] <- "reported_se"
   icc_es_se <- .positive_or_na(icc_es_se)
+  icc_se_source[is.na(icc_es_se)] <- NA_character_
 
+  # The interval: a REPORTED interval is handed back at its own bounds, mapped
+  # through the forward transform (which is decreasing on the Bonett scale, so the
+  # bounds swap). It used to be collapsed to one SE and rebuilt symmetrically
+  # about the estimate, so "0.85 (0.74-0.92)" came back as 0.76-0.94: an interval
+  # the study never reported, and its asymmetry -- the one thing a bootstrap or
+  # F-based ICC interval carries that the SE does not -- thrown away. The width
+  # is unchanged (the SE is still read from it), so summary()'s A6 does not fire.
+  # Where a reported SE sits beside a reported CI, the SE is the weight and the CI
+  # is still handed back: if they disagree that is the study's disagreement, and
+  # A6 reports it. Without a usable reported interval the Wald form is built as
+  # before.
   icc_ci_lo <- icc_es - qnorm(0.975) * icc_es_se
   icc_ci_up <- icc_es + qnorm(0.975) * icc_es_se
+  hand_back <- valid_es & !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains &
+    !is.na(icc_es_se)
+  if (any(hand_back)) {
+    lo_t <- fwd(ci_lo[hand_back]); up_t <- fwd(ci_up[hand_back])
+    icc_ci_lo[hand_back] <- pmin(lo_t, up_t)
+    icc_ci_up[hand_back] <- pmax(lo_t, up_t)
+  }
 
   result <- data.frame(
     icc = icc_es,
@@ -367,6 +400,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     n_sample = n_sample,
     n_measurements = n_measurements,
     icc_type = icc_type,
+    icc_se_source = icc_se_source,
     info_used = "icc"
   )
 
@@ -410,10 +444,11 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 #
 # The four *_average levels are resolved by es_from_icc(), which steps them down
 # with Spearman-Brown and reports the single-measures level it actually computed.
-.normalise_icc_type <- function(x, warn = TRUE) {
-  raw <- as.character(x)
-  key <- gsub('[^a-z0-9]', '', tolower(trimws(raw)))
-  map <- c(
+# The spellings .normalise_icc_type() resolves, keyed on the cell lower-cased with
+# everything but [a-z0-9] removed. Hoisted out of the function so that
+# .icc_type_unrecognised() -- which convert_df() uses to flag a label that resolves
+# only through the 'agreement' fallback -- reads the same table.
+.icc_type_map <- c(
     agreement = 'agreement', absoluteagreement = 'agreement',
     icc21 = 'agreement', twowayrandom = 'agreement', absolute = 'agreement',
     agree = 'agreement', icc2 = 'agreement',
@@ -428,8 +463,38 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     absoluteagreementaverage = 'agreement_average',
     twowayrandomaverage = 'agreement_average',
     icc3k = 'consistency_average', consistencyaverage = 'consistency_average',
-    twowaymixedaverage = 'consistency_average'
-  )
+    twowaymixedaverage = 'consistency_average',
+    # psych::ICC()'s six row labels. The one-way forms (ICC1 / ICC1k, "raters
+    # absolute") are the case where the shared one-way SE is exact rather than an
+    # approximation; they take the agreement model, as the package default does.
+    singleratersabsolute = 'agreement', singlerandomraters = 'agreement',
+    singlefixedraters = 'consistency',
+    averageratersabsolute = 'agreement_average',
+    averagerandomraters = 'agreement_average',
+    averagefixedraters = 'consistency_average',
+    # Shrout-Fleiss / McGraw-Wong codes: ICC(1), ICC(1,1), ICC(1,k), ICC1, ICC1k,
+    # ICC(A,1), ICC(C,1), ICC(A,k), ICC(C,k)
+    icc1 = 'agreement', icc11 = 'agreement', icc1k = 'agreement_average',
+    icca1 = 'agreement', iccc1 = 'consistency',
+    iccak = 'agreement_average', iccck = 'consistency_average'
+)
+
+# TRUE where a non-blank icc_type cell matches none of the known spellings.
+# convert_df() normalises with warn = FALSE (the route's own warning would fire once
+# per route call), and used to relabel such a cell as single-measures agreement in
+# silence: an ICC(2,k) entered as psych's 'Average_random_raters' was pooled
+# un-stepped, and a consistency ICC under an unknown label collected the agreement-only
+# V31 note while V43 never saw the mix (AUDIT-2026-09-07).
+.icc_type_unrecognised <- function(x) {
+  raw <- as.character(x)
+  key <- gsub('[^a-z0-9]', '', tolower(trimws(raw)))
+  !is.na(raw) & nzchar(key) & is.na(unname(.icc_type_map[key]))
+}
+
+.normalise_icc_type <- function(x, warn = TRUE) {
+  raw <- as.character(x)
+  key <- gsub('[^a-z0-9]', '', tolower(trimws(raw)))
+  map <- .icc_type_map
   out <- unname(map[key])
   bad <- which(is.na(out) & !is.na(raw) & nzchar(key))
   if (length(bad) && isTRUE(warn)) {

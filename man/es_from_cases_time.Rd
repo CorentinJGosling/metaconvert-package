@@ -52,7 +52,10 @@ the person-time of disease-free observation in two independent groups.
 When either arm has zero events, 0.5 is added to both counts before the ratio and
 its standard error are computed (the \code{metafor::escalc(measure = "IRR")}
 default, and the rate analogue of the correction applied to a 2x2 table with an
-empty cell). The incidence rate difference below is computed on the raw counts.
+empty cell). The incidence rate difference and the person-time NNT below use the
+same corrected counts (the \code{metafor::escalc(measure = "IRD")} default): a zero
+arm contributes exactly 0 to the Poisson variance, so on the raw counts the
+rate-difference standard error is understated and a double-zero table is lost.
 
 \strong{To estimate a person-time NNT} (Mayne et al., 2006), the following formulas are used:
 \deqn{ird = baseline\_rate \times (1 - irr)}

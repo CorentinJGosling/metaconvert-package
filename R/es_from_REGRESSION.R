@@ -285,9 +285,12 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   zp_ci_lo <- zp - qnorm(.975) * zp_se
   zp_ci_up <- zp + qnorm(.975) * zp_se
 
-  n_sample_calc <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
-  n_exp <- ifelse(is.na(n_exp), n_sample_calc / 2, n_exp)
-  n_nexp <- ifelse(is.na(n_nexp), n_sample_calc / 2, n_nexp)
+  # n_sample with one arm determines the other; n_sample alone splits 50/50
+  # (.fill_arms(), the rule .es_from_d() applies to the J and CI df below).
+  .arms <- .fill_arms(n_exp, n_nexp, n_sample)
+  n_sample_calc <- .arms$n_sample
+  n_exp <- .arms$n_exp
+  n_nexp <- .arms$n_nexp
 
   dat_cor <- data.frame(
     r = rp, r_se = rp_se,

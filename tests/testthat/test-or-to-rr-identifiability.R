@@ -673,7 +673,11 @@ test_that("no row ever returns a finite RR beside a non-finite SE", {
 # is no longer replaced by a neighbour with a different OR (see the "reported odds
 # ratio" test above). Measured: integer tables with a 2 dp OR 97.3% exact (residual
 # errors are the ambiguous small-OR cases where two tables round to the same 2 dp
-# value), 3 dp OR 100%, corrected tables 100%.
+# value), 3 dp OR 100%, corrected tables 100% -- the last figure at FULL OR precision,
+# which is how the tests below feed it. At a realistically rounded OR a corrected
+# table is recovered exactly 10.4% of the time at 1 dp, 42.1% at 2 dp and 85.4% at
+# 3 dp (6000 corrected tables each); the [dp]-qualified integer-table figures above
+# are the ones to quote.
 # =============================================================================
 
 test_that("a continuity-corrected table is reconstructed exactly, not rounded away", {

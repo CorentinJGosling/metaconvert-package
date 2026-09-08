@@ -17,7 +17,10 @@
 #' When either arm has zero events, 0.5 is added to both counts before the ratio and
 #' its standard error are computed (the \code{metafor::escalc(measure = "IRR")}
 #' default, and the rate analogue of the correction applied to a 2x2 table with an
-#' empty cell). The incidence rate difference below is computed on the raw counts.
+#' empty cell). The incidence rate difference and the person-time NNT below use the
+#' same corrected counts (the \code{metafor::escalc(measure = "IRD")} default): a zero
+#' arm contributes exactly 0 to the Poisson variance, so on the raw counts the
+#' rate-difference standard error is understated and a double-zero table is lost.
 #'
 #' **To estimate a person-time NNT** (Mayne et al., 2006), the following formulas are used:
 #' \deqn{ird = baseline\_rate \times (1 - irr)}
@@ -63,21 +66,31 @@ es_from_cases_time <- function(n_cases_exp, n_cases_nexp, time_exp, time_nexp,
                                 baseline_rate, reverse_irr) {
   if (missing(reverse_irr)) reverse_irr <- rep(FALSE, length(n_cases_exp))
   reverse_irr[is.na(reverse_irr)] <- FALSE
-  if (length(reverse_irr) == 1) reverse_irr = c(rep(reverse_irr, length(n_cases_exp)))
-  if (length(reverse_irr) != length(n_cases_exp)) stop("The length of the 'reverse_irr' argument is incorrectly specified.")
   if (missing(baseline_rate)) baseline_rate <- rep(NA_real_, length(n_cases_exp))
+  # A scalar baseline_rate (one external control-arm rate for a whole review) made
+  # provided_baseline length 1, and the two ifelse() selectors below returned length-1
+  # vectors that were recycled: every row got row 1's rate difference, SE and NNT
+  # while logirr stayed correct (AUDIT-2026-09-07). Recycle every per-row argument.
+  .a <- .recycle_rows(list(n_cases_exp = n_cases_exp, n_cases_nexp = n_cases_nexp,
+                           time_exp = time_exp, time_nexp = time_nexp,
+                           baseline_rate = baseline_rate, reverse_irr = reverse_irr),
+                      .n_rows(n_cases_exp, n_cases_nexp, time_exp, time_nexp, baseline_rate,
+                              reverse_irr), "es_from_cases_time")
+  list2env(.a, environment())
 
   # IRR (log scale)
   #
   # Zero events in either arm: +0.5 to BOTH counts, the metafor::escalc(measure =
   # "IRR") default (add = 1/2, to = "only0") and the rate analogue of the +0.5 the
-  # 2x2 route already applies. Without it log(0) gave logirr = -Inf/+Inf with
-  # se = Inf -- the row reached summary() as es = 0 (or Inf) with an infinite SE and
-  # two [INVALID] flags, and the study was lost instead of contributing the finite
-  # estimate every other tool returns. Measured on 0 vs 14 events over 100/100
-  # person-time: metaConvert -Inf / Inf, metafor -3.36730 / 1.43839. The correction is
-  # confined to the ratio; the rate difference and NNT below use the raw counts, whose
-  # Poisson variance is already finite at a zero count.
+  # 2x2 route applies to an empty cell. Without it the ratio is 0 or Inf, logirr is
+  # -Inf / Inf, the standard error is Inf, and .extract_es() then ships the row as an
+  # estimate of 0 with an infinite variance. Verified against metafor 5.0.1 for 0 vs 14
+  # events over equal person-time: metaConvert -Inf / Inf, metafor -3.36730 / 1.43839.
+  # The rate difference and the NNT below use the SAME corrected counts. Their Poisson
+  # variance is finite at a zero count, but a zero arm contributes exactly 0 to it --
+  # the argument that moved the 2x2 risk difference onto the corrected cells applies
+  # here unchanged. On the raw counts the single-zero SE was 3.4% small and a
+  # double-zero table returned NA where metafor::escalc(measure = "IRD") keeps it.
   zero_cell <- !is.na(n_cases_exp) & !is.na(n_cases_nexp) &
                (n_cases_exp == 0 | n_cases_nexp == 0)
   cases_exp_irr <- ifelse(zero_cell, n_cases_exp + 0.5, n_cases_exp)
@@ -99,19 +112,19 @@ es_from_cases_time <- function(n_cases_exp, n_cases_nexp, time_exp, time_nexp,
 
   irr <- exp(logirr_raw)
 
-  # Sample-derived baseline: the raw rate difference c/t2 - a/t1, which equals
-  # baseline_rate * (1 - irr) on the uncorrected counts and stays finite at a zero
-  # count without borrowing the ratio's +0.5. External baseline: the delta-method
-  # form on the (corrected, hence finite) ratio.
+  # Sample-derived baseline: the rate difference c/t2 - a/t1 on the corrected counts,
+  # i.e. metafor's IRD (add = 1/2, to = "only0") with the sign convention of the
+  # package's rd (control minus exposed). External baseline: the delta-method form on
+  # the (corrected, hence finite) ratio.
   ird <- ifelse(provided_baseline,
                 baseline_rate * (1 - irr),
-                n_cases_nexp / time_nexp - n_cases_exp / time_exp)
+                cases_nexp_irr / time_nexp - cases_exp_irr / time_exp)
 
   # delta method if baseline_rate given, poisson variance otherwise
   ird_se <- ifelse(
     provided_baseline,
     baseline_rate * irr * logirr_se,
-    sqrt(n_cases_exp / time_exp^2 + n_cases_nexp / time_nexp^2)
+    sqrt(cases_exp_irr / time_exp^2 + cases_nexp_irr / time_nexp^2)
   )
 
   # A derived rate-difference SE of exactly 0 is a zero sampling variance -- an

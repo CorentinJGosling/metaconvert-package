@@ -123,13 +123,24 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
   reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
-  if (length(reverse_means_pre_post) == 1) reverse_means_pre_post = c(rep(reverse_means_pre_post, length(mean_pre_exp)))
-  if (length(reverse_means_pre_post) != length(mean_pre_exp)) stop("The length of the 'reverse_means_pre_post' argument is incorrectly specified.")
-
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_pre_exp))
   r_pre_post_nexp[is.na(r_pre_post_nexp)] <- 0.8
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_pre_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
+  # Every accumulator below and the ifelse() sign flips are sized from
+  # length(mean_pre_exp), so a scalar first argument beside vector siblings collapsed
+  # d/g/md onto row 1 on every row while the SEs stayed per-row (inherited by the
+  # mean-change wrappers, which pass rep(0, length(mean_change_exp))). Recycle first.
+  n_row <- .n_rows(mean_pre_exp, mean_exp, mean_pre_sd_exp, mean_sd_exp,
+                   mean_pre_nexp, mean_nexp, mean_pre_sd_nexp, mean_sd_nexp,
+                   n_exp, n_nexp, r_pre_post_exp, r_pre_post_nexp, reverse_means_pre_post)
+  .a <- .recycle_rows(list(
+    mean_pre_exp = mean_pre_exp, mean_exp = mean_exp, mean_pre_sd_exp = mean_pre_sd_exp,
+    mean_sd_exp = mean_sd_exp, mean_pre_nexp = mean_pre_nexp, mean_nexp = mean_nexp,
+    mean_pre_sd_nexp = mean_pre_sd_nexp, mean_sd_nexp = mean_sd_nexp, n_exp = n_exp,
+    n_nexp = n_nexp, r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+    reverse_means_pre_post = reverse_means_pre_post), n_row, "es_from_means_sd_pre_post")
+  list2env(.a, environment())
 
   g <- g_se <- g_ci_lo <- g_ci_up <-
     d <- d_se <- d_ci_lo <- d_ci_up <- rep(NA, length(mean_pre_exp))
@@ -208,12 +219,14 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
   md_sd_nexp <- .nonneg_or_na(mean_sd_nexp)
 
   md_exp <- mean_exp - mean_pre_exp
+  # the guarded r and the zero-aware cross term, as the SMD kernel: an impossible r
+  # gave d_se = NA beside a finite, wrong md_se (AUDIT-2026-09-07)
   md_var_exp <- (md_sd_pre_exp^2 + md_sd_exp^2 -
-    2 * r_pre_post_exp * md_sd_pre_exp * md_sd_exp) / n_exp
+    .pre_post_cross(.guard_r_pre_post(r_pre_post_exp), md_sd_pre_exp, md_sd_exp)) / n_exp
 
   md_nexp <- mean_nexp - mean_pre_nexp
   md_var_nexp <- (md_sd_pre_nexp^2 + md_sd_nexp^2 -
-    2 * r_pre_post_nexp * md_sd_pre_nexp * md_sd_nexp) / n_nexp
+    .pre_post_cross(.guard_r_pre_post(r_pre_post_nexp), md_sd_pre_nexp, md_sd_nexp)) / n_nexp
 
   es$md <- ifelse(reverse_means_pre_post, md_nexp - md_exp, md_exp - md_nexp)
   es$md_se <- sqrt(md_var_exp + md_var_nexp)

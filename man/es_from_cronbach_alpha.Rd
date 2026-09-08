@@ -59,6 +59,12 @@ This function estimates the standard error of the Cronbach's alpha.
 \code{required input data} \tab cronbach_alpha + n_sample + n_items\cr
 \tab \cr
 }
+
+The returned \code{alpha_se_source} column names the regime that set the
+standard error (\code{"reported_se"}, \code{"reported_ci"} or
+\code{"closed_form"}; \code{NA} when none). A reported confidence interval is
+returned at its \strong{own bounds} on the analysis scale (swapped on the Bonett
+scale), not rebuilt symmetrically from the standard error read off its width.
 }
 \description{
 Convert Cronbach's alpha into an effect size measure

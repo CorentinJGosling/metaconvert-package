@@ -146,9 +146,19 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
   # n_exp = dat$n_exp; n_nexp = dat$n_nexp; cor_to_smd = "viechtbauer";
   # unit_type = "raw_scale"; reverse_pearson_r = rep(FALSE, length(pearson_r))
 
-  # Arm sizes the user actually supplied, kept apart from the n_sample / 2 back-fill
-  # below: the viechtbauer r -> d map (transf.rtod) reads them so that an unbalanced
-  # design is inverted at its own split rather than at 50/50 (see .rtod_delta()).
+  # n_sample with ONE arm determines the other. This must come BEFORE the
+  # *_supplied pair below, or the recovered arm never reaches transf.rtod() and the
+  # design is still inverted at 50/50: n_sample = 100 with n_exp = 20 used to be
+  # treated as 50/50 with df = 78 (d 7% low at that split), a different answer from
+  # the same design entered as n_exp = 20, n_nexp = 80.
+  n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
+  n_exp  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
+
+  # Arm sizes the user actually supplied (or that n_sample determined), kept apart
+  # from the n_sample / 2 back-fill below: the viechtbauer r -> d map (transf.rtod)
+  # reads them so that an unbalanced design is inverted at its own split rather than
+  # at 50/50 (see .rtod_delta()). The back-fill now applies only when n_sample ALONE
+  # is known, where 50/50 is the only available assumption.
   n_exp_supplied <- ifelse(!is.na(n_exp) & !is.na(n_nexp), n_exp, NA_real_)
   n_nexp_supplied <- ifelse(!is.na(n_exp) & !is.na(n_nexp), n_nexp, NA_real_)
 

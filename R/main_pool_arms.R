@@ -24,7 +24,17 @@
 #'   \item Means: weighted average by sample size
 #'   \item SDs: Cochrane pooling formula
 #'   \item SEs: recomputed from pooled SD and pooled n
+#'   \item Overall margins \code{n_sample}, \code{n_cases}, \code{n_controls}:
+#'     recomputed from the pooled arms
 #'   \item CIs, medians, paired statistics: set to NA (cannot be pooled)
+#'   \item Comparison-level statistics (\code{student_t}, \code{anova_f},
+#'     \code{cohen_d}, \code{md}, \code{or}, \code{rr}, \code{chisq},
+#'     \code{pearson_r}, regression coefficients, ANCOVA statistics, the
+#'     \code{user_es_*} inputs, ...): set to NA. Each of them describes ONE arm
+#'     against the shared arm; keeping the first arm's value beside the pooled
+#'     sample size would combine a statistic from one comparison with the sample
+#'     size of another (Cochrane Handbook Table 23.3.a pools summary statistics,
+#'     not test statistics). The columns set to NA are listed in the warning.
 #' }
 #' Returns one row per multi-arm group.
 #'
@@ -303,6 +313,56 @@ pool_arms <- function(x,
   )
 }
 
+# Comparison-level statistics: every registered input that describes the exp-vs-nexp
+# CONTRAST rather than one arm. pool_arms(method = "pool") starts from the first row
+# of the group and overwrites the arm-suffixed families in .pool_cols(); anything not
+# in those lists used to survive from arm 1 untouched, so a pooled row carried arm 1's
+# student_t beside the composite arm's n_exp and convert_df() built an effect size out
+# of a statistic from one comparison and the sample size of another (g = 0.951 where the
+# composite arm implies 1.292; AUDIT-2026-09-07 blocker 2). Nothing recomputable from
+# the pooled arms belongs here: n_sample / n_cases / n_controls are rebuilt in
+# .pool_one_group(), reverse_* flags and per-row method columns are settings, and the
+# psychometric coefficients are single-sample quantities that no arm pooling touches.
+# tests/testthat/test-audit-2026-09-07-pool-arms.R scans the registered columns of
+# .check_data() against this list, so a new comparison-level input has to be added here
+# (or to the exclusion list there) on purpose.
+.pool_comparison_cols <- function() {
+  c(
+    # user-entered effect sizes
+    "user_es_crude", "user_se_crude", "user_ci_lo_crude", "user_ci_up_crude",
+    "user_es_adj", "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj",
+    # SMD
+    "cohen_d", "hedges_g", "cohen_d_adj",
+    # regression
+    "beta_std", "beta_unstd", "linreg_t", "linreg_b", "linreg_b_se",
+    "linreg_b_ci_lo", "linreg_b_ci_up", "linreg_b_pval", "logreg_t",
+    # mean difference
+    "md", "md_sd", "md_se", "md_ci_lo", "md_ci_up", "md_pval",
+    # t / F / eta / point-biserial
+    "student_t", "student_t_pval", "anova_f", "anova_f_pval", "etasq", "etasq_adj",
+    "pt_bis_r", "pt_bis_r_pval",
+    # ANCOVA
+    "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
+    "ancova_md", "ancova_md_sd", "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up",
+    "ancova_md_pval",
+    # ratios and differences
+    "or", "logor", "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up",
+    "or_pval",
+    "rr", "logrr", "logrr_se", "rr_ci_lo", "rr_ci_up", "logrr_ci_lo", "logrr_ci_up",
+    "rr_pval",
+    "rd", "rd_se", "rd_ci_lo", "rd_ci_up", "rd_pval",
+    # chi-square / phi / correlations
+    "chisq", "chisq_pval", "phi",
+    "pearson_r", "fisher_z", "spearman_r"
+  )
+}
+
+# Overall 2x2 margin from its two arm cells: NA unless both cells are known (a
+# first-row value would be stale, and .check_data() re-derives it from the cells).
+.margin_from_cells <- function(a, b) {
+  ifelse(!is.na(a) & !is.na(b), a + b, NA_real_)
+}
+
 # Cochrane SD pooling for two arms
 .pool_sd_cochrane <- function(n1, sd1, m1, n2, sd2, m2) {
   if (any(is.na(c(n1, sd1, m1, n2, sd2, m2)))) return(NA_real_)
@@ -394,9 +454,29 @@ pool_arms <- function(x,
     sdc <- se_info$sd
     if (!sec %in% colnames(grp)) next
     sd_pooled <- if (sdc %in% colnames(result)) result[[sdc]] else NA_real_
+    # No SD column beside the SE: recover each arm's SD from its own SE
+    # (SD = SE * sqrt(n)), Cochrane-pool those, and recompute -- the recovery the
+    # plot_ses loop below already performs. Without it a multi-arm study reporting
+    # means and standard errors (a very common presentation) came back with
+    # mean_se_exp = NA and no warning, and dropped out of the analysis entirely
+    # (AUDIT-2026-09-07).
+    if (is.na(sd_pooled)) {
+      mc <- sub("_se_", "_", sec, fixed = TRUE)
+      se_vals <- grp[[sec]]
+      m_vals <- .get_col(grp, mc)
+      n_vals <- .get_col(grp, se_info$n)
+      sds <- se_vals * sqrt(n_vals)
+      ok <- !is.na(sds) & !is.na(m_vals) & !is.na(n_vals)
+      if (sum(ok) >= 2) {
+        sd_pooled <- .pool_sd_cochrane_multi(n_vals[ok], sds[ok], m_vals[ok])
+      } else if (sum(ok) == 1) {
+        sd_pooled <- sds[ok]
+      }
+    }
     if (!is.na(sd_pooled) && !is.na(n_pooled) && n_pooled > 0) {
       result[[sec]] <- sd_pooled / sqrt(n_pooled)
     } else {
+      if (verbose && any(!is.na(grp[[sec]])) && !sec %in% na_warned) na_warned <- c(na_warned, sec)
       result[[sec]] <- NA_real_
     }
   }
@@ -523,8 +603,50 @@ pool_arms <- function(x,
     }
   }
 
+  # Comparison-level statistics describe arm 1 vs the shared arm and cannot survive
+  # the pooling of the arms they were built from (see .pool_comparison_cols()).
+  for (cmp_col in intersect(.pool_comparison_cols(), colnames(grp))) {
+    if (verbose && any(!is.na(grp[[cmp_col]])) && !cmp_col %in% na_warned) {
+      na_warned <- c(na_warned, cmp_col)
+    }
+    result[[cmp_col]] <- NA_real_
+  }
+
+  # Overall margins follow the pooled cells. They are not in .pool_cols()$counts (which
+  # holds the arm-suffixed cells), so they used to keep the first row's value and the
+  # pooled row then tripped V7 ("n_cases + n_controls != n_sample") on its own output.
+  for (mg in c("n_cases", "n_controls")) {
+    if (!mg %in% colnames(result)) next
+    a <- .get_col(result, paste0(mg, "_exp"))
+    b <- .get_col(result, paste0(mg, "_nexp"))
+    new_val <- .margin_from_cells(a, b)
+    if (verbose && is.na(new_val) && any(!is.na(grp[[mg]])) && !mg %in% na_warned) {
+      na_warned <- c(na_warned, mg)
+    }
+    result[[mg]] <- new_val
+  }
+
+  # baseline_risk / baseline_rate describe the control arm: unchanged when the
+  # experimental arms are pooled, recomputed from the pooled control cells otherwise.
+  if (side == "nexp") {
+    if ("baseline_risk" %in% colnames(result)) {
+      a <- .get_col(result, "n_cases_nexp"); b <- .get_col(result, "n_nexp")
+      new_val <- ifelse(!is.na(a) & !is.na(b) & b > 0, a / b, NA_real_)
+      if (verbose && is.na(new_val) && any(!is.na(grp[["baseline_risk"]])) &&
+          !"baseline_risk" %in% na_warned) na_warned <- c(na_warned, "baseline_risk")
+      result[["baseline_risk"]] <- new_val
+    }
+    if ("baseline_rate" %in% colnames(result)) {
+      a <- .get_col(result, "n_cases_nexp"); b <- .get_col(result, "time_nexp")
+      new_val <- ifelse(!is.na(a) & !is.na(b) & b > 0, a / b, NA_real_)
+      if (verbose && is.na(new_val) && any(!is.na(grp[["baseline_rate"]])) &&
+          !"baseline_rate" %in% na_warned) na_warned <- c(na_warned, "baseline_rate")
+      result[["baseline_rate"]] <- new_val
+    }
+  }
+
   if (verbose && length(na_warned) > 0) {
-    warning(paste0("Study '", grp[[colnames(grp)[1]]][1],
+    warning(paste0("Study '", grp[[study_id_col]][1],
                    "': the following columns cannot be pooled and were set to NA: ",
                    paste(na_warned, collapse = ", ")))
   }
@@ -619,11 +741,26 @@ pool_arms <- function(x,
     }
   }
 
+  # The shared arm's person-time is divided with its counts: dividing the events
+  # alone halved the control rate and doubled every incidence rate ratio
+  # (AUDIT-2026-09-07). Continuous, so no floor / remainder handling.
+  tc <- paste0("time_", other_side)
+  if (tc %in% colnames(grp) && !all(is.na(grp[[tc]]))) {
+    t_shared <- grp[[tc]][1]
+    if (!is.na(t_shared)) grp[[tc]] <- t_shared / k
+  }
+
   if ("n_sample" %in% colnames(grp)) {
     n_exp_vals <- if ("n_exp" %in% colnames(grp)) grp[["n_exp"]] else NA_real_
     n_nexp_vals <- if ("n_nexp" %in% colnames(grp)) grp[["n_nexp"]] else NA_real_
     grp[["n_sample"]] <- ifelse(!is.na(n_exp_vals) & !is.na(n_nexp_vals),
                                  n_exp_vals + n_nexp_vals, NA_real_)
+  }
+  # the overall margins follow the divided cells, as n_sample does
+  for (mg in c("n_cases", "n_controls")) {
+    if (!mg %in% colnames(grp)) next
+    grp[[mg]] <- .margin_from_cells(.get_col(grp, paste0(mg, "_exp")),
+                                    .get_col(grp, paste0(mg, "_nexp")))
   }
 
   return(grp)

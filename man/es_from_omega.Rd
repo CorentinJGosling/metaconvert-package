@@ -84,6 +84,13 @@ This function estimates the standard error of McDonald's omega.
 \code{required input data} \tab omega + (omega_se OR omega_ci_lo & omega_ci_up), or omega + n_sample + n_items under omega_se_source = "closed_form"\cr
 \tab \cr
 }
+
+The returned \code{omega_se_source} column names the regime that set the
+standard error (\code{"reported_se"}, \code{"reported_ci"} or
+\code{"closed_form"}; \code{NA} when none, in which case Tier-1 flag V46 names
+the row). A reported confidence interval is returned at its \strong{own bounds}
+on the analysis scale (swapped on the Bonett scale), which preserves the
+asymmetry of a bootstrap interval instead of rebuilding a symmetric one.
 }
 \description{
 Convert McDonald's omega into an effect size measure

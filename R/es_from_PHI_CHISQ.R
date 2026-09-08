@@ -16,6 +16,41 @@
 # `fn` is the calling entry point (it names itself in the notice), `quantity` is how that
 # entry point should describe the correlation it substitutes, and `info` is the info_used
 # label the rows carry.
+# metafor::conv.2x2() stop()s -- it does not warn -- on a margin larger than the sample
+# size or on a negative count. convert_df() calls es_from_phi() / es_from_chisq() on
+# EVERY row whatever the measure and whether or not the row carries a phi or a
+# chi-square, so one row with n_exp > n_sample (or n_cases > n_sample under
+# correct_inputs = FALSE, the mode that preserves flagged values on purpose) aborted
+# the whole run, valid rows included; the random fuzz put 108 of its 152 incidents on
+# this one call (AUDIT-2026-09-07). |phi| > 1 had been contained at the route since
+# 2.0.1; the margins had not. Rows whose margins cannot describe any table have them
+# blanked here, so conv.2x2() returns NA cells for them and computes the rest, and the
+# call is wrapped so that no future metafor stop() can take a run down either. The
+# blanked rows are returned in attr(, "bad_margins") so the phi-as-Pearson fallback
+# does not treat them as "margins missing".
+.conv_2x2_guarded <- function(ni, n1i, n2i, ...) {
+  n <- length(ni)
+  bad <- (!is.na(ni) & ni < 0) |
+    (!is.na(n1i) & (n1i < 0 | (!is.na(ni) & n1i > ni))) |
+    (!is.na(n2i) & (n2i < 0 | (!is.na(ni) & n2i > ni)))
+  ni[bad] <- NA_real_; n1i[bad] <- NA_real_; n2i[bad] <- NA_real_
+  out <- tryCatch(
+    suppressWarnings(metafor::conv.2x2(ni = ni, n1i = n1i, n2i = n2i, ...)),
+    error = function(e) {
+      warning(paste0("metafor::conv.2x2() could not reconstruct the 2x2 tables (",
+                     conditionMessage(e), "); every row of this call returns NA."),
+              call. = FALSE)
+      NULL
+    }
+  )
+  if (is.null(out) || !is.data.frame(out) || nrow(out) != n) {
+    out <- data.frame(ai = rep(NA_real_, n), bi = rep(NA_real_, n),
+                      ci = rep(NA_real_, n), di = rep(NA_real_, n))
+  }
+  attr(out, "bad_margins") <- bad
+  out
+}
+
 .phi_family_fallback <- function(es, r_vec, n_sample, reverse, miss, fn, quantity, info) {
   if (length(miss) == 0) return(es)
 
@@ -130,6 +165,9 @@ es_from_phi <- function(phi, n_cases, n_exp,
   if (missing(n_sample)) n_sample <- rep(NA, length(phi))
   if (missing(n_exp)) n_exp <- rep(NA, length(phi))
   if (missing(n_cases)) n_cases <- rep(NA, length(phi))
+  .a <- .recycle_rows(list(phi = phi, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases),
+                      .n_rows(phi, n_sample, n_exp, n_cases), "es_from_phi")
+  list2env(.a, environment())
 
   if (length(reverse_phi) == 1) reverse_phi = c(rep(reverse_phi, length(phi)))
   if (length(reverse_phi) != length(phi)) stop("The length of the 'reverse_phi' argument is incorrectly specified.")
@@ -143,12 +181,11 @@ es_from_phi <- function(phi, n_cases, n_exp,
   phi_valid <- phi
   phi_valid[!is.na(phi_valid) & abs(phi_valid) > 1] <- NA_real_
 
-  cont_table <- suppressWarnings(
-    metafor::conv.2x2(
-      ri = phi_valid, ni = n_sample,
-      n1i = n_exp, n2i = n_cases
-    )
+  cont_table <- .conv_2x2_guarded(
+    ri = phi_valid, ni = n_sample,
+    n1i = n_exp, n2i = n_cases
   )
+  bad_margins <- attr(cont_table, "bad_margins")
   es <- es_from_2x2(
     n_cases_exp = cont_table$ai,
     n_controls_exp = cont_table$bi,
@@ -168,8 +205,18 @@ es_from_phi <- function(phi, n_cases, n_exp,
   # OR and never needed mvtnorm at all (d fell 0.8897 -> 0.4962, -44%), under a message
   # asserting a cause that was false. A rebuilt row now keeps its 2x2-derived estimates
   # and leaves r/z as NA, with .tet_r()'s mvtnorm notice standing alone.
+  # The fallback is for rows whose margins are MISSING, which is what its message
+  # says. A row that carries both margins and still has no table is a phi the margins
+  # cannot attain (max |phi| = 0.33 at n_exp = 10, n_cases = 50, N = 100, say) or a
+  # margin larger than N: a quadruple that describes no 2x2 table, i.e. the same
+  # transcription-error signature V7 catches for cell triples. Such a row used to be
+  # converted as a Pearson r under a message asserting its margins were missing, and
+  # reached summary() as an ordinary d (1.10, se 0.15) with no flag; it now stays NA,
+  # and convert_df()'s Tier-1 check names the bound.
   rebuilt <- !is.na(cont_table$ai)
-  miss <- which(!rebuilt & !is.na(phi) & !is.na(n_sample) & abs(phi) < 1)
+  margins_missing <- is.na(n_cases) | is.na(n_exp)
+  miss <- which(!rebuilt & margins_missing & !bad_margins &
+                  !is.na(phi) & !is.na(n_sample) & abs(phi) < 1)
   es <- .phi_family_fallback(
     es, r_vec = phi, n_sample = n_sample, reverse = reverse_phi, miss = miss,
     fn = "es_from_phi", quantity = "the phi coefficient itself", info = "phi"
@@ -233,10 +280,13 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                           yates_chisq = FALSE,
                           reverse_chisq,
                           .caller = "es_from_chisq", .info = "chisq") {
-  if (missing(reverse_chisq)) reverse_chisq <- rep(FALSE, length(chisq))
   if (missing(n_sample)) n_sample <- rep(NA, length(chisq))
   if (missing(n_exp)) n_exp <- rep(NA, length(chisq))
   if (missing(n_cases)) n_cases <- rep(NA, length(chisq))
+  .a <- .recycle_rows(list(chisq = chisq, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases),
+                      .n_rows(chisq, n_sample, n_exp, n_cases), .caller)
+  list2env(.a, environment())
+  if (missing(reverse_chisq)) reverse_chisq <- rep(FALSE, length(chisq))
   reverse_chisq[is.na(reverse_chisq)] <- FALSE
 
   if (length(reverse_chisq) == 1) reverse_chisq = c(rep(reverse_chisq, length(chisq)))
@@ -245,14 +295,19 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   if (length(yates_chisq) == 1) yates_chisq <- rep(yates_chisq, length(chisq))
   if (length(yates_chisq) != length(chisq)) stop("The length of the 'yates_chisq' argument is incorrectly specified.")
   yates_chisq[is.na(yates_chisq)] <- FALSE
+  # A chi-square is non-negative. metafor::conv.2x2() reads the SIGN of x2i as the
+  # direction of association, so a negative value (impossible, and only Tier-1 guards
+  # it inside convert_df()) was converted as a negative association on a direct call
+  # while the no-margin fallback returned NA for the same input. Direction is
+  # reverse_chisq's job; the value itself is refused.
+  chisq[!is.na(chisq) & chisq < 0] <- NA_real_
 
-  cont_table <- suppressWarnings(
-    metafor::conv.2x2(
-      x2i = chisq, ni = n_sample,
-      n1i = n_exp, n2i = n_cases,
-      correct = yates_chisq
-    )
+  cont_table <- .conv_2x2_guarded(
+    x2i = chisq, ni = n_sample,
+    n1i = n_exp, n2i = n_cases,
+    correct = yates_chisq
   )
+  bad_margins <- attr(cont_table, "bad_margins")
 
   es <- es_from_2x2(
     n_cases_exp = cont_table$ai,
@@ -270,8 +325,9 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   # this entry point was silent about it for a release.
   r_chi <- suppressWarnings(sqrt(chisq / n_sample))
   rebuilt <- !is.na(cont_table$ai)
-  miss <- which(!rebuilt & !is.na(r_chi) & is.finite(r_chi) & r_chi < 1 &
-                  !is.na(n_sample))
+  margins_missing <- is.na(n_cases) | is.na(n_exp)   # see es_from_phi()
+  miss <- which(!rebuilt & margins_missing & !bad_margins &
+                  !is.na(r_chi) & is.finite(r_chi) & r_chi < 1 & !is.na(n_sample))
   es <- .phi_family_fallback(
     es, r_vec = r_chi, n_sample = n_sample, reverse = reverse_chisq, miss = miss,
     # Labels come from the caller: es_from_chisq_pval() delegates here, and a message

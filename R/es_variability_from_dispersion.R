@@ -59,6 +59,9 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
   if (length(reverse_means_variability) == 1) reverse_means_variability = c(rep(reverse_means_variability, length(mean_sd_exp)))
   if (length(reverse_means_variability) != length(mean_sd_exp)) stop("The length of the 'reverse_means_variability' argument is incorrectly specified.")
+  # log() of a non-positive SD is NaN / -Inf beside a finite SE (R/internal_guards.R)
+  mean_sd_exp <- .positive_or_na(mean_sd_exp)
+  mean_sd_nexp <- .positive_or_na(mean_sd_nexp)
 
   es <- data.frame(logcvr = rep(NA, length(mean_sd_exp)))
   # es$logcvr = log(mean_sd_exp/mean_exp) + 1/(2 * (n_exp - 1)) - log(mean_sd_nexp/mean_nexp) - 1/(2 * (n_nexp - 1))
@@ -155,8 +158,8 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_se_exp))
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
 
-  sd_exp <- mean_se_exp * sqrt(n_exp)
-  sd_nexp <- mean_se_nexp * sqrt(n_nexp)
+  sd_exp <- .positive_or_na(mean_se_exp) * sqrt(n_exp)
+  sd_nexp <- .positive_or_na(mean_se_nexp) * sqrt(n_nexp)
 
   es <- es_variab_from_means_sd(
     mean_exp = mean_exp, mean_nexp = mean_nexp,
@@ -220,8 +223,9 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_ci_up_exp))
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
 
-  se_exp <- (mean_ci_up_exp - mean_ci_lo_exp) / (2 * qt(0.975, n_exp - 1))
-  se_nexp <- (mean_ci_up_nexp - mean_ci_lo_nexp) / (2 * qt(0.975, n_nexp - 1))
+  # .ci_width(): a transposed interval is the same interval
+  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(0.975, n_exp - 1))
+  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(0.975, n_nexp - 1))
 
   es <- es_variab_from_means_se(
     mean_exp = mean_exp, mean_nexp = mean_nexp,

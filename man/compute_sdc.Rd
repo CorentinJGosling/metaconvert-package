@@ -4,7 +4,7 @@
 \alias{compute_sdc}
 \title{Compute Smallest Detectable Change (SDC) from SEM}
 \usage{
-compute_sdc(sem, sem_se, sem_ci_lo, sem_ci_up)
+compute_sdc(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95)
 }
 \arguments{
 \item{sem}{standard error of measurement}
@@ -17,6 +17,13 @@ than discarded (see Details).}
 
 \item{sem_ci_up}{upper bound of the SEM confidence interval (optional), as
 returned by \code{\link{compute_sem}}.}
+
+\item{level}{the confidence level of the SDC itself, default \code{0.95}
+(SDC95 / MDC95, \eqn{z = 1.96}). \code{0.90} gives the MDC90
+(\eqn{z = 1.645}); the MDC67 of de Vet et al. (2011), \eqn{\sqrt{2} \times
+SEM} with \eqn{z = 1}, is \code{level = 2 * pnorm(1) - 1} (0.6827). This
+level scales the SDC, its standard error and its rescaled interval; the
+interval on the SDC estimate itself stays at 95\%.}
 }
 \value{
 A data.frame with the SDC, its standard error and 95\% CI.
@@ -28,13 +35,13 @@ Compute Smallest Detectable Change (SDC) from SEM
 Computes the smallest detectable change (SDC) from the standard error
 of measurement:
 
-\deqn{SDC = 1.96 \times \sqrt{2} \times SEM}
+\deqn{SDC = z_{level} \times \sqrt{2} \times SEM}
 
-The SDC represents the smallest change in scores that can be detected
-beyond measurement error with 95\% confidence. If \code{sem_se} is provided,
-the uncertainty in SDC is propagated:
+with \eqn{z_{0.95} = 1.96}. The SDC represents the smallest change in scores
+that can be detected beyond measurement error with the given confidence. If
+\code{sem_se} is provided, the uncertainty in SDC is propagated:
 
-\deqn{SDC\_se = 1.96 \times \sqrt{2} \times SEM\_se}
+\deqn{SDC\_se = z_{level} \times \sqrt{2} \times SEM\_se}
 
 The interval is handled the same way, and that matters. Since
 \eqn{SDC = c \times SEM} with \eqn{c = 1.96\sqrt{2}} a known constant, the SDC

@@ -100,7 +100,7 @@ the \code{*} meaning that it could end by _crude, _adjusted or "".
 \tabular{ll}{
 \code{all_info*} \tab list of input data available in the dataset that was used to estimate any effect size measure.\cr
 \tab \cr
-\code{measure*} \tab effect size measure requested by the user.\cr
+\code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was ENTERED as (\code{user_es_original_measure_*}), which records the provenance of the conversion; the effect size itself is always on the requested scale.\cr
 \tab \cr
 \code{info_measure*} \tab input data available to estimate the requested effect size measure.\cr
 \tab \cr

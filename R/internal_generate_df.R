@@ -332,17 +332,27 @@
 
   # select the requested ES to highlight BASED ON HIERARCHY -------------------------------------------------
   # we start by the first ES requested, and if NA, try the second one, etc...
-  for (i in 1:length(ordering)) {
+  #
+  # Two passes for measure = "nnt". The NNT exemption (a point estimate is accepted
+  # without a standard error, because some routes can only produce the estimate)
+  # used to apply on the FIRST route that had one, and a row was never revisited: an
+  # OR with a CI, an OR with a p-value or an RR with an SE was returned with
+  # nnt_se = NA from or_se / logreg_t, which rank above the routes that carry the SE
+  # for exactly those rows (AUDIT-2026-09-07). Pass 1 accepts only routes with BOTH
+  # a value and an SE, in hierarchy order; pass 2 lets an SE-less estimate fill the
+  # rows still empty, so the exemption keeps a bare NNT visible without outranking a
+  # poolable one.
+  passes <- if (measure == "nnt") 1:2 else 1L
+  for (pass in passes) for (i in 1:length(ordering)) {
     # i = 1
     # print(i);
     # print(ordering[i]);
     df_temp <- list_df_restrict[[which(df_info_min_max[1, ] == ordering[i])[1]]]
     row <- which(
       # info non-missing in the selected results
-      !is.na(df_temp$value) & (!is.na(df_temp$se_value) | measure == "nnt") &
+      !is.na(df_temp$value) & (!is.na(df_temp$se_value) | pass == 2) &
       # info missing in user datasets
-        ((((is.na(x[, paste0("es", suffix)]) | is.na(x[, paste0("se", suffix)]))) & measure != "nnt") |
-        (is.na(x[, paste0("es", suffix)]) & measure == "nnt"))
+        is.na(x[, paste0("es", suffix)])
       )
 
     # print(length(row))
@@ -483,11 +493,23 @@
   # non-significant NNT under the Altman (1998) disjoint rule, i.e. a false
   # positive on rows where the two routes agree to the last digit. NA is what
   # .flag_internal_consistency() already skips (E2/E2b test !is.na(overlap)).
+  # Under exp = TRUE the stored bounds are exponentiated; intersection-over-union is
+  # not invariant under exp(), so the same two routes gave a different verdict at
+  # measure = "or" than at "logor". Every other log-calibrated check back-transforms
+  # first; so does this one now. An infinite bound (an Inf SE) makes the overlap
+  # unknown, not zero, and two coincident point intervals overlap fully
+  # (AUDIT-2026-09-07).
+  if (isTRUE(exp) && measure %in% c("logor", "logrr", "logirr", "loghr")) {
+    pos <- !is.na(min_lo) & !is.na(min_up) & !is.na(max_lo) & !is.na(max_up) &
+           min_lo > 0 & min_up > 0 & max_lo > 0 & max_up > 0
+    min_lo <- ifelse(pos, log(min_lo), NA_real_); min_up <- ifelse(pos, log(min_up), NA_real_)
+    max_lo <- ifelse(pos, log(max_lo), NA_real_); max_up <- ifelse(pos, log(max_up), NA_real_)
+  }
   inter_w <- pmax(0, pmin(min_up, max_up) - pmax(min_lo, max_lo))
   union_w <- pmax(min_up, max_up) - pmin(min_lo, max_lo)
-  bounds_known <- !is.na(min_lo) & !is.na(min_up) & !is.na(max_lo) & !is.na(max_up)
+  bounds_known <- is.finite(min_lo) & is.finite(min_up) & is.finite(max_lo) & is.finite(max_up)
   overlap_val <- ifelse(!bounds_known, NA_real_,
-                        ifelse(is.finite(union_w) & union_w > 0, inter_w / union_w, 0))
+                        ifelse(union_w > 0, inter_w / union_w, 1))
   x[, paste0("overlap_min_max", suffix)] <- ifelse(
     x[, paste0("n_estimations", suffix)] > 1,
     overlap_val,

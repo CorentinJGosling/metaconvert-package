@@ -9,12 +9,14 @@
 ## r-scale interval became the tanh back-transform of the Fisher-z interval (.tet_r in
 ## internal_multiple_formulas.R), which cannot leave (-1, 1) -- measured escape fell
 ## from 6.7% of tables to 0.0% with coverage of the true correlation improving from
-## 0.945 to 0.952. Then EVERY package-computed r interval was switched to that
-## construction (es_from_pearson_r() / fisher_z / spearman, the user r/z branches, and
-## the lipsey_cooper smd_to_cor branch; the OR conversions and the viechtbauer branch
-## already did it), matching cor.test() and metafor's ZCOR + transf.ztor. B1b is now
-## reachable only through a USER-supplied r interval, which is handed back verbatim,
-## and is retained as the backstop for that case.
+## 0.945 to 0.952. Then every FISHER r interval was switched to that construction
+## (es_from_pearson_r() / fisher_z / spearman, the user r/z branches, and the
+## lipsey_cooper smd_to_cor branch; the OR conversions already did it), matching
+## cor.test() and metafor's ZCOR + transf.ztor. B1b remains reachable through a
+## USER-supplied r interval (handed back verbatim) AND through the default
+## smd_to_cor = "viechtbauer" branch, whose inverse tanh(z/a)/a is bounded by 1/a,
+## not 1 -- see the package-route pin below. An earlier header here said "only
+## through a user interval"; that was false.
 ##
 ## This flags; it does not change those intervals.
 
@@ -60,6 +62,39 @@ test_that("B1b fires when a USER-supplied correlation CI bound escapes [-1, 1]",
   expect_match(b1b, "^\\[INFO\\]")
   expect_false(grepl("\\[UNUSUAL\\]", b1b))
   expect_match(b1b, "upper bound exceeds 1")
+})
+
+# The claim above that B1b is reachable ONLY through a user interval was false, and
+# the pin that would have caught it had been deleted. The default smd_to_cor =
+# "viechtbauer" back-transforms the variance-stabilising z through r = tanh(z/a)/a,
+# whose range is (-1/a, 1/a) with 1/a = 1.1195 at a 50/50 split -- NOT (-1, 1). It is
+# a back-transformed interval, but of a transform that is not bounded by 1. Measured
+# escape region: n = 10 above d = 1.75, n = 20 above 2.00, n = 50 above 2.25, n = 100
+# above 2.50; four rows of the shipped df.haza escape at measure = "r".
+test_that("B1b still fires on a package route: the viechtbauer back-transform is bounded by 1/a, not 1", {
+  e <- es_from_means_sd(mean_exp = 12, mean_sd_exp = 4, mean_nexp = 2, mean_sd_nexp = 4,
+                        n_exp = 20, n_nexp = 20)          # default smd_to_cor
+  expect_lt(abs(e$r), 1)
+  expect_gt(e$r_ci_up, 1)
+  a <- sqrt(dnorm(qnorm(.5))) / (0.5 * 0.5)^0.25
+  expect_lte(e$r_ci_up, 1 / a)
+  x <- data.frame(study_id = "s", mean_exp = 12, mean_sd_exp = 4, mean_nexp = 2,
+                  mean_sd_nexp = 4, n_exp = 20, n_nexp = 20)
+  expect_true(fires(x))
+  # the flag must not call this construction a symmetric Wald interval
+  b1b <- Filter(function(p) grepl("escapes the parameter space", p),
+                strsplit(flag_of(x), "; ")[[1]])
+  expect_length(b1b, 1)
+  expect_false(grepl("symmetric Wald", b1b))
+  # the same data under lipsey_cooper is a Fisher back-transform and cannot escape
+  e2 <- es_from_means_sd(mean_exp = 12, mean_sd_exp = 4, mean_nexp = 2, mean_sd_nexp = 4,
+                         n_exp = 20, n_nexp = 20, smd_to_cor = "lipsey_cooper")
+  expect_lte(e2$r_ci_up, 1)
+  # and on the shipped data: the four rows the audit measured
+  s <- summary(convert_df(df.haza, measure = "r", verbose = FALSE), flags = TRUE)
+  esc <- which(grepl("escapes the parameter space", s$flags_crude))
+  expect_gte(length(esc), 1)
+  expect_true(all(s$info_used_crude[esc] %in% c("means_sd", "md_se", "med_min_max", "means_se", "md_sd", "md_ci", "means_ci", "med_quarts", "student_t", "anova_f")))
 })
 
 test_that("B1b catches the lower bound too", {

@@ -47,7 +47,9 @@
 # effect size. NA in, NA out.
 .positive_or_na <- function(x) {
   if (is.null(x) || length(x) == 0) return(x)
-  ifelse(!is.na(x) & x <= 0, NA_real_, x)
+  # finiteness is required too: an Inf SD divided by gave an exact-zero effect size
+  # with an ordinary finite SE, which Tier-2 category A could not see either
+  ifelse(is.finite(x) & x > 0, x, NA_real_)
 }
 
 # A standard deviation, unlike a standard error that is divided by, may legitimately be
@@ -139,7 +141,13 @@
 # exported routes (called directly by metaumbrella) behave as convert_df() does and
 # do not depend on the caller's own screening.
 #
-# p >= 1 is degenerate only where the standard error is recovered as |estimate / z|:
+# p > 1 is not a p-value and is neutralised on every route. It is NOT a harmless
+# boundary on the statistic-inverting routes: qt(p / 2, df, lower.tail = FALSE) is
+# NEGATIVE for p / 2 > 0.5, so p = 1.5 came back as a sign-flipped effect size with
+# an ordinary-looking standard error (d = -0.175, se = 0.259 at n = 30/30), which
+# convert_df(correct_inputs = FALSE) then flagged [INVALID] and pooled anyway.
+#
+# p = 1 is degenerate only where the standard error is recovered as |estimate / z|:
 # qnorm(1/2) = 0, so se = Inf and the interval is unbounded (or, rr, rd, md,
 # ancova_md, mean_change, linreg_b). On the routes that invert p into a STATISTIC
 # (student t, ANOVA F, ANCOVA t/F, paired t, point-biserial, chi-square) p = 1 is the
@@ -147,7 +155,7 @@
 # finite standard error -- and is kept; `se_from_ratio = FALSE` selects that case.
 .pval_or_na <- function(p, se_from_ratio = TRUE) {
   if (is.null(p) || length(p) == 0) return(p)
-  bad <- !is.na(p) & (p <= 0 | (se_from_ratio & p >= 1))
+  bad <- !is.na(p) & (p <= 0 | p > 1 | (se_from_ratio & p >= 1))
   ifelse(bad, NA_real_, p)
 }
 
@@ -213,4 +221,39 @@
     return(invisible(x))
   }
   stop(msg, call. = FALSE)
+}
+
+
+# ---- Row recycling ----------------------------------------------------------------
+#
+# Every exported route is documented as vectorised, and the package convention
+# (es_from_pearson_r(), es_from_cronbach_alpha(), the single-group pre/post routes) is
+# to recycle a length-1 argument to the row count and to error on any other mismatch.
+# Several routes did neither: they subset a per-row argument by index, or fed it to an
+# ifelse() whose length follows its TEST, so a scalar n_exp beside a vector of means
+# blanked d/g from row 2 onward while md stayed populated, a scalar first argument
+# collapsed every row onto row 1's estimate beside each row's own SE, and a scalar
+# reverse flag or baseline_rate did the same (AUDIT-2026-09-07, fix plan item 10).
+# convert_df() was never affected (data.frame columns are full length); direct callers
+# and metaumbrella are. One helper, so the rule is written once.
+#
+# `args` is a named list of the per-row arguments; each is returned at length n.
+.n_rows <- function(...) {
+  lens <- lengths(list(...))
+  if (length(lens) == 0L) return(0L)
+  max(lens)
+}
+
+.recycle_rows <- function(args, n, fn) {
+  for (nm in names(args)) {
+    v <- args[[nm]]
+    if (is.null(v) || length(v) == n) next
+    if (length(v) == 1L) {
+      args[[nm]] <- rep(v, n)
+      next
+    }
+    stop(sprintf(paste0("%s(): the length of the '%s' argument (%d) is neither 1 nor ",
+                        "the number of rows (%d)."), fn, nm, length(v), n), call. = FALSE)
+  }
+  args
 }

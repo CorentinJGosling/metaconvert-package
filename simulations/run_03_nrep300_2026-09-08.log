@@ -1,0 +1,27 @@
+﻿Rscript.exe : harness loaded. studies available: run_01, run_02, run_03, run_04, run_05, run_06, run_07, run_08, 
+run_09, run_10, run_11, run_99
+Au caractère Ligne:1 : 402
++ ... N = "true"; & "C:\Program Files\R\R-4.5.1\bin\x64\Rscript.exe" -e "so ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (harness loaded.... run_11, run_99:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+  [03_2x2_to_cor] 20/120 conditions dropped: phi unattainable at those marginals (max |phi| is bounded by the margins)
+STUDY 03a: 2x2 -> cor, CATEGORICAL latent (phi is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/03a_2x2_to_cor_CAT_raw_nrep300.rds
+  [03a_2x2_to_cor_CAT] 100 conditions x 300 reps in 1.0 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/03a_2x2_to_cor_CAT_nrep300.csv
+  NOTE: 399 cells have non-estimable replications (max 96.0%)
+STUDY 03b: 2x2 -> cor, CONTINUOUS latent (tetrachoric is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/03b_2x2_to_cor_CONT_raw_nrep300.rds
+  [03b_2x2_to_cor_CONT] 100 conditions x 300 reps in 1.0 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/03b_2x2_to_cor_CONT_nrep300.csv
+  NOTE: 324 cells have non-estimable replications (max 56.3%)
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 

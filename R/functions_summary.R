@@ -224,7 +224,7 @@
 #' \tabular{ll}{
 #'  \code{all_info*} \tab list of input data available in the dataset that was used to estimate any effect size measure.\cr
 #'  \tab \cr
-#'  \code{measure*} \tab effect size measure requested by the user.\cr
+#'  \code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was ENTERED as (\code{user_es_original_measure_*}), which records the provenance of the conversion; the effect size itself is always on the requested scale.\cr
 #'  \tab \cr
 #'  \code{info_measure*} \tab input data available to estimate the requested effect size measure.\cr
 #'  \tab \cr
@@ -391,21 +391,30 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     ordering_full <- list_order
   } else {
     ordering_raw <- gsub(" ", "", unlist(strsplit(hierarchy, split = ">", fixed = TRUE)))
+    ordering_raw <- ordering_raw[nzchar(ordering_raw)]
+    # A route name that exists nowhere used to be ignored in silence, so a typo
+    # ('studnt_t > means_sd') selected a DIFFERENT estimation route with no
+    # condition signalled. The guard meant to catch it tested hierarchy ==
+    # "hierarchy" (never true here) and mis-parenthesised length(v > 0), so it could
+    # not fire (AUDIT-2026-09-07). Tested on the user's own tokens: ordering_full
+    # legitimately holds every route.
+    bad <- setdiff(ordering_raw, list_order)
+    if (length(bad) > 0) {
+      stop(paste0(
+        "Watch out! You have indicated elements that do not exist in the hierarchy. ",
+        "Please discard and replace the following elements: ",
+        paste(bad, collapse = " + ")
+      ), call. = FALSE)
+    }
+    # A repeated token restricted the frames to the UNIQUE routes while the
+    # info_measure loop ran over the un-deduplicated list, and indexed past the end
+    # ("subscript out of bounds"). First occurrence wins, as in a hierarchy.
+    ordering_raw <- unique(ordering_raw)
     ordering_full <- append(ordering_raw, list_order[!list_order %in% ordering_raw])
   }
 
-  # append the user hierarchy with all information
-
-  # warn users if wrong inputs have been indicated in the hierarchy
-  if (hierarchy == "hierarchy" & length(ordering_full[!ordering_full %in% list_order] > 0)) {
-    stop(paste0(
-      "Watch out! You have indicated elements that do not exist in the hierarchy. Please discard and replace the following elements: ",
-      paste(ordering_full[!ordering_full %in% list_order], collapse = " + ")
-    ))
-  }
-
   # final list of hierarchy properly organized
-  ordering_tot <- ordering_full[ordering_full %in% list_order]
+  ordering_tot <- unique(ordering_full[ordering_full %in% list_order])
 
   adj_list <- ordering_tot[which(grepl("adj", ordering_tot, fixed = TRUE) |
     grepl("ancova", ordering_tot, fixed = TRUE))]

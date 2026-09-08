@@ -104,6 +104,22 @@ es_from_plot_means <- function(n_exp, n_nexp,
 
   if (missing(reverse_plot_means)) reverse_plot_means <- rep(FALSE, length(n_exp))
   reverse_plot_means[is.na(reverse_plot_means)] <- FALSE
+  # per-row arguments are recycled to the row count (see .recycle_rows())
+  .a <- .recycle_rows(list(
+    n_exp = n_exp, n_nexp = n_nexp, plot_mean_exp = plot_mean_exp, plot_mean_nexp = plot_mean_nexp,
+    plot_mean_sd_lo_exp = plot_mean_sd_lo_exp, plot_mean_sd_lo_nexp = plot_mean_sd_lo_nexp,
+    plot_mean_sd_up_exp = plot_mean_sd_up_exp, plot_mean_sd_up_nexp = plot_mean_sd_up_nexp,
+    plot_mean_se_lo_exp = plot_mean_se_lo_exp, plot_mean_se_lo_nexp = plot_mean_se_lo_nexp,
+    plot_mean_se_up_exp = plot_mean_se_up_exp, plot_mean_se_up_nexp = plot_mean_se_up_nexp,
+    plot_mean_ci_lo_exp = plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp = plot_mean_ci_lo_nexp,
+    plot_mean_ci_up_exp = plot_mean_ci_up_exp, plot_mean_ci_up_nexp = plot_mean_ci_up_nexp,
+    reverse_plot_means = reverse_plot_means),
+    .n_rows(n_exp, n_nexp, plot_mean_exp, plot_mean_nexp,
+            plot_mean_sd_lo_exp, plot_mean_sd_lo_nexp, plot_mean_sd_up_exp, plot_mean_sd_up_nexp,
+            plot_mean_se_lo_exp, plot_mean_se_lo_nexp, plot_mean_se_up_exp, plot_mean_se_up_nexp,
+            plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp, plot_mean_ci_up_exp, plot_mean_ci_up_nexp),
+    "es_from_plot_means")
+  list2env(.a, environment())
 
   ## SD ------
   #### exp

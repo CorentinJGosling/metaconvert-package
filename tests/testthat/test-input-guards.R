@@ -103,6 +103,15 @@ test_that("no exported route can be made to emit a flipped ES, a negative SE or 
     es_from_means_sd_pooled = list(mean_exp=10, mean_nexp=6, mean_sd_pooled=2, n_exp=N1, n_nexp=N2),
     es_from_means_se = list(mean_exp=10, mean_nexp=6, mean_se_exp=.4, mean_se_nexp=.3, n_exp=N1, n_nexp=N2),
     es_from_means_ci = list(mean_exp=10, mean_ci_lo_exp=9, mean_ci_up_exp=11, mean_nexp=6, mean_ci_lo_nexp=5, mean_ci_up_nexp=7, n_exp=N1, n_nexp=N2),
+    ## Glass standardisers DIVIDE by the control SD, which the default pooled branch
+    ## squares; the sweep ran the default only and missed a sign flip on all three
+    ## (AUDIT-2026-09-07)
+    es_from_means_sd_glass = list(mean_exp=10, mean_nexp=6, mean_sd_exp=2, mean_sd_nexp=2.2, n_exp=N1, n_nexp=N2, smd_denom="glass"),
+    es_from_means_se_glass = list(mean_exp=10, mean_nexp=6, mean_se_exp=.4, mean_se_nexp=.3, n_exp=N1, n_nexp=N2, smd_denom="glass"),
+    es_from_means_ci_glass = list(mean_exp=10, mean_ci_lo_exp=9, mean_ci_up_exp=11, mean_nexp=6, mean_ci_lo_nexp=5, mean_ci_up_nexp=7, n_exp=N1, n_nexp=N2, smd_denom="glass"),
+    es_from_means_sd_glass_robust = list(mean_exp=10, mean_nexp=6, mean_sd_exp=2, mean_sd_nexp=2.2, n_exp=N1, n_nexp=N2, smd_denom="glass_robust"),
+    es_from_means_se_glass_robust = list(mean_exp=10, mean_nexp=6, mean_se_exp=.4, mean_se_nexp=.3, n_exp=N1, n_nexp=N2, smd_denom="glass_robust"),
+    es_from_means_ci_glass_robust = list(mean_exp=10, mean_ci_lo_exp=9, mean_ci_up_exp=11, mean_nexp=6, mean_ci_lo_nexp=5, mean_ci_up_nexp=7, n_exp=N1, n_nexp=N2, smd_denom="glass_robust"),
     es_from_ancova_means_sd = list(ancova_mean_exp=10, ancova_mean_nexp=6, ancova_mean_sd_exp=2, ancova_mean_sd_nexp=2.2, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
     es_from_ancova_means_sd_pooled_adj = list(ancova_mean_exp=10, ancova_mean_nexp=6, ancova_mean_sd_pooled=2, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
     es_from_ancova_means_sd_pooled_crude = list(ancova_mean_exp=10, ancova_mean_nexp=6, mean_sd_pooled=2, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
@@ -141,6 +150,7 @@ test_that("no exported route can be made to emit a flipped ES, a negative SE or 
   ## the suffix for THOSE only -- es_from_rd_se and friends are real route names.
   call1 <- function(fn, args) {
     if (grepl("^es_from_user_(crude|adj)_(se|or)$", fn)) fn <- sub("_(se|or)$", "", fn)
+    fn <- sub("_glass(_robust)?$", "", fn)
     suppressWarnings(suppressMessages(try(do.call(fn, args), silent = TRUE)))
   }
   prim <- function(e) {
@@ -192,4 +202,80 @@ test_that("no exported route can be made to emit a flipped ES, a negative SE or 
     }
   }
   expect_gte(n_cases, 55L)   # guard against the sweep silently going empty
+})
+
+## ---- p-value sweep -----------------------------------------------------------
+## The dispersion / interval sweep above never had a p-value column, which is how
+## p > 1 survived on the statistic-inverting routes: qt(p/2, df, lower.tail = FALSE)
+## is NEGATIVE for p/2 > 0.5, so p = 1.5 came back as a sign-flipped effect size
+## with a healthy standard error. A p-value is in [0, 1] by definition; anything
+## outside must be NA on EVERY route, and p = 1 must never flip the sign.
+test_that("no exported p-value route can be made to emit an effect size from p outside [0, 1]", {
+  N1 <- 40; N2 <- 60
+  P <- list(
+    es_from_student_t_pval = list(student_t_pval = .03, n_exp = N1, n_nexp = N2),
+    es_from_anova_pval     = list(anova_f_pval = .03, n_exp = N1, n_nexp = N2),
+    es_from_pt_bis_r_pval  = list(pt_bis_r_pval = .03, n_exp = N1, n_nexp = N2),
+    es_from_ancova_t_pval  = list(ancova_t_pval = .03, cov_outcome_r = .3, n_cov_ancova = 1, n_exp = N1, n_nexp = N2),
+    es_from_ancova_f_pval  = list(ancova_f_pval = .03, cov_outcome_r = .3, n_cov_ancova = 1, n_exp = N1, n_nexp = N2),
+    es_from_paired_t_pval  = list(paired_t_pval_exp = .03, paired_t_pval_nexp = .4, n_exp = N1, n_nexp = N2, r_pre_post_exp = .6, r_pre_post_nexp = .6),
+    es_from_paired_f_pval  = list(paired_f_pval_exp = .03, paired_f_pval_nexp = .4, n_exp = N1, n_nexp = N2, r_pre_post_exp = .6, r_pre_post_nexp = .6),
+    es_from_chisq_pval     = list(chisq_pval = .03, n_sample = 100, n_cases = 40, n_exp = N1),
+    es_from_md_pval        = list(md = 4, md_pval = .03, n_exp = N1, n_nexp = N2),
+    es_from_ancova_md_pval = list(ancova_md = 4, ancova_md_pval = .03, cov_outcome_r = .3, n_cov_ancova = 1, n_exp = N1, n_nexp = N2),
+    es_from_or_pval        = list(or = 2, or_pval = .03, n_exp = N1, n_nexp = N2),
+    es_from_rr_pval        = list(rr = 1.6, rr_pval = .03, n_exp = N1, n_nexp = N2, baseline_risk = .25),
+    es_from_rd_pval        = list(rd = .2, rd_pval = .03, n_exp = N1, n_nexp = N2, baseline_risk = .3),
+    es_from_linreg_b_pval  = list(linreg_b = 2, linreg_b_pval = .03, n_sample = 100, n_covariates = 1, sd_iv = 1.5, n_exp = N1, n_nexp = N2),
+    es_from_mean_change_pval = list(mean_change_exp = 2, mean_change_pval_exp = .03, mean_change_nexp = .5, mean_change_pval_nexp = .4, n_exp = N1, n_nexp = N2, r_pre_post_exp = .6, r_pre_post_nexp = .6),
+    es_from_mean_change_pval_single_group = list(mean_change_exp = 2, mean_change_pval_exp = .03, n_exp = N1, r_pre_post_exp = .6)
+  )
+  call1 <- function(fn, args) suppressWarnings(suppressMessages(try(do.call(fn, args), silent = TRUE)))
+  prim <- function(e) {
+    for (k in c("d", "logor", "logrr", "rd", "md"))
+      if (!is.null(e[[k]]) && !is.na(e[[k]][1])) return(e[[k]][1])
+    NA_real_
+  }
+  ses <- function(e) {
+    k <- grep("_se$", names(e), value = TRUE)
+    suppressWarnings(as.numeric(unlist(lapply(k, function(x) e[[x]][1]))))
+  }
+  bad_se <- function(e) { v <- ses(e); v <- v[!is.na(v)]; any(v < 0) || any(!is.finite(v)) }
+  # "unusable" is the package's blank: the se = |es / z| routes keep the point
+  # estimate and NA the standard error, which summary() then drops -- so the row
+  # is blanked when NO standard error survives, not only when the estimate is NA.
+  unusable <- function(e) is.na(prim(e)) || all(is.na(ses(e)))
+
+  n_cases <- 0L
+  for (fn in names(P)) {
+    base <- P[[fn]]
+    ok <- call1(fn, base)
+    expect_false(inherits(ok, "try-error"), label = paste0(fn, " baseline call"))
+    if (inherits(ok, "try-error")) next
+    p0 <- prim(ok)
+    expect_false(is.na(p0), label = paste0(fn, " baseline estimate"))
+    for (a in names(base)[grepl("_pval", names(base))]) {
+      # outside [0, 1]: the row must be blanked, never estimated
+      for (p in c(-0.2, 0, 1.5)) {
+        b2 <- base; b2[[a]] <- p
+        e <- call1(fn, b2); if (inherits(e, "try-error")) next
+        expect_true(unusable(e), label = paste0(fn, " [", a, " = ", p, "] returns a usable row"))
+        expect_false(bad_se(e), label = paste0(fn, " [", a, " = ", p, "] returns a negative or infinite SE"))
+        n_cases <- n_cases + 1L
+      }
+    }
+    # p = 1 on EVERY p-value argument at once: either NA (se = |es / z| routes) or a
+    # null estimate -- never a signed one. Set on all arms together because on the
+    # two-arm paired routes p = 1 in one arm alone legitimately turns the contrast
+    # into minus the other arm's change.
+    b2 <- base; for (a in names(base)[grepl("_pval", names(base))]) b2[[a]] <- 1
+    e <- call1(fn, b2)
+    if (!inherits(e, "try-error")) {
+      p1 <- prim(e)
+      expect_true(unusable(e) || abs(p1) < 1e-12, label = paste0(fn, " [p = 1] returns a signed usable row"))
+      expect_false(bad_se(e), label = paste0(fn, " [p = 1] returns a negative or infinite SE"))
+      n_cases <- n_cases + 1L
+    }
+  }
+  expect_gte(n_cases, 60L)
 })

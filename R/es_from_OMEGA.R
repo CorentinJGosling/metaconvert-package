@@ -222,6 +222,13 @@
 #'  \tab \cr
 #' }
 #'
+#' The returned \code{omega_se_source} column names the regime that set the
+#' standard error (\code{"reported_se"}, \code{"reported_ci"} or
+#' \code{"closed_form"}; \code{NA} when none, in which case Tier-1 flag V46 names
+#' the row). A reported confidence interval is returned at its \strong{own bounds}
+#' on the analysis scale (swapped on the Bonett scale), which preserves the
+#' asymmetry of a bootstrap interval instead of rebuilding a symmetric one.
+#'
 #' @examples
 #' # from a reported standard error (natural scale)
 #' es_from_omega(omega = 0.86, omega_se = 0.021, n_sample = 300, n_items = 12)
@@ -374,8 +381,28 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
 
   se <- .positive_or_na(se)
 
+  # Provenance of the SE; NA where none was obtained (the default "reported" path
+  # with nothing reported -- Tier-1 V46 names that row).
+  omega_se_source <- rep(NA_character_, len)
+  omega_se_source[!is.na(se)] <- "closed_form"
+  omega_se_source[from_ci] <- "reported_ci"
+  omega_se_source[from_se] <- "reported_se"
+  omega_se_source[is.na(se)] <- NA_character_
+
+  # A reported interval is handed back at its own bounds (swapped on the Bonett
+  # scale), not rebuilt symmetrically about the estimate -- see es_from_icc() and
+  # es_from_cronbach_alpha(), same rule, same reason (COLIVE audit M3 / M7). For
+  # omega this matters more than for alpha: the reported interval is typically a
+  # bootstrap (BCa) one whose asymmetry is the only shape information available.
   omega_ci_lo_out <- es - qnorm(0.975) * se
   omega_ci_up_out <- es + qnorm(0.975) * se
+  hand_back <- transformable & !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains &
+    !is.na(se)
+  if (any(hand_back)) {
+    lo_t <- fwd(ci_lo[hand_back]); up_t <- fwd(ci_up[hand_back])
+    omega_ci_lo_out[hand_back] <- pmin(lo_t, up_t)
+    omega_ci_up_out[hand_back] <- pmax(lo_t, up_t)
+  }
 
   data.frame(
     omega = es,
@@ -386,6 +413,7 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
     n_items = n_items,
     omega_type = omega_type,
     omega_estimator = omega_estimator,
+    omega_se_source = omega_se_source,
     info_used = "omega"
   )
 }

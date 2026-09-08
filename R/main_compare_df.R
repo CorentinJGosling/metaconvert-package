@@ -137,17 +137,32 @@ compare_df <- function(df_extractor_1, df_extractor_2,
     }
 
 
-  comp <- suppressMessages(compareDF::compare_df(
-    df_new = df_extractor_1,
-    df_old = df_extractor_2,
-    group_col = "rowname",
-    exclude = NULL,
-    tolerance = tolerance,
-    tolerance_type = tolerance_type,
-    stop_on_error = TRUE,
-    change_markers = c("df_extractor_1", "df_extractor_2", "="),
-    round_output_to = 3
-  ))
+  # compareDF raises an ERROR when the two frames agree (or agree within the
+  # tolerance), which is the success case of double data extraction: the documented
+  # return value is a frame of the differing rows, i.e. zero rows, not an abort
+  # (AUDIT-2026-09-07).
+  comp <- tryCatch(
+    suppressMessages(compareDF::compare_df(
+      df_new = df_extractor_1,
+      df_old = df_extractor_2,
+      group_col = "rowname",
+      exclude = NULL,
+      tolerance = tolerance,
+      tolerance_type = tolerance_type,
+      stop_on_error = TRUE,
+      change_markers = c("df_extractor_1", "df_extractor_2", "="),
+      round_output_to = 3
+    )),
+    error = function(e) {
+      if (grepl("are the same", conditionMessage(e), fixed = TRUE)) NULL else stop(e)
+    }
+  )
+  if (is.null(comp)) {
+    message("The two data frames are identical",
+            if (tolerance > 0) " (within the requested tolerance)" else "",
+            ": no discrepancy to report.")
+    return(invisible(data.frame()))
+  }
 
   if (output == "long") {
     res <- comp$comparison_df[order(as.numeric(as.character(comp$comparison_df$rowname))), ]

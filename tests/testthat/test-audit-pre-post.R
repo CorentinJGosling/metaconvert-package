@@ -460,3 +460,55 @@ test_that("AUDIT-840: .paired_t_to_smd skips rows carrying no paired statistic",
   )
   expect_true(any(grepl("Hedges' J correction is undefined", seen, fixed = TRUE)))
 })
+
+
+# .pre_post_var() branched on identical(smd_var, "LS"), which is FALSE for any
+# length-2 vector, so a vectorised caller would have been routed to the LS2 branch
+# silently: pv(smd_var = "LS") gave var 5.108 / 4.610 where c("LS", "LS") gave
+# 5.000 / 4.513 -- the LS2 answer. Every live path goes through mapply and hands the
+# helper a scalar, so this was latent; a future refactor that drops one mapply would
+# have turned it into a wrong standard error with no signal. The helper now refuses
+# anything but a scalar, so that refactor fails loudly instead.
+test_that(".pre_post_var() refuses a non-scalar smd_var instead of silently taking the LS2 branch", {
+  a <- .pre_post_var(L = 1, C = 1, d = 2, g = 1.9, J = 0.95, smd_var = "LS")
+  b <- .pre_post_var(L = 1, C = 1, d = 2, g = 1.9, J = 0.95, smd_var = "LS2")
+  expect_equal(a$var_g, 1 + 1.9^2)                 # L + g^2 C
+  expect_equal(b$var_g, 0.95^2 * (1 + 2^2))        # J^2 (L + d^2 C)
+  expect_false(isTRUE(all.equal(a$var_g, b$var_g)))
+  expect_error(.pre_post_var(L = 1, C = 1, d = 2, g = 1.9, J = 0.95, smd_var = c("LS", "LS")),
+               "smd_var")
+  expect_error(.pre_post_var(L = 1, C = 1, d = 2, g = 1.9, J = 0.95, smd_var = character(0)),
+               "smd_var")
+})
+
+
+# After the archived pre/post tests were rewritten to name a convention explicitly,
+# no test called a pre/post route under the SHIPPED default. This pins it: the default
+# is smd_var = "borenstein" (LS2), var_g = J^2 L + g^2 C, with L and C the terms of
+# the route's default pre_post_to_smd = "bonett" branch, which is metafor's SMCRH
+# (Bonett 2008): L = (sd_pre^2 + sd_post^2 - 2 r sd_pre sd_post)/(sd_pre^2 (n - 1)),
+# C = 1/(2(n - 1)); "hedges_olkin" is that SMCRH variance itself. Both against closed
+# forms, so a silent flip of the default is caught.
+test_that("a pre/post route called without smd_var uses the borenstein (LS2) variance", {
+  n <- 20; r <- 0.6
+  dflt <- es_from_means_sd_pre_post_single_group(mean_pre_exp = 8, mean_exp = 10,
+            mean_pre_sd_exp = 3, mean_sd_exp = 3, n_exp = n, r_pre_post_exp = r)
+  bor  <- es_from_means_sd_pre_post_single_group(mean_pre_exp = 8, mean_exp = 10,
+            mean_pre_sd_exp = 3, mean_sd_exp = 3, n_exp = n, r_pre_post_exp = r,
+            smd_var = "borenstein")
+  ho   <- es_from_means_sd_pre_post_single_group(mean_pre_exp = 8, mean_exp = 10,
+            mean_pre_sd_exp = 3, mean_sd_exp = 3, n_exp = n, r_pre_post_exp = r,
+            smd_var = "hedges_olkin")
+  # the single-group route reports the within-subject SMD in the d / g columns
+  expect_true(is.numeric(dflt$g_se) && length(dflt$g_se) == 1L && is.finite(dflt$g_se))
+  expect_identical(dflt$g_se, bor$g_se)
+  expect_identical(dflt$d_se, bor$d_se)
+  expect_false(isTRUE(all.equal(dflt$g_se, ho$g_se)))
+  J <- dflt$g / dflt$d
+  L <- (3^2 + 3^2 - 2 * r * 3 * 3) / (3^2 * (n - 1)); C <- 1 / (2 * (n - 1))
+  expect_equal(dflt$g_se^2, J^2 * L + dflt$g^2 * C, tolerance = 1e-10)      # LS2
+  expect_equal(ho$g_se^2,   L + ho$g^2 * C,         tolerance = 1e-10)      # LS
+  m <- metafor::escalc(measure = "SMCRH", m1i = 10, m2i = 8, sd1i = 3, sd2i = 3, ni = n, ri = r)
+  expect_equal(ho$g_se^2, as.numeric(m$vi), tolerance = 1e-10)
+  expect_equal(ho$g, as.numeric(m$yi), tolerance = 1e-10)
+})

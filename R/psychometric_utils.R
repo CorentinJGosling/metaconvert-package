@@ -87,7 +87,20 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' Compute Standard Error of Measurement (SEM) from reliability and SD
 #'
 #' @param sd standard deviation of the PROM/test scores
-#' @param icc intraclass correlation coefficient (test-retest reliability)
+#' @param icc reliability coefficient of the scores. Named for the test-retest
+#'   ICC, but \eqn{SEM = SD \sqrt{1 - \rho}} holds for any reliability
+#'   \eqn{\rho} (Cronbach's alpha, McDonald's omega); \code{reliability} is an
+#'   alias of this argument.
+#' @param reliability alias of \code{icc}, for callers whose coefficient is an
+#'   alpha or an omega rather than an ICC. Supply one of the two, not both.
+#' @param reliability_se alias of \code{icc_se}.
+#' @param icc_se_scale the scale \code{icc_se} is on: \code{"raw"} (default, the
+#'   coefficient scale) or \code{"bonett"}, the \eqn{\ln(1 - \rho)} scale that
+#'   \code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} and
+#'   \code{\link{es_from_omega}} return under their default \code{*_to_es =
+#'   "bonett"}. Under \code{"bonett"} the SE is converted here
+#'   (\code{raw_se = bonett_se * (1 - rho)}), so those routes' \code{*_se}
+#'   columns can be passed straight through.
 #' @param n_sample sample size (used for the SEM sampling-variance estimation).
 #'   Required in both variance regimes: it feeds \eqn{Var(SD)} in the
 #'   external-\code{icc_se} delta method and the degrees of freedom of the
@@ -101,10 +114,30 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'   \code{icc_to_es = "raw"}, which returns the raw-scale SE directly).
 #'   When supplied, the ICC is treated as an independent external estimate;
 #'   when omitted, the ICC and SD are assumed to come from the same sample
-#'   (see Details).
-#' @param n_measurements number of measurement occasions or raters (k) used to
-#'   estimate the ICC; default 2 (test-retest); must be >= 2. Only used when
-#'   \code{icc_se} is not supplied.
+#'   (see Details). A scale mix-up is warned about when the supplied value
+#'   exceeds \eqn{1 - \rho}, or, when \code{n_sample} is known, when it exceeds
+#'   \eqn{3 (1 - \rho) / \sqrt{n - 2}}: a raw-scale SE from a sample of that
+#'   size cannot be larger (for alpha and for a k-measurement ICC alike,
+#'   \eqn{se_{raw} \le 2 (1 - \rho) / \sqrt{n - 2}}), whereas the Bonett SE
+#'   shrinks like \eqn{1/\sqrt{n}} and so, for a large sample, sits BELOW
+#'   \eqn{1 - \rho} -- the only gate this function used to have, which went
+#'   blind exactly on the large normative samples where the mix-up costs most
+#'   (at \eqn{\rho = 0.94}, n = 1500 the Bonett SE is 0.050 against a gate of
+#'   0.056, and the SEM standard error came out 17.8 times too large with no
+#'   warning). The n-aware gate can misfire when the reliability comes from a
+#'   sample much smaller than the one behind \code{sd} (the raw SE then scales
+#'   with the smaller n); it is a warning only and the value is used as given.
+#' @param n_measurements the k behind the reliability coefficient; must be >= 2;
+#'   only used when \code{icc_se} is not supplied. For a test-retest or
+#'   inter-rater ICC it is the number of occasions or raters, and the default 2
+#'   is right. \strong{For Cronbach's alpha (or omega) it is the number of
+#'   items, \code{n_items}, not 2}: \eqn{SD^2 (1 - \alpha) = k \times MSE} from the
+#'   persons-by-items ANOVA (Hoyt), so the residual behind the same-sample
+#'   chi-square variance carries \eqn{(n - 1)(k - 1)} degrees of freedom with
+#'   \eqn{k} the item count. Left at the default on a 47-item scale, the SEM
+#'   standard error is \eqn{\sqrt{46} = 6.8} times too large and the exact
+#'   chi-square interval correspondingly too wide, which goes straight into the
+#'   weights of a pooled SDC/MDC. The SEM itself does not depend on k.
 #'
 #' @details
 #' Computes the standard error of measurement (SEM) from a reliability
@@ -173,6 +206,16 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' lower bound on the uncertainty. A consistency ICC(3,1) is unaffected
 #' (measured coverage 0.949 at \eqn{n = 30}, 0.957 at \eqn{n = 100}).
 #'
+#' **Which regime a reliability generalisation is in.** When alpha (or omega) and
+#' the SD are read from the same table of the same study -- the usual case, and the
+#' design requirement of a COSMIN-style RG -- the coefficient is not an external
+#' estimate and \code{icc_se} must \emph{not} be passed, even though the
+#' \code{es_from_cronbach_alpha()} / \code{es_from_omega()} output makes it easy to.
+#' Passing it switches to the delta-method regime, which treats SD and reliability
+#' as independent and overstates the SEM standard error by 2-6x (measured +42\% on
+#' a real 47-item row). Use \code{n_measurements = n_items} instead (see the
+#' argument).
+#'
 #' Degenerate inputs: \code{n_measurements} = 1 makes the same-sample df zero,
 #' so the SE and CI are returned as \code{NA} with a warning; an ICC > 1 is
 #' impossible and yields \code{NA} for the SEM, its SE and CI (with a warning).
@@ -190,10 +233,26 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'
 #' @examples
 #' compute_sem(sd = 10, icc = 0.85, n_sample = 100)
-compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2) {
+compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
+                        reliability, reliability_se, icc_se_scale = "raw") {
 
+  # `reliability` / `reliability_se` are aliases: SEM = SD sqrt(1 - rho) does not
+  # care whether rho is an ICC, an alpha or an omega, and the COLIVE reliability
+  # generalisation feeds alphas here. One of the two names, never both.
+  if (!missing(reliability)) {
+    if (!missing(icc)) stop("supply either `icc` or its alias `reliability`, not both", call. = FALSE)
+    icc <- reliability
+  }
+  if (missing(icc)) stop("`icc` (or its alias `reliability`) is required", call. = FALSE)
+  if (!missing(reliability_se)) {
+    if (!missing(icc_se)) stop("supply either `icc_se` or its alias `reliability_se`, not both", call. = FALSE)
+    icc_se <- reliability_se
+  }
   if (missing(icc_se)) icc_se <- NA_real_
   if (missing(n_sample)) n_sample <- NA_real_
+  if (!identical(icc_se_scale, "raw") && !identical(icc_se_scale, "bonett")) {
+    stop("`icc_se_scale` must be \"raw\" or \"bonett\"", call. = FALSE)
+  }
 
   # Every argument is recycled to the common length BEFORE any of the vectorised
   # arithmetic below. A reliability review naturally passes one number beside a
@@ -219,13 +278,31 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2) {
   if (any(!is.na(icc) & (icc < 0 | icc > 1), na.rm = TRUE)) {
     warning("ICC outside [0, 1] detected; SEM is invalid (set to NA when ICC > 1)")
   }
-  # icc_se must be the RAW-scale SE of the ICC. A raw-scale SE larger than
-  # (1 - icc) is implausible and is the signature of es_from_icc()'s default
-  # Bonett output (the SE of ln(1 - ICC)) being passed through unchanged.
-  # Warn only - the value is used exactly as supplied.
-  scale_suspect <- !is.na(icc_se) & !is.na(icc) & icc < 1 & icc_se > (1 - icc)
+  # A Bonett-scale SE (of ln(1 - rho)) declared as such is converted here, which
+  # is the definitive answer to the scale mix-up the heuristic below can only
+  # guess at: the *_to_es = "bonett" routes' *_se columns can be passed straight in.
+  if (identical(icc_se_scale, "bonett")) icc_se <- icc_se * (1 - icc)
+
+  # icc_se must be the RAW-scale SE of the reliability. Two gates, warn only, the
+  # value is used exactly as supplied:
+  #   (a) icc_se > 1 - rho: a raw SE cannot exceed the coefficient's distance to
+  #       its ceiling. This was the only gate, and it is BLIND at large n: the
+  #       Bonett SE shrinks like 1/sqrt(n) while 1 - rho does not, so for rho = 0.944
+  #       it drops below the gate at n ~ 1200 and a 17.8x inflated SEM SE went
+  #       through silently (Grothus-, Carlander-, Ebesutani-sized samples).
+  #   (b) when n is known, icc_se > 3 (1 - rho) / sqrt(n - 2). The raw closed forms
+  #       are bounded: alpha, (1 - a) sqrt(2k/((k-1)(n-2))) <= 2 (1 - a)/sqrt(n - 2)
+  #       for k >= 2; ICC at k = 2, (1 - rho)(1 + rho)/sqrt(n - 1) <= the same. So
+  #       3x that ceiling is not a raw SE from this sample, while the Bonett SE
+  #       sqrt(2k/((k-1)(n-2))) >= sqrt(2)/sqrt(n - 2) trips it whenever
+  #       rho > 0.53. Misfires only when the reliability comes from a sample much
+  #       smaller than sd's (raw SE scales with the smaller n) -- said in the message.
+  gate <- ifelse(!is.na(n_sample) & n_sample > 3,
+                 pmin(1 - icc, 3 * (1 - icc) / sqrt(n_sample - 2)),
+                 1 - icc)
+  scale_suspect <- !is.na(icc_se) & !is.na(icc) & icc < 1 & icc_se > gate
   if (any(scale_suspect, na.rm = TRUE)) {
-    warning("icc_se looks like a transformed-scale (Bonett, ln(1 - ICC)) standard error (icc_se > 1 - icc); compute_sem() needs the RAW-scale ICC standard error. If it comes from es_from_icc() with the default icc_to_es = 'bonett', convert it first: raw_se = bonett_se * (1 - icc). The value is used as supplied.")
+    warning("icc_se looks like a transformed-scale (Bonett, ln(1 - rho)) standard error: it exceeds 1 - rho, or 3 (1 - rho)/sqrt(n_sample - 2), the ceiling of a raw-scale SE from a sample of that size. compute_sem() needs the RAW-scale standard error. If it comes from es_from_icc() / es_from_cronbach_alpha() / es_from_omega() under the default *_to_es = 'bonett', pass icc_se_scale = 'bonett' (or convert it: raw_se = bonett_se * (1 - rho)). If the reliability was estimated on a much smaller sample than sd, a larger raw SE is legitimate and this warning can be ignored. The value is used as supplied.")
   }
 
   # ICC > 1 is impossible: sqrt(1 - icc) would be NaN, and no variance is
@@ -315,18 +392,24 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2) {
 #'   than discarded (see Details).
 #' @param sem_ci_up upper bound of the SEM confidence interval (optional), as
 #'   returned by \code{\link{compute_sem}}.
+#' @param level the confidence level of the SDC itself, default \code{0.95}
+#'   (SDC95 / MDC95, \eqn{z = 1.96}). \code{0.90} gives the MDC90
+#'   (\eqn{z = 1.645}); the MDC67 of de Vet et al. (2011), \eqn{\sqrt{2} \times
+#'   SEM} with \eqn{z = 1}, is \code{level = 2 * pnorm(1) - 1} (0.6827). This
+#'   level scales the SDC, its standard error and its rescaled interval; the
+#'   interval on the SDC estimate itself stays at 95%.
 #'
 #' @details
 #' Computes the smallest detectable change (SDC) from the standard error
 #' of measurement:
 #'
-#' \deqn{SDC = 1.96 \times \sqrt{2} \times SEM}
+#' \deqn{SDC = z_{level} \times \sqrt{2} \times SEM}
 #'
-#' The SDC represents the smallest change in scores that can be detected
-#' beyond measurement error with 95% confidence. If \code{sem_se} is provided,
-#' the uncertainty in SDC is propagated:
+#' with \eqn{z_{0.95} = 1.96}. The SDC represents the smallest change in scores
+#' that can be detected beyond measurement error with the given confidence. If
+#' \code{sem_se} is provided, the uncertainty in SDC is propagated:
 #'
-#' \deqn{SDC\_se = 1.96 \times \sqrt{2} \times SEM\_se}
+#' \deqn{SDC\_se = z_{level} \times \sqrt{2} \times SEM\_se}
 #'
 #' The interval is handled the same way, and that matters. Since
 #' \eqn{SDC = c \times SEM} with \eqn{c = 1.96\sqrt{2}} a known constant, the SDC
@@ -362,8 +445,11 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2) {
 #' sem_res <- compute_sem(sd = 10, icc = 0.85, n_sample = 100)
 #' compute_sdc(sem = sem_res$sem, sem_se = sem_res$sem_se,
 #'             sem_ci_lo = sem_res$sem_ci_lo, sem_ci_up = sem_res$sem_ci_up)
-compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up) {
+compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 
+  if (!is.numeric(level) || length(level) != 1L || is.na(level) || level <= 0 || level >= 1) {
+    stop("`level` must be a single number in (0, 1)", call. = FALSE)
+  }
   if (missing(sem_se)) sem_se <- NA_real_
   if (missing(sem_ci_lo)) sem_ci_lo <- NA_real_
   if (missing(sem_ci_up)) sem_ci_up <- NA_real_
@@ -377,7 +463,10 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up) {
   sem_ci_lo <- .recycle_arg(sem_ci_lo, len, "sem_ci_lo")
   sem_ci_up <- .recycle_arg(sem_ci_up, len, "sem_ci_up")
 
-  multiplier <- qnorm(0.975) * sqrt(2)
+  # z of the SDC's own level (1.96 at the default; 1.645 for the MDC90, 1 for
+  # the MDC67). The Wald fallback below is the 95% interval on the SDC ESTIMATE,
+  # a different quantity, and keeps qnorm(0.975).
+  multiplier <- qnorm(1 - (1 - level) / 2) * sqrt(2)
 
   sdc <- multiplier * sem
   sdc_se <- multiplier * sem_se

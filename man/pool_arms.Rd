@@ -42,7 +42,17 @@ into a single composite arm using Cochrane Handbook formulas (Table 23.3.a):
 \item Means: weighted average by sample size
 \item SDs: Cochrane pooling formula
 \item SEs: recomputed from pooled SD and pooled n
+\item Overall margins \code{n_sample}, \code{n_cases}, \code{n_controls}:
+recomputed from the pooled arms
 \item CIs, medians, paired statistics: set to NA (cannot be pooled)
+\item Comparison-level statistics (\code{student_t}, \code{anova_f},
+\code{cohen_d}, \code{md}, \code{or}, \code{rr}, \code{chisq},
+\code{pearson_r}, regression coefficients, ANCOVA statistics, the
+\code{user_es_*} inputs, ...): set to NA. Each of them describes ONE arm
+against the shared arm; keeping the first arm's value beside the pooled
+sample size would combine a statistic from one comparison with the sample
+size of another (Cochrane Handbook Table 23.3.a pools summary statistics,
+not test statistics). The columns set to NA are listed in the warning.
 }
 Returns one row per multi-arm group.
 

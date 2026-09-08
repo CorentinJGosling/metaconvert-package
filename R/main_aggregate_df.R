@@ -157,8 +157,13 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   x <- x_tot[dup_row, ]
 
   if (nrow(x) == length(unique(x[, agg_fact]))) {
-    warning("the number of rows and unique 'agg_fact' values are equal")
-    return(x_unique)
+    # no agg_fact value is repeated: nothing to aggregate. Return the documented shape
+    # (row_index, agg_fact, es, se and the requested moderator columns), not every input
+    # column with a duplicated 'se' name (AUDIT-2026-09-07).
+    warning("No 'agg_fact' value is repeated, so there is nothing to aggregate; the rows are returned unchanged.")
+    keep <- intersect(c("row_index", agg_fact, "es", "se", as.character(na.omit(cols))),
+                      colnames(x_unique))
+    return(x_unique[, unique(keep), drop = FALSE])
   }
 
   # Split on a character key: split() on a factor keeps an (empty) group for
@@ -303,8 +308,13 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   x <- x_tot[dup_row, ]
 
   if (nrow(x) == length(unique(x[, agg_fact]))) {
-    warning("the number of rows and unique 'agg_fact' values are equal")
-    return(x_unique)
+    # no agg_fact value is repeated: nothing to aggregate. Return the documented shape
+    # (row_index, agg_fact, es, se and the requested moderator columns), not every input
+    # column with a duplicated 'se' name (AUDIT-2026-09-07).
+    warning("No 'agg_fact' value is repeated, so there is nothing to aggregate; the rows are returned unchanged.")
+    keep <- intersect(c("row_index", agg_fact, "es", "se", as.character(na.omit(cols))),
+                      colnames(x_unique))
+    return(x_unique[, unique(keep), drop = FALSE])
   }
 
   # Split on a character key: split() on a factor keeps an (empty) group for
@@ -409,8 +419,13 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   x <- x_tot[dup_row, ]
 
   if (nrow(x) == length(unique(x[, agg_fact]))) {
-    warning("the number of rows and unique 'agg_fact' values are equal")
-    return(x_unique)
+    # no agg_fact value is repeated: nothing to aggregate. Return the documented shape
+    # (row_index, agg_fact, es, se and the requested moderator columns), not every input
+    # column with a duplicated 'se' name (AUDIT-2026-09-07).
+    warning("No 'agg_fact' value is repeated, so there is nothing to aggregate; the rows are returned unchanged.")
+    keep <- intersect(c("row_index", agg_fact, "es", "se", as.character(na.omit(cols))),
+                      colnames(x_unique))
+    return(x_unique[, unique(keep), drop = FALSE])
   }
 
   # dependence = "times" needs a per-row time index and a within-cluster
@@ -564,6 +579,15 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   if (na.rm) {
     x <- x[!is.na(x[, "es"]) & !is.na(x[, "se"]), , drop = FALSE]
   }
+  # the same guard as .unique_es_subgroups(): a non-positive SE makes V singular and
+  # used to abort the whole aggregate_df() call, every other cluster included
+  bad_se <- !is.finite(x[, "se"]) | x[, "se"] <= 0
+  if (any(bad_se)) {
+    warning(sprintf(
+      "aggregate_df: dropped %d effect size(s) with a non-positive/non-finite SE from a time cluster before GLS combination.",
+      sum(bad_se)), call. = FALSE)
+    x <- x[!bad_se, , drop = FALSE]
+  }
   if (nrow(x) == 0) {
     return(data.frame(es = NA_real_, se = NA_real_, row_index = row_index))
   }
@@ -577,7 +601,10 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
 
   W <- try(solve(V), silent = TRUE)
   if (inherits(W, "try-error")) {
-    stop("Cannot take inverse of the covariance matrix 'V'.")
+    # singular V (cor_unit = 1, or duplicated time points): this cluster cannot be
+    # combined, the others can -- return NA for it rather than abort the call
+    warning("aggregate_df: the covariance matrix of one time cluster is singular (cor_unit = 1 or repeated time points); that cluster is returned as NA.", call. = FALSE)
+    return(data.frame(es = NA_real_, se = NA_real_, row_index = row_index))
   }
 
   sum_W <- sum(W)

@@ -69,6 +69,10 @@
 #' @examples
 #' es_from_prop_single_group(prop = 0.30, n_sample = 100)
 es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", reverse_prop) {
+  # a length-1 n_sample used to be subset by row index, blanking the SE from row 2 on
+  .a <- .recycle_rows(list(prop = prop, n_sample = n_sample), .n_rows(prop, n_sample),
+                      "es_from_prop_single_group")
+  list2env(.a, environment())
   if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(prop))
   reverse_prop[is.na(reverse_prop)] <- FALSE
   if (length(reverse_prop) == 1) reverse_prop <- rep(reverse_prop, length(prop))
@@ -192,6 +196,9 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #' @examples
 #' es_from_prop_single_group_counts(n_cases = 25, n_sample = 100)
 es_from_prop_single_group_counts <- function(n_cases, n_sample, prop_to_es = "raw", reverse_prop) {
+  .a <- .recycle_rows(list(n_cases = n_cases, n_sample = n_sample), .n_rows(n_cases, n_sample),
+                      "es_from_prop_single_group_counts")
+  list2env(.a, environment())
   if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(n_cases))
   reverse_prop[is.na(reverse_prop)] <- FALSE
 

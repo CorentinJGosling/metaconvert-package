@@ -234,6 +234,11 @@
                 baseline_risk)
         )
         if (any(is.finite(cand))) numb <- which.min(cand)
+      } else if (!is.na(n_cases) && length(estim) >= 2L) {
+        # the case margin identifies the candidate exactly (a + c must equal it), and
+        # is already in this function's signature (AUDIT-2026-09-07)
+        cand <- vapply(estim[1:2], function(e) abs(e$a[1] + e$c[1] - n_cases), numeric(1))
+        if (any(is.finite(cand))) numb <- which.min(cand)
       }
       # Two distinct failure modes, previously conflated into one message that
       # over-counted the candidates and recommended an inert remedy. Test the
@@ -248,7 +253,7 @@
                 "group sizes, so the risk ratio is returned as NA. This is expected ",
                 "when the outcome is not rare. Use another 'or_to_rr' method, or ",
                 "supply the 2x2 counts directly.")
-      } else if (is.na(baseline_risk) && sum(usable) >= 2L) {
+      } else if (is.na(baseline_risk) && is.na(n_cases) && sum(usable) >= 2L) {
         # Genuinely ambiguous: several reconstructable candidates and nothing to
         # discriminate between them, so the first is taken. Say so rather than
         # returning a silently arbitrary RR.
@@ -405,6 +410,17 @@
   # at the reported number of decimals -- i.e. one that COULD be the source of the
   # printed number -- is taken; otherwise the exact root is kept. Fractional cells are
   # harmless downstream: the Katz and Woolf variances and metafor::escalc() accept them.
+  #
+  # Known limitation of the gate: `or` arrives as a double, so trailing zeros are
+  # gone -- .count_decimals(1.50) is 1, the same as for 1.5 -- and an OR printed as
+  # "1.50" or "2.00" is gated at 1 dp, ten times looser than the source's precision.
+  # Measured at or = 1.50, margins 40/60, n_cases = 25: the gate accepts a table with
+  # OR 1.5495 and returns log RR 0.32542 against 0.30149 for the exact root. Forcing
+  # >= 2 dp is not a fix (it destroys genuine 1 dp recovery, already only ~60%); the
+  # extraction sheet cannot carry the printed precision, so this is documented, not
+  # closed. The "corrected tables 100%" figure quoted for this rule holds at full OR
+  # precision, which is how the tests feed it; at a realistically rounded OR it is
+  # 10.4% exact at 1 dp, 42.1% at 2 dp and 85.4% at 3 dp (6000 corrected tables each).
   dec <- .count_decimals(or)
   snap <- function(a_s) {
     if (!is.finite(a_s)) return(NULL)
@@ -438,6 +454,54 @@
 }
 
 
+
+#' Solve a 2x2 table exactly from a risk ratio and all four margins
+#'
+#' The RR twin of \code{.solve_2x2_from_or()}, and simpler: with \eqn{a / n_1 = RR c / n_2}
+#' and \eqn{a + c = n\_cases} the exposed-arm count is linear,
+#' \deqn{a = RR \cdot n_1 \cdot n\_cases / (n_2 + RR \cdot n_1)}
+#' so the table is identified without the reported variance. The same integer snap as
+#' the OR solve is applied (a printed RR that came from a whole-count table recovers
+#' that table), and a cell below 0.5 declines. NULL means "fall through to the
+#' enumeration", never "fail".
+#'
+#' @noRd
+.solve_2x2_from_rr <- function(rr, n_exp, n_nexp, n_cases) {
+  if (anyNA(c(rr, n_exp, n_nexp, n_cases))) return(NULL)
+  if (!is.finite(rr) || rr <= 0) return(NULL)
+  if (n_exp <= 0 || n_nexp <= 0) return(NULL)
+  N <- n_exp + n_nexp
+  if (n_cases <= 0 || n_cases >= N) return(NULL)
+  n_controls <- N - n_cases
+
+  a <- rr * n_exp * n_cases / (n_nexp + rr * n_exp)
+  if (!is.finite(a)) return(NULL)
+
+  dec <- .count_decimals(rr)
+  snap <- function(a_s) {
+    if (!is.finite(a_s)) return(NULL)
+    b_s <- n_exp - a_s; c_s <- n_cases - a_s; d_s <- n_controls - b_s
+    if (min(a_s, b_s, c_s, d_s) <= 0) return(NULL)
+    rr_s <- (a_s / n_exp) / (c_s / n_nexp)
+    if (is.finite(rr_s) && abs(round(rr_s, dec) - rr) < 1e-9) a_s else NULL
+  }
+  frac <- a - floor(a)
+  on_half <- is.finite(frac) && abs(frac - 0.5) < 0.02
+  cand <- if (on_half) round(a * 2) / 2 else numeric(0)
+  ints <- (floor(a) - 1):(ceiling(a) + 1)
+  cand <- c(cand, ints[order(abs(ints - a))])
+  for (a_s in cand) {
+    a_snap <- snap(a_s)
+    if (!is.null(a_snap)) { a <- a_snap; break }
+  }
+
+  b <- n_exp - a
+  cc <- n_cases - a
+  d <- n_controls - b
+  if (min(a, b, cc, d) < 0.5) return(NULL)
+  data.frame(n_cases_exp = a, n_cases_nexp = cc,
+             n_controls_exp = b, n_controls_nexp = d)
+}
 
 #' Propagate a reported log-OR SE onto the reconstructed log RR
 #'
@@ -586,9 +650,20 @@
   # fully identify the table on this parameterisation (hit rate 0.9965, because
   # c/(c+d) == b/(a+b) admits b + c == n_cases as a second solution), whereas n_exp is
   # exact (1.000 at every exposure prevalence from 0.1 to 0.9).
-  if (!is.na(n_exp) && !is.na(n_cases)) {
-    hit <- .solve_2x2_from_or(or, n_exp,
-                              if (!is.na(n_nexp)) n_nexp else n_cases + n_controls - n_exp,
+  # Either arm closes the margins given n_cases + n_controls (the arms carry the same
+  # information); the rung used to accept n_exp only, so a table identified through
+  # n_nexp was searched instead -- or refused outright when n_cases == n_controls,
+  # although the docs promise n_nexp identifies it there (AUDIT-2026-09-07).
+  n_exp_use <- if (!is.na(n_exp)) {
+    n_exp
+  } else if (!is.na(n_nexp) && !is.na(n_cases) && !is.na(n_controls)) {
+    n_cases + n_controls - n_nexp
+  } else {
+    NA
+  }
+  if (!is.na(n_exp_use) && !is.na(n_cases)) {
+    hit <- .solve_2x2_from_or(or, n_exp_use,
+                              if (!is.na(n_nexp)) n_nexp else n_cases + n_controls - n_exp_use,
                               n_cases)
     # "solved" marks an exactly identified table. The caller cannot otherwise tell a
     # solve from a search, and the two have completely different reliability when the
@@ -854,12 +929,63 @@
     )
     return(res)
   } else if (rr_to_or == "metaumbrella") {
-    raw_res <- .metaumbrella_rr_se_to_or(rr = rr, logrr_se = logrr_se, n_cases = n_cases, n_controls = n_controls)
+    # Mirror of the or_to_rr = "metaumbrella_*" branches since 2.0.1, which this
+    # direction had not received (AUDIT-2026-09-07): the returned OR standard error
+    # was the SELECTED TABLE's Woolf SE, so the reported logrr_se entered only through
+    # table selection -- a reported 0.05 and a reported 0.10 on margins 300/2700 both
+    # came back as 0.1218 (the smallest Katz SE any table on those margins admits is
+    # 0.1095), the inverse-variance weight understated up to 4.8x; and when the
+    # reported variance sat between two integer tables the OR point estimate drifted
+    # to whichever matched it best, even with all four margins supplied.
+    #
+    # Now: (i) with all four margins the table is solved exactly from (RR, n_exp,
+    # n_nexp, n_cases) and the reported variance is not used at all
+    # (.solve_2x2_from_rr); otherwise the enumeration selects the table as before.
+    # (ii) The point estimate is the table's; the SE is the reported logrr_se rescaled
+    # by the table's own Woolf / Katz ratio -- the same marginal delta derivative
+    # .rr_from_or_se() applies in the other direction -- and the CI is rebuilt from
+    # it. The table's own SE survives only as a fallback when either table SE is
+    # unusable.
+    n_cases_use <- n_cases
+    n_controls_use <- n_controls
+    if (is.na(n_cases_use) && !is.na(n_controls) && !is.na(n_exp) && !is.na(n_nexp)) {
+      n_cases_use <- n_exp + n_nexp - n_controls
+    }
+    if (is.na(n_controls_use) && !is.na(n_cases) && !is.na(n_exp) && !is.na(n_nexp)) {
+      n_controls_use <- n_exp + n_nexp - n_cases
+    }
+    tab <- if (!is.na(n_exp) && !is.na(n_nexp)) {
+      .solve_2x2_from_rr(rr, n_exp, n_nexp, n_cases_use)
+    } else {
+      NULL
+    }
+    if (!is.null(tab)) {
+      calc <- es_from_2x2(
+        n_cases_exp = tab$n_cases_exp, n_controls_exp = tab$n_controls_exp,
+        n_cases_nexp = tab$n_cases_nexp, n_controls_nexp = tab$n_controls_nexp
+      )
+      logor_pt <- calc$logor
+      se_tab_or <- calc$logor_se
+      se_tab_rr <- calc$logrr_se
+    } else {
+      raw_res <- .metaumbrella_rr_se_to_or(rr = rr, logrr_se = logrr_se,
+                                           n_cases = n_cases_use, n_controls = n_controls_use)
+      logor_pt <- log(raw_res$value)
+      se_tab_or <- raw_res$se
+      se_tab_rr <- raw_res$logrr_se_table
+    }
+    se <- se_tab_or
+    if (length(logrr_se) == 1L && is.finite(logrr_se) && logrr_se > 0 &&
+        length(se_tab_or) == 1L && is.finite(se_tab_or) && se_tab_or > 0 &&
+        length(se_tab_rr) == 1L && is.finite(se_tab_rr) && se_tab_rr > 0) {
+      se_prop <- logrr_se * (se_tab_or / se_tab_rr)
+      if (is.finite(se_prop) && se_prop > 0) se <- se_prop
+    }
     res <- cbind(
-      logor = log(raw_res$value),
-      logor_se = raw_res$se,
-      logor_ci_lo = log(raw_res$value) - qnorm(.975) * raw_res$se,
-      logor_ci_up = log(raw_res$value) + qnorm(.975) * raw_res$se
+      logor = logor_pt,
+      logor_se = se,
+      logor_ci_lo = logor_pt - qnorm(.975) * se,
+      logor_ci_up = logor_pt + qnorm(.975) * se
     )
     return(res)
   } else if (rr_to_or == "transpose") {
@@ -893,6 +1019,11 @@
           abs(estim[[2]]$c[1] / (estim[[2]]$c[1] + estim[[2]]$d[1]) - baseline_risk)
         )
         if (any(is.finite(cand))) numb <- which.min(cand)
+      } else if (!is.na(n_cases) && length(estim) >= 2L) {
+        # the case margin identifies the candidate exactly (a + c must equal it), and
+        # is already in this function's signature (AUDIT-2026-09-07)
+        cand <- vapply(estim[1:2], function(e) abs(e$a[1] + e$c[1] - n_cases), numeric(1))
+        if (any(is.finite(cand))) numb <- which.min(cand)
       }
       # See the matching messages in the or_to_rr branch above.
       if (!any(usable) || !isTRUE(usable[numb])) {
@@ -901,7 +1032,7 @@
                 "group sizes, so the odds ratio is returned as NA. This is expected ",
                 "when the outcome is not rare. Use another 'rr_to_or' method, or ",
                 "supply the 2x2 counts directly.")
-      } else if (is.na(baseline_risk) && sum(usable) >= 2L) {
+      } else if (is.na(baseline_risk) && is.na(n_cases) && sum(usable) >= 2L) {
         warning("rr_to_or = 'dipietrantonj': ", sum(usable),
                 " candidate 2x2 reconstructions are compatible with rr = ", rr,
                 " and its confidence interval. 'baseline_risk' is missing, so the ",
@@ -947,7 +1078,9 @@
 }
 
 .metaumbrella_rr_se_to_or <- function(rr, logrr, logrr_se, n_cases, n_controls) {
-  es <- data.frame(value = NA, se = NA)
+  # logrr_se_table is the selected table's own Katz SE, which .rr_to_or() needs to
+  # rescale the reported logrr_se onto the OR scale (Woolf / Katz at that table).
+  es <- data.frame(value = NA, se = NA, logrr_se_table = NA)
 
   if (!is.na(rr) & !is.na(logrr_se) & !is.na(n_cases) & !is.na(n_controls)) {
     # uncorrected
@@ -1021,6 +1154,7 @@
 
     es$value <- exp(cont_table$logor)
     es$se <- cont_table$logor_se
+    es$logrr_se_table <- cont_table$logrr_se
   }
   return(es)
 }
@@ -1976,6 +2110,13 @@
 # drm and dz branches returned the SAME estimate with SEs differing by 19% at n = 5,
 # and neither honoured the smd_var the two-group routes already read.
 .pre_post_var <- function(L, C, d, g, J, smd_var) {
+  # identical(smd_var, "LS") is FALSE for c("LS", "LS"), which would route a
+  # vectorised caller to the LS2 branch silently. Every live caller reaches this
+  # through mapply with a scalar; refuse anything else so a refactor that drops
+  # one mapply fails here rather than shipping a wrong standard error.
+  if (length(smd_var) != 1L)
+    stop("`smd_var` must be a single value inside .pre_post_var(); got length ",
+         length(smd_var), call. = FALSE)
   if (identical(smd_var, "LS")) {
     var_g <- L + g^2 * C
     var_d <- var_g / J^2
@@ -2199,9 +2340,11 @@
       cbind(2 * r[i] / sqrt(1 - r[i]^2),
             sqrt(4 * r_se[i]^2 / ((1 - r[i]^2)^3)))
     } else if (m == "mathur") {
+      # divided by: a negative sd_iv sign-flipped d with a positive SE, zero gave Inf
+      sd_ok <- .positive_or_na(sd_iv[i])
       increase <- ifelse(unit_type[i] == "sd",
-                         unit_increase_iv[i] * sd_iv[i], unit_increase_iv[i])
-      d <- r[i] * increase / (sd_iv[i] * sqrt(1 - r[i]^2))
+                         unit_increase_iv[i] * sd_ok, unit_increase_iv[i])
+      d <- r[i] * increase / (sd_ok * sqrt(1 - r[i]^2))
       cbind(d, abs(d) * sqrt(1 / (r[i]^2 * (n_sample[i] - 3)) +
                               1 / (2 * (n_sample[i] - 1))))
     } else {
@@ -2245,6 +2388,7 @@
                         unit_increase_iv, sd_iv, unit_type,
                         n_sample, cor_to_smd, n_exp = NA_real_, n_nexp = NA_real_) {
   if (cor_to_smd == "mathur") {
+    sd_iv <- .positive_or_na(sd_iv)   # divided by; see .cor_to_smd_vec()
     increase <- ifelse(unit_type == "sd",
                        unit_increase_iv * sd_iv,
                        unit_increase_iv)

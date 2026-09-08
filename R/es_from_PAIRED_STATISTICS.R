@@ -74,6 +74,12 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              pre_post_to_smd = "cooper",
                              reverse_paired_t) {
+  # per-row arguments are recycled to the row count (see .recycle_rows()): a scalar
+  # paired_t_exp beside a vector n used to truncate g to row 1 through ifelse()
+  .a <- .recycle_rows(list(paired_t_exp = paired_t_exp, paired_t_nexp = paired_t_nexp,
+                           n_exp = n_exp, n_nexp = n_nexp),
+                      .n_rows(paired_t_exp, paired_t_nexp, n_exp, n_nexp), "es_from_paired_t")
+  list2env(.a, environment())
   if (missing(reverse_paired_t)) reverse_paired_t <- rep(FALSE, length(paired_t_exp))
   reverse_paired_t[is.na(reverse_paired_t)] <- FALSE
   if (length(reverse_paired_t) == 1) reverse_paired_t = c(rep(reverse_paired_t, length(paired_t_exp)))
@@ -219,6 +225,11 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
                                   reverse_paired_t_pval,
                                   reverse_paired_t_pval_exp,
                                   reverse_paired_t_pval_nexp) {
+  .a <- .recycle_rows(list(paired_t_pval_exp = paired_t_pval_exp, paired_t_pval_nexp = paired_t_pval_nexp,
+                           n_exp = n_exp, n_nexp = n_nexp),
+                      .n_rows(paired_t_pval_exp, paired_t_pval_nexp, n_exp, n_nexp),
+                      "es_from_paired_t_pval")
+  list2env(.a, environment())
   if (missing(reverse_paired_t_pval)) reverse_paired_t_pval <- rep(FALSE, length(paired_t_pval_exp))
   reverse_paired_t_pval[is.na(reverse_paired_t_pval)] <- FALSE
   reverse_paired_t_pval_exp <- .arm_direction_flag(
@@ -352,6 +363,10 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
                              reverse_paired_f,
                              reverse_paired_f_exp,
                              reverse_paired_f_nexp) {
+  .a <- .recycle_rows(list(paired_f_exp = paired_f_exp, paired_f_nexp = paired_f_nexp,
+                           n_exp = n_exp, n_nexp = n_nexp),
+                      .n_rows(paired_f_exp, paired_f_nexp, n_exp, n_nexp), "es_from_paired_f")
+  list2env(.a, environment())
   if (missing(reverse_paired_f)) reverse_paired_f <- rep(FALSE, length(paired_f_exp))
   reverse_paired_f[is.na(reverse_paired_f)] <- FALSE
   reverse_paired_f_exp <- .arm_direction_flag(
@@ -488,6 +503,11 @@ es_from_paired_f_pval <- function(paired_f_pval_exp, paired_f_pval_nexp, n_exp, 
                                   reverse_paired_f_pval,
                                   reverse_paired_f_pval_exp,
                                   reverse_paired_f_pval_nexp) {
+  .a <- .recycle_rows(list(paired_f_pval_exp = paired_f_pval_exp, paired_f_pval_nexp = paired_f_pval_nexp,
+                           n_exp = n_exp, n_nexp = n_nexp),
+                      .n_rows(paired_f_pval_exp, paired_f_pval_nexp, n_exp, n_nexp),
+                      "es_from_paired_f_pval")
+  list2env(.a, environment())
   if (missing(reverse_paired_f_pval)) reverse_paired_f_pval <- rep(FALSE, length(paired_f_pval_exp))
   reverse_paired_f_pval[is.na(reverse_paired_f_pval)] <- FALSE
   # A two-sided p-value is unsigned, so the per-arm flags are the only way to say that an

@@ -749,7 +749,7 @@ estimand (so the numbers below are computational error, not estimand mismatch):
 | `2x2_tetrachoric` (full table) | 0.0197 | **0.1900** | **0.951** | **0.990** | **67/120** |
 | `digby` | 0.0201 | 0.2103 | 0.965 | 1.054 | 1/120 |
 | `pearson` | 0.0223 | 0.1865 | 0.965 | 1.054 | 1/120 |
-| `lipsey_cooper` | 0.0231 | 0.1937 | 0.945 | 1.051 | 1/120 |
+| `lipsey_cooper` | 0.0231 | 0.1937 | 0.954 | 1.051 | 1/120 |
 
 Coverage and the SE ratio are taken over the conditions in which the method's estimate
 is **identified**; the last column counts the conditions in which it is not. Only the
@@ -785,6 +785,13 @@ rests on the margin-dependence result below, not on this average.
 > 1.053). Nothing detected it, because nothing tied the prose to the CSV — which is
 > what `data/aggregated/PROVENANCE.csv` now does for the code, and does not yet do for
 > numbers quoted in the text.
+>
+> The 2.1.0 regeneration (2026-09-08, after the audit fix round) moved one more cell:
+> `lipsey_cooper` coverage 0.945 → 0.954, with bias and SE ratio unchanged — the 2.0.1
+> back-transformed r interval (`tanh(z ± 1.96 z_se)` in place of `r ± t·r_se`; NEWS
+> 2.0.1), which reached this aggregate only now. Every other cell is unchanged to the
+> digit, and the ranking below is not affected (`lipsey_cooper` stays second on
+> coverage).
 
 > **The `2x2_tetrachoric` row is not comparable with the one this table carried before
 > the tetrachoric fix, and the reason is worth reading before using the route.**
@@ -870,6 +877,22 @@ that neither makes alone. See open item 5.
 
 The three options are three **different estimands**, each correctly implemented.
 Sources in `../data-raw/R to SMD/`.
+
+> **One half of this section is out of date since 2.0.1, and the study's target
+> followed it on 2026-09-08.** `cor_to_smd = "viechtbauer"` now hands supplied
+> `n_exp`/`n_nexp` to `metafor::transf.rtod()` (NEWS 2.0.1), so with arm sizes the
+> shipped route *is* the `metafor_rtod_np` candidate and inverts at the observed
+> split; `cooper` still hard-codes p = 0.5, and so does `viechtbauer` given
+> `n_sample` alone. The study supplies arms throughout and had kept scoring
+> `viechtbauer` against the p = 0.5 biserial map, which reported the estimand gap
+> as bias once the 2.0.1 code reached the aggregate: mean |bias| 0.042 at p = 0.15
+> in `02a` against 0.003 split-matched (0.026 against 0.010 over the grid). Both
+> `viechtbauer` rows are now scored against the biserial inverse at the observed
+> split, whereupon `viechtbauer_g`'s bias equals `metafor_rtod_np`'s to the digit
+> (0.0059 in `02a`, 0.0119 in `02b`) — they are the same computation. The
+> Pustejovsky caveat below is unchanged and now describes the shipped default: on
+> the GROUPS mechanism the split is an allocation ratio, and the route reads it as
+> information about the differential.
 
 **Mathur MB & VanderWeele TJ (2020)**, *Epidemiology* 31(2):e16–e18 — its two
 equations *are* two of the shipped routes:
@@ -1277,7 +1300,7 @@ The two orderings genuinely disagree in these data. In study 09a, scored on
 |---|---|---|---|
 | `2x2_tetrachoric` | 2nd | 0.951 (worst 0.939) | 1st |
 | `bonett` | 1st | 0.964 | 3rd |
-| `lipsey_cooper` | 5th | 0.945 | 2nd |
+| `lipsey_cooper` | 5th | 0.954 | 2nd |
 
 > This table previously read "the best method on bias is the *worst* on coverage",
 > with `2x2_tetrachoric` at 0.928 (worst 0.849) and ranked 5th. Those figures matched
@@ -1295,22 +1318,22 @@ The two orderings genuinely disagree in these data. In study 09a, scored on
 
 Across the shipped studies, "best on bias" and "best on coverage" pick the same
 method in only **3 of 10**, and the rank correlation between the two orderings runs
-from −0.89 to +0.89 — it is not reliably positive, and in two studies it is strongly
-negative:
+from −0.89 to +0.89 — it is not reliably positive, and in two studies (`03b`, `08a`)
+it is negative:
 
 <!-- pinned: rank-disagreement -->
 | study | methods | Spearman \|rho\| | best on bias = best on coverage? |
 |---|---|---|---|
-| `02a_cor_to_smd_GROUPS` | 9 | 0.27 | no |
-| `02b_cor_to_smd_CONT` | 9 | 0.29 | no |
+| `02a_cor_to_smd_GROUPS` | 9 | 0.64 | no |
+| `02b_cor_to_smd_CONT` | 9 | 0.09 | no |
 | `03a_2x2_to_cor_CAT` | 4 | 0.89 | yes |
 | `03b_2x2_to_cor_CONT` | 4 | -0.89 | no |
 | `07a_ancova_to_smd_d` | 4 | 0.60 | no |
 | `07b_ancova_to_smd_g` | 4 | 0.80 | yes |
-| `08a_pre_post_to_smd_d` | 6 | -0.59 | no |
-| `08b_pre_post_to_smd_g` | 6 | 0.24 | yes |
-| `09a_or_to_cor_CONT` | 10 | 0.23 | no |
-| `09b_or_to_cor_CAT` | 10 | 0.21 | no |
+| `08a_pre_post_to_smd_d` | 6 | -0.40 | no |
+| `08b_pre_post_to_smd_g` | 6 | 0.34 | yes |
+| `09a_or_to_cor_CONT` | 10 | 0.22 | no |
+| `09b_or_to_cor_CAT` | 10 | 0.22 | no |
 
 Spearman ρ between each method's mean |bias| and its **mean per-condition**
 |coverage − 0.95|, on the `own` target, over the studies carrying at least three
@@ -1329,6 +1352,17 @@ the sort order.
 > denominator. Nothing detected any of it, because prose is not recomputed — which
 > is why the figures are now a pinned table with a recipe in
 > `R/08_published_numbers.R`, like every other published table here.
+>
+> The pin did its job at the 2.1.0 regeneration (2026-09-08): six rows moved, the
+> test failed on each, and the table above was rewritten from the recipe's output.
+> `08a` −0.59 → −0.40 and `08b` 0.24 → 0.34 come from the 2.0.1 `smd_var` change
+> (the `bonett` / `morris_dz` / `morris_dav` SEs shrink by J, so their coverage
+> deviations re-order); `09a` 0.23 → 0.22 and `09b` 0.21 → 0.22 from the 2.0.1
+> back-transformed `lipsey_cooper` r interval; `02a` 0.27 → 0.64 and `02b` 0.29 → 0.09
+> from re-targeting `viechtbauer` at the observed split (see the study 02 note),
+> which moves its |bias| rank in a 9-method field. "3 of 10" and the −0.89 to +0.89
+> range are unchanged; the magnitudes at k = 6–10 move by tenths between
+> regenerations, one more reason not to lean on any single value.
 
 **The sort column is shown explicitly**, because it is not the deviation of the
 mean beside it. It is the mean deviation *per condition* — a method covering 0.90

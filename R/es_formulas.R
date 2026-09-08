@@ -47,7 +47,16 @@
     prop_to_es      = c("raw", "logit", "freeman_tukey"),
     alpha_to_es     = c("bonett", "raw", "hakstian_whalen"),
     icc_to_es       = c("bonett", "raw"),
-    omega_to_es     = c("bonett", "raw", "hakstian_whalen")
+    omega_to_es     = c("bonett", "raw", "hakstian_whalen"),
+    # Three more switches that select between analytical conversions and move the
+    # point estimate -- the chi-square back-transform (+19% on the ratio in the audit
+    # case), the pre/post standardiser pooling (24% on g) and the regression
+    # coefficient scale. Absent, es_formulas() printed its affirmative all-clear on
+    # rows they move (AUDIT-2026-09-07). Logical options are carried as strings and
+    # cast back in .run_with_parameter().
+    yates_chisq     = c("FALSE", "TRUE"),
+    pool_sd         = c("FALSE", "TRUE"),
+    unit_type       = c("raw_scale", "sd")
   )
 }
 
@@ -72,13 +81,13 @@
   k <- character(0)
   if (measure %in% smd_like) {
     k <- c("pre_post_to_smd", "smd_denom", "smd_var", "cor_to_smd",
-           "or_to_cor", "or_to_rr", "rr_to_or")
+           "or_to_cor", "or_to_rr", "rr_to_or", "yates_chisq", "pool_sd", "unit_type")
   } else if (measure %in% cor_like) {
     # smd_denom, or_to_rr and rr_to_or reach a correlation too: an SMD standardized
     # on the control arm gives a different point-biserial r, and a reported RR is
     # routed through the OR before or_to_cor sees it.
     k <- c("smd_to_cor", "or_to_cor", "cor_to_smd", "smd_var", "pre_post_to_smd",
-           "smd_denom", "or_to_rr", "rr_to_or")
+           "smd_denom", "or_to_rr", "rr_to_or", "yates_chisq", "pool_sd", "unit_type")
   } else if (measure %in% ratio) {
     # A correlation or a pre/post design reaches an odds ratio through the SMD, so
     # the parameters governing that leg move the ratio as well: on a single
@@ -87,7 +96,8 @@
     # reported only where the estimates actually differ -- whereas omitting one
     # prints an affirmative all-clear.
     k <- c("or_to_rr", "rr_to_or", "or_to_cor", "smd_to_cor",
-           "cor_to_smd", "pre_post_to_smd", "smd_denom", "smd_var")
+           "cor_to_smd", "pre_post_to_smd", "smd_denom", "smd_var",
+           "yates_chisq", "pool_sd", "unit_type")
   } else if (measure == "prop") {
     k <- "prop_to_es"
   } else if (measure == "alpha") {
@@ -137,7 +147,9 @@
 # preference to its scalar argument (main_convert_df.R), so the applied formula
 # is a property of the row, not of the call.
 .resolve_formula <- function(parameter, cargs, raw_data, opts) {
-  scalar <- .resolve_formula_alias(as.character(cargs[[parameter]])[1], opts)
+  recorded <- cargs[[parameter]]
+  if (is.null(recorded)) recorded <- formals(convert_df)[[parameter]]
+  scalar <- .resolve_formula_alias(as.character(recorded)[1], opts)
   out <- rep(scalar, nrow(raw_data))
   if (parameter %in% colnames(raw_data)) {
     col <- .resolve_formula_alias(raw_data[[parameter]], opts)
@@ -154,6 +166,8 @@
                                 es_selected, hierarchy) {
   dat <- raw_data[, setdiff(colnames(raw_data), .formula_result_columns()),
                   drop = FALSE]
+  # the logical switches travel as "TRUE"/"FALSE" strings in .formula_parameters()
+  if (parameter %in% c("yates_chisq", "pool_sd")) value <- as.logical(value)
   if (parameter %in% colnames(dat)) dat[[parameter]] <- value
   args <- cargs[intersect(names(cargs), names(formals(convert_df)))]
   args[[parameter]] <- value

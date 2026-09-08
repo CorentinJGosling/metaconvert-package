@@ -78,7 +78,16 @@
 es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              smd_denom = "pooled", reverse_means) {
-  n_row <- length(mean_exp)
+  # Recycle BEFORE the smd_denom loop below subsets by row index: a length-1 n_exp (or
+  # arm SD) beside a vector of means used to give c(n, NA, NA, ...) after [sel], so
+  # every standardised output was NA from row 2 on while md stayed populated -- a
+  # 2.0.0 regression of the smd_denom refactor, inherited by es_from_means_se(),
+  # es_from_means_ci(), es_from_plot_means() and the median routes (AUDIT-2026-09-07).
+  n_row <- .n_rows(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_exp, n_nexp)
+  .a <- .recycle_rows(list(mean_exp = mean_exp, mean_sd_exp = mean_sd_exp,
+                           mean_nexp = mean_nexp, mean_sd_nexp = mean_sd_nexp,
+                           n_exp = n_exp, n_nexp = n_nexp), n_row, "es_from_means_sd")
+  list2env(.a, environment())
   if (missing(reverse_means)) reverse_means <- rep(FALSE, n_row)
   reverse_means[is.na(reverse_means)] <- FALSE
   if (length(reverse_means) == 1) reverse_means = c(rep(reverse_means, n_row))
@@ -213,8 +222,11 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
   reverse_means[is.na(reverse_means)] <- FALSE
 
-  sd_exp <- mean_se_exp * sqrt(n_exp)
-  sd_nexp <- mean_se_nexp * sqrt(n_nexp)
+  # A negative SE is impossible, and under smd_denom = "glass" the control SD it
+  # becomes is DIVIDED by, so it sign-flipped the Glass delta beside a healthy positive
+  # SE (the pooled branch squares it, which is why the guard sweep saw nothing).
+  sd_exp <- .positive_or_na(mean_se_exp) * sqrt(n_exp)
+  sd_nexp <- .positive_or_na(mean_se_nexp) * sqrt(n_nexp)
 
   es <- es_from_means_sd(
     n_exp = n_exp, n_nexp = n_nexp,
@@ -396,8 +408,10 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
   df_exp <- n_exp - 1
   df_nexp <- n_nexp - 1
 
-  se_exp <- (mean_ci_up_exp - mean_ci_lo_exp) / (2 * qt(0.975, df_exp))
-  se_nexp <- (mean_ci_up_nexp - mean_ci_lo_nexp) / (2 * qt(0.975, df_nexp))
+  # .ci_width(): a transposed interval is the same interval (it used to give a
+  # negative SE, which the Glass branch then divided by)
+  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(0.975, df_exp))
+  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(0.975, df_nexp))
 
   es <- es_from_means_se(
     n_exp = n_exp, n_nexp = n_nexp,

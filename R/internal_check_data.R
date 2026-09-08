@@ -271,10 +271,14 @@
     }
   }
 
-  #### set "na", "inf" or blank as NA
-  x[x == "" | x == " " | x == "na" | x == "NA" | x == "n/a" | x == "N/A" |
-      x == "inf" | x == "infinity" | x == "Infinity" | x == "INFINITY" | x == "INF" |
-      x == "Inf"] <- NA
+  #### set "na" or blank as NA
+  # The missing-value spellings only. The infinity spellings used to be in this list
+  # too, applied to the WHOLE frame, so a study_id of 'inf' became NA (breaking the
+  # duplicate-study check and aggregate_df() grouping for that row), while +Inf in a
+  # numeric cell vanished with no flag and NaN -- which was not in the list -- aborted
+  # the run as a "non-numeric character". Non-finite numbers are handled in the
+  # numeric branch below (AUDIT-2026-09-07).
+  x[x == "" | x == " " | x == "na" | x == "NA" | x == "n/a" | x == "N/A"] <- NA
 
   #### Convert numerical and logical columns to correct type
   for (j in 1:length(expected_cols)) {
@@ -295,16 +299,39 @@
         warning("A ',' has been converted to a '.' in column '", paste(colnames(x)[idx]), "' (this is only a warning, not an error).")
         x[, idx] <- gsub(",", ".", x[, idx])
       }
+      # NaN is R's own numeric missing value (is.na(NaN) is TRUE) and arises from
+      # ordinary preprocessing (0/0, sqrt of a negative variance); it is read as NA.
+      # as.numeric() parses "Inf"/"inf"/"infinity" itself; a non-finite value stays
+      # numeric and is flagged [INVALID] by .validate_input_data() rather than lost.
+      nan_like <- !is.na(x[, idx]) & tolower(trimws(x[, idx])) %in% c("nan", "na.n")
+      x[nan_like, idx] <- NA
       # check the presence of non-numeric characters in numeric columns
-      if (any(suppressWarnings(is.na(as.numeric(as.character(na.omit(x[, idx]))))))) {
-        not_num <- x[which(!is.na(x[, idx])), ][suppressWarnings(is.na(as.numeric(as.character(na.omit(x[, idx]))))), ]$row_id
-        stop("Non-numeric characters ('", paste(unique(x[not_num, idx]), collapse = " ' / ' "), "') in column '", paste(colnames(x)[idx], "'. //"))
+      parsed <- suppressWarnings(as.numeric(as.character(x[, idx])))
+      not_num_i <- which(!is.na(x[, idx]) & is.na(parsed) & !is.nan(parsed))
+      if (length(not_num_i) > 0) {
+        stop("Non-numeric characters ('", paste(unique(x[not_num_i, idx]), collapse = " ' / ' "), "') in column '", paste(colnames(x)[idx], "'. //"))
       }
       # convert numeric columns to numeric format
-      x[, idx] <- as.numeric(as.character(x[, idx]))
+      x[, idx] <- parsed
+      x[is.nan(x[, idx]), idx] <- NA
     } else if (expected_cols_type[j] == "logical") {
-      # convert logical columns to logical format
-      x[, idx] <- as.logical(x[, idx])
+      # convert logical columns to logical format. The cells were cast to character
+      # above, and as.logical("1") is NA where as.logical(1) is TRUE, so a reverse_*
+      # or discard column coded 1/0 or yes/no (the usual spreadsheet coding) was read
+      # as all-FALSE and every requested sign reversal was dropped in silence
+      # (AUDIT-2026-09-07). Map the common spellings; warn on anything else.
+      raw_l <- tolower(trimws(as.character(x[, idx])))
+      lg <- rep(NA, length(raw_l))
+      lg[raw_l %in% c("1", "true", "t", "yes", "y")] <- TRUE
+      lg[raw_l %in% c("0", "false", "f", "no", "n")] <- FALSE
+      unread <- !is.na(raw_l) & is.na(lg)
+      if (any(unread)) {
+        warning("Column '", colnames(x)[idx], "' holds value(s) that cannot be read as ",
+                "TRUE/FALSE ('", paste(unique(raw_l[unread]), collapse = "', '"),
+                "'); they are treated as FALSE. Use TRUE/FALSE, 1/0 or yes/no.",
+                call. = FALSE)
+      }
+      x[, idx] <- lg
       # Set NA values to FALSE for logical columns - except yates_chisq,
       # where NA means "use the scalar yates_chisq default supplied to convert_df()"
       # (handled downstream in main_convert_df.R).

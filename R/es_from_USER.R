@@ -229,15 +229,19 @@
       res_d
     },
     "g" = {
-      # g -> d, keeping the user se
-      df <- n_exp + n_nexp - 2
-      J <- .d_j(df)
+      # g -> d, keeping the user se. The df must be the one .es_from_d() will use, so
+      # the arms are completed from n_sample FIRST (n_sample alone, or n_sample with
+      # one arm, used to leave df = NA here, J = 1, and the entered g was then
+      # re-corrected by J(n_sample - 2) inside .es_from_d(): 0.5 -> 0.4788).
+      .arms <- .fill_arms(n_exp, n_nexp, n_sample)
+      df <- .arms$n_exp + .arms$n_nexp - 2
+      J <- suppressWarnings(.d_j(df))
       # no sample sizes: J = 1
       J <- ifelse(is.na(J), 1, J)
       d <- es_val / J
       d_se <- se_val / J
       res_g <- .es_from_d(d = d, d_se = d_se,
-                 n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample,
+                 n_exp = .arms$n_exp, n_nexp = .arms$n_nexp, n_sample = .arms$n_sample,
                  smd_to_cor = smd_to_cor, reverse = no_reverse)
       # keep user g/se when conversion returned NA
       res_g$g <- ifelse(is.na(res_g$g) & !is.na(es_val), es_val, res_g$g)
@@ -299,9 +303,13 @@
     "r" = {
       r <- es_val
       r_se_user <- se_val
-      n_s <- ifelse(!is.na(n_sample), n_sample, n_exp + n_nexp)
-      n_e <- ifelse(!is.na(n_exp), n_exp, n_s / 2)
-      n_ne <- ifelse(!is.na(n_nexp), n_nexp, n_s / 2)
+      # n_sample with one arm determines the other (es_from_pearson_r() idiom); only
+      # n_sample ALONE is split 50/50, and that split is never handed to the r -> d
+      # inversion below (see .rtod_delta()).
+      n_nexp_k <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
+      n_exp_k  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
+      .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
+      n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
 
       nn <- which(!is.na(r) & !is.na(r_se_user) & !is.na(n_s))
       d_val <- d_se_val <- rep(NA_real_, len)
@@ -312,9 +320,9 @@
           # nn drops the rows with no se or no n, so the method column has to be
           # read at those row indices, not recycled onto the survivors.
           cor_to_smd = cor_to_smd[nn],
-          # supplied arm sizes only, never the n_s / 2 back-fill (see .rtod_delta())
-          n_exp = ifelse(!is.na(n_exp[nn]) & !is.na(n_nexp[nn]), n_exp[nn], NA_real_),
-          n_nexp = ifelse(!is.na(n_exp[nn]) & !is.na(n_nexp[nn]), n_nexp[nn], NA_real_))
+          # arms known after the one-arm back-fill only, never the n_s / 2 split
+          n_exp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_exp_k[nn], NA_real_),
+          n_nexp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_nexp_k[nn], NA_real_))
         d_val[nn] <- unlist(d_res[, 1])
         d_se_val[nn] <- unlist(d_res[, 2])
       }
@@ -342,9 +350,13 @@
       z_se_user <- se_val
       r <- tanh(z_user)
       r_se_user <- z_se_user * (1 - r^2)  # inverse delta method
-      n_s <- ifelse(!is.na(n_sample), n_sample, n_exp + n_nexp)
-      n_e <- ifelse(!is.na(n_exp), n_exp, n_s / 2)
-      n_ne <- ifelse(!is.na(n_nexp), n_nexp, n_s / 2)
+      # n_sample with one arm determines the other (es_from_pearson_r() idiom); only
+      # n_sample ALONE is split 50/50, and that split is never handed to the r -> d
+      # inversion below (see .rtod_delta()).
+      n_nexp_k <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
+      n_exp_k  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
+      .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
+      n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
 
       nn <- which(!is.na(r) & !is.na(r_se_user) & !is.na(n_s))
       d_val <- d_se_val <- rep(NA_real_, len)
@@ -355,9 +367,9 @@
           # nn drops the rows with no se or no n, so the method column has to be
           # read at those row indices, not recycled onto the survivors.
           cor_to_smd = cor_to_smd[nn],
-          # supplied arm sizes only, never the n_s / 2 back-fill (see .rtod_delta())
-          n_exp = ifelse(!is.na(n_exp[nn]) & !is.na(n_nexp[nn]), n_exp[nn], NA_real_),
-          n_nexp = ifelse(!is.na(n_exp[nn]) & !is.na(n_nexp[nn]), n_nexp[nn], NA_real_))
+          # arms known after the one-arm back-fill only, never the n_s / 2 split
+          n_exp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_exp_k[nn], NA_real_),
+          n_nexp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_nexp_k[nn], NA_real_))
         d_val[nn] <- unlist(d_res[, 1])
         d_se_val[nn] <- unlist(d_res[, 2])
       }
@@ -666,9 +678,25 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # See R/internal_guards.R.
   baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(small_margin_prop)) small_margin_prop <- rep(NA_real_, len)
+  # The numeric companions were subset by row index without recycling, so a length-1
+  # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
+  # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
+  # of estimates is recycled the same way.
+  n_row <- .n_rows(user_es_original_measure_crude, user_es_crude, user_se_crude,
+                   user_ci_lo_crude, user_ci_up_crude, n_exp, n_nexp, n_sample,
+                   n_cases, n_controls, baseline_risk, small_margin_prop)
+  .a <- .recycle_rows(list(
+    user_es_original_measure_crude = user_es_original_measure_crude,
+    user_es_crude = user_es_crude, user_se_crude = user_se_crude,
+    user_ci_lo_crude = user_ci_lo_crude, user_ci_up_crude = user_ci_up_crude,
+    n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample, n_cases = n_cases,
+    n_controls = n_controls, baseline_risk = baseline_risk,
+    small_margin_prop = small_margin_prop), n_row, "es_from_user_crude")
+  list2env(.a, environment())
+  len <- n_row
 
   # es/se from ci bounds
-  es_val <- ifelse(is.na(user_es_crude) & !is.na(user_es_original_measure_crude) &
+  es_val <- ifelse(is.na(user_es_crude) &
                     !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude),
     (user_ci_up_crude + user_ci_lo_crude) / 2,
     user_es_crude
@@ -678,19 +706,19 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # interval, and a non-positive reported standard error is impossible; either
   # would otherwise be carried into the output as a negative standard error.
   # See R/internal_guards.R.
-  se_val <- ifelse(is.na(user_se_crude) & !is.na(user_es_original_measure_crude) &
+  se_val <- ifelse(is.na(user_se_crude) &
                     !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude),
     .ci_width(user_ci_lo_crude, user_ci_up_crude) / (2 * qnorm(.975)),
     .positive_or_na(user_se_crude)
   )
 
-  ci_lo <- ifelse(is.na(user_ci_lo_crude) & !is.na(user_es_original_measure_crude) &
+  ci_lo <- ifelse(is.na(user_ci_lo_crude) &
                    !is.na(user_es_crude) & !is.na(user_se_crude),
     user_es_crude - user_se_crude * qnorm(.975),
     user_ci_lo_crude
   )
 
-  ci_up <- ifelse(is.na(user_ci_up_crude) & !is.na(user_es_original_measure_crude) &
+  ci_up <- ifelse(is.na(user_ci_up_crude) &
                    !is.na(user_es_crude) & !is.na(user_se_crude),
     user_es_crude + user_se_crude * qnorm(.975),
     user_ci_up_crude
@@ -745,6 +773,29 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 ifelse(ot == "hr",  "loghr", ot))))
   }
 
+  # An NNT interval is the inverse of a risk-difference interval (Altman 1998), so it
+  # is asymmetric on the NNT scale and the generic (up - lo)/(2 z) half-width and
+  # (up + lo)/2 midpoint above are wrong for it: NNT = 10 [6, 30] came back with
+  # nnt_se = 6.12 where the RD scale gives 3.40, and a CI-only entry returned 18
+  # instead of 10 -- while the package's own es_from_rd_se(0.1, 0.034) builds exactly
+  # [6, 30] (AUDIT-2026-09-07). Read the interval on the RD scale, as the or/rr/irr/hr
+  # block reads its own on the log scale; the reported bounds stay as entered. Only
+  # when both bounds share a sign: a bound at or across 0 is the discontinuous Altman
+  # case, which no single SE describes.
+  nnt_ci <- which(orig_type == "nnt" & !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude) &
+                    user_ci_lo_crude != 0 & user_ci_up_crude != 0 &
+                    sign(user_ci_lo_crude) == sign(user_ci_up_crude))
+  if (length(nnt_ci) > 0) {
+    rd_a <- 1 / user_ci_lo_crude[nnt_ci]
+    rd_b <- 1 / user_ci_up_crude[nnt_ci]
+    rd_lo <- pmin(rd_a, rd_b)
+    rd_up <- pmax(rd_a, rd_b)
+    rd_se <- (rd_up - rd_lo) / (2 * qnorm(.975))
+    nnt_pt <- ifelse(is.na(user_es_crude[nnt_ci]), 2 / (rd_lo + rd_up), user_es_crude[nnt_ci])
+    es_val[nnt_ci] <- nnt_pt
+    se_val[nnt_ci] <- ifelse(is.na(user_se_crude[nnt_ci]), rd_se * nnt_pt^2, se_val[nnt_ci])
+  }
+
   # natural irr/hr -> log scale
   # A ratio CI with a non-positive bound cannot yield a log-scale standard error:
   # log(0) is -Inf, so the quantity does not exist. The block above therefore skips
@@ -768,8 +819,14 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                user_ci_lo_crude, user_ci_up_crude, es_val, se_val)
   es_val <- cor_fix$es; se_val <- cor_fix$se
 
-  ratio_ci_bad <- orig_type %in% c("or", "rr", "irr", "hr", "logor", "logrr",
-                                   "logirr", "loghr") &
+  # NATURAL-scale types only. A row entered as or/rr/irr/hr with a usable positive CI
+  # has already been relabelled logor/... by the ratio_from_ci block above, so what
+  # is still labelled or/rr/irr/hr here carries a natural-scale interval that log()
+  # cannot read -- the case this guard exists for. The log-scale types must NOT be
+  # listed: their bounds are already logs, a negative or zero bound is the ordinary
+  # non-significant interval, and listing them dropped the SE of every logOR / logRR /
+  # logIRR / logHR whose CI crossed 0 and no SE was reported (AUDIT-2026-09-07).
+  ratio_ci_bad <- orig_type %in% c("or", "rr", "irr", "hr") &
                    is.na(user_se_crude) &
                    !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude) &
                    !(user_ci_lo_crude > 0 & user_ci_up_crude > 0)
@@ -832,6 +889,22 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   res[[paste0(target, "_ci_up")]] <- rep(NA_real_, len)
 
   passthrough_idx <- which(!has_known_type & !is.na(es_val))
+  # convert_df() normalises measure = "or"/"rr"/"irr"/"hr" to the LOG-scale target,
+  # so a value with an unrecognised or blank type would be copied unconverted into a
+  # log column: 2.5 typed 'ror' (or untyped) under measure = "or" reached summary()
+  # as OR = 12.18 with a natural-scale CI-derived SE, and a blank type raised no
+  # warning at all (AUDIT-2026-09-07). No scale makes an untyped value right there,
+  # so refuse the passthrough, as .user_passthrough_blocked() does for alpha/icc/prop.
+  if (length(passthrough_idx) > 0 && target %in% c("logor", "logrr", "logirr", "loghr")) {
+    warning(paste0(
+      length(passthrough_idx), " user_es_crude row(s) carry an unrecognised or blank ",
+      "user_es_original_measure_crude under a ratio measure and were NOT passed through: ",
+      "the requested column is on the log scale, and a value of unknown scale cannot ",
+      "be right there (2.5 read as log(OR) is an OR of 12.2). Type the value as '",
+      sub("^log", "", target), "' (natural scale) or '", target, "' (log scale)."),
+      call. = FALSE)
+    passthrough_idx <- integer(0)
+  }
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.
   if (length(passthrough_idx) > 0 &&
@@ -1057,27 +1130,43 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # See R/internal_guards.R.
   baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(small_margin_prop)) small_margin_prop <- rep(NA_real_, len)
+  # The numeric companions were subset by row index without recycling, so a length-1
+  # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
+  # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
+  # of estimates is recycled the same way.
+  n_row <- .n_rows(user_es_original_measure_adj, user_es_adj, user_se_adj,
+                   user_ci_lo_adj, user_ci_up_adj, n_exp, n_nexp, n_sample,
+                   n_cases, n_controls, baseline_risk, small_margin_prop)
+  .a <- .recycle_rows(list(
+    user_es_original_measure_adj = user_es_original_measure_adj,
+    user_es_adj = user_es_adj, user_se_adj = user_se_adj,
+    user_ci_lo_adj = user_ci_lo_adj, user_ci_up_adj = user_ci_up_adj,
+    n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample, n_cases = n_cases,
+    n_controls = n_controls, baseline_risk = baseline_risk,
+    small_margin_prop = small_margin_prop), n_row, "es_from_user_adj")
+  list2env(.a, environment())
+  len <- n_row
 
-  es_val <- ifelse(is.na(user_es_adj) & !is.na(user_es_original_measure_adj) &
+  es_val <- ifelse(is.na(user_es_adj) &
                     !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj),
     (user_ci_up_adj + user_ci_lo_adj) / 2,
     user_es_adj
   )
 
   # See es_from_user_crude() above and R/internal_guards.R.
-  se_val <- ifelse(is.na(user_se_adj) & !is.na(user_es_original_measure_adj) &
+  se_val <- ifelse(is.na(user_se_adj) &
                     !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj),
     .ci_width(user_ci_lo_adj, user_ci_up_adj) / (2 * qnorm(.975)),
     .positive_or_na(user_se_adj)
   )
 
-  ci_lo <- ifelse(is.na(user_ci_lo_adj) & !is.na(user_es_original_measure_adj) &
+  ci_lo <- ifelse(is.na(user_ci_lo_adj) &
                    !is.na(user_es_adj) & !is.na(user_se_adj),
     user_es_adj - user_se_adj * qnorm(.975),
     user_ci_lo_adj
   )
 
-  ci_up <- ifelse(is.na(user_ci_up_adj) & !is.na(user_es_original_measure_adj) &
+  ci_up <- ifelse(is.na(user_ci_up_adj) &
                    !is.na(user_es_adj) & !is.na(user_se_adj),
     user_es_adj + user_se_adj * qnorm(.975),
     user_ci_up_adj
@@ -1124,6 +1213,30 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                                 ifelse(ot == "hr",  "loghr", ot))))
   }
 
+  # An NNT interval is the inverse of a risk-difference interval (Altman 1998), so it
+  # is asymmetric on the NNT scale and the generic (up - lo)/(2 z) half-width and
+  # (up + lo)/2 midpoint above are wrong for it: NNT = 10 [6, 30] came back with
+  # nnt_se = 6.12 where the RD scale gives 3.40, and a CI-only entry returned 18
+  # instead of 10 -- while the package's own es_from_rd_se(0.1, 0.034) builds exactly
+  # [6, 30] (AUDIT-2026-09-07). Read the interval on the RD scale, as the or/rr/irr/hr
+  # block reads its own on the log scale; the reported bounds stay as entered. Only
+  # when both bounds share a sign: a bound at or across 0 is the discontinuous Altman
+  # case, which no single SE describes.
+  nnt_ci <- which(orig_type == "nnt" & !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj) &
+                    user_ci_lo_adj != 0 & user_ci_up_adj != 0 &
+                    sign(user_ci_lo_adj) == sign(user_ci_up_adj))
+  if (length(nnt_ci) > 0) {
+    rd_a <- 1 / user_ci_lo_adj[nnt_ci]
+    rd_b <- 1 / user_ci_up_adj[nnt_ci]
+    rd_lo <- pmin(rd_a, rd_b)
+    rd_up <- pmax(rd_a, rd_b)
+    rd_se <- (rd_up - rd_lo) / (2 * qnorm(.975))
+    nnt_pt <- ifelse(is.na(user_es_adj[nnt_ci]), 2 / (rd_lo + rd_up), user_es_adj[nnt_ci])
+    es_val[nnt_ci] <- nnt_pt
+    se_val[nnt_ci] <- ifelse(is.na(user_se_adj[nnt_ci]), rd_se * nnt_pt^2, se_val[nnt_ci])
+  }
+
+
   # natural irr/hr -> log scale
   # A ratio CI with a non-positive bound cannot yield a log-scale standard error:
   # log(0) is -Inf, so the quantity does not exist. The block above therefore skips
@@ -1146,8 +1259,14 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                                user_ci_lo_adj, user_ci_up_adj, es_val, se_val)
   es_val <- cor_fix$es; se_val <- cor_fix$se
 
-  ratio_ci_bad <- orig_type %in% c("or", "rr", "irr", "hr", "logor", "logrr",
-                                   "logirr", "loghr") &
+  # NATURAL-scale types only. A row entered as or/rr/irr/hr with a usable positive CI
+  # has already been relabelled logor/... by the ratio_from_ci block above, so what
+  # is still labelled or/rr/irr/hr here carries a natural-scale interval that log()
+  # cannot read -- the case this guard exists for. The log-scale types must NOT be
+  # listed: their bounds are already logs, a negative or zero bound is the ordinary
+  # non-significant interval, and listing them dropped the SE of every logOR / logRR /
+  # logIRR / logHR whose CI crossed 0 and no SE was reported (AUDIT-2026-09-07).
+  ratio_ci_bad <- orig_type %in% c("or", "rr", "irr", "hr") &
                    is.na(user_se_adj) &
                    !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj) &
                    !(user_ci_lo_adj > 0 & user_ci_up_adj > 0)
@@ -1202,6 +1321,22 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   res[[paste0(target, "_ci_up")]] <- rep(NA_real_, len)
 
   passthrough_idx <- which(!has_known_type & !is.na(es_val))
+  # convert_df() normalises measure = "or"/"rr"/"irr"/"hr" to the LOG-scale target,
+  # so a value with an unrecognised or blank type would be copied unconverted into a
+  # log column: 2.5 typed 'ror' (or untyped) under measure = "or" reached summary()
+  # as OR = 12.18 with a natural-scale CI-derived SE, and a blank type raised no
+  # warning at all (AUDIT-2026-09-07). No scale makes an untyped value right there,
+  # so refuse the passthrough, as .user_passthrough_blocked() does for alpha/icc/prop.
+  if (length(passthrough_idx) > 0 && target %in% c("logor", "logrr", "logirr", "loghr")) {
+    warning(paste0(
+      length(passthrough_idx), " user_es_adj row(s) carry an unrecognised or blank ",
+      "user_es_original_measure_adj under a ratio measure and were NOT passed through: ",
+      "the requested column is on the log scale, and a value of unknown scale cannot ",
+      "be right there (2.5 read as log(OR) is an OR of 12.2). Type the value as '",
+      sub("^log", "", target), "' (natural scale) or '", target, "' (log scale)."),
+      call. = FALSE)
+    passthrough_idx <- integer(0)
+  }
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.
   if (length(passthrough_idx) > 0 &&

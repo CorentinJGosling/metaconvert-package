@@ -1,3 +1,146 @@
+# metaConvert 2.1.0
+
+## Results change: re-run analyses produced with 2.0.1
+
+A pre-release audit of the 2.0.1 tree (2026-09-07: 26 subsystem auditors, every
+finding re-run by hand against metafor, esc, compute.es or a hand-coded formula) found
+2 blockers and 43 distinct majors. All are fixed in this release, each with a test that
+fails on the 2.0.1 tree (`tests/testthat/test-audit-2026-09-07-*.R`). Nothing here
+requires a change to your code or your data, but several default-path numbers move:
+
+- **A Hedges' g entered through `user_es_*` with `n_sample` only** (or `n_sample` with
+  one arm) was multiplied by Hedges' J a second time: 0.5 came back as 0.4788, and the
+  `d` slot held g instead of g / J. The arms are now completed from `n_sample` before
+  J is formed, by the same rule `.es_from_d()` applies (`.fill_arms()`). The user `r`/`z`
+  branches and `es_from_linreg_*()` back-filled the missing arm as `n_sample / 2` on
+  top of a known arm and now use the same rule, so NEWS 2.0.1's "every d/g route"
+  sentence is true.
+- **`pool_arms(method = "pool")`** kept the FIRST arm's comparison-level statistics
+  (`student_t`, `md`, `or`, `cohen_d`, `chisq`, `pearson_r`, the `user_es_*` inputs, ...)
+  beside the pooled sample sizes, so a pooled study returned g = 0.951 where its composite
+  arm implies 1.292, and raised a false `[DISCORDANT]` against itself. Those statistics
+  are now set to NA (and listed in the existing "cannot be pooled" warning); the overall
+  `n_cases` / `n_controls` margins are recomputed from the pooled cells; a study reporting
+  means and standard ERRORS (no SDs) is recovered (SD = SE sqrt(n), Cochrane-pooled)
+  instead of dropped; and `method = "split"` now divides the shared arm's person-time
+  with its counts, which used to double every incidence rate ratio.
+- **Risk ratio to odds ratio** (`rr_to_or = "metaumbrella"`, the default): the returned
+  OR standard error was the selected table's Woolf SE, so a reported `logrr_se` of 0.05
+  and one of 0.10 gave the same OR SE (weight understated up to 4.8x). It is now the
+  reported SE rescaled by the table's Woolf / Katz ratio (the mirror of the 2.0.1 OR-to-RR
+  fix), and with all four margins the table is solved exactly without the reported
+  variance. **`es_from_or()`** likewise uses the exact Woolf SE of the identified table
+  when `n_exp` / `n_nexp` are supplied (the enumeration average was 1.08-1.61x too
+  wide there), which also removes the false low-CI-overlap flag every `or + or_pval` row
+  carried. `or_to_rr = "metaumbrella_cases"` accepts `n_nexp` as closing the margins,
+  and any three margins determine the fourth on the OR routes.
+- **User-entered `logor` / `logrr` / `logirr` / `loghr` with a CI containing a
+  non-positive bound** lost its SE (the 2.0.1 natural-scale guard matched the log-scale
+  types); the SE is back. A **user NNT interval** is now read on the risk-difference
+  scale (NNT 10 [6, 30] gives se 3.40, not 6.12, and a CI-only entry returns 10, not 18).
+  An **unrecognised or blank `user_es_original_measure_*` under `measure = "or"/"rr"/
+  "irr"/"hr"`** is refused with a warning instead of being copied unconverted into the
+  log column (2.5 used to come back as OR = 12.18).
+- **`measure = "nnt"`** selects the first route carrying BOTH an estimate and a
+  standard error before falling back to an SE-less one, so an OR with a CI or p-value
+  and an RR with an SE now carry `nnt_se`.
+- **`icc_type`**: psych::ICC()'s six row labels and the Shrout-Fleiss / McGraw-Wong codes
+  (`ICC(1)`, `ICC(A,1)`, `ICC(C,k)`, ...) are mapped; a label the package cannot read
+  is flagged `[UNUSUAL]` (V49) instead of being silently read as single-measures
+  agreement (an `Average_random_raters` ICC(2,k) was pooled un-stepped).
+
+## Crashes removed
+
+- One row with `n_exp > n_sample` (any measure, no phi or chi-square in the data) or,
+  under `correct_inputs = FALSE`, a negative count aborted the whole `convert_df()` run
+  inside `metafor::conv.2x2()`. The phi / chi-square routes now blank impossible margins
+  per row and the call is wrapped; the part-total check gains the `n_exp` / `n_sample`
+  and `n_nexp` / `n_sample` pairs. A phi (or chi-square) its margins cannot attain is NA
+  and flagged `[INVALID]` (V48) instead of being converted as a Pearson r under a
+  message claiming the margins were missing.
+- A `NaN` cell aborted the run as a "non-numeric character"; it is now missing. `+Inf`
+  is no longer silently blanked: it is flagged `[INVALID] Non-finite input` (V51), and
+  the infinity spellings are no longer applied to label columns (a `study_id` of "inf"
+  survives).
+- `compare_df()` errored when the two sheets agreed; it returns an empty result with
+  a message. A repeated token in `hierarchy` crashed `summary()`; a typo in it was
+  silently ignored (a different route selected) and now errors.
+- `reverse_*` / `discard` columns coded 1/0 or yes/no were read as all-FALSE; they are
+  honoured, and an unreadable value warns.
+
+## Diagnostics that fired on correct data
+
+- A6 takes its t df from the arm sizes the CI was built on, not from `n_sample`, and
+  accepts the routes' smallest n (n_exp = 2, N = 4, an arm of 2 in the md band).
+- `format_adjusted = "long"` (and `main_es = FALSE` with `split_adjusted = TRUE`) ran
+  every cross-row check on one pool mixing crude and adjusted estimates (Category H
+  fired on 100% of rows); the checks are now scoped by estimation scope.
+- `flag_options$outlier_min_deviation` (numeric) and every infinite threshold
+  (`direction_conflict_lone_pct = Inf`) were rejected by the validator and dropped.
+- D2 keeps one normalisation scale per pool (solved-table rows and sqrt(N)-fallback rows
+  were mixed, flagging exact data on the SAFE validation pool 40866729) and normalises
+  `r` by its true SE `(1 - r^2)/sqrt(n - 1)`. E1/E3 no longer judge `md`, `mdw` and
+  `nnt` against SD-unit thresholds; E2/E2b are skipped when the min and max routes give
+  the same point estimate (their intervals are concentric and the Jaccard ratio was the
+  SE ratio); the CI overlap is computed on the log scale for the ratio measures and is
+  unknown, not zero, on an infinite bound; the E2b percentage prints at 2 dp.
+- V44's arithmetic range check runs whatever the SE source. `pt_bis_r`, `or`, `rr` and
+  their CI bounds, and the alpha / omega CI bounds are range-checked by V11. `n_items <
+  2`, `n_measurements < 2` and `n_sample` below the closed form's minimum on a
+  reliability row are named (V50) instead of leaving the pool in silence.
+
+## Direct calls
+
+- A length-1 per-row argument is recycled on every route (`.recycle_rows()`): the
+  means / medians / plot / proportion family (a scalar n blanked d/g from row 2 on), the
+  two-group pre/post and paired routes (a scalar first argument collapsed every row onto
+  row 1), `es_from_paired_t_single_group()` (a scalar reverse flag), the user routes and
+  `es_from_cases_time()` (a scalar `baseline_rate`). An incompatible length errors.
+- The Glass standardisers (`smd_denom = "glass"` / `"glass_robust"`) neutralise a
+  negative control SD/SE or a transposed control CI instead of sign-flipping d, g, r, z
+  and logOR; `cor_to_smd = "mathur"` does the same for `sd_iv`; `es_from_pt_bis_r()`
+  refuses |r| >= 1. The guard sweep in `test-input-guards.R` now covers the Glass rows.
+
+## Minor findings of the same audit, fixed here
+
+- Tier-1: `ancova_f`, `paired_f_exp/nexp`, `n_response_categories`, `n_covariates` and
+  `n_cov_ancova` are sign-checked; an absent point estimate no longer shrinks the
+  rounding pad of the CI checks; V22 names a supplied out-of-range `cov_outcome_r`
+  instead of calling it missing; V36-V39, V44 and V45 are scoped to the measure
+  analysed (a COSMIN sheet run for the ICC no longer collects alpha/omega advice); the
+  V45 and average-measures messages carry a quoted column and stay in the crude
+  scope; a user NNT interval is checked for asymmetry on the risk-difference scale.
+- Tier-2: E4 honours `enable_cross_row`; D2b words its message from the normalised
+  ratio it decided on; B6b is `[UNUSUAL]` like B7b/B8b; the omega raw-scale CI escape
+  has its own flag (B9b); F3 applies to `loghr` only (recurrent-event IRRs legitimately
+  sit below the person-count floor); the F2 d/g ceiling is 2.5x the achievable SE when
+  both arm sizes are known (an SD entered as the SE at 20/20 is now caught) and
+  `max(0.6, 8/sqrt(N))` otherwise, unchanged for binary-derived d; Category H and the SD
+  outlier no longer fire in a scope that holds no estimate; V46 explains a closed-form
+  omega row missing `n_sample`/`n_items`.
+- Routes: `md_se` / `mdw_se` refuse an impossible pre-post correlation like the SMD
+  half of the row; the variability routes honour the interval and dispersion guards;
+  `.positive_or_na()` requires finiteness (an infinite SD gave d = 0 with a finite
+  SE); a d from an OR with no sample size gets a normal-quantile interval; a negative
+  chi-square is refused on a direct call; a blank `user_es_original_measure_*` with
+  es + CI keeps its SE; `or_to_rr = "dipietrantonj"` uses a supplied case margin to
+  choose between candidate tables; an omitted `n_cov_ancova` on an adjusted row is
+  read as q = 0 (and said so) instead of NA-ing the adjusted df.
+- `aggregate_df()` returns the documented columns when no `agg_fact` value repeats, and
+  a time cluster with a bad SE or a singular covariance matrix is dropped or returned
+  as NA instead of aborting the call. The `smd_denom` note obeys `verbose`.
+
+## Other
+
+- `es_formulas()` evaluates `yates_chisq`, `pool_sd` and `unit_type`, which move the
+  point estimate (up to 19%, 24% and the scale) and were absent from its all-clear.
+- `data_extraction_sheet()`: 12 columns of the baseline-means and ANCOVA-means blocks
+  carried a neighbour's description (the two vectors were zipped in different orders);
+  the `irr` sheet now offers `n_cases_exp` / `n_cases_nexp`, without which it could not
+  produce an IRR; the natural `dw`/`gw`/`mdw` sheet carries the endpoint means.
+- `summary()`'s `measure*` column is documented as it behaves: the requested measure,
+  except on `user_input_*` rows where it is the measure the value was entered as.
+
 # metaConvert 2.0.1
 
 ## Results change: re-run analyses produced with 2.0.0
@@ -97,7 +240,10 @@ What moves, and roughly by how much:
   receive +0.5 when either is zero, the `metafor::escalc(measure = "IRR")` default and
   the rate analogue of the correction the 2x2 route already applies: 0 versus 14 events
   over equal person-time now returns `-3.367 (se 1.438)`, matching metafor. The rate
-  difference and the person-time NNT stay on the raw counts.
+  difference and the person-time NNT use the same corrected counts, matching
+  `metafor::escalc(measure = "IRD")`: on the raw counts a zero arm contributed exactly
+  0 to the Poisson variance (the single-zero SE was 3.4% small) and a double-zero table
+  was dropped where the corrected 2x2 risk difference keeps it.
 - **`es_from_pearson_r()` / `es_from_fisher_z()` / `es_from_spearman_rho()` with arm
   sizes**: under `cor_to_smd = "viechtbauer"` (the default) the r -> d map inverted the
   biserial correlation at a 50/50 split even when `n_exp` and `n_nexp` were supplied
@@ -105,6 +251,62 @@ What moves, and roughly by how much:
   20/80 and back came out 0.467 (-6.6%), and 0.421 (-15.9%) at 10/90. Supplied arm sizes
   are now handed to `metafor::transf.rtod()`, whose inversion is then exact; rows with
   `n_sample` alone are unchanged. The same applies to a `user_es_*` correlation.
+- **`n_sample` together with one arm size**: the other arm is `n_sample - n_exp`, and
+  was back-filled as `n_sample / 2` instead, so the arms did not sum to `n_sample` and
+  the error df was wrong. `n_sample = 100, n_exp = 20` was inverted at 50/50 with
+  df = 78 rather than at 20/80 with df = 98: d was 7% low at that split (2% at 30/70),
+  and the same design entered as `n_exp = 20, n_nexp = 80` gave a different answer.
+  Affects `es_from_pearson_r()` / `es_from_fisher_z()` / `es_from_spearman_rho()`, the
+  `user_es_*` correlation branch, and every d/g route that receives `n_sample` with a
+  single arm. Rows with `n_sample` alone, or with both arms, are unchanged.
+- **`compute_sem()` scale guard was blind on large samples.** The only gate was
+  `icc_se > 1 - rho`; a Bonett-scale SE (of `ln(1 - rho)`, what `es_from_icc()`,
+  `es_from_cronbach_alpha()` and `es_from_omega()` return by default) shrinks like
+  `1/sqrt(n)` while `1 - rho` does not, so at `rho = 0.94` it dropped below the gate
+  from about n = 1200 and the SEM standard error came out 17.8x too large with no
+  warning. When `n_sample` is known the gate is now `3 (1 - rho)/sqrt(n - 2)`, the
+  ceiling of a raw-scale SE from that sample (`se_raw <= 2 (1 - rho)/sqrt(n - 2)` for
+  alpha and for a k-measurement ICC alike), which the Bonett SE exceeds for any
+  `rho > 0.53`. New `icc_se_scale = "bonett"` converts such an SE instead of guessing.
+- **`compute_sem(reliability = , reliability_se = )`** are aliases of `icc` / `icc_se`:
+  `SEM = SD sqrt(1 - rho)` holds for alpha and omega too. Its documentation now says
+  which k an alpha needs: `n_measurements = n_items`, since `SD^2 (1 - alpha) = k MSE`
+  with `(n - 1)(k - 1)` residual df; the default 2 (test-retest) leaves the SEM SE
+  `sqrt(k - 1)` times too large on an alpha, 6.8x for a 47-item scale. It also says
+  not to pass `icc_se` when alpha and SD come from the same table (that is the
+  same-sample regime; the delta method overstated the SE by 42% on a real row).
+- **`compute_sdc(level = )`**: the SDC's own confidence level (default 0.95). `0.90`
+  gives the MDC90 and `2 * pnorm(1) - 1` the MDC67 (`sqrt(2) SEM`), both previously
+  unreachable. The SE and the rescaled interval carry the same multiplier; the 95%
+  Wald fallback on the SDC estimate is unchanged.
+- **`es_from_cronbach_alpha()` and `es_from_omega()` hand a reported interval back at
+  its own bounds** and report `alpha_se_source` / `omega_se_source`, exactly as
+  `es_from_icc()` now does: the symmetric rebuild (`0.74-0.92` returned as
+  `0.76-0.94`) had been fixed on the ICC route only.
+- **A reported reliability SE above its raw-scale ceiling is flagged** (new
+  `[UNUSUAL]` flag V47, data preserved). `cronbach_alpha_se`, `omega_se` and `icc_se`
+  are read on the natural scale and were only sign-checked, so an SE of 0.20 at
+  alpha = 0.90, n = 500 -- 30x the closed form, larger than `1 - alpha`, the
+  signature of a Bonett-scale SE, a CI half-width or a variance in the SE column --
+  went through with an empty flag string and a 900x-deflated weight. The gate is the
+  one `compute_sem()` uses: `1 - rho`, or `3 (1 - rho)/sqrt(n - 2)` when `n_sample`
+  is known.
+- **Near-perfect omega** (new flag C9, threshold `omega_max = 0.99`): the third
+  reliability measure had no magnitude check at all; alpha = 0.995 was flagged,
+  omega = 0.995 was not.
+- **A bare omega no longer leaves the pool silently** (new `[INFO]` flag V46). Under
+  the default `omega_se_source = "reported"` an omega with neither `omega_se` nor a
+  CI keeps its estimate and is dropped by `summary()` with no weight; that convention
+  stands, but the row now carries a flag naming both ways out (report the SE/CI, or
+  `omega_se_source = "closed_form"`), and the `guidance` text names the second one
+  too. Measured on a real reliability-generalisation sheet: 28 of 285 rows were
+  leaving this way with nothing said.
+- **`es_from_icc()` hands a reported interval back at its own bounds** (mapped onto
+  the analysis scale; on the Bonett scale they swap). It used to collapse the CI to
+  one SE and rebuild a symmetric interval, so `0.85 (0.74-0.92)` came back as
+  `0.76-0.94`. The width, hence the SE and the weight, is unchanged. A new
+  `icc_se_source` column names the regime that set the SE (`reported_se`,
+  `reported_ci`, `closed_form`), which `info_used = "icc"` did not reveal.
 - **Pre/post and paired standard errors now follow `smd_var` on every branch.** The
   `morris_drm` branch of the single-group kernel (the default for mean-change and paired
   t/F data) applied Hedges' J-squared to its whole variance (Borenstein) while the
@@ -123,9 +325,13 @@ What moves, and roughly by how much:
   `user_es_*` correlation and the `smd_to_cor = "lipsey_cooper"` branch returned
   `r +/- t se` on the r scale, which leaves [-1, 1] at small n: `r = -0.226, n = 5`
   gave `[-1.74, 1.28]`, `r = 0.85, n = 8` gave `[0.59, 1.11]`. The other correlation
-  routes already back-transformed. The `[INFO]` "Wald interval escapes the parameter
-  space" flag now fires only on a user-supplied interval, which is handed back as
-  entered.
+  routes already back-transformed. The `[INFO]` "interval escapes the parameter
+  space" flag now fires on a user-supplied interval (handed back as entered) and on
+  the default `smd_to_cor = "viechtbauer"` branch, whose inverse `tanh(z/a)/a` is
+  bounded by `1/a` (1.12 at a 50/50 split), not by 1: it escapes above roughly
+  d = 2 at n = 20 and on four rows of `df.haza` at `measure = "r"`. Its message no
+  longer calls that construction a symmetric Wald interval, and names
+  `smd_to_cor = "lipsey_cooper"` as the bounded alternative.
 - **Odds ratio to risk ratio: the reconstructed 2x2 table is no longer rounded to whole
   counts unconditionally.** A reported OR of 2.00 on margins 40/60 and 30/70 admits no
   integer table; rounding replaced it with 16/24/14/46, whose odds ratio is 2.19, and
@@ -146,14 +352,21 @@ What moves, and roughly by how much:
   to an infinite standard error on the `rr`, `rd`, `md`, `ancova_md`, `mean_change`
   and `linreg_b` routes. Both now return `NA`. A `p` of exactly 1 is kept where it is
   the ordinary boundary `t = 0` / `chi-square = 0` (a null estimate with a finite
-  standard error). The guard lives in the routes, so direct callers get the same
-  behaviour as `convert_df()`.
+  standard error), but `p > 1` is refused everywhere: on the statistic-inverting
+  routes `qt(p/2, df, lower.tail = FALSE)` is negative above 1, so `p = 1.5` came back
+  as a sign-flipped effect size with an ordinary standard error (`d = -0.175`,
+  `se = 0.259` at n = 30/30), which `convert_df(correct_inputs = FALSE)` flagged
+  `[INVALID]` and pooled regardless. The guard lives in the routes, so direct callers
+  get the same behaviour as `convert_df()`.
 
 Diagnostic checks that now behave differently (metaDETECT):
 
 - A6 (CI width versus standard error) now runs for `or`/`rr`/`irr`/`hr`, so new flags will
   appear where none did; it no longer false-fires on package-computed correlations.
-- B3/B5/B6 no longer fire on person-time NNT rows; B5 uses the correct harm-side bound.
+- B3/B5/B6 no longer fire on person-time NNT rows; B5 uses the correct harm-side bound,
+  and no longer fires on an NNT that exactly attains its floor (a zero-event exposed
+  arm is 100% elimination, `NNT = 1/BR` to the ulp; `summary()` carried it two ulp
+  below, and on any non-dyadic rate the bare `<` stamped the boundary `[INVALID]`).
 - D1 gained minimum-deviation floors for `dw`/`gw`/`rp`/`zp`; D2's risk-ratio
   normalisation and D3's spread scale were re-derived; V29's ceiling is now sample-size
   aware.

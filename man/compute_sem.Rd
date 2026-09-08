@@ -4,12 +4,24 @@
 \alias{compute_sem}
 \title{Compute Standard Error of Measurement (SEM) from reliability and SD}
 \usage{
-compute_sem(sd, icc, n_sample, icc_se, n_measurements = 2)
+compute_sem(
+  sd,
+  icc,
+  n_sample,
+  icc_se,
+  n_measurements = 2,
+  reliability,
+  reliability_se,
+  icc_se_scale = "raw"
+)
 }
 \arguments{
 \item{sd}{standard deviation of the PROM/test scores}
 
-\item{icc}{intraclass correlation coefficient (test-retest reliability)}
+\item{icc}{reliability coefficient of the scores. Named for the test-retest
+ICC, but \eqn{SEM = SD \sqrt{1 - \rho}} holds for any reliability
+\eqn{\rho} (Cronbach's alpha, McDonald's omega); \code{reliability} is an
+alias of this argument.}
 
 \item{n_sample}{sample size (used for the SEM sampling-variance estimation).
 Required in both variance regimes: it feeds \eqn{Var(SD)} in the
@@ -25,11 +37,44 @@ Note that \code{\link{es_from_icc}} under its default
 \code{icc_to_es = "raw"}, which returns the raw-scale SE directly).
 When supplied, the ICC is treated as an independent external estimate;
 when omitted, the ICC and SD are assumed to come from the same sample
-(see Details).}
+(see Details). A scale mix-up is warned about when the supplied value
+exceeds \eqn{1 - \rho}, or, when \code{n_sample} is known, when it exceeds
+\eqn{3 (1 - \rho) / \sqrt{n - 2}}: a raw-scale SE from a sample of that
+size cannot be larger (for alpha and for a k-measurement ICC alike,
+\eqn{se_{raw} \le 2 (1 - \rho) / \sqrt{n - 2}}), whereas the Bonett SE
+shrinks like \eqn{1/\sqrt{n}} and so, for a large sample, sits BELOW
+\eqn{1 - \rho} -- the only gate this function used to have, which went
+blind exactly on the large normative samples where the mix-up costs most
+(at \eqn{\rho = 0.94}, n = 1500 the Bonett SE is 0.050 against a gate of
+0.056, and the SEM standard error came out 17.8 times too large with no
+warning). The n-aware gate can misfire when the reliability comes from a
+sample much smaller than the one behind \code{sd} (the raw SE then scales
+with the smaller n); it is a warning only and the value is used as given.}
 
-\item{n_measurements}{number of measurement occasions or raters (k) used to
-estimate the ICC; default 2 (test-retest); must be >= 2. Only used when
-\code{icc_se} is not supplied.}
+\item{n_measurements}{the k behind the reliability coefficient; must be >= 2;
+only used when \code{icc_se} is not supplied. For a test-retest or
+inter-rater ICC it is the number of occasions or raters, and the default 2
+is right. \strong{For Cronbach's alpha (or omega) it is the number of
+items, \code{n_items}, not 2}: \eqn{SD^2 (1 - \alpha) = k \times MSE} from the
+persons-by-items ANOVA (Hoyt), so the residual behind the same-sample
+chi-square variance carries \eqn{(n - 1)(k - 1)} degrees of freedom with
+\eqn{k} the item count. Left at the default on a 47-item scale, the SEM
+standard error is \eqn{\sqrt{46} = 6.8} times too large and the exact
+chi-square interval correspondingly too wide, which goes straight into the
+weights of a pooled SDC/MDC. The SEM itself does not depend on k.}
+
+\item{reliability}{alias of \code{icc}, for callers whose coefficient is an
+alpha or an omega rather than an ICC. Supply one of the two, not both.}
+
+\item{reliability_se}{alias of \code{icc_se}.}
+
+\item{icc_se_scale}{the scale \code{icc_se} is on: \code{"raw"} (default, the
+coefficient scale) or \code{"bonett"}, the \eqn{\ln(1 - \rho)} scale that
+\code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} and
+\code{\link{es_from_omega}} return under their default \code{*_to_es =
+"bonett"}. Under \code{"bonett"} the SE is converted here
+(\code{raw_se = bonett_se * (1 - rho)}), so those routes' \code{*_se}
+columns can be passed straight through.}
 }
 \value{
 A data.frame with the SEM, its standard error and 95\% CI.
@@ -103,6 +148,16 @@ which to widen it -- so when the ICC is an absolute-agreement one and a
 systematic occasion or rater effect is plausible, read the SE and CI as a
 lower bound on the uncertainty. A consistency ICC(3,1) is unaffected
 (measured coverage 0.949 at \eqn{n = 30}, 0.957 at \eqn{n = 100}).
+
+\strong{Which regime a reliability generalisation is in.} When alpha (or omega) and
+the SD are read from the same table of the same study -- the usual case, and the
+design requirement of a COSMIN-style RG -- the coefficient is not an external
+estimate and \code{icc_se} must \emph{not} be passed, even though the
+\code{es_from_cronbach_alpha()} / \code{es_from_omega()} output makes it easy to.
+Passing it switches to the delta-method regime, which treats SD and reliability
+as independent and overstates the SEM standard error by 2-6x (measured +42\\% on
+a real 47-item row). Use \code{n_measurements = n_items} instead (see the
+argument).
 
 Degenerate inputs: \code{n_measurements} = 1 makes the same-sample df zero,
 so the SE and CI are returned as \code{NA} with a warning; an ICC > 1 is

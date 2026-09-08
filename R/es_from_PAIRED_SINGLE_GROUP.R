@@ -183,8 +183,10 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
     mdw_sd_post <- .nonneg_or_na(mean_sd_exp[nn_miss])
 
     mdw[nn_miss] <- mean_exp[nn_miss] - mean_pre_exp[nn_miss]
+    # the guarded r (|r| >= 1 -> NA) and the zero-aware cross term, as the kernel
     mdw_var <- (mdw_sd_pre^2 + mdw_sd_post^2 -
-                2 * r_pre_post_exp[nn_miss] * mdw_sd_pre * mdw_sd_post) / n_exp[nn_miss]
+                .pre_post_cross(.guard_r_pre_post(r_pre_post_exp[nn_miss]),
+                                mdw_sd_pre, mdw_sd_post)) / n_exp[nn_miss]
     mdw_se[nn_miss] <- sqrt(mdw_var)
     mdw_ci_lo[nn_miss] <- mdw[nn_miss] - qt(0.975, n_exp[nn_miss] - 1) * mdw_se[nn_miss]
     mdw_ci_up[nn_miss] <- mdw[nn_miss] + qt(0.975, n_exp[nn_miss] - 1) * mdw_se[nn_miss]
@@ -886,6 +888,15 @@ es_from_paired_t_single_group <- function(paired_t_exp, n_exp, r_pre_post_exp = 
   reverse_paired_t[is.na(reverse_paired_t)] <- FALSE
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(paired_t_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
+  # A scalar reverse_paired_t (the natural "no row is reversed" call) made
+  # ifelse(reverse_paired_t, -d, d) length 1, which was then recycled over the frame:
+  # every row got row 1's d and g beside its own SE. The one route among 93 that
+  # lacked the recycling line its siblings have (AUDIT-2026-09-07).
+  .a <- .recycle_rows(list(paired_t_exp = paired_t_exp, n_exp = n_exp,
+                           r_pre_post_exp = r_pre_post_exp, reverse_paired_t = reverse_paired_t),
+                      .n_rows(paired_t_exp, n_exp, r_pre_post_exp, reverse_paired_t),
+                      "es_from_paired_t_single_group")
+  list2env(.a, environment())
 
   pre_post_to_smd <- .validate_pre_post_to_smd(
     pre_post_to_smd,

@@ -66,7 +66,7 @@
 #'   Fisher's z. So under the default a \code{measure = "z"} review holding both SMD
 #'   studies and correlation studies pools two transforms; flag E8 reports it, and
 #'   \code{smd_to_cor = "lipsey_cooper"} puts the whole pool on Fisher's z.
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. It governs the two-group SMD routes and, since 2.1.0, every pre/post and paired route as well (all four \code{pre_post_to_smd} standardizers, single-group, two-group and pooled): "hedges_olkin" reproduces \code{metafor}'s \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} variances exactly, "borenstein" applies \eqn{J^2} to the d-scale variance throughout (Borenstein et al. 2009, CMA). The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. It governs the two-group SMD routes and, since 2.0.1, every pre/post and paired route as well (all four \code{pre_post_to_smd} standardizers, single-group, two-group and pooled): "hedges_olkin" reproduces \code{metafor}'s \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} variances exactly, "borenstein" applies \eqn{J^2} to the d-scale variance throughout (Borenstein et al. 2009, CMA). The standardizer is selected with \code{smd_denom}, which does change the effect size.
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance. Only the endpoint means family (es_from_means_sd/se/ci) honours this argument: rows whose effect size comes from any other method (t/F, cohen_d/hedges_g, eta-squared, point-biserial r, medians/ranges, plots, ANCOVA, raw mean differences) always use the pooled-SD standardizer, and a message lists the scoping when a non-pooled value is requested ("glass_robust" additionally has a single variance form, so smd_var is ignored for it).
 #' @param cor_to_smd formula used to convert a correlation coefficient value into a SMD.
 #' @param prop_to_es method used to compute the effect size from the proportion. Must be either "raw", "logit" or "freeman_tukey" (see \code{\link{es_from_prop_single_group}}).
@@ -512,7 +512,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # the SMD via any other route keep the pooled-SD standardizer. Say so once,
   # or a "Glass" analysis silently mixes estimands across methods.
   .denom_used <- .normalize_smd_denom(x[, "smd_denom"])
-  if (any(!is.na(.denom_used) & .denom_used != "pooled")) {
+  if (verbose && any(!is.na(.denom_used) & .denom_used != "pooled")) {
     message(
       "Note: smd_denom is honoured by the endpoint means family only ",
       "(es_from_means_sd, es_from_means_se, es_from_means_ci).\n  Rows whose effect size ",
@@ -605,13 +605,20 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # would never fire the flag. NA is left as NA. .normalise_icc_type() would map it to
   # "agreement", but V31 and es_from_icc() already treat an absent value as the
   # default, and rewriting NA into the column would misreport what the user supplied.
+  # An unrecognised label is recorded for the Tier-1 flag below and left NA in the
+  # column (it resolves to the package default downstream, like a blank), rather than
+  # rewritten into the literal 'agreement' the user never typed.
+  .icc_unrec <- NULL
   if ("icc_type" %in% colnames(x)) {
     keep_na <- is.na(x$icc_type)
+    unrec <- .icc_type_unrecognised(x$icc_type)
+    .icc_unrec <- list(flag = unrec, raw = as.character(x$icc_type))
     x$icc_type <- .normalise_icc_type(x$icc_type, warn = FALSE)
-    x$icc_type[keep_na] <- NA
+    x$icc_type[keep_na | unrec] <- NA
   }
 
   validation <- .validate_input_data(x, max_asymmetry = max_asymmetry, verbose = verbose,
+                                      icc_type_unrecognised = .icc_unrec,
                                       enable_informational = enable_info,
                                       sd_ratio_max = sd_ratio_max_val,
                                       sd_ratio_bl_ep_min = sd_ratio_bl_ep_min_val,
@@ -763,6 +770,28 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_g = reverse_g
   ))
 
+
+  # An omitted n_cov_ancova on a row that carries adjusted input means q = 0 (no
+  # covariate beyond the grouping factor), the reading .es_from_d() documents for a
+  # direct call; in the pipeline the cell is NA rather than missing, so the adjusted df
+  # was NA, measure = "d" returned an estimate with NA bounds and measure = "g" nothing
+  # (AUDIT-2026-09-07). Fill it, and say so.
+  if ("n_cov_ancova" %in% colnames(x)) {
+    .adj_in <- intersect(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled",
+                           "ancova_md", "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
+                           "etasq_adj", "cohen_d_adj", "plot_ancova_mean_exp", "user_es_adj"),
+                         colnames(x))
+    .has_adj <- rep(FALSE, nrow(x))
+    for (cc in .adj_in) .has_adj <- .has_adj | !is.na(x[[cc]])
+    .fill_q <- which(is.na(x$n_cov_ancova) & .has_adj)
+    if (length(.fill_q) > 0) {
+      x$n_cov_ancova[.fill_q] <- 0
+      for (i in .fill_q) {
+        msg <- "[INFO] 'n_cov_ancova' not provided: the adjusted degrees of freedom are computed with q = 0 covariates beyond the grouping factor"
+        validation$issues[i] <- if (nzchar(validation$issues[i])) paste(validation$issues[i], msg, sep = "; ") else msg
+      }
+    }
+  }
 
   # OR ----------------------------------------------
   # es_from_or() is the OR-alone route: it has no reported uncertainty to work from,

@@ -1,0 +1,57 @@
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 
+aggregates-fresh: ................................................................................................................................................................
+allocation-scope: .............................or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+........or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+or_to_cor = 'bonett': row(s) 1 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+..
+app-default-target: .......................................................................
+own-target-is-estimand: ............................................................................................................................................................  [03_2x2_to_cor] 20/120 conditions dropped: phi unattainable at those marginals (max |phi| is bounded by the margins)
+  [03_2x2_to_cor] 20/120 conditions dropped: phi unattainable at those marginals (max |phi| is bounded by the margins)
+  [07_ancova_to_smd] 60/540 conditions dropped: smaller arm < 10 (per-arm adjusted SD not comparable to a pooled residual SD)
+  [08_pre_post_to_smd] 432 conditions, 0 dropped (all cells attainable); 144 (33%) have a correctly specified r_pre_post
+or_to_cor = 'bonett': row(s) 3 do not carry the inputs this conversion requires, so their R and Z were obtained with 'digby' instead. 'bonett' needs 'n_sample' together with one of ('n_exp', 'n_nexp') and one of ('n_cases', 'n_controls'): its coefficient reads all three margins, and 'small_margin_prop' is DERIVED from them, so supplying it on its own does not make the row eligible. 'digby' and 'pearson' need no margins at all.
+  [09_or_to_cor] 20/120 CAT conditions dropped: phi not attainable at those margins
+.....    own-vs-population separation by study: 01_smd_to_cor=TRUE, 03_2x2_to_cor_CAT=TRUE, 03_2x2_to_cor_CONT=TRUE, 07_ancova_to_smd=TRUE, 08_pre_post_to_smd=TRUE, 09_or_to_cor_CONT=TRUE, 09_or_to_cor_CAT=TRUE
+..
+performance-counts: ............................................................................
+prepost-kernel-coverage: ................................................
+published-numbers: ....................................................................................................................................
+runner-registry: ..........................................................
+sparsity-diagnostic: ...............................
+study-04-vanderweele-ci: ..................................    [outside band: br = 0.05, rr = 2.0] coverage = 0.909
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+....
+study-05-invariants: ........................................
+study-10-reliability: ........................metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+...metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+....metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+.........
+study-11-reliability-se: .....................................................metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+....................................................................
+
+══ DONE ════════════════════════════════════════════════════════════════════════
+💅 Your tests are beautiful 💅
+
+SIMULATION TESTS: PASS 1017  FAIL 0  ERROR 0  SKIP 0 

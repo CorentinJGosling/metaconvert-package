@@ -85,6 +85,14 @@
   reverse[is.na(reverse)] <- FALSE
   smd_var <- .normalize_smd_var(smd_var)
   if (length(smd_var) == 1) smd_var <- rep(smd_var, length(mean_exp))
+  # The control SD is DIVIDED by here (the pooled branch squares its SDs, so a
+  # negative one was harmless there and the guard sweep, which ran the default
+  # smd_denom only, could not see this): a negative control SD sign-flipped d, g, r, z
+  # and logOR with a correct positive SE. .positive_or_na() blanks it instead
+  # (R/internal_guards.R). The exposed SD enters the robust variance squared, but an
+  # impossible value is blanked on both arms alike.
+  mean_sd_nexp <- .positive_or_na(mean_sd_nexp)
+  mean_sd_exp <- .positive_or_na(mean_sd_exp)
 
   di   <- (mean_exp - mean_nexp) / mean_sd_nexp           # uncorrected Glass delta
   df_g <- n_nexp - 1
@@ -118,6 +126,26 @@
   es$d_ci_lo <- es$d - qt(.975, df_g) * es$d_se
   es$d_ci_up <- es$d + qt(.975, df_g) * es$d_se
   es
+}
+
+# Complete the arm sizes from whatever the caller supplied, in the one order every
+# d/g route must agree on: n_sample with ONE known arm determines the other
+# (n_nexp = n_sample - n_exp), n_sample ALONE is split 50/50, and n_sample is completed
+# from the arms when absent. It used to be written out in .es_from_d() only, and the
+# user-input 'g' case built its df from the raw n_exp + n_nexp - 2 BEFORE any of this
+# ran: with n_sample alone that df was NA, J fell back to 1, the entered g went into
+# .es_from_d() as a d and was multiplied by J(n_sample - 2) a second time (0.5 came
+# back as 0.4788; AUDIT-2026-09-07 blocker 1). The r/z user cases and the linreg
+# routes carried the older n_sample / 2 fill on top of a known arm. One definition,
+# used by all of them, so the same design entered in any of the three forms lands on
+# the same df.
+.fill_arms <- function(n_exp, n_nexp, n_sample) {
+  n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
+  n_exp  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
+  n_sample <- ifelse(!is.na(n_sample), n_sample, n_exp + n_nexp)
+  n_exp <- ifelse(!is.na(n_exp), n_exp, n_sample / 2)
+  n_nexp <- ifelse(!is.na(n_nexp), n_nexp, n_sample / 2)
+  list(n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample)
 }
 
 .es_from_d <- function(d, d_se, n_exp, n_nexp, n_sample, smd_to_cor = "viechtbauer",
@@ -186,9 +214,10 @@
   # ========= FLIP THE EFFECT SIZE ========== #
   d <- ifelse(reverse, -d, d)
   # ========= homogeneize sample sizes ========== #
-  n_sample <- ifelse(!is.na(n_sample), n_sample, n_exp + n_nexp)
-  n_exp <- ifelse(!is.na(n_exp), n_exp, n_sample / 2)
-  n_nexp <- ifelse(!is.na(n_nexp), n_nexp, n_sample / 2)
+  # n_sample with one arm determines the other; the balanced back-fill is for
+  # n_sample ALONE (see .fill_arms(), shared with the user-input and linreg routes).
+  .arms <- .fill_arms(n_exp, n_nexp, n_sample)
+  n_exp <- .arms$n_exp; n_nexp <- .arms$n_nexp; n_sample <- .arms$n_sample
 
   df <- ifelse(adjusted,
     n_exp + n_nexp - 2 - n_cov_ancova,
@@ -228,8 +257,12 @@
     )
   )
 
-  d_ci_lo <- d - d_se * qt(.975, df)
-  d_ci_up <- d + d_se * qt(.975, df)
+  # with no sample size at all (or + logor_se only) df is NA; d and d_se are still
+  # fully determined, so the interval is built on the normal quantile like the
+  # logor / r / z intervals of the same row instead of being left NA
+  .crit_d <- ifelse(is.na(df), qnorm(.975), qt(.975, df))
+  d_ci_lo <- d - d_se * .crit_d
+  d_ci_up <- d + d_se * .crit_d
 
   # ========= OR ========= #
   logor <- d * pi / sqrt(3)

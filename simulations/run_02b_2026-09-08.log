@@ -1,0 +1,15 @@
+harness loaded. studies available: run_01, run_02, run_03, run_04, run_05, run_06, run_07, run_08, run_09, run_10, run_11, run_99
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 02a: r -> SMD, GROUPS mechanism (r is a genuine point-biserial)
+  [02a_cor_to_smd_GROUPS] 60 conditions, none dropped (all arms >= 2)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/02a_cor_to_smd_GROUPS_raw_nrep1000.rds
+  [02a_cor_to_smd_GROUPS] 60 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/02a_cor_to_smd_GROUPS_nrep1000.csv
+STUDY 02b: r -> SMD, CONT mechanism (r is continuous-continuous; the target is the d a split would have produced)
+  [02b_cor_to_smd_CONT] 60 conditions, none dropped (all arms >= 2)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/02b_cor_to_smd_CONT_raw_nrep1000.rds
+  [02b_cor_to_smd_CONT] 60 conditions x 1000 reps in 0.5 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/02b_cor_to_smd_CONT_nrep1000.csv
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 

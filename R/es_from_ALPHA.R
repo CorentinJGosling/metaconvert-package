@@ -152,6 +152,12 @@
 #'  \tab \cr
 #' }
 #'
+#' The returned \code{alpha_se_source} column names the regime that set the
+#' standard error (\code{"reported_se"}, \code{"reported_ci"} or
+#' \code{"closed_form"}; \code{NA} when none). A reported confidence interval is
+#' returned at its \strong{own bounds} on the analysis scale (swapped on the Bonett
+#' scale), not rebuilt symmetrically from the standard error read off its width.
+#'
 #' @examples
 #' es_from_cronbach_alpha(
 #'   cronbach_alpha = 0.85, n_sample = 200, n_items = 10
@@ -337,8 +343,30 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   # (es = 1, se = 0) that V40 stays silent about. Guarding here would NA it, which
   # drops the row from summary() entirely.
 
+  # Provenance of the SE (the three regimes are disjoint by construction, so the
+  # order of assignment is immaterial); NA where no SE was obtained.
+  alpha_se_source <- rep(NA_character_, n)
+  alpha_se_source[!is.na(alpha_es_se)] <- "closed_form"
+  alpha_se_source[from_ci] <- "reported_ci"
+  alpha_se_source[from_se] <- "reported_se"
+  alpha_se_source[is.na(alpha_es_se)] <- NA_character_
+
+  # A REPORTED interval is handed back at its own bounds, mapped through fwd()
+  # (decreasing on the Bonett scale, so the bounds swap; increasing for
+  # hakstian_whalen and raw). It used to be collapsed to one SE and rebuilt
+  # symmetrically about the estimate -- "0.85 (0.74-0.92)" came back as 0.76-0.94 --
+  # exactly the defect fixed on es_from_icc() (COLIVE audit M3) and left here.
+  # Width, SE and weight are unchanged. Same rule as the ICC route: a reported SE
+  # beside a reported CI keeps the SE as the weight and still returns the CI.
   alpha_ci_lo <- alpha_es - qnorm(0.975) * alpha_es_se
   alpha_ci_up <- alpha_es + qnorm(0.975) * alpha_es_se
+  hand_back <- valid_es & !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains &
+    !is.na(alpha_es_se)
+  if (any(hand_back)) {
+    lo_t <- fwd(ci_lo[hand_back]); up_t <- fwd(ci_up[hand_back])
+    alpha_ci_lo[hand_back] <- pmin(lo_t, up_t)
+    alpha_ci_up[hand_back] <- pmax(lo_t, up_t)
+  }
 
   result <- data.frame(
     alpha = alpha_es,
@@ -347,6 +375,7 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
     alpha_ci_up = alpha_ci_up,
     n_sample = n_sample,
     n_items = n_items,
+    alpha_se_source = alpha_se_source,
     info_used = "cronbach_alpha"
   )
 

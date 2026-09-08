@@ -1,4 +1,4 @@
-# Third-round audit fixes (2.1.0). Every assertion here is pinned to an EXTERNAL
+# Third-round audit fixes (2.0.1). Every assertion here is pinned to an EXTERNAL
 # reference -- metafor 5.0.1, a closed form with a citation, or an identity the
 # package's own forward map must satisfy -- never to a value the code once produced.
 
@@ -56,9 +56,22 @@ test_that("a zero event count takes the +0.5 correction metafor applies, and sta
   expect_equal(r$logirr, as.numeric(m$yi), tolerance = 1e-12)
   expect_equal(r$logirr_se, sqrt(as.numeric(m$vi)), tolerance = 1e-12)
   expect_true(all(is.finite(r$logirr)) && all(is.finite(r$logirr_se)))
-  # the rate difference is on the RAW counts (finite at a zero count without the +0.5)
-  expect_equal(r$rd, x2 / t2 - x1 / t1, tolerance = 1e-12)
-  expect_equal(r$rd_se, sqrt(x1 / t1^2 + x2 / t2^2), tolerance = 1e-12)
+  # The rate difference takes the SAME correction: a zero arm contributes exactly 0 to
+  # the Poisson variance, which is the argument that moved the 2x2 risk difference onto
+  # the corrected cells. Pinned to metafor's IRD (add = 1/2, to = "only0"); metaConvert
+  # reports control minus exposed, hence the sign.
+  mi <- metafor::escalc(measure = "IRD", x1i = x1, x2i = x2, t1i = t1, t2i = t2)
+  expect_equal(r$rd, -as.numeric(mi$yi), tolerance = 1e-12)
+  expect_equal(r$rd_se, sqrt(as.numeric(mi$vi)), tolerance = 1e-12)
+  # a double-zero table keeps a finite rate difference (0, se > 0) instead of being
+  # dropped, exactly as the double-zero 2x2 keeps its risk difference; the NNT is
+  # undefined at a null difference and stays NA
+  r0 <- es_from_cases_time(n_cases_exp = 0, n_cases_nexp = 0, time_exp = 100, time_nexp = 100)
+  m0 <- metafor::escalc(measure = "IRD", x1i = 0, x2i = 0, t1i = 100, t2i = 100)
+  expect_equal(r0$rd, -as.numeric(m0$yi), tolerance = 1e-12)
+  expect_equal(r0$rd_se, sqrt(as.numeric(m0$vi)), tolerance = 1e-12)
+  expect_true(is.finite(r0$rd) && is.finite(r0$rd_se) && r0$rd_se > 0)
+  expect_true(is.na(r0$nnt))
 
   s <- .smry(data.frame(study_id = c("A", "B"), n_cases_exp = c(0, 5), n_cases_nexp = c(14, 6),
                         time_exp = c(100, 120), time_nexp = c(100, 110)), "irr")
@@ -86,10 +99,50 @@ test_that("without arm sizes the balanced-arms inversion is unchanged", {
   r <- 0.2829377771
   a <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100))
   expect_equal(a$g, metafor::transf.rtod(r), tolerance = 1e-12)
-  # only n_exp -> the other arm is back-filled, so the conversion stays balanced
-  # (compared on d: g additionally carries .es_from_d()'s J on the back-filled df)
-  b <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100, n_exp = 20))
-  expect_equal(b$d, a$d, tolerance = 1e-12)
+})
+
+# n_sample together with ONE arm determines the other (n_nexp = n_sample - n_exp). The
+# routes back-filled the missing arm as n_sample / 2 instead, so n_sample = 100 with
+# n_exp = 20 was inverted at 50/50 with a df of 78 while the design is 20/80 with a df
+# of 98: d and g came out ~2% low on fully determined inputs, and a different answer
+# from the same design entered as n_exp = 20, n_nexp = 80. (An earlier version of this
+# file pinned the balanced back-fill as the expected value.)
+test_that("n_sample + one arm is the same design as both arms, on every route that back-fills", {
+  r <- 0.2829377771
+  both <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100, n_exp = 20, n_nexp = 80))
+  one  <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100, n_exp = 20))
+  oth  <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100, n_nexp = 80))
+  for (k in c("d", "d_se", "g", "g_se", "r_se", "z_se")) {
+    expect_equal(one[[k]], both[[k]], tolerance = 1e-12, info = paste("n_exp only:", k))
+    expect_equal(oth[[k]], both[[k]], tolerance = 1e-12, info = paste("n_nexp only:", k))
+  }
+  # and the determined answer is metafor's inversion at the true split (the package
+  # reads transf.rtod() as g and derives d = g / J on the true df, cf. block 3)
+  expect_equal(one$g, metafor::transf.rtod(r, n1i = 20, n2i = 80), tolerance = 1e-10)
+  expect_equal(one$d, one$g / (1 - 3 / (4 * 98 - 1)), tolerance = 1e-5)
+
+  # the same through the pipeline, which reaches .es_from_d()'s own back-fill
+  df2 <- data.frame(study_id = c("A", "B"), pearson_r = r, n_sample = 100,
+                    n_exp = c(20, 20), n_nexp = c(NA, 80))
+  s <- .smry(df2, "g")
+  expect_equal(s$es_crude[1], s$es_crude[2], tolerance = 1e-12)
+  expect_equal(s$se_crude[1], s$se_crude[2], tolerance = 1e-12)
+  # the user-input r branch too. It needs a user_se_crude: without one both rows come
+  # back NA and expect_equal(NA, NA) passes whatever the branch does (the
+  # AUDIT-2026-09-07 audit found this block vacuous while the branch still back-filled
+  # n_sample / 2 on top of the known arm).
+  df3 <- data.frame(study_id = c("A", "B"), user_es_original_measure_crude = "r",
+                    user_es_crude = r, user_se_crude = (1 - r^2) / sqrt(99),
+                    n_sample = 100, n_exp = c(20, 20), n_nexp = c(NA, 80))
+  s3 <- .smry(df3, "g")
+  expect_false(anyNA(s3$es_crude))
+  expect_equal(s3$es_crude[1], s3$es_crude[2], tolerance = 1e-12)
+  expect_equal(s3$se_crude[1], s3$se_crude[2], tolerance = 1e-12)
+  expect_equal(s3$es_crude[1], 0.5, tolerance = 1e-6)
+  # with n_sample ALONE nothing changes: both arms are unknown and 50/50 is the only
+  # available assumption
+  alone <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100))
+  expect_equal(alone$g, metafor::transf.rtod(r), tolerance = 1e-12)
 })
 
 test_that("the user-input r branch also honours supplied arm sizes", {
@@ -139,19 +192,38 @@ test_that("p <= 0 yields NA on every route; p >= 1 yields NA only where se = |es
   )
   for (nm in names(stat)) {
     df <- stat[[nm]][[1]]; measure <- stat[[nm]][[2]]; col <- stat[[nm]][[3]]
-    df[[col]] <- 0
-    s <- .smry(df, measure)
-    expect_true(is.na(s$es_crude) && is.na(s$se_crude), info = paste(nm, "p = 0"))
+    for (p in c(0, -0.2, 1.5)) {
+      df[[col]] <- p
+      s <- .smry(df, measure)
+      expect_true(is.na(s$es_crude) && is.na(s$se_crude), info = paste(nm, "p =", p))
+    }
     # p = 1 is the ordinary t = 0 / chi-square = 0 boundary: a finite null estimate
     df[[col]] <- 1
     s <- .smry(df, measure)
     expect_true(is.finite(s$es_crude) && is.finite(s$se_crude), info = paste(nm, "p = 1"))
+  }
+  # p > 1 is not a boundary on ANY route: qt(p/2, df, lower.tail = FALSE) is negative
+  # for p/2 > 0.5, so before the guard covered it the t / F / point-biserial / paired
+  # routes returned a sign-flipped estimate with an ordinary-looking SE.
+  for (nm in setdiff(names(se_ratio), "or")) {
+    df <- se_ratio[[nm]][[1]]; measure <- se_ratio[[nm]][[2]]; col <- se_ratio[[nm]][[3]]
+    df[[col]] <- -0.2
+    s <- .smry(df, measure)
+    expect_true(is.na(s$es_crude) && is.na(s$se_crude), info = paste(nm, "p = -0.2"))
+    df[[col]] <- 1.5
+    s <- .smry(df, measure)
+    expect_true(is.na(s$es_crude) && is.na(s$se_crude), info = paste(nm, "p = 1.5"))
   }
 
   # direct routes (the metaumbrella path) behave the same as convert_df()
   expect_true(is.na(.quiet(es_from_or_pval(or = 2, or_pval = 1, n_exp = 40, n_nexp = 60))$logor_se))
   expect_true(is.na(.quiet(es_from_rr_pval(rr = 2, rr_pval = 0, n_exp = 40, n_nexp = 60))$logrr_se))
   expect_true(is.na(.quiet(es_from_student_t_pval(student_t_pval = 0, n_exp = 40, n_nexp = 60))$d))
+  expect_true(is.na(.quiet(es_from_student_t_pval(student_t_pval = 1.5, n_exp = 40, n_nexp = 60))$d))
+  expect_true(is.na(.quiet(es_from_paired_t_pval(paired_t_pval_exp = 1.5, paired_t_pval_nexp = .3,
+    n_exp = 40, n_nexp = 60, r_pre_post_exp = .6, r_pre_post_nexp = .6))$d))
+  expect_true(is.na(.quiet(es_from_or_pval(or = 2, or_pval = 1.5, n_exp = 40, n_nexp = 60))$logor_se))
+  expect_equal(.quiet(es_from_student_t_pval(student_t_pval = 1, n_exp = 40, n_nexp = 60))$d, 0)
 })
 
 # --- 9. risk difference takes the +0.5 correction on a zero-cell table -----------

@@ -48,6 +48,11 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
   if (length(reverse_pt_bis_r) == 1) reverse_pt_bis_r = c(rep(reverse_pt_bis_r, length(pt_bis_r)))
   if (length(reverse_pt_bis_r) != length(pt_bis_r)) stop("The length of the 'reverse_pt_bis_r' argument is incorrectly specified.")
 
+  # |r| >= 1 makes sqrt(1 - r^2) zero or NaN: r = 1 returned d = Inf with se = Inf,
+  # |r| > 1 leaked a bare "NaNs produced" warning. Direct-call backstop for the V11
+  # bound convert_df() applies (AUDIT-2026-09-07).
+  pt_bis_r[!is.na(pt_bis_r) & abs(pt_bis_r) >= 1] <- NA_real_
+
   df <- n_exp + n_nexp - 2
   h <- df / n_exp + df / n_nexp
   p <- n_exp / (n_exp + n_nexp)

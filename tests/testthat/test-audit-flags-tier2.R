@@ -105,6 +105,42 @@ test_that("AUDIT-445: B5 uses the harm-side bound 1/(1-BR), not 1/BR, for a nega
 })
 
 # ---------------------------------------------------------------------------
+# B5 compared |NNT| < 1/BR with no tolerance, and summary() carries the estimate a
+# couple of ulp below the route's own value. A zero-event exposed arm is EXACTLY the
+# attainable boundary (100% elimination, NNT = 1/BR), and on any non-dyadic rate the
+# comparison fired: "Minimum possible person-time NNT = 7.1 - reported |NNT| = 7.143".
+# [INVALID] is reserved for arithmetically impossible values; the floor itself is not.
+# ---------------------------------------------------------------------------
+test_that("B5 does not fire on an NNT that exactly attains its own floor (both branches)", {
+  # person-time: 0 events vs c events over equal person-time gives NNT = 1/(c/t) = 1/BR
+  for (c_ctrl in c(14, 7, 3, 20, 25)) {
+    df <- data.frame(study_id = "A", n_cases_exp = 0, n_cases_nexp = c_ctrl,
+                     time_exp = 100, time_nexp = 100)
+    nnt <- audit_summary(df, "nnt")
+    expect_equal(abs(nnt$es_crude), 100 / c_ctrl, tolerance = 1e-10, info = c_ctrl)
+    expect_false(grepl("Minimum possible person-time NNT", nnt$flags_crude, fixed = TRUE),
+                 info = paste("person-time floor, c =", c_ctrl))
+  }
+  # risk: RD = BR - 0 with an explicit baseline_risk equal to the control risk
+  for (c_ctrl in c(14, 7, 3, 20, 25)) {
+    df <- data.frame(study_id = "A", n_cases_exp = 0, n_controls_exp = 100,
+                     n_cases_nexp = c_ctrl, n_controls_nexp = 100 - c_ctrl,
+                     baseline_risk = c_ctrl / 100)
+    nnt <- audit_summary(df, "nnt")
+    expect_false(grepl("Minimum possible NNT", nnt$flags_crude, fixed = TRUE),
+                 info = paste("risk floor, c =", c_ctrl))
+  }
+  # ... while a value genuinely below the floor still fires. Only the risk branch can
+  # be driven there from the package's own routes: on the person-time branch the
+  # difference is c/t2 - a/t1 <= c/t2 (sample-derived) or rate * (1 - IRR) <= rate
+  # (external), so |NNT| >= 1/rate always holds and the floor is attained, never
+  # crossed -- ulp noise at the boundary was the ONLY thing that branch ever flagged.
+  df <- data.frame(study_id = "A", n_cases_exp = 0, n_controls_exp = 100,
+                   n_cases_nexp = 14, n_controls_nexp = 86, baseline_risk = 0.10)
+  expect_true(grepl("Minimum possible NNT", audit_summary(df, "nnt")$flags_crude, fixed = TRUE))
+})
+
+# ---------------------------------------------------------------------------
 # AUDIT line 555 - A6 treats "r" as a symmetric-t-interval measure, but the
 # package builds the r CI by back-transforming a symmetric interval on the
 # variance-stabilised z scale (smd_to_cor) or on the Fisher z scale (tetrachoric

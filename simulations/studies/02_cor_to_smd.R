@@ -74,9 +74,17 @@
 ##
 ## WHAT THIS DESIGN IS BUILT TO MEASURE, AND ONE THING IT IS NOT
 ##
-##   1. Group balance. Both shipped routes are written at p = 0.5: cooper's `2` is
+##   1. Group balance. Both shipped routes WERE written at p = 0.5: cooper's `2` is
 ##      1/sqrt(p(1-p)) there, and viechtbauer's lambda is dnorm(qnorm(p))/
-##      sqrt(p(1-p)) there. For cooper this is FAITHFUL TO ITS SOURCE -- Mathur &
+##      sqrt(p(1-p)) there. SINCE 2.0.1 THAT IS TRUE OF COOPER ONLY: supplied
+##      n_exp/n_nexp are handed to metafor::transf.rtod() (NEWS 2.0.1), so with arm
+##      sizes the shipped viechtbauer route IS the `metafor_rtod_np` candidate below
+##      and its own estimand is the biserial inverse at the observed split. The
+##      study supplies arms throughout, so `viechtbauer` is scored against
+##      own_bis_p; without arms the route still inverts at 0.5. The aggregate
+##      shipped before 2026-09-08 scored it against the p = 0.5 map and reported
+##      the estimand gap as bias (0.042 at p = 0.15 in 02a, where the split-matched
+##      figure is 0.003; mean |bias| over the grid 0.026 against 0.010). For cooper this is FAITHFUL TO ITS SOURCE -- Mathur &
 ##      VanderWeele Eq (1.1) is stated for the balanced point-biserial -- so it is
 ##      a scope limit, not a coding error. What is worth measuring is the COST:
 ##      at the population value, true two-group d = 0.8 with r the matching
@@ -158,7 +166,8 @@
 ## Composing the two gives every route in the study as one two-parameter family
 ## (k = correlation-scale multiplier, p = group proportion):
 ##   cooper      k = 1,               p = 0.5
-##   viechtbauer k = lambda,          p = 0.5
+##   viechtbauer k = lambda,          p = 0.5   (n_sample alone; before 2.0.1, always)
+##   viechtbauer k = .split_factor(p) p = observed (arm sizes supplied, 2.0.1+)
 ##   pb_exact_p  k = 1,               p = observed
 ##   biserial_p  k = .split_factor(p) p = observed
 .k_p_to_d <- function(r, k, p) .pb_to_d(k * r, p)
@@ -268,7 +277,7 @@ estimate_cor_to_smd <- function(dat, cond) {
   rho  <- dat$r_pop[1]
   df   <- dat$n_sample - 2
   ones <- rep(1, n_r)
-  lam  <- .split_factor(0.5)   # what BOTH shipped routes hard-code
+  lam  <- .split_factor(0.5)   # what cooper hard-codes (and viechtbauer without arms)
   k_p  <- .split_factor(p)
 
   pk <- function(res, measure, label, own) {
@@ -276,10 +285,11 @@ estimate_cor_to_smd <- function(dat, cond) {
     x$route <- "package"; x$theta_own <- own; x
   }
 
-  ## n_exp/n_nexp are supplied throughout. They do not reach the transform in any
-  ## shipped route -- that is the point of finding 1 -- and since they always sum
-  ## to n_sample the CI df is n-2 either way; passing them changes nothing and
-  ## keeps one code path across the two mechanisms.
+  ## n_exp/n_nexp are supplied throughout. Since 2.0.1 they reach ONE shipped
+  ## transform -- viechtbauer forwards them to transf.rtod, so that route inverts
+  ## at the observed split (see finding 1) -- and none of the others; since they
+  ## always sum to n_sample the CI df is n-2 either way. One code path across the
+  ## two mechanisms.
   call_pkg <- function(method, ...) es_from_pearson_r(
     pearson_r = dat$pearson_r, n_sample = dat$n_sample,
     n_exp = dat$n_exp, n_nexp = dat$n_nexp, cor_to_smd = method, ...)
@@ -308,7 +318,7 @@ estimate_cor_to_smd <- function(dat, cond) {
 
   pieces <- list(
     cooper           = pk(res_co, "d", "cooper",           own_pb),
-    viechtbauer      = pk(res_vi, "d", "viechtbauer",      own_bis),
+    viechtbauer      = pk(res_vi, "d", "viechtbauer",      own_bis_p),  # arms supplied
     mathur_2sd       = pk(res_m2, "d", "mathur_2sd",       own_pb),
     mathur_raw_1unit = pk(res_m1, "d", "mathur_raw_1unit", own_pb / 2),
     ## Same two routes read out of the g slot. Same estimand -- g is the
@@ -316,7 +326,7 @@ estimate_cor_to_smd <- function(dat, cond) {
     ## scale-matched, and the d/g pair isolates which slot the Hedges factor
     ## belongs on (finding 2).
     cooper_g         = pk(res_co, "g", "cooper_g",         own_pb),
-    viechtbauer_g    = pk(res_vi, "g", "viechtbauer_g",    own_bis)
+    viechtbauer_g    = pk(res_vi, "g", "viechtbauer_g",    own_bis_p)
   )
 
   ## ---- candidates: the two shipped maps freed of the balanced-arm assumption

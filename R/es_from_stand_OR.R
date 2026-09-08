@@ -349,6 +349,20 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 
   or <- ifelse(is.na(or) & !is.na(logor), exp(logor), or)
 
+  # Three margins determine the fourth. The or_to_rr gates below ask for a specific
+  # PAIR (n_cases + n_controls for metaumbrella_cases, n_exp + n_nexp for
+  # metaumbrella_exp), so n_cases + n_exp + n_nexp -- a fully identified table --
+  # returned logrr = NA under the default method (AUDIT-2026-09-07). Same back-fill
+  # .or_to_cor()'s bonett branch already applies to its margins.
+  n_controls <- ifelse(is.na(n_controls) & !is.na(n_cases) & !is.na(n_exp) & !is.na(n_nexp),
+                       n_exp + n_nexp - n_cases, n_controls)
+  n_cases <- ifelse(is.na(n_cases) & !is.na(n_controls) & !is.na(n_exp) & !is.na(n_nexp),
+                    n_exp + n_nexp - n_controls, n_cases)
+  n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_exp) & !is.na(n_cases) & !is.na(n_controls),
+                   n_cases + n_controls - n_exp, n_nexp)
+  n_exp <- ifelse(is.na(n_exp) & !is.na(n_nexp) & !is.na(n_cases) & !is.na(n_controls),
+                  n_cases + n_controls - n_nexp, n_exp)
+
   # A non-positive standard error would be carried unchanged into logor_se and
   # from there into a negative sampling variance. See R/internal_guards.R.
   logor_se <- .positive_or_na(logor_se)
@@ -710,6 +724,11 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' @md
 #'
 #' @note
+#' **When \code{n_exp} and \code{n_nexp} are supplied beside \code{n_cases} (or
+#' \code{n_controls}), the four margins identify the 2x2 table exactly and the
+#' standard error is the Woolf SE of that table** -- the same table the risk ratio is
+#' read from. Everything below concerns the rows the margins do NOT identify.
+#'
 #' **The imputed standard error is systematically too wide, and increasingly so in
 #' larger studies.** With no reported uncertainty to work from, this function
 #' enumerates every 2x2 table compatible with the odds ratio and the case/control
@@ -791,6 +810,23 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 
   dat_or_se <- data.frame(or, n_cases, n_controls)
   log_or_se <- do.call(rbind, apply(dat_or_se, 1, .se_from_or))
+
+  # When n_exp / n_nexp are also supplied the table is exactly identified, and the
+  # same call already solves it for its risk ratio (.or_to_rr -> .solve_2x2_from_or).
+  # The enumeration average above is then not "the best one can do without a reported
+  # uncertainty": it is 1.08x-1.61x wider than the Woolf SE of the very table the RR
+  # was read from, so the same row carried two inconsistent precisions and the study
+  # got 39-86% of its correct weight (AUDIT-2026-09-07). Use the solved table's exact
+  # SE, and keep the enumeration for rows the margins do not identify.
+  n_cases_use <- ifelse(!is.na(n_cases), n_cases,
+                        ifelse(!is.na(n_controls) & !is.na(n_exp) & !is.na(n_nexp),
+                               n_exp + n_nexp - n_controls, NA_real_))
+  se_exact <- mapply(function(o, ne, nn, nc) {
+    tab <- .solve_2x2_from_or(o, ne, nn, nc)
+    if (is.null(tab)) return(NA_real_)
+    sqrt(sum(1 / unlist(tab)))
+  }, or, n_exp, n_nexp, n_cases_use)
+  log_or_se$se <- ifelse(is.finite(se_exact) & se_exact > 0, se_exact, log_or_se$se)
 
   es <- es_from_or_se(
     or = or, logor_se = log_or_se$se,

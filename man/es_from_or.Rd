@@ -79,6 +79,11 @@ Calculations of \code{\link{es_from_or_se}()} are then applied to
 estimate the other effect size measures
 }
 \note{
+\strong{When \code{n_exp} and \code{n_nexp} are supplied beside \code{n_cases} (or
+\code{n_controls}), the four margins identify the 2x2 table exactly and the
+standard error is the Woolf SE of that table} -- the same table the risk ratio is
+read from. Everything below concerns the rows the margins do NOT identify.
+
 \strong{The imputed standard error is systematically too wide, and increasingly so in
 larger studies.} With no reported uncertainty to work from, this function
 enumerates every 2x2 table compatible with the odds ratio and the case/control

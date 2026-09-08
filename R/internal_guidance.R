@@ -610,7 +610,7 @@
     prop_single_group_counts        = "Cases + total (counts)",
 
     cronbach_alpha                  = "Cronbach's alpha (needs n_sample + n_items, or a reported cronbach_alpha_se / cronbach_alpha_ci_lo + cronbach_alpha_ci_up)",
-    omega                           = "McDonald's omega (needs omega_se on the natural scale, or omega_ci_lo + omega_ci_up)",
+    omega                           = "McDonald's omega (needs omega_se on the natural scale, or omega_ci_lo + omega_ci_up; or set omega_se_source = 'closed_form' to borrow alpha's (n, k) formula)",
     icc                             = "ICC (needs n_sample + n_measurements, or a reported icc_se / icc_ci_lo + icc_ci_up)",
     spearman_r                      = "Spearman correlation (converted to Pearson)"
   )

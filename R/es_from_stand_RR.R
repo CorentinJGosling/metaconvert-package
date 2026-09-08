@@ -5,8 +5,8 @@
 #' @param logrr_se standard error of the log risk ratio
 #' @param n_cases number of cases/events
 #' @param n_controls number of controls/no-event
-#' @param n_exp number of participants in the exposed group
-#' @param n_nexp number of participants in the non-exposed group
+#' @param n_exp number of participants in the exposed group (with \code{n_nexp} and one of \code{n_cases} / \code{n_controls}, identifies the \code{rr_to_or = "metaumbrella"} reconstruction exactly)
+#' @param n_nexp number of participants in the non-exposed group (see \code{n_exp})
 #' @param baseline_risk proportion of cases in the non-exposed group (required for the \code{rr_to_or = "grant"} argument, and for the risk difference and the NNT). It is never derived from other columns.
 #' @param reverse_rr a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #' @param rr_to_or formula used to convert the \code{rr} value into an odds ratio (see details).
@@ -35,11 +35,18 @@
 #' \deqn{logor\_se = \frac{log(or\_ci\_up) - log(or\_ci\_lo)}{2 * qnorm(.975)}}
 #'
 #' **B.** Second, the formulas implemented in the metaumbrella package can be used (\code{rr_to_or = "metaumbrella"}, the default).
-#' This value requires (rr + logrr_se + n_cases + n_controls) to generate an OR.
-#' More precisely, we previously developed functions that simulate all combinations of the possible number of cases and controls
-#' in the exposed and non-exposed groups compatible with the actual value of the RR.
-#' Then, the functions select the contingency table whose standard error coincides best with the standard error reported.
-#' The RR value and its standard are obtained from this estimated contingency table.
+#' This value requires (rr + logrr_se + n_cases + n_controls), or
+#' (rr + logrr_se + n_exp + n_nexp + one of n_cases / n_controls), to generate an OR.
+#' With the arm sizes and a case margin the 2x2 table is identified and solved exactly,
+#' \eqn{a = rr \cdot n\_exp \cdot n\_cases / (n\_nexp + rr \cdot n\_exp)}, without
+#' using the reported variance. Otherwise, functions we previously developed simulate all
+#' combinations of the possible number of cases and controls in the exposed and non-exposed
+#' groups compatible with the actual value of the RR, and select the contingency table
+#' whose standard error coincides best with the standard error reported.
+#' The OR point estimate is the one of that table; its standard error is the reported
+#' \code{logrr_se} rescaled by the table's own Woolf / Katz ratio (the delta method on
+#' the product-binomial model), so it is linear in the reported precision and equals
+#' the table's Woolf SE when \code{logrr_se} is the table's own Katz SE.
 #'
 #' **C.** Third, it is possible to transpose the RR to a OR (\code{rr_to_or = "transpose"}).
 #' This value requires (rr + logrr_se) to generate an OR.
@@ -161,7 +168,11 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 
   nn_miss <- with(dat_or, which(
       (rr_to_or == "grant" & !is.na(rr) & !is.na(baseline_risk) & !is.na(rr_ci_lo) & !is.na(rr_ci_up)) |
-      (rr_to_or == "metaumbrella" & !is.na(rr) & !is.na(logrr_se) & !is.na(n_cases) & !is.na(n_controls)) |
+      # the two case-margin form (enumeration), or the arm sizes with ONE case margin
+      # (exact solve; the other margin follows as N - n_cases)
+      (rr_to_or == "metaumbrella" & !is.na(rr) & !is.na(logrr_se) &
+         ((!is.na(n_cases) & !is.na(n_controls)) |
+            (!is.na(n_exp) & !is.na(n_nexp) & (!is.na(n_cases) | !is.na(n_controls))))) |
       (rr_to_or == "transpose" & !is.na(rr) & !is.na(logrr_se)) |
       (rr_to_or == "dipietrantonj" & !is.na(rr) & !is.na(rr_ci_lo) & !is.na(rr_ci_up) & !is.na(n_exp) & !is.na(n_nexp))
   ))

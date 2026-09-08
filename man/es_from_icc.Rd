@@ -70,6 +70,13 @@ This function estimates the standard error of the ICC.
 \code{required input data} \tab icc + n_sample + n_measurements\cr
 \tab \cr
 }
+
+The returned \code{icc_se_source} column names the regime that set the standard
+error: \code{"reported_se"}, \code{"reported_ci"} or \code{"closed_form"}
+(\code{NA} when no SE could be obtained). A reported confidence interval is
+returned at its \strong{own bounds}, mapped onto the analysis scale (on the
+Bonett scale the bounds swap, \eqn{\ln(1 - \cdot)} being decreasing), rather than
+rebuilt symmetrically about the estimate from the SE read off its width.
 }
 \description{
 Convert an intraclass correlation coefficient (ICC) into an effect size measure

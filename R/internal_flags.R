@@ -29,6 +29,7 @@
     flag_group = NULL,
     alpha_max = 0.99, # C7
     icc_max = 0.99, # C8
+    omega_max = 0.99, # C9
     group_ratio_max = 10, # C10
     direction_conflict_min = 2, # G1
     direction_conflict_pct = 10, # G1
@@ -160,8 +161,14 @@
       TRUE
     } else if (is.logical(dflt)) {
       is.logical(v) && length(v) == 1L && !is.na(v)
-    } else if (is.numeric(dflt)) {
-      is.numeric(v) && length(v) == 1L && !is.na(v) && is.finite(v)
+    } else if (is.numeric(dflt) || identical(nm, "outlier_min_deviation")) {
+      # +Inf is a documented value (direction_conflict_lone_pct = Inf disables the
+      # lone tier), so finiteness is not required; NaN is excluded by !is.na().
+      # outlier_min_deviation is named explicitly: its default is NULL (D1 picks a
+      # measure-aware floor), so typing it off its default sent the documented
+      # numeric override to the character arm, where it was rejected as "the wrong
+      # type" and dropped, while a character value passed (AUDIT-2026-09-07).
+      is.numeric(v) && length(v) == 1L && !is.na(v) && v > -Inf
     } else if (identical(nm, "flag_group")) {
       # flag_group names one OR MORE grouping columns: c("outcome", "subgroup") is a
       # documented, tested use. Only the element type and NA-freeness are constrained.
@@ -174,7 +181,7 @@
   if (length(bad)) {
     warning(paste0(
       "flag_options value(s) of the wrong type or length: '", paste(bad, collapse = "', '"),
-      "'. Each threshold must be a single finite number, each switch a single TRUE/FALSE. ",
+      "'. Each threshold must be a single number, each switch a single TRUE/FALSE. ",
       "The default is used instead."), call. = FALSE)
   }
 
@@ -357,7 +364,13 @@
 #' @return integer, the number of decimals the rounding error is priced at
 #' @noRd
 .triplet_precision <- function(val, lo, up) {
-  max(.count_decimals(val), .count_decimals(lo), .count_decimals(up))
+  # an absent (NA / non-finite) member is not a printed member: .count_decimals(NA)
+  # is 2, which shrank the rounding pad of a 1-dp interval whenever the point
+  # estimate was missing
+  m <- c(val, lo, up)
+  m <- m[is.finite(m)]
+  if (length(m) == 0) return(2L)
+  max(vapply(m, .count_decimals, integer(1)))
 }
 
 
@@ -457,7 +470,11 @@
     "n_items", "n_measurements",
     # Statistics & other
     "anova_f", "chisq", "etasq", "etasq_adj",
-    "time_exp", "time_nexp", "baseline_rate"
+    "time_exp", "time_nexp", "baseline_rate",
+    # F statistics and counts that were missing here: a negative value reached sqrt()
+    # or a df expression with no flag (AUDIT-2026-09-07)
+    "ancova_f", "paired_f_exp", "paired_f_nexp", "n_response_categories",
+    "n_covariates", "n_cov_ancova"
     # p-values checked in .bounded_columns
   )
 }
@@ -540,6 +557,7 @@
 #' @return list with $data (cleaned data.frame) and $issues (character vector, one per row)
 #' @noRd
 .validate_input_data <- function(x, max_asymmetry = 10, verbose = TRUE,
+                                  icc_type_unrecognised = NULL,
                                   enable_informational = FALSE,
                                   sd_ratio_max = 10,
                                   sd_ratio_bl_ep_min = 0.7,
@@ -563,6 +581,7 @@
   n <- nrow(x)
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
+  .cov_r_raw <- if ("cov_outcome_r" %in% colnames(x)) x$cov_outcome_r else NULL   # V22
 
   # Comparison sets for the Tier-1 CROSS-ROW checks (V35, V36, V37, V38, V39, V42,
   # V43), scoped by flag_group exactly as the Tier-2 ones are by .by_group(). Every
@@ -586,9 +605,25 @@
   }
 
   # Check non-negative columns
+  # V51: a non-finite number in any numeric input. .check_data() no longer blanks
+  # "Inf" spellings in silence (it ate labels and hid the cell), so +/-Inf reach this
+  # point as numbers: set to missing under correct_inputs = TRUE, and named either way.
+  for (col in colnames(x)) {
+    v <- x[[col]]
+    if (!is.numeric(v)) next
+    bad <- which(is.infinite(v))
+    if (length(bad) == 0) next
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]],
+        sprintf("[INVALID] Non-finite input: '%s' = %s%s", col, format(v[i]),
+                if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs) x[[col]][bad] <- NA_real_
+  }
+
   for (col in .positive_columns()) {
     if (!col %in% colnames(x)) next
-    bad <- which(x[[col]] < 0 & !is.na(x[[col]]))
+    bad <- which(x[[col]] < 0 & !is.na(x[[col]]) & is.finite(x[[col]]))
     if (length(bad) > 0) {
       if (correct_inputs) {
         x[[col]][bad] <- NA_real_
@@ -706,7 +741,30 @@
     list(col = "baseline_risk",          lo = 0, up = 1, label = "baseline risk (proportion)"),
     # Covariate-outcome (multiple) correlation of an ANCOVA. |R| = 1 is handled
     # separately just below, because it is in range but still degenerate.
-    list(col = "cov_outcome_r",   lo = -1, up = 1, label = "covariate-outcome correlation")
+    list(col = "cov_outcome_r",   lo = -1, up = 1, label = "covariate-outcome correlation"),
+    # The point-biserial correlation, bounded like every other correlation here; it
+    # was the one correlation column missing, so |r| > 1 reached sqrt(1 - r^2), leaked
+    # a bare NaN warning and dropped the row with an empty flag (AUDIT-2026-09-07).
+    list(col = "pt_bis_r",        lo = -1, up = 1, label = "correlation"),
+    # A ratio and its bounds are strictly positive (every route takes their log). A
+    # non-positive one used to drop the row with an empty flag string and a guidance
+    # line calling the input complete; Tier-2 category B cannot reach it because the
+    # computed ES is already NA (AUDIT-2026-09-07).
+    list(col = "or",       lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio"),
+    list(col = "or_ci_lo", lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio CI bound"),
+    list(col = "or_ci_up", lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio CI bound"),
+    list(col = "rr",       lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio"),
+    list(col = "rr_ci_lo", lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio CI bound"),
+    list(col = "rr_ci_up", lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio CI bound"),
+    # The alpha and omega CI bounds, mirroring icc_ci_lo/up above with each
+    # coefficient's own bounds. Unbounded, a mistyped bound was read at its value by
+    # the SE cascade (a reported CI beats the closed form): omega_ci_lo = -3 gave a
+    # 5.3x SE and carried +1.386 into the interval; omega_ci_up = 1.5 NA'd the row
+    # with no [INVALID] at all (AUDIT-2026-09-07).
+    list(col = "cronbach_alpha_ci_lo", lo = -Inf, up = 1, label = "alpha CI bound"),
+    list(col = "cronbach_alpha_ci_up", lo = -Inf, up = 1, label = "alpha CI bound"),
+    list(col = "omega_ci_lo",          lo = 0,    up = 1, label = "omega CI bound"),
+    list(col = "omega_ci_up",          lo = 0,    up = 1, label = "omega CI bound")
   )
   for (bc in .bounded_columns) {
     if (!bc$col %in% colnames(x)) next
@@ -715,7 +773,9 @@
     bad <- which(!is.na(vals) & (lo_bad | vals > bc$up))
     if (length(bad) > 0) {
       # Describe the valid range; one-sided when a bound is infinite
-      range_txt <- if (is.infinite(bc$lo)) {
+      range_txt <- if (isTRUE(bc$open_lo) && is.infinite(bc$up)) {
+        sprintf("> %g", bc$lo)
+      } else if (is.infinite(bc$lo)) {
         sprintf("<= %g", bc$up)
       } else if (is.infinite(bc$up)) {
         sprintf(">= %g", bc$lo)
@@ -826,6 +886,54 @@
     !is.na(x[["icc"]]) & .icc_is_average(icc_type_eff)
   } else {
     rep(FALSE, nrow(x))
+  }
+
+  # V50: impossible reliability design counts. The closed-form variance gates
+  # (n_items >= 2, n_measurements >= 2, n_sample > 2 for alpha / omega, > 1 for the
+  # ICC) return se = NA in silence: summary() drops the row, the flag string is empty
+  # and guidance calls the input "[complete input]: only add <coef>_se" -- while an
+  # alpha of exactly 1 (V40) or an ICC below -1/(k-1) (V41) in the same position is
+  # explained (AUDIT-2026-09-07). An impossible count is [INVALID]; a sample too small
+  # for the closed form is [UNUSUAL], since a study-reported SE or CI rescues it and
+  # rows carrying one are left alone. Scoped to the measure analysed, like V46/V47;
+  # omega only under omega_se_source = "closed_form", where the gates apply at all.
+  for (rl in list(
+    list(coef = "cronbach_alpha", k = "n_items", kmin = 2, nmin = 3, m = "alpha",
+         lab = "alpha", se = "cronbach_alpha_se",
+         cis = c("cronbach_alpha_ci_lo", "cronbach_alpha_ci_up"),
+         what = "a scale needs at least two items to have an internal consistency"),
+    list(coef = "omega", k = "n_items", kmin = 2, nmin = 3, m = "omega",
+         lab = "omega", se = "omega_se", cis = c("omega_ci_lo", "omega_ci_up"),
+         what = "a scale needs at least two items to have an internal consistency"),
+    list(coef = "icc", k = "n_measurements", kmin = 2, nmin = 2, m = "icc",
+         lab = "ICC", se = "icc_se", cis = c("icc_ci_lo", "icc_ci_up"),
+         what = "an ICC needs at least two measurements per subject"))) {
+    if (!(is.null(measure) || identical(measure, rl$m))) next
+    if (!rl$coef %in% colnames(x)) next
+    if (identical(rl$m, "omega") && !identical(as.character(omega_se_source), "closed_form")) next
+    if (identical(rl$m, "icc") && !icc_measure_ok) next
+    rho <- suppressWarnings(as.numeric(x[[rl$coef]]))
+    has <- !is.na(rho)
+    own_se <- rep(FALSE, n)
+    for (cc in c(rl$se, rl$cis)) {
+      if (cc %in% colnames(x)) own_se <- own_se | !is.na(suppressWarnings(as.numeric(x[[cc]])))
+    }
+    if (rl$k %in% colnames(x)) {
+      kv <- suppressWarnings(as.numeric(x[[rl$k]]))
+      for (i in which(has & !is.na(kv) & kv < rl$kmin)) {
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(
+          "[INVALID] '%s' = %g: %s, so no standard error can be computed for this row and it drops out of the pool",
+          rl$k, kv[i], rl$what))
+      }
+    }
+    if ("n_sample" %in% colnames(x)) {
+      nn <- suppressWarnings(as.numeric(x[["n_sample"]]))
+      for (i in which(has & !own_se & !is.na(nn) & nn < rl$nmin)) {
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(
+          "[UNUSUAL] 'n_sample' = %g: the closed-form %s variance needs n >= %d, so this row has no standard error and drops out of the pool - supply '%s' or a confidence interval from the study",
+          nn[i], rl$lab, rl$nmin, rl$se))
+      }
+    }
   }
 
   # V40: a reliability coefficient of exactly 1 has no transform, so the row is
@@ -962,6 +1070,25 @@
     }
   }
 
+  # V49: an icc_type label the package could not read. convert_df() hands the raw
+  # cells in (the column itself has already been normalised, the unknown ones to NA),
+  # so the user is told which value was ignored instead of having it silently read as
+  # single-measures agreement. [UNUSUAL] because the estimate is wrong for it if it
+  # was an average-measures ICC (no Spearman-Brown step-down: up to 1.9 log units)
+  # and the V31 note is wrong for it if it was a consistency ICC. No "; " inside the
+  # message, and the leading quoted 'icc_type' routes it to the crude scope.
+  if (!is.null(icc_type_unrecognised) && "icc" %in% colnames(x) && icc_measure_ok) {
+    for (i in which(icc_type_unrecognised$flag & !is.na(x[["icc"]]))) {
+      row_issues[[i]] <- c(row_issues[[i]], paste0(
+        "[UNUSUAL] Unrecognised 'icc_type' value '", icc_type_unrecognised$raw[i],
+        "' - it is treated as the default single-measures agreement ICC. Use ",
+        "'agreement' / 'consistency', ICC(2,1) / ICC(3,1), ICC(2,k) / ICC(3,k), ",
+        "ICC(A,1) / ICC(C,1) / ICC(A,k) / ICC(C,k), or psych::ICC()'s row labels, so ",
+        "that an average-measures ICC is stepped down and a consistency ICC is not ",
+        "given the agreement SE note"))
+    }
+  }
+
   # V31: agreement-type ICC rows use a one-way variance approximation that assumes
   # negligible between-rater variance, so the SE is anti-conservative when raters
   # differ systematically. Informational and always active, like V18 and V21. An
@@ -989,7 +1116,7 @@
     for (i in which(can_step)) {
       rho1 <- .icc_step_down(icc_v[i], k_col[i])
       row_issues[[i]] <- c(row_issues[[i]], paste0(
-        "[INFO] Average-measures ICC (", round(icc_v[i], 4), ", k = ", k_col[i],
+        "[INFO] Average-measures 'icc' (", round(icc_v[i], 4), ", k = ", k_col[i],
         ") stepped down to the single-measurement ICC ", round(rho1, 4),
         " with Spearman-Brown, so it is on the same scale as the rest of the pool"))
     }
@@ -1133,12 +1260,20 @@
       if (!measure_col %in% colnames(x)) next
       ratio_types <- c("or", "rr", "hr", "irr")
       is_ratio <- tolower(as.character(x[[measure_col]])) %in% ratio_types
+      # an NNT interval is the inverse of an RD interval (Altman 1998): symmetric on the
+      # RD scale, asymmetric by construction on the NNT scale, so it is checked as 1/x
+      is_nnt <- tolower(as.character(x[[measure_col]])) %in% "nnt"
 
       ratio_idx <- has_all[is_ratio[has_all]]
-      additive_idx <- has_all[!is_ratio[has_all]]
+      nnt_idx <- has_all[is_nnt[has_all]]
+      additive_idx <- has_all[!is_ratio[has_all] & !is_nnt[has_all]]
 
       if (length(ratio_idx) > 0) {
         ratio_idx <- ratio_idx[val[ratio_idx] > 0 & lo[ratio_idx] > 0 & up[ratio_idx] > 0]
+      }
+      if (length(nnt_idx) > 0) {
+        nnt_idx <- nnt_idx[val[nnt_idx] != 0 & lo[nnt_idx] != 0 & up[nnt_idx] != 0 &
+                             sign(lo[nnt_idx]) == sign(up[nnt_idx])]
       }
       # Combine: ratio on log scale, additive on original scale
       check_val <- numeric(length(has_all))
@@ -1151,6 +1286,10 @@
           check_val[j] <- log(val[idx])
           check_lo[j] <- log(lo[idx])
           check_up[j] <- log(up[idx])
+        } else if (idx %in% nnt_idx) {
+          check_val[j] <- 1 / val[idx]
+          check_lo[j] <- min(1 / lo[idx], 1 / up[idx])
+          check_up[j] <- max(1 / lo[idx], 1 / up[idx])
         } else {
           check_val[j] <- val[idx]
           check_lo[j] <- lo[idx]
@@ -1226,13 +1365,20 @@
 
   # V5: Logical consistency - cases cannot exceed total sample size
   # Each pair is (part, total): n_cases_exp <= n_exp, etc.
+  # n_exp / n_sample and n_nexp / n_sample were absent: V15 documents n_exp + n_nexp
+  # != n_sample as often legitimate (an arm pair out of a multi-arm total), but ONE arm
+  # larger than the total is not, and such a row used to pass Tier-1 untouched and then
+  # abort the whole convert_df() run inside metafor::conv.2x2() -- for every measure,
+  # with no phi or chi-square in the data at all (AUDIT-2026-09-07).
   part_total_pairs <- list(
     c("n_cases_exp",  "n_exp"),
     c("n_cases_nexp", "n_nexp"),
     c("n_controls_exp",  "n_exp"),
     c("n_controls_nexp", "n_nexp"),
     c("n_cases",   "n_sample"),
-    c("n_controls", "n_sample")
+    c("n_controls", "n_sample"),
+    c("n_exp",  "n_sample"),
+    c("n_nexp", "n_sample")
   )
   for (pair in part_total_pairs) {
     part_col <- pair[1]; total_col <- pair[2]
@@ -1255,6 +1401,49 @@
                     part_col, x[[part_col]][i], total_col, x[[total_col]][i]))
         }
       }
+    }
+  }
+
+  # V48: a phi (or the phi = sqrt(chisq / N) a 1-df chi-square implies) that its own
+  # margins cannot attain. For row margin p1 = n_exp / N and column margin
+  # p2 = n_cases / N the largest |phi| any 2x2 table admits is
+  #   sqrt(p_min (1 - p_max) / ((1 - p_min) p_max)),  p_min = min(p1, p2), p_max = max,
+  # reached when the smaller margin is entirely inside the larger one. Beyond it the
+  # quadruple describes no table: metafor::conv.2x2() returns NA cells, and the route
+  # used to convert the row as a Pearson r under a message claiming the margins were
+  # missing, with no flag (a phi of 0.6 against a bound of 0.33 gave d = 1.10, se 0.15,
+  # i.e. a large effect with a high weight). Same logic as V7 for cell triples: which
+  # member is wrong cannot be inferred, so the statistic is set to missing and the
+  # margins (shared with the other routes) are left alone. Rounding-aware: a value that
+  # rounds to the bound is attainable. A Yates-corrected chi-square is smaller than the
+  # uncorrected one, so the bound holds for both.
+  if (all(c("n_exp", "n_cases", "n_sample") %in% colnames(x)) &&
+      any(c("phi", "chisq") %in% colnames(x))) {
+    p1 <- x[["n_exp"]] / x[["n_sample"]]
+    p2 <- x[["n_cases"]] / x[["n_sample"]]
+    ok_m <- !is.na(p1) & !is.na(p2) & p1 > 0 & p1 < 1 & p2 > 0 & p2 < 1
+    p_min <- pmin(p1, p2); p_max <- pmax(p1, p2)
+    phi_max <- suppressWarnings(sqrt(p_min * (1 - p_max) / ((1 - p_min) * p_max)))
+    for (stat in intersect(c("phi", "chisq"), colnames(x))) {
+      v <- x[[stat]]
+      pad <- vapply(v, function(z) 0.5 * 10^(-.count_decimals(z)), numeric(1))
+      if (stat == "phi") {
+        bad <- which(ok_m & !is.na(v) & abs(v) <= 1 & abs(v) > phi_max + pad)
+        bound_txt <- function(i) sprintf("max |phi| = %.3f", phi_max[i])
+      } else {
+        chisq_max <- x[["n_sample"]] * phi_max^2
+        bad <- which(ok_m & !is.na(v) & v >= 0 & v > chisq_max + pad)
+        bound_txt <- function(i) sprintf("max chisq = %.3f (|phi| = %.3f)",
+                                         chisq_max[i], phi_max[i])
+      }
+      for (i in bad) {
+        row_issues[[i]] <- c(row_issues[[i]],
+          sprintf("[INVALID] '%s' = %g exceeds the largest value any 2x2 table with these margins admits (%s at n_exp = %g, n_cases = %g, n_sample = %g)%s",
+                  stat, v[i], bound_txt(i), x[["n_exp"]][i], x[["n_cases"]][i],
+                  x[["n_sample"]][i],
+                  if (correct_inputs) ", set to missing" else ""))
+      }
+      if (correct_inputs && length(bad) > 0) x[[stat]][bad] <- NA_real_
     }
   }
 
@@ -1389,7 +1578,7 @@
         if (length(zero_rows) > 0) {
           for (i in zero_rows) {
             row_issues[[i]] <- c(row_issues[[i]],
-              sprintf("[INFO] Zero cell in 2x2 table ('%s' = 0): OR/RR use +0.5 continuity correction",
+              sprintf("[INFO] Zero cell in 2x2 table ('%s' = 0): OR/RR/RD use +0.5 continuity correction",
                       col))
           }
         }
@@ -1872,7 +2061,11 @@
     ki  <- suppressWarnings(as.numeric(x$n_items))
     ncg <- suppressWarnings(as.numeric(x$n_response_categories))
     smin <- suppressWarnings(as.numeric(x$scale_min))
-    checkable <- which(rel_present & !se_reported &
+    # NOT gated on se_reported: the out-of-range check below is arithmetic and holds
+    # whatever the SE comes from (a reported SE is exactly the row that IS pooled with
+    # a weight); only the band is conditional, and uses_closed_form gates it there.
+    if (!is.null(measure) && !measure %in% c("alpha", "omega")) rel_present <- rep(FALSE, n)
+    checkable <- which(rel_present &
                         !is.na(sm) & !is.na(ki) & !is.na(ncg) & !is.na(smin) &
                         ki > 0 & ncg > 1)
     for (i in checkable) {
@@ -1958,7 +2151,9 @@
   # present-but-unusable is a different user error from never-supplied, and the two
   # need different advice: one is "add the column", the other is "the value you gave
   # cannot be a correlation"
-  cov_r_supplied <- if ("cov_outcome_r" %in% colnames(x)) !is.na(x$cov_outcome_r) else rep(FALSE, n)
+  # from the SNAPSHOT taken before V11/V34, which set an out-of-range or degenerate
+  # value to NA under correct_inputs = TRUE and made this branch unreachable there
+  cov_r_supplied <- if (!is.null(.cov_r_raw)) !is.na(.cov_r_raw) else rep(FALSE, n)
   flagged_v22 <- which(any_ancova_sd & !cov_r_present)
   for (i in flagged_v22) {
     why <- if (isTRUE(cov_r_supplied[i])) {
@@ -2087,6 +2282,9 @@
       omega = c(coef = "omega",          n = "n_sample"),
       icc   = c(coef = "icc",            n = "n_sample")
     )
+    # only the coefficient being analysed: a COSMIN sheet holding alpha, omega and
+    # ICC side by side must not collect the other properties' induction prompts
+    if (!is.null(measure) && measure %in% names(rel_blocks)) rel_blocks <- rel_blocks[measure]
     sid_r <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
     for (bl in names(rel_blocks)) {
       cc <- unname(rel_blocks[[bl]]["coef"])
@@ -2156,7 +2354,8 @@
   # there is a dominant item count, with more than half the rows agreeing, and then
   # only on the rows that disagree with it. A pool with no majority k is treated as
   # multi-instrument and left alone.
-  if (isTRUE(enable_cross_row) && n >= 3 && "n_items" %in% colnames(x)) {
+  if ((is.null(measure) || measure %in% c("alpha", "omega")) &&
+      isTRUE(enable_cross_row) && n >= 3 && "n_items" %in% colnames(x)) {
     k_v <- suppressWarnings(as.numeric(x[["n_items"]]))
     for (gk in seq_along(v_groups)) {             # one pool per flag_group stratum
       ok <- v_groups[[gk]][is.finite(k_v[v_groups[[gk]]]) & k_v[v_groups[[gk]]] > 0]
@@ -2287,6 +2486,103 @@
     }
   }
 
+  # V46: an omega row that will leave the pool with no word (COLIVE audit M6).
+  #
+  # es_from_omega() takes its standard error from the study -- omega_se_source =
+  # "reported", the default -- because the closed (n, k) forms descend from a result
+  # that holds under essential tau-equivalence, the assumption omega exists to drop.
+  # With neither an SE nor a CI the route returns se = NA: the row keeps its estimate
+  # (visible, countable) and summary() drops it from the pool. That is the documented
+  # convention, and it was SILENT: no flag, no warning, only the "Missing ES" count
+  # and, with guidance = TRUE, a text asking for omega_se that never mentioned the
+  # option that exists for exactly this case. Measured on the COLIVE RCADS sheet: 28
+  # omega rows (9.8% of the corpus), none with a CI, all dropped without a word.
+  # [INFO], not [UNUSUAL]: nothing is mis-extracted; the study simply did not report
+  # an SE, and what to do about it (require the CI at extraction, or accept
+  # omega_se_source = "closed_form" as a protocol-level approximation) is the
+  # analyst's decision. Silent under "closed_form", where the row is pooled. Scoped to
+  # an omega analysis: on a sheet analysed for alpha the omega column is not the pool.
+  if ((is.null(measure) || identical(measure, "omega")) && "omega" %in% colnames(x)) {
+    own_se <- rep(FALSE, n)
+    for (cc in c("omega_se", "omega_ci_lo", "omega_ci_up")) {
+      if (cc %in% colnames(x)) own_se <- own_se | !is.na(suppressWarnings(as.numeric(x[[cc]])))
+    }
+    om_present <- !is.na(suppressWarnings(as.numeric(x$omega)))
+    if (identical(as.character(omega_se_source), "closed_form")) {
+      # the closed form needs n_sample > 2 and n_items >= 2; a row lacking either
+      # keeps se = NA and left the pool with an empty flag string (AUDIT-2026-09-07)
+      nn <- if ("n_sample" %in% colnames(x)) suppressWarnings(as.numeric(x$n_sample)) else rep(NA_real_, n)
+      kk <- if ("n_items" %in% colnames(x)) suppressWarnings(as.numeric(x$n_items)) else rep(NA_real_, n)
+      for (i in which(om_present & !own_se & (is.na(nn) | nn <= 2 | is.na(kk) | kk < 2))) {
+        miss <- c(if (is.na(nn[i]) || nn[i] <= 2) "'n_sample' (> 2)", if (is.na(kk[i]) || kk[i] < 2) "'n_items' (>= 2)")
+        row_issues[[i]] <- c(row_issues[[i]], paste0(
+          "[INFO] 'omega' reported without a standard error or confidence interval, and ",
+          "omega_se_source = 'closed_form' cannot compute one for this row because ",
+          paste(miss, collapse = " and "), " is missing or too small - the row keeps its ",
+          "estimate but has no weight and is dropped from the pool by summary()"))
+      }
+      bare <- integer(0)
+    } else {
+      bare <- which(om_present & !own_se)
+    }
+    for (i in bare) {
+      row_issues[[i]] <- c(row_issues[[i]], paste0(
+        "[INFO] 'omega' reported without a standard error or confidence interval: ",
+        "under omega_se_source = 'reported' (the default) the row keeps its estimate ",
+        "but has no weight and is dropped from the pool by summary(). Either add ",
+        "'omega_se' (natural scale) or 'omega_ci_lo' + 'omega_ci_up' from the study, ",
+        "or set omega_se_source = 'closed_form' to borrow alpha's (n_sample, n_items) ",
+        "formula for it - an approximation for omega (it assumes tau-equivalence) ",
+        "that the published omega reliability generalisations nevertheless all use"))
+    }
+  }
+
+  # V47: a reported reliability SE above its raw-scale ceiling (COLIVE audit M8).
+  #
+  # The reliability routes read cronbach_alpha_se / omega_se / icc_se on the NATURAL
+  # scale and delta-map them onto the analysis scale. Nothing checked their size:
+  # Tier-1 only sign-checked them, D2 needs a pool, and F2's ceilings cover d/g/r/z
+  # and the log ratios only -- so alpha = 0.90 with cronbach_alpha_se = 0.20 at
+  # n = 500 (30x the closed form, and larger than 1 - alpha) went through with an
+  # empty flag string and a 900x-deflated weight. The same two-tier gate as
+  # compute_sem()'s: a raw-scale SE cannot exceed 1 - rho (the coefficient's
+  # distance to its ceiling), and when n is known it cannot exceed
+  # 3 (1 - rho)/sqrt(n - 2), since the raw closed forms are bounded by
+  # 2 (1 - rho)/sqrt(n - 2) for alpha (any k >= 2) and for the k = 2 ICC alike,
+  # whereas a Bonett-scale SE, sqrt(2k/((k-1)(n-2))) >= sqrt(2)/sqrt(n - 2), trips
+  # it for any rho > 0.53. Fires on the three signatures this catches -- a
+  # Bonett-scale SE, a CI half-width, or a variance entered as the SE -- and on a
+  # genuine raw SE from a much smaller sample than n_sample, which is why it is
+  # [UNUSUAL] (verify), data preserved, and scoped to the measure being analysed.
+  # No "; " in the message: .flag_es_quality splits on it.
+  for (rc in list(list(coef = "cronbach_alpha", se = "cronbach_alpha_se", k = "n_items",
+                       lab = "alpha", m = "alpha"),
+                  list(coef = "omega", se = "omega_se", k = "n_items",
+                       lab = "omega", m = "omega"),
+                  list(coef = "icc", se = "icc_se", k = "n_measurements",
+                       lab = "ICC", m = "icc"))) {
+    if (!(is.null(measure) || identical(measure, rc$m))) next
+    if (!all(c(rc$coef, rc$se) %in% colnames(x))) next
+    rho <- suppressWarnings(as.numeric(x[[rc$coef]]))
+    se_r <- suppressWarnings(as.numeric(x[[rc$se]]))
+    nn <- if ("n_sample" %in% colnames(x)) suppressWarnings(as.numeric(x$n_sample)) else rep(NA_real_, n)
+    n_known <- !is.na(nn) & nn > 3
+    gate <- ifelse(n_known, pmin(1 - rho, 3 * (1 - rho) / sqrt(nn - 2)), 1 - rho)
+    hit <- which(!is.na(rho) & rho < 1 & !is.na(se_r) & se_r > 0 & se_r > gate)
+    for (i in hit) {
+      row_issues[[i]] <- c(row_issues[[i]], paste0(
+        "[UNUSUAL] '", rc$se, "' = ", signif(se_r[i], 3), " is above the ceiling of a ",
+        "raw-scale standard error for ", rc$lab, " = ", signif(rho[i], 3), " (",
+        if (n_known[i]) paste0("3 (1 - ", rc$lab, ")/sqrt(n - 2) = ", signif(gate[i], 3),
+                               " at n = ", nn[i])
+        else paste0("1 - ", rc$lab, " = ", signif(gate[i], 3)),
+        ") - looks like a Bonett-scale (ln(1 - ", rc$lab, ")) standard error, a CI ",
+        "half-width or a variance entered in the natural-scale column. Kept and ",
+        "delta-mapped as supplied, so verify the source (a raw SE from a much smaller ",
+        "reliability sample than n_sample is the one legitimate way to be here)"))
+    }
+  }
+
   # V38: a pool mixing different omegas.
   #
   # omega_type is an estimand, not a label. omega_total is the proportion of total
@@ -2306,7 +2602,8 @@
   # package performs. It is always active, with no enable_cross_row gate, because
   # unlike the induction and item-count checks it cannot false-fire: two different
   # omega_type values in one pool are different estimands by definition.
-  if (n >= 2 && "omega_type" %in% colnames(x) && "omega" %in% colnames(x)) {
+  if ((is.null(measure) || identical(measure, "omega")) &&
+      n >= 2 && "omega_type" %in% colnames(x) && "omega" %in% colnames(x)) {
     # Compare the estimand rather than its spelling: 'total', 'Total' and 'omega_t'
     # are one estimand, and flagging them as mixed would be a false positive on
     # capitalisation alone. Normalise without warning, since es_from_omega() already
@@ -2360,7 +2657,8 @@
   # Severity is [INFO], matching V38 and its Tier-2 cousins E6 and E8: nothing is
   # mis-extracted and there is nothing to verify, since every value is correct for the
   # estimator that produced it. What is wrong is pooling them, an analyst choice.
-  if (n >= 2 && "omega_estimator" %in% colnames(x) && "omega" %in% colnames(x)) {
+  if ((is.null(measure) || identical(measure, "omega")) &&
+      n >= 2 && "omega_estimator" %in% colnames(x) && "omega" %in% colnames(x)) {
     oe <- .normalise_omega_estimator(x[["omega_estimator"]], warn = FALSE)
     om_v <- suppressWarnings(as.numeric(x[["omega"]]))
     known_all <- is.finite(om_v) & !is.na(oe) & oe != "unspecified"
@@ -2408,7 +2706,8 @@
   # verify, since each value is correct for the matrix that produced it. What is wrong
   # is pooling them, which is an analyst choice. Always active -- two known types in
   # one pool are different estimands by definition, so it cannot false-fire.
-  if (n >= 2 && "alpha_type" %in% colnames(x) && "cronbach_alpha" %in% colnames(x)) {
+  if ((is.null(measure) || identical(measure, "alpha")) &&
+      n >= 2 && "alpha_type" %in% colnames(x) && "cronbach_alpha" %in% colnames(x)) {
     at <- .normalise_alpha_type(x[["alpha_type"]], warn = FALSE)
     al_v <- suppressWarnings(as.numeric(x[["cronbach_alpha"]]))
     known_all <- is.finite(al_v) & !is.na(at) & at != "unspecified"
@@ -2419,7 +2718,7 @@
       if (length(present) > 1) {
         for (i in which(known)) {
           row_issues[[i]] <- c(row_issues[[i]], paste0(sprintf(
-            paste0("[INFO] Pool mixes alpha types: this row reports the %s-matrix ",
+            paste0("[INFO] Pool mixes alpha types ('alpha_type'): this row reports the %s-matrix ",
                    "alpha while the pool also contains %s-matrix alpha. Raw and ",
                    "standardised alpha are different coefficients, equal only when the ",
                    "item variances are, and alpha_type enters neither the estimate nor ",
@@ -2754,8 +3053,12 @@
       } else {
         NA_real_
       }
+      # The gates are one step above the routes' own: df = n_exp - 1 exists from
+      # n_exp = 2 and df = N - 2 from N = 3, and the routes build their intervals
+      # there (n_exp = 2 gives qt(.975, 1) = 12.7), so a stricter gate here fell
+      # through to qnorm and flagged the package's own interval (AUDIT-2026-09-07).
       if (!is.null(measure) && measure %in% within_measures &&
-          !is.na(n_exp_i) && is.finite(n_exp_i) && n_exp_i > 2) {
+          !is.na(n_exp_i) && is.finite(n_exp_i) && n_exp_i >= 2) {
         t_df <- n_exp_i - 1
         n_eff <- n_exp_i
       } else if (!is.null(measure) && identical(measure, "rp") &&
@@ -2763,7 +3066,21 @@
                  n_i - n_cov_i - 2 > 0) {
         t_df <- n_i - n_cov_i - 2
         n_eff <- n_i
-      } else if (!is.na(n_i) && n_i > 4) {
+      } else if (!is.null(measure) && measure %in% c("d", "g", "md") &&
+                 !is.na(n_exp_i) && !is.na(n_nexp_i) &&
+                 is.finite(n_exp_i) && is.finite(n_nexp_i) &&
+                 n_exp_i + n_nexp_i > 2) {
+        # A6 must expect the df the route USED. .es_from_d() builds a two-group d/g
+        # interval on n_exp + n_nexp - 2 whatever n_sample says, and V15 documents
+        # n_exp + n_nexp != n_sample as routinely legitimate (a two-arm comparison
+        # out of a multi-arm total, an ITT n_sample beside per-protocol arms). Taking
+        # the df from n_sample fired [DISCORDANT] on the package's own interval on
+        # exactly those rows, beside the legitimate V15 note, so it read as
+        # corroboration (AUDIT-2026-09-07). The arm sizes come first; n_sample is the
+        # fallback for rows that carry no arms.
+        t_df <- n_exp_i + n_nexp_i - 2
+        n_eff <- n_exp_i + n_nexp_i
+      } else if (!is.na(n_i) && n_i > 2) {
         t_df <- n_i - 2
         n_eff <- n_i
       } else {
@@ -2837,7 +3154,7 @@
       if (fires_a6 && !is_user_es && identical(measure, "md") &&
           !is.na(n_exp_i) && !is.na(n_nexp_i) &&
           is.finite(n_exp_i) && is.finite(n_nexp_i) &&
-          min(n_exp_i, n_nexp_i) > 2 && !is.na(t_df)) {
+          min(n_exp_i, n_nexp_i) >= 2 && !is.na(t_df)) {
         w_pooled <- 2 * stats::qt(0.975, n_exp_i + n_nexp_i - 2) * se[i]
         w_welch_min <- 2 * stats::qt(0.975, min(n_exp_i, n_nexp_i) - 1) * se[i]
         fires_a6 <- ci_width < (1 - tol) * w_pooled ||
@@ -2852,7 +3169,9 @@
       #     build z_se as 1/sqrt(n - 3) (metafor ZCOR), spearman by the delta map;
       #   .contingency_to_cor() / .tet_r(), .or_to_cor() -- Fisher's z, tanh();
       #   .smd_to_cor(), viechtbauer branch (the default) -- the variance-stabilising
-      #     z with a = sqrt(dnorm(qnorm(p))) / (p(1-p))^(1/4), r = tanh(z/a)/a;
+      #     z with a = sqrt(dnorm(qnorm(p))) / (p(1-p))^(1/4), r = tanh(z/a)/a. NB:
+      #     back-transformed, but bounded by 1/a (1.1195 at p = 0.5), not by 1 -- the
+      #     one package construction whose r bound can still exceed 1 (see B1b);
       #   .smd_to_cor(), lipsey_cooper branch -- Fisher's z, tanh() (it was the one
       #     route still returning r +/- qt se on the r scale, and escaped [-1, 1] at
       #     small n like the former pearson_r interval; both were switched).
@@ -2871,6 +3190,16 @@
       # quantile whatever df A6 would otherwise have chosen. "rp" is excluded:
       # es_from_linreg_t() really does build rp +/- qt(.975, n - q - 2) se, so it keeps
       # the t expectation.
+      # Cost of the third accepted width, measured on a pearson_r row at r = 0.5: it
+      # does not involve the row's own SE at all, so A6 tolerates a band of x0.80 to
+      # x1.30 around the true width at n = 10 (x0.90 to x1.10 at n >= 40) -- a CI must
+      # be ~25% wrong at small n to be caught. Root cause: es_from_pearson_r() reports
+      # r_se = (1 - r^2)/sqrt(n - 1) (metafor COR) beside a CI built on
+      # z_se = 1/sqrt(n - 3) (metafor ZCOR); each matches metafor, together they are
+      # incoherent (the CI is 13% wider than the SE implies at n = 10, 3.6% at n = 30),
+      # which is why a third width had to be accepted. Kept as is: r_se agreeing with
+      # metafor COR is pinned by test-metafor-agreement.R and is the invariant users
+      # rely on; the dead band is the price of matching both metafor measures.
       if (fires_a6 && !is_user_es && identical(measure, "r") &&
           is.finite(es[i]) && abs(es[i]) < 1 && se[i] > 0) {
         zc_bt <- stats::qnorm(0.975)
@@ -2960,7 +3289,8 @@
                                      baseline_rate = NULL,
                                      alpha_to_es = "bonett",
                                      icc_to_es = "bonett",
-                                     prop_to_es = "raw") {
+                                     prop_to_es = "raw",
+                                     omega_to_es = "bonett") {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -3010,11 +3340,18 @@
     # The tetrachoric route does not reach here: its r-scale interval is the tanh
     # back-transform of the Fisher-z interval (.tet_r in internal_multiple_formulas.R),
     # which cannot leave (-1, 1). That construction took the escape rate from 45.8% of
-    # tables to 0.0% with coverage unchanged (96.1% -> 96.2%). Every package-computed
-    # r interval is now built that way (pearson_r, fisher_z, spearman, the OR
-    # conversions and both smd_to_cor branches), so B1b is reachable only through a
-    # USER-supplied r interval, which is handed back verbatim: it stays as the
-    # backstop for that case.
+    # tables to 0.0% with coverage unchanged (96.1% -> 96.2%). The Fisher routes are
+    # all built that way now (pearson_r, fisher_z, spearman, the OR conversions and
+    # the lipsey_cooper smd_to_cor branch). B1b is reachable through TWO constructions:
+    #   (1) a USER-supplied r interval, handed back verbatim (the Wald case);
+    #   (2) the DEFAULT smd_to_cor = "viechtbauer" branch, whose inverse is
+    #       r = tanh(z/a)/a with range (-1/a, 1/a), 1/a = 1.1195 at a 50/50 split.
+    #       That interval IS back-transformed, but of a transform not bounded by 1:
+    #       measured, it escapes above d = 1.75 at n = 10, 2.00 at n = 20, 2.25 at
+    #       n = 50, 2.50 at n = 100, and on 4 of the 170 rows of df.haza at
+    #       measure = "r" (means_sd, md_se, med_min_max). An earlier version of this
+    #       comment claimed B1b was reachable only through (1); it was not, and the
+    #       package-route pin in test-r-ci-out-of-bounds.R was restored for it.
     if (cor_scale && is.finite(es[i]) && abs(es[i]) <= 1) {
       lo_out <- !is.na(ci_lo[i]) && is.finite(ci_lo[i]) && ci_lo[i] < -1
       up_out <- !is.na(ci_up[i]) && is.finite(ci_up[i]) && ci_up[i] > 1
@@ -3031,7 +3368,7 @@
         }
         flags[[i]] <- c(flags[[i]],
           paste0("[INFO] Correlation CI ", side,
-                 " while ", cor_lab, " is valid - the symmetric Wald interval escapes the parameter space, interpret the interval with caution", msuf))
+                 " while ", cor_lab, " is valid - the interval escapes the parameter space (a Wald interval on r, or the viechtbauer biserial back-transform, which is bounded by 1/a > 1 rather than by 1); interpret the interval with caution, or use smd_to_cor = 'lipsey_cooper' for a bounded interval", msuf))
       }
     }
 
@@ -3103,10 +3440,16 @@
       # baseline_rate is now derived from n_cases_nexp / time_nexp for EVERY row) a
       # risk-based 2x2 NNT was stamped against the person-time floor, in a message that
       # contradicted itself by printing "person-time NNT ... (from 2x2)".
+      # The floor is ATTAINABLE (a zero-event arm is 100% elimination, NNT = 1/BR
+      # exactly), and summary() carries the estimate a couple of ulp below the route's
+      # own value, so a bare `<` fired on the boundary itself on any non-dyadic rate
+      # ("Minimum possible person-time NNT = 7.1 - reported |NNT| = 7.143"). A relative
+      # tolerance keeps [INVALID] for values that are genuinely below.
+      b5_tol <- 1 - 1e-8
       if (!rate_row[i] && !is.na(br) && br > 0 && br < 1) {
         min_nnt <- if (es[i] > 0) 1 / br else 1 / (1 - br)
         side_txt <- if (es[i] > 0) "baseline_risk" else "1 - baseline_risk"
-        if (abs(es[i]) < min_nnt) {
+        if (abs(es[i]) < min_nnt * b5_tol) {
           flags[[i]] <- c(flags[[i]],
             paste0("[INVALID] Minimum possible NNT = ", round(min_nnt, 1),
                    " (", side_txt, " = ",
@@ -3119,7 +3462,7 @@
       # at all.
       if (rate_row[i] && !is.na(brate) && brate > 0 && es[i] > 0) {
         min_nnt_pt <- 1 / brate
-        if (abs(es[i]) < min_nnt_pt) {
+        if (abs(es[i]) < min_nnt_pt * b5_tol) {
           flags[[i]] <- c(flags[[i]],
             paste0("[INVALID] Minimum possible person-time NNT = ", round(min_nnt_pt, 1),
                    " (baseline_rate = ", round(brate, 4), ")",
@@ -3150,8 +3493,12 @@
       }
       if (length(bound_problems) > 0) {
         flags[[i]] <- c(flags[[i]],
-          paste0("[INVALID] RD CI bound outside [-1, 1]: ",
-                 paste(bound_problems, collapse = ", "), msuf))
+          # [UNUSUAL], like B7b/B8b: the point estimate is valid and the data are a
+          # valid table; a symmetric Wald bound escaping a bounded parameter space is
+          # a property of the construction, not an impossible datum
+          paste0("[UNUSUAL] RD CI bound outside [-1, 1]: ",
+                 paste(bound_problems, collapse = ", "),
+                 " - the symmetric Wald interval escapes the parameter space (point estimate is valid)", msuf))
       }
     }
 
@@ -3178,6 +3525,15 @@
                  round(ci_up[i], 3),
                  ") - the symmetric Wald interval escapes the parameter space, consider alpha_to_es = 'bonett'", msuf))
       }
+    }
+
+    # B9b: the omega sibling of B7b/B8b -- a raw-scale Wald bound escaping [0, 1]
+    if (measure == "omega" && is.finite(es[i]) && !identical(omega_to_es, "bonett") &&
+        es[i] <= 1 && es[i] >= 0 &&
+        !is.na(ci_up[i]) && is.finite(ci_up[i]) && ci_up[i] > 1) {
+      flags[[i]] <- c(flags[[i]],
+        paste0("[UNUSUAL] Raw-scale omega CI upper bound exceeds 1 (", round(ci_up[i], 3),
+               ") - the symmetric Wald interval escapes the parameter space, consider omega_to_es = 'bonett'", msuf))
     }
 
     # B8: ICC bounds
@@ -3236,7 +3592,8 @@
                                 exp = FALSE,
                                 prop_to_es = "raw",
                                 alpha_to_es = "bonett",
-                                icc_to_es = "bonett") {
+                                icc_to_es = "bonett",
+                                omega_to_es = "bonett") {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -3318,6 +3675,18 @@
         flags[[i]] <- c(flags[[i]],
           paste0("[UNUSUAL] Near-perfect ICC: ", round(i_raw, 3),
                  " (threshold: ", opts$icc_max, ")", msuf))
+      }
+    }
+
+    # C9: Near-perfect omega. The third reliability measure had no magnitude check at
+    # all (COLIVE audit M9): alpha = 0.995 was flagged, omega = 0.995 was not. Same
+    # coefficient-scale comparison as C7/C8, through omega_to_es.
+    if (measure == "omega" && !is.na(es[i]) && is.finite(es[i])) {
+      w_raw <- .to_reliability_scale(es[i], omega_to_es)
+      if (is.finite(w_raw) && w_raw > 0 && w_raw <= 1 && w_raw > opts$omega_max) {
+        flags[[i]] <- c(flags[[i]],
+          paste0("[UNUSUAL] Near-perfect omega: ", round(w_raw, 3),
+                 " (threshold: ", opts$omega_max, ")", msuf))
       }
     }
 
@@ -3501,6 +3870,15 @@
     has_data <- !is.na(n_exp) & !is.na(n_nexp) & is.finite(n_exp) & is.finite(n_nexp) &
                 n_exp > 1 & n_nexp > 1 & !is.na(es) & is.finite(es) &
                 !is.na(se) & is.finite(se) & se > 0
+    # Which rows were normalised by a solved / closed-form table. The two
+    # normalisations are on different scales -- se / expected_SE sits at ~1.0 by
+    # construction, se * sqrt(N) / const equals sqrt((1 - p)/p) and sits at 0.1 in a
+    # high-event-rate pool -- so mixing them in one IQR pool flagged the fallback rows
+    # of the SAFE validation pool 40866729 as SE outliers on arithmetically exact data
+    # (AUDIT-2026-09-07). When any row solved, the unsolved ones are EXCLUDED from the
+    # pool, as the d/g branch excludes rows it cannot normalise like their peers; the
+    # sqrt(N) fallback is used only when no row in the pool solved.
+    solved_row <- rep(FALSE, n)
     if (!use_recon && any(has_data)) {
       # A risk-ratio table is pinned by (RR, n_exp, n_nexp, n_cases) in closed form and
       # WITHOUT the reported variance, so the expected SE below is independent of the
@@ -3522,13 +3900,15 @@
             is.finite(rr_j) && rr_j > 0) {
           a_j <- rr_j * n_exp[j] * nm_j / (n_nexp[j] + rr_j * n_exp[j])
           c_j <- nm_j - a_j
+          # <= : a 100%-event arm contributes 1/c - 1/n2 = 0, finite and correct
           if (is.finite(a_j) && is.finite(c_j) && a_j > 0 && c_j > 0 &&
-              a_j < n_exp[j] && c_j < n_nexp[j]) {
+              a_j <= n_exp[j] && c_j <= n_nexp[j]) {
             v <- 1 / a_j - 1 / n_exp[j] + 1 / c_j - 1 / n_nexp[j]
             if (is.finite(v) && v > 0) exp_se <- sqrt(v)
           }
         }
         se_for_iqr[j] <- if (!is.na(exp_se) && exp_se > 0) {
+          solved_row[j] <- TRUE
           se[j] / exp_se
         } else {
           se[j] * sqrt(n_exp[j] + n_nexp[j]) / balanced_se_const
@@ -3585,6 +3965,7 @@
           if (any(cells == 0)) cells <- cells + 0.5  # continuity correction
           exp_se <- sqrt(sum(1 / cells))
           if (!is.na(exp_se) && exp_se > 0) {
+            solved_row[j] <- TRUE
             se_for_iqr[j] <- se[j] / exp_se
           } else {
             # Fallback (scaled to the reconstruction ~1 pool)
@@ -3607,6 +3988,18 @@
         se_for_iqr[no_data] <- NA_real_
       }
     }
+    # one scale per pool (see solved_row above)
+    if (any(solved_row)) se_for_iqr[!solved_row] <- NA_real_
+  } else if (measure %in% c("r", "rp") && !is.null(n_total)) {
+    # The true SE of a correlation is (1 - r^2)/sqrt(n - 1) (metafor COR), the form
+    # F1 already uses. Normalising by sqrt(N) alone left the whole (1 - r^2) factor in
+    # the pool (1.00 at r = 0, 0.15 at r = 0.92), so a correct high-|r| study in an
+    # ordinary pool was flagged as an SE outlier (AUDIT-2026-09-07). z keeps the
+    # sqrt(N) form below: its SE is 1/sqrt(n - 3).
+    ok <- !is.na(n_total) & is.finite(n_total) & n_total > 3 &
+          !is.na(es) & is.finite(es) & abs(es) < 1 & !is.na(se) & is.finite(se)
+    se_for_iqr[ok] <- se[ok] / ((1 - es[ok]^2) / sqrt(n_total[ok] - 1))
+    se_for_iqr[!ok] <- NA_real_
   } else if (!is.null(n_total)) {
     has_n <- !is.na(n_total) & is.finite(n_total) & n_total > 0
     if (any(has_n)) {
@@ -3649,21 +4042,16 @@
         ratio <- se_for_iqr[i] / se_med
         if (ratio < 1 / se_ratio_extreme || ratio > se_ratio_extreme) {
           msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
-          if (!is.na(se_raw_med) && se_raw_med > 0 && se[i] < se_raw_med) {
-            fold <- se_raw_med / se[i]
-            cmp <- if (is.finite(fold)) {
-              paste0(round(fold, 1), "x tighter than the cohort median SE (",
-                     round(se_raw_med, 3), ")")
-            } else {
-              paste0("far tighter than the cohort median SE (",
-                     round(se_raw_med, 3), ")")
-            }
-          } else if (!is.na(se_raw_med) && se_raw_med > 0) {
-            cmp <- paste0(round(se[i] / se_raw_med, 1),
-                          "x the cohort median SE (", round(se_raw_med, 3), ")")
-          } else {
-            cmp <- "far from the cohort SE distribution"
-          }
+          # Worded from the SAME quantity the decision used (the sample-size-normalised
+          # ratio); the raw SEs disagree with it whenever the row's N differs from the
+          # pool's, and a row flagged for being 15x too WIDE was described as "1.3x
+          # tighter" (AUDIT-2026-09-07).
+          fold <- if (ratio < 1) 1 / ratio else ratio
+          cmp <- paste0(if (is.finite(fold)) paste0(round(fold, 1), "x ") else "far ",
+                        if (ratio < 1) "tighter" else "wider",
+                        " than the cohort median once normalised for sample size",
+                        if (!is.na(se_raw_med) && se_raw_med > 0)
+                          paste0(" (raw SE median ", round(se_raw_med, 3), ")") else "")
           flags[[i]] <- c(flags[[i]],
             paste0("[UNUSUAL] SE outlier, ratio method: SE = ",
                    round(se[i], 3), " (", cmp, ")", msuf))
@@ -4087,7 +4475,11 @@
                     "logor", "logrr", "loghr", "logirr")
   if (!measure %in% standardized) return(flags)
 
-  ratio_event_measures <- c("loghr", "logirr")
+  # loghr only. The floor sqrt(1/n_exp + 1/n_nexp) is a bound on EVENT counts, valid
+  # where each participant contributes at most one event; in a recurrent-event IRR
+  # design the events exceed the participants and a correct SE sits below it
+  # (AUDIT-2026-09-07), the same event-vs-N argument that keeps logor/logrr out.
+  ratio_event_measures <- c("loghr")
 
   for (i in seq_len(n)) {
     if (is.na(se[i]) || !is.finite(se[i]) || se[i] <= 0) next
@@ -4121,11 +4513,36 @@
       # F2: implausibly large SE
       # ceiling: tight for d/g and r/z, permissive for event-rate dependent ratios
       se_ceiling <- switch(measure,
-        "d" = , "g" = , "dw" = , "gw" = max(1.0, 8.0 / sqrt_n),
+        # floored at 0.6, not 1.0: SE = 1 is the SD-entered-as-SE signature this
+        # ceiling was rewritten to catch, and max(1, .) could never fire on it. With
+        # both arm sizes the achievable SE sqrt(1/n1 + 1/n2 + es^2/(2N)) is known, and
+        # 2.5x it is the ceiling: at 20/20 and d = 0.5 that is 0.80, so the SE of 1.0
+        # an SD-as-SE gives there (9.9x too little weight) is caught where the flat
+        # 8/sqrt(40) = 1.26 could not be (AUDIT-2026-09-07)
+        "d" = , "g" = , "dw" = , "gw" = {
+          n1 <- if (!is.null(n_exp) && length(n_exp) >= i) n_exp[i] else NA_real_
+          n2 <- if (!is.null(n_nexp) && length(n_nexp) >= i) n_nexp[i] else NA_real_
+          # continuous-family and user rows only: a d derived from a 2x2 (Cox transform
+          # of the log OR) has its own variance, which exceeds the LS2 form under
+          # unbalanced margins, and would be flagged on correct data
+          bin_route <- !is.null(info_used) && !is.na(info_used[i]) &&
+            grepl("^(2x2|phi|chisq|or|rr|rd|logreg|cases_time)", info_used[i])
+          if (!bin_route &&
+              !is.na(n1) && !is.na(n2) && is.finite(n1) && is.finite(n2) && n1 > 1 && n2 > 1 &&
+              !is.na(es[i]) && is.finite(es[i]) && !measure %in% c("dw", "gw")) {
+            2.5 * sqrt(1 / n1 + 1 / n2 + es[i]^2 / (2 * (n1 + n2)))
+          } else if (bin_route) {
+            # a d derived from a 2x2 keeps the former flat ceiling: its variance is the
+            # tetrachoric / Cox one, legitimately large under unbalanced margins
+            max(1.0, 8.0 / sqrt_n)
+          } else {
+            max(0.6, 8.0 / sqrt_n)
+          }
+        },
         "r" = , "z" = , "rp" = , "zp" = max(0.6, 4.0 / sqrt_n),
         max(2.0, 8.0 / sqrt_n)  # logor/logrr/loghr/logirr: event-rate dependent
       )
-      if (se[i] > se_ceiling) {
+      if (se[i] >= se_ceiling) {
         flags[[i]] <- c(flags[[i]],
           sprintf("[UNUSUAL] Implausibly large SE for N=%d: SE=%.3f (ceiling ~%.2f)%s",
                   as.integer(n_total[i]), se[i], se_ceiling, msuf))
@@ -4178,7 +4595,14 @@
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
 
-  diff_max <- if (measure %in% c("d", "g", "dw", "gw", "md", "mdw")) {
+  # md, mdw and nnt are in the study's own units (points on an instrument, patients),
+  # so a fixed threshold in SD units is meaningless for them: E1/E3 fired on a 0.35%
+  # discrepancy between two md routes on a scale of ~1130 and were unreachable on a
+  # 0-1 instrument, and told an NNT that two routes may not differ by one patient.
+  # D1 already refuses a floor for exactly these measures. E1 and E3 are skipped for
+  # them; E2/E2b, which are scale-free, still run (AUDIT-2026-09-07).
+  arbitrary_units <- measure %in% c("md", "mdw", "nnt")
+  diff_max <- if (measure %in% c("d", "g", "dw", "gw")) {
     opts$diff_max_smd
   } else if (measure %in% c("r", "rp")) {
     # rp is on the same bounded [-1, 1] scale as r, so the r threshold is the right
@@ -4193,7 +4617,7 @@
     opts$diff_max_smd  # fallback
   }
 
-  dispersion_max <- if (measure %in% c("d", "g", "dw", "gw", "md", "mdw")) {
+  dispersion_max <- if (measure %in% c("d", "g", "dw", "gw")) {
     opts$dispersion_max_smd
   } else if (measure %in% c("r", "rp")) {
     opts$dispersion_max_r
@@ -4273,8 +4697,17 @@
       }
     }
 
+    # E2/E2b compare the intervals of the min and the max route. When the two point
+    # estimates COINCIDE the intervals are concentric and the Jaccard ratio collapses
+    # to the ratio of the two SEs, so two routes agreeing to the last digit but built
+    # on different variance conventions (Welch vs pooled md, binomial vs delta-method
+    # rd) were labelled [DISCORDANT] -- 20-32% of arithmetically exact 2x2 rows
+    # (AUDIT-2026-09-07). An SE-only disagreement is D2/F1/F2's job, so E2/E2b are
+    # skipped on those rows.
+    identical_est <- !is.na(diff_work) && is.finite(diff_work) && abs(diff_work) < 1e-10
+
     # E1: High dispersion across ES estimates (measure-specific threshold)
-    if (!is.na(disp_work) && is.finite(disp_work) &&
+    if (!arbitrary_units && !is.na(disp_work) && is.finite(disp_work) &&
         disp_work > dispersion_max) {
       flags[[i]] <- c(flags[[i]],
         paste0("[DISCORDANT] High dispersion across estimates: max|ES - median| = ",
@@ -4283,22 +4716,23 @@
     }
 
     # E2: Zero overlap between min/max CIs
-    if (!is.na(overlap[i]) && is.finite(overlap[i]) && overlap[i] == 0) {
+    if (!identical_est && !is.na(overlap[i]) && is.finite(overlap[i]) && overlap[i] == 0) {
       flags[[i]] <- c(flags[[i]],
         paste0("[DISCORDANT] Zero CI overlap between min and max estimates", mmsuf, rsuf))
     }
 
     # E2b: Low overlap between min/max CIs
-    if (!is.na(overlap[i]) && is.finite(overlap[i]) &&
+    if (!identical_est && !is.na(overlap[i]) && is.finite(overlap[i]) &&
         overlap[i] > 0 && overlap[i] < opts$overlap_min) {
       flags[[i]] <- c(flags[[i]],
         paste0("[DISCORDANT] Low CI overlap between min/max estimates: ",
-               round(overlap[i] * 100, 1), "% (threshold: ",
+               # 2 dp, so a value just under the fence never prints AS the fence
+               round(overlap[i] * 100, 2), "% (threshold: ",
                opts$overlap_min * 100, "%)", mmsuf, rsuf))
     }
 
     # E3: Large difference between min and max ES
-    if (!is.na(diff_work) && is.finite(diff_work) &&
+    if (!arbitrary_units && !is.na(diff_work) && is.finite(diff_work) &&
         diff_work > diff_max) {
       flags[[i]] <- c(flags[[i]],
         paste0("[DISCORDANT] Large min-max difference: ",
@@ -4379,6 +4813,23 @@
   # Per-row grouping key for the cross-row checks (D1/D2/D3, G, H, E4/E6/E7).
   # NULL flag_group -> a single "__all__" pool (unchanged whole-dataset behaviour).
   group_key <- .build_group_key(raw_data, opts$flag_group, idx = row_idx_map, n = n)
+  # Under format_adjusted = "long" (and main_es = FALSE with split_adjusted = TRUE)
+  # this function runs ONCE, with suffix = "", on a frame that stacks each
+  # comparison's crude and its adjusted row. Those are two estimands from one study:
+  # pooled together, Category H flagged every row as a duplicate of itself (3 studies
+  # with distinct study_ids: 6 of 6 rows flagged) and the D1 IQR pool absorbed the
+  # second cluster, hiding a genuine outlier the wide format reports
+  # (AUDIT-2026-09-07). Scope every cross-row check by estimation scope, which is
+  # what the wide format does by calling this function once per suffix. The
+  # comparison representatives below are unchanged (they were already keyed on
+  # adjusted_input).
+  if (identical(suffix, "") && "adjusted_input" %in% colnames(res)) {
+    scope_lab <- ifelse(res$adjusted_input %in% TRUE, "adjusted", "crude")
+    if (length(unique(scope_lab)) > 1L) {
+      group_key <- ifelse(group_key == "__all__", scope_lab,
+                          paste(group_key, scope_lab, sep = "\r"))
+    }
+  }
 
   # ---- Comparison representatives (route view) --------------------------------
   # Every cross-row check below assumes one row is one comparison, since it compares
@@ -4535,6 +4986,7 @@
                                   n_cov_ancova = n_cov_row,
                                   n_covariates = n_covariates_row)
   f_b <- .flag_bounds_violations(es, se, ci_lo, ci_up, measure, exp, info_used,
+                                 omega_to_es = omega_to_es,
                                   baseline_risk = baseline_risk_vec,
                                   baseline_rate = baseline_rate_vec,
                                   alpha_to_es = alpha_to_es,
@@ -4543,7 +4995,8 @@
   f_c <- .flag_plausibility(es, se, measure, opts, n_sample, info_used,
                             n_exp = n_exp_vec, n_nexp = n_nexp_vec,
                             exp = exp, prop_to_es = prop_to_es,
-                            alpha_to_es = alpha_to_es, icc_to_es = icc_to_es)
+                            alpha_to_es = alpha_to_es, icc_to_es = icc_to_es,
+                            omega_to_es = omega_to_es)
   # D3's branch (i) must be on the same scale as its SE-implied branch (ii), and that
   # scale depends on the measure and on the scope:
   #   within-subject (mdw/dw/gw) -> the CHANGE-score SD, which is what the paired SE
@@ -4613,7 +5066,9 @@
   baseline_riskR <- baseline_risk_vec[cmp_rep_i]
   group_keyR <- group_key[cmp_rep_i]
 
-  f_d <- .cmp_broadcast(.by_group(group_keyR, nR, function(idx)
+  f_d <- if (!any(!is.na(es) & is.finite(es))) {
+    out <- vector("list", n); for (i in seq_len(n)) out[[i]] <- character(0); out
+  } else .cmp_broadcast(.by_group(group_keyR, nR, function(idx)
     .flag_cross_row_outliers(esR[idx], seR[idx], opts, info_usedR[idx], measure,
                              n_total = n_totalR[idx],
                              n_exp = n_expR[idx], n_nexp = n_nexpR[idx],
@@ -4640,9 +5095,15 @@
   # Representatives only: otherwise a single comparison's k route rows all share
   # its study_id and the check reports the comparison as a duplicate of itself,
   # recommending aggregate_df() or dropping rows -- both destructive here.
-  f_dup <- .cmp_broadcast(
+  # a scope with no estimate at all (an adjusted column on a crude-only sheet) has no
+  # pool for a cross-row verdict to belong to; H and D3 read raw columns and used to
+  # fire there beside "Adjusted estimates: 0/n" (AUDIT-2026-09-07)
+  scope_has_es <- any(!is.na(es) & is.finite(es))
+  f_dup <- if (scope_has_es) .cmp_broadcast(
     .flag_cross_row_duplicates(study_id_vec[cmp_rep_i], opts, info_usedR,
-                               group_key = group_keyR))
+                               group_key = group_keyR)) else {
+    out <- vector("list", n); for (i in seq_len(n)) out[[i]] <- character(0); out
+  }
 
   f_f <- .flag_se_sample_size(es, se, measure, n_total, info_used,
                               n_exp = n_exp_vec, n_nexp = n_nexp_vec)
@@ -4667,7 +5128,7 @@
   # (only rows that would actually be pooled together can be "mixed").
   f_nnt_mix <- vector("list", n)
   for (i in seq_len(n)) f_nnt_mix[[i]] <- character(0)
-  if (measure %in% c("nnt","rd") && !is.null(info_used)) {
+  if (isTRUE(opts$enable_cross_row) && measure %in% c("nnt","rd") && !is.null(info_used)) {
     rate_methods <- .rate_scale_methods()
     # The gate covers both measures; the WORDING has to follow the measure, or an rd
     # pool is told about a mix of "NNT types" it never asked for and never hears the
