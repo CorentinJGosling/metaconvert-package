@@ -292,6 +292,10 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   omega_se <- .positive_or_na(omega_se)
   ci_lo <- .ci_lower(omega_ci_lo, omega_ci_up)
   ci_up <- .ci_upper(omega_ci_lo, omega_ci_up)
+  # A bound outside [0, 1] is arithmetically impossible for omega (V11 refuses it in the
+  # pipeline); refused here on a direct call as es_from_icc() does.
+  ci_lo[!is.na(ci_lo) & (ci_lo < 0 | ci_lo > 1)] <- NA_real_
+  ci_up[!is.na(ci_up) & (ci_up < 0 | ci_up > 1)] <- NA_real_
 
   # forward transform and its derivative-based SE map
   fwd <- function(w) {
@@ -307,18 +311,27 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
 
   # omega >= 1 (a Heywood case) has no bonett/hakstian_whalen transform; keep it on the
   # raw scale so it stays inspectable rather than vanishing.
+  # Route parity with es_from_cronbach_alpha() at the boundary omega = 1: kept on raw
+  # and on hakstian_whalen (1 - (1 - 1)^(1/3) = 1 is defined; metafor's AHW returns
+  # yi = 1), refused on bonett (log(0)). No non-raw scale has a usable variance AT the
+  # boundary -- the delta map divides by zero and the closed form collapses to 0 -- so
+  # the SE is refused there, as alpha's se_defined does, and the row leaves at es = 1
+  # with se = NA (AUDIT-2026-09-07 round 2: omega dropped the HW row where alpha kept it).
   transformable <- if (identical(omega_to_es, "raw")) {
     !is.na(omega)
+  } else if (identical(omega_to_es, "hakstian_whalen")) {
+    !is.na(omega) & omega <= 1
   } else {
     !is.na(omega) & omega < 1
   }
+  se_defined <- !(!is.na(omega) & omega == 1 & !identical(omega_to_es, "raw"))
 
   es <- rep(NA_real_, len)
   se <- rep(NA_real_, len)
   es[transformable] <- fwd(omega[transformable])
 
   # 1. reported SE (natural scale) -> delta method
-  from_se <- which(transformable & !is.na(omega_se))
+  from_se <- which(transformable & se_defined & !is.na(omega_se))
   if (length(from_se)) se[from_se] <- se_map(omega[from_se], omega_se[from_se])
 
   # 2. otherwise the reported CI, transformed at the bounds so an asymmetric bootstrap
@@ -335,7 +348,7 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   # twin did not, so the same input produced an SE here and NA there.
   contains <- !is.na(omega) & !is.na(ci_lo) & !is.na(ci_up) &
     omega >= ci_lo & omega <= ci_up
-  from_ci <- which(transformable & is.na(se) &
+  from_ci <- which(transformable & se_defined & is.na(se) &
                      !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains)
   if (length(from_ci)) {
     t_lo <- fwd(ci_lo[from_ci])
@@ -364,7 +377,7 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   #    The formulas are alpha's, keyed on the selected scale so the SE always matches
   #    the transform the point estimate is on.
   if (identical(omega_se_source, "closed_form")) {
-    nn <- which(transformable & is.na(se) &
+    nn <- which(transformable & se_defined & is.na(se) &
                   !is.na(n_sample) & n_sample > 2 &
                   !is.na(n_items) & n_items >= 2)
     if (length(nn)) {

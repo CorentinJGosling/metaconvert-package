@@ -173,6 +173,8 @@
   # only costs degrees of freedom, so the crude default is a safe reading and keeps the
   # returned row internally coherent.
   if (missing(n_cov_ancova)) n_cov_ancova <- rep(0, length(d))
+  q_neg <- rep_len(!is.na(n_cov_ancova) & n_cov_ancova < 0, length(d))
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # a negative count would ADD df; see .q_or_na()
   # cov_outcome_r is different: it scales the Cooper eq. 12.26 (1 - R^2) variance
   # shrink, and there is no safe default value for it. It is read only on the adjusted
   # branch, so the 0.5 placeholder below is never used on the crude branch and stays.
@@ -223,6 +225,13 @@
     n_exp + n_nexp - 2 - n_cov_ancova,
     n_exp + n_nexp - 2
   )
+  # An adjusted row whose ANCOVA has no residual df (q >= N - 2), or whose covariate
+  # count was refused above, has nothing valid to report: d is blanked here rather than
+  # left to ride out on the normal-quantile fallback the interval takes for an NA df
+  # (a t from a model with zero residual df is not a statistic).
+  bad_adj <- adjusted & (q_neg | (!is.na(df) & df <= 0))
+  d[bad_adj] <- NA_real_
+  d_se[bad_adj] <- NA_real_
 
   # ========= d_se ========= #
   # Large-sample default variance (only used for rows where d_se was not supplied).

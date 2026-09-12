@@ -170,6 +170,18 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
     (!is.na(n_cases_nexp) & n_cases_nexp < 0) |
     (!is.na(n_controls_exp) & n_controls_exp < 0) |
     (!is.na(n_controls_nexp) & n_controls_nexp < 0)
+  # An arm with NO participants (both cells 0, e.g. n_exp = 0 handed to
+  # es_from_2x2_sum(), or a blank arm read as 0) is not a study. The +0.5 correction
+  # below would turn 0/0 into 0.5/0.5 and return a NULL effect with an ordinary-looking
+  # SE (logor = 0 with se 2.05, rd = 0 with se 0.51, d = 0 with se 1.13) that reached
+  # summary() with no flag at all at measure = "d". metafor::escalc() applies the same
+  # arithmetic on such a table, so this is an input guard rather than a formula fix:
+  # a zero-size arm is as impossible as a negative one, and the row is refused.
+  empty_arm <- (!is.na(n_cases_exp) & !is.na(n_controls_exp) &
+                  n_cases_exp + n_controls_exp <= 0) |
+    (!is.na(n_cases_nexp) & !is.na(n_controls_nexp) &
+       n_cases_nexp + n_controls_nexp <= 0)
+  bad_cell <- bad_cell | empty_arm
   n_cases_exp <- ifelse(bad_cell, NA_real_, n_cases_exp)
   n_cases_nexp <- ifelse(bad_cell, NA_real_, n_cases_nexp)
   n_controls_exp <- ifelse(bad_cell, NA_real_, n_controls_exp)
@@ -235,10 +247,16 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
   d <- logOR * sqrt(3) / pi
   d_se <- sqrt(se_or^2 * 3 / (pi^2))
 
+  # Hedges' J and the t critical value of the d/g intervals are properties of the
+  # study's ACTUAL sample size, so they read the RAW arms: the +0.5 correction adds one
+  # participant to each arm of a zero-cell table, and handing those corrected arms to
+  # .es_from_d() gave J(N) and qt(.975, N) where the same table entered as an OR with
+  # its true arm sizes (es_from_or_se) gets J(N - 2) -- g 2.2% apart at N = 10. The
+  # corrected `n_exp`/`n_nexp` above stay with the OR/RR arithmetic they belong to.
   es <- .es_from_d(
     d = d, d_se = d_se,
-    n_exp = n_exp,
-    n_nexp = n_nexp,
+    n_exp = raw_cases_exp + raw_controls_exp,
+    n_nexp = raw_cases_nexp + raw_controls_nexp,
     smd_to_cor = rep("lipsey_cooper", length(d))
   )
 

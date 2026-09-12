@@ -95,10 +95,13 @@ test_that("es_from_pearson_r() with arm sizes inverts .smd_to_cor()'s biserial e
   }
 })
 
-test_that("without arm sizes the balanced-arms inversion is unchanged", {
+test_that("without arm sizes the inversion is the balanced one, at n_sample / 2 per arm", {
+  # 2.1.0 (audit round 2, item 4): n_sample alone used to reach transf.rtod() with no
+  # n1i/n2i, whose balanced form lacks the finite-sample factor, so the same balanced
+  # study gave a different g entered as n_sample than as n_exp = n_nexp.
   r <- 0.2829377771
   a <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100))
-  expect_equal(a$g, metafor::transf.rtod(r), tolerance = 1e-12)
+  expect_equal(a$g, metafor::transf.rtod(r, n1i = 50, n2i = 50), tolerance = 1e-12)
 })
 
 # n_sample together with ONE arm determines the other (n_nexp = n_sample - n_exp). The
@@ -139,10 +142,10 @@ test_that("n_sample + one arm is the same design as both arms, on every route th
   expect_equal(s3$es_crude[1], s3$es_crude[2], tolerance = 1e-12)
   expect_equal(s3$se_crude[1], s3$se_crude[2], tolerance = 1e-12)
   expect_equal(s3$es_crude[1], 0.5, tolerance = 1e-6)
-  # with n_sample ALONE nothing changes: both arms are unknown and 50/50 is the only
-  # available assumption
+  # with n_sample ALONE both arms are unknown and 50/50 is the only available
+  # assumption, applied explicitly (n1i = n2i = n_sample / 2 since 2.1.0)
   alone <- .quiet(es_from_pearson_r(pearson_r = r, n_sample = 100))
-  expect_equal(alone$g, metafor::transf.rtod(r), tolerance = 1e-12)
+  expect_equal(alone$g, metafor::transf.rtod(r, n1i = 50, n2i = 50), tolerance = 1e-12)
 })
 
 test_that("the user-input r branch also honours supplied arm sizes", {

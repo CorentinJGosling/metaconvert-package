@@ -28,7 +28,9 @@
 #' **To convert the bound of an error bar into a standard deviation,**
 #' this function always prioritizes information from the \code{plot_mean_sd_*} arguments,
 #' then those from the \code{plot_mean_se_*} arguments,
-#' then those from the \code{plot_mean_ci_*} arguments.
+#' then those from the \code{plot_mean_ci_*} arguments. The priority is applied
+#' \strong{per arm}: a figure drawing SD whiskers on one arm and SE (or CI) whiskers on
+#' the other is usable, each arm's standard deviation being resolved from its own bar.
 #'
 #' 1. If the bounds of the standard deviations are provided, the following formulas are used:
 #'    \deqn{mean\_sd\_lo\_exp = plot\_mean\_exp - plot\_mean\_sd\_lo\_exp}
@@ -152,36 +154,32 @@ es_from_plot_means <- function(n_exp, n_nexp,
   mean_se_nexp <- ifelse(is.na(mean_se_nexp_lo) & is.na(mean_se_nexp_up), NA_real_,
                          mean_se_nexp_transit)
 
+  ## CI ------ the SE each interval implies, on the df es_from_means_ci() uses
+  mean_se_ci_exp  <- .ci_width(plot_mean_ci_lo_exp, plot_mean_ci_up_exp) / (2 * qt(.975, n_exp - 1))
+  mean_se_ci_nexp <- .ci_width(plot_mean_ci_lo_nexp, plot_mean_ci_up_nexp) / (2 * qt(.975, n_nexp - 1))
+
+  # Each arm resolves its own SD -- an SD bar, else an SE bar (SE * sqrt(n)), else a
+  # CI bar -- so a figure drawing SD whiskers on one arm and SE whiskers on the other
+  # is usable. The SD -> SE -> CI fallback used to be resolved per ROW through three
+  # complete route calls, so mixed bar types returned NA although both arms carried a
+  # dispersion (AUDIT-2026-09-07 minor). Same-type rows are unchanged to the bit:
+  # es_from_means_se() and es_from_means_ci() reduce to es_from_means_sd() by exactly
+  # these two conversions.
+  sd_bar_exp  <- .positive_or_na(mean_sd_exp)
+  sd_bar_nexp <- .positive_or_na(mean_sd_nexp)
+  sd_exp <- ifelse(!is.na(sd_bar_exp), sd_bar_exp,
+              ifelse(!is.na(mean_se_exp), .positive_or_na(mean_se_exp) * sqrt(n_exp),
+                     .positive_or_na(mean_se_ci_exp) * sqrt(n_exp)))
+  sd_nexp <- ifelse(!is.na(sd_bar_nexp), sd_bar_nexp,
+              ifelse(!is.na(mean_se_nexp), .positive_or_na(mean_se_nexp) * sqrt(n_nexp),
+                     .positive_or_na(mean_se_ci_nexp) * sqrt(n_nexp)))
+
   es <- es_from_means_sd(
     n_exp = n_exp, n_nexp = n_nexp,
-    mean_exp = plot_mean_exp, mean_sd_exp = mean_sd_exp,
-    mean_nexp = plot_mean_nexp, mean_sd_nexp = mean_sd_nexp,
+    mean_exp = plot_mean_exp, mean_sd_exp = sd_exp,
+    mean_nexp = plot_mean_nexp, mean_sd_nexp = sd_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_means = reverse_plot_means
   )
-
-  es_1 <- es_from_means_se(
-    n_exp = n_exp, n_nexp = n_nexp,
-    mean_exp = plot_mean_exp, mean_se_exp = mean_se_exp,
-    mean_nexp = plot_mean_nexp, mean_se_nexp = mean_se_nexp,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_means = reverse_plot_means
-  )
-
-  es_2 <- es_from_means_ci(
-    n_exp = n_exp, n_nexp = n_nexp,
-    mean_exp = plot_mean_exp, mean_nexp = plot_mean_nexp,
-    mean_ci_lo_exp = plot_mean_ci_lo_exp, mean_ci_lo_nexp = plot_mean_ci_lo_nexp,
-    mean_ci_up_exp = plot_mean_ci_up_exp, mean_ci_up_nexp = plot_mean_ci_up_nexp,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_means = reverse_plot_means
-  )
-
-  row_miss <- which(is.na(es$d) & is.na(es$d_se))
-  if (length(row_miss) > 0) {
-    es[row_miss, ] <- es_1[row_miss, ]
-    row_miss_2 <- which(is.na(es$d) & is.na(es$d_se))
-    if (length(row_miss_2) > 0) {
-      es[row_miss_2, ] <- es_2[row_miss_2, ]
-    }
-  }
 
   es$info_used <- "means_plot"
 
@@ -225,7 +223,9 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #' **To convert the bound of an error bar into a standard deviation,**
 #' this function always prioritizes information from the \code{plot_ancova_mean_sd_*} arguments,
 #' then those from the \code{plot_ancova_mean_se_*} arguments,
-#' then those from the \code{plot_ancova_mean_ci_*} arguments.
+#' then those from the \code{plot_ancova_mean_ci_*} arguments. The priority is applied
+#' \strong{per arm}: a figure drawing SD whiskers on one arm and SE (or CI) whiskers on
+#' the other is usable, each arm's standard deviation being resolved from its own bar.
 #'
 #' 1. If the bounds of the standard deviations are provided, the following formulas are used:
 #'    \deqn{ancova\_mean\_sd\_lo\_exp = plot\_ancova\_mean\_exp - plot\_ancova\_mean\_sd\_lo\_exp}
@@ -329,66 +329,31 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
   # ancova_mean_sd_conv_nexp = ancova_mean_se_nexp * sqrt(n_nexp - 1)
   # ancova_mean_sd_conv_nexp = ancova_mean_se_nexp * sqrt(n_nexp)
 
+  ## CI ------ the SE each interval implies, on the df es_from_ancova_means_ci() uses
+  df_model <- n_exp + n_nexp - 2 - .q_or_na(n_cov_ancova)
+  ancova_se_ci_exp  <- .ci_width(plot_ancova_mean_ci_lo_exp, plot_ancova_mean_ci_up_exp) / (2 * qt(.975, df_model))
+  ancova_se_ci_nexp <- .ci_width(plot_ancova_mean_ci_lo_nexp, plot_ancova_mean_ci_up_nexp) / (2 * qt(.975, df_model))
+
+  # Per-arm SD resolution, as in es_from_plot_means() above (SD bar, else SE bar, else
+  # CI bar), so mixed bar types across the two arms are usable.
+  sd_bar_exp  <- .positive_or_na(ancova_mean_sd_exp)
+  sd_bar_nexp <- .positive_or_na(ancova_mean_sd_nexp)
+  sd_exp <- ifelse(!is.na(sd_bar_exp), sd_bar_exp,
+              ifelse(!is.na(ancova_mean_se_exp), .positive_or_na(ancova_mean_se_exp) * sqrt(n_exp),
+                     .positive_or_na(ancova_se_ci_exp) * sqrt(n_exp)))
+  sd_nexp <- ifelse(!is.na(sd_bar_nexp), sd_bar_nexp,
+              ifelse(!is.na(ancova_mean_se_nexp), .positive_or_na(ancova_mean_se_nexp) * sqrt(n_nexp),
+                     .positive_or_na(ancova_se_ci_nexp) * sqrt(n_nexp)))
+
   es <- es_from_ancova_means_sd(
     n_exp = n_exp, n_nexp = n_nexp,
     ancova_mean_exp = plot_ancova_mean_exp,
-    ancova_mean_sd_exp = ancova_mean_sd_exp,
+    ancova_mean_sd_exp = sd_exp,
     ancova_mean_nexp = plot_ancova_mean_nexp,
-    ancova_mean_sd_nexp = ancova_mean_sd_nexp,
+    ancova_mean_sd_nexp = sd_nexp,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_plot_ancova_means
   )
-  es_1 <- es_from_ancova_means_se(
-    n_exp = n_exp, n_nexp = n_nexp,
-    ancova_mean_exp = plot_ancova_mean_exp,
-    ancova_mean_se_exp = ancova_mean_se_exp,
-    ancova_mean_nexp = plot_ancova_mean_nexp,
-    ancova_mean_se_nexp = ancova_mean_se_nexp,
-    cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_plot_ancova_means
-  )
-  es_2 <- es_from_ancova_means_ci(
-    n_exp = n_exp, n_nexp = n_nexp,
-    ancova_mean_exp = plot_ancova_mean_exp,
-    ancova_mean_ci_lo_exp = plot_ancova_mean_ci_lo_exp,
-    ancova_mean_ci_up_exp = plot_ancova_mean_ci_up_exp,
-    ancova_mean_nexp = plot_ancova_mean_nexp,
-    ancova_mean_ci_lo_nexp = plot_ancova_mean_ci_lo_nexp,
-    ancova_mean_ci_up_nexp = plot_ancova_mean_ci_up_nexp,
-    cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_plot_ancova_means
-  )
-  # ## CI ------
-  # #### exp
-  # ancova_mean_se_exp_conv = (plot_ancova_mean_ci_up_exp - plot_ancova_mean_ci_lo_exp) / (2 * qt(0.975, n_exp - 1))
-  # ancova_mean_sd_conv_exp_ci = ancova_mean_se_exp_conv * sqrt(n_exp)
-  # # ancova_mean_sd_conv_exp_ci = ancova_mean_se_exp_conv * sqrt(n_exp - 1)
-  # #### nexp
-  # ancova_mean_se_nexp_conv = (plot_ancova_mean_ci_up_nexp - plot_ancova_mean_ci_lo_nexp) / (2 * qt(0.975, n_nexp - 1))
-  # # ancova_mean_sd_conv_nexp_ci = ancova_mean_se_nexp_conv * sqrt(n_nexp - 1)
-  # ancova_mean_sd_conv_nexp_ci = ancova_mean_se_nexp_conv * sqrt(n_nexp)
-  #
-  #
-  # es_1 = es_from_ancova_means_sd(n_exp = n_exp, n_nexp = n_nexp,
-  #                             ancova_mean_exp = plot_ancova_mean_exp, ancova_mean_sd_exp = ancova_mean_sd_conv_exp,
-  #                             ancova_mean_nexp = plot_ancova_mean_nexp, ancova_mean_sd_nexp = ancova_mean_sd_conv_nexp,
-  #                             cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
-  #                             smd_to_cor = smd_to_cor, reverse_ancova_means = reverse_plot_ancova_means)
-  #
-  # es_2 = es_from_ancova_means_sd(n_exp = n_exp, n_nexp = n_nexp,
-  #                             ancova_mean_exp = plot_ancova_mean_exp, ancova_mean_sd_exp = ancova_mean_sd_conv_exp_ci,
-  #                             ancova_mean_nexp = plot_ancova_mean_nexp, ancova_mean_sd_nexp = ancova_mean_sd_conv_nexp_ci,
-  #                             cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
-  #                             smd_to_cor = smd_to_cor, reverse_ancova_means = reverse_plot_ancova_means)
-
-  row_miss <- which(is.na(es$d) & is.na(es$d_se))
-  if (length(row_miss) > 0) {
-    es[row_miss, ] <- es_1[row_miss, ]
-    row_miss_2 <- which(is.na(es$d) & is.na(es$d_se))
-    if (length(row_miss_2) > 0) {
-      es[(row_miss_2), ] <- es_2[(row_miss_2), ]
-    }
-  }
   es$info_used <- "ancova_means_plot"
 
   return(es)

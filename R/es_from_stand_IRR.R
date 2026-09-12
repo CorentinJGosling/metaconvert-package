@@ -78,6 +78,16 @@ es_from_cases_time <- function(n_cases_exp, n_cases_nexp, time_exp, time_nexp,
                               reverse_irr), "es_from_cases_time")
   list2env(.a, environment())
 
+  # Direct-call guards (the pipeline refuses these at Tier-1): a non-positive
+  # person-time, a negative count or a non-positive baseline rate is not data. Without
+  # them time_exp = 0 returned logirr = Inf with nnt = 0 and rd = -Inf, and a negative
+  # count NaN plus a stray base-R warning (AUDIT-2026-09-07 minor).
+  time_exp <- .positive_or_na(time_exp)
+  time_nexp <- .positive_or_na(time_nexp)
+  n_cases_exp[!is.na(n_cases_exp) & n_cases_exp < 0] <- NA_real_
+  n_cases_nexp[!is.na(n_cases_nexp) & n_cases_nexp < 0] <- NA_real_
+  baseline_rate <- .positive_or_na(baseline_rate)
+
   # IRR (log scale)
   #
   # Zero events in either arm: +0.5 to BOTH counts, the metafor::escalc(measure =
@@ -97,6 +107,7 @@ es_from_cases_time <- function(n_cases_exp, n_cases_nexp, time_exp, time_nexp,
   cases_nexp_irr <- ifelse(zero_cell, n_cases_nexp + 0.5, n_cases_nexp)
   logirr_raw <- log((cases_exp_irr / time_exp) / (cases_nexp_irr / time_nexp))
   logirr_se <- sqrt(1 / cases_exp_irr + 1 / cases_nexp_irr)
+  logirr_se[is.na(time_exp) | is.na(time_nexp)] <- NA_real_   # no rate without a person-time
 
   es <- data.frame(
     logirr = ifelse(reverse_irr, -logirr_raw, logirr_raw),

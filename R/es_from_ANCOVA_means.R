@@ -87,6 +87,7 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
   if (length(reverse_ancova_means) == 1) reverse_ancova_means = c(rep(reverse_ancova_means, length(ancova_mean_exp)))
   if (length(reverse_ancova_means) != length(ancova_mean_exp)) stop("The length of the 'reverse_ancova_means' argument is incorrectly specified.")
 
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   df <- n_exp + n_nexp - 2 - n_cov_ancova
   ancova_mean_sd_pooled <- sqrt(((n_exp - 1) * ancova_mean_sd_exp^2 +
     (n_nexp - 1) * ancova_mean_sd_nexp^2) / (n_exp + n_nexp - 2))
@@ -271,6 +272,7 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
   reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
 
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   df_model <- n_exp + n_nexp - 2 - n_cov_ancova
 
   ancova_se_exp <- (ancova_mean_ci_up_exp - ancova_mean_ci_lo_exp) / (2 * qt(0.975, df_model))

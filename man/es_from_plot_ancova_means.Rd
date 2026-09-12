@@ -100,7 +100,9 @@ Odds ratio (OR) and correlation coefficients (R/Z) are converted from the Cohen'
 \strong{To convert the bound of an error bar into a standard deviation,}
 this function always prioritizes information from the \code{plot_ancova_mean_sd_*} arguments,
 then those from the \code{plot_ancova_mean_se_*} arguments,
-then those from the \code{plot_ancova_mean_ci_*} arguments.
+then those from the \code{plot_ancova_mean_ci_*} arguments. The priority is applied
+\strong{per arm}: a figure drawing SD whiskers on one arm and SE (or CI) whiskers on
+the other is usable, each arm's standard deviation being resolved from its own bar.
 \enumerate{
 \item If the bounds of the standard deviations are provided, the following formulas are used:
 \deqn{ancova\_mean\_sd\_lo\_exp = plot\_ancova\_mean\_exp - plot\_ancova\_mean\_sd\_lo\_exp}

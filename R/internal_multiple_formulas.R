@@ -2322,11 +2322,19 @@
   n <- length(r)
   out <- matrix(NA_real_, nrow = n, ncol = 2)
   meth <- as.character(cor_to_smd)
-  # Arm sizes are used only where the CALLER supplied both (never the n_sample / 2
-  # back-fill), so rows carrying n_sample alone are bit-identical to before.
+  # Arm sizes come from the caller where it has them; a row carrying n_sample ALONE is
+  # inverted at the balanced split n_sample / 2 per arm -- the same assumption
+  # .es_from_d() makes for its J and CI df -- so a balanced design gives one answer
+  # whether it is entered as n_sample or as n_exp = n_nexp. Before 2.1.0 such rows went
+  # to transf.rtod() without n1i/n2i, whose balanced form lacks the finite-sample
+  # factor the arm-aware form carries: 5.4% apart at N = 20, 11.8% at N = 10.
   if (is.null(n_exp)) n_exp <- rep(NA_real_, n)
   if (is.null(n_nexp)) n_nexp <- rep(NA_real_, n)
   n_exp <- rep_len(n_exp, n); n_nexp <- rep_len(n_nexp, n)
+  n_sample <- rep_len(n_sample, n)
+  bal <- is.na(n_exp) & is.na(n_nexp) & !is.na(n_sample)
+  n_exp[bal] <- n_sample[bal] / 2
+  n_nexp[bal] <- n_sample[bal] / 2
 
   for (m in unique(meth[!is.na(meth)])) {
     i <- which(meth == m)
@@ -2364,7 +2372,9 @@
 # small, and 15.9% too small at 10/90, even though es_from_pearson_r() had received
 # n_exp and n_nexp (they were consumed by the SE and J only). With n1i/n2i the round
 # trip is exact (metafor::transf.rtod(r_bis, n1i, n2i) returns the original d to 15
-# digits). Rows without both arm sizes keep the balanced form, unchanged.
+# digits). Rows with n_sample alone arrive here with n_exp = n_nexp = n_sample / 2
+# (set by the callers above), so the arm-less balanced form is reached only when no
+# sample size is known at all -- where the SE cannot be formed either.
 .rtod_delta <- function(r, vr, n_exp, n_nexp) {
   has_arms <- !is.na(n_exp) & !is.na(n_nexp) & n_exp > 0 & n_nexp > 0
   out <- data.frame(g = rep(NA_real_, length(r)), g_var = rep(NA_real_, length(r)))
@@ -2417,6 +2427,8 @@
     # denominator induces in a directly computed d, so applying J on top
     # over-corrects. Neither convention is exactly unbiased; the residual is the
     # uncancelled remainder, and it stays below 0.02 for n >= 25.
+    # n_sample alone: balanced split, as in .cor_to_smd_vec()
+    if (is.na(n_exp) && is.na(n_nexp) && !is.na(n_sample)) n_exp <- n_nexp <- n_sample / 2
     res_g <- .rtod_delta(r, r_se^2, n_exp, n_nexp)
     J <- .d_j(n_sample - 2)
     res_g$d <- res_g$g / J

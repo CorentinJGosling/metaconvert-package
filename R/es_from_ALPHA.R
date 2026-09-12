@@ -204,6 +204,12 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   cronbach_alpha_se <- .positive_or_na(cronbach_alpha_se)
   ci_lo <- .ci_lower(cronbach_alpha_ci_lo, cronbach_alpha_ci_up)
   ci_up <- .ci_upper(cronbach_alpha_ci_lo, cronbach_alpha_ci_up)
+  # A bound above 1 is arithmetically impossible for alpha. The pipeline refuses it at
+  # Tier-1 (V11); on a direct call it was read as the SE and handed back at its bounds,
+  # after which B7b blamed the package's own Wald construction for the escape. Refused
+  # here as es_from_icc() does (AUDIT-2026-09-07 minor).
+  ci_lo[!is.na(ci_lo) & ci_lo > 1] <- NA_real_
+  ci_up[!is.na(ci_up) & ci_up > 1] <- NA_real_
 
   if (!alpha_to_es %in% c("bonett", "raw", "hakstian_whalen")) {
     stop(paste0("'", alpha_to_es, "' not in tolerated values for the 'alpha_to_es' argument. ",
@@ -257,9 +263,9 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   # finite, because es = 1 sits at the very top of the Hakstian-Whalen parameter space
   # (T <= 1), so the symmetric Wald interval rebuilt from any SE escapes it. One boundary
   # rule for the three routes: the row leaves at es = 1 with se = NA, visible and
-  # countable but not pooled, exactly where a bare omega lands. The raw scale is
-  # untouched - there the map is the identity and se = 0 is the documented boundary V40
-  # stays silent about.
+  # countable but not pooled, exactly where a bare omega lands. On the raw scale the
+  # map is the identity and the closed form returns exactly 0, which the
+  # .positive_or_na() at the end of this function turns into the same se = NA.
   se_defined <- !(!is.na(cronbach_alpha) & cronbach_alpha == 1 &
                     !identical(alpha_to_es, "raw"))
 
@@ -338,10 +344,14 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
       alpha_es_se[nn_miss] <- (1 - a) * sqrt(2 * k / ((k - 1) * (ns - 2)))
     }
   }
-  # No .positive_or_na() on the result. The reported se is already guarded at the top,
-  # and on the raw scale alpha = 1 legitimately yields se = 0, a documented boundary
-  # (es = 1, se = 0) that V40 stays silent about. Guarding here would NA it, which
-  # drops the row from summary() entirely.
+  # On the raw scale the closed form at alpha = 1 is exactly 0 -- and a zero sampling
+  # variance is not a usable boundary: rma() aborts on it ("Division by zero when
+  # computing the inverse variance weights") and Tier-2 flagged the row [INVALID] "SE
+  # is zero" while this comment called it legitimate. The row now leaves at es = 1 with
+  # se = NA on the raw scale as it does on the other two, and as es_from_omega() and
+  # es_from_icc() already do; V40 explains the drop on every scale (AUDIT-2026-09-07
+  # round 2).
+  alpha_es_se <- .positive_or_na(alpha_es_se)
 
   # Provenance of the SE (the three regimes are disjoint by construction, so the
   # order of assignment is immaterial); NA where no SE was obtained.

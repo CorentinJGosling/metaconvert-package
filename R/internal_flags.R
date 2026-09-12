@@ -640,6 +640,47 @@
     }
   }
 
+  # V52: a sample size of exactly zero. The non-negative check above accepts 0, and a
+  # count of 0 is legitimate for every event column (n_cases, n_cases_*, n_controls_*:
+  # a double-zero trial exists) -- but an arm or a sample with NO participants is not a
+  # study. Left alone, n_exp = 0 reached es_from_2x2_sum() as a 0/0 arm and came back
+  # as a null effect with a finite SE (the +0.5 correction made it 0.5/0.5), flag-free.
+  for (col in c("n_exp", "n_nexp", "n_sample")) {
+    if (!col %in% colnames(x)) next
+    bad <- which(!is.na(x[[col]]) & x[[col]] == 0)
+    if (length(bad) == 0) next
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]],
+        sprintf("[INVALID] Zero sample size: '%s' = 0%s", col,
+                if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs) x[[col]][bad] <- NA_real_
+  }
+
+  # V53: an ANCOVA covariate count that leaves no residual degrees of freedom. The
+  # adjusted df is n_exp + n_nexp - 2 - q; with q >= n_exp + n_nexp - 2 the ANCOVA
+  # routes return NA and nothing said why (a negative q is V-checked above as a
+  # negative input). Data preserved: the row cannot be computed either way, and the
+  # message names the arithmetic. Only rows carrying an adjusted input are read, since
+  # q means nothing on a crude row.
+  if (all(c("n_cov_ancova", "n_exp", "n_nexp") %in% colnames(x))) {
+    q_a <- suppressWarnings(as.numeric(x$n_cov_ancova))
+    df_a <- suppressWarnings(as.numeric(x$n_exp) + as.numeric(x$n_nexp) - 2)
+    adj_in <- intersect(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled",
+                          "ancova_md", "ancova_t", "ancova_f", "ancova_t_pval",
+                          "ancova_f_pval", "etasq_adj", "cohen_d_adj",
+                          "plot_ancova_mean_exp"), colnames(x))
+    has_adj <- rep(FALSE, n)
+    for (cc in adj_in) has_adj <- has_adj | !is.na(x[[cc]])
+    bad <- which(has_adj & !is.na(q_a) & !is.na(df_a) & q_a >= df_a)
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]],
+        sprintf(paste0("[INVALID] ANCOVA residual df <= 0: 'n_cov_ancova' = %g with ",
+                       "n_exp + n_nexp - 2 = %g, so no adjusted estimate can be computed ",
+                       "from this row"), q_a[i], df_a[i]))
+    }
+  }
+
   # V10: Zero SD/SE (impossible for real data, indicates data entry error)
   .sd_columns <- c("mean_sd_exp", "mean_sd_nexp", "mean_sd_pooled",
                     "mean_pre_sd_exp", "mean_pre_sd_nexp",
@@ -970,6 +1011,14 @@
   # silent on the HW boundary row -- the unexplained drop it exists to prevent -- while
   # its own bonett remedy string sent the reader to that very scale.
   #
+  # 2.1.0 (audit round 2): the raw scale no longer keeps the boundary either. Its map
+  # is the identity, but the closed-form variance there is exactly 0, and a zero
+  # sampling variance is not poolable (rma() aborts on it; Tier-2 flagged the row
+  # [INVALID] "SE is zero" while V40 called it usable). es_from_cronbach_alpha() now
+  # returns se = NA there as es_from_omega() and es_from_icc() do, so every route drops
+  # the row on every scale, es_from_omega() keeps es = 1 on hakstian_whalen as alpha
+  # does, and V40 fires everywhere with no scale to recommend.
+  #
   # If either route changes its boundary convention, this table has to change with it.
   for (rel1 in list(c("cronbach_alpha", "alpha", "alpha"),
                     c("omega", "omega", "omega"),
@@ -979,26 +1028,24 @@
     if (identical(which_scale, "icc") && !icc_measure_ok) next
     sc <- as.character(switch(which_scale, "alpha" = alpha_to_es,
                               "omega" = omega_to_es, icc_to_es))
-    drops <- switch(which_scale,
-                    "alpha" = !identical(sc, "raw"),
-                    "omega" = !identical(sc, "raw"),
-                    TRUE)                    # icc: no scale keeps the boundary
-    if (!drops) next
+    fn <- switch(which_scale, "alpha" = "es_from_cronbach_alpha()",
+                 "omega" = "es_from_omega()", "es_from_icc()")
     why <- if (identical(sc, "bonett")) {
       "has no bonett transform (log(0) is undefined)"
-    } else if (identical(which_scale, "alpha")) {
-      sprintf(paste0("has no standard error on the %s scale: es_from_cronbach_alpha() ",
-                     "refuses the variance at the boundary on every scale but raw"), sc)
-    } else if (identical(which_scale, "omega")) {
-      sprintf("is refused on the %s scale by es_from_omega(), which admits the boundary on raw only", sc)
-    } else {
+    } else if (identical(which_scale, "icc")) {
       "is refused by es_from_icc() on every analysis scale, its validity gate icc < 1 being scale-independent"
+    } else if (identical(sc, "hakstian_whalen")) {
+      sprintf(paste0("has no standard error on the hakstian_whalen scale: %s keeps the ",
+                     "estimate (1 - (1 - 1)^(1/3) = 1 is defined) but refuses the variance ",
+                     "at the boundary, where the delta map divides by zero and the closed ",
+                     "form collapses to 0"), fn)
+    } else {
+      sprintf(paste0("keeps its estimate on the raw scale but its sampling variance there ",
+                     "is exactly 0, which no inverse-variance model accepts, so %s ",
+                     "returns se = NA"), fn)
     }
-    # Only name a rescuing scale where one exists.
-    remedy <- switch(which_scale,
-                     "alpha" = " - or set alpha_to_es to raw, the only scale on which 1 is a usable boundary",
-                     "omega" = " - or set omega_to_es to raw, where 1 is a usable boundary",
-                     "")
+    # No scale rescues the boundary, so none is recommended.
+    remedy <- ""
     v1 <- suppressWarnings(as.numeric(x[[cl]]))
     for (i in which(!is.na(v1) & v1 == 1)) {
       row_issues[[i]] <- c(row_issues[[i]], sprintf(
@@ -1380,11 +1427,21 @@
     c("n_exp",  "n_sample"),
     c("n_nexp", "n_sample")
   )
+  # A person-time (IRR) design counts EVENTS, and in a recurrent-event study the events
+  # exceed the participants (300 events in 100 persons), so the n_cases_* / n_* pairs
+  # (and the derived n_cases / n_sample total) are not read on a row carrying a
+  # person-time: they voided the only two columns
+  # es_from_cases_time() needs, on the default path, with an [INVALID] that called a
+  # correct design inconsistent (AUDIT-2026-09-07 round 2).
+  pt_rows <- rep(FALSE, nrow(x))
+  for (tc in c("time_exp", "time_nexp"))
+    if (tc %in% colnames(x)) pt_rows <- pt_rows | !is.na(x[[tc]])
   for (pair in part_total_pairs) {
     part_col <- pair[1]; total_col <- pair[2]
     if (!part_col %in% colnames(x) || !total_col %in% colnames(x)) next
+    event_pair <- part_col %in% c("n_cases_exp", "n_cases_nexp", "n_cases")
     bad <- which(!is.na(x[[part_col]]) & !is.na(x[[total_col]]) &
-                 x[[part_col]] > x[[total_col]])
+                 x[[part_col]] > x[[total_col]] & !(event_pair & pt_rows))
     if (length(bad) > 0) {
       if (correct_inputs) {
         x[[part_col]][bad] <- NA_real_
@@ -2555,31 +2612,67 @@
   # genuine raw SE from a much smaller sample than n_sample, which is why it is
   # [UNUSUAL] (verify), data preserved, and scoped to the measure being analysed.
   # No "; " in the message: .flag_es_quality splits on it.
-  for (rc in list(list(coef = "cronbach_alpha", se = "cronbach_alpha_se", k = "n_items",
-                       lab = "alpha", m = "alpha"),
-                  list(coef = "omega", se = "omega_se", k = "n_items",
-                       lab = "omega", m = "omega"),
-                  list(coef = "icc", se = "icc_se", k = "n_measurements",
-                       lab = "ICC", m = "icc"))) {
+  #
+  # Two refinements (AUDIT-2026-09-07 minors). (i) An AGREEMENT ICC keeps only the
+  # assumption-free bound 1 - rho: the (n, k) ceiling is built on the one-way closed
+  # form that V31 itself documents as anti-conservative for ICC(2,1) -- the true
+  # sampling SD of an ICC(2,1) runs 1.1x to 2.4x that closed form as rater variance
+  # grows, so a CORRECT study-reported SE (or an exact F-interval) tripped a "scale
+  # error" verdict on precisely the rows whose reported SE is the better number.
+  # Consistency ICCs, alpha and omega keep both tiers. (ii) A reported interval is
+  # read through the same gate as a reported SE (half-width / 1.96, the SE the route
+  # takes from it), so the verdict does not depend on which column the extractor
+  # filled; the interval is consulted only where no SE column is given, as the route
+  # itself does.
+  for (rc in list(list(coef = "cronbach_alpha", se = "cronbach_alpha_se",
+                       lo = "cronbach_alpha_ci_lo", up = "cronbach_alpha_ci_up",
+                       k = "n_items", lab = "alpha", m = "alpha"),
+                  list(coef = "omega", se = "omega_se", lo = "omega_ci_lo", up = "omega_ci_up",
+                       k = "n_items", lab = "omega", m = "omega"),
+                  list(coef = "icc", se = "icc_se", lo = "icc_ci_lo", up = "icc_ci_up",
+                       k = "n_measurements", lab = "ICC", m = "icc"))) {
     if (!(is.null(measure) || identical(measure, rc$m))) next
-    if (!all(c(rc$coef, rc$se) %in% colnames(x))) next
+    if (!rc$coef %in% colnames(x)) next
     rho <- suppressWarnings(as.numeric(x[[rc$coef]]))
-    se_r <- suppressWarnings(as.numeric(x[[rc$se]]))
+    se_r <- if (rc$se %in% colnames(x)) suppressWarnings(as.numeric(x[[rc$se]])) else rep(NA_real_, n)
+    se_ci <- if (all(c(rc$lo, rc$up) %in% colnames(x))) {
+      lo <- suppressWarnings(as.numeric(x[[rc$lo]])); up <- suppressWarnings(as.numeric(x[[rc$up]]))
+      ifelse(!is.na(lo) & !is.na(up), abs(up - lo) / (2 * stats::qnorm(.975)), NA_real_)
+    } else rep(NA_real_, n)
+    if (all(is.na(se_r)) && all(is.na(se_ci))) next
     nn <- if ("n_sample" %in% colnames(x)) suppressWarnings(as.numeric(x$n_sample)) else rep(NA_real_, n)
     n_known <- !is.na(nn) & nn > 3
-    gate <- ifelse(n_known, pmin(1 - rho, 3 * (1 - rho) / sqrt(nn - 2)), 1 - rho)
-    hit <- which(!is.na(rho) & rho < 1 & !is.na(se_r) & se_r > 0 & se_r > gate)
-    for (i in hit) {
-      row_issues[[i]] <- c(row_issues[[i]], paste0(
-        "[UNUSUAL] '", rc$se, "' = ", signif(se_r[i], 3), " is above the ceiling of a ",
-        "raw-scale standard error for ", rc$lab, " = ", signif(rho[i], 3), " (",
-        if (n_known[i]) paste0("3 (1 - ", rc$lab, ")/sqrt(n - 2) = ", signif(gate[i], 3),
-                               " at n = ", nn[i])
-        else paste0("1 - ", rc$lab, " = ", signif(gate[i], 3)),
-        ") - looks like a Bonett-scale (ln(1 - ", rc$lab, ")) standard error, a CI ",
-        "half-width or a variance entered in the natural-scale column. Kept and ",
-        "delta-mapped as supplied, so verify the source (a raw SE from a much smaller ",
-        "reliability sample than n_sample is the one legitimate way to be here)"))
+    agreement <- if (rc$m == "icc") {
+      it <- if ("icc_type" %in% colnames(x))
+        sub("_average$", "", .normalise_icc_type(x[["icc_type"]], warn = FALSE))
+      else rep(NA_character_, n)
+      is.na(it) | it == "agreement"          # blank resolves to the agreement default
+    } else rep(FALSE, n)
+    use_form <- n_known & !agreement
+    gate <- ifelse(use_form, pmin(1 - rho, 3 * (1 - rho) / sqrt(nn - 2)), 1 - rho)
+    for (src in list(list(v = se_r, what = paste0("'", rc$se, "'"), only_if_no_se = FALSE),
+                     list(v = se_ci, what = paste0("'", rc$lo, "' / '", rc$up,
+                                                   "' (half-width / 1.96)"),
+                          only_if_no_se = TRUE))) {
+      v <- src$v
+      hit <- which(!is.na(rho) & rho < 1 & !is.na(v) & v > 0 & v > gate &
+                     (!src$only_if_no_se | is.na(se_r)))
+      for (i in hit) {
+        row_issues[[i]] <- c(row_issues[[i]], paste0(
+          "[UNUSUAL] ", src$what, " = ", signif(v[i], 3), " is above the ceiling of a ",
+          "raw-scale standard error for ", rc$lab, " = ", signif(rho[i], 3), " (",
+          if (use_form[i]) paste0("3 (1 - ", rc$lab, ")/sqrt(n - 2) = ", signif(gate[i], 3),
+                                  " at n = ", nn[i])
+          else paste0("1 - ", rc$lab, " = ", signif(gate[i], 3),
+                      if (agreement[i]) paste0(", the assumption-free bound: the (n, k) ",
+                                               "closed form is not a ceiling for an ",
+                                               "agreement ICC, whose true SE can exceed it")
+                      else ""),
+          ") - looks like a Bonett-scale (ln(1 - ", rc$lab, ")) standard error, a CI ",
+          "half-width or a variance entered in the natural-scale column. Kept and ",
+          "delta-mapped as supplied, so verify the source (a raw SE from a much smaller ",
+          "reliability sample than n_sample is the one legitimate way to be here)"))
+      }
     }
   }
 
@@ -4452,7 +4545,7 @@
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_se_sample_size <- function(es, se, measure, n_total, info_used = NULL,
-                                  n_exp = NULL, n_nexp = NULL) {
+                                  n_exp = NULL, n_nexp = NULL, cov_outcome_r = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -4503,6 +4596,16 @@
       # Fisher scale and get no such scaling.
       if (measure %in% c("r", "rp") && !is.na(es[i]) && is.finite(es[i]) && abs(es[i]) <= 1) {
         se_floor <- se_floor * (1 - es[i]^2)
+      }
+      # ANCOVA-adjusted rows: Cooper eq. 12.26 multiplies the sampling variance by
+      # (1 - R^2), so every adjusted SE sits sqrt(1 - R^2) below its crude twin and the
+      # floor has to shrink with it -- a flat floor fired on CORRECT adjusted d/g rows
+      # from cov_outcome_r = 0.97 and on z from 0.955 (AUDIT-2026-09-07 minor).
+      if (!is.null(cov_outcome_r) && length(cov_outcome_r) >= i &&
+          !is.na(cov_outcome_r[i]) && is.finite(cov_outcome_r[i]) &&
+          abs(cov_outcome_r[i]) < 1 &&
+          !is.null(info_used) && !is.na(info_used[i]) && grepl("ancova|_adj", info_used[i])) {
+        se_floor <- se_floor * sqrt(1 - cov_outcome_r[i]^2)
       }
       if (se[i] < se_floor) {
         flags[[i]] <- c(flags[[i]],
@@ -5105,8 +5208,15 @@
     out <- vector("list", n); for (i in seq_len(n)) out[[i]] <- character(0); out
   }
 
+  # the covariate-outcome correlation, for F1's floor on adjusted rows (item 5 above)
+  cov_r_row <- if ("cov_outcome_r" %in% colnames(raw_data)) {
+    suppressWarnings(as.numeric(raw_data$cov_outcome_r[match(res$row_id, raw_data$row_id)]))
+  } else {
+    NULL
+  }
   f_f <- .flag_se_sample_size(es, se, measure, n_total, info_used,
-                              n_exp = n_exp_vec, n_nexp = n_nexp_vec)
+                              n_exp = n_exp_vec, n_nexp = n_nexp_vec,
+                              cov_outcome_r = cov_r_row)
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
   min_es_vec <- if (min_es_col %in% colnames(res)) {

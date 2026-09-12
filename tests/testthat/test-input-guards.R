@@ -144,13 +144,33 @@ test_that("no exported route can be made to emit a flipped ES, a negative SE or 
     es_from_user_crude_or = list(user_es_measure_crude="or", user_es_crude=2, user_ci_lo_crude=1.2, user_ci_up_crude=3.3, n_exp=N1, n_nexp=N2),
     es_from_user_adj      = list(user_es_measure_adj="d", user_es_adj=.6, user_ci_lo_adj=.2, user_ci_up_adj=1.0, n_exp=N1, n_nexp=N2),
     es_from_user_adj_se   = list(user_es_measure_adj="d", user_es_adj=.6, user_se_adj=.2, n_exp=N1, n_nexp=N2),
-    es_from_user_adj_or   = list(user_es_measure_adj="or", user_es_adj=2, user_ci_lo_adj=1.2, user_ci_up_adj=3.3, n_exp=N1, n_nexp=N2)
+    es_from_user_adj_or   = list(user_es_measure_adj="or", user_es_adj=2, user_ci_lo_adj=1.2, user_ci_up_adj=3.3, n_exp=N1, n_nexp=N2),
+    ## AUDIT-2026-09-07 round 2: twelve routes taking a dispersion or an interval that
+    ## the sweep never corrupted (sd_dv / sd_iv standardisers, the reliability SEs and
+    ## intervals, the variability routes). sd_iv is read on cor_to_smd = "mathur" only.
+    es_from_beta_std   = list(beta_std=.3, sd_dv=2, n_exp=N1, n_nexp=N2),
+    es_from_beta_unstd = list(beta_unstd=.6, sd_dv=2, n_exp=N1, n_nexp=N2),
+    es_from_pearson_r_mathur    = list(pearson_r=.3, n_sample=100, sd_iv=1.5, unit_increase_iv=1, unit_type="sd", cor_to_smd="mathur"),
+    es_from_fisher_z_mathur     = list(fisher_z=.31, n_sample=100, sd_iv=1.5, unit_increase_iv=1, unit_type="sd", cor_to_smd="mathur"),
+    es_from_spearman_rho_mathur = list(spearman_r=.3, n_sample=100, sd_iv=1.5, unit_increase_iv=1, unit_type="sd", cor_to_smd="mathur"),
+    es_from_linreg_t_mathur     = list(linreg_t=2.5, n_sample=100, n_covariates=1, sd_iv=1.5, unit_increase_iv=1, unit_type="sd", cor_to_smd="mathur"),
+    es_from_cronbach_alpha_se = list(cronbach_alpha=.85, n_sample=100, n_items=10, cronbach_alpha_se=.02),
+    es_from_cronbach_alpha_ci = list(cronbach_alpha=.85, n_sample=100, n_items=10, cronbach_alpha_ci_lo=.80, cronbach_alpha_ci_up=.89),
+    es_from_icc_se = list(icc=.85, n_sample=100, n_measurements=2, icc_se=.02),
+    es_from_icc_ci = list(icc=.85, n_sample=100, n_measurements=2, icc_ci_lo=.80, icc_ci_up=.89),
+    es_from_omega_se = list(omega=.85, omega_se=.02),
+    es_from_omega_ci = list(omega=.85, omega_ci_lo=.80, omega_ci_up=.89),
+    es_variab_from_means_sd = list(mean_exp=10, mean_nexp=6, mean_sd_exp=2, mean_sd_nexp=2.2, n_exp=N1, n_nexp=N2),
+    es_variab_from_means_se = list(mean_exp=10, mean_nexp=6, mean_se_exp=.4, mean_se_nexp=.3, n_exp=N1, n_nexp=N2),
+    es_variab_from_means_ci = list(mean_exp=10, mean_ci_lo_exp=9, mean_ci_up_exp=11, mean_nexp=6, mean_ci_lo_nexp=5, mean_ci_up_nexp=7, n_exp=N1, n_nexp=N2)
   )
   ## es_from_user_* appears several times under disambiguating list names; strip
   ## the suffix for THOSE only -- es_from_rd_se and friends are real route names.
   call1 <- function(fn, args) {
     if (grepl("^es_from_user_(crude|adj)_(se|or)$", fn)) fn <- sub("_(se|or)$", "", fn)
     fn <- sub("_glass(_robust)?$", "", fn)
+    fn <- sub("_mathur$", "", fn)
+    if (grepl("^es_from_(cronbach_alpha|icc|omega)_(se|ci)$", fn)) fn <- sub("_(se|ci)$", "", fn)
     suppressWarnings(suppressMessages(try(do.call(fn, args), silent = TRUE)))
   }
   prim <- function(e) {
@@ -187,7 +207,7 @@ test_that("no exported route can be made to emit a flipped ES, a negative SE or 
     if (inherits(ok, "try-error")) next
     p0 <- prim(ok); nm <- names(base)
 
-    disp <- setdiff(nm[grepl("_sd$|_se$|_sd_exp$|_sd_nexp$|_se_exp$|_se_nexp$|_sd_pooled$|^user_se_", nm)],
+    disp <- setdiff(nm[grepl("_sd$|_se$|_sd_exp$|_sd_nexp$|_se_exp$|_se_nexp$|_sd_pooled$|^user_se_|^sd_(dv|iv)$", nm)],
                     "pool_sd")
     for (a in disp) {
       b2 <- base; b2[[a]] <- -abs(b2[[a]])
@@ -201,7 +221,7 @@ test_that("no exported route can be made to emit a flipped ES, a negative SE or 
       check(fn, paste0(lo, "/", up, " transposed"), e, p0); n_cases <- n_cases + 1L
     }
   }
-  expect_gte(n_cases, 55L)   # guard against the sweep silently going empty
+  expect_gte(n_cases, 80L)   # guard against the sweep silently going empty (62 + the round-2 rows)
 })
 
 ## ---- p-value sweep -----------------------------------------------------------

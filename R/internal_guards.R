@@ -257,3 +257,11 @@
   }
   args
 }
+
+
+# A covariate count below zero. n_cov_ancova / n_covariates are subtracted from the
+# residual df, so a negative value ADDS degrees of freedom: the ANCOVA d/g interval
+# narrows and Hedges' J moves, and on the regression routes r and its SE both shift
+# (rp = 0.188 at n_covariates = -100 against 0.278 at 0). convert_df() refuses such a
+# cell at Tier-1; the exported routes take it here, as NA, on a direct call.
+.q_or_na <- function(q) ifelse(!is.na(q) & q < 0, NA_real_, q)

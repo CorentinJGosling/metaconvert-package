@@ -1,0 +1,152 @@
+﻿Rscript.exe : harness loaded. studies available: run_01, run_02, run_03, run_04, run_05, run_06, run_07, run_08, 
+run_09, run_10, run_11, run_99
+Au caractère Ligne:1 : 402
++ ... N = "true"; & "C:\Program Files\R\R-4.5.1\bin\x64\Rscript.exe" -e "so ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (harness loaded.... run_11, run_99:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+running 12 studies at nrep = 1000 on 26 core(s)
+
+=== run_01 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+STUDY 01a: SMD -> correlation, r scale
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/01a_smd_to_cor_r_raw_nrep1000.rds
+  [01a_smd_to_cor_r] 60 conditions x 1000 reps in 0.1 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/01a_smd_to_cor_r_nrep1000.csv
+  NOTE: 90 cells have non-estimable replications (max 0.5%)
+STUDY 01b: SMD -> correlation, Fisher-z scale
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/01b_smd_to_cor_z_raw_nrep1000.rds
+  [01b_smd_to_cor_z] 60 conditions x 1000 reps in 0.2 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/01b_smd_to_cor_z_nrep1000.csv
+  NOTE: 75 cells have non-estimable replications (max 6.7%)
+
+=== run_02 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+STUDY 02a: r -> SMD, GROUPS mechanism (r is a genuine point-biserial)
+  [02a_cor_to_smd_GROUPS] 60 conditions, none dropped (all arms >= 2)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/02a_cor_to_smd_GROUPS_raw_nrep1000.rds
+  [02a_cor_to_smd_GROUPS] 60 conditions x 1000 reps in 0.3 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/02a_cor_to_smd_GROUPS_nrep1000.csv
+STUDY 02b: r -> SMD, CONT mechanism (r is continuous-continuous; the target is the d a split would have produced)
+  [02b_cor_to_smd_CONT] 60 conditions, none dropped (all arms >= 2)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/02b_cor_to_smd_CONT_raw_nrep1000.rds
+  [02b_cor_to_smd_CONT] 60 conditions x 1000 reps in 0.4 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/02b_cor_to_smd_CONT_nrep1000.csv
+
+=== run_03 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+  [03_2x2_to_cor] 20/120 conditions dropped: phi unattainable at those marginals (max |phi| is bounded by the margins)
+STUDY 03a: 2x2 -> cor, CATEGORICAL latent (phi is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/03a_2x2_to_cor_CAT_raw_nrep1000.rds
+  [03a_2x2_to_cor_CAT] 100 conditions x 1000 reps in 2.6 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/03a_2x2_to_cor_CAT_nrep1000.csv
+  NOTE: 462 cells have non-estimable replications (max 96.1%)
+STUDY 03b: 2x2 -> cor, CONTINUOUS latent (tetrachoric is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/03b_2x2_to_cor_CONT_raw_nrep1000.rds
+  [03b_2x2_to_cor_CONT] 100 conditions x 1000 reps in 2.6 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/03b_2x2_to_cor_CONT_nrep1000.csv
+  NOTE: 387 cells have non-estimable replications (max 56.4%)
+
+=== run_04 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+STUDY 04: OR -> RR (or_to_rr), with baseline-risk misspecification
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/04_or_to_rr_raw_nrep1000.rds
+  [04_or_to_rr] 360 conditions x 1000 reps in 40.4 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/04_or_to_rr_nrep1000.csv
+  NOTE: 566 cells have non-estimable replications (max 82.6%)
+
+=== run_05 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+STUDY 05: RR -> OR (rr_to_or), with baseline-risk misspecification
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/05_rr_to_or_raw_nrep1000.rds
+  [05_rr_to_or] 360 conditions x 1000 reps in 26.3 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/05_rr_to_or_nrep1000.csv
+  NOTE: 520 cells have non-estimable replications (max 100.0%)
+
+=== run_06 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+STUDY 06: imputing SE(log OR) from the OR and the case/control margins
+  [06_or_se_imputation] 27/160 conditions dropped: fewer than 5 expected cases or controls (margins too thin for the 
+compatible-table enumeration to be meaningful)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/06_or_se_imputation_raw_nrep1000.rds
+  [06_or_se_imputation] 133 conditions x 1000 reps in 0.3 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/06_or_se_imputation_nrep1000.csv
+  NOTE: 200 cells have non-estimable replications (max 32.3%)
+
+=== run_07 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+  [07_ancova_to_smd] 60/540 conditions dropped: smaller arm < 10 (per-arm adjusted SD not comparable to a pooled 
+residual SD)
+STUDY 07a: ANCOVA adjusted means -> Cohen's d, cov_outcome_r misspecified
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/07a_ancova_to_smd_d_raw_nrep1000.rds
+  [07a_ancova_to_smd_d] 480 conditions x 1000 reps in 0.7 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/07a_ancova_to_smd_d_nrep1000.csv
+STUDY 07b: ANCOVA adjusted means -> Hedges' g, cov_outcome_r misspecified
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/07b_ancova_to_smd_g_raw_nrep1000.rds
+  [07b_ancova_to_smd_g] 480 conditions x 1000 reps in 1.1 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/07b_ancova_to_smd_g_nrep1000.csv
+
+=== run_08 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+  [08_pre_post_to_smd] 432 conditions, 0 dropped (all cells attainable); 144 (33%) have a correctly specified 
+r_pre_post
+STUDY 08a: pre/post means -> SMD, d scale
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/08a_pre_post_to_smd_d_raw_nrep1000.rds
+  [08a_pre_post_to_smd_d] 432 conditions x 1000 reps in 1.1 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/08a_pre_post_to_smd_d_nrep1000.csv
+STUDY 08b: pre/post means -> SMD, g scale
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/08b_pre_post_to_smd_g_raw_nrep1000.rds
+  [08b_pre_post_to_smd_g] 432 conditions x 1000 reps in 1.7 min -> 
+C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/08b_pre_post_to_smd_g_nrep1000.csv
+
+=== run_09 ===
+metaConvert v2.1.0
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size 
+measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. 
+doi:10.1017/rsm.2025.11.
+STUDY 09a: OR -> cor, CONTINUOUS latent (tetrachoric is the estimand)

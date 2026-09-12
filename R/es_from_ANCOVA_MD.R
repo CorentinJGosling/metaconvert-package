@@ -98,6 +98,7 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 
   es$md <- ifelse(reverse_ancova_md, -ancova_md, ancova_md)
   es$md_se <- ancova_md_sd * sqrt(1 / n_exp + 1 / n_nexp)
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   es$md_ci_lo <- es$md - qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
   es$md_ci_up <- es$md + qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
 
@@ -257,6 +258,7 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
   # then a negative SD, and finally a sign-flipped d while md keeps its original sign:
   # an effect size pointing the opposite way to the mean difference it came from. See
   # R/internal_guards.R.
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   ancova_md_se <- .ci_width(ancova_md_ci_lo, ancova_md_ci_up) / (2 * qt(0.975, n_exp + n_nexp - 2 - n_cov_ancova))
 
   es <- es_from_ancova_md_se(ancova_md = ancova_md,
@@ -337,6 +339,7 @@ es_from_ancova_md_pval <- function(ancova_md, ancova_md_pval,
   if (length(reverse_ancova_md) != length(ancova_md)) stop("The length of the 'reverse_ancova_md' argument is incorrectly specified.")
 
   ancova_md_pval <- .pval_or_na(ancova_md_pval)  # see .pval_or_na()
+  n_cov_ancova <- .q_or_na(n_cov_ancova)         # see .q_or_na()
   t <- qt(p = ancova_md_pval / 2,
           df = n_exp + n_nexp - 2 - n_cov_ancova,
           lower.tail = FALSE)

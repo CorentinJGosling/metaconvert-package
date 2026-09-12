@@ -257,6 +257,17 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 
   df <- n_sample - n_covariates - 2
 
+  # A negative covariate count would ADD degrees of freedom and move r and its SE
+  # (rp = 0.188 at n_covariates = -100 against 0.278 at 0); refused as NA, with a
+  # warning, on the same terms as a non-positive df below. See .q_or_na().
+  neg_q <- !is.na(n_covariates) & n_covariates < 0
+  if (any(neg_q)) {
+    warning(sprintf(
+      "es_from_linreg_t: %d row(s) had a negative n_covariates; their effect sizes were set to NA.",
+      sum(neg_q)), call. = FALSE)
+    df[neg_q] <- NA_real_
+  }
+
   # A non-positive residual df makes the partial correlation undefined for that row.
   # convert_df() calls this function on the whole column, so a hard stop() would abort
   # the entire run because of one bad cell, against the package's convention that one
@@ -295,6 +306,10 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   dat_cor <- data.frame(
     r = rp, r_se = rp_se,
     sd_iv = sd_iv, n_sample = n_sample_calc,
+    # the arms (supplied, or completed from n_sample) are handed to the viechtbauer
+    # inversion as es_from_pearson_r() does since 2.0.1; this route had left them out,
+    # so a partial r at 20/80 was inverted at 50/50 (d 6.7% low) even with both arms
+    n_exp = n_exp, n_nexp = n_nexp,
     unit_increase_iv = unit_increase_iv,
     unit_type = unit_type,
     cor_to_smd = cor_to_smd
@@ -320,7 +335,8 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
       sd_iv = dat_cor$sd_iv[nn_miss],
       unit_increase_iv = dat_cor$unit_increase_iv[nn_miss],
       unit_type = dat_cor$unit_type[nn_miss],
-      cor_to_smd = dat_cor$cor_to_smd[nn_miss]
+      cor_to_smd = dat_cor$cor_to_smd[nn_miss],
+      n_exp = dat_cor$n_exp[nn_miss], n_nexp = dat_cor$n_nexp[nn_miss]
     )
 
     es$d[nn_miss] <- unlist(res_d[, 1])
@@ -494,6 +510,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
 
   df <- n_sample - n_covariates - 2
+  df[!is.na(n_covariates) & n_covariates < 0] <- NA_real_   # see .q_or_na()
   linreg_b_se <- .ci_width(linreg_b_ci_lo, linreg_b_ci_up) / (2 * qt(.975, df))
 
   es <- es_from_linreg_b_se(

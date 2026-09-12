@@ -487,12 +487,15 @@ test_that("a coefficient of exactly 1 is explained instead of vanishing (V40)", 
   expect_true(is.na(s$es[1]))
   expect_match(s$flags[1], "= 1 exactly")
   expect_match(s$flags[1], "no bonett transform")
-  # on the raw scale 1 is a usable boundary, so V40 must stay silent there
+  # 2.1.0 (audit round 2): the raw scale keeps the estimate but its closed-form
+  # variance is exactly 0, which no inverse-variance model accepts, so the row is not
+  # poolable there either and V40 explains it on every scale (it used to call raw a
+  # usable boundary while Tier-2 flagged the same row "SE is zero")
   s_raw <- suppressWarnings(summary(convert_df(d, measure = "alpha", alpha_to_es = "raw",
                                                verbose = FALSE, split_adjusted = FALSE),
                                     flags = TRUE, digits = 15))
-  expect_equal(s_raw$es[1], 1)
-  expect_false(grepl("= 1 exactly", s_raw$flags[1]))
+  expect_true(is.na(s_raw$es[1]))
+  expect_match(s_raw$flags[1], "= 1 exactly.*sampling variance there is exactly 0")
 })
 
 test_that("summary() returns NORMALISED omega_estimator so meta-regression works", {

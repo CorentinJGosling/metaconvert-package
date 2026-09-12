@@ -76,8 +76,16 @@
     ),
 
     # means from plot
+    # each arm needs one error bar of any type: the first name of each alternative
+    # set is what the message asks for, so it reads "add 'plot_mean_sd_up_exp'"
+    # (AUDIT-2026-09-07 minor: the guidance named no bar column, and following it
+    # exactly still gave es = NA)
     means_plot = list(
-      specific = c("plot_mean_exp", "plot_mean_nexp"),
+      specific = list("plot_mean_exp", "plot_mean_nexp",
+                      c("plot_mean_sd_up_exp", "plot_mean_sd_lo_exp", "plot_mean_se_up_exp",
+                        "plot_mean_se_lo_exp", "plot_mean_ci_up_exp", "plot_mean_ci_lo_exp"),
+                      c("plot_mean_sd_up_nexp", "plot_mean_sd_lo_nexp", "plot_mean_se_up_nexp",
+                        "plot_mean_se_lo_nexp", "plot_mean_ci_up_nexp", "plot_mean_ci_lo_nexp")),
       shared   = c("n_exp", "n_nexp")
     ),
 
@@ -322,7 +330,13 @@
       shared   = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova")
     ),
     ancova_means_plot = list(
-      specific = c("plot_ancova_mean_exp", "plot_ancova_mean_nexp"),
+      specific = list("plot_ancova_mean_exp", "plot_ancova_mean_nexp",
+                      c("plot_ancova_mean_sd_up_exp", "plot_ancova_mean_sd_lo_exp",
+                        "plot_ancova_mean_se_up_exp", "plot_ancova_mean_se_lo_exp",
+                        "plot_ancova_mean_ci_up_exp", "plot_ancova_mean_ci_lo_exp"),
+                      c("plot_ancova_mean_sd_up_nexp", "plot_ancova_mean_sd_lo_nexp",
+                        "plot_ancova_mean_se_up_nexp", "plot_ancova_mean_se_lo_nexp",
+                        "plot_ancova_mean_ci_up_nexp", "plot_ancova_mean_ci_lo_nexp")),
       shared   = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova")
     ),
 
@@ -512,7 +526,7 @@
     means_se               = "Means + SEs of two groups",
     means_ci               = "Means + CIs of two groups",
     means_sd_pooled        = "Means + pooled SD",
-    means_plot             = "Means from plot",
+    means_plot             = "Means + error bars (SD, SE or CI, any type per arm) from plot",
 
     means_sd_pre_post      = "Pre/post means + SDs of two groups",
     means_se_pre_post      = "Pre/post means + SEs of two groups",
@@ -574,7 +588,7 @@
     ancova_means_ci        = "ANCOVA adjusted means + CIs",
     ancova_means_sd_pooled = "ANCOVA adjusted means + pooled SD",
     ancova_means_sd_pooled_adj = "ANCOVA adjusted means + adjusted pooled SD",
-    ancova_means_plot      = "ANCOVA adjusted means from plot",
+    ancova_means_plot      = "ANCOVA adjusted means + error bars (SD, SE or CI) from plot",
 
     ancova_t               = "ANCOVA t-value",
     ancova_f               = "ANCOVA F-value",

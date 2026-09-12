@@ -133,11 +133,14 @@ test_that("default viechtbauer path is unchanged (pins + metafor oracle)", {
   res <- es_from_spearman_rho(spearman_r = rs, n_sample = n)
 
   # literal pins: current values, verified bit-exact against the
-  # metafor::conv.delta oracle (audit digest [26])
+  # metafor::conv.delta oracle (audit digest [26]). d_se / g_se re-pinned in 2.1.0
+  # (audit round 2, item 4): n_sample alone is now inverted at the balanced split
+  # n1i = n2i = n / 2, so the oracle below carries the arm sizes; the values before
+  # were 0.1714666763684312 / 0.1701505131503400 from transf.rtod's arm-less form.
   expect_equal(res$r_se, 0.0755226148886572, tolerance = 1e-10)
   expect_equal(res$z_se, 0.1114986391448512, tolerance = 1e-10)
-  expect_equal(res$d_se, 0.1714666763684312, tolerance = 1e-10)
-  expect_equal(res$g_se, 0.1701505131503400, tolerance = 1e-10)
+  expect_equal(res$d_se, 0.1697433494511764, tolerance = 1e-10)
+  expect_equal(res$g_se, 0.1684404143398478, tolerance = 1e-10)
 
   # in-test external oracle: Bonett-Wright delta variance fed to metafor's
   # r -> d delta transform; d_se recovered with the exact Hedges J at df = n - 2
@@ -145,7 +148,7 @@ test_that("default viechtbauer path is unchanged (pins + metafor oracle)", {
   rp <- .orc_rp(rs)
   r_se_delta <- .orc_r_se_delta(rs, n)
   orc <- metafor::conv.delta(yi = rp, vi = r_se_delta^2,
-                             transf = metafor::transf.rtod)
+                             transf = metafor::transf.rtod, n1i = n / 2, n2i = n / 2)
   J <- .orc_hedges_j(n - 2)
   expect_equal(res$r_se, r_se_delta, tolerance = 1e-10)
   expect_equal(res$z_se, r_se_delta / (1 - rp^2), tolerance = 1e-10)
@@ -162,13 +165,12 @@ test_that("P15: n_exp/n_nexp without n_sample falls back to n_exp + n_nexp (viec
 
   expect_equal(res_arms$r_se, res_full$r_se, tolerance = 1e-10)
   expect_equal(res_arms$z_se, res_full$z_se, tolerance = 1e-10)
-  # d / g and their SEs are NOT expected to coincide: supplied arm sizes are handed to
-  # transf.rtod (n1i / n2i), which inverts the biserial at h = m/n1 + m/n2 rather than
-  # at the balanced-arms constant 4, so the arms call is pinned to that oracle and the
-  # n_sample-only call to the constant-4 one.
+  # d / g coincide too since 2.1.0: n_sample alone is inverted at the balanced split
+  # n1i = n2i = n_sample / 2, the same oracle the 50/50 arms call is pinned to (before
+  # 2.1.0 the n_sample-only call went to transf.rtod's arm-less constant-4 form).
   rp_arms <- .orc_rp(0.55)
   expect_equal(res_arms$g, metafor::transf.rtod(rp_arms, 50, 50), tolerance = 1e-10)
-  expect_equal(res_full$g, metafor::transf.rtod(rp_arms), tolerance = 1e-10)
+  expect_equal(res_full$g, metafor::transf.rtod(rp_arms, 50, 50), tolerance = 1e-10)
   expect_equal(res_arms$g_se,
                sqrt(metafor::conv.delta(yi = rp_arms, vi = .orc_r_se_delta(0.55, 100)^2,
                                         transf = metafor::transf.rtod, n1i = 50, n2i = 50,

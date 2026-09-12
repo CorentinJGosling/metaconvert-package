@@ -93,11 +93,13 @@ test_that("P16: alpha edge cases return NA, valid rows unaffected", {
   expect_true(all(is.na(res$alpha_se[4:6])))
   expect_false(any(is.infinite(res$alpha_se), na.rm = TRUE))
   expect_false(any(is.nan(res$alpha)))
-  # raw scale: alpha = 1 is a representable boundary (es = 1, se = 0)
+  # raw scale: alpha = 1 keeps its estimate, but its closed-form variance is exactly 0
+  # and a zero sampling variance is not poolable, so the SE is NA (2.1.0, audit round
+  # 2; it used to be 0, which rma() rejects and Tier-2 flagged [INVALID])
   raw1 <- es_from_cronbach_alpha(cronbach_alpha = 1, n_sample = 100, n_items = 10,
                                  alpha_to_es = "raw")
   expect_equal(raw1$alpha, 1)
-  expect_equal(raw1$alpha_se, 0)
+  expect_true(is.na(raw1$alpha_se))
 })
 
 test_that("P16: icc edge cases return NA, valid rows unaffected", {

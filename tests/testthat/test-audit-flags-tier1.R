@@ -97,8 +97,12 @@ test_that("AUDIT-918: V40 does not claim a retained hakstian_whalen alpha = 1 wa
               info = "hakstian_whalen alpha = 1 has no SE, so the row is not poolable")
   expect_true(grepl("drops out of the pool", flag, fixed = TRUE),
               info = "V40 must explain the drop on hakstian_whalen, not only on bonett")
-  expect_true(grepl("raw", flag, fixed = TRUE),
-              info = "the remedy must name raw, the only scale that keeps the boundary")
+  # 2.1.0 (audit round 2): no scale keeps the boundary in the pool any more (raw
+  # returns se = NA too), so the flag recommends none and says what happens on HW
+  expect_false(grepl("set alpha_to_es to raw", flag, fixed = TRUE),
+               info = "no scale rescues the boundary, so none may be recommended")
+  expect_true(grepl("hakstian_whalen scale", flag, fixed = TRUE),
+              info = "V40 names the scale it is explaining")
   expect_false(grepl("hakstian_whalen, where 1 is a usable boundary", flag, fixed = TRUE),
                info = "the old remedy sent the reader to the scale that swallows the row")
 

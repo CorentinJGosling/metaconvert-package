@@ -15,6 +15,29 @@ requires a change to your code or your data, but several default-path numbers mo
   branches and `es_from_linreg_*()` back-filled the missing arm as `n_sample / 2` on
   top of a known arm and now use the same rule, so NEWS 2.0.1's "every d/g route"
   sentence is true.
+- **`cor_to_smd = "viechtbauer"` with `n_sample` alone** (the default, on
+  `es_from_pearson_r()`, `es_from_fisher_z()`, `es_from_spearman_rho()`, the
+  `es_from_linreg_*()` routes and a `user_es_*` correlation) now inverts the biserial at
+  the balanced split `n1i = n2i = n_sample / 2`, the assumption `.es_from_d()` already
+  makes for J and the CI df. It used to reach `metafor::transf.rtod()` with no arm
+  sizes, whose balanced form lacks the finite-sample factor of the arm-aware one, so the
+  same balanced study gave a g 5.4% higher entered as `n_sample = 20` than as
+  `n_exp = n_nexp = 10` (11.8% at N = 10, 1% at N = 100). The `es_from_linreg_*()`
+  routes had also left supplied arm sizes out of that inversion altogether (NEWS 2.0.1
+  named `es_from_pearson_r()` only): a partial r at 20/80 came back 6.7% low. Both
+  now agree with `es_from_pearson_r()` on the same r and arms.
+- **A zero-cell 2x2 table's g and d/g intervals** read the study's real arm sizes for
+  Hedges' J and the t critical value. The +0.5 correction adds one participant to each
+  arm, and those corrected arms reached `.es_from_d()`, so g carried J(N) where the
+  same table entered as an OR with its true arm sizes (`es_from_or_se()`) carried
+  J(N − 2): 2.2% apart at N = 10, 0.45% at N = 20. The OR/RR/RD arithmetic still runs
+  on the corrected table.
+- **A reliability coefficient of exactly 1 on the raw scale** now leaves the pool on
+  every route. `es_from_cronbach_alpha(alpha_to_es = "raw")` returned es = 1 with
+  se = 0, which Tier-2 flagged `[INVALID] SE is zero` and `metafor::rma()` refuses; it
+  returns se = NA, as `es_from_omega()` and `es_from_icc()` did, and V40 explains the
+  drop on every scale instead of recommending the raw one. `es_from_omega()` keeps
+  es = 1 with se = NA on `hakstian_whalen` as the alpha route does (it dropped it).
 - **`pool_arms(method = "pool")`** kept the FIRST arm's comparison-level statistics
   (`student_t`, `md`, `or`, `cohen_d`, `chisq`, `pearson_r`, the `user_es_*` inputs, ...)
   beside the pooled sample sizes, so a pooled study returned g = 0.951 where its composite
@@ -70,6 +93,31 @@ requires a change to your code or your data, but several default-path numbers mo
 
 ## Diagnostics that fired on correct data
 
+Round 2 (2026-09-08), from re-running the audit's minor findings on the fixed tree:
+
+- **F1 on ANCOVA-adjusted rows**: Cooper eq. 12.26 shrinks every adjusted SE by
+  `sqrt(1 − R²)`, so the floor shrinks with it; a flat floor fired on correct adjusted
+  d/g from `cov_outcome_r = 0.97` and on z from 0.955.
+- **V47 on an agreement ICC** keeps only the assumption-free bound `1 − ICC`: the
+  `(n, k)` ceiling is built on the one-way closed form V31 documents as
+  anti-conservative, so a correct study-reported ICC(2,1) SE (or an exact F interval)
+  was called a scale error. Consistency ICCs, alpha and omega keep both tiers, and a
+  reported interval is now read through the same gate as a reported SE (half-width /
+  1.96, consulted only where no SE column is given), so the verdict no longer depends
+  on which column was filled.
+- **A recurrent-event IRR row** (events exceeding participants, `time_*` present) is
+  no longer voided by the `n_cases_* > n_*` part-total check: with 300 events in 100
+  persons the only two columns `es_from_cases_time()` needs were set to missing on the
+  default path.
+- Two Tier-1 checks added: **V52** `[INVALID]` on `n_exp`, `n_nexp` or `n_sample`
+  equal to 0 (an arm with no participants used to reach `es_from_2x2_sum()` as a 0/0
+  arm and return a null effect with a finite SE and no flag at all); **V53**
+  `[INVALID]` on `n_cov_ancova >= n_exp + n_nexp − 2` on a row carrying adjusted input
+  (the adjusted estimate was NA with nothing said).
+- Guidance for `means_plot` / `ancova_means_plot` names one error-bar column per arm
+  (`plot_mean_sd_up_exp`, standing for any bar type); it named only the two means, so
+  following it exactly still gave es = NA.
+
 - A6 takes its t df from the arm sizes the CI was built on, not from `n_sample`, and
   accepts the routes' smallest n (n_exp = 2, N = 4, an arm of 2 in the md band).
 - `format_adjusted = "long"` (and `main_es = FALSE` with `split_adjusted = TRUE`) ran
@@ -90,6 +138,27 @@ requires a change to your code or your data, but several default-path numbers mo
   reliability row are named (V50) instead of leaving the pool in silence.
 
 ## Direct calls
+
+Round 2 (2026-09-08):
+
+- `es_from_2x2()` refuses an arm with zero participants (both cells 0) instead of
+  correcting it to 0.5/0.5 and returning a null effect.
+- `es_from_linreg_t()` and the three `linreg_b` routes hand supplied arm sizes to the
+  viechtbauer inversion as `es_from_pearson_r()` does (a partial r at 20/80 came back
+  6.7% low); see "Results change" for the `n_sample`-only rule that goes with it.
+- `es_from_plot_means()` / `es_from_plot_ancova_means()` resolve the error bar per
+  ARM (SD bar, else SE bar, else CI bar), so a figure with SD whiskers on one arm and
+  SE whiskers on the other is usable; it returned NA. Same-type rows are unchanged.
+- `es_from_cronbach_alpha()` / `es_from_omega()` refuse a CI bound above 1 (below 0 for
+  omega) as `es_from_icc()` does; it was read as the SE and handed back, and B7b then
+  blamed the package's own Wald interval for it.
+- `es_from_cases_time()` returns NA on a non-positive person-time, a negative count or
+  a non-positive baseline rate (it returned Inf, NaN and a stray base-R warning).
+- A negative covariate count (`n_cov_ancova`, `n_covariates`) is refused on every
+  ANCOVA and regression route; it silently ADDED degrees of freedom.
+- The guard sweep in `tests/testthat/test-input-guards.R` now corrupts the twelve
+  dispersion / interval arguments it never reached (`sd_dv`, `sd_iv` on the mathur
+  branch, the reliability SEs and intervals, the variability routes).
 
 - A length-1 per-row argument is recycled on every route (`.recycle_rows()`): the
   means / medians / plot / proportion family (a scalar n blanked d/g from row 2 on), the
