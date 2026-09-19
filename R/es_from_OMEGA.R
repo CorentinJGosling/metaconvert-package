@@ -47,6 +47,11 @@
 #'   \code{\link{es_from_cronbach_alpha}}.
 #'
 #' @details
+#' A reported confidence limit of 1 is retained on the raw and Hakstian-Whalen
+#' scales, whose endpoint transformations are finite. On the Bonett scale it cannot
+#' supply a CI-derived standard error because \eqn{\ln(1 - 1)} is infinite. A coefficient
+#' estimate equal to 1 remains unpooled on either transformed scale.
+#'
 #' \strong{Why this function needs a standard error or a confidence interval, and
 #' \code{es_from_cronbach_alpha()} does not.} Coefficient alpha has a closed-form
 #' sampling variance in \eqn{(n, k)} alone -- Bonett's \eqn{2k/((k-1)(n-2))} and the
@@ -168,9 +173,11 @@
 #' }
 #'
 #' \strong{Heywood cases.} An estimated \eqn{\omega \ge 1} arises from an improper solution
-#' (a negative estimated error variance) and is not simply a transcription error. It has no
-#' Bonett or Hakstian-Whalen transform, so those scales return \code{NA}; \code{"raw"}
-#' returns the value so it stays inspectable. That escape hatch belongs to this route, not
+#' (a negative estimated error variance) and is not simply a transcription error. Above 1
+#' it has no Bonett or Hakstian-Whalen transform, so those scales return \code{NA};
+#' \code{"raw"} returns the value so it stays inspectable. At exactly 1 the Bonett
+#' logarithm is undefined (\code{NA}), while the Hakstian-Whalen transform is finite and
+#' returns \code{es = 1} with \code{omega_se = NA}, i.e. visible but unpoolable. That escape hatch belongs to this route, not
 #' to the pipeline: under the default \code{correct_inputs = TRUE},
 #' \code{\link{convert_df}} sets an out-of-range omega - a Heywood \eqn{\omega > 1}
 #' \emph{or} a negative one - to \code{NA} with an \code{[INVALID] Out-of-range omega}
@@ -183,8 +190,8 @@
 #' a sum of variances, so it is structurally non-negative, where a negative average
 #' inter-item covariance really can drive alpha below zero. \eqn{\omega = 1} sits on the
 #' closed boundary and passes validation: with \code{omega_to_es = "raw"} and a reported
-#' standard error it is returned unflagged as \code{es = 1} (the Bonett and
-#' Hakstian-Whalen transforms still give \code{NA} there). To inspect an out-of-range
+#' standard error it is returned unflagged as \code{es = 1} (the Bonett transform still
+#' gives \code{NA} there; Hakstian-Whalen returns 1 with \code{omega_se = NA}). To inspect an out-of-range
 #' value through the pipeline, ask for both halves explicitly:
 #' \code{convert_df(x, measure = "omega", omega_to_es = "raw", correct_inputs = FALSE)}.
 #' A direct call to \code{es_from_omega()} keeps the value either way.
@@ -336,12 +343,10 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
 
   # 2. otherwise the reported CI, transformed at the bounds so an asymmetric bootstrap
   #    interval maps correctly (BCa is transformation-respecting).
-  # A bound of exactly 1.00 has no log(1 - .) or (1 - .)^(1/3) transform, so it has to
-  # be excluded on those scales. On the raw scale fwd() is the identity, and a reported
-  # "omega = .88 [.79, 1.00]", a routine bootstrap print-out at high reliability, is
-  # perfectly usable. The guard is therefore scale-conditional, so that such a row does
-  # not lose its SE and become unpoolable for no reason.
-  ci_usable <- if (identical(omega_to_es, "raw")) rep(TRUE, len) else (ci_lo < 1 & ci_up < 1)
+  # At a bound of exactly 1, the raw and HW transformations are finite. Only the
+  # Bonett logarithm is undefined, so a reported interval ending at 1 remains usable
+  # on the other two scales. The separate point-estimate boundary rule still applies.
+  ci_usable <- if (identical(omega_to_es, "bonett")) (ci_lo < 1 & ci_up < 1) else rep(TRUE, len)
   ci_usable[is.na(ci_usable)] <- FALSE
   # An interval that does not bracket its own point estimate is self-contradictory, and
   # its width is not that estimate's precision. es_from_icc() already refuses it; this

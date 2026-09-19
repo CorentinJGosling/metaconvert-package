@@ -878,7 +878,7 @@
     # estimate with no usable variance is worse than no estimate at all, since it looks
     # poolable and is not.
     #
-    # The caller (es_from_stand_RR.R:153) routes rows here only when rr, baseline_risk
+    # The caller (es_from_stand_RR.R:170) routes rows here only when rr, baseline_risk
     # and both CI bounds are non-NA, so a non-finite result is always a domain violation
     # and never a missing input. Return the whole quartet as NA and say why.
     #
@@ -1882,20 +1882,21 @@
 #' over 2N, and J is J(nu) with nu the standardizer df. Var(d) = Var(g)/J^2 exactly,
 #' since g = J*d with J a deterministic constant.
 #'
-#' The leading term is heteroscedasticity-robust, being built from the empirical pooled
-#' change SD rather than from Var(change) = 2*sigma^2*(1-r), which is valid only when
-#' SD_pre = SD_post. For bonett it reduces exactly to Viechtbauer's published two-group
-#' pre/post variance vi = 2(1-r)(1/nT + 1/nC) + g^2/(2N) when SD_pre = SD_post within
-#' each arm, the df-weighted r_avg making that reduction exact even when n1 != n2. Under
-#' heteroscedasticity it departs from the homoscedastic form, which understates the
-#' variance, with coverage falling to about 0.86 at SD_pre/SD_post around 0.64. d_av
-#' takes its fourth-moment g^2 coefficient from Bonett (2008) eq. 19 but not its leading
-#' term; see the d_av entry below.
+#' For bonett, the leading term is the variance of the difference in independent arm
+#' mean changes, (SDchange_T^2/nT + SDchange_C^2/nC), divided by the pooled baseline
+#' variance. Pooling the baseline standardizer assumes equal baseline population SDs;
+#' it does not require equal change variances. Pooling the change variances as well
+#' would misweight the numerator when arm sizes and change variances both differ.
+#' With common pre/post SDs and a common correlation r, this reduces to Viechtbauer's
+#' published leading term 2(1-r)(1/nT + 1/nC), including unequal arm sizes. The other
+#' branches retain their change/average-SD standardizers and their variance patterns.
+#' d_av takes its fourth-moment g^2 coefficient from Bonett (2008) eq. 19 but not its
+#' leading term; see the d_av entry below.
 #'
 #' Publication status of each pooled variance:
 #'   - bonett: reduces to Viechtbauer's published vi (metafor-project Morris-2008 page)
-#'             under homoscedasticity; the robust departure is metafor SMCRH / Bonett
-#'             (2008) generalized across arms.
+#'             under homoscedasticity; its unequal-change-variance leading term follows
+#'             from the variance of a difference of independent sample means.
 #'   - d_z:    exactly metafor::escalc(measure = "SMD", vtype = "LS") on the change
 #'             scores (Hedges 1981), a published two-group variance.
 #'   - d_rm:   d_rm = d_z * sqrt(2(1-r)) (Caldwell & Vigotsky 2020 eq. 13, a definition),
@@ -1913,15 +1914,17 @@
 #'             (1/(n1-1) + 1/(n2-1)) / (1/n1 + 1/n2), so eq. 19 is larger by about 2% at
 #'             n = 50/50, 3% at 30/30, 10% at 12/11 and 32% at 100/4. With
 #'             heteroscedastic SDs the departure reaches about 38% at n = 100/10 and is
-#'             unbounded as min(n1, n2) -> 2. The n-based form is the conventional and
-#'             more conservative (smaller-variance) choice, but at strongly unequal arm
+#'             unbounded as min(n1, n2) -> 2. The n-based form is a smaller-variance
+#'             approximation, but at strongly unequal arm
 #'             sizes it is not eq. 19 and should not be described as such.
-#' The pooled forms without a directly published two-group source (the robust bonett
-#' departure, d_rm's algebra, and d_av's leading term) are Monte-Carlo calibrated in
-#' tests_save/checked/test-pooled-variance-calibration.R, whose coverage grid is
-#' n1, n2 in {10, 29, 90}. That covers imbalance up to 9:1, where the departure above is
-#' about 10%. Ratios beyond that, and a small min(n) combined with a large imbalance,
-#' are uncalibrated.
+#' tests_save/checked/test-pooled-variance-calibration.R checks the pooled forms at
+#' n1 = n2 = 30 with a common covariance matrix across arms. Its coverage calculation
+#' is centered at the simulated mean estimate; it checks dispersion, not coverage
+#' of a prespecified population contrast. The unequal-n grid in that file checks
+#' d_z's formula against metafor and is not a Monte Carlo calibration grid.
+#' The bonett unequal-arm extension is separately calibrated against known population
+#' contrasts in tests_save/checked/test-audit-2026-09-12-pooled-bonett.R, including
+#' unequal n with different arm post SDs or correlations and equal baseline SDs.
 #'
 #' CIs use qt(.975, m) with m = N - 2, the pooled standardizer df, on every branch. That
 #' includes d_av, whose Cousineau effective df nu = 2m/(1 + r2_avg) feeds the bias
@@ -1972,14 +1975,12 @@
   change_nexp <- mean_nexp - mean_pre_nexp
   mean_diff <- change_exp - change_nexp
 
-  # df-weighted mean of the per-arm correlations. df-weighting (not n-weighting) is
-  # what makes the robust bonett/dz variances reduce exactly to Viechtbauer's published
-  # vi = 2(1-r)(1/nT + 1/nC) + g^2/(2N) under homoscedasticity when the arms' SDs are
-  # equal but n1 != n2 (an n-weighted mean leaves a residual there).
+  # The pooled d_rm rescaling uses a df-weighted mean correlation. Bonett's
+  # numerator variance below instead keeps the two arm correlations separate.
   r_avg <- ((n_exp - 1) * r_pre_post_exp + (n_nexp - 1) * r_pre_post_nexp) / m
 
-  # Pooled change SD: the empirical scale of the numerator. Used by every branch,
-  # so that no branch assumes SD_pre = SD_post.
+  # Separate change SDs retain each arm's covariance. The pooled change SD is the
+  # standardizer for d_z/d_rm and enters the d_av variance, but not Bonett's leading term.
   sd_change_exp <- sqrt(mean_pre_sd_exp^2 + mean_sd_exp^2 -
                         .pre_post_cross(r_pre_post_exp, mean_pre_sd_exp, mean_sd_exp))
   sd_change_nexp <- sqrt(mean_pre_sd_nexp^2 + mean_sd_nexp^2 -
@@ -2001,7 +2002,7 @@
     d <- mean_diff / sd_pooled
     g <- d * J
 
-    T1 <- (sd_change_pooled^2 / sd_pooled^2) * T_change
+    T1 <- (sd_change_exp^2 / n_exp + sd_change_nexp^2 / n_nexp) / sd_pooled^2
     v <- .pre_post_var(L = T1, C = 1 / (2 * N), d = d, g = g, J = J, smd_var = smd_var)
     var_d <- v$var_d; var_g <- v$var_g
 
@@ -2054,14 +2055,24 @@
     d <- mean_diff / sd_pooled
     g <- d * J
 
-    T1 <- (sd_change_pooled^2 / sd_pooled^2) * T_change
-    # Bonett (2008) eq. 19 fourth-moment g^2 coefficient (sum of per-arm terms over
-    # 32*sd_pooled^4). Reduces to (1+r^2)/(4N)'s n-1 analogue when SD_pre = SD_post.
+    # Leading term: the two arms are independent, so the variance of the difference
+    # in mean change is each arm's OWN change variance divided by its OWN n, in
+    # standardizer units -- the same rule the bonett branch received on 2026-09-12.
+    # The former sd_change_pooled^2 * (1/n1 + 1/n2) pooled the change variances
+    # first and gave the arms the wrong weights (2.9x the weight at n = 20/80,
+    # r = .1/.9; audit 2026-09-19 F1).
+    T1 <- (sd_change_exp^2 / n_exp + sd_change_nexp^2 / n_nexp) / sd_pooled^2
+    # Fourth-moment g^2 coefficient, delta method on the ACTUAL df-weighted
+    # standardizer S^2 = (df1 A1 + df2 A2)/m with A_j = (s_pre^2 + s_post^2)/2:
+    # Var(A_j) = fm_j / (2 df_j) under normality, so
+    # Var(S^2) = sum_j df_j fm_j / (2 m^2) and the coefficient of d^2 is
+    # Var(S^2) / (4 S^4). Reduces to (1+r^2)/(4m) when all four SDs are equal, and
+    # to the former equal-weight expression only when n_exp = n_nexp (F1 again).
     fm_exp <- mean_pre_sd_exp^4 + mean_sd_exp^4 +
               2 * r_pre_post_exp^2 * mean_pre_sd_exp^2 * mean_sd_exp^2
     fm_nexp <- mean_pre_sd_nexp^4 + mean_sd_nexp^4 +
                2 * r_pre_post_nexp^2 * mean_pre_sd_nexp^2 * mean_sd_nexp^2
-    g2_coef <- (fm_exp / (n_exp - 1) + fm_nexp / (n_nexp - 1)) / (32 * sd_pooled^4)
+    g2_coef <- ((n_exp - 1) * fm_exp + (n_nexp - 1) * fm_nexp) / (8 * m^2 * sd_pooled^4)
     v <- .pre_post_var(L = T1, C = g2_coef, d = d, g = g, J = J, smd_var = smd_var)
     var_d <- v$var_d; var_g <- v$var_g
   }
@@ -2295,6 +2306,14 @@
 }
 
 ################# R/Z to SMD ###################
+.mathur_smd_se <- function(r, increase_sd, n_sample) {
+  # Mathur & VanderWeele (2020), eq. 1.2, with r cancelled before evaluation.
+  # abs(d)*sqrt(1/(r^2*(N-3)) + ...) is 0*Inf at r=0. This equivalent expression
+  # retains its finite continuous limit and the requested contrast's scale.
+  abs(increase_sd) / sqrt(1 - r^2) *
+    sqrt(1 / (n_sample - 3) + r^2 / (2 * (n_sample - 1)))
+}
+
 # Vectorised front end for .cor_to_smd().
 #
 # .cor_to_smd() is scalar, and calling it per row through mapply() is slow. Its
@@ -2325,7 +2344,7 @@
   # Arm sizes come from the caller where it has them; a row carrying n_sample ALONE is
   # inverted at the balanced split n_sample / 2 per arm -- the same assumption
   # .es_from_d() makes for its J and CI df -- so a balanced design gives one answer
-  # whether it is entered as n_sample or as n_exp = n_nexp. Before 2.1.0 such rows went
+  # whether it is entered as n_sample or as n_exp = n_nexp. Before the pre-release audit such rows went
   # to transf.rtod() without n1i/n2i, whose balanced form lacks the finite-sample
   # factor the arm-aware form carries: 5.4% apart at N = 20, 11.8% at N = 10.
   if (is.null(n_exp)) n_exp <- rep(NA_real_, n)
@@ -2353,8 +2372,7 @@
       increase <- ifelse(unit_type[i] == "sd",
                          unit_increase_iv[i] * sd_ok, unit_increase_iv[i])
       d <- r[i] * increase / (sd_ok * sqrt(1 - r[i]^2))
-      cbind(d, abs(d) * sqrt(1 / (r[i]^2 * (n_sample[i] - 3)) +
-                              1 / (2 * (n_sample[i] - 1))))
+      cbind(d, .mathur_smd_se(r[i], increase / sd_ok, n_sample[i]))
     } else {
       matrix(NA_real_, nrow = length(i), ncol = 2)
     }
@@ -2404,7 +2422,7 @@
                        unit_increase_iv)
 
     d <- r * increase / (sd_iv * sqrt((1 - r^2)))
-    d_se <- abs(d) * sqrt(1 / (r^2 * (n_sample - 3)) + 1 / (2 * (n_sample - 1)))
+    d_se <- .mathur_smd_se(r, increase / sd_iv, n_sample)
     res <- cbind(d, d_se)
     return(res)
   } else if (cor_to_smd == "viechtbauer") {
@@ -2550,4 +2568,3 @@
 # \deqn{r\_ci\_up = tanh(z\_ci\_up)}
 # \deqn{effective\_n = \frac{1}{z\_se^2 + 3}}
 # \deqn{r\_se = \frac{(1 - r^2)^2}{effective\_n - 1}}
-

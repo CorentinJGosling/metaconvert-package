@@ -54,6 +54,9 @@ Convert a risk difference value and its standard error into several effect size 
 \details{
 This function converts a risk difference (RD) and its standard error into an odds ratio (OR),
 risk ratio (RR), and number needed to treat (NNT).
+Per-row arguments may be vectors or scalars. Scalars are recycled to the longest
+argument before calculation; other unequal lengths are rejected. The same rule
+applies to \code{\link{es_from_rd_ci}} and \code{\link{es_from_rd_pval}}.
 
 A risk difference is a ratio-family (binary-outcome) effect size and is \strong{not} converted
 to a standardized mean difference (D/G) or a correlation (R/Z). Such a conversion would

@@ -15,17 +15,21 @@
 ## should flip g for "lower" rows post-summary, just as the original
 ## processing_speed_adults.R does on yi.
 
+test_that("optional private-workbook pooling integration", {
+workbook <- Sys.getenv("METACONVERT_POOL_ARMS_WORKBOOK",
+                       unset = testthat::test_path("28_01_26_Database_Neurocog_Onlyrelevant.xlsx"))
+skip_if_not(file.exists(workbook),
+            "Private workbook unavailable; set METACONVERT_POOL_ARMS_WORKBOOK. The synthetic pooling pipeline runs separately.")
+for (pkg in c("readxl", "dplyr", "tidyr")) skip_if_not_installed(pkg)
 suppressPackageStartupMessages({
   library(readxl); library(dplyr); library(tidyr)
   library(testthat); library(metaConvert); library(metafor)
 })
 
-setwd("c:/Users/coren/Documents/sideprojet/metaConvert/tests/testthat/agg_arms")
-
 # ---------------------------------------------------------------------------
 # 1. Replicate endp from processing_speed_adults.R (lines 1-53)
 # ---------------------------------------------------------------------------
-data <- suppressMessages(read_excel("28_01_26_Database_Neurocog_Onlyrelevant.xlsx"))
+data <- suppressMessages(read_excel(workbook))
 names(data) <- as.character(unlist(data[2, ]))
 data <- data[-c(1, 2), c(1:59, 61:66)]
 names(data) <- make.unique(names(data))
@@ -324,3 +328,4 @@ final <- pooled %>% select(study_id, n_exp, mean_exp, mean_sd_exp,
 print(as.data.frame(final), digits = 4)
 
 cat("\n=== ALL CHECKS PASSED ===\n")
+})

@@ -65,6 +65,9 @@ Its sampling variance is estimated as recommended by van Aert & Goos (2023, Eq. 
 The Fisher's z transformation and its variance are:
 \deqn{z_p = atanh(r_p)}
 \deqn{var(z_p) = \frac{1}{n - n\_covariates - 3}}
+The 95\\% confidence interval for the partial correlation is the back-transformed
+Fisher-z interval, \eqn{\tanh(z_p \pm 1.96\sqrt{var(z_p)})}. It stays within
+\code{[-1, 1]}; the sampling variance of \eqn{r_p} above is retained for meta-analysis.
 
 Cohen's d, Hedges' g and odds ratio are then converted from the partial correlation
 using the calculations of the \code{\link{es_from_pearson_r}} function.

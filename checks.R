@@ -20,12 +20,38 @@
 ## Chaque fonction ci-dessous le pose elle-meme.
 ## =============================================================================
 
-PKG_ROOT <- "c:/Users/coren/Documents/sideprojet/metaConvert"
+.check_package_root <- function() {
+  # source() exposes its file in a frame; sys.source() may not. Starting from
+  # the working directory also supports tests and commands in nested folders.
+  source_files <- vapply(rev(sys.frames()), function(frame) {
+    f <- frame$ofile
+    if (is.character(f) && length(f) == 1L) f else ""
+  }, character(1))
+  starts <- unique(c(getwd(), dirname(source_files[nzchar(source_files)])))
+  for (start in starts) {
+    path <- normalizePath(start, winslash = "/", mustWork = FALSE)
+    repeat {
+      description <- file.path(path, "DESCRIPTION")
+      if (file.exists(description)) {
+        d <- read.dcf(description)
+        if ("Package" %in% colnames(d) && identical(unname(d[1, "Package"]), "metaConvert")) return(path)
+      }
+      parent <- dirname(path)
+      if (identical(parent, path)) break
+      path <- parent
+    }
+  }
+  stop("Cannot locate the metaConvert checkout; source checks.R from its project directory.", call. = FALSE)
+}
 
-## References au 2026-08-26 (branche dev/2.1.0). Mets-les a jour quand elles bougent
+PKG_ROOT <- .check_package_root()
+
+## References au 2026-09-12 (release v2.0.1). Mets-les a jour quand elles bougent
 ## POUR UNE RAISON QUE TU PEUX EXPLIQUER -- un total qui BAISSE sans echec signifie que
 ## des assertions ont cesse de s'executer, pas que tout va bien.
-BASELINE <- c(main = 6741L, archived = 7229L, sims = 1017L)   # main: 2026-09-08 audit round 2; archived: 2026-09-07
+## Hausse expliquee : regressions du 12/09, integration archivee recursive,
+## fixtures deterministes et controles MCSE/provenance/interpretation des simulations.
+BASELINE <- c(main = 7272L, archived = 7314L, sims = 1152L)
 
 
 .report <- function(label, r, key = NULL) {
@@ -41,7 +67,12 @@ BASELINE <- c(main = 6741L, archived = 7229L, sims = 1017L)   # main: 2026-09-08
   ## REGARDE LA COLONNE error, PAS SEULEMENT failed : un bloc test_that qui ERREUR
   ## rapporte failed = 0 tout en abandonnant chaque assertion qui suit.
   bad <- d[d$failed > 0 | d$error > 0, c("file", "test"), drop = FALSE]
-  if (nrow(bad)) { message("  -- blocs en echec --"); print(bad, row.names = FALSE) }
+  if (nrow(bad)) {
+    message("  -- blocs en echec --")
+    print(bad, row.names = FALSE)
+    stop(sprintf("%s failed: %d failed expectations and %d test errors.",
+                 label, n[["fail"]], n[["err"]]), call. = FALSE)
+  }
   invisible(n)
 }
 
@@ -67,20 +98,24 @@ check_main <- function() {
 #'
 #' @param files un ou plusieurs noms de fichiers pour n'en lancer qu'une partie
 #' @param verbose TRUE pour voir quels tests echouent plutot que le seul total
+.archived_test_files <- function(path = file.path(PKG_ROOT, "tests_save", "checked")) {
+  sort(list.files(path, pattern = "^test[-_].*\\.[rR]$", recursive = TRUE,
+                  full.names = TRUE))
+}
+
 check_archived <- function(files = NULL, verbose = FALSE) {
   withr::with_dir(PKG_ROOT, withr::with_envvar(c(NOT_CRAN = "true"), {
     pkgload::load_all(PKG_ROOT, quiet = TRUE)
     rep <- if (verbose) "summary" else "silent"
-    if (is.null(files)) {
-      .report("ARCHIVED", testthat::test_dir("tests_save/checked", reporter = rep,
-                                             package = "metaConvert"), "archived")
-    } else {
-      res <- lapply(files, function(f) {
+    all_files <- is.null(files)
+    if (all_files) files <- .archived_test_files()
+    if (!length(files)) stop("No archived test files found.", call. = FALSE)
+    res <- lapply(files, function(f) {
         p <- if (file.exists(f)) f else file.path("tests_save/checked", f)
-        as.data.frame(testthat::test_file(p, reporter = rep, package = "metaConvert"))
+        as.data.frame(testthat::test_file(p, reporter = rep, package = "metaConvert",
+                                          stop_on_failure = FALSE))
       })
-      .report("ARCHIVED", do.call(rbind, res))
-    }
+    .report("ARCHIVED", do.call(rbind, res), if (all_files) "archived" else NULL)
   }))
 }
 
@@ -88,8 +123,13 @@ check_archived <- function(files = NULL, verbose = FALSE) {
 #' Suite simulations : une TROISIEME suite que ni l'une ni l'autre n'execute (~1 min)
 check_sims <- function() {
   ## run_tests.R deduit sa racine du repertoire courant, d'ou le with_dir
-  withr::with_dir(file.path(PKG_ROOT, "simulations"),
-    system2(file.path(R.home("bin"), "Rscript.exe"), "tests/run_tests.R"))
+  executable <- if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript"
+  status <- withr::with_dir(file.path(PKG_ROOT, "simulations"),
+    system2(file.path(R.home("bin"), executable), "tests/run_tests.R"))
+  if (!identical(as.integer(status), 0L)) {
+    stop(sprintf("Simulation tests failed with exit status %s.", status), call. = FALSE)
+  }
+  invisible(status)
 }
 
 
@@ -102,7 +142,7 @@ check_all <- function() { check_sims(); check_main(); check_archived(); invisibl
 #' R CMD check --as-cran
 check_cran <- function(build_vignettes = TRUE) {
   tar <- pkgbuild::build(PKG_ROOT, dest_path = tempdir(), vignettes = build_vignettes)
-  rcmdcheck::rcmdcheck(tar, args = "--as-cran", error_on = "never")
+  rcmdcheck::rcmdcheck(tar, args = "--as-cran", error_on = "warning")
 }
 
 
@@ -114,11 +154,16 @@ check_cran <- function(build_vignettes = TRUE) {
 #' valeur tetrachorique echoue EN SILENCE, et R CMD check ERREUR sur la flavour
 #' noSuggests de CRAN. CLAUDE.md note que ca a regresse DEUX fois.
 check_nosuggests <- function() {
-  tar <- pkgbuild::build(PKG_ROOT, dest_path = tempdir(), vignettes = FALSE)
+  # vignettes = TRUE: a tarball built without them has no inst/doc, and R CMD check
+  # then WARNs "Package vignettes without corresponding single PDF/HTML" -- two
+  # warnings that error_on = "warning" turned into a failed release check on
+  # 2026-09-19, on a tree whose --as-cran check was 0/0/0. The 2026-09-12 release
+  # record checked both flavours on ONE vignette-built tarball; do the same.
+  tar <- pkgbuild::build(PKG_ROOT, dest_path = tempdir(), vignettes = TRUE)
   rcmdcheck::rcmdcheck(tar, args = "--no-manual",
                        libpath = .libPaths(),
                        env = c(`_R_CHECK_DEPENDS_ONLY_` = "true"),
-                       error_on = "never")
+                       error_on = "warning")
 }
 
 
@@ -231,11 +276,23 @@ check_revdeps <- function(tarball = NULL) {
 ## ---------------------------------------------------------------- la sequence
 
 #' Tout ce qui se fait en local avant une soumission CRAN, du moins cher au plus cher
+.assert_package_check <- function(result, label) {
+  if (length(result$errors) || length(result$warnings)) {
+    stop(sprintf("%s failed: %d errors and %d warnings.", label,
+                 length(result$errors), length(result$warnings)), call. = FALSE)
+  }
+  invisible(result)
+}
+
 check_before_cran <- function() {
   check_deps()
   check_sims(); check_main(); check_archived()
-  print(check_cran())
-  print(check_nosuggests())
+  cran <- check_cran()
+  print(cran)
+  .assert_package_check(cran, "CRAN check")
+  nosuggests <- check_nosuggests()
+  print(nosuggests)
+  .assert_package_check(nosuggests, "noSuggests check")
   message("\nRestent, et chacun depuis un etat propre :")
   message("  check_win('devel')   # envoi externe, reponse par mail sous ~30 min")
   message("  check_revdeps()      # REDEMARRE R d'abord")

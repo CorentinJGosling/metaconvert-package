@@ -46,7 +46,9 @@ calibrated (SE ratio 0.95-1.06, 95\% coverage .94-.96), but under a severe floor
 it is about 22\% too small (coverage .89) and on dichotomous items about 37\% too small
 (coverage .78, reproducing Maydeu-Olivares et al. (2007) Table 5, and \emph{not}
 improving with \eqn{n}). Flag V44 identifies the affected rows from \code{scale_mean},
-\code{n_response_categories} and \code{scale_min}.}
+\code{n_response_categories} and \code{scale_min}. It also detects the equivalent
+ceiling effect after reversing every item's score, using the distance to the
+nearer endpoint, and applies only when this analysis uses the closed-form SE.}
 }
 \value{
 This function estimates the standard error of the Cronbach's alpha.
@@ -106,6 +108,10 @@ the \strong{bounds} so an asymmetric interval maps correctly instead of being
 symmetrised first;
 \item otherwise the closed-form \eqn{(n, k)} standard error below.
 }
+A confidence limit of 1 is finite on the raw and Hakstian-Whalen scales and is
+retained there. It cannot supply a CI-derived standard error on the Bonett scale,
+where \eqn{\ln(1 - 1)} is infinite. This does not change the separate rule for
+a coefficient estimate equal to 1 on a transformed scale, which is not pooled.
 \code{n_sample} and \code{n_items} gate only the third route, not the point estimate, so a
 study reporting \emph{"alpha = .88, 95\% CI .85 to .91"} without an item count is usable
 rather than being dropped whole. A row with none of the three keeps its effect size and

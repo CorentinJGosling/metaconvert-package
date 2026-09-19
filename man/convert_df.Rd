@@ -156,7 +156,7 @@ assumes the two arms' true standardizing SDs are equal.
 \item \bold{"drop"}: return \code{NA} for it, so the row is left out of the pool by \code{summary()} instead of entering it over-weighted. A standard error the study itself reported (\code{icc_se}, or \code{icc_ci_lo}/\code{icc_ci_up}) is kept either way, since the option targets the approximation rather than the row.
 }
 The closed-form standard error is a one-way approximation assuming negligible between-rater variance. With real rater variance its measured 95\% CI coverage is 0.82 at n = 20, 0.67 at n = 50, 0.32 at n = 200 and 0.14 at n = 1000: it degrades as studies get bigger, because ICC(2,1) inherits the between-rater mean square (k - 1 df) while the reported standard error shrinks like \eqn{1/\sqrt{n}}, so such a row can carry up to 50x too much weight. Agreement rows are flagged by V31 whichever option is used.
-The default is \code{"compute"} in 2.1.0 for backward compatibility and is expected to become \code{"drop"} in a future release; set it explicitly if you care which you get.
+The default is \code{"compute"} in 2.0.1 for backward compatibility and is expected to become \code{"drop"} in a future release; set it explicitly if you care which you get.
 Consistency ICCs (ICC(3,1)) are unaffected either way: for them the same formula is exact at leading order.}
 
 \item{correct_inputs}{a logical value indicating whether invalid input values (negative SDs, inverted CI bounds, etc.) should be set to NA before the calculations (default TRUE). If FALSE, invalid values are only flagged in the 'flags' column of summary() and kept in the data.}
@@ -164,9 +164,10 @@ Consistency ICCs (ICC(3,1)) are unaffected either way: for them the same formula
 \item{flag_options}{a named list of thresholds used by the quality flags (see \code{\link{summary.metaConvert}} for the list of options and defaults).}
 }
 \value{
-The \code{convert_df()} function returns a list of
-more than 70 dataframes
-(one for each function automatically applied to the dataset).
+The \code{convert_df()} function returns a list of dataframes, one for each
+estimation method applicable to the requested measure (76 for the SMD, MD,
+correlation, OR and RR families; fewer for measures with a short hierarchy,
+down to two for \code{"hr"}, \code{"alpha"}, \code{"omega"} and \code{"icc"}).
 These dataframes systematically contain the columns described in
 \code{\link{metaConvert-package}}.
 The list of dataframes can be easily converted to a single,
@@ -257,7 +258,7 @@ the highest effect size available.
 
 \subsection{Hierarchy}{
 
-More than 70 different combinations of input data can be used to estimate an effect size.
+Up to 76 different combinations of input data can be used to estimate an effect size.
 You can retrieve the effect size measures estimated by each combination of input data
 in the \code{\link{see_input_data}()} function and online \code{https://metaconvert.org/input.html}.
 
@@ -279,8 +280,9 @@ If you select an automatic hierarchy, here are the types of input data that will
 \item Mean difference values
 \item Quartiles/median/maximum values
 \item Post-test means extracted from a plot
-\item Pre-test+post-test means or mean change
+\item Pre-test+post-test means
 \item Paired ANOVA/t-test statistics
+\item Mean change values
 \item Odds ratio value
 \item Contingency table
 \item Correlation coefficients
@@ -291,14 +293,17 @@ If you select an automatic hierarchy, here are the types of input data that will
 \subsection{Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})}{
 \enumerate{
 \item User's input effect size value
-\item Paired SMD value
-\item Pre-test+post-test means or mean change
+\item Pre-test+post-test means
 \item Paired ANOVA/t-test statistics
+\item Mean change values
+\item SMD value
 \item Means at post-test
 \item ANOVA/Student's t-test/point biserial correlation
 \item Linear regression estimates
 \item Mean difference values
 \item Quartiles/median/maximum values
+\item Post-test means extracted from a plot
+\item Adjusted (ANCOVA) estimates and the user's adjusted effect size value
 \item Odds ratio value
 \item Contingency table
 \item Correlation coefficients
@@ -368,8 +373,9 @@ standard error. Item 5 carries half that term, items 6 and 7 the whole of it.
 \item Mean difference values
 \item Quartiles/median/maximum values
 \item Post-test means extracted from a plot
-\item Pre-test+post-test means or mean change
+\item Pre-test+post-test means
 \item Paired ANOVA/t-test
+\item Mean change values
 }
 }
 

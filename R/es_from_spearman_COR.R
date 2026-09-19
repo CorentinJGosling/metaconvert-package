@@ -140,10 +140,14 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   es$r <- r_p_applied
   es$r_se <- r_se_delta
 
-  # dz/dr = 1/(1-r^2)
+  # dz/dr = 1/(1-r^2), evaluated at the ACTUAL converted correlation. Clamping r
+  # to 0.9999 in this denominator alone -- while the estimate kept the true r --
+  # divided by a too-large 1 - r^2 and understated the z SE 9x at r = 0.99999
+  # (84x the weight; audit 2026-09-19 F4). Only |r| = 1 exactly has no finite
+  # derivative, and there z itself is infinite, so the SE is NA.
   es$z <- z_applied
-  r_bounded <- pmin(pmax(r_p_applied, -0.9999), 0.9999)
-  es$z_se <- r_se_delta / (1 - r_bounded^2)
+  es$z_se <- ifelse(!is.na(r_p_applied) & abs(r_p_applied) < 1,
+                    r_se_delta / (1 - r_p_applied^2), NA_real_)
   es$z_ci_lo <- es$z - qnorm(.975) * es$z_se
   es$z_ci_up <- es$z + qnorm(.975) * es$z_se
   # r interval = back-transformed z interval, as in es_from_pearson_r() (stays in

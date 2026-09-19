@@ -30,16 +30,23 @@ compare_df(
 \item{file_name}{the name of the generated file (only used when \code{output="xlsx"})}
 }
 \value{
-This function returns a dataframe composed of the rows that include a
-difference (all identical rows are removed).
-Several outputs can be requested :
+The rows that include a difference (all identical rows are removed), in one
+of several forms:
 \enumerate{
-\item setting \code{output="xlsx"} returns an excel file. A message indicates the location of the generated file on your computer.
-\item setting \code{output="html"} returns an html file
-\item setting \code{output="html2"} returns an html file (only useful when the "html" command did not make the html pane appear in R studio).
-\item setting \code{output="wide"} a wide dataframe
-\item setting \code{output="long"} a long dataframe
+\item \code{output="xlsx"} writes an Excel file (a message gives its location) and returns whatever \code{compareDF::create_output_table()} returns for that type, not the difference frame.
+\item \code{output="html"} (the default) returns an \code{htmlTable} object (a character string of html, displayed in the viewer pane); no file is written.
+\item \code{output="html2"} displays the same table through the RStudio viewer (only useful when \code{"html"} did not make the pane appear).
+\item \code{output="wide"} returns a wide dataframe, one row per differing row of the sheets, with each compared column duplicated as \code{<column>_new} (the value in \code{df_extractor_1}) and \code{<column>_old} (the value in \code{df_extractor_2}).
+\item \code{output="long"} returns a long dataframe, two rows per differing row (one per extractor, named in \code{chng_type}), with the differing cells shown.
 }
+
+When the two sheets agree (exactly, or within \code{tolerance}), a message says
+so and an empty \code{data.frame()} is returned invisibly.
+
+The row key created for the comparison is named \code{rowname}, and a
+multi-column \code{ordering_columns} key is stored as \code{ID_metaConvert}; sheets
+carrying columns with either name are refused. \code{ordering_columns} must not
+contain missing values and must identify each row uniquely.
 }
 \description{
 Flag the differences between two dataframes.

@@ -6,6 +6,9 @@
 #' @param pool_side character string: column name whose values indicate which
 #'   side to pool (\code{"exp"} or \code{"nexp"}) or \code{NA} for single-comparison rows
 #'   that should be left unchanged.
+#'   Tagged rows must have a non-missing \code{study_id}; otherwise the function
+#'   stops and reports their row numbers. Untagged rows may have missing IDs and
+#'   pass through independently.
 #' @param method either \code{"pool"} (Cochrane-recommended pooling of summary
 #'   statistics) or \code{"split"} (divide the shared arm's sample size).
 #'   See details.
@@ -35,13 +38,27 @@
 #'     sample size would combine a statistic from one comparison with the sample
 #'     size of another (Cochrane Handbook Table 23.3.a pools summary statistics,
 #'     not test statistics). The columns set to NA are listed in the warning.
+#'   \item Every pooled statistic needs its input for EVERY arm being pooled. An
+#'     arm whose event count, mean, SD (or SE) or person-time is missing makes the
+#'     corresponding pooled value \code{NA}, named in the warning: a partial sum of
+#'     events would count the unreported arm as having none, and one arm's SD is
+#'     not the SD of the composite arm. The sample size is still summed.
 #' }
 #' Returns one row per multi-arm group.
 #'
-#' With \code{method = "split"}, the shared arm's sample size (and event counts)
-#' is divided equally across comparisons. Each comparison retains its own arm
-#' data unchanged, so the output has the same number of rows as the input but
-#' with adjusted sample sizes on the shared side. Simpler but slightly
+#' With \code{method = "split"}, the shared arm's sample size is divided equally
+#' across comparisons (Cochrane Handbook 23.3.4), and its 2x2 counts with it, so
+#' that in every output row \code{events + non-events = n} while the column totals
+#' are preserved. Each comparison retains its own arm data unchanged, and the
+#' shared arm's mean and SD are preserved: a standard error, confidence interval or
+#' plot error bar on the shared arm is rescaled by \code{sqrt(n_old / n_new)} so the
+#' SD it implies does not change. Comparison-level statistics whose value depends
+#' on the shared arm's original n (test statistics, p-values, and the SEs and
+#' confidence limits of a contrast, \code{student_t}, \code{md_se}, \code{or_ci_*},
+#' \code{chisq}, ...) cannot be made consistent with the divided n and are set to
+#' \code{NA}, listed in a warning; the n-free point estimates (\code{cohen_d},
+#' \code{md}, \code{or}, \code{pearson_r}, ...) are kept and \code{\link{convert_df}}
+#' rebuilds their uncertainty from the divided n. Simpler than pooling but slightly
 #' conservative.
 #'
 #' @return A data.frame suitable for \code{\link{convert_df}}. The
@@ -96,6 +113,13 @@ pool_arms <- function(x,
   }
 
   ps_vals <- x[[pool_side]]
+  # "" counts as missing (read.csv() empty cell); see the same rule in aggregate_df().
+  missing_id <- which(!is.na(ps_vals) &
+                        (is.na(x[[study_id]]) | trimws(as.character(x[[study_id]])) == ""))
+  if (length(missing_id)) {
+    stop(sprintf("Column '%s' has missing study IDs in tagged rows: %s. Supply an ID before pooling or splitting these arms.",
+                 study_id, paste(missing_id, collapse = ", ")), call. = FALSE)
+  }
   valid_vals <- ps_vals %in% c("exp", "nexp") | is.na(ps_vals)
   if (!all(valid_vals)) {
     bad <- unique(ps_vals[!valid_vals])
@@ -366,8 +390,12 @@ pool_arms <- function(x,
 # Cochrane SD pooling for two arms
 .pool_sd_cochrane <- function(n1, sd1, m1, n2, sd2, m2) {
   if (any(is.na(c(n1, sd1, m1, n2, sd2, m2)))) return(NA_real_)
+  # (m1 - m2)^2, not m1^2 + m2^2 - 2 m1 m2: the expanded form cancels at a large
+  # common offset (means of 1e9 + 12 and 1e9 + 14 gave a pooled SD of 8.34 instead
+  # of 2.22; audit 2026-09-19, low-priority item). A location shift must leave the
+  # pooled SD unchanged.
   sqrt(((n1 - 1) * sd1^2 + (n2 - 1) * sd2^2 +
-          n1 * n2 / (n1 + n2) * (m1^2 + m2^2 - 2 * m1 * m2)) /
+          n1 * n2 / (n1 + n2) * (m1 - m2)^2) /
          (n1 + n2 - 1))
 }
 
@@ -421,15 +449,23 @@ pool_arms <- function(x,
     if (!mc %in% colnames(grp)) next
     vals <- grp[[mc]]
     weights <- .get_col(grp, nc)
+    # A pooled statistic needs the statistic for EVERY arm it pools: a mean of the
+    # arms that reported one, assigned to the n of all of them, is not the mean of the
+    # composite arm (audit 2026-09-19 F3). Partial input -> NA, named in the warning.
     if (all(is.na(vals))) {
       result[[mc]] <- NA_real_
+    } else if (any(is.na(vals))) {
+      result[[mc]] <- NA_real_
+      if (!mc %in% na_warned) na_warned <- c(na_warned, mc)
     } else if (all(is.na(weights))) {
-      result[[mc]] <- mean(vals, na.rm = TRUE)
+      result[[mc]] <- mean(vals)
       if (verbose) warning(paste0("No sample sizes for weighting '", mc,
                                    "'. Using unweighted mean."))
+    } else if (any(is.na(weights))) {
+      result[[mc]] <- NA_real_
+      if (!mc %in% na_warned) na_warned <- c(na_warned, mc)
     } else {
-      ok <- !is.na(vals) & !is.na(weights)
-      result[[mc]] <- sum(vals[ok] * weights[ok]) / sum(weights[ok])
+      result[[mc]] <- sum(vals * weights) / sum(weights)
     }
   }
 
@@ -442,10 +478,18 @@ pool_arms <- function(x,
     m_vals <- .get_col(grp, mc)
     n_vals <- .get_col(grp, nc)
     ok <- !is.na(sd_vals) & !is.na(m_vals) & !is.na(n_vals)
-    if (sum(ok) < 2) {
-      result[[sdc]] <- if (sum(ok) == 1) sd_vals[ok] else NA_real_
+    # The composite SD needs every arm's within-arm sum of squares; with one arm's
+    # SD missing, the single reported SD used to be assigned to the FULL pooled n
+    # (SD 2 of a 20-participant arm carried onto n = 100; audit 2026-09-19 F3).
+    if (all(is.na(sd_vals))) {
+      result[[sdc]] <- NA_real_
+    } else if (!all(ok)) {
+      result[[sdc]] <- NA_real_
+      if (!sdc %in% na_warned) na_warned <- c(na_warned, sdc)
+    } else if (nrow(grp) == 1) {
+      result[[sdc]] <- sd_vals
     } else {
-      result[[sdc]] <- .pool_sd_cochrane_multi(n_vals[ok], sd_vals[ok], m_vals[ok])
+      result[[sdc]] <- .pool_sd_cochrane_multi(n_vals, sd_vals, m_vals)
     }
   }
 
@@ -467,10 +511,12 @@ pool_arms <- function(x,
       n_vals <- .get_col(grp, se_info$n)
       sds <- se_vals * sqrt(n_vals)
       ok <- !is.na(sds) & !is.na(m_vals) & !is.na(n_vals)
-      if (sum(ok) >= 2) {
-        sd_pooled <- .pool_sd_cochrane_multi(n_vals[ok], sds[ok], m_vals[ok])
-      } else if (sum(ok) == 1) {
-        sd_pooled <- sds[ok]
+      # every arm, or nothing (F3): a partial set of SEs does not identify the
+      # composite SD
+      if (all(ok) && nrow(grp) >= 2) {
+        sd_pooled <- .pool_sd_cochrane_multi(n_vals, sds, m_vals)
+      } else if (all(ok) && nrow(grp) == 1) {
+        sd_pooled <- sds
       }
     }
     if (!is.na(sd_pooled) && !is.na(n_pooled) && n_pooled > 0) {
@@ -490,10 +536,21 @@ pool_arms <- function(x,
     }
   }
 
+  # Counts: every arm or nothing. `sum(na.rm = TRUE)` counted an arm whose events
+  # were not reported as an arm with ZERO events, so 10/20 + NA/80 became 10/100
+  # with an ordinary SE and no flag (audit 2026-09-19 F3). The unknown count is
+  # propagated instead, and the column named in the warning.
   for (cnt_col in cols_info$counts) {
     if (cnt_col %in% colnames(grp)) {
       vals <- grp[[cnt_col]]
-      result[[cnt_col]] <- if (all(is.na(vals))) NA_real_ else sum(vals, na.rm = TRUE)
+      if (all(is.na(vals))) {
+        result[[cnt_col]] <- NA_real_
+      } else if (any(is.na(vals))) {
+        result[[cnt_col]] <- NA_real_
+        if (!cnt_col %in% na_warned) na_warned <- c(na_warned, cnt_col)
+      } else {
+        result[[cnt_col]] <- sum(vals)
+      }
     }
   }
 
@@ -513,7 +570,14 @@ pool_arms <- function(x,
   tc <- cols_info$time
   if (tc %in% colnames(grp)) {
     vals <- grp[[tc]]
-    result[[tc]] <- if (all(is.na(vals))) NA_real_ else sum(vals, na.rm = TRUE)
+    if (all(is.na(vals))) {
+      result[[tc]] <- NA_real_
+    } else if (any(is.na(vals))) {
+      result[[tc]] <- NA_real_                       # every arm or nothing (F3)
+      if (!tc %in% na_warned) na_warned <- c(na_warned, tc)
+    } else {
+      result[[tc]] <- sum(vals)
+    }
   }
 
   # plot SD bars: derive SD, pool, reconstruct bounds
@@ -536,8 +600,8 @@ pool_arms <- function(x,
                                  m_vals - lo_vals, NA_real_))
 
     ok <- !is.na(derived_sds) & !is.na(m_vals) & !is.na(n_vals)
-    if (sum(ok) >= 2) {
-      sd_pooled <- .pool_sd_cochrane_multi(n_vals[ok], derived_sds[ok], m_vals[ok])
+    if (all(ok) && nrow(grp) >= 2) {                 # every arm or nothing (F3)
+      sd_pooled <- .pool_sd_cochrane_multi(n_vals, derived_sds, m_vals)
       m_pooled <- result[[m_col]]
       if (lo_col %in% colnames(grp)) result[[lo_col]] <- m_pooled - sd_pooled
       if (up_col %in% colnames(grp)) result[[up_col]] <- m_pooled + sd_pooled
@@ -577,10 +641,10 @@ pool_arms <- function(x,
                                m_vals - lo_vals, NA_real_))
       derived_sds <- se_bars * sqrt(n_vals)
       ok <- !is.na(derived_sds) & !is.na(m_vals) & !is.na(n_vals)
-      if (sum(ok) >= 2) {
-        sd_pooled <- .pool_sd_cochrane_multi(n_vals[ok], derived_sds[ok], m_vals[ok])
-      } else if (sum(ok) == 1) {
-        sd_pooled <- derived_sds[ok]
+      if (all(ok) && nrow(grp) >= 2) {               # every arm or nothing (F3)
+        sd_pooled <- .pool_sd_cochrane_multi(n_vals, derived_sds, m_vals)
+      } else if (all(ok) && nrow(grp) == 1) {
+        sd_pooled <- derived_sds
       }
     }
 
@@ -725,18 +789,78 @@ pool_arms <- function(x,
     }
   }
 
-  # Divide shared side 2x2 counts by k
-  for (cnt_col in c(paste0("n_cases_", other_side),
-                     paste0("n_controls_", other_side))) {
-    if (cnt_col %in% colnames(grp) && !all(is.na(grp[[cnt_col]]))) {
-      cnt_shared <- grp[[cnt_col]][1]
-      if (!is.na(cnt_shared)) {
-        cnt_each <- floor(cnt_shared / k)
-        remainder <- cnt_shared - cnt_each * k
-        grp[[cnt_col]] <- cnt_each
-        if (remainder > 0) {
-          grp[[cnt_col]][seq_len(remainder)] <- cnt_each + 1
-        }
+  # Splitting the shared arm's n changes every statistic whose formula contains that
+  # n while leaving the arm's mean and SD untouched (Cochrane Handbook 23.3.4). A
+  # standard error therefore has to be rescaled, SE_new = SE_old * sqrt(n_old / n_new),
+  # so that the SD it implies (SE * sqrt(n)) is preserved; a mean +/- CI and a
+  # plot SE bar are rescaled the same way about their mean. Left as they were, the
+  # old SE beside the new n implied an SD of sqrt(2) instead of 2 and d = 1.155
+  # instead of 1 (audit 2026-09-19 F2).
+  if (exists("n_shared", inherits = FALSE) && !is.na(n_shared) && n_shared > 0) {
+    n_new <- grp[[n_col]]
+    scale <- sqrt(n_shared / n_new)
+    for (se_info in .pool_cols(other_side)$ses) {
+      sec <- se_info$se
+      if (sec %in% colnames(grp)) grp[[sec]] <- grp[[sec]] * scale
+    }
+    ci_pairs <- list(
+      c("mean_ci_lo_", "mean_ci_up_", "mean_"),
+      c("mean_pre_ci_lo_", "mean_pre_ci_up_", "mean_pre_"),
+      c("mean_change_ci_lo_", "mean_change_ci_up_", "mean_change_"),
+      c("ancova_mean_ci_lo_", "ancova_mean_ci_up_", "ancova_mean_"),
+      c("plot_mean_ci_lo_", "plot_mean_ci_up_", "plot_mean_"),
+      c("plot_ancova_mean_ci_lo_", "plot_ancova_mean_ci_up_", "plot_ancova_mean_"),
+      c("plot_mean_se_lo_", "plot_mean_se_up_", "plot_mean_"),
+      c("plot_ancova_mean_se_lo_", "plot_ancova_mean_se_up_", "plot_ancova_mean_")
+    )
+    for (cp in ci_pairs) {
+      lo <- paste0(cp[1], other_side); up <- paste0(cp[2], other_side)
+      mc <- paste0(cp[3], other_side)
+      if (!lo %in% colnames(grp) && !up %in% colnames(grp)) next
+      m <- .get_col(grp, mc)
+      if (lo %in% colnames(grp)) {
+        grp[[lo]] <- ifelse(!is.na(m), m - (m - grp[[lo]]) * scale, NA_real_)
+      }
+      if (up %in% colnames(grp)) {
+        grp[[up]] <- ifelse(!is.na(m), m + (grp[[up]] - m) * scale, NA_real_)
+      }
+    }
+  }
+
+  # Divide the shared side's 2x2 counts by k, COHERENTLY: allocating every count's
+  # remainder independently to the first rows produced rows whose cells did not add
+  # to their n (n = 10 with 5 events and 6 non-events; audit 2026-09-19 F5), which
+  # convert_df() then refused as impossible tables. Allocate n and the events with
+  # floor / remainder and derive the non-events as n - events wherever both the n and
+  # the events are known, so every row satisfies events + non-events = n while the
+  # column totals are preserved. The non-events are allocated on their own only when
+  # there is nothing to derive them from.
+  cases_col <- paste0("n_cases_", other_side)
+  ctrl_col  <- paste0("n_controls_", other_side)
+  .allocate <- function(total) {
+    each <- floor(total / k)
+    out <- rep(each, k)
+    remainder <- total - each * k
+    if (remainder > 0) out[seq_len(remainder)] <- each + 1
+    out
+  }
+  cases_alloc <- NULL
+  if (cases_col %in% colnames(grp) && !all(is.na(grp[[cases_col]]))) {
+    cnt_shared <- grp[[cases_col]][1]
+    if (!is.na(cnt_shared)) {
+      cases_alloc <- .allocate(cnt_shared)
+      grp[[cases_col]] <- cases_alloc
+    }
+  }
+  if (ctrl_col %in% colnames(grp) && !all(is.na(grp[[ctrl_col]]))) {
+    cnt_shared <- grp[[ctrl_col]][1]
+    n_alloc <- if (n_col %in% colnames(grp)) grp[[n_col]] else rep(NA_real_, k)
+    if (!is.na(cnt_shared)) {
+      if (!is.null(cases_alloc) && all(!is.na(n_alloc)) &&
+          isTRUE(all.equal(cnt_shared + sum(cases_alloc), sum(n_alloc)))) {
+        grp[[ctrl_col]] <- n_alloc - cases_alloc
+      } else {
+        grp[[ctrl_col]] <- .allocate(cnt_shared)
       }
     }
   }
@@ -748,6 +872,40 @@ pool_arms <- function(x,
   if (tc %in% colnames(grp) && !all(is.na(grp[[tc]]))) {
     t_shared <- grp[[tc]][1]
     if (!is.na(t_shared)) grp[[tc]] <- t_shared / k
+  }
+
+  # Comparison-level statistics whose value depends on the shared arm's n (test
+  # statistics, p-values, standard errors and confidence limits of a contrast) were
+  # computed on the ORIGINAL n and cannot be made consistent with the divided one:
+  # a Student t kept beside the halved control n inverted to d = 1.155 where the
+  # data give 1 (audit 2026-09-19 F2). They are set to NA (and named in the warning
+  # below); the n-free point estimates (cohen_d, md, or, rr, pearson_r, ...) are
+  # kept, and convert_df() rebuilds their uncertainty from the divided n.
+  n_dependent <- c(
+    "user_se_crude", "user_ci_lo_crude", "user_ci_up_crude",
+    "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj",
+    "linreg_t", "linreg_b_se", "linreg_b_ci_lo", "linreg_b_ci_up", "linreg_b_pval", "logreg_t",
+    "md_se", "md_ci_lo", "md_ci_up", "md_pval",
+    "student_t", "student_t_pval", "anova_f", "anova_f_pval", "pt_bis_r_pval",
+    "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
+    "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up", "ancova_md_pval",
+    "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up", "or_pval",
+    "logrr_se", "rr_ci_lo", "rr_ci_up", "logrr_ci_lo", "logrr_ci_up", "rr_pval",
+    "rd_se", "rd_ci_lo", "rd_ci_up", "rd_pval",
+    "chisq", "chisq_pval"
+  )
+  dropped <- character(0)
+  for (cmp_col in intersect(n_dependent, colnames(grp))) {
+    if (any(!is.na(grp[[cmp_col]]))) dropped <- c(dropped, cmp_col)
+    grp[[cmp_col]] <- NA_real_
+  }
+  if (verbose && length(dropped)) {
+    warning(paste0("Study '", grp[[study_id_col]][1],
+                   "': the following comparison-level statistics depend on the ",
+                   "shared arm's original sample size and were set to NA after the ",
+                   "split: ", paste(dropped, collapse = ", "),
+                   ". The point estimates are kept; their uncertainty is rebuilt ",
+                   "from the divided n."), call. = FALSE)
   }
 
   if ("n_sample" %in% colnames(grp)) {

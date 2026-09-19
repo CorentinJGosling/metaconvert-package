@@ -57,6 +57,13 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   type_of_measure = type_of_measure[1]
   extension = extension[1]
   measure = measure[1]
+  # A misspelt value used to fall through to the natural+converted sheet in silence,
+  # while see_input_data() refuses the same string (audit 2026-09-13, P2-15).
+  if (!is.character(type_of_measure) || is.na(type_of_measure) ||
+      !type_of_measure %in% c("natural", "natural+converted")) {
+    stop("Incorrect type_of_measure: ", type_of_measure,
+         ". Possible inputs are 'natural' and 'natural+converted'.", call. = FALSE)
+  }
 
   # The supported set is read off the argument's own choices vector rather than
   # re-typed, so the guard at the end of the dispatch chain cannot drift away from

@@ -59,6 +59,27 @@ published_table_ids <- function() {
 }
 
 
+## Study 11 estimates its centred reference from the SAME Monte Carlo run.
+## Centred bias is zero by construction; the fixed-target coverage formula and
+## the paired indicator formula omit uncertainty from that shared fitted centre.
+## Retain descriptive values and target-independent dispersion diagnostics, but
+## do not publish those unsupported MCSEs. This is a presentation-only operation:
+## the original aggregate/raw files and their generating provenance stay intact.
+.pub_11_descriptive <- function(d, self_centred = FALSE) {
+  centred <- if ("target" %in% names(d)) !is.na(d$target) & d$target == "centred" else
+    rep(self_centred, nrow(d))
+  for (nm in intersect(c("bias_mcse", "coverage_mcse"), names(d)))
+    d[[nm]][centred] <- NA_real_
+  if (all(c("cov_centred_alpha", "cov_centred_omega", "delta_cov_mcse") %in% names(d)))
+    d$delta_cov_mcse <- NA_real_
+  ## The frozen 11c experiment checked PI containment of mu_true, not a newly
+  ## drawn future-study effect. Keep the value, but prevent the historical raw
+  ## field name from being presented as nominal prediction-interval coverage.
+  names(d)[names(d) == "pi_coverage"] <- "pi_contains_population_mean"
+  d
+}
+
+
 ## The (r)-scale rows of 09a scored on each method's own estimand -- "computational
 ## error, not estimand mismatch", which is what the README section says it reports.
 .pub_09a_slice <- function() {
@@ -88,23 +109,101 @@ published_table_ids <- function() {
 ## exactly where a reconstructed 2x2 hits a zero cell -- 30/30 at n = 25, 22/30 at
 ## n = 50, 3/30 at n = 300; 33/40 at a 10% case rate.
 ##
-## The threshold does not reshuffle the comparison, which is the property that makes
-## it reportable rather than arbitrary: it removes 67 cells from 2x2_tetrachoric and
-## 0, 1, 1, 1 from bonett, digby, pearson and lipsey_cooper, moving those four means
-## by at most 0.008. Coverage is taken on the same subset so every column of a row
-## describes the same cells.
+## This threshold is an exploratory eligibility rule, not a formal identification
+## test. Comparisons use its INTERSECTION across methods. Per-method subsets gave
+## the tetrachoric method 53 conditions and its competitors 119-120, reversing the
+## coverage ranking when they were finally evaluated on the same conditions.
 .PUB_09A_SE_USABLE <- 2
 
+.pub_09a_eligible <- function(d) {
+  is.finite(d$se_ratio) & d$se_ratio <= .PUB_09A_SE_USABLE &
+    is.finite(d$coverage) & is.finite(d$bias)
+}
+
+.pub_09a_common <- function(d = .pub_09a_slice()) {
+  cc <- c("rho", "n", "p_exp", "p_case", "dgm")
+  key <- do.call(paste, c(unname(as.list(d[cc])), list(sep = "|")))
+  methods <- unique(d$m)
+  keep <- vapply(split(seq_len(nrow(d)), key), function(ii) {
+    x <- d[ii, , drop = FALSE]
+    length(x$m) == length(methods) && setequal(x$m, methods) &&
+      all(.pub_09a_eligible(x))
+  }, logical(1))
+  d[key %in% names(keep)[keep], , drop = FALSE]
+}
+
+## Conditions use separate deterministic RNG seeds. This is the marginal MCSE of
+## their equally weighted mean coverage, not the SE of a between-method contrast.
+## Shared replications create covariance between methods; aggregate CSVs alone do
+## not retain that covariance, so ranks below are descriptive, not superiority tests.
+.pub_mean_mcse <- function(mcse) {
+  if (!length(mcse) || any(!is.finite(mcse))) return(NA_real_)
+  sqrt(sum(mcse^2)) / length(mcse)
+}
+
+## Paired coverage contrasts on the common Study 09a conditions. The runner keeps
+## every replication, including failed estimates, in the same order within each
+## method. That order is the pairing key; raw rows must not have been filtered or
+## reordered within method. Each contrast is conditional on both intervals being
+## evaluable, with its retained count reported. Condition means get equal weight.
+## Methods cover their OWN fixed estimands here: a coverage difference diagnoses
+## calibration and does not establish superiority on a shared scientific target.
+## MC intervals condition on the selected strata; they do not adjust for the
+## exploratory selection rule or multiple comparisons, or test closeness to .95.
+.pub_09a_paired <- function(raw, common = .pub_09a_common()) {
+  cc <- c("rho", "n", "p_exp", "p_case", "dgm")
+  key <- function(d) do.call(paste, c(unname(as.list(d[cc])), list(sep = "\r")))
+  methods <- sort(unique(common$m))
+  stopifnot(length(methods) >= 2L)
+  raw$m <- sub(" [(]r[)]$", "", raw$method)
+  keep <- grepl(" [(]r[)]$", raw$method) & key(raw) %in% unique(key(common))
+  cells <- split(raw[keep, ], key(raw[keep, ]))
+  if (!length(cells)) stop("No raw replications match the common conditions")
+  if (!setequal(names(cells), unique(key(common))))
+    stop("Raw replications are missing a common condition")
+  pairs <- utils::combn(methods, 2L)
+  do.call(rbind, lapply(seq_len(ncol(pairs)), function(j) {
+    a <- pairs[1, j]; b <- pairs[2, j]
+    parts <- lapply(cells, function(d) {
+      x <- d[d$m == a, ]; y <- d[d$m == b, ]
+      if (!nrow(x) || nrow(x) != nrow(y))
+        stop("Raw replication counts differ between methods; pairing is unavailable")
+      evaluable <- function(z) is.finite(z$est) & is.finite(z$theta_own) &
+        is.finite(z$ci_lo) & is.finite(z$ci_up)
+      ok <- evaluable(x) & evaluable(y)
+      if (sum(ok) < 2L) stop("Fewer than two evaluable paired intervals in a condition")
+      hit <- function(z) z$ci_lo[ok] <= z$theta_own[ok] & z$ci_up[ok] >= z$theta_own[ok]
+      ha <- hit(x); hb <- hit(y)
+      delta <- as.numeric(ha) - as.numeric(hb)
+      c(n = sum(ok), coverage_a = mean(ha), coverage_b = mean(hb),
+        delta = mean(delta), variance = stats::var(delta) / length(delta))
+    })
+    parts <- do.call(rbind, parts)
+    difference <- mean(parts[, "delta"])
+    mcse <- sqrt(sum(parts[, "variance"])) / nrow(parts)
+    data.frame(method_a = a, method_b = b, conditions = nrow(parts),
+      paired_replications = sum(parts[, "n"]), min_pairs_per_condition = min(parts[, "n"]),
+      coverage_a = mean(parts[, "coverage_a"]), coverage_b = mean(parts[, "coverage_b"]),
+      delta_coverage = difference, delta_mcse = mcse,
+      mc_ci_lo = difference - stats::qnorm(.975) * mcse,
+      mc_ci_up = difference + stats::qnorm(.975) * mcse,
+      stringsAsFactors = FALSE)
+  }))
+}
+
 .pub_09a_result <- function() {
-  d <- .pub_09a_slice()
+  all <- .pub_09a_slice()
+  d <- .pub_09a_common(all)
+  if (!nrow(d)) stop("study 09a has no conditions eligible for every method")
   o <- do.call(rbind, lapply(split(d, d$m), function(x) {
-    ok <- !is.na(x$se_ratio) & x$se_ratio <= .PUB_09A_SE_USABLE
+    full <- all[all$m == x$m[1], ]
+    ok <- .pub_09a_eligible(full)
     data.frame(
       method   = x$m[1],
       mean_abs = round(mean(abs(x$bias), na.rm = TRUE), 4),
       worst    = round(max(abs(x$bias), na.rm = TRUE), 4),
-      coverage = round(mean(x$coverage[ok], na.rm = TRUE), 3),
-      se_ratio = round(mean(x$se_ratio[ok], na.rm = TRUE), 3),
+      coverage = round(mean(x$coverage), 3),
+      se_ratio = round(mean(x$se_ratio), 3),
       nonid    = sprintf("%d/%d", sum(!ok), length(ok)),
       stringsAsFactors = FALSE)
   }))
@@ -114,32 +213,28 @@ published_table_ids <- function() {
 
 ## The ranking illustration: bias rank against coverage rank, the latter on
 ## |coverage - 0.95| because a coverage is judged by distance from nominal, not by size.
-## Only the three rows the README prints.
+## All methods are shown on the same conditions, with marginal Monte Carlo error.
 .pub_09a_ranking <- function() {
-  d <- .pub_09a_slice()
-  ## Same identified-cell subset as .pub_09a_result(), so the two panels cannot say
-  ## different things about the same method. Ranking 2x2_tetrachoric on a coverage
-  ## averaged over cells where its own interval is declaring "not identified" ranks
-  ## it on the width of a refusal.
+  d <- .pub_09a_common()
+  if (!nrow(d)) stop("study 09a has no conditions eligible for every method")
   o <- do.call(rbind, lapply(split(d, d$m), function(x) {
-    ok <- !is.na(x$se_ratio) & x$se_ratio <= .PUB_09A_SE_USABLE
     data.frame(
       method   = x$m[1],
       mean_abs = mean(abs(x$bias), na.rm = TRUE),
-      coverage = mean(x$coverage[ok], na.rm = TRUE),
-      worst_cov = min(x$coverage[ok], na.rm = TRUE),
+      coverage = mean(x$coverage),
+      coverage_mcse = .pub_mean_mcse(x$coverage_mcse),
+      conditions = nrow(x),
       stringsAsFactors = FALSE)
   }))
   o$rank_bias <- rank(o$mean_abs)
   o$rank_cov  <- rank(abs(o$coverage - 0.95))
-  shown <- c("2x2_tetrachoric", "bonett", "lipsey_cooper")
-  o <- o[match(shown, o$method), ]
+  o <- o[order(o$rank_cov), ]
   data.frame(
     method    = o$method,
     rank_bias = .pub_ordinal(o$rank_bias),
-    coverage  = ifelse(o$method == "2x2_tetrachoric",
-                       sprintf("%.3f (worst %.3f)", o$coverage, o$worst_cov),
-                       sprintf("%.3f", o$coverage)),
+    coverage  = sprintf("%.3f", o$coverage),
+    coverage_mcse = sprintf("%.4f", o$coverage_mcse),
+    conditions = o$conditions,
     rank_cov  = .pub_ordinal(o$rank_cov),
     stringsAsFactors = FALSE)
 }
@@ -237,35 +332,46 @@ read_pinned_table <- function(id, path = sim_path("README.md")) {
 }
 
 
-## Do the bias ranking and the coverage ranking agree? -- the table behind the
-## "no single number is trusted" paragraph.
-##
-## THIS EXISTS BECAUSE THE PARAGRAPH IT REPLACES HAD ROTTED IN THREE SEPARATE WAYS, and
-## none of them was detectable: the numbers were quoted in prose, so no recipe recomputed
-## them and no marker tied them to a CSV. It published "08a: -0.59, 09a: -0.23,
-## 09b: -0.29 ... only 3 of 12":
-##
-##   * 08a = -0.59 was right, and is what identifies the intended definition;
-##   * 09a and 09b are POSITIVE (+0.23, +0.21). The sign appears to have been taken from
-##     the sentence's own claim ("weak and sometimes negative") rather than from the data
-##     -- an inversion of the paragraph's whole point, since a positive rho means the two
-##     rankings AGREE in those studies;
-##   * 09b's 0.29 was the magnitude of the pre-tetrachoric-fix aggregate (0.288); 09a's
-##     0.23 matches neither era at the time it was written (0.35 then);
-##   * "3 of 12": the 3 is right, the denominator is 10.
-##
-## THE DEFINITION, recovered from 08a reproducing to the digit and now fixed here:
-##   * every shipped aggregate carrying method/target/bias/coverage, at its highest nrep;
-##   * target = "own", the scale- and estimand-matched target the panels report, so the
-##     comparison is computational error rather than estimand mismatch;
-##   * at least 3 methods -- over 2, a rank correlation is +-1 by construction and says
-##     nothing (this is what excludes 10a and the study-11 pairs);
-##   * per method, mean |bias| across conditions against the MEAN PER-CONDITION
-##     |coverage - 0.95|. Not |mean coverage - 0.95|: a method covering 0.90 in half the
-##     conditions and 1.00 in the rest averages to a flawless 0.95 while being
-##     miscalibrated in every one, which is the distinction the paragraph below the table
-##     draws and the sort column already uses. The two definitions genuinely differ --
-##     on 09a they give 0.07 and 0.23.
+## Descriptive agreement between bias and coverage rankings. Keep reported r/z
+## scales separate, use each method's own fixed target, and compare only cells
+## where every method has finite bias and coverage. At least three methods are
+## needed for a nontrivial rank correlation. Coverage deviation is averaged
+## within cells before ranking, so undercoverage and overcoverage cannot cancel.
+## The output reports the common and full condition counts explicitly.
+.pub_rank_profile <- function(d) {
+  x <- d[d$target == "own", , drop = FALSE]
+  if (!nrow(x)) return(NULL)
+  cond_cols <- names(d)[seq_len(match("method", names(d)) - 1L)]
+  scale <- ifelse(grepl(" [(][rz][)]$", x$method),
+                  sub("^.* [(]([rz])[)]$", "\\1", x$method), "reported")
+  profiles <- lapply(split(x, scale), function(rows) {
+    methods <- unique(rows$method)
+    if (length(methods) < 3L) return(NULL)
+    key <- if (length(cond_cols))
+      do.call(paste, c(unname(as.list(rows[cond_cols])), list(sep = "\r"))) else
+      rep("all", nrow(rows))
+    keep <- vapply(split(seq_len(nrow(rows)), key), function(ii) {
+      z <- rows[ii, , drop = FALSE]
+      nrow(z) == length(methods) && setequal(z$method, methods) &&
+        all(is.finite(z$bias) & is.finite(z$coverage))
+    }, logical(1))
+    if (!any(keep)) return(NULL)
+    common <- rows[key %in% names(keep)[keep], , drop = FALSE]
+    o <- do.call(rbind, lapply(split(common, common$method), function(k) data.frame(
+      m = k$method[1], b = mean(abs(k$bias)), cd = mean(abs(k$coverage - .95)),
+      stringsAsFactors = FALSE)))
+    data.frame(k = nrow(o), conditions = sum(keep), full_conditions = length(keep),
+      rho = sprintf("%.2f", round(suppressWarnings(stats::cor(o$b, o$cd, method = "spearman")), 2)),
+      coincide = if (length(intersect(o$m[o$b == min(o$b)],
+                                       o$m[o$cd == min(o$cd)]))) "yes" else "no",
+      stringsAsFactors = FALSE)
+  })
+  profiles <- profiles[!vapply(profiles, is.null, logical(1))]
+  if (!length(profiles)) return(NULL)
+  do.call(rbind, lapply(names(profiles), function(s)
+    cbind(scale = s, profiles[[s]], row.names = NULL)))
+}
+
 .pub_rank_disagreement <- function() {
   fs <- list.files(dir_agg(""), pattern = "_nrep[0-9]+[.]csv$", full.names = TRUE)
   ## highest nrep per study, so 03a/03b are not counted twice
@@ -281,21 +387,10 @@ read_pinned_table <- function(id, path = sim_path("README.md")) {
   for (f in fs) {
     d <- utils::read.csv(f, stringsAsFactors = FALSE)
     if (!all(c("method", "target", "bias", "coverage") %in% names(d))) next
-    x <- d[d$target == "own", , drop = FALSE]
-    if (!nrow(x)) next
-    o <- do.call(rbind, lapply(split(x, x$method), function(k) data.frame(
-      m  = k$method[1],
-      b  = mean(abs(k$bias), na.rm = TRUE),
-      cd = mean(abs(k$coverage - 0.95), na.rm = TRUE),
-      stringsAsFactors = FALSE)))
-    if (nrow(o) < 3 || all(is.na(o$cd))) next
-    out[[length(out) + 1]] <- data.frame(
-      study    = sub("_nrep[0-9]+[.]csv$", "", basename(f)),
-      k        = nrow(o),
-      rho      = sprintf("%.2f", round(suppressWarnings(
-                   stats::cor(o$b, o$cd, method = "spearman")), 2)),
-      coincide = if (identical(o$m[which.min(o$b)], o$m[which.min(o$cd)])) "yes" else "no",
-      stringsAsFactors = FALSE)
+    o <- .pub_rank_profile(d)
+    if (is.null(o)) next
+    out[[length(out) + 1]] <- cbind(
+      study = sub("_nrep[0-9]+[.]csv$", "", basename(f)), o, row.names = NULL)
   }
   o <- do.call(rbind, out)
   o[order(o$study), ]

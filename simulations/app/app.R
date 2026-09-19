@@ -52,6 +52,7 @@ MC_METHODS <- c("#d66268", "#2c2a47", "#8a6712", "#6b4370",
   stop("could not locate simulations/data/aggregated")
 }
 AGG_DIR <- .find_agg_dir()
+source(file.path(dirname(dirname(AGG_DIR)), "R", "08_published_numbers.R"), local = TRUE)
 
 ## Human-readable titles. A study missing from this list still works; it simply
 ## shows its file stem.
@@ -445,6 +446,40 @@ condition_cols <- function(df) {
   names(df)[seq_len(i - 1)]
 }
 
+## A scorecard uses one target and the same evaluable conditions for every
+## selected method. Keep the full slice separately so exclusions and failures
+## remain visible, even when no condition supports a comparison.
+.rank_common_rows <- function(d, metrics, cond_cols, methods = unique(d$method)) {
+  if ("target" %in% names(d) && length(unique(d$target)) > 1L)
+    stop("A scorecard must compare one target at a time")
+  key <- if (length(cond_cols))
+    do.call(paste, c(unname(as.list(d[cond_cols])), list(sep = "\r"))) else
+    rep("all", nrow(d))
+  keep <- vapply(split(seq_len(nrow(d)), key), function(ii) {
+    x <- d[ii, , drop = FALSE]
+    length(x$method) == length(methods) && setequal(x$method, methods) &&
+      all(vapply(metrics, function(m) m %in% names(x) &&
+        all(is.finite(suppressWarnings(as.numeric(x[[m]])))) , logical(1)))
+  }, logical(1))
+  list(data = d[key %in% names(keep)[keep], , drop = FALSE], full = d,
+       retained = sum(keep), total = length(keep))
+}
+
+.dashboard_data <- function(d) .pub_11_descriptive(d)
+
+.target_note <- function(target) {
+  if (!identical(target, "centred")) return("")
+  paste("Descriptive self-centred diagnostic: the reference is fitted to this same",
+        "Monte Carlo run. Bias is zero by construction. Bias and coverage MCSEs",
+        "are not calibrated for this fitted reference and are withheld.")
+}
+
+.has_mcse <- function(d, metric) {
+  mcse <- METRICS[[metric]]$mcse
+  !is.na(mcse) && mcse %in% names(d) &&
+    any(is.finite(suppressWarnings(as.numeric(d[[mcse]]))))
+}
+
 fmt_n <- function(x) format(as.integer(x), big.mark = ",")
 fmt_v <- function(x, d = 3) if (!is.finite(x)) "--" else formatC(x, format = "f", digits = d)
 
@@ -455,6 +490,7 @@ pretty_target <- function(z) {
   if (is.null(z) || !length(z)) return("")
   if (z == "own") "own estimand"
   else if (z == "own_true_r") "own estimand at the true r"
+  else if (z == "centred") "self-centred (descriptive)"
   else gsub("_", " ", z)
 }
 
@@ -912,8 +948,8 @@ HOW_TO_READ <- HTML(
 
    <h4>The resolution band</h4>
    <p>Every panel carries a shaded band of &plusmn;2 &times; the median Monte Carlo
-   standard error of its own cells. A difference that stays inside the band is
-   smaller than the simulation&rsquo;s own noise and is <b>not a result</b>. The band
+   standard error of its own cells. This is a visual guide to individual-cell
+   uncertainty, <b>not a test of differences between methods</b>. The band
    is computed per panel, not once per plot: Monte Carlo error shrinks with sample
    size, so one global band would be far too narrow at small <i>n</i> and too wide
    at large <i>n</i>, misstating resolvability exactly where the question matters.
@@ -1067,7 +1103,7 @@ server <- function(input, output, session) {
     req(input$study, input$nrep)
     p <- FILES$path[FILES$stem == input$study & FILES$nrep == as.integer(input$nrep)]
     req(length(p) == 1)
-    utils::read.csv(p, stringsAsFactors = FALSE)
+    .dashboard_data(utils::read.csv(p, stringsAsFactors = FALSE))
   })
 
   cond_cols <- reactive(condition_cols(raw()))
@@ -1332,6 +1368,7 @@ server <- function(input, output, session) {
       else if (z == "own_true_r") "own estimand, true r"
       else if (z == "population") "population parameter"
       else if (z == "sample") "same-sample statistic"
+      else if (z == "centred") "self-centred (descriptive)"
       else sub("_sample$", " (samp.)", sub("_population$", " (pop.)", z))
       base
     }, character(1))
@@ -1471,8 +1508,8 @@ server <- function(input, output, session) {
         paste0(", split by <code>", input$facet_row, "</code>") else "",
       ", scored against the <b>", pretty_target(input$target), "</b>. ",
       fmt_n(input$nrep), " replications per cell",
-      if (!is.na(m$mcse) && !is.na(m$ref))
-        "; the shaded band is twice the median Monte Carlo standard error of that panel, and a difference inside it is not a result"
+      if (.has_mcse(d, input$metric) && !is.na(m$ref))
+        "; the shaded band is twice the panel's median Monte Carlo standard error, a visual guide rather than a test of method differences"
       else "", ".")))
   })
 
@@ -1493,7 +1530,9 @@ server <- function(input, output, session) {
       ## The three warnings that used to sit above the headline cards. They are
       ## about how the numbers may be read, so they belong with the figure rather
       ## than at the top of the page.
-      if (.scale_mismatch(input$study, input$scale, input$target))
+      if (identical(input$target, "centred"))
+        div(class = "note info", span(class = "ic", "i"), div(.target_note(input$target)))
+      else if (.scale_mismatch(input$study, input$scale, input$target))
         div(class = "note warn", span(class = "ic", "!"),
             div(HTML(paste0(
               "The <code>", input$target, "</code> target is on the <b>",
@@ -1526,8 +1565,8 @@ server <- function(input, output, session) {
       div(class = "key",
           lapply(ms, function(k)
             span(class = "m", tags$i(style = paste0("background:", pal[[k]], ";")), k)),
-          if (have && !is.na(m$mcse) && !is.na(m$ref))
-            span(class = "band", tags$i(), "resolution limit, per panel")
+          if (have && .has_mcse(d, input$metric) && !is.na(m$ref))
+            span(class = "band", tags$i(), "MC uncertainty guide, per panel")
           else NULL)
     )
   })
@@ -1572,18 +1611,11 @@ server <- function(input, output, session) {
 
     p <- ggplot(d, aes(.x, .y, colour = method, group = method))
 
-    ## SIGNATURE: the Monte Carlo resolution band. Morris, White & Crowther (2019)
-    ## report every measure with its MCSE precisely so a difference smaller than
-    ## the simulation's own noise is not mistaken for a finding; this draws that
-    ## threshold instead of leaving the reader to compute it. Half-width is 2x the
-    ## median MCSE, the k = 2 convention of mc_resolvable() in R/03_performance.R.
-    ##
-    ## Computed PER PANEL, not once for the whole plot: MCSE shrinks with the
-    ## sample size and the replication count, so a single global band would be far
-    ## too narrow in the small-n panels and too wide in the large-n ones -- i.e. it
-    ## would misstate resolvability in exactly the panels where the question
-    ## matters most. Per panel, the band visibly narrows as precision improves.
-    if (!is.na(m$mcse) && m$mcse %in% names(d) && !is.na(m$ref)) {
+    ## A visual guide to the typical marginal Monte Carlo uncertainty in each
+    ## panel: reference +/- twice the median cell MCSE. This is neither a
+    ## simultaneous confidence band nor a test of between-method differences;
+    ## those differences require the covariance of paired simulation results.
+    if (.has_mcse(d, input$metric) && !is.na(m$ref)) {
       e <- suppressWarnings(as.numeric(d[[m$mcse]]))
       grp <- if (length(keys)) interaction(d[keys], drop = TRUE) else factor(rep(1, nrow(d)))
       band <- do.call(rbind, lapply(split(seq_len(nrow(d)), grp), function(i) {
@@ -1601,7 +1633,7 @@ server <- function(input, output, session) {
       p <- p + geom_hline(yintercept = m$ref, linetype = "22",
                           colour = MC$ink2, linewidth = 0.5)
 
-    if (!is.na(m$mcse) && m$mcse %in% names(d)) {
+    if (.has_mcse(d, input$metric)) {
       e <- suppressWarnings(as.numeric(d[[m$mcse]]))
       p <- p + geom_linerange(aes(ymin = .y - e, ymax = .y + e),
                               alpha = 0.5, linewidth = 0.45)
@@ -1627,21 +1659,28 @@ server <- function(input, output, session) {
   }, res = 108)
 
   ## ---- ranking ---------------------------------------------------------------
-  ## A scorecard, not a single ranking. No one measure is sufficient: a
-  ## conversion can be almost unbiased in the point estimate and badly
-  ## miscalibrated in its standard error, and the two orderings genuinely
-  ## disagree in these data. In study 09a the best method on bias
-  ## (2x2_tetrachoric) is the WORST on coverage, and across the shipped studies
-  ## the rank correlation between |bias| and |coverage - 0.95| is weak and
-  ## sometimes negative. So all four measures are shown side by side; the
-  ## selected measure only decides the sort order.
+  ## All performance columns share the intersection of evaluable conditions.
+  ## The full scenario grid remains in the plot/data and failure-rate column.
+  rank_data <- reactive({
+    d <- dat()
+    validate(need(.calibration_ok(input$metric, input$target),
+                  "This calibration measure requires a fixed population target."))
+    validate(need(!.scale_mismatch(input$study, input$scale, input$target),
+                  "Choose a target on the same scale as these methods."))
+    metrics <- unique(c(input$metric, "bias", "rmse", "se_ratio", "coverage"))
+    metrics <- Filter(function(k) .calibration_ok(k, input$target) &&
+      k %in% names(d) && any(is.finite(suppressWarnings(as.numeric(d[[k]])))), metrics)
+    .rank_common_rows(d, unique(c(input$metric, metrics)), cond_cols(), input$methods)
+  })
   output$rank_lede <- renderUI({
     req(input$target)
     m <- METRICS[[input$metric]]
     tagList(
       div(class = "lede",
           HTML(paste0(
-            "Every measure for every method, averaged over the conditions currently shown, ",
+            "Performance averages use <b>", rank_data()$retained, " of ", rank_data()$total,
+            " conditions</b> with evaluable values for every selected method. ",
+            "The plot and data retain the full grid; the failure-rate column also uses the full grid. ",
             "sorted by <b>", m$label, "</b> (", m$better, "). Read them together: ",
             "<b>bias</b> is the point estimate only, <b>RMSE</b> adds the estimator&rsquo;s ",
             "variability, <b>SE ratio</b> asks whether the reported standard error matches ",
@@ -1676,11 +1715,13 @@ server <- function(input, output, session) {
   })
 
   rank_df <- reactive({
-    d <- dat(); m <- METRICS[[input$metric]]
-    validate(need(nrow(d) > 0, "No rows match these filters."))
+    comparison <- rank_data()
+    d <- comparison$data; full <- comparison$full; m <- METRICS[[input$metric]]
+    validate(need(nrow(d) > 0, "No common evaluable conditions. Inspect the full grid in the plot or data."))
     sortv <- suppressWarnings(as.numeric(d[[input$metric]]))
     sortdev <- if (is.na(m$ref)) abs(sortv) else abs(sortv - m$ref)
-    num <- function(col) suppressWarnings(as.numeric(d[[col]]))
+    num <- function(col) if (.calibration_ok(col, input$target))
+      suppressWarnings(as.numeric(d[[col]])) else rep(NA_real_, nrow(d))
     s <- split(seq_along(sortv), d$method)
     out <- do.call(rbind, lapply(names(s), function(k) {
       i <- s[[k]]
@@ -1700,7 +1741,8 @@ server <- function(input, output, session) {
         `SE ratio`   = round(mean(num("se_ratio")[i], na.rm = TRUE), 3),
         coverage     = round(mean(cov_i, na.rm = TRUE), 3),
         `worst coverage` = round(suppressWarnings(min(cov_i, na.rm = TRUE)), 3),
-        `max non-estimable` = round(suppressWarnings(max(num("nonest_rate")[i], na.rm = TRUE)), 3),
+        `max non-estimable (full grid)` = round(suppressWarnings(max(
+          as.numeric(full$nonest_rate[full$method == k]), na.rm = TRUE)), 3),
         .sort        = mean(sortdev[i], na.rm = TRUE),
         check.names  = FALSE, stringsAsFactors = FALSE)
     }))
@@ -1750,7 +1792,7 @@ server <- function(input, output, session) {
     ## (its name is built from the selected measure, so it is taken by position).
     dt <- formatRound(dt, intersect(names(r), c(names(r)[4], "bias", "abs bias", "rmse")), 4)
     dt <- formatRound(dt, intersect(names(r), c("SE ratio", "coverage",
-                                                "worst coverage", "max non-estimable")), 3)
+                                                "worst coverage", "max non-estimable (full grid)")), 3)
     dt
   })
 

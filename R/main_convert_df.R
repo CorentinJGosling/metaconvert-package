@@ -81,7 +81,7 @@
 #'  \item \bold{"drop"}: return \code{NA} for it, so the row is left out of the pool by \code{summary()} instead of entering it over-weighted. A standard error the study itself reported (\code{icc_se}, or \code{icc_ci_lo}/\code{icc_ci_up}) is kept either way, since the option targets the approximation rather than the row.
 #' }
 #' The closed-form standard error is a one-way approximation assuming negligible between-rater variance. With real rater variance its measured 95% CI coverage is 0.82 at n = 20, 0.67 at n = 50, 0.32 at n = 200 and 0.14 at n = 1000: it degrades as studies get bigger, because ICC(2,1) inherits the between-rater mean square (k - 1 df) while the reported standard error shrinks like \eqn{1/\sqrt{n}}, so such a row can carry up to 50x too much weight. Agreement rows are flagged by V31 whichever option is used.
-#' The default is \code{"compute"} in 2.1.0 for backward compatibility and is expected to become \code{"drop"} in a future release; set it explicitly if you care which you get.
+#' The default is \code{"compute"} in 2.0.1 for backward compatibility and is expected to become \code{"drop"} in a future release; set it explicitly if you care which you get.
 #' Consistency ICCs (ICC(3,1)) are unaffected either way: for them the same formula is exact at leading order.
 #' @param yates_chisq a logical value indicating whether the Chi square has been performed using Yates' correction for continuity. Can also be given as a column of the dataset when studies differ (rows left NA use this argument).
 #' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
@@ -158,7 +158,7 @@
 #' the highest effect size available.
 #'
 #' ## Hierarchy
-#' More than 70 different combinations of input data can be used to estimate an effect size.
+#' Up to 76 different combinations of input data can be used to estimate an effect size.
 #' You can retrieve the effect size measures estimated by each combination of input data
 #' in the \code{\link{see_input_data}()} function and online \code{https://metaconvert.org/input.html}.
 #'
@@ -178,26 +178,30 @@
 #' 6. Mean difference values
 #' 7. Quartiles/median/maximum values
 #' 8. Post-test means extracted from a plot
-#' 9. Pre-test+post-test means or mean change
+#' 9. Pre-test+post-test means
 #' 10. Paired ANOVA/t-test statistics
-#' 11. Odds ratio value
-#' 12. Contingency table
-#' 13. Correlation coefficients
-#' 14. Phi/chi-square value
+#' 11. Mean change values
+#' 12. Odds ratio value
+#' 13. Contingency table
+#' 14. Correlation coefficients
+#' 15. Phi/chi-square value
 #'
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. User's input effect size value
-#' 2. Paired SMD value
-#' 3. Pre-test+post-test means or mean change
-#' 4. Paired ANOVA/t-test statistics
-#' 5. Means at post-test
-#' 6. ANOVA/Student's t-test/point biserial correlation
-#' 7. Linear regression estimates
-#' 8. Mean difference values
-#' 9. Quartiles/median/maximum values
-#' 10. Odds ratio value
-#' 11. Contingency table
-#' 12. Correlation coefficients
+#' 2. Pre-test+post-test means
+#' 3. Paired ANOVA/t-test statistics
+#' 4. Mean change values
+#' 5. SMD value
+#' 6. Means at post-test
+#' 7. ANOVA/Student's t-test/point biserial correlation
+#' 8. Linear regression estimates
+#' 9. Mean difference values
+#' 10. Quartiles/median/maximum values
+#' 11. Post-test means extracted from a plot
+#' 12. Adjusted (ANCOVA) estimates and the user's adjusted effect size value
+#' 13. Odds ratio value
+#' 14. Contingency table
+#' 15. Correlation coefficients
 #' 13. Phi/chi-square value
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
@@ -249,8 +253,9 @@
 #' 10. Mean difference values
 #' 11. Quartiles/median/maximum values
 #' 12. Post-test means extracted from a plot
-#' 13. Pre-test+post-test means or mean change
+#' 13. Pre-test+post-test means
 #' 14. Paired ANOVA/t-test
+#' 15. Mean change values
 #'
 #' #### Variability ratios (\code{measure=c("vr", "cvr")})
 #' 1.	User's input effect size value
@@ -311,9 +316,10 @@
 #' - in a wide format (i.e., crude and adjusted effect sizes presented in separate columns \code{format_adjusted = "wide"})
 #'
 #' @return
-#' The \code{convert_df()} function returns a list of
-#' more than 70 dataframes
-#' (one for each function automatically applied to the dataset).
+#' The \code{convert_df()} function returns a list of dataframes, one for each
+#' estimation method applicable to the requested measure (76 for the SMD, MD,
+#' correlation, OR and RR families; fewer for measures with a short hierarchy,
+#' down to two for \code{"hr"}, \code{"alpha"}, \code{"omega"} and \code{"icc"}).
 #' These dataframes systematically contain the columns described in
 #' \code{\link{metaConvert-package}}.
 #' The list of dataframes can be easily converted to a single,
@@ -702,6 +708,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   if (verbose) message("Calculations in progress, it may take up to 30 sec...")
   measure = tolower(measure)
+  # max_asymmetry reaches .validate_input_data() unchecked: a character value silently
+  # disabled the asymmetric-CI check, and NA or a vector aborted the run with R's internal
+  # "integerOneIndex" message (audit 2026-09-13, P2-14). flag_options values are validated
+  # by .validate_flag_options(); this argument gets the same treatment.
+  if (!is.numeric(max_asymmetry) || length(max_asymmetry) != 1L ||
+      is.na(max_asymmetry) || max_asymmetry < 0) {
+    stop("'max_asymmetry' must be a single non-negative number (a percentage, e.g. 50).",
+         call. = FALSE)
+  }
   if (!measure %in% c("d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc")) {
     stop(paste0("'", measure, "' not in tolerated measures. Possible inputs are: 'md', 'd', 'g', 'dw', 'gw', 'mdw', 'or', 'rr', 'irr', 'hr', 'logor', 'logrr', 'logirr', 'loghr', 'r', 'z', 'rp', 'zp', 'logvr', 'logcvr', 'nnt', 'rd', 'prop', 'alpha', 'omega', 'icc'"))
   } else if (!split_adjusted %in% c(TRUE, FALSE)) {

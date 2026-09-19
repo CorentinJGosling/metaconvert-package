@@ -312,7 +312,7 @@
   # discards the real row_id (its `timevar` collides with it) and the synthetic
   # 1..n index is renamed back to "row_id" positionally, which is only correct
   # while row_id is exactly seq_len(nrow(x)). .check_data() guarantees this
-  # (internal_check_data.R:33, re-sequenced at :239); assert it rather than
+  # (internal_check_data.R:33, re-sequenced at :264); assert it rather than
   # depend on it silently.
   if (!identical(as.numeric(x$row_id), as.numeric(seq_len(nrow(x))))) {
     stop("internal error: 'row_id' must be seq_len(nrow(x)) when .generate_df() is called")

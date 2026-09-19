@@ -14,8 +14,8 @@ test_that("linreg_b_se - standalone function", {
   expect_equal(res$info_used, "linreg_b_se")
   expect_equal(res$rp, rp_expected, tolerance = 1e-10)
   expect_equal(res$rp_se, rp_se_expected, tolerance = 1e-10)
-  expect_equal(res$rp_ci_lo, rp_expected - qt(.975, df) * rp_se_expected, tolerance = 1e-10)
-  expect_equal(res$rp_ci_up, rp_expected + qt(.975, df) * rp_se_expected, tolerance = 1e-10)
+  expect_equal(res$rp_ci_lo, tanh(zp_expected - qnorm(.975) * zp_se_expected), tolerance = 1e-10)
+  expect_equal(res$rp_ci_up, tanh(zp_expected + qnorm(.975) * zp_se_expected), tolerance = 1e-10)
   expect_equal(res$zp, zp_expected, tolerance = 1e-10)
   expect_equal(res$zp_se, zp_se_expected, tolerance = 1e-10)
 

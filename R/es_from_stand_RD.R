@@ -14,6 +14,9 @@
 #' @details
 #' This function converts a risk difference (RD) and its standard error into an odds ratio (OR),
 #' risk ratio (RR), and number needed to treat (NNT).
+#' Per-row arguments may be vectors or scalars. Scalars are recycled to the longest
+#' argument before calculation; other unequal lengths are rejected. The same rule
+#' applies to \code{\link{es_from_rd_ci}} and \code{\link{es_from_rd_pval}}.
 #'
 #' A risk difference is a ratio-family (binary-outcome) effect size and is **not** converted
 #' to a standardized mean difference (D/G) or a correlation (R/Z). Such a conversion would
@@ -92,11 +95,12 @@ es_from_rd_se <- function(rd, rd_se,
   if (missing(n_controls)) n_controls <- rep(NA_real_, length(rd))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rd))
   if (missing(reverse_rd)) reverse_rd <- rep(FALSE, length(rd))
+  .a <- list(rd = rd, rd_se = rd_se, baseline_risk = baseline_risk,
+             n_exp = n_exp, n_nexp = n_nexp, n_cases = n_cases,
+             n_controls = n_controls, n_sample = n_sample, reverse_rd = reverse_rd)
+  .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_se")
+  list2env(.a, environment())
   reverse_rd[is.na(reverse_rd)] <- FALSE
-  if (length(reverse_rd) == 1) reverse_rd <- rep(reverse_rd, length(rd))
-  if (length(reverse_rd) != length(rd)) {
-    stop("The length of the 'reverse_rd' argument is incorrectly specified.")
-  }
 
   # OR -------
   # A risk difference converts to the ratio family (OR + RR + NNT) only. It is not
@@ -231,6 +235,12 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
   if (missing(n_controls)) n_controls <- rep(NA_real_, length(rd))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rd))
   if (missing(reverse_rd)) reverse_rd <- rep(FALSE, length(rd))
+  .a <- list(rd = rd, rd_ci_lo = rd_ci_lo, rd_ci_up = rd_ci_up,
+             baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
+             n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
+             reverse_rd = reverse_rd)
+  .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_ci")
+  list2env(.a, environment())
   reverse_rd[is.na(reverse_rd)] <- FALSE
 
   rd_se <- .ci_width(rd_ci_lo, rd_ci_up) / (2 * qnorm(.975))
@@ -311,6 +321,12 @@ es_from_rd_pval <- function(rd, rd_pval,
   if (missing(n_controls)) n_controls <- rep(NA_real_, length(rd))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rd))
   if (missing(reverse_rd_pval)) reverse_rd_pval <- rep(FALSE, length(rd))
+  .a <- list(rd = rd, rd_pval = rd_pval, baseline_risk = baseline_risk,
+             n_exp = n_exp, n_nexp = n_nexp, n_cases = n_cases,
+             n_controls = n_controls, n_sample = n_sample,
+             reverse_rd_pval = reverse_rd_pval)
+  .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_pval")
+  list2env(.a, environment())
   reverse_rd_pval[is.na(reverse_rd_pval)] <- FALSE
 
   rd_pval <- .pval_or_na(rd_pval)  # p <= 0 or p >= 1: no finite se, see .pval_or_na()

@@ -28,7 +28,7 @@ aggregate_df(
 
 \item{cor_unit}{The correlation between effect sizes coming from the same clustering unit. Used directly when \code{dependence = "outcomes"}. When \code{dependence = "times"} the within-cluster correlation is taken from a per-row \code{cor_unit} column if present (which must be constant within each cluster), and this argument is only used as a fallback when that column is absent; \code{dependence = "times"} additionally requires a \code{time_agg} column giving the time-point of each effect size. Ignored when \code{dependence = "subgroups"}.}
 
-\item{agg_fact}{A character string identifying the column name that contains the clustering units (all rows with the same \code{agg_fact} value will be aggregated together).}
+\item{agg_fact}{A character string identifying the column name that contains the clustering units (all rows with the same \code{agg_fact} value will be aggregated together). Missing cluster IDs are refused, with their input row numbers, because their dependence is unknown. The result names \code{es}, \code{se}, and \code{row_index} are reserved; rename a cluster column using one of these names first.}
 
 \item{es}{A character string identifying the column name containing the effect size values. Default is "es".}
 
@@ -38,7 +38,7 @@ aggregate_df(
 
 \item{col_weighted_mean}{a vector of character strings identifying the column names for which the dependent values are summarized by taking their weighted mean.}
 
-\item{weights}{The weights that will be used to estimated the weighted means.}
+\item{weights}{The column containing weights for the weighted means. With \code{na.rm = TRUE}, each moderator uses only rows with both an observed value and an observed weight.}
 
 \item{col_sum}{a vector of character strings identifying the column names for which the dependent values are summarized by taking their sum.}
 
@@ -48,7 +48,7 @@ aggregate_df(
 
 \item{col_fact}{a vector of character strings identifying the column names that are factors (different values will be separated by a "/" character).}
 
-\item{na.rm}{a logical vector indicating whether missing values should be ignored in the calculations for the \code{col_mean}, \code{col_weighted_mean}, \code{col_sum}, \code{col_min} and \code{col_max} arguments.}
+\item{na.rm}{a logical vector indicating whether missing values should be ignored in the calculations for the \code{col_mean}, \code{col_weighted_mean}, \code{col_sum}, \code{col_min} and \code{col_max} arguments. It does not govern the effect sizes: in every dependence mode a row whose \code{es} or \code{se} is missing, or whose \code{se} is not a finite positive number, is dropped from its cluster with a warning before combination (a cluster with no usable row returns \code{NA}).}
 }
 \value{
 A dataframe containing the aggregating factor, the aggregated effect size and its
@@ -71,6 +71,17 @@ argument or merged back afterwards on the aggregating factor.
 Aggregate a dataframe containing dependent effect sizes
 }
 \details{
+Invalid non-positive or non-finite standard errors are excluded from a cluster
+with a warning. Invalid correlation structures return an NA estimate and SE
+for the affected cluster, with a warning. For outcomes the common correlation
+must be between -1/(k-1) and 1 for k retained outcomes; the lower boundary is
+positive semidefinite and is allowed. For times the correlation matrix must
+be finite and positive definite. Negative time correlations require integer
+time differences; repeated time points or perfect correlation are singular.
+
+Moderator selectors must not include the clustering column or the reserved
+names \code{es}, \code{se}, \code{row_index}, or \code{agg}. Rename such a
+moderator before aggregation, or omit a clustering column already returned.
 \enumerate{
 \item In the \code{dependence} argument, you should indicate "outcomes" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced from the same participants at the same time-point (e.g., multiple outcome measures)
 \item In the \code{dependence} argument, you should indicate "times" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced from the same participants at the different time-points (e.g., an RCT with several follow-up waves). This option requires a \code{time_agg} column (the time-point of each effect size) and a \code{cor_unit} column giving the within-cluster correlation (constant within each cluster; falls back to the \code{cor_unit} argument if the column is absent).

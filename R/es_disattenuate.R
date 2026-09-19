@@ -90,13 +90,18 @@ es_disattenuate <- function(r, r_se, reliability_x, reliability_y, n_sample) {
 
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(r))
   if (missing(r_se)) r_se <- rep(NA_real_, length(r))
-  # Recycle scalar inputs to the length of r: the masked indexing below
-  # (n_sample[need_se]) NA-pads when the vector is shorter than the mask,
-  # which used to silently yield NA SEs for every row after the first.
-  if (length(r_se) == 1) r_se <- rep(r_se, length(r))
-  if (length(n_sample) == 1) n_sample <- rep(n_sample, length(r))
-  if (length(reliability_x) == 1) reliability_x <- rep(reliability_x, length(r))
-  if (length(reliability_y) == 1) reliability_y <- rep(reliability_y, length(r))
+  # Recycle every length-1 input to the longest one, r included: the masked
+  # indexing below (r[need_se], n_sample[need_se]) NA-pads when a vector is shorter
+  # than the mask, which silently yielded NA SEs for every row after the first --
+  # for a scalar r beside a vector n_sample as well (audit 2026-09-19 F8). Any other
+  # length mismatch is refused.
+  n_row <- max(length(r), length(r_se), length(reliability_x), length(reliability_y),
+               length(n_sample))
+  .a <- .recycle_rows(list(r = r, r_se = r_se, reliability_x = reliability_x,
+                           reliability_y = reliability_y, n_sample = n_sample),
+                      n_row, "es_disattenuate")
+  r <- .a$r; r_se <- .a$r_se; reliability_x <- .a$reliability_x
+  reliability_y <- .a$reliability_y; n_sample <- .a$n_sample
 
   # When r_se is not supplied, derive it from the sample size using the
   # large-sample Pearson correlation variance (Cooper et al., 2019):

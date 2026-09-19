@@ -16,8 +16,9 @@
 #
 # Each branch follows metafor's LS *pattern* (an empirical leading term plus a g^2 term
 # over 2N), with J = J(nu) at the standardizer df and Var(d) = Var(g)/J^2 (an exact
-# identity). The leading term is heteroscedasticity-robust (built from the EMPIRICAL
-# pooled change SD, not the 2*sigma^2*(1-r) identity that assumes SD_pre = SD_post).
+# identity). These experiments use a common covariance matrix across arms and
+# allow SD_pre != SD_post. Unequal arm change variances are covered separately in
+# test-audit-2026-09-12-pooled-bonett.R, which uses a known population contrast.
 # =============================================================================
 
 # Slow (Monte Carlo): only run when explicitly asked.

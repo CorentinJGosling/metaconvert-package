@@ -5,9 +5,8 @@
 # interval changes anywhere in this file. What changes is which rows get flagged
 # and what the flag says, which is exactly what a reviewer acts on.
 #
-#  #9  A6 fired a false [DISCORDANT] CI-width flag on EVERY measure = "rp" row at
-#      small n, because "rp" was missing from qt_measures and the check therefore
-#      compared a t-based interval against the Wald-z width.
+#  #9  A6 must use the regression residual df and the interval construction used
+#      for partial correlations, now the back-transformed Fisher-z interval.
 #  #41 A study_id containing "; " fragmented the V23 message and mis-routed the
 #      leading fragment into both the crude and adjusted scopes.
 #  #42 B1b and C4 were gated on measure == "r", so a partial correlation never
@@ -31,17 +30,15 @@ rp_run <- function(n_sample, n_covariates, linreg_t = 2.5) {
 # --- #9 ----------------------------------------------------------------------
 
 test_that("A6 does not fire on partial correlations built with the regression df", {
-  # es_from_linreg_t() builds rp on qt(.975, n_sample - n_covariates - 2)
-  # (R/es_from_REGRESSION.R:249, :268-269). Before the fix A6 expected the Wald-z
-  # width and fired on every one of these rows.
+  # es_from_linreg_t() retains the published rp SE and builds its interval by
+  # back-transforming Fisher z, with variance 1/(n_sample - n_covariates - 3).
   r <- rp_run(c(8, 10, 12, 15, 20, 23), n_covariates = 1)
   expect_false(any(fires(r$flags_crude, "CI width inconsistent")))
 })
 
 test_that("the A6 rp fix subtracts the covariates, not just the two", {
-  # The crossover scales with n_covariates: measured last-firing N was 23 at k = 1,
-  # 27 at k = 3 and 37 at k = 10. Adding "rp" to qt_measures WITHOUT subtracting
-  # the covariate count would leave k >= 3 still false-firing.
+  # Covariates change Fisher-z precision too. Treating the sample size alone as
+  # its effective n gives a false CI-width discrepancy in the larger-k cases.
   for (k in c(3, 10)) {
     r <- rp_run(c(15, 20, 27, 30, 37, 40), n_covariates = k)
     expect_false(any(fires(r$flags_crude, "CI width inconsistent")),
@@ -61,13 +58,24 @@ test_that("zp stays out of qt_measures: its interval really is built with qnorm"
 
 # --- #42 ---------------------------------------------------------------------
 
-test_that("B1b flags a partial-correlation CI that escapes [-1, 1]", {
+test_that("computed partial-correlation intervals stay bounded and do not trigger B1b", {
   r <- rp_run(c(8, 10, 12), n_covariates = 1)
-  expect_true(all(r$es_ci_up_crude > 1))                       # the precondition
-  expect_true(all(abs(r$es_crude) <= 1))                       # point estimate valid
-  expect_true(all(fires(r$flags_crude, "escapes the parameter space")))
-  # the message names the measure correctly
-  expect_true(all(fires(r$flags_crude, "while partial r is valid")))
+  expect_true(all(r$es_ci_lo_crude >= -1 & r$es_ci_up_crude <= 1))
+  expect_true(all(abs(r$es_crude) <= 1))
+  expect_false(any(fires(r$flags_crude, "escapes the parameter space")))
+})
+
+test_that("B1b still diagnoses a supplied partial-correlation interval outside its domain", {
+  # Exercise the diagnostic independently with malformed source intervals. The
+  # regression calculator no longer creates these bounds itself.
+  flags <- .flag_bounds_violations(
+    es = c(.9, -.9), se = c(.1, .1), ci_lo = c(.7, -1.1),
+    ci_up = c(1.1, -.7), measure = "rp", exp = FALSE,
+    info_used = rep("user_es_crude", 2))
+  expect_true(all(fires(flags, "escapes the parameter space")))
+  expect_true(all(fires(flags, "while partial r is valid")))
+  expect_true(fires(flags[1], "upper bound exceeds 1"))
+  expect_true(fires(flags[2], "lower bound is below -1"))
 })
 
 test_that("C4 flags a high partial correlation", {

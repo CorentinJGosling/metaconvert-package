@@ -244,6 +244,25 @@
   max(lens)
 }
 
+# Recycle the length-1 per-row arguments of the calling route to the longest one, in the
+# route's own frame, leaving missing arguments missing (the routes fill those with NA
+# afterwards). The OR routes took their row count from `or` alone, so a scalar `or` beside
+# a vector SE / CI / p-value / t-statistic reached .es_from_d() with mismatched lengths and
+# stopped with an internal message naming 'd_se' (audit 2026-09-13, P2-10). `env` is the
+# route's environment(); `arg_names` lists its per-row formals (never the per-call method
+# arguments such as or_to_rr, which are recycled separately by the route).
+.recycle_present_args <- function(arg_names, env, fn) {
+  present <- arg_names[vapply(arg_names, function(nm) {
+    !eval(call("missing", as.name(nm)), envir = env)
+  }, logical(1))]
+  if (length(present) == 0L) return(invisible(0L))
+  vals <- mget(present, envir = env)
+  n <- max(lengths(vals))
+  vals <- .recycle_rows(vals, n, fn)
+  list2env(vals, envir = env)
+  invisible(n)
+}
+
 .recycle_rows <- function(args, n, fn) {
   for (nm in names(args)) {
     v <- args[[nm]]

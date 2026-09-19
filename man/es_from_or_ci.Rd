@@ -51,7 +51,7 @@ es_from_or_ci(
 
 \item{n_sample}{total number of participants in the sample}
 
-\item{max_asymmetry}{A percentage indicating the tolerance before detecting asymmetry in the 95\% CI bounds.}
+\item{max_asymmetry}{not used by this function; asymmetry of the 95\% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).}
 
 \item{or_to_cor}{formula used to convert the \code{or} value into a correlation coefficient (see details).}
 

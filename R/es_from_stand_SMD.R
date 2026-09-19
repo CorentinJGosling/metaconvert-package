@@ -34,7 +34,7 @@
 #' **To estimate the correlation coefficient and its standard error**, various formulas can be used.
 #'
 #' **A.** To estimate the 'biserial' correlation (\code{smd_to_cor="viechtbauer"}), the following formulas are used (formulas 5, 8, 13, 17, 18, 19 in Viechtbauer):
-#' \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
+#' \deqn{df = n\_exp + n\_nexp - 2}
 #' \deqn{h = \frac{df}{n\_exp} + \frac{df}{n\_nexp}}
 #' \deqn{r.pb = \frac{cohen\_d}{\sqrt{cohen\_d^2 + h}}}
 #' \deqn{p = \frac{n\_exp}{n\_exp + n\_nexp}}

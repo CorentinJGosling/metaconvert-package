@@ -46,7 +46,7 @@ es_from_rr_ci(
 
 \item{rr_to_or}{formula used to convert the \code{rr} value into an odds ratio (see details).}
 
-\item{max_asymmetry}{A percentage indicating the tolerance before detecting asymmetry in the 95\% CI bounds.}
+\item{max_asymmetry}{not used by this function; asymmetry of the 95\% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).}
 
 \item{reverse_rr}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }

@@ -93,6 +93,17 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
   if (length(reverse_means) == 1) reverse_means = c(rep(reverse_means, n_row))
   if (length(reverse_means) != n_row) stop("The length of the 'reverse_means' argument is incorrectly specified.")
 
+  # Arm SDs are contained here, not only at the pooled-SD twin (audit 2026-09-13, P2-7/P2-8):
+  # a negative or non-finite arm SD is arithmetically impossible and is refused as NA
+  # (an Inf SD gave d = 0 with an ordinary finite SE; a negative one, which the combined
+  # median route can recreate from a transposed q1/q3, was squared away inside the pooled
+  # SD and returned a plausible d). A zero arm SD is kept, as metafor's SMD keeps it: the
+  # pooled SD is then the other arm's. A pooled SD of exactly 0 (both arms zero, e.g. a
+  # floor-effect IQR of 0 in both groups) is refused below, as es_from_means_sd_pooled()
+  # already refuses the same pooled SD, instead of reaching summary() as d = +/-Inf.
+  mean_sd_exp <- ifelse(is.finite(mean_sd_exp) & mean_sd_exp >= 0, mean_sd_exp, NA_real_)
+  mean_sd_nexp <- ifelse(is.finite(mean_sd_nexp) & mean_sd_nexp >= 0, mean_sd_nexp, NA_real_)
+
   # smd_denom may be a single value or specified per row (like smd_var / smd_to_cor).
   # A blank or NA cell defaults to "pooled". Each row is standardised by its own choice,
   # so a mixed column cannot collapse to the first row's value, which is what
@@ -119,8 +130,8 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
     sel <- which(smd_denom == dn)
     if (length(sel) == 0) next
     if (dn == "pooled") {
-      pooled_sd <- sqrt(((n_exp[sel] - 1) * mean_sd_exp[sel]^2 +
-        (n_nexp[sel] - 1) * mean_sd_nexp[sel]^2) / (n_exp[sel] + n_nexp[sel] - 2))
+      pooled_sd <- .positive_or_na(sqrt(((n_exp[sel] - 1) * mean_sd_exp[sel]^2 +
+        (n_nexp[sel] - 1) * mean_sd_nexp[sel]^2) / (n_exp[sel] + n_nexp[sel] - 2)))
       d <- (mean_exp[sel] - mean_nexp[sel]) / pooled_sd
       es_sel <- .es_from_d(
         d = d, n_exp = n_exp[sel], n_nexp = n_nexp[sel],
@@ -358,7 +369,7 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
 #' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
-#' @param max_asymmetry A percentage indicating the tolerance before detecting asymmetry in the 95% CI bounds.
+#' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
 #' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details

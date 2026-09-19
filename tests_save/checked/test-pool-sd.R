@@ -175,17 +175,14 @@ test_that("pool_sd bonett method: manual formula verification", {
   sd_pooled <- sqrt(((n1 - 1) * sd_pre1^2 + (n2 - 1) * sd_pre2^2) / m)
   d_manual <- mean_diff / sd_pooled
   g_manual <- d_manual * J
-  r_avg <- (n1 * r1 + n2 * r2) / N
-
-  # Bonett (2008) / metafor SMCRH form, lifted to two arms: the numerator's
-  # EMPIRICAL variance (from the pooled change SD) expressed in standardizer
-  # units, plus g^2/(2*nu) with nu = m. No leading J^2. The old form used the
-  # 2(1-r)*sigma^2 identity, which assumes SD_pre = SD_post and understates the
-  # variance by ~43% when SD_pre/SD_post = 0.64.
+  # Bonett (2008) / metafor SMCRH form, lifted to two independent arms: add
+  # the mean-change variances in baseline-standardizer units, then add
+  # g^2/(2*N). The selected Hedges-Olkin (LS) convention has no leading J^2.
   sd_chg1 <- sqrt(sd_pre1^2 + sd_post1^2 - 2 * r1 * sd_pre1 * sd_post1)
   sd_chg2 <- sqrt(sd_pre2^2 + sd_post2^2 - 2 * r2 * sd_pre2 * sd_post2)
-  sd_chg_pooled <- sqrt(((n1 - 1) * sd_chg1^2 + (n2 - 1) * sd_chg2^2) / m)
-  T1 <- (sd_chg_pooled^2 / sd_pooled^2) * (N / (n1 * n2))
+  # The independent mean-change variances add; pooling the BASELINE SD does not
+  # imply equal change variances in the two arms.
+  T1 <- (sd_chg1^2 / n1 + sd_chg2^2 / n2) / sd_pooled^2
   var_g_manual <- T1 + g_manual^2 / (2 * N)
 
   expect_equal(res$d, d_manual, tolerance = 1e-8)
@@ -372,16 +369,20 @@ test_that("pool_sd morris_dav method: manual formula verification", {
   d_manual <- mean_diff / sd_pooled
   g_manual <- d_manual * J
 
-  # Variance = Bonett (2008) eq. 19 (metafor SMCRPH carried across two arms): a robust
-  # change-SD leading term plus a per-arm FOURTH-MOMENT g^2 term (not the homoscedastic
-  # (1+r^2)/4 coefficient, which is only its SD_pre = SD_post special case).
+  # Variance (corrected 2026-09-19, audit/2026-09-19-review F1). The two arms are
+  # independent, so the leading term is each arm's OWN change variance over its OWN
+  # n, in standardizer units -- not the pooled change variance times (1/n1 + 1/n2),
+  # which this test used to restate and which gave the arms the wrong weights. The
+  # g^2 term is the delta method on the actual df-weighted standardizer
+  # S^2 = (df1 A1 + df2 A2)/m: Var(A_j) = fm_j / (2 df_j) under normality, so the
+  # coefficient is sum_j df_j fm_j / (8 m^2 S^4), which is (1+r^2)/(4m) at equal SDs
+  # and equals the former equal-weight expression only when n1 = n2.
   sd_chg1 <- sqrt(sd_pre1^2 + sd_post1^2 - 2 * r1 * sd_pre1 * sd_post1)
   sd_chg2 <- sqrt(sd_pre2^2 + sd_post2^2 - 2 * r2 * sd_pre2 * sd_post2)
-  sd_chg_pooled <- sqrt(((n1 - 1) * sd_chg1^2 + (n2 - 1) * sd_chg2^2) / m)
-  T1 <- (sd_chg_pooled^2 / sd_pooled^2) * (N / (n1 * n2))
+  T1 <- (sd_chg1^2 / n1 + sd_chg2^2 / n2) / sd_pooled^2
   fm1 <- sd_pre1^4 + sd_post1^4 + 2 * r1^2 * sd_pre1^2 * sd_post1^2
   fm2 <- sd_pre2^4 + sd_post2^4 + 2 * r2^2 * sd_pre2^2 * sd_post2^2
-  g2_coef <- (fm1 / (n1 - 1) + fm2 / (n2 - 1)) / (32 * sd_pooled^4)
+  g2_coef <- ((n1 - 1) * fm1 + (n2 - 1) * fm2) / (8 * m^2 * sd_pooled^4)
   var_g_manual <- T1 + g_manual^2 * g2_coef
 
   expect_equal(res$d, d_manual, tolerance = 1e-8)

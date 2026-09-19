@@ -1,5 +1,38 @@
 # Source verification of metaConvert's conversion formulas
 
+The formula findings below are a historical audit; several have since been fixed.
+They should not be read as a list of unresolved defects in the current package.
+Current behavior is checked by the package tests and the simulation suite.
+
+The 2026-09-12 evidence review also corrected three simulation-level issues:
+
+- Bias Monte Carlo SE now uses the paired error, `sd(est - target) / sqrt(n_valid)`.
+  This reduces to the usual fixed-target formula and preserves covariance for
+  same-sample conversion targets. The ADEMP performance definitions are described
+  by [Morris, White and Crowther (2019)](https://pmc.ncbi.nlm.nih.gov/articles/PMC6492164/).
+- Provenance follows parsed function references, including higher-order calls,
+  aliases, shared constants and generators defined in another study file.
+- Method summaries compare common evaluable conditions on a single reported
+  scale. Marginal MCSEs and the viewer's shaded precision guide do not test
+  between-method differences. Paired coverage contrasts use the raw shared
+  replications and report their retained counts; their uncertainty conditions on
+  the exploratory cell selection and does not test which method is best.
+
+The same review found that Study 11's self-centred reference is estimated from
+its entire Monte Carlo run. Its centred bias is zero by construction. The
+dashboard and presentation helpers withhold centred `bias_mcse`, `coverage_mcse`
+and paired `delta_cov_mcse`; these formulas omit estimation of the shared centre.
+Descriptive values and original generated files are retained. Population targets
+use a finite reference sample, whose uncertainty is outside the reported MCSEs.
+Study 11c's historical `pi_coverage` tests whether a prediction interval contains
+the population mean. Presentation copies call it `pi_contains_population_mean`;
+it is not evidence about coverage of a future-study true effect. The summary
+withdraws the earlier nominal prediction-coverage conclusion.
+
+These cases are covered in
+[`test-audit-2026-09-12-evidence.R`](tests/test-audit-2026-09-12-evidence.R) and
+[`test-app-default-target.R`](tests/test-app-default-target.R).
+
 Every conversion method reachable through a `convert_df()` method argument, checked
 term by term against its source paper in `../data-raw/`. Verification means one of:
 the paper's own worked example reproduced through the package, or the paper's

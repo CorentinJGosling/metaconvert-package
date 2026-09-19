@@ -159,15 +159,12 @@ test_that("a namespaced call to an internal is seeded too", {
                all = FALSE)
   expect_true(any(grepl("internal_flags[.]R$", .pkg_files_for(s10))))
 
-  # ...and only the DEFINING file, not its call graph. Closing internal_flags.R the
-  # way the es_from_* seed is closed reaches 44 of the ~50 files in R/, which is the
-  # "depend on the whole of R/" design the module rejects by name. Keep this well
-  # under that: a set this size means every unrelated package commit marks study 10
-  # stale and the check goes permanently red.
+  # Traverse the called function's helpers, rather than every function in its file.
+  # That closes direct internal calls honestly without dragging unrelated conversion
+  # routes in through the other flag functions that happen to share the file.
   expect_lt(length(.pkg_files_for(s10)), 10L)
 
-  # The other studies are untouched by the second seed -- that call is the only
-  # namespaced one in studies/.
+  # Study 01's arithmetic does not depend on the flag layer.
   s1 <- .study_file_for("01a_smd_to_cor_r_nrep1000.csv")
   expect_false(any(grepl("internal_flags[.]R$", .pkg_files_for(s1))))
 })

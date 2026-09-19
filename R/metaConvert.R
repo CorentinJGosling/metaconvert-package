@@ -247,7 +247,7 @@
 #' @name metaConvert-package
 "_PACKAGE"
 
-#' @importFrom stats sd aggregate.data.frame df dnorm na.omit optimize pnorm pt qnorm qt
+#' @importFrom stats sd aggregate.data.frame df dnorm na.omit optimize pnorm pt qnorm qt setNames
 #' @importFrom utils packageVersion
 NULL
 utils::globalVariables(c(

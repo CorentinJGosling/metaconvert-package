@@ -13,14 +13,21 @@
 #' It is a wrapper of several functions from the 'compareDF' package.
 #'
 #' @return
-#' This function returns a dataframe composed of the rows that include a
-#' difference (all identical rows are removed).
-#' Several outputs can be requested :
-#' 1. setting \code{output="xlsx"} returns an excel file. A message indicates the location of the generated file on your computer.
-#' 1. setting \code{output="html"} returns an html file
-#' 1. setting \code{output="html2"} returns an html file (only useful when the "html" command did not make the html pane appear in R studio).
-#' 1. setting \code{output="wide"} a wide dataframe
-#' 1. setting \code{output="long"} a long dataframe
+#' The rows that include a difference (all identical rows are removed), in one
+#' of several forms:
+#' 1. \code{output="xlsx"} writes an Excel file (a message gives its location) and returns whatever \code{compareDF::create_output_table()} returns for that type, not the difference frame.
+#' 1. \code{output="html"} (the default) returns an \code{htmlTable} object (a character string of html, displayed in the viewer pane); no file is written.
+#' 1. \code{output="html2"} displays the same table through the RStudio viewer (only useful when \code{"html"} did not make the pane appear).
+#' 1. \code{output="wide"} returns a wide dataframe, one row per differing row of the sheets, with each compared column duplicated as \code{<column>_new} (the value in \code{df_extractor_1}) and \code{<column>_old} (the value in \code{df_extractor_2}).
+#' 1. \code{output="long"} returns a long dataframe, two rows per differing row (one per extractor, named in \code{chng_type}), with the differing cells shown.
+#'
+#' When the two sheets agree (exactly, or within \code{tolerance}), a message says
+#' so and an empty \code{data.frame()} is returned invisibly.
+#'
+#' The row key created for the comparison is named \code{rowname}, and a
+#' multi-column \code{ordering_columns} key is stored as \code{ID_metaConvert}; sheets
+#' carrying columns with either name are refused. \code{ordering_columns} must not
+#' contain missing values and must identify each row uniquely.
 #'
 #' @md
 #'
@@ -61,6 +68,19 @@ compare_df <- function(df_extractor_1, df_extractor_2,
             " were removed from the comparison since they were included only in one of the two datasets.\n")
   }
 
+  # Two column names are created internally below ('rowname' for compareDF's row key,
+  # 'ID_metaConvert' for a multi-column ordering key). A user column with either name
+  # was overwritten without notice, so a difference in it was invisible -- and
+  # 'rowname' is what tibble::rownames_to_column() produces by default (audit
+  # 2026-09-13, P2-6).
+  .reserved <- intersect(c("rowname", "ID_metaConvert"),
+                         union(names(df_extractor_1), names(df_extractor_2)))
+  if (length(.reserved)) {
+    stop("Column name(s) ", paste0("'", .reserved, "'", collapse = ", "),
+         " are reserved by compare_df(); rename them in both sheets before comparing.",
+         call. = FALSE)
+  }
+
   if (!is.null(ordering_columns)) {
     if (!all(ordering_columns %in% cols_retained)) {
       stop("The ordering columns should be present in the two datasets")
@@ -90,6 +110,18 @@ compare_df <- function(df_extractor_1, df_extractor_2,
     # invisible, so the ambiguity is refused here instead. ordering_columns exists to
     # line the two sheets up row for row, which a non-unique key cannot do.
     for (.d in list(df_extractor_1, df_extractor_2)) {
+      # A missing key never matches itself (`NA == x` is never TRUE), so a row whose key
+      # is NA in both sheets was blanked on both sides and its other cells never met:
+      # a 2.5-vs-99 difference on such a row returned 0 rows (audit 2026-09-13, P2-4).
+      # Refused like a duplicated key, for the same reason: the loss is invisible.
+      .na_key <- which(rowSums(is.na(.d[, ordering_columns, drop = FALSE])) > 0)
+      if (length(.na_key)) {
+        stop("'ordering_columns' must not contain missing values, but row(s) ",
+             paste(utils::head(.na_key, 5), collapse = ", "),
+             if (length(.na_key) > 5) paste0(" (and ", length(.na_key) - 5L, " more)") else "",
+             " have an NA key. Fill the key, or drop ordering_columns to compare the ",
+             "sheets in their given row order.", call. = FALSE)
+      }
       .k <- if (length(ordering_columns) > 1) {
         do.call(paste, c(.d[, ordering_columns, drop = FALSE], sep = "_"))
       } else .d[, ordering_columns]
@@ -154,7 +186,13 @@ compare_df <- function(df_extractor_1, df_extractor_2,
       round_output_to = 3
     )),
     error = function(e) {
-      if (grepl("are the same", conditionMessage(e), fixed = TRUE)) NULL else stop(e)
+      # compareDF has two "nothing differs" conditions: "are the same" when the frames
+      # are identical, and "similar after reordering" when no cell differs but the
+      # frames are not identical() -- a numeric column typed as text by one
+      # extractor's spreadsheet, or a factor from stringsAsFactors = TRUE. Both are
+      # the documented agree case (audit 2026-09-13, P2-5).
+      if (grepl("are the same", conditionMessage(e), fixed = TRUE) ||
+          grepl("similar after reordering", conditionMessage(e), fixed = TRUE)) NULL else stop(e)
     }
   )
   if (is.null(comp)) {

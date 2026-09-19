@@ -20,6 +20,11 @@
 #'   than pooled as if it were single-measures - entering an ICC(2,k) as if it were ICC(2,1)
 #'   overstates the reliability by up to 1.9 log units (k = 10, ICC = 0.95) while leaving the
 #'   standard error almost unchanged, so nothing downstream reveals the error.
+#'
+#'   Average-measures ANOVA estimates and their confidence limits may be below -1:
+#'   for example, ICC(3,k) is \eqn{1 - MSE/MSR}, which has no finite lower bound.
+#'   Finite values at or below 1 are therefore validated on the average-measures
+#'   scale before the step-down. Single-measurement inputs retain the \code{[-1, 1]} bounds.
 #' @param icc_se standard error of the ICC, \strong{on the natural (raw ICC) scale}.
 #'   Optional. When supplied it takes precedence over the closed-form \code{(n, k)}
 #'   standard error.
@@ -112,7 +117,7 @@
 #' since the option targets the approximation rather than the row, which is why
 #' supplying \code{icc_se} or a CI is the better fix where the study offers one.
 #'
-#' Both default to \code{"compute"} in 2.1.0, for backward compatibility and because
+#' Both default to \code{"compute"} in 2.0.1, for backward compatibility and because
 #' the archived reference suite pins the computed value; \code{"drop"} is expected to
 #' become the default in a future release. If the raters are known to be exchangeable
 #' the approximation is accurate and \code{"compute"} is correct. Consistency ICCs are
@@ -204,19 +209,15 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   ci_lo  <- .ci_lower(icc_ci_lo, icc_ci_up)
   ci_up  <- .ci_upper(icc_ci_lo, icc_ci_up)
 
-  # An ICC confidence bound outside [-1, 1] is arithmetically impossible, and nothing
-  # upstream removes it: V11's .bounded_columns holds `icc` but not its two CI columns,
-  # and the CI-triplet check tests ordering and containment only. Left alone such a
-  # bound reaches route 2 below and pre-empts the closed-form (n, k) SE with a finite,
-  # plausible-looking one; on an average-measures row it is worse still, since
-  # .icc_step_down() has a pole at k/(k-1) and sends the bound NEGATIVE, so the SE ends
-  # up built from a sign-flipped interval after .ci_lower()/.ci_upper() have already
-  # been spent. A bound of exactly 1 is kept: it is in range, and the transform-scale
-  # exclusion below is the right place to refuse it.
-  ci_lo[!is.na(ci_lo) & abs(ci_lo) > 1] <- NA_real_
-  ci_up[!is.na(ci_up) & abs(ci_up) > 1] <- NA_real_
-
   icc_type <- .normalise_icc_type(icc_type)
+  avg <- .icc_is_average(icc_type)
+  # Validate in the REPORTED units. An average-measures ANOVA ICC = 1 - MSE/MSR
+  # and its F-derived limits can be arbitrarily negative. The [-1, 1] lower bound
+  # belongs to single-measurement inputs, not to the value before Spearman-Brown.
+  # Bounds above 1 remain refused, including the transform's far branch/pole.
+  lower_bound <- ifelse(avg, -Inf, -1)
+  ci_lo[!is.finite(ci_lo) | ci_lo < lower_bound | ci_lo > 1] <- NA_real_
+  ci_up[!is.finite(ci_up) | ci_up < lower_bound | ci_up > 1] <- NA_real_
 
   # An average-measures ICC describes the mean of k measurements, so it is a
   # different estimand from the single-measurement ICC every other row in the pool
@@ -225,9 +226,8 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   # since a step-down cannot be guessed and pooling the un-stepped value is the error
   # this exists to stop. .validate_input_data() raises [INFO] on the stepped rows and
   # [INVALID] on the ones dropped for want of k.
-  avg <- .icc_is_average(icc_type)
-  can_step <- avg & !is.na(icc) & !is.na(n_measurements) &
-    is.finite(n_measurements) & n_measurements >= 2 & !is.na(icc) & abs(icc) <= 1
+  can_step <- avg & is.finite(icc) & is.finite(n_measurements) &
+    n_measurements >= 2 & icc <= 1
   if (any(can_step)) {
     k_s   <- n_measurements[can_step]
     rho_k <- icc[can_step]
@@ -255,7 +255,8 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   fwd    <- function(r) if (identical(icc_to_es, "bonett")) log(1 - r) else r
   se_map <- function(r, s) if (identical(icc_to_es, "bonett")) s / (1 - r) else s
 
-  # P16: per-element guards. |icc| > 1 is impossible (V11 bounds), and icc = 1 has
+  # These are single-measurement values after any step-down. |icc| > 1 is refused,
+  # and icc = 1 has
   # no Bonett transform (log(0)) and a degenerate raw SE, so direct calls degrade to
   # NA instead of emitting Inf or NaN. n_sample and n_measurements are not part of
   # this test: they gate only the computed standard error (route 3 below), not the
@@ -299,7 +300,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   # with no rounding allowance: the guard chooses between two SE sources rather than
   # destroying data, and where a study's own interval contradicts its own point estimate
   # the closed form is the better source. Both sides have already been stepped down for
-  # an average-measures row, and Spearman-Brown is monotone on [-1, 1], so containment
+  # an average-measures row, and Spearman-Brown is monotone for inputs <= 1, so containment
   # is tested on the scale actually returned.
   contains <- !is.na(icc) & !is.na(ci_lo) & !is.na(ci_up) & icc >= ci_lo & icc <= ci_up
   from_ci <- which(valid_es & is.na(icc_es_se) &

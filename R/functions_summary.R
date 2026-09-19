@@ -158,6 +158,21 @@
 #'   \item \code{enable_cross_row} (default TRUE): enable/disable the cross-row checks
 #'   \item \code{se_outlier_missing_n} (default FALSE) and \code{se_missing_n_ratio} (default 5): opt-in check (D2c) for a row that reports a standard error but no sample size. The sample-size-normalised SE-outlier checks (D2/D2b) drop such a row silently, so nothing distinguishes "checked and found fine" from "never checked", and no threshold reaches it. When enabled, a dropped row whose \emph{raw} standard error is more than \code{se_missing_n_ratio}-fold tighter than the pool median is flagged. It is confined to rows the normalised checks could not see, so it can add a flag but never change one they raised. Off by default because it is the only check comparing un-normalised standard errors
 #'   \item \code{direction_conflict_min} (default 2): number of significantly-positive and significantly-negative studies needed to raise the direction conflict flag (G1)
+#'   \item \code{direction_conflict_pct} (default 10) and \code{direction_conflict_lone_pct} (default 20): a side of the direction conflict also needs at least this percentage of the pool; a single significant row qualifies on its own when it is at least \code{direction_conflict_lone_pct} percent of the pool (set to \code{Inf} to disable the lone-outlier tier). \code{direction_conflict_info} (default TRUE) reports the majority side of a conflict as \code{[INFO]} and only the minority side as \code{[UNUSUAL]} (FALSE: both sides \code{[UNUSUAL]})
+#'   \item \code{direction_disagreement_min} (default 0.1): the minimum distance from the null (analysis scale) both sides must reach before the cross-method direction disagreement (E5) fires
+#'   \item \code{outlier_min_deviation} (default \code{NULL}, i.e. measure-aware: 1.0 for the SMD and log-ratio families, 0.3 for r/rd, 0.5 for z): minimum absolute deviation from the pool median before an effect size is reported as a cross-row outlier (D1)
+#'   \item \code{se_outlier_min_ratio} (default 3): minimum ratio between a normalised SE and the pool median before it is reported as an SE outlier (D2); \code{se_ratio_extreme} (default 10): ratio above which D2b reports an extreme SE
+#'   \item \code{sd_outlier_ratio} (default 5) and \code{sd_outlier_smd} (default FALSE): cross-row spread check (D3/V27) reporting a row whose SD is at least this many times below the pool median; on by default for md/mdw only, \code{sd_outlier_smd = TRUE} opts the standardised measures in
+#'   \item \code{ignore_sign_reversal} (default FALSE): treat a pool whose min and max estimates are exact sign reversals of each other as a coding-direction issue rather than a discordance
+#'   \item \code{enable_informational} (default FALSE): also emit the \code{[INFO]} checks that are gated (small sample size C6, identical SDs across arms, the t-consistent-but-z-inconsistent user CI note)
+#'   \item \code{group_ratio_max} (default 10): flag an n_exp/n_nexp imbalance above this ratio (C10)
+#'   \item \code{alpha_max} / \code{icc_max} / \code{omega_max} (defaults 0.99): near-perfect reliability coefficients (C7/C8/C9)
+#'   \item \code{sd_ratio_max} (default 10): Tier-1, flag an SD ratio between arms above this value; \code{sd_ratio_bl_ep_min} (default 0.7): Tier-1 V18, flag a baseline/endpoint SD ratio below this value; \code{baseline_imbalance_max} (default 0.30): Tier-1 V21, flag a standardised baseline imbalance above this value
+#'   \item \code{templated_min_match} (default 3): Tier-1 V23, number of non-integer values a cross-study identical block must share
+#'   \item \code{paired_as_indep_tol} (default 0.07): Tier-1 V26, tolerance on the implied critical value when testing whether a within-subject CI was built with the independent-groups SE
+#'   \item \code{range_sd_lo_mult} / \code{range_sd_hi_mult} (defaults 0.5 / 2.5): Tier-1 V29, band (as multiples of Wan's expected range/SD ratio) outside which a reported range and SD are inconsistent
+#'   \item \code{margin_range_min} (default 0.3): Tier-1 V35 (\code{measure = "r"}/\code{"z"} pools built from 2x2 tables), the spread of event rates across the pool above which, when the pool also reaches below 0.10 or above 0.90, an \code{[INFO]} note discloses that the tetrachoric correlation is weakly identified at extreme margins
+#'   \item \code{floor_position_severe} / \code{floor_position_mild} (defaults 0.20 / 0.28): Tier-1 V44, standardised floor positions below which the closed-form reliability variance is reported as unreliable (\code{[UNUSUAL]} / \code{[INFO]})
 #'   \item \code{flag_group} (default NULL): one or more input-column names (e.g. \code{"outcome"} or \code{c("outcome", "subgroup")}) used to scope the cross-row checks (ES/SE/SD outliers, direction conflict, study-duplication, NNT-type and standardizer mixing). With the default \code{NULL} the whole dataset is one pool. Set it for multivariate / multi-outcome data, where a deviation or a repeated \code{study_id} is only meaningful within a group of comparable rows; a study contributing several outcomes is then no longer flagged as a duplicate, and outliers are judged against same-group peers. Per-row and cross-method checks, and the byte-identical templated-data check (V23), are unaffected.
 #' }
 #' @param guidance a logical value indicating whether missing data guidance should be generated for rows where the effect size is NA. Default is TRUE. When enabled, a column \code{es_guidance} (or \code{es_guidance_crude}/\code{es_guidance_adjusted}) is appended, listing the closest estimation methods and which specific columns are missing.
@@ -313,8 +328,22 @@
 #'   \item \strong{B (Bounds violations)}: correlation outside \eqn{[-1,1]}, non-positive OR/RR, NNT in (-1,1), proportion outside \eqn{[0,1]}, RD outside \eqn{[-1,1]}
 #'   \item \strong{C (Plausibility)}: unusually large SMD, zero SE, high correlation, large logOR/logRR, small sample size
 #'   \item \strong{D (Cross-row outliers)}: ES or SE is an outlier relative to other rows (IQR method)
-#'   \item \strong{E (Internal consistency)}: high dispersion across estimation methods, low/zero CI overlap, large min-max difference
+#'   \item \strong{E (Internal consistency)}: high dispersion across estimation methods, low/zero CI overlap, large min-max difference, direction disagreement across methods, mixed standardisers / z-transforms / NNT types across rows
+#'   \item \strong{F (SE vs sample size)}: implausibly small or large standard error for the sample size
+#'   \item \strong{G (Cross-row direction conflict)}: significantly positive and significantly negative studies in the same pool
+#'   \item \strong{H (Cross-row duplication)}: several rows sharing the same \code{study_id}
 #' }
+#' Every message starts with a severity tag: \code{[INVALID]} (arithmetically impossible),
+#' \code{[UNUSUAL]} (verify the extraction), \code{[DISCORDANT]} (estimation methods disagree),
+#' \code{[INFO]} (a disclosure, nothing to fix). The Tier-1 input-validation messages
+#' generated by \code{\link{convert_df}} (V-checks) are merged into the same column.
+#'
+#' Two further columns summarise the row in words: \code{es_summary*} (the selected
+#' estimate, its interval and the method it came from) and \code{es_consistency*}
+#' (the agreement between the estimation methods available for the row); their
+#' rounding is governed by \code{digits}. With \code{format_adjusted = "long"} an
+#' \code{adjusted_input} column (TRUE/FALSE) says whether the row holds the adjusted
+#' or the crude estimate.
 #'
 #' **6. Missing data guidance**
 #' When \code{guidance = TRUE} (the default), an es_guidance* column indicates,
@@ -611,23 +640,30 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     if (!inherits(fx, "try-error") && nrow(fx) > 0) {
       tokens <- .formula_tokens(fx, digits)
       if (!is.null(tokens)) {
-        # es_formulas() re-runs convert_df() with main_es = TRUE and
-        # split_adjusted = FALSE, so a token describes one estimate only: the
-        # one derived from the type of input data named in fx$info_used. Attach
-        # it where that input data is the one reported, or the disclosure lands
-        # on estimates it does not describe -- the adjusted column of a split
-        # run (whose estimate can be invariant to the parameter quoted, or
-        # missing altogether), or a route the parameter cannot reach.
-        described <- unique(paste(fx$row_id, as.character(fx$info_used), sep = "\r"))
+        # es_formulas() re-runs convert_df() with main_es = TRUE under the
+        # object's own split_adjusted, so a token describes one estimate of one
+        # scope (crude / adjusted, or "all" for an unsplit object): the one
+        # derived from the type of input data named in fx$info_used. Attach it to
+        # that scope's flags column where that input data is the one reported, or
+        # the disclosure lands on estimates it does not describe.
+        described <- unique(paste(fx$row_id, fx$scope, as.character(fx$info_used), sep = "\r"))
         for (sfx in if (split_adjusted == TRUE & format == "wide" & main_es == TRUE)
                       c("_crude", "_adjusted") else "") {
           fcol <- paste0("flags", sfx)
           icol <- paste0("info_used", sfx)
           if (!fcol %in% colnames(res) || !icol %in% colnames(res)) next
           info_row <- as.character(res[[icol]])
-          tok <- tokens[as.character(res$row_id)]
+          scope_row <- if (sfx == "_crude") "crude" else if (sfx == "_adjusted") "adjusted"
+            else if ("adjusted_input" %in% colnames(res) && !"all" %in% fx$scope)
+              ifelse(res$adjusted_input %in% TRUE, "adjusted", "crude")
+            else "all"
+          t_key <- paste(attr(tokens, "row_id"), attr(tokens, "scope"), sep = "\r")
+          t_idx <- match(paste(res$row_id, scope_row, sep = "\r"), t_key)
+          t_all <- match(paste(res$row_id, "all", sep = "\r"), t_key)
+          t_idx[is.na(t_idx)] <- t_all[is.na(t_idx)]
+          tok <- unname(tokens)[t_idx]
           add <- !is.na(tok) & !is.na(info_row) &
-            paste(res$row_id, info_row, sep = "\r") %in% described
+            paste(res$row_id, scope_row, info_row, sep = "\r") %in% described
           cur <- res[[fcol]]
           cur[is.na(cur)] <- ""
           res[[fcol]][add] <- ifelse(nchar(cur[add]) > 0,

@@ -97,6 +97,12 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls,
                           rr_to_or = "metaumbrella",
                           reverse_rr) {
+  # Recycle every per-row argument first: a scalar rr beside a vector SE let a
+  # length-1 reverse flag truncate the ifelse() results to row 1, and the later
+  # data-frame assignment repeated row 1's RD/NNT/CI into row 2 (audit 2026-09-19 F7).
+  .recycle_present_args(c("rr", "logrr", "logrr_se", "baseline_risk", "n_exp", "n_nexp",
+                          "n_cases", "n_controls", "reverse_rr"),
+                        environment(), "es_from_rr_se")
 
   if (missing(rr)) rr <- rep(NA_real_, length(logrr))
   if (missing(logrr)) logrr <- rep(NA_real_, length(rr))
@@ -269,7 +275,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' @param n_nexp number of participants in the non-exposed group (required for \code{rr_to_or = "dipietrantonj"})
 #' @param baseline_risk proportion of cases in the non-exposed group (required for \code{rr_to_or = "grant"}, and for the risk difference and the NNT)
 #' @param reverse_rr a logical value indicating whether the direction of the generated effect sizes should be flipped.
-#' @param max_asymmetry A percentage indicating the tolerance before detecting asymmetry in the 95% CI bounds.
+#' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
 #' @param rr_to_or formula used to convert the \code{rr} value into an odds ratio (see details).
 #'
 #' @details
@@ -306,6 +312,10 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_up, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, rr_to_or = "metaumbrella",
                           max_asymmetry = 10, reverse_rr) {
+  .recycle_present_args(c("rr", "rr_ci_lo", "rr_ci_up", "logrr", "logrr_ci_lo", "logrr_ci_up",
+                          "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                          "reverse_rr"),
+                        environment(), "es_from_rr_ci")
   if (missing(rr)) {
     rr <- rep(NA_real_, length(logrr))
   }
@@ -419,6 +429,9 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
                             rr_to_or = "metaumbrella",
                             reverse_rr_pval) {
+  .recycle_present_args(c("rr", "logrr", "rr_pval", "baseline_risk", "n_exp", "n_nexp",
+                          "n_cases", "n_controls", "reverse_rr_pval"),
+                        environment(), "es_from_rr_pval")
   if (missing(rr)) rr <- rep(NA_real_, length(logrr))
   if (missing(logrr)) logrr <- rep(NA_real_, length(rr))
   if (missing(baseline_risk)) {

@@ -94,89 +94,69 @@ PROVENANCE_FILE <- "PROVENANCE.csv"
 }
 
 
-#' The package files a study exercises, TRANSITIVELY
+#' Symbols and literal function names referenced by parsed R code
 #'
-#' Derived, never declared: a hand-written map would rot exactly as the column list in
-#' roadmap 1.2 did.
+#' Includes functions passed to mapply/lapply, named FUN arguments, and literal
+#' do.call/get names. Parsing excludes comments; matching complete literals avoids
+#' treating an explanatory sentence containing a function name as executable code.
+.prov_references <- function(expr) {
+  literals <- function(x) {
+    if (missing(x)) return(character(0))
+    if (is.character(x)) return(x)
+    if (is.call(x) || is.expression(x) || is.pairlist(x) || is.list(x))
+      return(unlist(lapply(as.list(x), literals), use.names = FALSE))
+    character(0)
+  }
+  unique(c(all.names(expr, functions = TRUE, unique = TRUE), literals(expr)))
+}
+
+
+#' The package files a study exercises, transitively
 #'
-#' FOLLOWING INTERNAL CALLS IS NOT OPTIONAL, and the first version of this module got it
-#' wrong. Mapping a study's es_from_*() calls to the file DEFINING each route caught only
-#' the nine entry-point files. It did not catch R/internal_multiple_formulas.R, which is
-#' where the pre/post kernels, the d-to-r conversions and the dispatchers actually live --
-#' so a change to the arithmetic itself left every aggregate reported as fresh. That was
-#' demonstrated by accident: the paired-t routes were restructured, that file changed, and
-#' check_provenance() returned zero mismatches.
-#'
-#' So the set is closed under "calls a function defined in another R/ file", to a fixed
-#' point. MEASURED, because the alternative the original design rejected was depending on
-#' the whole of R/ ("it would mark every aggregate stale on any package commit, so the
-#' test would be permanently red and would be ignored"): the closure over all studies is
-#' **16 of 50** files, not 50. Per study it is 2 to 6. It adds exactly
-#' internal_multiple_formulas.R, internal_es_from_d.R and internal_guards.R -- the three
-#' that carry arithmetic -- and leaves the other 34 out, so an unrelated package commit
-#' still flags nothing.
+#' Follow referenced definitions rather than every function in a reached file. A regex
+#' matching only name(...) missed mapply(.smd_to_cor, ...) and certified stale study
+#' 01 results. Following whole files also pulled in unrelated routes through shared
+#' helpers. Parsed symbol references handle higher-order calls, while function-level
+#' traversal also lets directly called internals receive the same complete closure.
+#' Top-level aliases and constants are definitions too: following their references
+#' captures helpers reached through an alias or a shared lookup object.
 #'
 #' @param study_file absolute path to a studies/*.R file
 #' @return character vector of absolute paths under the package's R/
-.pkg_files_for <- function(study_file) {
+.prov_definition_files <- function(study_file, r_files) {
   if (!length(study_file) || is.na(study_file)) return(character(0))
-  txt <- readLines(study_file, warn = FALSE)
-  calls <- unique(unlist(regmatches(txt, gregexpr("es_from_[A-Za-z0-9_]+", txt))))
-  ## A study can also enter the package by a second door: a namespaced call to an
-  ## internal. 10_reliability.R's V36 false-positive sweep calls
-  ## metaConvert:::.validate_input_data() directly and on purpose ("going through
-  ## convert_df() + summary() instead makes the same sweep ~100x slower for an
-  ## identical answer"). The es_from_* seed cannot see that, so
-  ## 10b_v36_false_positive declared es_from_ICC.R and internal_guards.R and NOT
-  ## internal_flags.R -- the file V36 itself lives in. internal_flags.R could be
-  ## rewritten and check_provenance() would still report that aggregate as fresh,
-  ## which is the same failure this function's header describes for the arithmetic
-  ## files, one door along.
-  direct <- unique(sub("^metaConvert:::?", "",
-    unlist(regmatches(txt, gregexpr("metaConvert:::?[.]?[A-Za-z][A-Za-z0-9_.]*", txt)))))
-  if (!length(calls) && !length(direct)) return(character(0))
-
-  pkg_root <- normalizePath(sim_path(".."), winslash = "/", mustWork = FALSE)
-  r_files <- list.files(file.path(pkg_root, "R"), pattern = "[.]R$", full.names = TRUE)
-
-  ## which file defines which function (internal helpers included -- that is the point)
-  defs <- lapply(r_files, function(f) {
-    l <- readLines(f, warn = FALSE)
-    unlist(regmatches(l, regexpr("^[.]?[A-Za-z][A-Za-z0-9_.]*(?= *<- *function)",
-                                 l, perl = TRUE)))
-  })
-  names(defs) <- r_files
-  owner <- stats::setNames(rep(names(defs), lengths(defs)), unlist(defs))
-
-  seed <- unname(names(defs)[vapply(defs, function(d) any(calls %in% d), logical(1))])
-
-  ## The DEFINING file of a directly-called internal, and deliberately not its call
-  ## graph. MEASURED: closing .validate_input_data() the way the es_from_* seed is
-  ## closed pulls in 44 of the ~50 files in R/, because the flag layer names most of
-  ## the package. That is the "depend on the whole of R/" design this function's
-  ## header rejects by name -- every aggregate stale on any package commit, so the
-  ## check goes permanently red and is ignored. One file is the smallest record that
-  ## makes a change to the called code visible at all, and it costs nothing: it adds
-  ## internal_flags.R to study 10 and touches no other study (that namespaced call
-  ## is the only one in studies/). Widening this to the full closure is a policy
-  ## change about how noisy check_provenance() may be, not a bug fix.
-  seed_direct <- unname(owner[intersect(direct, names(owner))])
-  if (!length(seed) && !length(seed_direct)) return(character(0))
-
-  ## close under the call graph -- from the es_from_* seed only; see seed_direct above
-  have <- seed
+  definitions <- list()
+  owner <- character(0)
+  for (f in r_files) {
+    for (node in parse(f, keep.source = FALSE)) {
+      if (!is.call(node) || !as.character(node[[1]])[1] %in% c("<-", "=")) next
+      if (!is.symbol(node[[2]])) next
+      nm <- as.character(node[[2]])
+      definitions[[nm]] <- node[[3]]
+      owner[nm] <- f
+    }
+  }
+  have <- intersect(.prov_references(parse(study_file, keep.source = FALSE)), names(owner))
   repeat {
-    called <- unique(unlist(lapply(have, function(f) {
-      l <- readLines(f, warn = FALSE)
-      l <- l[!grepl("^\\s*#", l)]
-      unique(unlist(regmatches(l, gregexpr("[.]?[A-Za-z][A-Za-z0-9_.]*(?= *\\()",
-                                           l, perl = TRUE))))
-    })))
-    add <- setdiff(unique(unname(owner[intersect(called, names(owner))])), have)
+    called <- unique(unlist(lapply(definitions[have], .prov_references), use.names = FALSE))
+    add <- setdiff(intersect(called, names(owner)), have)
     if (!length(add)) break
     have <- c(have, add)
   }
-  sort(unique(c(have, seed_direct)))
+  sort(unique(unname(owner[have])))
+}
+
+.study_files_for <- function(study_file) {
+  files <- list.files(sim_path("studies"), pattern = "[.]R$", full.names = TRUE)
+  unique(c(study_file, .prov_definition_files(study_file, files)))
+}
+
+.pkg_files_for <- function(study_file) {
+  if (!length(study_file) || is.na(study_file)) return(character(0))
+  pkg_root <- normalizePath(sim_path(".."), winslash = "/", mustWork = FALSE)
+  files <- list.files(file.path(pkg_root, "R"), pattern = "[.]R$", full.names = TRUE)
+  sort(unique(unlist(lapply(.study_files_for(study_file),
+                           .prov_definition_files, r_files = files), use.names = FALSE)))
 }
 
 
@@ -187,7 +167,7 @@ PROVENANCE_FILE <- "PROVENANCE.csv"
 prov_dependencies <- function(agg_basename) {
   study <- .study_file_for(agg_basename)
   if (is.na(study)) return(character(0))
-  unique(c(study, .live_harness_files(), .pkg_files_for(study)))
+  unique(c(.study_files_for(study), .live_harness_files(), .pkg_files_for(study)))
 }
 
 

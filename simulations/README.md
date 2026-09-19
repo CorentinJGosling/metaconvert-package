@@ -26,8 +26,21 @@ actually pools: the point estimate, its standard error, and its interval.
 
 ## State of play — read this first if you are picking the project up
 
-Last full run: **all 8 studies at `nrep = 1000`, 26 cores, no errors**, ~40k
-aggregated rows in `data/aggregated/*_nrep1000.csv`.
+Last full regeneration: **2026-09-19, all 12 registered studies**, 24 workers,
+**32 aggregate files / 58,683 rows**, with zero source-provenance mismatches
+(125 minutes; `audit/2026-09-19-review/simulations/`). Every aggregate came back
+**byte-identical** to the 2026-09-12 run — the 2026-09-13 and 2026-09-19 package
+fixes touch paths no shipped study exercises — so only `PROVENANCE.csv` moved.
+The 2026-09-12 run, described next, is therefore still the numerical record.
+
+Previous full regeneration: **2026-09-12, all 12 registered studies**, 24 workers,
+**32 aggregate files / 58,683 rows**, with zero source-provenance mismatches.
+The original replication counts are retained: 1,000 for standard Monte Carlo
+studies, an additional 300 for Study 03, 400 for Study 10b, 2,000 for Study 11c,
+and one for deterministic diagnostics. All 21 raw result files were regenerated.
+Observed elapsed time was **134 minutes**, including a pause to take a new source
+snapshot after a package diagnostic fix. Completed unaffected results retained
+their original source records; subsequent studies used the second frozen snapshot.
 
 ### Companion documents
 
@@ -37,17 +50,21 @@ aggregated rows in `data/aggregated/*_nrep1000.csv`.
 | `HANDOFF-package-fixes.md` | the package-fix brief (6 fixes, all applied; FIX 5's `@note` was later shortened and FIX 6's "leave the hierarchy alone" verdict was reversed — see NEWS.md 2.0.1) and the report format |
 | `students/` | onboarding + 8 task sheets for non-statistician RAs, plus `SUPERVISOR-NOTES.md` |
 
-### What the nrep = 1000 run established
+### How to interpret the nrep = 1000 results
 
-Scored against each method's **own** estimand, everything is healthy: bias ≤ 0.02
-mean, `se_ratio` 0.96–1.05, coverage 0.94–0.97 on the continuous studies. No
-non-finite values, no empty cells, no absurd magnitudes anywhere.
+Performance depends on the method, scenario and target. Scoring a method against
+its **own** estimand separates conversion behavior from estimand mismatch, but
+does not guarantee small bias or calibrated intervals. Sparse binary tables,
+boundary tetrachoric estimates and reliability coefficients under coarse response
+formats can have non-estimability, unstable variances or poor coverage even on a
+matched target. The covariance-guess studies also show sensitivity to nuisance
+assumptions.
 
-Low-coverage rows exist in every study and are, without exception, a method scored
-against the *other* estimand. That is the documented behaviour, not error. Study 07's
-`se_ratio < 0.5` occurs only where the covariate correlation is over-guessed (0.992
-when correct); study 08's 0.65–1.62 tracks `r_guess − r_true` monotonically, centred
-on 1.005. Both are the misspecification surfaces working as designed.
+Read each method's coverage and variance calibration alongside its retained
+replication counts and failure rate. The common-condition summaries below report
+their exclusions, and the full CSVs retain the difficult cells. Low coverage can
+reflect an approximation, sparse information, misspecification or a target
+mismatch; it is not automatically explained by the choice of target.
 
 Confirmed at full grid, and **now fixed**: `or_to_rr = "metaumbrella_exp"` had
 coverage **0.497** — the worst shipped option, worse than the 0.756 seen on the
@@ -214,17 +231,19 @@ executable.
 
 ### Compute budget
 
-`run_04` is the bottleneck at **41 min** for `nrep = 1000` on 26 cores (estimraw
-reconstruction); `run_05` 26 min; everything else ≤ 8 min. A production run at
-`nrep = 10000` is roughly **1.5–2 h** for all eight. Do not raise `nrep` to buy
-precision — MCSE is already far below the contrasts of interest (see the note further
-down); spend compute on missing design factors instead.
+Earlier measurements at `nrep = 1000` on 26 cores found `run_04` taking 41 minutes
+(estimraw reconstruction) and `run_05` 26 minutes. These measurements do not
+establish the runtime at `nrep = 10000`. Choose the replication count from the
+Monte Carlo precision needed for the planned contrasts, and measure runtime on
+the intended environment. Additional replications do not cover missing design
+factors.
 
 ### Package fixes that landed during this work
 
-All verified, all regression-clean (1304-assertion subset per-file identical; the
-full archived suite is 7189 with `NOT_CRAN=true` — **the baseline command must set
-it**, or 12 files / 1585 assertions are silently skipped):
+The earlier optimization work below was checked with a 1,304-assertion subset
+and the then-current 7,189-assertion archived suite. These are historical counts;
+the current release suites and baselines are defined in [`checks.R`](../checks.R).
+The archived command must set `NOT_CRAN=true` to include its production checks.
 
 - `.mapply_memo()` — memoises the tetrachoric solve. 10.8× on `es_from_2x2`, bit-exact
 - `.cor_to_smd_vec()` — vectorises the `cor_to_smd` routes. 29×, estimates bit-exact
@@ -310,8 +329,13 @@ shrink with sample size; that flatness is the diagnostic signature.
 
 #### Consequence: on a `*_sample` target, `RMSE² ≠ bias² + EmpSE²`
 
-This trips people up when reading `emp_se` and `rmse` side by side, so it is worth
-stating explicitly. The familiar decomposition
+Bias Monte Carlo uncertainty uses `sd(est - target) / sqrt(n_valid)`.
+This preserves the covariance when both quantities come from the same
+simulated sample; it reduces to `sd(est) / sqrt(n_valid)` for a fixed target.
+EmpSE continues to describe the estimator's dispersion.
+
+There is a related distinction when reading `emp_se` and `rmse` side by side.
+The familiar decomposition
 
 ```
 RMSE² = bias² + EmpSE²
@@ -555,9 +579,14 @@ rule that keeps study 10's `fisher_tf` comparison out of the tree.
 
 **11a — the head-to-head.** Both coefficients from **one covariance matrix per
 replication** (the fairness rule; see below), 42 cells, `nrep = 1000`. The primary measure
-is *centred* coverage — coverage about the estimator's own mean across replications, which
-isolates SE calibration and needs no plim, so it is immune to the four-way ordinal estimand
-confound. Δ = omega − alpha, paired over replication index:
+is *self-centred* coverage — a descriptive calibration diagnostic about the estimator's
+mean in this same Monte Carlo run. Its bias is zero by construction. Generic bias and
+coverage MCSEs, and the paired centred-coverage MCSE, omit estimation of that shared
+reference and are withheld from the dashboard and published summaries. They remain in
+the generating CSVs for reproducibility and must not be used as calibrated uncertainty.
+Population-target results use a large finite reference sample; their reported Monte
+Carlo error also excludes uncertainty in that reference. Δ = omega − alpha, paired over
+replication index; the following differences are descriptive:
 
 | k | max &#124;Δ se_ratio&#124; | max &#124;Δ coverage&#124; | mean paired *r* |
 |---:|---:|---:|---:|
@@ -567,9 +596,10 @@ confound. Δ = omega − alpha, paired over replication index:
 
 At k ≥ 8 the two coefficients **fail and succeed together**, against per-coefficient
 `se_ratio` levels spanning **0.468 to 1.095**. The asymmetric treatment in the package is
-not supported at the item counts real instruments use. At k = 3 the differential is real
-(5.5 MCSE) and runs in *both* directions across cells; the pairing benefit also collapses
-there (*r* = 0.83 vs 0.99), so k = 3 is reported as a caveat, not as a gate.
+not supported by these selected scenarios at the larger item counts. At k = 3 the observed
+differential runs in *both* directions across cells and the coefficient correlation is
+lower (*r* = 0.83 vs 0.99). These self-centred differences do not establish formal
+Monte Carlo significance or a universal item-count rule.
 
 **Response format is the axis, not the coefficient.** Exact marginal moments, so these are
 arithmetic rather than measurement:
@@ -611,32 +641,33 @@ The tau-equivalent cell — where the rationale says the formula *is* valid — 
 the least well calibrated of the three. **The argument shipped in `?es_from_omega` predicts
 nothing that happens.**
 
-**11c — propagation into a pooled RG, at zero new model fits.** It resamples 11a's raw
-frame, so the sampling distributions it pools are the measured, heavy-tailed ones. Writing
-`c` for the factor by which the true variance exceeds the reported one, four results are
-algebraic and are used here as *validity gates*, not findings: μ̂ is unbiased for any
-weights (c never enters `w = 1/(τ̂² + v)`, a function of `(n, k)` alone); the REML pooled SE
-is self-correcting; Hartung–Knapp is exactly invariant to a uniform rescaling of the
-weights; and the PI is too *wide*. All four hold. What is contingent:
+**11c — propagation into a pooled RG, reusing the coefficient fits.** It resamples 11a's raw
+frame and refits the meta-analytic models. The resulting Monte Carlo SEs are conditional
+on this finite resampling bank; they do not include uncertainty in the bank itself.
+The experiment varies study count, heterogeneity, response format and confounding.
+Its findings are specific to those scenarios:
 
-- **Pooled inference survives.** Coverage with the Bonett variance vs coverage with
-  **oracle** variances differs by at most **0.0095** across the unconfounded cells — inside
-  Monte Carlo error. Only fixed-effect pooling takes the damage (coverage 0.082–0.935).
+- **Pooled mean intervals.** Coverage with the Bonett variance vs coverage with
+  **oracle** variances differs by at most **0.0095** across the unconfounded cells.
+  This is a descriptive difference, without a stored paired MCSE for the contrast.
+  Fixed-effect coverage spans 0.082–0.935 in the evaluated scenarios.
 - **The heterogeneity statistics do not.** I² inflation tracks the predicted `1 − 1/c`
   almost exactly: for binary items, predicted 62.3%, **measured 55.5% (K=10) and 62.7%
   (K=30) against a true I² of exactly zero.** A homogeneous pool reports substantial
   heterogeneity out of nothing. For the BAT-like format, predicted 11.5%, measured 12.9 /
   10.1.
-- **The PI over-covers** (≥ .95 in 33 of 36 cells), which partly *masks* the well-known
-  small-K PI shortfall — the opposite of the intuitive prediction.
-- **The one real bias route is Spearman–Brown weighting.** `v ∝ k/(k−1)` decreases in k, so
+- **PI containment of the population mean.** The historical raw `pi_coverage` field
+  tests containment of `mu_true`, rather than a newly drawn future-study true effect.
+  Presentation copies call it `pi_contains_population_mean`; future-study effect coverage was not evaluated.
+  This diagnostic has no nominal 95% prediction-coverage interpretation and does not
+  establish PI overcoverage or correct a small-study prediction-interval shortfall.
+- **Spearman–Brown weighting can induce bias.** `v ∝ k/(k−1)` decreases in k, so
   longer instruments get more weight *and* have higher alpha — a confound the formula
-  creates itself. Measured |bias| up to **0.032 log units**. Confounding the SE *error*
-  with the effect cannot bias μ̂ at all, because the error never enters the weights.
+  creates in these scenarios. Measured |bias| reaches **0.032 log units**.
 
-So the headline is neither "the formula is fine" nor "the formula is broken": **the pooled
-coefficient survives, the heterogeneity statistics do not** — which exonerates the headline
-numbers of published RG work while indicting the heterogeneity narratives built on them.
+These results motivate sensitivity analysis for heterogeneity under the specified
+response formats. They do not establish the validity of every published reliability
+generalisation or a universal correction from REML or Hartung–Knapp.
 
 **The fairness rule, and why it has its own test.** A pilot comparing a Pearson-covariance
 alpha against a WLSMV/polychoric omega measured Δ = −0.107 and would have concluded the
@@ -737,93 +768,37 @@ estimand). `es_from_2x2(table_2x2_to_cor = "tetrachoric")` is carried alongside
 as a reference route, so the practical question "if I have the full 2×2, should I
 convert the OR at all?" is answerable from the same output.
 
-#### Study 09 result: the 2.0.1 default change is justified, and it is a margin effect
+#### Study 09 result: comparisons on common conditions
 
-`CONT` mechanism, nrep = 1000, 120 conditions, scored on each method's **own**
-estimand (so the numbers below are computational error, not estimand mismatch):
+The following table scores the CONT mechanism on each method's own estimand.
+Every performance column uses the same conditions: all five methods must have
+finite bias/coverage and `se_ratio <= 2`. This is an exploratory restriction to
+conditions with usable variance summaries, not a formal identification test.
+The last column separately reports each method's ineligible cells over the full grid.
+Whole-grid results remain available in the CSV and viewer.
 
 <!-- pinned: study09a-result -->
-| method | mean \|bias\| | worst \|bias\| | coverage | SE ratio | not identified |
-|---|---|---|---|---|---|
-| **`bonett`** | **0.0195** | 0.2848 | 0.964 | 1.061 | 0/120 |
-| `2x2_tetrachoric` (full table) | 0.0197 | **0.1900** | **0.951** | **0.990** | **67/120** |
-| `digby` | 0.0201 | 0.2103 | 0.965 | 1.054 | 1/120 |
-| `pearson` | 0.0223 | 0.1865 | 0.965 | 1.054 | 1/120 |
-| `lipsey_cooper` | 0.0231 | 0.1937 | 0.954 | 1.051 | 1/120 |
+| method | mean \|bias\| | worst \|bias\| | coverage | SE ratio | ineligible/full grid |
+| --- | --- | --- | --- | --- | --- |
+| `2x2_tetrachoric` | 0.0035 | 0.0260 | 0.951 | 0.990 | 67/120 |
+| **`bonett`** | 0.0065 | 0.0317 | 0.952 | 0.988 | 0/120 |
+| `digby` | 0.0098 | 0.0559 | 0.950 | 0.989 | 1/120 |
+| `pearson` | 0.0115 | 0.0812 | 0.949 | 0.989 | 1/120 |
+| `lipsey_cooper` | 0.0171 | 0.0499 | 0.938 | 0.985 | 1/120 |
 
-Coverage and the SE ratio are taken over the conditions in which the method's estimate
-is **identified**; the last column counts the conditions in which it is not. Only the
-full-2×2 route has any, and it has them by design — see the note below.
+The earlier table compared coverage over different condition sets: 53 for the
+tetrachoric method and 119-120 for its competitors. That comparison confounded
+method with case mix and reversed the ordering obtained on common conditions.
+All columns now use the intersection, including the bias columns. In sparse
+conditions a boundary tetrachoric estimate can carry an enormous variance; the
+ineligible count keeps that limitation visible instead of averaging it away.
 
-`bonett` is the best of the four OR-only options, which supports its promotion to
-the default. Its 0.0195 against the full-2×2 route's 0.0197 is **not** an ordering:
-comparing the two condition by condition over the 120 cells gives a mean paired
-difference of −0.000186 with a standard error of 0.00263 (t = −0.07), against a
-per-cell Monte Carlo error of about 0.006. The two are tied on this metric, and the
-column is quoted to a precision the data does not support. Where the full-2×2 route
-separates is elsewhere: it has the **smallest worst-case bias** of the five (0.1900),
-and it is the only one whose interval is honestly calibrated where it answers at all
-(SE ratio 0.990 against 1.05–1.06; coverage 0.951 against a nominal 0.95). So the
-advice is unchanged — **convert the table, not the odds ratio, whenever the table is
-reported** — with one caveat the older versions of this table hid, stated below. The
-margin over `digby` is thin — 0.0195 against 0.0201 — so the case for the default
-rests on the margin-dependence result below, not on this average.
-
-> **Two of these cells moved, for two different reasons, and both are worth stating.**
->
-> The `bonett` row changed with the `or_to_cor` fallback (roadmap 2.7). Its
-> replications are not all bonett: where the sampled 2×2 is degenerate, bonett cannot
-> run and the row takes a stand-in — which used to be `lipsey_cooper` and is now
-> `digby`. So this row has always been a mixture, and it is now a closer one: mean
-> \|bias\| 0.0197 → 0.0195 here, 0.0183 → 0.0181 in 09b. Every other method is
-> bit-identical across that change (delta exactly 0 on bias and coverage), which is the
-> control showing the change stayed inside the fallback.
->
-> The `2x2_tetrachoric` coverage was simply out of date: this table published 0.928 while
-> the shipped aggregate said 0.961, and had done since the item 3.5 regeneration. The
-> `bonett` figures were stale too (0.0185 / 0.2571 / 1.051 against 0.0197 / 0.2868 /
-> 1.053). Nothing detected it, because nothing tied the prose to the CSV — which is
-> what `data/aggregated/PROVENANCE.csv` now does for the code, and does not yet do for
-> numbers quoted in the text.
->
-> The 2.1.0 regeneration (2026-09-08, after the audit fix round) moved one more cell:
-> `lipsey_cooper` coverage 0.945 → 0.954, with bias and SE ratio unchanged — the 2.0.1
-> back-transformed r interval (`tanh(z ± 1.96 z_se)` in place of `r ± t·r_se`; NEWS
-> 2.0.1), which reached this aggregate only now. Every other cell is unchanged to the
-> digit, and the ranking below is not affected (`lipsey_cooper` stays second on
-> coverage).
-
-> **The `2x2_tetrachoric` row is not comparable with the one this table carried before
-> the tetrachoric fix, and the reason is worth reading before using the route.**
->
-> The tetrachoric solve used to be handed the **+0.5-corrected** table. That correction
-> is a ratio-measure device — it exists because a zero cell makes an odds ratio
-> undefined — and `metafor` pointedly refuses to apply it to `measure = "RTET"`, not
-> even under `to = "all"`. On a table with a zero cell the tetrachoric maximum
-> likelihood lands on the **boundary**, r = ±1, with an enormous variance, and that
-> pair *is* the estimator reporting that the correlation is not identified by these
-> counts. Correcting the table first replaced that refusal with an interior estimate
-> carrying an ordinary-looking standard error that took no account of the shrinkage:
-> on a/b/c/d = 0/20/10/10 it gave r = −0.856 with SE = 0.113 against `metafor`'s
-> r = −1 with SE = 149.03 — an inverse-variance weight 1.7 million times too large, on
-> a study whose correlation the data cannot pin down. The route is now bit-exact with
-> `metafor` on every table, zero cell or not.
->
-> So the route did not get worse; it stopped hiding something, and this table has to
-> report the something. In **67 of the 120 conditions** the boundary is reached often
-> enough that an averaged model standard error is meaningless: the mean over all 120
-> is 5344.150, and the median across conditions is 861, so no trimmed or median
-> summary recovers it either. Those conditions are exactly the ones in which a
-> reconstructed 2×2 hits a zero cell — **30/30 at n = 25**, 22/30 at n = 50, 3/30 at
-> n = 300; **33/40 at a 10% case rate**. Restricted to the conditions where the
-> estimate is identified, the route is the best-calibrated of the five. In the others
-> it declines to answer, which is the correct behaviour and means an OR-only method is
-> what you need there.
->
-> The threshold that separates the two regimes (`se_ratio <= 2`, in
-> `R/08_published_numbers.R`) is not doing the comparison's work: it removes 67
-> conditions from `2x2_tetrachoric` and 0, 1, 1 and 1 from `bonett`, `digby`,
-> `pearson` and `lipsey_cooper`, moving those four means by at most 0.008.
+These descriptive summaries do not establish a best method. The `own` targets
+differ across methods, the restriction was chosen after examining the results,
+and close coverage differences require paired Monte Carlo contrasts. The ranking
+illustration below reports marginal Monte Carlo SEs and common-condition counts.
+Use the population-target results and the method's assumptions to choose a
+conversion for a particular review.
 
 The averages understate the case, because Bonett's correction is a *margin*
 correction and averaging over balanced and unbalanced conditions dilutes it. At
@@ -1235,40 +1210,17 @@ from it still works; it simply shows its file stem.)
 
 The page reads top-down as **study → answer → evidence**.
 
-A **study header** names the conversion, the package argument it fixes, the
-question it answers, and the size of the grid. Below it, a **headline row** of
-three cards states the result before any chart is read:
+The study header describes the conversion and the scenario grid. A route ledger
+shows the methods and their estimands; the plot retains every condition selected
+by the filters, including conditions where a method fails.
 
-| card | what it says |
-|---|---|
-| **Leads on this measure** | the method with the smallest mean deviation from the no-error value, over the conditions currently shown, with its average |
-| **Its least favourable condition** | that method's single worst cell — what a review should plan for, rather than the average |
-| **Spread across methods** | best-to-worst gap, set against the resolution limit (2 × median MCSE), and labelled **resolvable** or **within simulation noise** |
-
-That third card is the one that stops a difference smaller than the
-simulation's own noise being quoted as a finding. It is also where the
-programme's central result becomes visible in one glance: in study 01a the
-spread against the population parameter is 0.176 and resolvable, while against
-each method's own estimand it is 0.001 — *within simulation noise*. The methods
-are equally good at their own jobs and far apart on the quantity the review
-actually wants, which is the estimand-mismatch argument in two numbers.
-
-The headline is suppressed, and replaced by a reason, wherever it cannot be
-read: against a `*_sample` target for coverage or the SE ratio, and on a study
-that did not record the selected measure (study 06 imputes a standard error, so
-it has no interval and no coverage — the note names the measures it *does*
-carry). On an `own` target the lead card is relabelled "most accurate on its own
-estimand", because "leads" would be a claim about methods held to different
-standards.
-
-Then four panels:
-
-| panel | what it answers |
-|---|---|
-| **Plot** | the chosen performance measure against any condition, faceted by any other, one line per method, with ±1 Monte Carlo SE error bars and a dashed reference line at the no-error value (0 for bias, 0.95 for coverage, 1 for the SE ratio) |
-| **Ranking** | a scorecard: bias, absolute bias, RMSE, SE ratio, coverage and worst-case coverage for every method side by side |
-| **Estimand check** | one row per method with two markers — mean absolute bias against its **own** estimand, and against the **population** parameter — joined by a bar. The bar length *is* the estimand gap |
-| **Data** | the filtered rows, searchable, with a CSV download |
+The scorecard compares methods on the intersection of conditions with evaluable
+values for its reported performance columns. It reports the retained count over
+the full filtered grid. The maximum non-estimable rate is calculated over that
+full grid, so restricting a comparison cannot hide a method's failures. Tables
+are restricted to one target and one reported scale; coverage and SE calibration
+are suppressed against random sample targets. Own-target summaries remain
+diagnostics of each method's calibration, since their estimands can differ.
 
 Three things carry across the whole page. Method **colours are fixed by the
 study, not by the current selection** — they come from the full method list, so
@@ -1292,77 +1244,50 @@ in meta-analysis than almost anywhere else, since the standard error sets the
 inverse-variance weight. **Coverage is the only ADEMP measure that degrades under
 either failure**, so it is the app's default.
 
-The two orderings genuinely disagree in these data. In study 09a, scored on
-`own`, the *worst* method on bias is the best on coverage:
+Study 09a's orderings below use the same eligible conditions for every method.
+Coverage rank is the descriptive ordering of `abs(mean coverage - .95)`;
+it is not a superiority test. Coverage MCSE describes each method's mean over
+independently seeded conditions. It does not include between-method covariance
+from their shared simulated samples, which requires the raw paired replications.
 
 <!-- pinned: study09a-ranking -->
-| method | rank by \|bias\| | coverage | rank by coverage |
-|---|---|---|---|
-| `2x2_tetrachoric` | 2nd | 0.951 (worst 0.939) | 1st |
-| `bonett` | 1st | 0.964 | 3rd |
-| `lipsey_cooper` | 5th | 0.954 | 2nd |
+| method | rank by \|bias\| | coverage | coverage MCSE | common conditions | descriptive coverage rank |
+| --- | --- | --- | --- | --- | --- |
+| `digby` | 3rd | 0.950 | 0.0009 | 53 | 1st |
+| `pearson` | 4th | 0.949 | 0.0010 | 53 | 2nd |
+| `2x2_tetrachoric` | 1st | 0.951 | 0.0009 | 53 | 3rd |
+| `bonett` | 2nd | 0.952 | 0.0009 | 53 | 4th |
+| `lipsey_cooper` | 5th | 0.938 | 0.0010 | 53 | 5th |
 
-> This table previously read "the best method on bias is the *worst* on coverage",
-> with `2x2_tetrachoric` at 0.928 (worst 0.849) and ranked 5th. Those figures matched
-> no slice of the shipped aggregate — not `own`, not `population`, not `sample` — and
-> the claim they supported was false on the data as shipped. The disagreement between
-> the two orderings is real and is why the panel prints both; it simply runs the other
-> way round. Ranking is by \|coverage − 0.95\|.
->
-> Coverage here is the **identified-conditions** figure of the table above, for the
-> reason given in its note: averaging in the conditions where `2x2_tetrachoric`'s
-> interval is declaring "not identified" would rank the method on the width of a
-> refusal. On that basis it is first on coverage (0.951 against a nominal 0.95) and
-> tied-first on bias, and `bonett` is the reverse — so the two orderings still
-> disagree, which is the point the panel exists to make.
+Marginal Monte Carlo SEs alone cannot establish whether a difference between
+methods exceeds simulation uncertainty: shared replications can make the paired
+difference much more precise. `R/08_published_numbers.R::.pub_09a_paired()`
+computes signed coverage contrasts from the raw paired indicators, averages
+them with equal weight across common conditions, and reports their Monte Carlo
+SEs and pair-complete counts. These intervals condition on the selected cells;
+they do not adjust for exploratory selection or multiple comparisons and do
+not test which method is closer to nominal coverage.
 
-Across the shipped studies, "best on bias" and "best on coverage" pick the same
-method in only **3 of 10**, and the rank correlation between the two orderings runs
-from −0.89 to +0.89 — it is not reliably positive, and in two studies (`03b`, `08a`)
-it is negative:
+The broader diagnostic below also uses common evaluable conditions and separates
+reported scales. Each row compares mean absolute bias with mean per-condition
+absolute coverage deviation, using the highest available replicate count. Only
+groups with at least three methods are shown. An `own` target can still differ
+between methods; these descriptive correlations do not identify a best method.
+The final column is "yes" when the two sets of best methods overlap, including ties.
 
 <!-- pinned: rank-disagreement -->
-| study | methods | Spearman \|rho\| | best on bias = best on coverage? |
-|---|---|---|---|
-| `02a_cor_to_smd_GROUPS` | 9 | 0.64 | no |
-| `02b_cor_to_smd_CONT` | 9 | 0.09 | no |
-| `03a_2x2_to_cor_CAT` | 4 | 0.89 | yes |
-| `03b_2x2_to_cor_CONT` | 4 | -0.89 | no |
-| `07a_ancova_to_smd_d` | 4 | 0.60 | no |
-| `07b_ancova_to_smd_g` | 4 | 0.80 | yes |
-| `08a_pre_post_to_smd_d` | 6 | -0.40 | no |
-| `08b_pre_post_to_smd_g` | 6 | 0.34 | yes |
-| `09a_or_to_cor_CONT` | 10 | 0.22 | no |
-| `09b_or_to_cor_CAT` | 10 | 0.22 | no |
-
-Spearman ρ between each method's mean |bias| and its **mean per-condition**
-|coverage − 0.95|, on the `own` target, over the studies carrying at least three
-methods — with two, ρ is ±1 by construction and says nothing. So no single number is
-trusted: the Ranking panel prints all of them and the selected measure only decides
-the sort order.
-
-> **This paragraph used to quote three numbers in prose, and all three had rotted.**
-> It read "08a: −0.59, 09a: −0.23, 09b: −0.29 ... only 3 of 12". Only the first was
-> right. `09a` and `09b` are **positive** (+0.23, +0.21) — the sign appears to have
-> been taken from the sentence's own claim that the correlation is "sometimes
-> negative" rather than from the data, which inverts the point being made, since a
-> positive ρ means the two rankings *agree* in those studies. `09b`'s 0.29 was the
-> magnitude of the pre-tetrachoric-fix aggregate; `09a`'s 0.23 matched neither era
-> when it was written. And "3 of 12" had the right numerator against the wrong
-> denominator. Nothing detected any of it, because prose is not recomputed — which
-> is why the figures are now a pinned table with a recipe in
-> `R/08_published_numbers.R`, like every other published table here.
->
-> The pin did its job at the 2.1.0 regeneration (2026-09-08): six rows moved, the
-> test failed on each, and the table above was rewritten from the recipe's output.
-> `08a` −0.59 → −0.40 and `08b` 0.24 → 0.34 come from the 2.0.1 `smd_var` change
-> (the `bonett` / `morris_dz` / `morris_dav` SEs shrink by J, so their coverage
-> deviations re-order); `09a` 0.23 → 0.22 and `09b` 0.21 → 0.22 from the 2.0.1
-> back-transformed `lipsey_cooper` r interval; `02a` 0.27 → 0.64 and `02b` 0.29 → 0.09
-> from re-targeting `viechtbauer` at the observed split (see the study 02 note),
-> which moves its |bias| rank in a 9-method field. "3 of 10" and the −0.89 to +0.89
-> range are unchanged; the magnitudes at k = 6–10 move by tenths between
-> regenerations, one more reason not to lean on any single value.
+| study | scale | methods | common conditions | full grid | Spearman rho | best on bias = best on coverage? |
+| --- | --- | --- | --- | --- | --- | --- |
+| `02a_cor_to_smd_GROUPS` | reported | 9 |  60 |  60 | 0.64 | no |
+| `02b_cor_to_smd_CONT` | reported | 9 |  60 |  60 | 0.09 | no |
+| `07a_ancova_to_smd_d` | reported | 4 | 480 | 480 | 0.60 | no |
+| `07b_ancova_to_smd_g` | reported | 4 | 480 | 480 | 0.80 | yes |
+| `08a_pre_post_to_smd_d` | reported | 6 | 432 | 432 | -0.40 | no |
+| `08b_pre_post_to_smd_g` | reported | 6 | 432 | 432 | 0.34 | yes |
+| `09a_or_to_cor_CONT` | r | 5 | 120 | 120 | 0.60 | no |
+| `09a_or_to_cor_CONT` | z | 5 | 120 | 120 | 0.30 | no |
+| `09b_or_to_cor_CAT` | r | 5 |  99 | 100 | 0.30 | yes |
+| `09b_or_to_cor_CAT` | z | 5 |  99 | 100 | 0.60 | no |
 
 **The sort column is shown explicitly**, because it is not the deviation of the
 mean beside it. It is the mean deviation *per condition* — a method covering 0.90
@@ -1376,14 +1301,11 @@ than printing a number that cannot be read.
 
 Three defaults are deliberate, because each prevents a misreading:
 
-- **The Monte Carlo resolution band.** Every panel carries a shaded band of
-  ±2 × the median MCSE of its own cells — the `k = 2` convention of
-  `mc_resolvable()` in `R/03_performance.R`. A difference that stays inside the
-  band is smaller than the simulation's own noise and is not a result. The band
-  is computed **per panel, not once per plot**: MCSE shrinks with sample size, so
-  a single global band would be far too narrow at small *n* and too wide at large
-  *n*, misstating resolvability exactly where the question matters. Watching it
-  contract from *n* = 25 to *n* = 300 is the point.
+- **The Monte Carlo uncertainty guide.** Each panel shows a shaded region around
+  the reference, with half-width twice the median cell MCSE. It describes typical
+  marginal simulation precision in that panel. It is neither a simultaneous
+  confidence band nor a test of differences between methods. Each point also
+  carries its own one-MCSE error bar.
 - **A shared vertical scale.** Free scales let each panel pick its own range, so
   the axis labels collide and panels cannot be compared. There is a checkbox for
   the rare case where free scales are what you want.
@@ -1392,6 +1314,12 @@ Three defaults are deliberate, because each prevents a misreading:
   Plotting both against one axis compares quantities that are not on the same
   scale, and the larger *z* values flatten the *r* values. Where such suffixes
   exist the app offers them as a switch and shows one group at a time.
+
+MCSEs also carry assumptions. The empirical-SE MCSE uses a normal-sampling
+approximation, and the SE-ratio MCSE approximates uncertainty from its empirical-SE
+denominator. They can be inaccurate for heavy-tailed estimator distributions;
+Study 11's stability diagnostics examine that limitation. Coverage summaries are
+conditional on evaluable intervals and should be read with their retained counts.
 
 The target selector is populated from the file rather than assumed, because the
 target names are study-specific: most studies record `own` / `population` /
@@ -1470,10 +1398,12 @@ apply a different floor. Note also that the surviving replications are in genera
 *selected* subset, so a statistic computed over a handful of them is conditional on
 the estimator not having failed.
 
-**Monte Carlo error is not the binding constraint.** MCSE on coverage at p=0.95 is
-0.0044 at nrep=2500 and 0.0022 at 10000; the contrasts of interest are far larger.
-Do not spend compute raising nrep — spend it on the design factors that are
-currently missing (unequal arm SDs, q ≠ 1, non-normal outcomes).
+**Choose precision for the stated comparison.** A single coverage proportion near
+0.95 has MCSE about 0.0069 at 1,000 replications, 0.0044 at 2,500 and 0.0022 at
+10,000. A difference between methods needs its paired MCSE; it can be more precise
+than those marginal values. Extra replications may resolve a close contrast,
+while design extensions are needed to study unequal arm SDs, q ≠ 1 or non-normal
+outcomes.
 
 **Requirements:** R ≥ 4.5, `pkgload`, `MASS`, `parallel`, and metaConvert's own
 dependencies. The archived scripts additionally need `MonteCarlo`, which was

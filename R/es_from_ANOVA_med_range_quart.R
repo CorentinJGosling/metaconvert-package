@@ -39,7 +39,13 @@
 #'
 #' The denominator shown above is a large-sample approximation. When \eqn{Q = (n - 1)/4}
 #' is no greater than 50 - that is, for group sample sizes up to 201 - the tabulated
-#' constant of Wan et al. (2014) is used in its place.
+#' constant of Wan et al. (2014) is used in its place. Wan's Table 2 is indexed by
+#' \eqn{Q} and assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the paper gives no rule,
+#' and this function (like the \pkg{meta} package) reads the entry at
+#' \eqn{\lceil Q \rceil}, i.e. the constant of the next tabulated sample size. That
+#' constant is slightly larger than the closed form above (by 8\% at \eqn{n = 6},
+#' 3.6\% at \eqn{n = 10}, 0.5\% at \eqn{n = 20}), so the recreated SD is
+#' correspondingly smaller at such \eqn{n}.
 #'
 #' **From these means+SD, the function computes MD, D and G** using formulas
 #' described in \code{\link{es_from_means_sd}()}.
@@ -145,6 +151,10 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #' is replaced by a tabulated constant of Wan et al. (2014) at small samples: the range
 #' factor for group sample sizes no greater than 50, and the interquartile factor when
 #' \eqn{Q = (n - 1)/4} is no greater than 50 - that is, for group sample sizes up to 201.
+#' The interquartile table assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the entry at
+#' \eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
+#' \code{\link{es_from_med_quarts}}. A summary whose recreated SD is not positive
+#' (a transposed q1/q3, or a zero range and interquartile range) returns \code{NA}.
 #'
 #' **From these means+SD, the function computes MD, D and G** using formulas
 #' described in \code{\link{es_from_means_sd}()}.

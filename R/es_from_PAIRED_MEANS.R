@@ -29,6 +29,10 @@
 #'       is Morris's (2008) \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
 #'       assumes the two arms' true standardizing SDs are equal.
 #'   }
+#'   For pooled \code{bonett}, only the baseline SD is pooled. Its leading sampling
+#'   variance uses \eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
+#'   allowing the two arms to have different change variances, including unequal arm sizes.
+#'   The point estimate and the selected small-sample variance convention are unaffected.
 #' @param reverse_means_pre_post a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details

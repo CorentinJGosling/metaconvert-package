@@ -111,9 +111,9 @@
 
   lo_raw <- ifelse(user_gave_ci, ifelse(natural_ratio, log_lo, user_ci_lo), z_lo)
   up_raw <- ifelse(user_gave_ci, ifelse(natural_ratio, log_up, user_ci_up), z_up)
-  # The user's own bounds are restored verbatim here, so a transposed pair would be
-  # handed back transposed. This is the only route in the package that can emit an
-  # inverted interval without also emitting a negative SE. See R/internal_guards.R.
+  # The user's own bounds are handed back, ordered: a transposed pair is the same
+  # interval (.ci_lower / .ci_upper, see R/internal_guards.R), so this route cannot
+  # emit an inverted interval.
   list(lo = .ci_lower(lo_raw, up_raw), up = .ci_upper(lo_raw, up_raw),
        user_gave_ci = user_gave_ci)
 }

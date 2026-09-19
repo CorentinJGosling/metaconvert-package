@@ -14,7 +14,10 @@ to the same multi-arm trial.}
 
 \item{pool_side}{character string: column name whose values indicate which
 side to pool (\code{"exp"} or \code{"nexp"}) or \code{NA} for single-comparison rows
-that should be left unchanged.}
+that should be left unchanged.
+Tagged rows must have a non-missing \code{study_id}; otherwise the function
+stops and reports their row numbers. Untagged rows may have missing IDs and
+pass through independently.}
 
 \item{method}{either \code{"pool"} (Cochrane-recommended pooling of summary
 statistics) or \code{"split"} (divide the shared arm's sample size).
@@ -53,13 +56,27 @@ against the shared arm; keeping the first arm's value beside the pooled
 sample size would combine a statistic from one comparison with the sample
 size of another (Cochrane Handbook Table 23.3.a pools summary statistics,
 not test statistics). The columns set to NA are listed in the warning.
+\item Every pooled statistic needs its input for EVERY arm being pooled. An
+arm whose event count, mean, SD (or SE) or person-time is missing makes the
+corresponding pooled value \code{NA}, named in the warning: a partial sum of
+events would count the unreported arm as having none, and one arm's SD is
+not the SD of the composite arm. The sample size is still summed.
 }
 Returns one row per multi-arm group.
 
-With \code{method = "split"}, the shared arm's sample size (and event counts)
-is divided equally across comparisons. Each comparison retains its own arm
-data unchanged, so the output has the same number of rows as the input but
-with adjusted sample sizes on the shared side. Simpler but slightly
+With \code{method = "split"}, the shared arm's sample size is divided equally
+across comparisons (Cochrane Handbook 23.3.4), and its 2x2 counts with it, so
+that in every output row \code{events + non-events = n} while the column totals
+are preserved. Each comparison retains its own arm data unchanged, and the
+shared arm's mean and SD are preserved: a standard error, confidence interval or
+plot error bar on the shared arm is rescaled by \code{sqrt(n_old / n_new)} so the
+SD it implies does not change. Comparison-level statistics whose value depends
+on the shared arm's original n (test statistics, p-values, and the SEs and
+confidence limits of a contrast, \code{student_t}, \code{md_se}, \code{or_ci_*},
+\code{chisq}, ...) cannot be made consistent with the divided n and are set to
+\code{NA}, listed in a warning; the n-free point estimates (\code{cohen_d},
+\code{md}, \code{or}, \code{pearson_r}, ...) are kept and \code{\link{convert_df}}
+rebuilds their uncertainty from the divided n. Simpler than pooling but slightly
 conservative.
 }
 \examples{

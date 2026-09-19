@@ -61,6 +61,38 @@ test_that("the app's helpers were picked up from app.R", {
     expect_true(exists(nm, envir = .app_env), info = nm)
 })
 
+test_that("scorecards compare selected methods on the same evaluable conditions", {
+  d <- data.frame(n = c(25, 25, 50, 50, 100),
+                  method = c("a", "b", "a", "b", "a"),
+                  target = "population", bias = c(0, 0, 0, 1, 1),
+                  coverage = c(.95, .96, .9, NA, .8), nonest_rate = c(0, 0, 0, .8, 0))
+  common <- .get(".rank_common_rows")
+  out <- common(d, c("bias", "coverage"), "n", c("a", "b"))
+  expect_equal(out$data$n, c(25, 25))
+  expect_equal(out$retained, 1L)
+  expect_equal(out$total, 3L)
+  expect_equal(out$full$nonest_rate, d$nonest_rate)
+  bias_only <- common(d, "bias", "n", c("a", "b"))
+  expect_equal(bias_only$retained, 2L)
+  none <- common(d, "coverage", "n", c("a", "b", "missing"))
+  expect_equal(nrow(none$data), 0L)
+  mixed <- rbind(d, transform(d, target = "own"))
+  expect_error(common(mixed, "bias", "n", c("a", "b")), "one target")
+})
+
+test_that("the dashboard labels and suppresses unsupported self-centred uncertainty", {
+  d <- data.frame(target = c("centred", "population"), bias_mcse = .01,
+                  coverage_mcse = .01, bias = 0, coverage = .95)
+  shown <- .get(".dashboard_data")(d)
+  expect_true(all(is.na(shown[1, c("bias_mcse", "coverage_mcse")])))
+  expect_equal(shown[2, ], d[2, ])
+  expect_match(.get("pretty_target")("centred"), "descriptive")
+  expect_match(.get(".target_note")("centred"), "zero by construction")
+  expect_match(.get(".target_note")("centred"), "not calibrated")
+  expect_false(.get(".has_mcse")(shown[1, ], "coverage"))
+  expect_true(.get(".has_mcse")(shown[2, ], "coverage"))
+})
+
 test_that("01b no longer opens on a target neither route estimates", {
   tg <- unique(.agg("01b_smd_to_cor_z")$target)
   d <- .get("default_target")

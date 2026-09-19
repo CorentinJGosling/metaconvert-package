@@ -9,7 +9,6 @@
   #   "hedges_olkin" (opt-in) = Hedges & Olkin (1985) / Viechtbauer (2007),
   #     metafor's own default: v_g = 1/n1 + 1/n2 + g^2/(2N), v_d = v_g / cm^2. This
   #     unifies the endpoint/between-group family with the pre/post family.
-  # The metafor codes "LS2"/"LS" are kept as accepted synonyms.
   # The metafor codes are deliberately NOT accepted from users (pinned by
   # tests_save/checked/test-endpoint-smd-variance.R); internal callers that already
   # hold a canonical label use .smd_var_canonical() instead.

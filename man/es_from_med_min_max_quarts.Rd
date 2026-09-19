@@ -84,6 +84,10 @@ The two normal-quantile factors shown above are large-sample approximations, and
 is replaced by a tabulated constant of Wan et al. (2014) at small samples: the range
 factor for group sample sizes no greater than 50, and the interquartile factor when
 \eqn{Q = (n - 1)/4} is no greater than 50 - that is, for group sample sizes up to 201.
+The interquartile table assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the entry at
+\eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
+\code{\link{es_from_med_quarts}}. A summary whose recreated SD is not positive
+(a transposed q1/q3, or a zero range and interquartile range) returns \code{NA}.
 
 \strong{From these means+SD, the function computes MD, D and G} using formulas
 described in \code{\link{es_from_means_sd}()}.

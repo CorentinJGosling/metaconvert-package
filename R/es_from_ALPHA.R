@@ -21,7 +21,9 @@
 #'   it is about 22% too small (coverage .89) and on dichotomous items about 37% too small
 #'   (coverage .78, reproducing Maydeu-Olivares et al. (2007) Table 5, and \emph{not}
 #'   improving with \eqn{n}). Flag V44 identifies the affected rows from \code{scale_mean},
-#'   \code{n_response_categories} and \code{scale_min}.
+#'   \code{n_response_categories} and \code{scale_min}. It also detects the equivalent
+#'   ceiling effect after reversing every item's score, using the distance to the
+#'   nearer endpoint, and applies only when this analysis uses the closed-form SE.
 #' @param alpha_to_es method used to compute the effect size from Cronbach's alpha.
 #'   Must be one of \code{"bonett"} (default), \code{"raw"} or \code{"hakstian_whalen"}.
 #'
@@ -63,6 +65,10 @@
 #'     symmetrised first;
 #'   \item otherwise the closed-form \eqn{(n, k)} standard error below.
 #' }
+#' A confidence limit of 1 is finite on the raw and Hakstian-Whalen scales and is
+#' retained there. It cannot supply a CI-derived standard error on the Bonett scale,
+#' where \eqn{\ln(1 - 1)} is infinite. This does not change the separate rule for
+#' a coefficient estimate equal to 1 on a transformed scale, which is not pooled.
 #' \code{n_sample} and \code{n_items} gate only the third route, not the point estimate, so a
 #' study reporting \emph{"alpha = .88, 95% CI .85 to .91"} without an item count is usable
 #' rather than being dropped whole. A row with none of the three keeps its effect size and
@@ -282,9 +288,9 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   }
 
   # 2. otherwise the reported CI, transformed at the BOUNDS so an asymmetric interval
-  #    maps correctly rather than being symmetrised first. A bound of exactly 1 has no
-  #    log(1 - .) or (1 - .)^(1/3), so it is excluded on those scales only.
-  ci_usable <- if (identical(alpha_to_es, "raw")) rep(TRUE, n) else (ci_lo < 1 & ci_up < 1)
+  #    maps correctly rather than being symmetrised first. At a bound of exactly 1,
+  #    the HW cube root is finite; only the Bonett logarithm is undefined.
+  ci_usable <- if (identical(alpha_to_es, "bonett")) (ci_lo < 1 & ci_up < 1) else rep(TRUE, n)
   ci_usable[is.na(ci_usable)] <- FALSE
   # An interval that does not bracket its own point estimate is self-contradictory, and
   # its width is not that estimate's precision. es_from_icc() already refuses it; the

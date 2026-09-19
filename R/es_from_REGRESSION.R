@@ -191,6 +191,9 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' The Fisher's z transformation and its variance are:
 #' \deqn{z_p = atanh(r_p)}
 #' \deqn{var(z_p) = \frac{1}{n - n\_covariates - 3}}
+#' The 95\% confidence interval for the partial correlation is the back-transformed
+#' Fisher-z interval, \eqn{\tanh(z_p \pm 1.96\sqrt{var(z_p)})}. It stays within
+#' \code{[-1, 1]}; the sampling variance of \eqn{r_p} above is retained for meta-analysis.
 #'
 #' Cohen's d, Hedges' g and odds ratio are then converted from the partial correlation
 #' using the calculations of the \code{\link{es_from_pearson_r}} function.
@@ -285,8 +288,6 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   rp <- ifelse(reverse_linreg_t, -rp, rp)
 
   rp_se <- sqrt((1 - rp^2)^2 / df)
-  rp_ci_lo <- rp - qt(.975, df) * rp_se
-  rp_ci_up <- rp + qt(.975, df) * rp_se
 
   zp <- atanh(rp)
   # target Fisher-z variance of a partial correlation controlling for
@@ -295,6 +296,11 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   zp_se <- sqrt(1 / (df - 1))
   zp_ci_lo <- zp - qnorm(.975) * zp_se
   zp_ci_up <- zp + qnorm(.975) * zp_se
+  # Retain the published raw-scale SE, but construct the interval on Fisher's
+  # scale. The former rp +/- t*SE interval escaped [-1,1] and under-covered at
+  # small residual df (about 91% null coverage at df=8 for a nominal 95% CI).
+  rp_ci_lo <- tanh(zp_ci_lo)
+  rp_ci_up <- tanh(zp_ci_up)
 
   # n_sample with one arm determines the other; n_sample alone splits 50/50
   # (.fill_arms(), the rule .es_from_d() applies to the J and CI df below).

@@ -39,7 +39,12 @@ so that it is on the same scale as the rest of the pool, and the row is flagged
 cannot be performed, and the row is set to \code{NA} with an \code{[INVALID]} flag rather
 than pooled as if it were single-measures - entering an ICC(2,k) as if it were ICC(2,1)
 overstates the reliability by up to 1.9 log units (k = 10, ICC = 0.95) while leaving the
-standard error almost unchanged, so nothing downstream reveals the error.}
+standard error almost unchanged, so nothing downstream reveals the error.
+
+Average-measures ANOVA estimates and their confidence limits may be below -1:
+for example, ICC(3,k) is \eqn{1 - MSE/MSR}, which has no finite lower bound.
+Finite values at or below 1 are therefore validated on the average-measures
+scale before the step-down. Single-measurement inputs retain the \code{[-1, 1]} bounds.}
 
 \item{icc_se}{standard error of the ICC, \strong{on the natural (raw ICC) scale}.
 Optional. When supplied it takes precedence over the closed-form \code{(n, k)}
@@ -159,7 +164,7 @@ over-weighting it. A standard error the study itself reported is kept either way
 since the option targets the approximation rather than the row, which is why
 supplying \code{icc_se} or a CI is the better fix where the study offers one.
 
-Both default to \code{"compute"} in 2.1.0, for backward compatibility and because
+Both default to \code{"compute"} in 2.0.1, for backward compatibility and because
 the archived reference suite pins the computed value; \code{"drop"} is expected to
 become the default in a future release. If the raters are known to be exchangeable
 the approximation is accurate and \code{"compute"} is correct. Consistency ICCs are

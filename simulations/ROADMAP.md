@@ -538,13 +538,13 @@ the four `or_to_cor` options too, so the position needs stating rather than leav
 implicit. Measured from `09a_or_to_cor_CONT_nrep1000.csv`:
 
 <!-- pinned: roadmap26-or-to-cor -->
-| option | mean \|bias\| vs **own** | vs **population tetrachoric** | worst coverage† | margin drift* |
-|---|---|---|---|---|
-| `2x2_tetrachoric` (reference) | 0.0197 | 0.0197 | 0.821 | **0.0126** |
-| **`bonett`** (default) | 0.0195 | 0.0195 | **0.940** | **0.0212** |
+| option | mean \|bias\| to own target | mean \|bias\| to population | worst coverage | margin drift |
+| --- | --- | --- | --- | --- |
+| `2x2_tetrachoric` | 0.0197 | 0.0197 | 0.821 | 0.0126 |
+| `bonett` | 0.0195 | 0.0195 | 0.940 | 0.0212 |
 | `digby` | 0.0201 | 0.0201 | 0.906 | 0.1205 |
 | `pearson` | 0.0223 | 0.0223 | 0.902 | 0.1245 |
-| `lipsey_cooper` | 0.0231 | **0.0870** | **0.000** | 0.1127 |
+| `lipsey_cooper` | 0.0231 | 0.0870 | 0.000 | 0.1127 |
 
 \* range of bias across the margin grid at ρ = 0.5, n = 300, on the **population**
 target — i.e. how much the answer moves when only the margins change, at a fixed true

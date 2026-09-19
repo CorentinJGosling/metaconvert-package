@@ -605,12 +605,20 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett") {
     # rather than returning the reference level (fixed-effect fits, which carry
     # no prediction interval, would otherwise do exactly that, silently).
     n_coef <- if (!is.null(fit$X)) ncol(fit$X) else length(fit$beta)
-    if (isTRUE(n_coef > 1L)) {
+    # Counting coefficients is not enough: a regression through the origin
+    # (mods = ~ moderator - 1) has ONE coefficient that is a slope, and 1 - exp(slope)
+    # is a number that changes with the moderator's units (0.503 vs 0.068 for the
+    # same fit in tenths; audit 2026-09-19 F9). metafor records whether the model is
+    # intercept-only in `int.only`; require that, and fall back to the count only
+    # for objects that lack the field.
+    int_only <- if (!is.null(fit$int.only)) isTRUE(fit$int.only) else isTRUE(n_coef == 1L)
+    if (!int_only) {
       stop(paste0(
-        "'x' is a meta-regression with ", n_coef, " coefficients, which has no ",
-        "single pooled reliability to back-transform. Pass the fitted values ",
-        "instead -- reliability_backtransform(predict(x)) -- or, for named ",
-        "moderator levels, predict(x, newmods = ...)."
+        "'x' is a meta-regression (", n_coef, " coefficient", if (n_coef > 1) "s" else "",
+        ", not intercept-only), which has no single pooled reliability to ",
+        "back-transform. Pass the fitted values instead -- ",
+        "reliability_backtransform(predict(x)) -- or, for named moderator values, ",
+        "predict(x, newmods = ...)."
       ))
     }
     x <- as.numeric(fit$beta[1])

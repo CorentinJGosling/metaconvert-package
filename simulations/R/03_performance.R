@@ -113,7 +113,10 @@ performance <- function(est, se, ci_lo, ci_up, target,
 
   bias      <- mean(dev)
   emp_se    <- stats::sd(e)
-  bias_mcse <- emp_se / sqrt(n_valid)
+  ## The target may be a statistic from the SAME simulated sample. Its covariance
+  ## with est belongs in the uncertainty of the mean conversion error; sd(est)
+  ## alone is correct only for a fixed target. Keep EmpSE as the estimator's SD.
+  bias_mcse <- stats::sd(dev) / sqrt(n_valid)
 
   ## MCSE of the empirical SE (Morris et al. eq. 8)
   emp_se_mcse <- emp_se / sqrt(2 * (n_valid - 1))

@@ -77,6 +77,10 @@ construction used by \code{cor.test()} and by 'metafor'), so it always lies with
 \deqn{increase = ifelse(unit\_type == "sd", unit\_increase\_iv * sd\_iv, unit\_increase\_iv)}
 \deqn{d = \frac{r * increase}{sd\_iv * \sqrt{1 - r^2}}}
 \deqn{d\_se = abs(d) * \sqrt{\frac{1}{r^2 * (n\_sample - 3)} + \frac{1}{2*(n\_sample - 1)}}}
+The standard error is evaluated in an algebraically equivalent form that remains
+finite at \eqn{r = 0}. At zero correlation its continuous limit is
+\eqn{abs(increase/sd\_iv)/\sqrt{n\_sample - 3}}, so precision still depends on
+the chosen exposure contrast.
 The resulting Cohen's d is the average increase in the dependent variable associated with an increase of x units in the independent variable (with x = \code{unit_increase_iv}).
 
 \strong{B.} Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"})

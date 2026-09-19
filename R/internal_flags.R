@@ -719,6 +719,12 @@
     }
   }
 
+  # Average-measures ICC estimates and CI bounds are not bounded below by -1.
+  # Determine the reported unit before applying V11, which precedes step-down.
+  icc_average_input <- if ("icc_type" %in% colnames(x)) {
+    .icc_is_average(.normalise_icc_type(x$icc_type, warn = FALSE))
+  } else rep(FALSE, n)
+
   # V11: Bounded columns - values outside theoretical range set to missing
   # Correlations must be in [-1, 1]; reliability/proportion must be in [0, 1]
   .bounded_columns <- list(
@@ -733,7 +739,8 @@
     # an estimate above it is a Heywood case, which es_from_omega() preserves on the
     # raw scale.
     list(col = "omega",           lo = 0,    up = 1, label = "omega"),
-    # icc bounded below by -1/(k-1) >= -1
+    # Single-measure ICCs are bounded below by -1/(k-1) >= -1. Average inputs
+    # are exempted from this lower bound in the loop below, including their CIs.
     list(col = "icc",             lo = -1, up = 1, label = "ICC"),
     list(col = "prop",            lo = 0, up = 1, label = "proportion"),
     # Arm-level proportions consumed by es_from_2x2_prop()
@@ -811,6 +818,8 @@
     if (!bc$col %in% colnames(x)) next
     vals <- x[[bc$col]]
     lo_bad <- if (isTRUE(bc$open_lo)) vals <= bc$lo else vals < bc$lo
+    is_icc <- bc$col %in% c("icc", "icc_ci_lo", "icc_ci_up")
+    if (is_icc) lo_bad[icc_average_input] <- FALSE
     bad <- which(!is.na(vals) & (lo_bad | vals > bc$up))
     if (length(bad) > 0) {
       # Describe the valid range; one-sided when a bound is infinite
@@ -830,13 +839,15 @@
         for (i in bad) {
           row_issues[[i]] <- c(row_issues[[i]],
             sprintf("[INVALID] Out-of-range %s: '%s' = %g (valid: %s), set to missing",
-                    bc$label, bc$col, vals[i], range_txt))
+                    bc$label, bc$col, vals[i],
+                    if (is_icc && icc_average_input[i]) "<= 1" else range_txt))
         }
       } else {
         for (i in bad) {
           row_issues[[i]] <- c(row_issues[[i]],
             sprintf("[INVALID] Out-of-range %s: '%s' = %g (valid: %s)",
-                    bc$label, bc$col, vals[i], range_txt))
+                    bc$label, bc$col, vals[i],
+                    if (is_icc && icc_average_input[i]) "<= 1" else range_txt))
         }
       }
     }
@@ -1011,7 +1022,7 @@
   # silent on the HW boundary row -- the unexplained drop it exists to prevent -- while
   # its own bonett remedy string sent the reader to that very scale.
   #
-  # 2.1.0 (audit round 2): the raw scale no longer keeps the boundary either. Its map
+  # Pre-release audit round 2: the raw scale no longer keeps the boundary either. Its map
   # is the identity, but the closed-form variance there is exactly 0, and a zero
   # sampling variance is not poolable (rma() aborts on it; Tier-2 flagged the row
   # [INVALID] "SE is zero" while V40 called it usable). es_from_cronbach_alpha() now
@@ -1071,29 +1082,37 @@
   # common test-retest case is unchanged.
   #
   # The floor is the bound on a SINGLE-measurement ICC and must not be applied to an
-  # average-measures one. For an ICC(2,k)/ICC(3,k) the reported quantity is rho_k, and
-  # the inverse Spearman-Brown map rho_1 = rho_k / (k - (k-1) rho_k) sends every rho_k
-  # in [-1, 1] to a rho_1 at or above -1/(2k-1), which is above -1/(k-1); so no
-  # in-range average-measures ICC can violate the single-measures floor. V41 was
-  # declaring such values "[INVALID] Impossible ICC" and, under the default
-  # correct_inputs = TRUE, destroying a number the route itself computes correctly --
-  # the row losing at the same time the [INFO] step-down note it would otherwise have
-  # carried, which is the contradictory-flag pair the V41/V25 interlock exists to
-  # avoid. V41's own justification does not transfer either: the stepped-down
-  # rho_1 >= -1/(2k-1) bounds the (1 + (k-1)rho) SE factor at >= k/(2k-1) >= 0.5, so
-  # at most ~4x weight inflation rather than the 18.8x the single-measures case gives.
+  # average-measures one. For finite rho_k <= 1, the inverse Spearman-Brown map
+  # rho_1 = rho_k / (k - (k-1)rho_k) stays above -1/(k-1), approaching that bound
+  # as rho_k tends to -Inf. Applying the single-measures bound before conversion
+  # would remove valid negative ANOVA estimates.
   icc_below_floor <- rep(FALSE, nrow(x))
   if ("icc" %in% colnames(x) && "n_measurements" %in% colnames(x)) {
     icc_v <- x[["icc"]]
     k_v   <- suppressWarnings(as.numeric(x[["n_measurements"]]))
-    floor_v <- -1 / (k_v - 1)
+    n_v   <- if ("n_sample" %in% colnames(x)) suppressWarnings(as.numeric(x[["n_sample"]]))
+             else rep(NA_real_, nrow(x))
+    # The bound depends on the ESTIMATOR (audit 2026-09-19 F6). -1/(k-1) is the
+    # floor of the one-way and two-way CONSISTENCY estimators. The absolute-agreement
+    # ICC(2,1) denominator also carries k(MSC - MSE)/n, which is negative when the
+    # raters agree more than chance, so its finite-sample estimate can go below
+    # -1/(k-1): the admissible floor is -1/(k - 1 - k/n), which needs n_sample and
+    # tends to -1/(k-1) only as n grows. Ten subjects, three raters, ICC(2,1) = -0.55
+    # (psych::ICC agrees) was deleted as impossible against -0.5. Without n_sample
+    # the agreement floor is unknown and only V11's [-1, 1] applies.
+    is_agreement <- !grepl("consistency", icc_type_eff, fixed = TRUE)
+    floor_v <- ifelse(is_agreement,
+                      ifelse(!is.na(n_v) & is.finite(n_v) & (k_v - 1 - k_v / n_v) > 0,
+                             -1 / (k_v - 1 - k_v / n_v), -1),
+                      -1 / (k_v - 1))
+    floor_lab <- ifelse(is_agreement, "-1/(k-1-k/n)", "-1/(k-1)")
     icc_below_floor <- !is.na(icc_v) & !is.na(k_v) & is.finite(k_v) & k_v >= 2 &
       icc_v >= -1 & icc_v < floor_v &        # >= -1: below that is V11's job
       !icc_is_avg_col                        # average-measures: a different bound
     for (i in which(icc_below_floor)) {
       msg <- sprintf(
-        "[INVALID] Impossible ICC for %g measurements: 'icc' = %g is below the lower bound -1/(k-1) = %g",
-        k_v[i], icc_v[i], floor_v[i])
+        "[INVALID] Impossible ICC for %g measurements: 'icc' = %g is below the lower bound %s = %g",
+        k_v[i], icc_v[i], floor_lab[i], floor_v[i])
       if (correct_inputs) {
         x[["icc"]][i] <- NA_real_
         msg <- paste0(msg, ", set to missing")
@@ -1156,8 +1175,8 @@
     k_col    <- icc_k_col
     icc_v    <- x[["icc"]]
     is_avg   <- icc_is_avg_col
-    can_step <- is_avg & !is.na(k_col) & is.finite(k_col) & k_col >= 2 &
-      abs(icc_v) <= 1
+    can_step <- is_avg & is.finite(k_col) & k_col >= 2 &
+      is.finite(icc_v) & icc_v <= 1
     dropped  <- is_avg & !can_step        # es_from_icc() sets these to NA
 
     for (i in which(can_step)) {
@@ -2051,7 +2070,7 @@
       paste(parts, collapse = " and "), mean_note))
   }
 
-  # V44: floor effect in the response distribution, which is the property that
+  # V44: floor or ceiling effect in the response distribution, which is the property that
   # governs how wrong the (n, k) closed-form reliability variance is.
   #
   # It is not the category count. The obvious gate would be "dichotomous items are
@@ -2063,6 +2082,8 @@
   # standardised position
   #
   #     floor_position = (scale_mean / n_items - scale_min) / (n_response_categories - 1)
+  # Use min(floor_position, 1 - floor_position): reversing every item's score leaves
+  # the covariance matrix, reliability and its sampling variance unchanged.
   #
   # has rho = -0.96 and bands identically across C = 2, 3, 5 and 7:
   #   < 0.20      c = 1.56-4.28, coverage .65-.87
@@ -2084,44 +2105,35 @@
   # pooling, while I2 is inflated by roughly 1 - 1/c even at zero true heterogeneity.
   if (all(c("scale_mean", "n_items", "n_response_categories", "scale_min") %in% colnames(x))) {
     rel_present <- rep(FALSE, n)
-    for (cf in c("cronbach_alpha", "omega")) {
-      if (cf %in% colnames(x)) rel_present <- rel_present | !is.na(x[[cf]])
-    }
-    # Only the rows whose SE will actually COME from the closed form. A study that
-    # reported its own SE or CI is unaffected by any of this, and flagging it would
-    # be noise.
-    se_reported <- rep(FALSE, n)
-    for (cc in c("cronbach_alpha_se", "cronbach_alpha_ci_lo", "cronbach_alpha_ci_up",
-                 "omega_se", "omega_ci_lo", "omega_ci_up")) {
-      if (cc %in% colnames(x)) se_reported <- se_reported | !is.na(x[[cc]])
-    }
-    # ... and only where the SE-source switch for THAT coefficient asks for it. The
-    # two switches point opposite ways by default -- alpha's closed form is on,
-    # omega's is off -- so this cannot be one flag for the sheet: on the default omega
-    # path there is no closed-form variance computed at all, the row is not even
-    # pooled, and the message would describe a calculation that never happened. Per
-    # coefficient rather than ORed across them, so a sheet holding both reports the
-    # alpha row and stays quiet on the omega one.
     uses_closed_form <- rep(FALSE, n)
-    for (cf in list(list(col = "cronbach_alpha", src = alpha_se_source,
-                         own = c("cronbach_alpha_se", "cronbach_alpha_ci_lo",
-                                 "cronbach_alpha_ci_up")),
-                    list(col = "omega", src = omega_se_source,
-                         own = c("omega_se", "omega_ci_lo", "omega_ci_up")))) {
+    # Scope the coefficient first: an unused alpha column must not describe the
+    # precision of the omega being analysed (and vice versa). Read provenance from
+    # the same calculator that sets the weight, so an incomplete/unusable CI, a
+    # transformed endpoint, or an insufficient n cannot disagree with the flag.
+    col_or_na <- function(nm) if (nm %in% colnames(x)) x[[nm]] else rep(NA_real_, n)
+    for (cf in list(list(col = "cronbach_alpha", measure = "alpha", src = alpha_se_source,
+                        scale = alpha_to_es, fun = es_from_cronbach_alpha),
+                    list(col = "omega", measure = "omega", src = omega_se_source,
+                        scale = omega_to_es, fun = es_from_omega))) {
+      if (!is.null(measure) && !identical(measure, cf$measure)) next
       if (!cf$col %in% colnames(x)) next
+      rel_present <- rel_present | !is.na(x[[cf$col]])
       if (!identical(as.character(cf$src), "closed_form")) next
-      own_se <- rep(FALSE, n)
-      for (cc in cf$own) if (cc %in% colnames(x)) own_se <- own_se | !is.na(x[[cc]])
-      uses_closed_form <- uses_closed_form | (!is.na(x[[cf$col]]) & !own_se)
+      arg_names <- c(cf$col, paste0(cf$col, c("_se", "_ci_lo", "_ci_up")),
+                     "n_sample", "n_items")
+      route_args <- setNames(lapply(arg_names, col_or_na), arg_names)
+      route_args[[paste0(cf$measure, "_to_es")]] <- cf$scale
+      route_args[[paste0(cf$measure, "_se_source")]] <- cf$src
+      source <- do.call(cf$fun, route_args)[[paste0(cf$measure, "_se_source")]]
+      uses_closed_form <- uses_closed_form | (!is.na(source) & source == "closed_form")
     }
     sm  <- suppressWarnings(as.numeric(x$scale_mean))
     ki  <- suppressWarnings(as.numeric(x$n_items))
     ncg <- suppressWarnings(as.numeric(x$n_response_categories))
     smin <- suppressWarnings(as.numeric(x$scale_min))
-    # NOT gated on se_reported: the out-of-range check below is arithmetic and holds
+    # The out-of-range check below is arithmetic and holds
     # whatever the SE comes from (a reported SE is exactly the row that IS pooled with
     # a weight); only the band is conditional, and uses_closed_form gates it there.
-    if (!is.null(measure) && !measure %in% c("alpha", "omega")) rel_present <- rep(FALSE, n)
     checkable <- which(rel_present &
                         !is.na(sm) & !is.na(ki) & !is.na(ncg) & !is.na(smin) &
                         ki > 0 & ncg > 1)
@@ -2137,7 +2149,8 @@
           item_mean, format(smin[i], scientific = FALSE), format(smax, scientific = FALSE)))
         next
       }
-      fp <- (item_mean - smin[i]) / (ncg[i] - 1)
+      position <- (item_mean - smin[i]) / (ncg[i] - 1)
+      fp <- min(position, 1 - position)
       if (!is.finite(fp) || fp >= floor_position_mild) next
       # The out-of-range check above is arithmetic and applies whatever the SE comes
       # from; the band below is a statement about the closed-form variance only.
@@ -2151,8 +2164,9 @@
       # split_adjusted, and a message quoting nothing matches every scope and is
       # duplicated into both. V23 documents the same rule.
       row_issues[[i]] <- c(row_issues[[i]], sprintf(
-        "%s Floor effect in the response distribution ('scale_mean' implies a standardised mean position of %.2f, below %.2f). The closed-form (n, k) reliability standard error is anti-conservative here: measured c (true variance / reported variance) = %s, 95%% coverage %s. The POOLED coefficient and its Hartung-Knapp CI are essentially unaffected - what is not trustworthy is I-squared, tau-squared and the prediction interval, since I-squared is inflated by about 1 - 1/c even at zero true heterogeneity",
+        "%s %s effect in the response distribution ('scale_mean' implies a standardised distance to the nearer endpoint of %.2f, below %.2f). The closed-form (n, k) reliability standard error is anti-conservative here: measured c (true variance / reported variance) = %s, 95%% coverage %s. The POOLED coefficient and its Hartung-Knapp CI are essentially unaffected - what is not trustworthy is I-squared, tau-squared and the prediction interval, since I-squared is inflated by about 1 - 1/c even at zero true heterogeneity",
         if (severe) "[UNUSUAL]" else "[INFO]",
+        if (position <= .5) "Floor" else "Ceiling",
         fp, if (severe) floor_position_severe else floor_position_mild,
         if (severe) "1.6-4.3" else "1.1-1.4",
         if (severe) "0.65-0.87" else "0.90-0.94"))
@@ -3126,15 +3140,10 @@
       }
       # package CIs: qt for d/g/md/r and dw/gw/mdw, qnorm otherwise
       # user CIs: checked against z width, t width also accepted
-      # "rp" builds its CI on the t distribution like the others, but on the
-      # regression residual df rather than N - 2: es_from_linreg_t() uses
-      # df = n_sample - n_covariates - 2 (R/es_from_REGRESSION.R:249) and
-      # rp +/- qt(.975, df) * rp_se (:268-269). Omitting it from qt_measures makes A6
-      # compare every rp CI against the Wald-z width and fire a false [DISCORDANT] at
-      # small n, up to N = 23 at 1 covariate, N = 27 at 3 and N = 37 at 10. The
-      # crossover scales with n_covariates, so adding "rp" without subtracting the
-      # covariates would only move the boundary. "zp" is excluded because it is built
-      # with qnorm (:276-277).
+      # Retain "rp" here for a source's t-based interval. Package-computed partial
+      # correlations use the Fisher back-transform expectation below; their raw SE
+      # and Fisher-z variance both depend on the regression residual df. "zp" uses
+      # qnorm directly and has no t-based alternative.
       qt_measures <- c("d", "g", "dw", "gw", "md", "mdw", "r", "rp")
       n_i <- if (!is.null(n_total)) n_total[i] else NA_real_
       # paired measures: df = n_pairs - 1 (n_total double counts the subjects)
@@ -3227,6 +3236,24 @@
         z_crit <- stats::qnorm(0.975)
       }
       expected_width <- 2 * z_crit * se[i]
+      # Partial-r keeps SE(rp) = (1-rp^2)/sqrt(df), whereas its Fisher interval
+      # uses SE(zp) = 1/sqrt(df-1), df = N-q-2. Undo the raw-scale derivative and
+      # apply the df correction before back-transforming. Expressing the expected
+      # width through the row's SE also keeps A6 sensitive to a misreported SE.
+      if (!is_user_es && identical(measure, "rp") && abs(es[i]) < 1 &&
+          !is.na(n_i) && is.finite(n_i) &&
+          !is.na(n_cov_i) && is.finite(n_cov_i) && n_cov_i >= 0 &&
+          n_i - n_cov_i - 2 >= 1) {
+        # df = 1 is accepted by the route (zp_se = sqrt(1/(df - 1)) = Inf, interval
+        # [-1, 1]); gating on df > 1 fell through to the t expectation and flagged the
+        # package's own row (audit 2026-09-13, P2-12). With df = 1 the expression below
+        # gives tanh(+/-Inf), i.e. the same width of 2 the route returned.
+        rp_df <- n_i - n_cov_i - 2
+        zp_se <- se[i] / (1 - es[i]^2) * sqrt(rp_df / (rp_df - 1))
+        zp_half_width <- stats::qnorm(.975) * zp_se
+        expected_width <- tanh(atanh(es[i]) + zp_half_width) -
+          tanh(atanh(es[i]) - zp_half_width)
+      }
       # ~10% at N=9, ~5% at N=36
       tol <- if (!is.na(n_eff) && n_eff > 0) max(0.05, 0.30 / sqrt(n_eff)) else 0.10
       # P8: raw-scale proportion CIs are deliberately clamped to [0, 1] by
@@ -3280,9 +3307,8 @@
       # This block does not receive smd_to_cor or the route, so all alternatives are
       # accepted on every package-computed r row. qnorm(.975) rather than the block's
       # own z_crit, because every back-transformed interval is built on the normal
-      # quantile whatever df A6 would otherwise have chosen. "rp" is excluded:
-      # es_from_linreg_t() really does build rp +/- qt(.975, n - q - 2) se, so it keeps
-      # the t expectation.
+      # quantile whatever df A6 would otherwise have chosen. "rp" is handled
+      # separately above, using its own residual-df Fisher variance.
       # Cost of the third accepted width, measured on a pearson_r row at r = 0.5: it
       # does not involve the row's own SE at all, so A6 tolerates a band of x0.80 to
       # x1.30 around the true width at n = 10 (x0.90 to x1.10 at n >= 40) -- a CI must
@@ -5070,8 +5096,8 @@
   }
 
   # Same, for the regression covariate count: a partial-correlation ("rp") row has
-  # its interval built on qt(.975, n_sample - n_covariates - 2), which is a different
-  # column from n_cov_ancova and a different df, so A6 needs it separately.
+  # Fisher-z variance 1/(n_sample - n_covariates - 3), while its raw-scale SE uses
+  # one additional residual df. A6 needs this count separately from n_cov_ancova.
   n_covariates_row <- if ("n_covariates" %in% colnames(raw_data)) {
     suppressWarnings(as.numeric(raw_data$n_covariates[match(res$row_id, raw_data$row_id)]))
   } else {

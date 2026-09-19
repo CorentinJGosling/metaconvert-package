@@ -238,8 +238,8 @@ missing margins are back-filled. A value supplied by the user always takes prece
 it must be a proportion in (0, 0.5], and a value outside that range is not validated
 and can drive \eqn{c} negative, which flips the sign of \code{r}.
 The derivation is skipped when the implied margins are not all strictly positive or do
-not sum to \code{n_sample}. A row that cannot use the Bonett conversion keeps the
-\code{"lipsey_cooper"} R/Z computed from the Cohen's d, and a message reports the
+not sum to \code{n_sample}. A row that cannot use the Bonett conversion falls back to
+the \code{"digby"} R/Z (which needs no margins), and a message reports the
 substitution. This decision is taken row by row and does not depend on the other rows
 of the call.
 

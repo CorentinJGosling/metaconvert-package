@@ -212,8 +212,8 @@
 #' it must be a proportion in (0, 0.5], and a value outside that range is not validated
 #' and can drive \eqn{c} negative, which flips the sign of \code{r}.
 #' The derivation is skipped when the implied margins are not all strictly positive or do
-#' not sum to \code{n_sample}. A row that cannot use the Bonett conversion keeps the
-#' \code{"lipsey_cooper"} R/Z computed from the Cohen's d, and a message reports the
+#' not sum to \code{n_sample}. A row that cannot use the Bonett conversion falls back to
+#' the \code{"digby"} R/Z (which needs no margins), and a message reports the
 #' substitution. This decision is taken row by row and does not depend on the other rows
 #' of the call.
 #'
@@ -282,6 +282,9 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
                           or_to_rr = "metaumbrella_cases",
                           or_to_cor = "bonett", reverse_or) {
+  .recycle_present_args(c("or", "logor", "logor_se", "baseline_risk", "small_margin_prop",
+                          "n_exp", "n_nexp", "n_cases", "n_controls", "n_sample", "reverse_or"),
+                        environment(), "es_from_or_se")
 
   if (!all(or_to_cor %in% c("pearson", "digby", "bonett", "lipsey_cooper"))) {
     stop(paste0("'",
@@ -766,6 +769,9 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
                        n_exp, n_nexp,
                        or_to_cor = "bonett", or_to_rr = "metaumbrella_cases",
                        reverse_or) {
+  .recycle_present_args(c("or", "logor", "n_cases", "n_controls", "n_sample",
+                          "small_margin_prop", "baseline_risk", "n_exp", "n_nexp", "reverse_or"),
+                        environment(), "es_from_or")
   if (missing(or)) {
     or <- rep(NA_real_, length(logor))
   }
@@ -860,7 +866,7 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 #' @param reverse_or a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #' @param or_to_cor formula used to convert the \code{or} value into a correlation coefficient (see details).
 #' @param or_to_rr formula used to convert the \code{or} value into a risk ratio (see details).
-#' @param max_asymmetry A percentage indicating the tolerance before detecting asymmetry in the 95% CI bounds.
+#' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
 #'
 #' @details
 #' This function computes the standard error of the (log) odds ratio
@@ -901,6 +907,10 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
                           n_cases, n_controls, n_sample, max_asymmetry = 10,
                           or_to_cor = "bonett", or_to_rr = "metaumbrella_cases",
                           reverse_or) {
+  .recycle_present_args(c("or", "or_ci_lo", "or_ci_up", "logor", "logor_ci_lo", "logor_ci_up",
+                          "baseline_risk", "small_margin_prop", "n_exp", "n_nexp", "n_cases",
+                          "n_controls", "n_sample", "reverse_or"),
+                        environment(), "es_from_or_ci")
   if (missing(or)) {
     or <- rep(NA_real_, length(logor))
   }
@@ -1028,6 +1038,10 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
                             n_exp, n_nexp, n_cases, n_controls, n_sample,
                             or_to_rr = "metaumbrella_cases",
                             or_to_cor = "bonett", reverse_or_pval) {
+  .recycle_present_args(c("or", "logor", "or_pval", "baseline_risk", "small_margin_prop",
+                          "n_exp", "n_nexp", "n_cases", "n_controls", "n_sample",
+                          "reverse_or_pval"),
+                        environment(), "es_from_or_pval")
   if (missing(or)) {
     or <- rep(NA_real_, length(logor))
   }
@@ -1162,7 +1176,10 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
                          rr_to_or = "metaumbrella",
                          reverse_logreg_t) {
 
-  len <- if (!missing(or)) length(or) else if (!missing(logor)) length(logor) else if (!missing(rr)) length(rr) else if (!missing(logrr)) length(logrr) else length(logreg_t)
+  len <- .recycle_present_args(c("or", "logor", "rr", "logrr", "logreg_t", "baseline_risk",
+                                 "small_margin_prop", "n_exp", "n_nexp", "n_cases",
+                                 "n_controls", "n_sample", "reverse_logreg_t"),
+                               environment(), "es_from_logreg_t")
 
   if (missing(or)) or <- rep(NA_real_, len)
   if (missing(logor)) logor <- rep(NA_real_, len)

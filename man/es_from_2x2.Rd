@@ -45,9 +45,10 @@ Convert a 2x2 table into several effect size measures
 \details{
 This function first computes (log) odds ratio (OR), (log) risk ratio (RR) and number needed to treat (NNT)
 from the 2x2 table. Note that if a cell is equal to 0, we applied the typical adjustment (add 0.5) to all cells.
-This adjustment feeds the OR, the RR, and the SMD (D/G) converted from the OR. It does
-\strong{not} feed anything else: the RD and the NNT are obtained from the raw cell counts, and so
-are the correlation coefficients (R/Z), which are solved from the raw table (see below).
+This adjustment feeds the OR, the RR, the RD and the NNT (the risk difference takes the
+correction exactly as \code{metafor::escalc(measure = "RD")} does by default, see below),
+and the SMD (D/G) converted from the OR. It does \strong{not} feed the correlation
+coefficients (R/Z), which are solved from the raw table (see below).
 Cohen's d (D) and Hedges' g (G) are then estimated from the OR. The correlation coefficients
 (R/Z) are \strong{not} obtained from the OR: they come from the tetrachoric solve on the 2x2 table
 itself (see below), which is a different route and returns a different value.

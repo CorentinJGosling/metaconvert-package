@@ -135,7 +135,18 @@
 .resolve_formula_alias <- function(value, opts) {
   alias <- c(control = "glass", control_robust = "glass_robust",
              viechtbauer = "hedges_olkin", cooper = "morris_drm")
+  # convert_df() accepts these values case-insensitively and with a hyphen
+  # ("Glass", "CONTROL", "hedges-olkin"); the option names are lower-case
+  # identifiers, so fold the recorded value the same way before matching, or the
+  # applied formula is never recognised as active (audit 2026-09-13, P2-2).
   value <- as.character(value)
+  folded <- gsub("-", "_", tolower(trimws(value)), fixed = TRUE)
+  # Logical options travel as "TRUE"/"FALSE" strings and must not be folded to
+  # "true"/"false", so the folded spelling is used only where it names an option
+  # or an alias; anything else keeps the recorded value.
+  use_folded <- !is.na(folded) & !value %in% opts &
+    (folded %in% opts | folded %in% names(alias))
+  value[use_folded] <- folded[use_folded]
   hit <- !is.na(value) & !value %in% opts & value %in% names(alias)
   value[hit] <- unname(alias[value[hit]])
   value[!is.na(value) & !value %in% opts] <- NA_character_
@@ -163,7 +174,7 @@
 # within convert_df(), so that column must be modified as well; otherwise the
 # user-specified value would be disregarded.
 .run_with_parameter <- function(raw_data, cargs, parameter, value, measure, exp,
-                                es_selected, hierarchy) {
+                                es_selected, hierarchy, split_adjusted = NULL) {
   dat <- raw_data[, setdiff(colnames(raw_data), .formula_result_columns()),
                   drop = FALSE]
   # the logical switches travel as "TRUE"/"FALSE" strings in .formula_parameters()
@@ -179,14 +190,35 @@
                   else measure
   args$verbose <- FALSE
   args$main_es <- TRUE
-  args$split_adjusted <- FALSE
+  # Re-run under the object's own split_adjusted and read the column(s) the user
+  # reads. Forcing split_adjusted = FALSE collapsed the two orderings into one, so
+  # when a formula made the selected crude route unestimable the next route in
+  # the COMBINED ordering took over -- an adjusted ANCOVA estimate was tabulated
+  # as the crude cor_to_smd = "mathur" result, and under selection_auto =
+  # "adjusted" the crude column was never examined at all (audit 2026-09-13,
+  # P2-1). A split object now yields one estimate per scope, tagged in `scope`.
+  split <- split_adjusted
+  if (is.null(split)) split <- cargs$split_adjusted
+  if (is.null(split)) split <- formals(convert_df)$split_adjusted
+  split <- isTRUE(split)
+  args$split_adjusted <- split
+  if (split) args$format_adjusted <- "wide"
   args$es_selected <- es_selected
   args$hierarchy <- hierarchy
   out <- try(suppressWarnings(suppressMessages(
     summary(do.call(convert_df, args), flags = FALSE, guidance = FALSE,
             include_raw = FALSE))), silent = TRUE)
   if (inherits(out, "try-error")) return(NULL)
-  out
+  pick <- function(sfx, scope) {
+    cols <- paste0(c("es", "se", "es_ci_lo", "es_ci_up", "info_used"), sfx)
+    if (!all(cols %in% colnames(out))) return(NULL)
+    data.frame(row_id = out$row_id, scope = scope,
+               es = out[[cols[1]]], se = out[[cols[2]]],
+               es_ci_lo = out[[cols[3]]], es_ci_up = out[[cols[4]]],
+               info_used = out[[cols[5]]], stringsAsFactors = FALSE)
+  }
+  if (!split) return(pick("", "all"))
+  rbind(pick("_crude", "crude"), pick("_adjusted", "adjusted"))
 }
 
 #' Sensitivity of effect sizes to alternative conversion formulas
@@ -239,10 +271,16 @@
 #' above.
 #'
 #' Each alternative estimate is obtained by re-evaluating \code{\link{convert_df}}
-#' with a single conversion parameter modified. When the original call supplied a
-#' conversion parameter as a column of the dataset rather than as a single value,
-#' the \code{deviation} of each comparison is measured against the formula that
-#' comparison itself received.
+#' with a single conversion parameter modified, under the \code{split_adjusted}
+#' setting of the original call. For an object built with
+#' \code{split_adjusted = TRUE} (the default) the crude and the adjusted estimate of
+#' a comparison are re-evaluated separately and reported on separate rows, told
+#' apart by the \code{scope} column (\code{"crude"} / \code{"adjusted"};
+#' \code{"all"} for an object built with \code{split_adjusted = FALSE}), so that an
+#' adjusted-route estimate is never tabulated as the result of a crude formula. When
+#' the original call supplied a conversion parameter as a column of the dataset
+#' rather than as a single value, the \code{deviation} of each comparison is
+#' measured against the formula that comparison itself received.
 #'
 #' For each comparison, \code{\link{convert_df}} returns one effect size, derived
 #' from one type of input data, the type selected by the hierarchy and reported
@@ -384,22 +422,29 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
     runs <- list()
     for (op in opts) {
       r <- .run_with_parameter(raw_data, cargs, pm, op, measure, exp,
-                               es_selected, hierarchy)
+                               es_selected, hierarchy,
+                               split_adjusted = attr(object, "split_adjusted"))
       if (!is.null(r)) runs[[op]] <- r
     }
     if (length(runs) < 2) {
       failed <- c(failed, pm)
       next
     }
-    # per comparison, the estimate obtained under the formula that comparison
-    # actually received: the reference against which `deviation` is measured
-    ref_es <- rep(NA_real_, nrow(raw_data))
+    # per comparison AND scope (crude / adjusted / all), the estimate obtained
+    # under the formula that comparison actually received: the reference against
+    # which `deviation` is measured
+    ref_es <- list()
     for (op in names(runs)) {
       r <- runs[[op]]
       p <- match(r$row_id, raw_data$row_id)
       sel <- !is.na(p) & !is.na(active[p]) & active[p] == op
       if (!any(sel)) next
-      ref_es[p[sel]] <- suppressWarnings(as.numeric(as.character(r$es)))[sel]
+      key <- paste(r$row_id, r$scope, sep = "\r")[sel]
+      ref_es[key] <- as.list(suppressWarnings(as.numeric(as.character(r$es)))[sel])
+    }
+    ref_of <- function(r) {
+      key <- paste(r$row_id, r$scope, sep = "\r")
+      vapply(key, function(k) if (is.null(ref_es[[k]])) NA_real_ else ref_es[[k]], numeric(1))
     }
 
     param_rows <- do.call(rbind, lapply(names(runs), function(op) {
@@ -409,6 +454,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
       data.frame(
         row_id   = r$row_id,
         study_id = study_id[p],
+        scope    = r$scope,
         parameter = pm,
         formula  = op,
         is_active = !is.na(active[p]) & active[p] == op,
@@ -418,7 +464,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
         es_ci_lo = round(suppressWarnings(as.numeric(as.character(r$es_ci_lo))), digits),
         es_ci_up = round(suppressWarnings(as.numeric(as.character(r$es_ci_up))), digits),
         deviation = if (pm %in% .scale_changing_parameters()) NA_real_ else
-          round(es_v - ref_es[p], digits),
+          round(es_v - ref_of(r), digits),
         scale_change = pm %in% .scale_changing_parameters(),
         stringsAsFactors = FALSE
       )
@@ -437,13 +483,18 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
       if (length(v) == 0) return(NA_real_)
       diff(range(v))
     }
-    by_row     <- as.character(param_rows$row_id)
+    by_row     <- paste(param_rows$row_id, param_rows$scope, sep = "\r")
     es_spread  <- vapply(split(param_rows$es, by_row), rng, numeric(1))
     se_spread  <- vapply(split(param_rows$se, by_row), rng, numeric(1))
     estimable  <- vapply(split(param_rows$es, by_row),
                          function(v) any(is.finite(v)), logical(1))
-    changed <- (!is.na(es_spread) & es_spread > tol) |
-               (!is.na(se_spread) & se_spread > tol)
+    # The spreads are computed on values already rounded to `digits`, so a genuine
+    # one-unit difference at the displayed precision is `tol` up to floating-point
+    # noise: `0.5 - 0.4 > 0.1` is FALSE in binary, and a strict comparison dropped
+    # about half of such pairs (0.070 vs 0.071 printed the all-clear; audit
+    # 2026-09-13, P2-3). Round the spread itself and accept one unit or more.
+    changed <- (!is.na(es_spread) & round(es_spread, digits) >= tol) |
+               (!is.na(se_spread) & round(se_spread, digits) >= tol)
     keep <- names(es_spread)[estimable & changed]
     if (length(keep) == 0) {
       # A parameter under which NO comparison produced an estimate has not been
@@ -495,7 +546,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
   }
 
   out <- do.call(rbind, blocks)
-  out <- out[order(out$row_id, out$parameter, !out$is_active, out$formula), ]
+  out <- out[order(out$row_id, out$scope, out$parameter, !out$is_active, out$formula), ]
   rownames(out) <- NULL
 
   smry <- .formula_spread_summary(out, digits)
@@ -518,6 +569,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
 
 .empty_formula_frame <- function() {
   out <- data.frame(row_id = numeric(0), study_id = character(0),
+                    scope = character(0),
                     parameter = character(0), formula = character(0),
                     is_active = logical(0), info_used = character(0),
                     es = numeric(0), se = numeric(0),
@@ -532,7 +584,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
 # One row per (comparison, conversion parameter): the range of estimates spanned
 # by the alternative formulas.
 .formula_spread_summary <- function(out, digits = 3) {
-  key <- paste(out$row_id, out$parameter, sep = "\r")
+  key <- paste(out$row_id, out$scope, out$parameter, sep = "\r")
   parts <- split(seq_len(nrow(out)), key)
   res <- do.call(rbind, lapply(parts, function(idx) {
     v <- out$es[idx]
@@ -544,6 +596,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
     data.frame(
       row_id  = out$row_id[idx][1],
       study_id = out$study_id[idx][1],
+      scope   = out$scope[idx][1],
       parameter = out$parameter[idx][1],
       n_formulas = length(idx),
       # formulas that produced an estimate: es_min, es_max and spread are
@@ -604,8 +657,12 @@ print.metaConvert_formulas <- function(x, ...) {
   if (is.null(fx) || nrow(fx) == 0) return(NULL)
   smry <- attr(fx, "summary")
   if (is.null(smry) || nrow(smry) == 0) return(NULL)
-  parts <- split(seq_len(nrow(smry)), smry$row_id)
-  vapply(parts, function(idx) {
+  # one token per (comparison, scope); summary() attaches each scope's token to
+  # its own flags column
+  parts <- split(seq_len(nrow(smry)), paste(smry$row_id, smry$scope, sep = "\r"))
+  row_of   <- vapply(parts, function(idx) as.character(smry$row_id[idx][1]), character(1))
+  scope_of <- vapply(parts, function(idx) as.character(smry$scope[idx][1]), character(1))
+  toks <- vapply(parts, function(idx) {
     # the formula this comparison actually received; when it produced no
     # estimate the reported range comes entirely from the alternatives
     applied <- vapply(idx, function(i) {
@@ -649,4 +706,11 @@ print.metaConvert_formulas <- function(x, ...) {
     paste0("[FORMULA] ", lead, paste(bits, collapse = " / "),
            " - a methodological choice of the analyst, not a data inconsistency")
   }, character(1))
+  # Indexed by row_id when every comparison has a single scope (an unsplit object,
+  # or a split object where only one scope was affected); by "row_id\rscope"
+  # otherwise. summary() reads the attributes, not the names.
+  names(toks) <- if (!anyDuplicated(row_of)) unname(row_of) else names(parts)
+  attr(toks, "row_id") <- unname(row_of)
+  attr(toks, "scope")  <- unname(scope_of)
+  toks
 }

@@ -85,10 +85,16 @@ Options documented under two names are evaluated once, under the name listed
 above.
 
 Each alternative estimate is obtained by re-evaluating \code{\link{convert_df}}
-with a single conversion parameter modified. When the original call supplied a
-conversion parameter as a column of the dataset rather than as a single value,
-the \code{deviation} of each comparison is measured against the formula that
-comparison itself received.
+with a single conversion parameter modified, under the \code{split_adjusted}
+setting of the original call. For an object built with
+\code{split_adjusted = TRUE} (the default) the crude and the adjusted estimate of
+a comparison are re-evaluated separately and reported on separate rows, told
+apart by the \code{scope} column (\code{"crude"} / \code{"adjusted"};
+\code{"all"} for an object built with \code{split_adjusted = FALSE}), so that an
+adjusted-route estimate is never tabulated as the result of a crude formula. When
+the original call supplied a conversion parameter as a column of the dataset
+rather than as a single value, the \code{deviation} of each comparison is
+measured against the formula that comparison itself received.
 
 For each comparison, \code{\link{convert_df}} returns one effect size, derived
 from one type of input data, the type selected by the hierarchy and reported
