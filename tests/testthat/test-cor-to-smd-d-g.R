@@ -32,9 +32,11 @@ test_that("g = J * d holds for every cor_to_smd route", {
 
 test_that("viechtbauer anchors g on transf.rtod; cooper anchors d on the point-biserial map", {
   for (r in c(-0.6, -0.2, 0, 0.3, 0.75)) {
+    # n_sample alone is inverted at the balanced split n1i = n2i = n_sample / 2
+    # (2.1.0), so g carries transf.rtod's finite-sample factor like an arms call
     v <- es_from_pearson_r(pearson_r = r, n_sample = 200, cor_to_smd = "viechtbauer")
-    expect_equal(v$g, metafor::transf.rtod(r), tolerance = 1e-12)
-    expect_equal(v$d, metafor::transf.rtod(r) / .d_j(198), tolerance = 1e-12)
+    expect_equal(v$g, metafor::transf.rtod(r, 100, 100), tolerance = 1e-12)
+    expect_equal(v$d, metafor::transf.rtod(r, 100, 100) / .d_j(198), tolerance = 1e-12)
 
     cp <- es_from_pearson_r(pearson_r = r, n_sample = 200, cor_to_smd = "cooper")
     expect_equal(cp$d, 2 * r / sqrt(1 - r^2), tolerance = 1e-12)

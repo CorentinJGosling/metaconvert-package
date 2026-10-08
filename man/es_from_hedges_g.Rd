@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_SMD.R
 \name{es_from_hedges_g}
 \alias{es_from_hedges_g}
-\title{Convert a Hedges' g value to other effect size measures (G, OR, COR)}
+\title{Convert a Hedges' g value to several effect size measures}
 \usage{
 es_from_hedges_g(
   hedges_g,
@@ -20,14 +20,24 @@ es_from_hedges_g(
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the \code{hedges_g} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_g}{a logical value indicating whether the direction of the \code{hedges_g} value should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -40,13 +50,13 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Convert a Hedges' g value to other effect size measures (G, OR, COR)
+Convert a Hedges' g value to several effect size measures
 }
 \details{
 This function estimates the standard error of the Hedges' g and the Cohen's d (D).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate standard error of Hedges'g}, the following formula is used (Hedges, 1981):
+\strong{To estimate the standard error of Hedges' g}, the following formula is used (Hedges, 1981):
 \deqn{df = n\_exp + n\_nexp - 2}
 \deqn{hedges\_g\_se = \sqrt{cohen\_d\_se^2 * J^2}}
 \deqn{hedges\_g\_ci\_lo = hedges\_g - hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
@@ -57,8 +67,7 @@ Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the C
 \deqn{cohen\_d = \frac{hedges\_g}{J}}
 \deqn{cohen\_d\_se = \sqrt{(\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2*(n\_exp+n\_nexp)})}}
 
-\strong{To estimate other effect size measures},
-calculations of the \code{\link{es_from_cohen_d}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_hedges_g(hedges_g = 0.243, n_exp = 20, n_nexp = 20)

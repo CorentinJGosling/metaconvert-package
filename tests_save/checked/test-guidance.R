@@ -95,7 +95,11 @@ test_that(".get_applicable_methods excludes variability for logor", {
 test_that(".get_applicable_methods returns only VAR methods for logvr/logcvr", {
   methods_vr <- metaConvert:::.get_applicable_methods("logvr", "")
   expect_true("variability_means_sd" %in% methods_vr)
-  expect_true("means_sd" %in% methods_vr)  # SMD_post is used for logvr
+  # was expect_true(): an SMD route never produces a VR, so suggesting one told the user
+  # to extract data that could not unlock the estimate (audit 2026-09-23 appraisal)
+  expect_false("means_sd" %in% methods_vr)
+  expect_false("means_plot" %in% methods_vr)
+  expect_false("med_quarts" %in% methods_vr)
   expect_false("or_se" %in% methods_vr)
   expect_false("cases_time" %in% methods_vr)
 })

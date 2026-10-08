@@ -19,7 +19,7 @@ es_from_prop_single_group_counts(
 \item{prop_to_es}{method used to compute the effect size from the proportion.
 Must be \code{"raw"} (default), \code{"logit"}, or \code{"freeman_tukey"}.}
 
-\item{reverse_prop}{a logical value indicating whether the direction of the proportion should be flipped.}
+\item{reverse_prop}{a logical value; if \code{TRUE}, the complement \code{1 - prop} (the proportion of non-cases) is analysed.}
 }
 \value{
 This function returns the same output as \code{\link{es_from_prop_single_group}()}.
@@ -35,7 +35,7 @@ and then calls \code{\link{es_from_prop_single_group}()}.
 The proportion is calculated as:
 \deqn{prop = \frac{n\_cases}{n\_sample}}
 
-Then, calculations of the \code{\link{es_from_prop_single_group}()} are applied.
+The effect size is then derived as in \code{\link{es_from_prop_single_group}()}.
 
 Rows where \code{n_cases > n_sample} are set to NA (both values) with a
 warning; the affected rows return NA, but do not abort the run.

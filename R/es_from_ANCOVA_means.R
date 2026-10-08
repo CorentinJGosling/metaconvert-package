@@ -2,19 +2,28 @@
 #'
 #' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
 #' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
-#' @param ancova_mean_sd_exp adjusted standard deviation of participants in the experimental/exposed group.
-#' @param ancova_mean_sd_nexp adjusted standard deviation of participants in the non-experimental/non-exposed group.
-#' @param cov_outcome_r pooled **within-group** correlation between the outcome and the
-#'   covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-#'   This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-#'   total-sample correlation, nor the square root of the whole model R-squared (which also
-#'   absorbs the group effect): both bias the effect size AND its standard error by the
-#'   same factor, so the p-value is unchanged and no quality flag can detect the error.
+#' @param ancova_mean_sd_exp covariate-adjusted standard deviation in the experimental/exposed group.
+#' @param ancova_mean_sd_nexp covariate-adjusted standard deviation in the non-experimental/non-exposed group.
+#' @param cov_outcome_r pooled within-group correlation between the outcome and the
+#'   covariate(s), or the multiple correlation when the ANCOVA model has several
+#'   covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+#'   total-sample correlation, or the square root of the model R-squared (which also
+#'   absorbs the group effect). Either one biases the effect size and its standard error
+#'   by the same factor; the p-value is unchanged, so no quality flag can detect the
+#'   error.
 #' @param n_cov_ancova number of covariates in the ANCOVA model.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_ancova_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -22,11 +31,11 @@
 #' Cohen's d (D) and Hedges' g (G) from the adjusted means and standard deviations.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' This function starts by estimating the non-adjusted standard deviation of the two groups (formula 12.24 in Cooper);
+#' This function starts by estimating the non-adjusted standard deviation of the two groups (formula 12.24 in Cooper):
 #' \deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
 #' \deqn{mean\_sd\_nexp = \frac{ancova\_mean\_sd\_nexp}{\sqrt{1 - cov\_outcome\_r^2}}}
 #'
-#' **To obtain the mean difference**, the following formulas are used (authors calculations):
+#' **To obtain the mean difference**, the following formulas are used (authors' calculations):
 #' \deqn{md = ancova\_mean\_exp - ancova\_mean\_nexp}
 #' \deqn{md\_se = \sqrt{\frac{ancova\_mean\_sd\_exp^2}{n\_exp} + \frac{ancova\_mean\_sd\_nexp^2}{n\_nexp}}}
 #' \deqn{md\_ci\_lo = md - md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
@@ -39,11 +48,13 @@
 #' \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 #' \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 #'
-#' **To estimate other effect size measures**,
-#' Calculations of the \code{\link{es_from_cohen_d_adj}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -82,11 +93,19 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
                                     ancova_mean_sd_exp, ancova_mean_sd_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
   reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
   if (length(reverse_ancova_means) == 1) reverse_ancova_means = c(rep(reverse_ancova_means, length(ancova_mean_exp)))
   if (length(reverse_ancova_means) != length(ancova_mean_exp)) stop("The length of the 'reverse_ancova_means' argument is incorrectly specified.")
 
+  # A negative SD is impossible; it was squared away below into an ordinary-looking
+  # estimate, where es_from_means_sd() refuses it (audit 2026-10-07). Zero is kept for
+  # one arm, as there.
+  ancova_mean_sd_exp <- .nonneg_or_na(ancova_mean_sd_exp)
+  ancova_mean_sd_nexp <- .nonneg_or_na(ancova_mean_sd_nexp)
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   df <- n_exp + n_nexp - 2 - n_cov_ancova
   ancova_mean_sd_pooled <- sqrt(((n_exp - 1) * ancova_mean_sd_exp^2 +
     (n_nexp - 1) * ancova_mean_sd_nexp^2) / (n_exp + n_nexp - 2))
@@ -114,19 +133,28 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #'
 #' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
 #' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
-#' @param ancova_mean_se_exp adjusted standard error of participants in the experimental/exposed group.
-#' @param ancova_mean_se_nexp adjusted standard error of participants in the non-experimental/non-exposed group.
-#' @param cov_outcome_r pooled **within-group** correlation between the outcome and the
-#'   covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-#'   This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-#'   total-sample correlation, nor the square root of the whole model R-squared (which also
-#'   absorbs the group effect): both bias the effect size AND its standard error by the
-#'   same factor, so the p-value is unchanged and no quality flag can detect the error.
+#' @param ancova_mean_se_exp standard error of the adjusted mean of the experimental/exposed group.
+#' @param ancova_mean_se_nexp standard error of the adjusted mean of the non-experimental/non-exposed group.
+#' @param cov_outcome_r pooled within-group correlation between the outcome and the
+#'   covariate(s), or the multiple correlation when the ANCOVA model has several
+#'   covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+#'   total-sample correlation, or the square root of the model R-squared (which also
+#'   absorbs the group effect). Either one biases the effect size and its standard error
+#'   by the same factor; the p-value is unchanged, so no quality flag can detect the
+#'   error.
 #' @param n_cov_ancova number of covariates in the ANCOVA model.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_ancova_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -140,7 +168,10 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #' Calculations of the \code{\link{es_from_ancova_means_sd}()} are then applied.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -156,9 +187,9 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
 #' @note
-#' This route has to assume the two groups were balanced on the covariate; when they were
-#' not, the effect size and its standard error are both attenuated, though less than on
-#' the routes built from a test statistic. Prefer
+#' This function has to assume that the two groups were balanced on the covariate; when
+#' they were not, the effect size and its standard error are both attenuated, though less
+#' than in the functions built from a test statistic. Prefer
 #' \code{\link{es_from_ancova_means_sd}()} when the adjusted standard deviations are
 #' reported. 
 #'
@@ -178,13 +209,16 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
                                     ancova_mean_se_exp, ancova_mean_se_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
   reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
 
 
 
-  ancova_mean_sd_exp <- ancova_mean_se_exp * sqrt(n_exp)
-  ancova_mean_sd_nexp <- ancova_mean_se_nexp * sqrt(n_nexp)
+  # the SE guard of es_from_means_se(): a non-positive SE is NA (audit 2026-10-07)
+  ancova_mean_sd_exp <- .positive_or_na(ancova_mean_se_exp) * sqrt(n_exp)
+  ancova_mean_sd_nexp <- .positive_or_na(ancova_mean_se_nexp) * sqrt(n_nexp)
 
 
   es <- es_from_ancova_means_sd(
@@ -207,17 +241,26 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #' @param ancova_mean_ci_up_exp upper bound of the adjusted 95% CI of the mean of the experimental/exposed group
 #' @param ancova_mean_ci_lo_nexp lower bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group.
 #' @param ancova_mean_ci_up_nexp upper bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group.
-#' @param cov_outcome_r pooled **within-group** correlation between the outcome and the
-#'   covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-#'   This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-#'   total-sample correlation, nor the square root of the whole model R-squared (which also
-#'   absorbs the group effect): both bias the effect size AND its standard error by the
-#'   same factor, so the p-value is unchanged and no quality flag can detect the error.
+#' @param cov_outcome_r pooled within-group correlation between the outcome and the
+#'   covariate(s), or the multiple correlation when the ANCOVA model has several
+#'   covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+#'   total-sample correlation, or the square root of the model R-squared (which also
+#'   absorbs the group effect). Either one biases the effect size and its standard error
+#'   by the same factor; the p-value is unchanged, so no quality flag can detect the
+#'   error.
 #' @param n_cov_ancova number of covariates in the ANCOVA model.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_ancova_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -231,7 +274,10 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #' Calculations of the \code{\link{es_from_ancova_means_se}()} are then applied.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -247,9 +293,9 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @note
-#' This route has to assume the two groups were balanced on the covariate; when they were
-#' not, the effect size and its standard error are both attenuated, though less than on
-#' the routes built from a test statistic. Prefer
+#' This function has to assume that the two groups were balanced on the covariate; when
+#' they were not, the effect size and its standard error are both attenuated, though less
+#' than in the functions built from a test statistic. Prefer
 #' \code{\link{es_from_ancova_means_sd}()} when the adjusted standard deviations are
 #' reported.
 #'
@@ -268,13 +314,17 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
                                     ancova_mean_nexp, ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
   reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
 
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   df_model <- n_exp + n_nexp - 2 - n_cov_ancova
 
-  ancova_se_exp <- (ancova_mean_ci_up_exp - ancova_mean_ci_lo_exp) / (2 * qt(0.975, df_model))
-  ancova_se_nexp <- (ancova_mean_ci_up_nexp - ancova_mean_ci_lo_nexp) / (2 * qt(0.975, df_model))
+  # .ci_width(): a transposed interval is the same interval, as in es_from_means_ci()
+  ancova_se_exp <- .ci_width(ancova_mean_ci_lo_exp, ancova_mean_ci_up_exp) / (2 * qt(0.975, df_model))
+  ancova_se_nexp <- .ci_width(ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp) / (2 * qt(0.975, df_model))
 
   es <- es_from_ancova_means_se(
     n_exp = n_exp, n_nexp = n_nexp,
@@ -295,17 +345,26 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
 #' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
 #' @param ancova_mean_sd_pooled adjusted pooled standard deviation.
-#' @param cov_outcome_r pooled **within-group** correlation between the outcome and the
-#'   covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-#'   This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-#'   total-sample correlation, nor the square root of the whole model R-squared (which also
-#'   absorbs the group effect): both bias the effect size AND its standard error by the
-#'   same factor, so the p-value is unchanged and no quality flag can detect the error.
+#' @param cov_outcome_r pooled within-group correlation between the outcome and the
+#'   covariate(s), or the multiple correlation when the ANCOVA model has several
+#'   covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+#'   total-sample correlation, or the square root of the model R-squared (which also
+#'   absorbs the group effect). Either one biases the effect size and its standard error
+#'   by the same factor; the p-value is unchanged, so no quality flag can detect the
+#'   error.
 #' @param n_cov_ancova number of covariates in the ANCOVA model.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_ancova_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -319,7 +378,10 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #' Calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} are then applied.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -349,6 +411,13 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
                                                ancova_mean_sd_pooled, cov_outcome_r,
                                                n_cov_ancova, n_exp, n_nexp,
                                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled", "cov_outcome_r",
+                        "n_cov_ancova", "n_exp", "n_nexp", "reverse_ancova_means"),
+                        environment(), "es_from_ancova_means_sd_pooled_adj")
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
   reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
   if (length(reverse_ancova_means) == 1) reverse_ancova_means = c(rep(reverse_ancova_means, length(ancova_mean_exp)))
@@ -387,17 +456,24 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
 #' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
 #' @param mean_sd_pooled crude pooled standard deviation.
-#' @param cov_outcome_r pooled **within-group** correlation between the outcome and the
-#'   covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-#'   This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-#'   total-sample correlation, nor the square root of the whole model R-squared (which also
-#'   absorbs the group effect): both bias the effect size AND its standard error by the
-#'   same factor, so the p-value is unchanged and no quality flag can detect the error.
+#' @param cov_outcome_r pooled within-group correlation between the outcome and the
+#'   covariate(s), or the multiple correlation when the ANCOVA model has several
+#'   covariates: the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+#'   total-sample correlation, or the square root of the model R-squared (which also
+#'   absorbs the group effect). Here it affects the standard error only (see Details).
 #' @param n_cov_ancova number of covariates in the ANCOVA model.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_ancova_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -412,10 +488,25 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #' \deqn{md =  ancova\_mean\_exp - ancova\_mean\_nexp}
 #' \deqn{md\_se =  \sqrt{\frac{n\_exp + n\_nexp}{n\_exp * n\_nexp} * (1 - cov\_outcome\_r^2) * mean\_sd\_pooled^2}}
 #'
+#' **Role of `cov_outcome_r`.** Here you supply an SD that is already marginal
+#' (`mean_sd_pooled`), so `cov_outcome_r` does not rescale it. It enters the sampling
+#' variance only, through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26. A misspecified
+#' value therefore leaves the effect size exactly unchanged but changes its standard
+#' error; nothing cancels, so the p-value moves. Supplying 0.9 where the truth is 0
+#' multiplies `d_se` by 0.48 and the t statistic by 2.07, a roughly 4-fold inflation of
+#' the study's inverse-variance weight. In the residual-SD `es_from_ancova_*` functions,
+#' by contrast, the estimate and the SE move by the same factor and the p-value is
+#' unaffected. [es_from_cohen_d_adj()] is the only other function that works this way.
+#' The input check of [convert_df()] warns when `cov_outcome_r` is missing, not when it
+#' is wrong.
+#'
 #' Then, calculations of the \code{\link{es_from_ancova_means_sd}()} and \code{\link{es_from_cohen_d_adj}()} are applied.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -443,6 +534,13 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_nexp,
                                                  mean_sd_pooled, cov_outcome_r, n_cov_ancova,
                                                  n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("ancova_mean_exp", "ancova_mean_nexp", "mean_sd_pooled", "cov_outcome_r",
+                        "n_cov_ancova", "n_exp", "n_nexp", "reverse_ancova_means"),
+                        environment(), "es_from_ancova_means_sd_pooled_crude")
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
   reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
   if (length(reverse_ancova_means) == 1) reverse_ancova_means = c(rep(reverse_ancova_means, length(ancova_mean_exp)))

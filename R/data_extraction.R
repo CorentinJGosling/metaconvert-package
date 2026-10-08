@@ -1,40 +1,44 @@
-#' Data extraction sheet generator
+#' Create a data extraction sheet
 #'
-#' @param name Name of the file created
-#' @param measure Target effect size measure (one of the 14 available in metaConvert). Default is "all".
-#' @param extension Extension of the file created. Most common are ".xlsx", ".csv" or ".txt". It is also possible to generate an R dataframe object by using the "data.frame" extension.
-#' @param type_of_measure One of "natural+converted" or "natural" (see details).
-#' @param verbose logical variable indicating whether some information should be printed (e.g., the location where the sheet is created when using ".xlsx", ".csv" or ".txt" extensions)
+#' Creates an empty data extraction sheet whose columns have the names that
+#' [convert_df()] recognises, with a description of what to enter in each. Fill
+#' in one row per comparison, then pass the sheet to [convert_df()].
+#'
+#' @param name name of the file to create, without its extension (default
+#'   `"mcv_data_extraction"`). Ignored when `extension = "data.frame"`.
+#' @param measure Target effect size measure. One of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" to obtain every column. Default is "d".
+#' @param extension `"data.frame"` (default) returns the sheet in R. A file
+#'   extension, such as `".xlsx"`, `".csv"` or `".txt"`, writes the sheet to a file
+#'   of that format in the working directory. See Details.
+#' @param type_of_measure which input data to include: `"natural"` (default; the
+#'   input data from which `measure` is estimated directly) or
+#'   `"natural+converted"` (also the input data that metaConvert converts into
+#'   `measure`, such as a 2x2 table or an odds ratio for `measure = "d"`).
+#' @param verbose whether to print the location of the file created (default
+#'   `TRUE`).
 #'
 #' @details
-#' This function generates, on your computer, a data extraction sheet that contains the name of columns
-#' that can be used by our tools to estimate various effect size measures.
+#' With a specific measure (e.g. `measure = "g"`), the sheet contains only the
+#' columns most commonly used to estimate it. For example, a sheet for
+#' `measure = "d"` has no contingency-table columns: [convert_df()] can convert a
+#' contingency table into a "d", but only by converting the odds ratio that the
+#' table estimates directly. Use `type_of_measure = "natural+converted"` to include
+#' such columns, and `measure = "all"` to obtain every column.
 #'
-#' If you select a specific measure (e.g., \code{measure = "g"}), you will be presented only with most common
-#' information allowing to estimate this measure (e.g., you will not be provided with columns for contingency
-#' tables if you request a data extraction sheet for \code{measure = "g"}).
-#'
-#'
-#' ## Measure
-#' You can specify a specific effect size measures (among those available in the \code{\link{metaConvert-package}}).
-#' Doing this, the data extraction sheet will contain only the columns of the input data allowing **a natural estimation
-#' of the effect size measure**. For example, if you request \code{measure="d"} the data extraction
-#' sheet will not contain the columns for the contingency table since, although the \code{\link{convert_df}}
-#' function allows you to **convert** a contingency table into a "d", this requires to convert the "OR"
-#' that is naturally estimated from the contingency table into a "d".
-#'
-#'
-#' This table is designed to be used in combination with tables showing the combination of input data
-#' leading to estimate each of the effect size measures (https://metaconvert.org/input.html)
+#' The sheet is designed to be used with the tables listing the input data needed
+#' for each effect size measure (<https://metaconvert.org/input.html>).
 #'
 #' ## Extension
-#' You can export a file in various formats outside R
-#' (by indicating, for example, ".txt", ".xlsx", or ".csv") in the \code{extension} argument.
-#' You can also visualise this dataset directly in R by setting \code{extension = "data.frame"}.
+#' With the default `extension = "data.frame"`, the sheet is returned in R and no
+#' file is written. With a file extension, the sheet is written to the working
+#' directory as `name` followed by the extension: for example,
+#' `extension = ".xlsx"` writes `mcv_data_extraction.xlsx` unless you give
+#' another `name`.
 #'
 #' @return
-#' This function returns a data extraction sheet that contains all the information
-#' necessary to estimate any effect size using the metaConvert tools.
+#' With `extension = "data.frame"`, a data frame with one column per input and
+#' one row describing what to enter in each column. With another extension, the
+#' sheet is written to a file in the working directory.
 #'
 #' @md
 #'
@@ -43,9 +47,12 @@
 #' @examples
 #' data_extraction_sheet(measure = "md", extension = "data.frame")
 data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
-                                              "or", "rr", "nnt", "rd",
-                                              "r", "z", "logvr", "logcvr", "irr",
-                                              "prop"),
+                                              "r", "z", "rp", "zp",
+                                              "or", "rr", "irr", "hr",
+                                              "logor", "logrr", "logirr", "loghr",
+                                              "logvr", "logcvr", "nnt", "rd",
+                                              "prop", "alpha", "omega", "icc", "sem",
+                                              "all"),
                                   type_of_measure = c("natural", "natural+converted"),
                                   name = "mcv_data_extraction",
                                   extension = c("data.frame", ".txt", ".csv", ".xlsx"),
@@ -54,7 +61,37 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   type_of_measure = type_of_measure[1]
   extension = extension[1]
   measure = measure[1]
-  cols_req = c("study_id", "author", "year", "predictor", "outcome", "all_info_expected")
+  # A misspelt value used to fall through to the natural+converted sheet in silence,
+  # while see_input_data() refuses the same string (audit 2026-09-13, P2-15).
+  if (!is.character(type_of_measure) || is.na(type_of_measure) ||
+      !type_of_measure %in% c("natural", "natural+converted")) {
+    stop("Incorrect type_of_measure: ", type_of_measure,
+         ". Possible inputs are 'natural' and 'natural+converted'.", call. = FALSE)
+  }
+
+  # The supported set is read off the argument's own choices vector rather than
+  # re-typed, so the guard at the end of the dispatch chain cannot drift away from
+  # what the help page promises (the way see_input_data()'s hard-coded exclusion
+  # list did).
+  supported_measures = eval(formals(data_extraction_sheet)$measure)
+
+  # "logor"/"logrr"/"logirr"/"loghr" are convert_df()'s own names for the four ratio
+  # measures, so a user who starts from that vocabulary asks for them here too. They
+  # take exactly the same input columns as "or"/"rr"/"irr"/"hr", so they are aliased
+  # onto those blocks rather than duplicated in the chain below.
+  measure = switch(measure,
+                   logor = "or", logrr = "rr", logirr = "irr", loghr = "hr",
+                   measure)
+
+  # The sixth name is "info_expected", not "all_info_expected". .check_data()
+  # (R/internal_check_data.R:47) and summary() (R/functions_summary.R:598) both read
+  # "info_expected", and that string appears nowhere else in the package. Emitting
+  # "all_info_expected" here would mean a user who filled the sheet exactly as
+  # generated had the value discarded without a message: .check_data() would
+  # manufacture an all-NA info_expected and functions_summary.R would drop it, so the
+  # documented column (man/summary.metaConvert.Rd) would never populate for anyone using
+  # the generated sheet. Pinned by tests/testthat/test-extraction-sheet-column-names.R.
+  cols_req = c("study_id", "author", "year", "predictor", "outcome", "info_expected")
   inf_req = c("unique ID for each study - numeric/character",
               "first author name - numeric/character",
               "year of publication - numeric/character",
@@ -80,9 +117,9 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "user_ci_lo_crude",
     "user_ci_up_crude")
   inf_input_crude = c("type of ES provided: d, g, or, logor, rr, logrr, r, z, rd, etc. - character",
-                      "target ES for conversion (defaults to measure param) - character",
-                      "value of an effect size - numeric",
-                      "standard error of the effect size - numeric",
+                      "target ES of the conversion, read by es_from_user_crude() only: convert_df() uses its 'measure' argument - character",
+                      "value of an effect size: an or, rr, irr or hr on its natural scale; a risk difference as control risk minus exposed risk (a protective effect is positive), the reverse of most software - numeric",
+                      "standard error of the effect size; for an or, rr, irr or hr, the standard error of its logarithm - numeric",
                       "lower bound of the 95% CI of the effect size measure - numeric",
                       "upper bound of the 95% CI of the effect size measure - numeric")
 
@@ -94,9 +131,9 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "user_ci_lo_adj",
     "user_ci_up_adj")
   inf_input_adjusted = c("type of adjusted ES provided: d, g, or, logor, rr, logrr, r, z, rd, etc. - character",
-                      "target ES for conversion (defaults to measure param) - character",
-                      "value of the adjusted effect size - numeric",
-                      "standard error of the effect size - numeric",
+                      "target ES of the conversion, read by es_from_user_adj() only: convert_df() uses its 'measure' argument - character",
+                      "value of the adjusted effect size: an or, rr, irr or hr on its natural scale; a risk difference as control risk minus exposed risk (a protective effect is positive), the reverse of most software - numeric",
+                      "standard error of the adjusted effect size; for an or, rr, irr or hr, the standard error of its logarithm - numeric",
                       "adjusted lower bound of the 95% CI of the effect size measure - numeric",
                       "adjusted upper bound of the 95% CI of the effect size measure - numeric")
 
@@ -176,7 +213,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   inf_md = c("whether the direction of the effect size generated from the mean difference should be flipped - logical",
   "mean difference - numeric",
-  "standard deviation of the mean difference - numeric",
+  "pooled standard deviation of the outcome in the two groups (the SD that standardizes the mean difference) - numeric",
   "standard error of the mean difference - numeric",
   "lower bound of the 95% CI of the mean difference - numeric",
   "upper bound of the 95% CI of the mean difference - numeric",
@@ -206,11 +243,11 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "whether the direction of the effect size generated from the Student's t-test p-value should be flipped - logical",
     "two-tailed p-value of a Student's t-test - numeric",
     "whether the direction of the effect size generated from the ANOVA F should be flipped - logical",
-    "ANOVA F-test value - numeric",
+    "F-test value of a two-group ANOVA (one numerator degree of freedom) - numeric",
     "whether the direction of the effect size generated from the ANOVA p-value should be flipped - logical",
-    "two-tailed p-value of an ANOVA - numeric",
+    "p-value of a two-group ANOVA - numeric",
     "whether the direction of the effect size generated from the eta-squared should be flipped - logical",
-    "eta-squared value - numeric",
+    "eta-squared value of a two-group ANOVA - numeric",
     "whether the direction of the effect size generated from the point-biserial correlation should be flipped - logical",
     "point-biserial correlation coefficient value - numeric",
     "whether the direction of the effect size generated from the point-biserial correlation p-value should be flipped - logical",
@@ -241,8 +278,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "whether the direction of the effect size generated from the regression coefficient p-value should be flipped - logical",
     "p-value of the regression coefficient - numeric")
 
-  cols_pre_means = c("reverse_means_pre_post", "mean_pre_exp", "mean_pre_sd_exp", "mean_pre_se_exp", "mean_pre_se_nexp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
-                     "mean_pre_nexp", "mean_pre_sd_nexp", "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp",
+  # Names and descriptions are matched POSITIONALLY (data.frame(t(inf)) then
+  # colnames <- cols), so the two vectors must be in the same order: this one had
+  # mean_pre_se_nexp in position 5, and five columns carried a neighbour's
+  # description (AUDIT-2026-09-07). test-audit-2026-09-07-remaining-majors.R pins it.
+  cols_pre_means = c("reverse_means_pre_post", "mean_pre_exp", "mean_pre_sd_exp", "mean_pre_se_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
+                     "mean_pre_nexp", "mean_pre_sd_nexp", "mean_pre_se_nexp", "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp",
                      "reverse_mean_change", "mean_change_exp", "mean_change_nexp",
                      "mean_change_sd_exp", "mean_change_sd_nexp",
                      "mean_change_se_exp", "mean_change_se_nexp",
@@ -264,8 +305,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "upper bound of the 95% CI of the mean of the non-experimental/non-exposed group at baseline - numeric",
 
   "whether the direction of the effect size generated from the mean change should be flipped - logical",
-  "mean change of participants in the experimental/exposed group - numeric",
-  "mean change of participants in the non-experimental/non-exposed group - numeric",
+  "mean change (post minus pre) of participants in the experimental/exposed group - numeric",
+  "mean change (post minus pre) of participants in the non-experimental/non-exposed group - numeric",
   "standard deviation of the mean change for participants in the experimental/exposed group - numeric",
   "standard deviation of the mean change for participants in the non-experimental/non-exposed group - numeric",
   "standard error of the mean change for participants in the experimental/exposed group - numeric",
@@ -281,10 +322,17 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "pre-post correlation in the experimental/exposed group - numeric",
   "pre-post correlation in the non-experimental/non-exposed group - numeric")
 
+  # The per-arm flags exist because a paired t or F carries no sign: when the two arms
+  # move in OPPOSITE directions the whole-contrast flag cannot express it, and the
+  # routes' own @details name these columns as the remedy. They must therefore be
+  # reachable from the wide format, not only from a direct route call.
   cols_paired_statistics = c("reverse_paired_t", "paired_t_exp", "paired_t_nexp",
                              "reverse_paired_t_pval", "paired_t_pval_exp", "paired_t_pval_nexp",
+                             "reverse_paired_t_pval_exp", "reverse_paired_t_pval_nexp",
                              "reverse_paired_f", "paired_f_exp", "paired_f_nexp",
-                             "reverse_paired_f_pval",  "paired_f_pval_exp", "paired_f_pval_nexp")
+                             "reverse_paired_f_exp", "reverse_paired_f_nexp",
+                             "reverse_paired_f_pval",  "paired_f_pval_exp", "paired_f_pval_nexp",
+                             "reverse_paired_f_pval_exp", "reverse_paired_f_pval_nexp")
   inf_paired_statistics = c(
   "whether the direction of the effect size generated from the paired t-tests should be flipped - logical",
   "paired t-test value of the experimental/exposed group - numeric",
@@ -293,14 +341,20 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "whether the direction of the effect size generated from the paired t-test p-values should be flipped - logical",
   "p-value of the paired t-test value of the experimental/exposed group - numeric",
   "p-value of the paired t-test value of the non-experimental/non-exposed group - numeric",
+  "whether the experimental/exposed group moved down, for the paired t-test p-value route: a p-value carries no sign, so this is the only way to state that the two arms diverged - logical",
+  "whether the non-experimental/non-exposed group moved down, for the paired t-test p-value route - logical",
 
   "whether the direction of the effect size generated from the paired F-tests should be flipped - logical",
   "paired ANOVA F value of the experimental/exposed group - numeric",
   "paired ANOVA F value of the non-experimental/non-exposed group - numeric",
+  "whether the experimental/exposed group moved down, for the paired F route: an F carries no sign, so this is the only way to state that the two arms diverged - logical",
+  "whether the non-experimental/non-exposed group moved down, for the paired F route - logical",
 
   "whether the direction of the effect size generated from the paired F-tests p-values should be flipped - logical",
   "p-value of the paired ANOVA-F of the experimental/exposed group - numeric",
-  "p-value of the paired ANOVA-F of the non-experimental/non-exposed group - numeric")
+  "p-value of the paired ANOVA-F of the non-experimental/non-exposed group - numeric",
+  "whether the experimental/exposed group moved down, for the paired F p-value route - logical",
+  "whether the non-experimental/non-exposed group moved down, for the paired F p-value route - logical")
 
   cols_prop_single = c("reverse_prop", "prop", "n_cases")
   inf_prop_single = c(
@@ -333,15 +387,15 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "correlation between the outcome and covariate(s) (multiple correlation when multiple covariates are included in the ANCOVA model) - numeric",
     "number of covariates in the ANCOVA model - numeric",
 
+    # statistic-major, in the order of cols_ancova_mean above (positional match)
     "adjusted mean of participants in the experimental/exposed group - numeric",
+    "adjusted mean of participants in the non-experimental/non-exposed group - numeric",
     "adjusted standard deviation of participants in the experimental/exposed group - numeric",
+    "adjusted standard deviation of participants in the non-experimental/non-exposed group - numeric",
     "adjusted standard error of participants in the experimental/exposed group - numeric",
+    "adjusted standard error of participants in the non-experimental/non-exposed group - numeric",
     "lower bound of the adjusted 95% CI of the mean of the experimental/exposed group - numeric",
     "upper bound of the adjusted 95% CI of the mean of the experimental/exposed group - numeric",
-
-    "adjusted mean of participants in the non-experimental/non-exposed group - numeric",
-    "adjusted standard deviation of participants in the non-experimental/non-exposed group - numeric",
-    "adjusted standard error of participants in the non-experimental/non-exposed group - numeric",
     "lower bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group - numeric",
     "upper bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group - numeric",
 
@@ -384,7 +438,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 
     "whether the direction of the effect size generated from the ANCOVA mean difference should be flipped - logical",
     "adjusted mean difference between two independent groups - numeric",
-    "standard deviation of the adjusted mean difference - numeric",
+    "covariate-adjusted pooled within-group standard deviation (the residual SD of the ANCOVA) - numeric",
     "standard error of the adjusted mean difference - numeric",
     "lower bound of the 95% CI around the adjusted mean difference - numeric",
     "upper bound of the 95% CI around the adjusted mean difference - numeric",
@@ -392,8 +446,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "p-value of the adjusted mean difference - numeric",
 
     "value of an adjusted Cohen's d - numeric",
-    "value of an adjusted eta-square - numeric",
-    "whether the direction of the effect size generated from the adjusted eta-square should be flipped - logical")
+    "partial eta-squared of the group effect in an ANCOVA with two groups - numeric",
+    "whether the direction of the effect size generated from the partial eta-squared should be flipped - logical")
 
 
     # 2x2 table
@@ -408,17 +462,17 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     inf_2x2 = c(
       "whether the direction of the effect size generated from the contingency table should be flipped - logical",
       "proportion of cases/events in the non-exposed group - numeric",
-      "smallest margin proportion of cases/events in the underlying 2x2 table - numeric",
+      "smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), between 0 and 0.5; leave blank to have it derived from the margins - numeric",
       "number of cases/events in the exposed group - numeric",
       "number of cases/events in the non exposed group - numeric",
       "number of controls/no-event in the exposed group - numeric",
       "number of controls/no-event in the non exposed group - numeric",
-      "whether the direction of the cohen_d value should be flipped - logical",
+      "whether the direction of the effect size generated from the two proportions should be flipped - logical",
       "proportion of cases/events in the exposed group (ranging from 0 to 1) - numeric",
       "proportion of cases/events in the non-exposed group (ranging from 0 to 1) - numeric",
-      "whether the direction of the effect size generated from the chi-square value should be flipped - logical",
+      "whether the association is negative (the exposed group had fewer events than its share of the sample): the 2x2 table is then rebuilt with a negative association - logical",
       "chi-square value - numeric",
-      "whether the direction of the effect size generated from the chi-square p-value should be flipped - logical",
+      "whether the association is negative (the exposed group had fewer events than its share of the sample): the 2x2 table is then rebuilt with a negative association - logical",
       "chi-square p-value - numeric",
       "whether the chi-square statistic/p-value reported in the primary was computed with Yates' continuity correction - logical (default FALSE)",
       "whether the direction of the effect size generated from the phi value should be flipped - logical",
@@ -436,15 +490,18 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "odds ratio value - numeric",
       "log odds ratio value - numeric",
       "standard error of the log odds ratio - numeric",
-      "lower bound of the 95% CI of the risk ratio - numeric",
-      "upper bound of the 95% CI of the log risk ratio - numeric",
-      "lower bound of the 95% CI of the risk ratio - numeric",
-      "upper bound of the 95% CI of the log risk ratio - numeric",
-      "whether the direction of the cohen_d value should be flipped - logical",
+      "lower bound of the 95% CI of the odds ratio - numeric",
+      "upper bound of the 95% CI of the odds ratio - numeric",
+      "lower bound of the 95% CI of the log odds ratio - numeric",
+      "upper bound of the 95% CI of the log odds ratio - numeric",
+      "whether the direction of the effect size generated from the p-value of the odds ratio should be flipped - logical",
       "p-value of an odds ratio - numeric",
-      "whether the direction of the effect size generated from the logistic regression t should be flipped - logical",
-      "Wald t-statistic from a logistic regression model - numeric"
+      "whether the direction of the effect size generated from the regression Wald statistic should be flipped - logical",
+      "Wald z or t statistic of the exposure coefficient, from a logistic regression (odds ratio) or a log-binomial or modified Poisson regression (risk ratio) - numeric"
     )
+    # the same two columns for the risk-ratio sheets that carry no odds-ratio block
+    cols_logreg <- cols_or[cols_or %in% c("reverse_logreg_t", "logreg_t")]
+    inf_logreg <- inf_or[cols_or %in% c("reverse_logreg_t", "logreg_t")]
     cols_rr = c(
     # rr
     "reverse_rr", "rr", "logrr", "logrr_se",
@@ -491,27 +548,118 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "whether the direction of the effect size generated from the Spearman's correlation should be flipped - logical",
       "Spearman's rank correlation coefficient - numeric",
       "a value of the independent variable that will be used to estimate the Cohen's d - numeric",
-      "type of unit for the unit_increase_iv variable. Must be either 'sd' or 'value' - character",
+      "type of unit for the unit_increase_iv variable. Must be 'sd' or 'raw_scale' ('value' and 'raw_data' are synonyms of 'raw_scale') - character",
       "standard deviation of the independent variable - numeric"
       )
 
-    cols_alpha = c("cronbach_alpha", "n_items")
+    # n_response_categories + scale_mean feed V44's floor-effect check. They are
+    # These are dedicated columns rather than a reuse of mean_exp/mean_sd_exp, because
+    # a measurement-properties review legitimately carries a known-groups validity
+    # contrast on the same row. mean_exp and mean_nexp are already spoken for there,
+    # so overloading them would make the two analyses collide.
+    cols_alpha = c("cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
+                   "cronbach_alpha_ci_up", "n_items", "alpha_type",
+                   "n_response_categories", "scale_mean", "scale_min", "scale_metric")
     inf_alpha = c(
       "Cronbach's alpha reliability coefficient - numeric",
-      "number of items in the scale - numeric")
+      "standard error of alpha, on the natural (coefficient) scale - numeric",
+      "lower bound of the 95% CI of alpha (natural scale) - numeric",
+      "upper bound of the 95% CI of alpha (natural scale) - numeric",
+      "number of items in the scale - numeric",
+      "which alpha was computed: 'covariance' (raw alpha, the covariance-matrix form), 'correlation' (standardised alpha, computed on the correlation matrix), 'polychoric' (ordinal alpha, computed on the polychoric/tetrachoric correlation matrix: the reliability of latent responses, not of the observed score) or 'observed' (an observed-score alpha, raw or standardised not stated). 'raw'/'raw_alpha', 'std'/'std.alpha'/'standardized', 'ordinal'/'ordinal_alpha' and 'observed_score'/'pearson' are accepted synonyms, so it can be filled straight from a psych::alpha() printout. Provenance only - it changes no estimate and no standard error - but a meta-analysis mixing types mixes different quantities, which no number can reveal, and summary(flags = TRUE) notes it - character",
+      "number of response categories per item (e.g. 5 for a 5-point Likert) - numeric",
+      "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
+      "lowest score a single item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for PHQ-9) - numeric",
+      "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
 
-    cols_icc = c("icc", "n_measurements", "icc_type")
+    # n_items is not used in omega's arithmetic: unlike alpha, omega has no (n, k)
+    # sampling variance, and its SE comes from the study. It is here because V37, the
+    # item-count-constant check, reads the column, and without it in this template that
+    # check is unreachable for an omega review.
+    cols_omega = c("omega", "omega_se", "omega_ci_lo", "omega_ci_up", "omega_type",
+                   "omega_estimator", "omega_matrix", "n_items",
+                   "n_response_categories", "scale_mean", "scale_min", "scale_metric")
+    inf_omega = c(
+      "McDonald's omega reliability coefficient (natural scale) - numeric",
+      "standard error of omega, on the natural scale - numeric",
+      "lower bound of the 95% CI of omega (natural scale) - numeric",
+      "upper bound of the 95% CI of omega (natural scale) - numeric",
+      "which omega: 'total' (default), 'hierarchical', 'asymptotic', 'subscale' (omega_S, the reliability of a subscale score) or 'hierarchical_subscale' (omega_HS, the specific factor's share of a subscale score, 'omega group' in psych::omega(); not a reliability to pool with the others) - character",
+      "how omega was estimated: 'cfa_bifactor', 'cfa_1factor', 'efa_schmid_leiman', 'first_pc', 'first_pf' or 'unspecified' - character",
+      "which correlation matrix and metric omega was computed on: 'pearson' (linear factor model), 'polychoric' (ordinal omega from polychoric loadings: reliability of latent responses), 'categorical' (Green & Yang: polychoric model returned to the observed-score metric) or 'unspecified'. A WLSMV fit alone does not say which - character",
+      "number of items in the scale - numeric (used in omega's standard error only under omega_se_source = 'closed_form'; enables the item-count check)",
+      "number of response categories per item (e.g. 5 for a 5-point Likert) - numeric",
+      "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
+      "lowest score a single item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for PHQ-9) - numeric",
+      "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
+
+    cols_icc = c("icc", "icc_se", "icc_ci_lo", "icc_ci_up",
+                 "n_measurements", "icc_type")
     inf_icc = c(
       "intraclass correlation coefficient - numeric",
+      "standard error of the ICC, on the natural (raw ICC) scale - numeric",
+      "lower bound of the 95% CI of the ICC (natural scale) - numeric",
+      "upper bound of the 95% CI of the ICC (natural scale) - numeric",
       "number of measurements or raters - numeric",
-      "ICC type: 'agreement' (ICC(2,1)) or 'consistency' (ICC(3,1)) - character")
+      "ICC type: 'agreement' (ICC(2,1)), 'consistency' (ICC(3,1)), or the average-measures forms 'ICC(2,k)' / 'ICC(3,k)' - character")
+
+    # Standard error of measurement (measure = "sem"). Six routes feed it: a reported
+    # SEM, a reported SDC/MDC, the SD of test-retest differences or the Bland-Altman
+    # limits, and SD x sqrt(1 - reliability) from an ICC, alpha or omega. The
+    # reliability columns are listed again here (the de-duplication below keeps one
+    # copy under measure = "all") so that an SEM review's sheet is complete on its own.
+    # scale_sd_n (V62) and retest_mean_diff (the agreement SEM) since lot 3; the estimand
+    # columns V59 reads and the floor-effect inputs of V44 are listed too, so that an SEM
+    # review's sheet reaches those checks on its own (they were on the alpha and omega
+    # sheets only).
+    cols_sem = c("sem", "sem_se", "sem_ci_lo", "sem_ci_up", "sem_basis",
+                 "sdc", "sdc_level", "sdc_ci_lo", "sdc_ci_up",
+                 "sd_diff", "loa_lo", "loa_up",
+                 "scale_sd", "scale_sd_n", "icc", "icc_type", "n_measurements",
+                 "retest_mean_diff",
+                 "cronbach_alpha", "alpha_type", "omega", "omega_type", "omega_matrix",
+                 "n_items", "n_response_categories", "scale_mean", "scale_min",
+                 "scale_metric")
+    inf_sem = c(
+      "standard error of measurement reported by the study, in the instrument's score units - numeric",
+      "standard error of the SEM, in score units - numeric",
+      "lower bound of the 95% CI of the SEM, in score units - numeric",
+      "upper bound of the 95% CI of the SEM, in score units - numeric",
+      "how the study obtained its SEM: 'test_retest' (across occasions or raters: an ICC, the SD of the differences, limits of agreement) or 'internal_consistency' (SD x sqrt(1 - alpha or omega)); leave blank if not reported. It changes no number under the default sem_df = 'n' (under sem_df = 'nk' it makes n_items, not n_measurements, the k of the degrees of freedom), but summary(flags = TRUE) notes a meta-analysis that mixes the two - character",
+      "smallest detectable change (also called MDC or minimal detectable change) reported by the study, in score units - numeric",
+      "confidence level of the SDC: 95, 90 or 67 (0.95, 0.90, 0.67 also accepted); blank is read as 95 - numeric",
+      "lower bound of the 95% CI of the SDC, in score units - numeric",
+      "upper bound of the 95% CI of the SDC, in score units - numeric",
+      "standard deviation of the test-retest differences - numeric",
+      "lower 95% Bland-Altman limit of agreement of the test-retest differences - numeric",
+      "upper 95% Bland-Altman limit of agreement of the test-retest differences - numeric",
+      "standard deviation of the scale score in the sample the reliability was estimated on (for SEM = SD x sqrt(1 - reliability)) - numeric",
+      "number of participants the scale_sd was computed on, when the source says it differs from n_sample (an SD from the full sample beside an ICC from a retest subsample, which summary(flags = TRUE) notes) - numeric",
+      "intraclass correlation coefficient (test-retest or inter-rater) - numeric",
+      "ICC type: 'agreement' (ICC(2,1)), 'consistency' (ICC(3,1)), or the average-measures forms 'ICC(2,k)' / 'ICC(3,k)', which are stepped down to one measurement - character",
+      "number of measurement occasions or raters behind the ICC or the SEM - numeric",
+      "mean difference between the two occasions of a test-retest ICC (either sign); with an agreement ICC over two occasions the SEM becomes sqrt(SD^2 + d^2/2) x sqrt(1 - ICC), the agreement SEM; ignored for a consistency ICC or more than two occasions - numeric",
+      "Cronbach's alpha of the scale in the same sample - numeric",
+      "which alpha: 'covariance', 'correlation', 'polychoric' (ordinal alpha, which gives no SEM) or 'observed' - character",
+      "McDonald's omega of the scale in the same sample - numeric",
+      "which omega: 'total' (default) or 'subscale' give an SEM; 'hierarchical', 'hierarchical_subscale' and 'asymptotic' do not - character",
+      "correlation matrix of the omega: 'pearson', 'polychoric' (ordinal omega, which gives no SEM), 'categorical' or 'unspecified' - character",
+      "number of items in the scale - numeric",
+      "number of response categories per item (used by the floor-effect check) - numeric",
+      "mean of the scale score in the sample, on the metric named in scale_metric (used by the floor-effect check) - numeric",
+      "lowest score a single item can take (0 or 1; used by the floor-effect check) - numeric",
+      "metric of scale_mean: 'sum' (default when blank), 'item_mean' or '0-100' - character")
 
     cols_irr = c(
-      # survival
-    "reverse_irr", "time_exp", "time_nexp", "baseline_rate")
+      # survival. The event counts are what the sole IRR route (es_from_cases_time)
+      # consumes; the sheet used to omit them, so it could not produce an IRR
+      # (AUDIT-2026-09-07).
+    "reverse_irr", "n_cases_exp", "n_cases_nexp", "time_exp", "time_nexp", "baseline_rate")
 
     inf_irr = c(
       "whether the direction of the effect size generated from the number of cases & times should be flipped - logical",
+      "number of cases/events in the exposed group - numeric",
+      "number of cases/events in the non exposed group - numeric",
       "person-time of disease-free observation in the exposed group - numeric",
       "person-time of disease-free observation in the non-exposed group - numeric",
       "incidence rate of events in the non-exposed/control group (events per person-time) - numeric"
@@ -563,21 +711,16 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 
       }
     } else if (measure %in% c("dw", "gw", "mdw")) {
-      if (type_of_measure == "natural") {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means, inf_paired_statistics,
-                             inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means, cols_paired_statistics,
-                           cols_input_crude, cols_input_adjusted)
-      } else {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means, inf_paired_statistics,
-                             inf_means_post, inf_md, inf_anova, inf_regression,
-                             inf_ancova_mean, inf_ancova_stat, inf_med,
-                             inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means, cols_paired_statistics,
-                           cols_means_post, cols_md, cols_anova, cols_regression,
-                           cols_ancova_mean, cols_ancova_stat, cols_med,
-                           cols_input_crude, cols_input_adjusted)
-      }
+      # the endpoint means are needed beside the baseline ones by the top-ranked
+      # within-group routes (means_*_pre_post_single_group). No route converts a
+      # two-group statistic (mean difference, ANOVA, regression, ANCOVA, medians) into
+      # a within-group effect, and these measures have no adjusted scope, so the
+      # converted sheet is the natural one and neither offers the user_*_adj columns
+      # (audit 2026-10-07).
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means, inf_means_post, inf_paired_statistics,
+                           inf_input_crude)))
+      colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means, cols_means_post, cols_paired_statistics,
+                         cols_input_crude)
     } else if (measure %in% c("or")) {
       if (type_of_measure == "natural") {
       dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
@@ -608,10 +751,10 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     } else if (measure %in% c("rr", "nnt", "rd")) {
       if (type_of_measure == "natural") {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
-                             inf_rr, inf_rd, inf_irr,
+                             inf_rr, inf_logreg, inf_rd, inf_irr,
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
-                           cols_rr, cols_rd, cols_irr,
+                           cols_rr, cols_logreg, cols_rd, cols_irr,
                            cols_input_crude, cols_input_adjusted)
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
@@ -648,23 +791,25 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       }
     } else if (measure %in% c("rp", "zp")) {
 
-      dat = data.frame(t(c(inf_req, inf_sample, inf_linreg, inf_linreg_b, inf_r, inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_sample, cols_linreg, cols_linreg_b, cols_r, cols_input_crude, cols_input_adjusted)
+      # partial correlations have no adjusted scope: no user_*_adj columns
+      dat = data.frame(t(c(inf_req, inf_sample, inf_linreg, inf_linreg_b, inf_r, inf_input_crude)))
+      colnames(dat) <- c(cols_req, cols_sample, cols_linreg, cols_linreg_b, cols_r, cols_input_crude)
 
     } else if (measure %in% c("logvr", "logcvr")) {
-      if (type_of_measure == "natural") {
-
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_input_crude, cols_input_adjusted)
-      } else {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post,
-                             inf_med,
-                             inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_means_post,
-                           cols_med,
-                           cols_input_crude, cols_input_adjusted)
-
-      }
+      # The variability routes (es_variab_from_means_sd/_se/_ci) read each arm's mean
+      # with its SD, SE or CI and their own reverse flag, and nothing else: no pooled
+      # SD, no figure bars, no medians, and no other route converts to a VR. Offering
+      # those columns here -- and the medians on the converted sheet -- asked extractors
+      # for data no VR route can use. Selected by position so each name keeps its
+      # description.
+      vr_keep <- cols_means_post %in% c(
+        "mean_exp", "mean_sd_exp", "mean_se_exp", "mean_ci_lo_exp", "mean_ci_up_exp",
+        "mean_nexp", "mean_sd_nexp", "mean_se_nexp", "mean_ci_lo_nexp", "mean_ci_up_nexp",
+        "reverse_means_variability")
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post[vr_keep],
+                           inf_input_crude, inf_input_adjusted)))
+      colnames(dat) <- c(cols_req, cols_exposed, cols_means_post[vr_keep],
+                         cols_input_crude, cols_input_adjusted)
     } else if (measure %in% c("irr")) {
 
       dat = data.frame(t(c(inf_req, inf_exposed, inf_irr, inf_input_crude, inf_input_adjusted)))
@@ -679,18 +824,31 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 
     } else if (measure %in% c("prop")) {
 
-      dat = data.frame(t(c(inf_req, inf_sample, inf_prop_single, inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_sample, cols_prop_single, cols_input_crude, cols_input_adjusted)
+      # single-group measures (proportion, alpha, omega, ICC) have no adjusted scope
+      dat = data.frame(t(c(inf_req, inf_sample, inf_prop_single, inf_input_crude)))
+      colnames(dat) <- c(cols_req, cols_sample, cols_prop_single, cols_input_crude)
 
     } else if (measure == "alpha") {
 
-      dat = data.frame(t(c(inf_req, inf_sample, inf_alpha, inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_sample, cols_alpha, cols_input_crude, cols_input_adjusted)
+      dat = data.frame(t(c(inf_req, inf_sample, inf_alpha, inf_input_crude)))
+      colnames(dat) <- c(cols_req, cols_sample, cols_alpha, cols_input_crude)
+
+    } else if (measure == "omega") {
+
+      dat = data.frame(t(c(inf_req, inf_sample, inf_omega, inf_input_crude)))
+      colnames(dat) <- c(cols_req, cols_sample, cols_omega, cols_input_crude)
 
     } else if (measure == "icc") {
 
-      dat = data.frame(t(c(inf_req, inf_sample, inf_icc, inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_sample, cols_icc, cols_input_crude, cols_input_adjusted)
+      dat = data.frame(t(c(inf_req, inf_sample, inf_icc, inf_input_crude)))
+      colnames(dat) <- c(cols_req, cols_sample, cols_icc, cols_input_crude)
+
+    } else if (measure == "sem") {
+
+      # No user-input columns: the SEM has no user_es route (a study's own SEM goes in
+      # the `sem` column, which carries its reported SE or CI).
+      dat = data.frame(t(c(inf_req, inf_sample, inf_sem)))
+      colnames(dat) <- c(cols_req, cols_sample, cols_sem)
 
     } else if (measure %in% c("all")) {
       dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post,
@@ -704,7 +862,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            inf_sample, inf_r,
                            inf_irr,
                            inf_prop_single,
-                           inf_alpha, inf_icc,
+                           inf_alpha, inf_omega, inf_icc, inf_sem,
                            inf_input_crude, inf_input_adjusted)))
       colnames(dat) <- c(cols_req, cols_exposed, cols_means_post,
                          cols_md, cols_anova, cols_regression,
@@ -717,12 +875,33 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                          cols_sample, cols_r,
                          cols_irr,
                          cols_prop_single,
-                         cols_alpha, cols_icc,
+                         cols_alpha, cols_omega, cols_icc, cols_sem,
                          cols_input_crude, cols_input_adjusted)
 
+    } else {
+      # The chain had no terminal `else`, so an unmatched value left `dat` unassigned
+      # and the function died a dozen lines below on `duplicated(colnames(dat))` with
+      # the internal "object 'dat' not found" -- for a plain typo, and (before the
+      # aliasing above) for the four log-scale names the @param text documents.
+      # Reject by name instead, as see_input_data() does.
+      stop("data_extraction_sheet(): unsupported 'measure' value \"", measure, "\". ",
+           "Supported values are ",
+           paste0("\"", supported_measures, "\"", collapse = ", "), ".",
+           call. = FALSE)
     }
 
-  if (missing(name)) name = "data_extract_metaConvert"
+  # A column that belongs to more than one measure block appears once per block, so the
+  # assembled sheet carries duplicate names: `reverse_prop` and `n_cases` under
+  # measure = "all" (2.0.1 audit #25), joined by `n_items` once it was added to the
+  # omega block as well as alpha. A duplicate is not harmless: the sheet is meant to be
+  # filled in and re-imported, and on re-import only one of the copies is read, so a
+  # user who fills in the second gets no value and no error.
+  #
+  # Deduplicate on the way out, keeping the first occurrence, so every block can list
+  # every column it genuinely needs without the blocks having to know about each other.
+  dup <- duplicated(colnames(dat))
+  if (any(dup)) dat <- dat[, !dup, drop = FALSE]
+
   if (extension == "data.frame") {
     dat
   } else if (extension != ".xlsx") {
@@ -743,41 +922,50 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 }
 #' Overview of effect size measures generated from each type of input data
 #'
-#' @param name Name of the file created
-#' @param measure Target effect size measure. One of "all", "d", "g", "md", "or", "rr",
-#'   "nnt", "r", "z", "irr", "logvr" or "logcvr". Default is "all". The risk difference and
-#'   the psychometric measures (rd, alpha, icc, prop, hr) are not covered by this table;
-#'   use \code{\link{data_extraction_sheet}()} for those.
-#' @param extension Extension of the file created. Most common are ".xlsx", ".csv" or ".txt". It is also possible to generate an R dataframe object by using the "data.frame" extension.
-#' @param type_of_measure One of "natural+converted" or "natural" (see details).
-#' @param verbose logical variable indicating whether some information should be printed (e.g., the location where the sheet is created when using ".xlsx", ".csv" or ".txt" extensions)
+#' Lists the types of input data that [convert_df()] can use and the effect size
+#' measures estimated or converted from each.
+#'
+#' @param name name of the file to create, without its extension (default
+#'   `"mcv_input_data"`). Ignored when `extension = "data.frame"`.
+#' @param measure effect size measure whose input data are listed: `"all"`
+#'   (default), `"d"`, `"g"`, `"md"`, `"or"`, `"rr"`, `"nnt"`, `"r"`, `"z"`,
+#'   `"irr"`, `"logvr"` or `"logcvr"`. The table is built from the `measure = "d"`
+#'   hierarchy, so it does not cover the twelve other measures: the within-group
+#'   measures (dw, gw, mdw), the partial correlations (rp, zp), the hazard ratio,
+#'   the risk difference and the psychometric measures (prop, alpha, omega, icc,
+#'   sem). Use [data_extraction_sheet()] for those.
+#' @param extension `"data.frame"` (default) returns the table in R. A file
+#'   extension, such as `".xlsx"`, `".csv"` or `".txt"`, writes the table to a file
+#'   of that format in the working directory. See Details.
+#' @param type_of_measure which input data to include: `"natural"` (default; the
+#'   input data from which `measure` is estimated directly) or
+#'   `"natural+converted"` (also the input data that metaConvert converts into
+#'   `measure`).
+#' @param verbose whether to print the location of the file created (default
+#'   `TRUE`).
 #'
 #' @details
-#' This function generates, on your computer on in the console,
-#' a dataset showing each effect size measure computed from each type of input data.
-#' The exact combination and names of input data required are available in the links.
-#'
-#' The \code{measure} argument allows to filter the dataset created.
-#' Only the input data allowing to estimate the selected effect size measure will be shown. Default is "all".
-
-#' The \code{type_of_measure} argument allows to filter the dataset created.
-#' - If "natural+converted" is selected, the dataset will contain all input data allowing to naturally estimate
-#' and to convert the selected effect size measure
-#' - If "natural" is selected, the dataset will contain all input data allowing to naturally estimate
-#' the selected effect size measure
+#' Each row of the table is one type of input data. The table is designed to be
+#' used with the tables at <https://metaconvert.org/input.html>, which give the
+#' exact combination of input data that each method requires.
 #'
 #' ## Extension
-#' You can export a file in various formats outside R
-#' (by indicating, for example, ".txt", ".xlsx", or ".csv") in the \code{extension} argument.
-#' You can also visualise this dataset directly in R by setting
-#' \code{extension = "data.frame"}.
-#'
-#' This table is designed to be used in combination with tables showing the combination of input data
-#' leading to estimate each of the effect size measures (https://metaconvert.org/input.html)
+#' With the default `extension = "data.frame"`, the table is returned in R and no
+#' file is written. With a file extension, the table is written to the working
+#' directory as `name` followed by the extension: for example,
+#' `extension = ".xlsx"` writes `mcv_input_data.xlsx` unless you give another
+#' `name`.
 #'
 #' @return
-#' This function returns a table dataset presenting the input data enabling to
-#' compute each effect size measure.
+#' With `extension = "data.frame"`, a data frame with one row per type of input
+#' data, giving its name in the hierarchy (`hierarch_name`, the name to use in the
+#' `hierarchy` argument of [convert_df()]), a description (`name_input_data`), the
+#' section of <https://metaconvert.org/input.html> that lists it
+#' (`list_input_data`), the R function that uses it (`corresponding_R_function`),
+#' the measures it estimates directly or by conversion
+#' (`natural_effect_size_measure`, `converted_effect_size_measure`) and whether it
+#' is adjusted input data (`adjusted_input_data`). With another extension, the
+#' table is written to a file in the working directory.
 #'
 #' @md
 #'
@@ -803,11 +991,18 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
   supported_measures = c("all", "d", "g", "md", "or", "rr", "nnt",
                          "r", "z", "Z", "logvr", "logcvr", "irr")
   if (!measure %in% supported_measures) {
+    # The message used to enumerate the uncovered measures by name, and the
+    # enumeration was already wrong: it listed five of the eleven, omitting the
+    # within-group family, the partial-correlation family and omega. A hard-coded
+    # exclusion list goes stale every time a measure is added, so the message now
+    # states the positive set (which is the guard's own vector) and describes the
+    # remainder rather than naming it.
     stop("see_input_data(): unsupported 'measure' value \"", measure, "\". Supported ",
          "values are ", paste0("\"", setdiff(supported_measures, "Z"), "\"", collapse = ", "),
-         ". The risk difference and the psychometric measures (\"rd\", \"alpha\", \"icc\", ",
-         "\"prop\", \"hr\") are not covered by this table; use data_extraction_sheet() ",
-         "for those.", call. = FALSE)
+         ". This table is built from the measure = d hierarchy, so the remaining ",
+         "metaConvert measures - the within-group and partial-correlation families, ",
+         "the hazard ratio, the risk difference and the psychometric measures - are ",
+         "not covered by it; use data_extraction_sheet() for those.", call. = FALSE)
   }
 
   hier_list = convert_df(df.haza[1, ], measure = "d", verbose=FALSE)
@@ -843,13 +1038,13 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "cohen_d_adj",
-      2:7] <- c("Section 17. Adjusted Cohen's d value",
-                "https://metaconvert.org/input.html",
+      2:7] <- c("Adjusted Cohen's d value",
+                "Section 17. https://metaconvert.org/input.html",
                 "es_from_cohen_d_adj()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "hedges_g",
-      2:7] <- c("Hedges'g value",
+      2:7] <- c("Hedges' g value",
                 "Section 1. https://metaconvert.org/input.html",
                 "es_from_hedges_g()",
                 "D+G", "OR+R+Z",
@@ -905,13 +1100,13 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "means_sd",
-      2:7] <- c("Means and standard devations of two independent groups",
+      2:7] <- c("Means and standard deviations of two independent groups",
                 "Section 9. https://metaconvert.org/input.html",
                 "es_from_means_sd()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "means_sd_pooled",
-      2:7] <- c("Means and pooled standard devation of two independent groups",
+      2:7] <- c("Means and pooled standard deviation of two independent groups",
                 "Section 9. https://metaconvert.org/input.html",
                 "es_from_means_sd_pooled()",
                 "D+G+MD", "OR+R+Z",
@@ -931,7 +1126,7 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
 
   dat[dat$hierarch_name == "mean_change_sd",
-      2:7] <- c("Mean changes from pre- to post-test and standard devations of two independent groups",
+      2:7] <- c("Mean changes from pre- to post-test and standard deviations of two independent groups",
                 "Section 15. https://metaconvert.org/input.html",
                 "es_from_mean_change_sd()",
                 "D+G+MD", "OR+R+Z",
@@ -956,7 +1151,7 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "means_sd_pre_post",
-      2:7] <- c("Means and standard devations at pre- and post-test of two independent groups",
+      2:7] <- c("Means and standard deviations at pre- and post-test of two independent groups",
                 "Section 14. https://metaconvert.org/input.html",
                 "es_from_means_sd_pre_post()",
                 "D+G+MD", "OR+R+Z",
@@ -1026,19 +1221,19 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
   dat[dat$hierarch_name == "etasq",
       2:7] <- c("Eta-squared value from an ANOVA model",
                 "Section 11. https://metaconvert.org/input.html",
-                "es_from_etasq",
+                "es_from_etasq()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "pt_bis_r",
       2:7] <- c("Point-biserial correlation coefficient value",
                 "Section 11. https://metaconvert.org/input.html",
-                "es_from_pt_bis_r",
+                "es_from_pt_bis_r()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "pt_bis_r_pval",
       2:7] <- c("P-value of a point-biserial correlation",
                 "Section 11. https://metaconvert.org/input.html",
-                "es_from_pt_bis_r_pval",
+                "es_from_pt_bis_r_pval()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
 
@@ -1102,7 +1297,7 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
 
   dat[dat$hierarch_name == "ancova_means_sd",
-      2:7] <- c("Adjusted means and standard devations (from an ANCOVA) of two independent groups",
+      2:7] <- c("Adjusted means and standard deviations (from an ANCOVA) of two independent groups",
                 "Section 19. https://metaconvert.org/input.html",
                 "es_from_ancova_means_sd()",
                 "D+G+MD", "OR+R+Z",
@@ -1157,8 +1352,8 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "D+G", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "etasq_adj",
-      2:7] <- c("Eta-squared value from an ANOVA model",
-                "https://metaconvert.org/input.html#ancova_statistics",
+      2:7] <- c("Partial eta-squared from an ANCOVA model",
+                "Section 18. https://metaconvert.org/input.html",
                 "es_from_etasq_adj()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
@@ -1192,19 +1387,19 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
       2:7] <- c("Chi-square value (obtained from a 2x2 table)",
                 "Section 8. https://metaconvert.org/input.html",
                 "es_from_chisq()",
-                "OR+RR+R+Z", "D+G",
+                "OR+RR+RD+NNT+R+Z", "D+G",
                 "Non-adjusted")
   dat[dat$hierarch_name == "chisq_pval",
       2:7] <- c("P-value of a Chi-square (obtained from a 2x2 table)",
                 "Section 8. https://metaconvert.org/input.html",
                 "es_from_chisq_pval()",
-                "OR+RR+R+Z", "D+G",
+                "OR+RR+RD+NNT+R+Z", "D+G",
                 "Non-adjusted")
   dat[dat$hierarch_name == "phi",
       2:7] <- c("Phi coefficient",
                 "Section 8. https://metaconvert.org/input.html",
                 "es_from_phi()",
-                "OR+RR+R+Z", "D+G",
+                "OR+RR+RD+NNT+R+Z", "D+G",
                 "Non-adjusted")
 
 
@@ -1215,13 +1410,13 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "OR+RR+NNT", "D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "2x2_sum",
-      2:7] <- c("Number of participants 'developping the disease' and row marginal sums",
+      2:7] <- c("Number of participants 'developing the disease' and row marginal sums",
                 "Section 7. https://metaconvert.org/input.html",
                 "es_from_2x2_sum()",
                 "OR+RR+NNT", "D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "2x2_prop",
-      2:7] <- c("Proportion of participants 'developping the disease' and row marginal proportions",
+      2:7] <- c("Proportion of participants 'developing the disease' and row marginal proportions",
                 "Section 7. https://metaconvert.org/input.html",
                 "es_from_2x2_prop()",
                 "OR+RR+NNT", "D+G+R+Z",
@@ -1243,7 +1438,7 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
   dat[dat$hierarch_name == "rr_pval",
       2:7] <- c("Risk ratio value + p-value",
                 "Section 3. https://metaconvert.org/input.html",
-                "es_from_rr_pval",
+                "es_from_rr_pval()",
                 "RR", "OR+NNT",
                 "Non-adjusted")
 
@@ -1261,14 +1456,14 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "cases_time",
-      2:7] <- c("Number of cases and time of disee-free observation time in two independent groups",
+      2:7] <- c("Number of cases and disease-free observation time in two independent groups",
                 "Section 5. https://metaconvert.org/input.html",
                 "es_from_cases_time()",
-                "IRR", "N/A",
+                "IRR", "RD+NNT",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "variability_means_sd",
-      2:7] <- c("Standard devations (and means) of two independent groups",
+      2:7] <- c("Standard deviations (and means) of two independent groups",
                 "Section 6. https://metaconvert.org/input.html",
                 "es_variab_from_means_sd()",
                 "VR+CVR", "N/A",
@@ -1286,36 +1481,61 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "VR+CVR", "N/A",
                 "Non-adjusted")
 
+  dat[dat$hierarch_name == "rd_se",
+      2:7] <- c("Risk difference value + standard error",
+                "Help page: ?es_from_rd_se",
+                "es_from_rd_se()",
+                "RD+NNT", "OR+RR",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "rd_ci",
+      2:7] <- c("Risk difference value + 95% CI",
+                "Help page: ?es_from_rd_ci",
+                "es_from_rd_ci()",
+                "RD+NNT", "OR+RR",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "rd_pval",
+      2:7] <- c("Risk difference value + p-value",
+                "Help page: ?es_from_rd_pval",
+                "es_from_rd_pval()",
+                "RD+NNT", "OR+RR",
+                "Non-adjusted")
+
+  # Match whole "+"-separated measure codes: a substring test counted "IRR" as RR, and
+  # pasting the two columns without a separator turned "D+G+OR" + "R+Z" into "ORR".
+  .has_code <- function(cols, code) {
+    vapply(cols, function(s) code %in% trimws(strsplit(s, "+", fixed = TRUE)[[1]]), logical(1))
+  }
+  .both <- paste(dat[, 5], dat[, 6], sep = "+")
   if (type_of_measure == "natural+converted") {
     dat = switch(measure,
-                 "d" = subset(dat, grepl("D+G", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "g" = subset(dat, grepl("G", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "md" = subset(dat, grepl("MD", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "or" = subset(dat, grepl("OR", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "rr" = subset(dat, grepl("RR", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "nnt" = subset(dat, grepl("NNT", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "r" = subset(dat, grepl("R+Z", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
+                 "d" = subset(dat, .has_code(.both, "D")),
+                 "g" = subset(dat, .has_code(.both, "G")),
+                 "md" = subset(dat, .has_code(.both, "MD")),
+                 "or" = subset(dat, .has_code(.both, "OR")),
+                 "rr" = subset(dat, .has_code(.both, "RR")),
+                 "nnt" = subset(dat, .has_code(.both, "NNT")),
+                 "r" = subset(dat, .has_code(.both, "R")),
                  "z" = ,
-                 "Z" = subset(dat, grepl("R+Z", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "irr" = subset(dat, grepl("IRR", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "logvr" = subset(dat, grepl("VR", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
-                 "logcvr" = subset(dat, grepl("CVR", paste0(dat[, 6], dat[, 5]), fixed = TRUE)),
+                 "Z" = subset(dat, .has_code(.both, "Z")),
+                 "irr" = subset(dat, .has_code(.both, "IRR")),
+                 "logvr" = subset(dat, .has_code(.both, "VR")),
+                 "logcvr" = subset(dat, .has_code(.both, "CVR")),
                  "all" = dat
     )
   } else if (type_of_measure == "natural") {
     dat = switch(measure,
-                 "d" = subset(dat, grepl("D+G", paste0(dat[, 5]), fixed = TRUE)),
-                 "g" = subset(dat, grepl("G", paste0(dat[, 5]), fixed = TRUE)),
-                 "md" = subset(dat, grepl("MD", paste0(dat[, 5]), fixed = TRUE)),
-                 "or" = subset(dat, grepl("OR", paste0(dat[, 5]), fixed = TRUE)),
-                 "rr" = subset(dat, grepl("RR", paste0(dat[, 5]), fixed = TRUE)),
-                 "nnt" = subset(dat, grepl("NNT", paste0(dat[, 5]), fixed = TRUE)),
-                 "r" = subset(dat, grepl("R+Z", paste0(dat[, 5]), fixed = TRUE)),
+                 "d" = subset(dat, .has_code(dat[, 5], "D")),
+                 "g" = subset(dat, .has_code(dat[, 5], "G")),
+                 "md" = subset(dat, .has_code(dat[, 5], "MD")),
+                 "or" = subset(dat, .has_code(dat[, 5], "OR")),
+                 "rr" = subset(dat, .has_code(dat[, 5], "RR")),
+                 "nnt" = subset(dat, .has_code(dat[, 5], "NNT")),
+                 "r" = subset(dat, .has_code(dat[, 5], "R")),
                  "z" = ,
-                 "Z" = subset(dat, grepl("R+Z", paste0(dat[, 5]), fixed = TRUE)),
-                 "irr" = subset(dat, grepl("IRR", paste0(dat[, 5]), fixed = TRUE)),
-                 "logvr" = subset(dat, grepl("VR", paste0(dat[, 5]), fixed = TRUE)),
-                 "logcvr" = subset(dat, grepl("CVR", paste0(dat[, 5]), fixed = TRUE)),
+                 "Z" = subset(dat, .has_code(dat[, 5], "Z")),
+                 "irr" = subset(dat, .has_code(dat[, 5], "IRR")),
+                 "logvr" = subset(dat, .has_code(dat[, 5], "VR")),
+                 "logcvr" = subset(dat, .has_code(dat[, 5], "CVR")),
                  "all" = subset(dat, dat[, 5] != "N/A")
     )
   } else {
@@ -1325,7 +1545,6 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
   dat = dat[order(dat$list_input_data), ]
   dat = dat[order(dat$adjusted_input_data, decreasing=TRUE), ]
 
-  if (missing(name)) name = "data_extract_metaConvert"
   if (extension == "data.frame") {
     dat
   } else if (extension != ".xlsx") {

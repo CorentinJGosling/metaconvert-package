@@ -27,6 +27,7 @@ A dataframe of class \code{metaConvert_formulas} containing one row per
 \tabular{ll}{
 \code{row_id} \tab row index in the original dataset.\cr
 \code{study_id} \tab study identifier, when available.\cr
+\code{scope} \tab \code{"crude"} or \code{"adjusted"} (\code{"all"} when the object was built with \code{split_adjusted = FALSE}).\cr
 \code{parameter} \tab the conversion parameter being varied.\cr
 \code{formula} \tab the formula applied on this row.\cr
 \code{is_active} \tab a logical value indicating whether this formula was the one applied to this comparison in the original \code{convert_df()} call.\cr
@@ -38,7 +39,7 @@ A dataframe of class \code{metaConvert_formulas} containing one row per
 One row per (comparison, parameter) combination is attached as the
 \code{"summary"} attribute, ordered by decreasing \code{spread}:
 \tabular{ll}{
-\code{row_id}, \code{study_id}, \code{parameter} \tab as above.\cr
+\code{row_id}, \code{study_id}, \code{scope}, \code{parameter} \tab as above.\cr
 \code{n_formulas} \tab number of formulas evaluated.\cr
 \code{n_estimated} \tab number of these formulas that produced an estimate. The remaining ones require input data the comparison does not report.\cr
 \code{active} \tab the formula applied to this comparison in the original call.\cr
@@ -53,17 +54,15 @@ Recomputes the effect sizes of a \dQuote{metaConvert} object under all
 alternative conversion formulas, and returns the results side by side, with
 one row per comparison per formula.
 
-Whereas \code{\link{convert_df}(main_es = FALSE)} evaluates variability in the
-\emph{source statistics} from which an effect size is derived,
-\code{es_formulas()} evaluates the uncertainty of the
-\emph{analytical conversion} applied to those statistics. For example, it
-assesses the five methodological approaches available for converting an odds
-ratio into a risk ratio (\code{or_to_rr}), or the four pre-post
-standardisation methods (\code{pre_post_to_smd}). Because alternative formulas
-encode different statistical assumptions rather than algebraic equivalencies,
-discrepancies among them constitute methodological uncertainty rather than
-data extraction errors. Results are therefore labelled \code{[FORMULA]} rather
-than with the metaDETECT \code{[DISCORDANT]} flag.
+\code{\link[=convert_df]{convert_df()}} with \code{main_es = FALSE} shows how an effect size varies with the
+input data it is computed from; \code{es_formulas()} shows how it varies with the
+conversion formula applied to the same data. For example, it evaluates the five
+formulas available to convert an odds ratio into a risk ratio (\code{or_to_rr}), or
+the four pre-post standardisation methods (\code{pre_post_to_smd}). Alternative
+formulas rest on different statistical assumptions, so a discrepancy between
+them reflects methodological uncertainty and does not suggest an extraction
+error. For this reason, \code{summary(formulas = TRUE)} labels it \verb{[FORMULA]}
+instead of \verb{[DISCORDANT]}.
 }
 \details{
 The conversion parameters that support several methodological formulas are:
@@ -77,20 +76,33 @@ The conversion parameters that support several methodological formulas are:
 \code{smd_denom} \tab pooled, glass (alias control), glass_robust (alias control_robust)\cr
 \code{smd_var} \tab borenstein, hedges_olkin (alias viechtbauer)\cr
 \code{prop_to_es} \tab raw, logit, freeman_tukey\cr
-\code{alpha_to_es} \tab bonett, raw\cr
-\code{icc_to_es} \tab bonett, raw\cr
+\code{alpha_to_es} \tab bonett, raw, hakstian_whalen\cr
+\code{icc_to_es} \tab bonett, raw, fisher_tf\cr
+\code{omega_to_es} \tab bonett, raw, hakstian_whalen\cr
+\code{sem_to_es} \tab log, raw\cr
+\code{sem_df} \tab n, nk\cr
+\code{yates_chisq} \tab FALSE, TRUE\cr
+\code{pool_sd} \tab FALSE, TRUE\cr
+\code{unit_type} \tab raw_scale, sd\cr
 }
 Options documented under two names are evaluated once, under the name listed
 above.
 
 Each alternative estimate is obtained by re-evaluating \code{\link{convert_df}}
-with a single conversion parameter modified. When the original call supplied a
-conversion parameter as a column of the dataset rather than as a single value,
-the \code{deviation} of each comparison is measured against the formula that
-comparison itself received.
+with a single conversion parameter modified, under the \code{split_adjusted}
+setting of the original call. For an object built with
+\code{split_adjusted = TRUE} (the default) the crude and the adjusted estimate of
+a comparison are re-evaluated separately and reported on separate rows, told
+apart by the \code{scope} column (\code{"crude"} / \code{"adjusted"};
+\code{"all"} for an object built with \code{split_adjusted = FALSE}), so that an
+estimate from adjusted input data is never reported as the result of a crude
+formula. When
+the original call supplied a conversion parameter as a column of the dataset
+rather than as a single value, the \code{deviation} of each comparison is
+measured against the formula that comparison itself received.
 
 For each comparison, \code{\link{convert_df}} returns one effect size, derived
-from one type of input data -- the type selected by the hierarchy and reported
+from one type of input data, the type selected by the hierarchy and reported
 in the \code{info_used} column. A conversion parameter can therefore change the
 result only if that particular type of input data is converted through it. A
 comparison is reported only if the parameter reached it: at least one formula
@@ -112,9 +124,9 @@ is given by the \code{se_min} and \code{se_max} columns of the
 \code{"summary"} attribute.
 
 Parameters whose options alter the analysis scale rather than the formula
-applied on a fixed scale (\code{alpha_to_es}, \code{icc_to_es},
-\code{prop_to_es}) are reported with \code{deviation} set to \code{NA}, as are
-the \code{es_min}, \code{es_max} and \code{spread} columns of the
+applied on a fixed scale (\code{alpha_to_es}, \code{omega_to_es},
+\code{icc_to_es}, \code{prop_to_es}, \code{sem_to_es}) are reported with \code{deviation} set to
+\code{NA}, as are the \code{es_min}, \code{es_max} and \code{spread} columns of the
 \code{"summary"} attribute. For these parameters, \code{"bonett"} returns a
 transformed quantity, such as \eqn{\ln(1 - \alpha)}, whereas \code{"raw"}
 returns the coefficient itself, so direct mathematical comparison between the

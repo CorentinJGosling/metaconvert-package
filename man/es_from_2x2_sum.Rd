@@ -18,16 +18,19 @@ es_from_2x2_sum(
 
 \item{n_exp}{total number of participants in the exposed group}
 
-\item{n_cases_nexp}{number of cases/events in the non exposed group}
+\item{n_cases_nexp}{number of cases/events in the non-exposed group}
 
-\item{n_nexp}{total number of participants in the non exposed group}
+\item{n_nexp}{total number of participants in the non-exposed group}
 
 \item{table_2x2_to_cor}{formula used to obtain a correlation coefficient from the contingency table (see details).}
 
 \item{reverse_2x2}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -43,12 +46,13 @@ This function estimates and converts between several effect size measures.
 Convert a table with the number of cases and row marginal sums into several effect size measures
 }
 \details{
-This function uses the number of cases in both the exposed
-and non-exposed groups and the total number of participants exposed and non-exposed
-to recreate a 2x2 table.
-Then relies on the calculations of the \code{\link{es_from_2x2}} function.
+This function rebuilds the 2x2 table from the numbers of cases and the group sizes,
+then applies \code{\link[=es_from_2x2]{es_from_2x2()}}:
 \deqn{n\_controls\_exp = n\_exp - n\_cases\_exp}
 \deqn{n\_controls\_nexp = n\_nexp - n\_cases\_nexp}
+
+As in \code{\link[=es_from_2x2]{es_from_2x2()}}, the tetrachoric correlation requires the suggested package
+'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
 }
 \examples{
 es_from_2x2_sum(n_cases_exp = 10, n_exp = 40, n_cases_nexp = 25, n_nexp = 47)

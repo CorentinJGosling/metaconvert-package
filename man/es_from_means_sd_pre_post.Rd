@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PAIRED_MEANS.R
 \name{es_from_means_sd_pre_post}
 \alias{es_from_means_sd_pre_post}
-\title{Convert pre-post means of two independent groups into various effect size measures}
+\title{Convert pre-post means and standard deviations of two independent groups into several effect size measures}
 \usage{
 es_from_means_sd_pre_post(
   mean_pre_exp,
@@ -18,6 +18,7 @@ es_from_means_sd_pre_post(
   r_pre_post_exp,
   r_pre_post_nexp,
   smd_to_cor = "viechtbauer",
+  smd_var = "borenstein",
   pre_post_to_smd = "bonett",
   pool_sd = FALSE,
   reverse_means_pre_post
@@ -40,37 +41,44 @@ es_from_means_sd_pre_post(
 
 \item{mean_sd_nexp}{standard deviation of the non-experimental/non-exposed group at follow up}
 
-\item{n_exp}{number of the experimental/exposed group}
+\item{n_exp}{number of participants in the experimental/exposed group}
 
-\item{n_nexp}{number of the non-experimental/non-exposed group}
+\item{n_nexp}{number of participants in the non-experimental/non-exposed group}
 
-\item{r_pre_post_exp}{pre-post correlation in the experimental/exposed group}
+\item{r_pre_post_exp}{correlation between baseline and follow-up scores in the
+experimental/exposed group. If missing, 0.8 is assumed.}
 
-\item{r_pre_post_nexp}{pre-post correlation in the non-experimental/non-exposed group}
+\item{r_pre_post_nexp}{correlation between baseline and follow-up scores in the
+non-experimental/non-exposed group. If missing, 0.8 is assumed.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{pre_post_to_smd}{formula used to convert the pre and post means/SD into a SMD (see details).}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
-\item{pool_sd}{a logical value indicating whether the standardizing SD should be pooled across the two
-groups (default \code{FALSE}). The two options target the same estimand when the arms' true SDs are
-equal (as randomization implies at baseline) and differ otherwise; the literature does not agree on
-which to prefer, so this is a deliberate choice and not a technical detail.
-\itemize{
-\item \code{FALSE} (default): each arm's change is standardized by that arm's OWN SD and the two
-within-group values are subtracted, their variances adding because the arms are independent. This
-is Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988). It makes no assumption that the arms' true
-SDs are equal, and Viechtbauer (see the metafor-project Morris 2008 page) describes it as the more
-broadly applicable of the two.
-\item \code{TRUE}: the difference in mean change is divided by a single SD pooled across arms. This
-is Morris's (2008) \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes the two arms' true standardizing SDs are equal.
-}}
+\item{pre_post_to_smd}{formula used to standardize the pre-post change: \code{"bonett"}
+(default), \code{"morris_drm"} (alias \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"}.
+See Details.}
+
+\item{pool_sd}{logical. If \code{FALSE} (default), each arm's change is standardized by
+that arm's own SD and the two standardized changes are subtracted. If \code{TRUE}, the
+difference in mean change is divided by one SD pooled across the two arms. See
+Details.}
 
 \item{reverse_means_pre_post}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -83,7 +91,7 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Convert pre-post means of two independent groups into various effect size measures
+Convert pre-post means and standard deviations of two independent groups into several effect size measures
 }
 \details{
 This function converts pre-post means of two independent groups into a Cohen's d (D) and Hedges' g (G).
@@ -110,19 +118,33 @@ is standardized by the standard deviation of the change (Morris & DeShon, 2002):
 \deqn{cohen\_d\_exp = \frac{mean\_exp - mean\_pre\_exp}{sd\_change\_exp}}
 \deqn{cohen\_d\_nexp = \frac{mean\_nexp - mean\_pre\_nexp}{sd\_change\_nexp}}
 \item In the approach described by Morris (\code{pre_post_to_smd = "morris_dav"}), the pre-post mean
-difference is standardized by the average of the baseline and follow up SDs (Morris, 2008). Note that
-Morris (2008, p.384) recommended \emph{against} this standardizer because its sampling variance was
-unknown to him; the variance used here is the heteroscedasticity-robust form of Bonett (2008, eq. 10/19):
+difference is standardized by the average of the baseline and follow up SDs (Morris, 2008).
+Morris (2008, p. 384) advised against this standardizer because he did not know its sampling
+variance; the variance used here is the heteroscedasticity-robust form of Bonett (2008, eq. 10/19):
 \deqn{cohen\_d\_exp = \frac{mean\_exp - mean\_pre\_exp}{\sqrt{(mean\_pre\_sd\_exp^2 + mean\_sd\_exp^2)/2}}}
 \deqn{cohen\_d\_nexp = \frac{mean\_nexp - mean\_pre\_nexp}{\sqrt{(mean\_pre\_sd\_nexp^2 + mean\_sd\_nexp^2)/2}}}
 }
 
-Last, the Cohen's d reflecting the within-group change from baseline to follow-up are combined into one Cohen's d:
+Last, the two within-group Cohen's d (change from baseline to follow-up) are combined into one Cohen's d:
 \deqn{cohen\_d = d\_exp - d\_nexp}
 \deqn{cohen\_d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 
-\strong{To estimate other effect size measures},
-calculations of the \code{\link{es_from_cohen_d}()} are applied.
+\strong{Pooling the standardizing SD (\code{pool_sd}).} Both options estimate the same quantity
+when the arms' true SDs are equal, as randomization implies at baseline, and differ
+otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
+Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
+arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
+as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
+\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
+assumes that the two arms' true standardizing SDs are equal.
+
+With \code{pre_post_to_smd = "bonett"}, \code{pool_sd = TRUE} pools only the baseline SD. The
+leading term of the sampling variance is then
+\eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
+so the two arms may differ in change variance and in size. The point estimate and the
+selected small-sample variance convention are unaffected.
+
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_means_sd_pre_post(
@@ -135,6 +157,8 @@ es_from_means_sd_pre_post(
 )
 }
 \references{
+Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
+
 Bonett, D. G. (2008). Confidence intervals for standardized linear contrasts of means. Psychological Methods, 13(2), 99-109.
 
 Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059

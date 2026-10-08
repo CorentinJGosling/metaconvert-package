@@ -27,27 +27,39 @@ es_from_ancova_means_sd(
 
 \item{ancova_mean_nexp}{adjusted mean of participants in the non-experimental/non-exposed group.}
 
-\item{ancova_mean_sd_exp}{adjusted standard deviation of participants in the experimental/exposed group.}
+\item{ancova_mean_sd_exp}{covariate-adjusted standard deviation in the experimental/exposed group.}
 
-\item{ancova_mean_sd_nexp}{adjusted standard deviation of participants in the non-experimental/non-exposed group.}
+\item{ancova_mean_sd_nexp}{covariate-adjusted standard deviation in the non-experimental/non-exposed group.}
 
-\item{cov_outcome_r}{pooled \strong{within-group} correlation between the outcome and the
-covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-total-sample correlation, nor the square root of the whole model R-squared (which also
-absorbs the group effect): both bias the effect size AND its standard error by the
-same factor, so the p-value is unchanged and no quality flag can detect the error.}
+\item{cov_outcome_r}{pooled within-group correlation between the outcome and the
+covariate(s), or the multiple correlation when the ANCOVA model has several
+covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+total-sample correlation, or the square root of the model R-squared (which also
+absorbs the group effect). Either one biases the effect size and its standard error
+by the same factor; the p-value is unchanged, so no quality flag can detect the
+error.}
 
 \item{n_cov_ancova}{number of covariates in the ANCOVA model.}
 
-\item{smd_to_cor}{formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_ancova_means}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -67,11 +79,11 @@ This function first computes an "adjusted" mean difference (MD),
 Cohen's d (D) and Hedges' g (G) from the adjusted means and standard deviations.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-This function starts by estimating the non-adjusted standard deviation of the two groups (formula 12.24 in Cooper);
+This function starts by estimating the non-adjusted standard deviation of the two groups (formula 12.24 in Cooper):
 \deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
 \deqn{mean\_sd\_nexp = \frac{ancova\_mean\_sd\_nexp}{\sqrt{1 - cov\_outcome\_r^2}}}
 
-\strong{To obtain the mean difference}, the following formulas are used (authors calculations):
+\strong{To obtain the mean difference}, the following formulas are used (authors' calculations):
 \deqn{md = ancova\_mean\_exp - ancova\_mean\_nexp}
 \deqn{md\_se = \sqrt{\frac{ancova\_mean\_sd\_exp^2}{n\_exp} + \frac{ancova\_mean\_sd\_nexp^2}{n\_nexp}}}
 \deqn{md\_ci\_lo = md - md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
@@ -84,8 +96,7 @@ This function starts by estimating the non-adjusted standard deviation of the tw
 \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 
-\strong{To estimate other effect size measures},
-Calculations of the \code{\link{es_from_cohen_d_adj}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
 }
 \note{
 The standard error assumes the two groups were balanced on the covariate; when they

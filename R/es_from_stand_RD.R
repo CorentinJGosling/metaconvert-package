@@ -14,16 +14,18 @@
 #' @details
 #' This function converts a risk difference (RD) and its standard error into an odds ratio (OR),
 #' risk ratio (RR), and number needed to treat (NNT).
+#' Per-row arguments may be vectors or scalars. Scalars are recycled to the longest
+#' argument before calculation; other unequal lengths are rejected. The same rule
+#' applies to \code{\link{es_from_rd_ci}} and \code{\link{es_from_rd_pval}}.
 #'
-#' A risk difference is a ratio-family (binary-outcome) effect size and is **not** converted
-#' to a standardized mean difference (D/G) or a correlation (R/Z). Such a conversion would
-#' require reconstructing an odds ratio from an assumed baseline risk, which is not identified
-#' by the risk difference alone; and because the baseline risk would be treated as a fixed
-#' known constant, the resulting standardized SEs would be anti-conservative. In metaConvert
-#' the standardized families are reached only through the odds ratio or a raw 2x2 table (the
-#' Cox transform \eqn{d = \log(or)\sqrt{3}/\pi}), neither of which needs an assumed baseline
-#' risk. To obtain a D/G/R/Z from a risk difference, first convert it to an OR (supplying the
-#' baseline risk) and then use \code{\link{es_from_or_se}}.
+#' A risk difference is not converted to a standardized mean difference (D/G) or a
+#' correlation (R/Z). That would require reconstructing an odds ratio from an assumed
+#' baseline risk, which the risk difference alone does not determine; and because that
+#' baseline risk would be treated as a known constant, the resulting standard errors
+#' would be too small. metaConvert reaches D, G, R and Z only through an odds ratio or a
+#' 2x2 table (the Cox transform \eqn{d = \log(or)\sqrt{3}/\pi}), which need no assumed
+#' baseline risk. To obtain them from a risk difference, convert it to an OR first
+#' (supplying the baseline risk), then use [es_from_or_se()].
 #'
 #' **NNT is always computed from RD:**
 #' \deqn{nnt = \frac{1}{rd}}
@@ -42,18 +44,16 @@
 #' \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
 #' where the SE is derived via the delta method from \eqn{\frac{d(\log RR)}{d(RD)} = \frac{-1}{baseline\_risk - rd}}.
 #'
-#' Note that the conversions to OR and RR assume the baseline risk is a fixed constant.
-#'
-#' The sample sizes (\code{n_exp}, \code{n_nexp}, \code{n_cases}, \code{n_controls} and
-#' \code{n_sample}) are accepted for consistency with the other entry points of the package,
-#' but they enter none of the formulas above: the results depend only on \code{rd},
-#' \code{rd_se} and \code{baseline_risk}.
+#' The conversions to OR and RR assume that the baseline risk is a fixed constant.
 #'
 #' @references
 #' Deeks, J.J. (2002). Issues in the selection of a summary statistic for meta-analysis of clinical trials with binary outcomes. Statistics in Medicine, 21(11), 1575-1600.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -82,26 +82,37 @@ es_from_rd_se <- function(rd, rd_se,
   # R/internal_guards.R.
   rd_se <- .positive_or_na(rd_se)
   if (missing(baseline_risk)) baseline_risk <- rep(NA_real_, length(rd))
+  # Divided by, not merely reported: outside [0, 1) the grant conversions stay finite
+  # and positive while returning a negative standard error and a transposed interval.
+  # See R/internal_guards.R.
+  baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(n_exp)) n_exp <- rep(NA_real_, length(rd))
   if (missing(n_nexp)) n_nexp <- rep(NA_real_, length(rd))
   if (missing(n_cases)) n_cases <- rep(NA_real_, length(rd))
   if (missing(n_controls)) n_controls <- rep(NA_real_, length(rd))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rd))
   if (missing(reverse_rd)) reverse_rd <- rep(FALSE, length(rd))
+  .a <- list(rd = rd, rd_se = rd_se, baseline_risk = baseline_risk,
+             n_exp = n_exp, n_nexp = n_nexp, n_cases = n_cases,
+             n_controls = n_controls, n_sample = n_sample, reverse_rd = reverse_rd)
+  .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_se")
+  list2env(.a, environment())
   reverse_rd[is.na(reverse_rd)] <- FALSE
-  if (length(reverse_rd) == 1) reverse_rd <- rep(reverse_rd, length(rd))
-  if (length(reverse_rd) != length(rd)) {
-    stop("The length of the 'reverse_rd' argument is incorrectly specified.")
-  }
 
   # OR -------
-  # A risk difference converts to the ratio family (OR + RR + NNT) only. It is
-  # deliberately NOT converted to a standardized mean difference or correlation:
-  # RD -> SMD/r/z is not identified without an assumed baseline_risk, and treating
+  # A risk difference converts to the ratio family (OR + RR + NNT) only. It is not
+  # converted to a standardized mean difference or correlation, because RD -> SMD/r/z
+  # is not identified without an assumed baseline_risk, and treating
   # baseline_risk as a fixed known constant yields anti-conservative SEs. The
   # standardized families are reached in metaConvert only through the odds ratio
   # or a raw 2x2 table (the Cox transform); see es_from_or_se() / es_from_2x2().
   treatment_risk <- baseline_risk - rd
+  # Near a treatment risk of 0 or 1 the delta-method SEs of log(OR) and log(RR), which
+  # divide by it, become very large but stay exact for the values given (rd = 0.2727
+  # with baseline_risk = 0.273: SE(logOR) = 447, almost no weight). A refusal "within
+  # the rounding of the reported values" was tried and withdrawn (audit 2026-10-07):
+  # stored values lose their trailing zeros, so rd = 0.20 with baseline_risk = 0.25 was
+  # read as rounded to +/- 0.05 and a treatment risk of 0.05 was refused.
   valid_pt <- !is.na(treatment_risk) & treatment_risk > 0 & treatment_risk < 1 &
               !is.na(baseline_risk) & baseline_risk > 0 & baseline_risk < 1
 
@@ -151,7 +162,9 @@ es_from_rd_se <- function(rd, rd_se,
   es$nnt_se <- ifelse(rd == 0, NA, rd_se / rd^2)
   rd_ci_lo_raw <- rd - qnorm(.975) * rd_se
   rd_ci_up_raw <- rd + qnorm(.975) * rd_se
-  crosses_zero <- (rd_ci_lo_raw < 0 & rd_ci_up_raw > 0) | rd == 0
+  # Non-strict: a bound landing exactly on 0 is still the Altman discontinuity, and
+  # the reciprocal of +0 is a literal Inf where the neighbouring input returns NA.
+  crosses_zero <- (rd_ci_lo_raw <= 0 & rd_ci_up_raw >= 0) | rd == 0
   es$nnt_ci_lo <- ifelse(crosses_zero, NA,
                           ifelse(reverse_rd, -1 / rd_ci_lo_raw, 1 / rd_ci_up_raw))
   es$nnt_ci_up <- ifelse(crosses_zero, NA,
@@ -186,7 +199,10 @@ es_from_rd_se <- function(rd, rd_se,
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -215,12 +231,22 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
   if (missing(rd_ci_lo)) rd_ci_lo <- rep(NA_real_, length(rd))
   if (missing(rd_ci_up)) rd_ci_up <- rep(NA_real_, length(rd))
   if (missing(baseline_risk)) baseline_risk <- rep(NA_real_, length(rd))
+  # Divided by, not merely reported: outside [0, 1) the grant conversions stay finite
+  # and positive while returning a negative standard error and a transposed interval.
+  # See R/internal_guards.R.
+  baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(n_exp)) n_exp <- rep(NA_real_, length(rd))
   if (missing(n_nexp)) n_nexp <- rep(NA_real_, length(rd))
   if (missing(n_cases)) n_cases <- rep(NA_real_, length(rd))
   if (missing(n_controls)) n_controls <- rep(NA_real_, length(rd))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rd))
   if (missing(reverse_rd)) reverse_rd <- rep(FALSE, length(rd))
+  .a <- list(rd = rd, rd_ci_lo = rd_ci_lo, rd_ci_up = rd_ci_up,
+             baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
+             n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
+             reverse_rd = reverse_rd)
+  .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_ci")
+  list2env(.a, environment())
   reverse_rd[is.na(reverse_rd)] <- FALSE
 
   rd_se <- .ci_width(rd_ci_lo, rd_ci_up) / (2 * qnorm(.975))
@@ -234,6 +260,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
     reverse_rd = reverse_rd
   )
 
+  es <- .blank_nnt(es, is.na(rd_se))
   es$info_used <- "rd_ci"
   return(es)
 }
@@ -263,7 +290,10 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #' Higgins, J. P., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (Eds.). (2019). Cochrane handbook for systematic reviews of interventions. John Wiley & Sons.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -291,14 +321,25 @@ es_from_rd_pval <- function(rd, rd_pval,
   if (missing(rd)) rd <- rep(NA_real_, length(rd_pval))
   if (missing(rd_pval)) rd_pval <- rep(NA_real_, length(rd))
   if (missing(baseline_risk)) baseline_risk <- rep(NA_real_, length(rd))
+  # Divided by, not merely reported: outside [0, 1) the grant conversions stay finite
+  # and positive while returning a negative standard error and a transposed interval.
+  # See R/internal_guards.R.
+  baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(n_exp)) n_exp <- rep(NA_real_, length(rd))
   if (missing(n_nexp)) n_nexp <- rep(NA_real_, length(rd))
   if (missing(n_cases)) n_cases <- rep(NA_real_, length(rd))
   if (missing(n_controls)) n_controls <- rep(NA_real_, length(rd))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rd))
   if (missing(reverse_rd_pval)) reverse_rd_pval <- rep(FALSE, length(rd))
+  .a <- list(rd = rd, rd_pval = rd_pval, baseline_risk = baseline_risk,
+             n_exp = n_exp, n_nexp = n_nexp, n_cases = n_cases,
+             n_controls = n_controls, n_sample = n_sample,
+             reverse_rd_pval = reverse_rd_pval)
+  .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_pval")
+  list2env(.a, environment())
   reverse_rd_pval[is.na(reverse_rd_pval)] <- FALSE
 
+  rd_pval <- .pval_or_na(rd_pval)  # p <= 0 or p >= 1: no finite se, see .pval_or_na()
   z_rd <- qnorm(rd_pval / 2, lower.tail = FALSE)
   rd_se <- abs(rd / z_rd)
 
@@ -311,6 +352,7 @@ es_from_rd_pval <- function(rd, rd_pval,
     reverse_rd = reverse_rd_pval
   )
 
+  es <- .blank_nnt(es, is.na(rd_se))
   es$info_used <- "rd_pval"
   return(es)
 }

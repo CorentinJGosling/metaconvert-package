@@ -19,24 +19,34 @@ es_from_pearson_r(
 \arguments{
 \item{pearson_r}{a Pearson's correlation coefficient value}
 
-\item{sd_iv}{the standard deviation of the independent variable}
+\item{sd_iv}{standard deviation of the independent variable (used only by
+\code{cor_to_smd = "mathur"}).}
 
 \item{n_sample}{the total number of participants}
 
-\item{n_exp}{number of the experimental/exposed group}
+\item{n_exp}{number of participants in the experimental/exposed group}
 
-\item{n_nexp}{number of the non-experimental/non-exposed group}
+\item{n_nexp}{number of participants in the non-experimental/non-exposed group}
 
-\item{cor_to_smd}{formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.}
+\item{cor_to_smd}{formula used to convert the correlation into a standardized mean
+difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See Details.}
 
-\item{unit_increase_iv}{a value of the independent variable that will be used to estimate the Cohen's d (see details).}
+\item{unit_increase_iv}{size of the increase in the independent variable that the
+Cohen's d describes, in the unit set by \code{unit_type} (used only by
+\code{cor_to_smd = "mathur"}; see Details).}
 
-\item{unit_type}{the type of unit for the \code{unit_increase_iv} argument. Must be either "sd" or "raw_scale"}
+\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default; raw units of the
+independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \code{"sd"}
+(standard deviations of the independent variable). Used only by
+\code{cor_to_smd = "mathur"}; any other value is an error.}
 
 \item{reverse_pearson_r}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr
@@ -57,12 +67,14 @@ transformation.
 Cohen's d (D), Hedges' g (G) are converted from the Pearson's r, and odds ratio (OR)
 are converted from the Cohen's d.
 \enumerate{
-\item \strong{The formula used to estimate the standard error of the Pearson's correlation coefficient} and 95\% CI
-are (Formula 12.27 in Cooper):
+\item \strong{Standard error and 95\% CI of Pearson's r} (formula 12.27 in Cooper):
 \deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
-\deqn{R\_lo = pearson\_r - qt(.975, n\_sample - 2) * R\_se}
-\deqn{R\_up = pearson\_r + qt(.975, n\_sample - 2) * R\_se}
-\item \strong{The formula used to estimate the Fisher's z} are (Formula 12.28 & 12.29 in Cooper):
+\deqn{R\_lo = tanh(Z\_ci\_lo)}
+\deqn{R\_up = tanh(Z\_ci\_up)}
+The confidence interval of r is the back-transformed Fisher's z interval (the
+construction used by \code{cor.test()} and by 'metafor'), so it always lies within
+\eqn{[-1, 1]}; a symmetric \eqn{r \pm t \times R\_se} interval does not at small n.
+\item \strong{Fisher's z} (formulas 12.28 and 12.29 in Cooper):
 \deqn{Z = atanh(r)}
 \deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
 \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
@@ -74,13 +86,17 @@ are (Formula 12.27 in Cooper):
 \deqn{increase = ifelse(unit\_type == "sd", unit\_increase\_iv * sd\_iv, unit\_increase\_iv)}
 \deqn{d = \frac{r * increase}{sd\_iv * \sqrt{1 - r^2}}}
 \deqn{d\_se = abs(d) * \sqrt{\frac{1}{r^2 * (n\_sample - 3)} + \frac{1}{2*(n\_sample - 1)}}}
+The standard error is evaluated in an algebraically equivalent form that remains
+finite at \eqn{r = 0}. At zero correlation its continuous limit is
+\eqn{abs(increase/sd\_iv)/\sqrt{n\_sample - 3}}, so precision still depends on
+the chosen exposure contrast.
 The resulting Cohen's d is the average increase in the dependent variable associated with an increase of x units in the independent variable (with x = \code{unit_increase_iv}).
 
 \strong{B.} Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"})
 
 \strong{C.} Cooper converts a point-biserial correlation to Cohen's d with the fixed
 per-2-SD transformation (Formula 12.38 & 12.39 in Cooper, \code{cor_to_smd = "cooper"}).
-Unlike the \code{"mathur"} option, this branch does NOT use \code{unit_increase_iv},
+Unlike the \code{"mathur"} option, this branch does not use \code{unit_increase_iv},
 \code{unit_type} or \code{sd_iv}; it always returns the standardized mean difference
 between two groups lying two predictor standard deviations apart:
 \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
@@ -94,7 +110,7 @@ To know how the Cohen's d value is converted to other effect measures (G/OR), se
 \examples{
 es_from_pearson_r(
   pearson_r = .51, sd_iv = 0.24, n_sample = 214,
-  unit_increase_iv = 1, unit_type = "sd"
+  unit_increase_iv = 1, unit_type = "sd", cor_to_smd = "mathur"
 )
 }
 \references{

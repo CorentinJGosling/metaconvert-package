@@ -1,0 +1,121 @@
+## =============================================================================
+## Shared vocabulary of the label normalisers (alpha_type, omega_type,
+## omega_matrix, omega_estimator, sem_basis, scale_metric).
+##
+## Each of those columns arrives from an extraction sheet, so each normaliser folds
+## case and punctuation and maps a table of synonyms. Two things were not shared
+## before, and both let a cell leave its check in silence (lot 3 of the COSMIN audit,
+## 2026-09-28):
+##   * accents were stripped rather than folded, so the French cell 'non precisee'
+##     with its accents keyed as 'nonprcise', missed every table and made
+##     .normalise_omega_matrix() warn on a direct call of es_from_omega();
+##   * a cell saying the paper did not report the value was recognised by icc_type
+##     alone (its list is now .label_blank_keys below), and an unreadable label (a typo such as
+##     'hierarchcal') became 'unspecified' inside convert_df() with no warning and no
+##     flag, since convert_df() normalises with warn = FALSE. V61 now names such a cell,
+##     as V49 does for icc_type.
+## The accented letters are built from their code points (.icc_accented) so that R/
+## stays ASCII.
+## =============================================================================
+
+#' Cells that say the value was not reported, keyed as by .label_key()
+#'
+#' A blank of this kind takes each column's own "not reported" value (the package
+#' default for icc_type, "unspecified" for the provenance columns) and never raises the
+#' unreadable-label flags (V49, V61): the extractor recorded a fact, not an unreadable
+#' label. COLIVE's dropdowns write 'non precise' / 'non precisee'.
+#' @noRd
+.label_blank_keys <- c("nonprecise", "nonprecisee", "nonspecifie", "nonspecifiee",
+                       "nonrenseigne", "nonrenseignee", "inconnu", "unspecified",
+                       "notspecified", "notreported", "notstated", "notdescribed",
+                       "unknown", "unclear", "nr", "na", "nd")
+
+#' Key a label: lower case, accents folded, everything but letters (and digits when
+#' asked) removed
+#' @noRd
+.label_key <- function(x, digits = FALSE) {
+  s <- tolower(trimws(as.character(x)))
+  s <- chartr(.icc_accented, "aaaaeeeeiiiooouuuucn", s)
+  gsub(if (isTRUE(digits)) "[^a-z0-9]" else "[^a-z]", "", s)
+}
+
+#' Resolve label cells against a synonym table
+#'
+#' @param x the cells
+#' @param map named character vector, keys as .label_key() builds them
+#' @param digits keep digits in the key (scale_metric's '0-100')
+#' @return list: `out` the mapped value (NA for a blank, a not-reported cell or an
+#'   unreadable one), `raw` the cells as character, `blank` TRUE for a cell saying the
+#'   value was not reported, `bad` TRUE for a non-empty cell the table cannot read
+#' @noRd
+.label_resolve <- function(x, map, digits = FALSE) {
+  raw <- as.character(x)
+  key <- .label_key(raw, digits = digits)
+  out <- unname(map[key])
+  blank <- !is.na(raw) & key %in% .label_blank_keys
+  out[blank] <- NA_character_
+  bad <- is.na(out) & !is.na(raw) & nzchar(key) & !blank
+  list(out = out, raw = raw, blank = blank, bad = bad)
+}
+
+#' Which cells of each label column the package could not read (for V61)
+#'
+#' Called by convert_df() on the RAW columns, before they are normalised and stored,
+#' so that the flag can quote what the user typed.
+#' @param x the checked input data
+#' @return named list, one element per column present: list(flag = logical, raw = chr)
+#' @noRd
+.label_unrecognised <- function(x) {
+  tabs <- list(alpha_type = list(map = .alpha_type_map, digits = FALSE),
+               omega_type = list(map = .omega_type_map, digits = FALSE),
+               omega_matrix = list(map = .omega_matrix_map, digits = FALSE),
+               omega_estimator = list(map = .omega_estimator_map, digits = FALSE),
+               sem_basis = list(map = .sem_basis_map, digits = FALSE),
+               scale_metric = list(map = .scale_metric_map, digits = TRUE))
+  out <- list()
+  for (nm in names(tabs)) {
+    if (!nm %in% colnames(x)) next
+    r <- .label_resolve(x[[nm]], tabs[[nm]]$map, digits = tabs[[nm]]$digits)
+    out[[nm]] <- list(flag = r$bad, raw = r$raw)
+  }
+  out
+}
+
+#' Synonyms of the metric the reported scale mean is on (V44's floor position)
+#'
+#' "sum": the sum of the item scores (the default, what V44 assumed alone before);
+#' "item_mean": the mean of the item scores; "0-100": a score rescaled to 0-100 (the
+#' WHODAS metric, a percentage of the maximum possible). Keyed WITH digits.
+#' @noRd
+.scale_metric_map <- c(
+  sum = "sum", sumscore = "sum", summed = "sum", summedscore = "sum", total = "sum",
+  totalscore = "sum", rawsum = "sum", rawscore = "sum", somme = "sum", scoretotal = "sum",
+  itemmean = "item_mean", meanitem = "item_mean", itemaverage = "item_mean",
+  averageitem = "item_mean", meanitemscore = "item_mean", itemmeanscore = "item_mean",
+  item = "item_mean", mean = "item_mean", average = "item_mean",
+  moyenneitem = "item_mean", moyennedesitems = "item_mean", moyenneitems = "item_mean",
+  "0100" = "0-100", "0to100" = "0-100", "100" = "0-100", percent = "0-100",
+  percentage = "0-100", pomp = "0-100", percentofmaximum = "0-100",
+  percentofmaximumpossible = "0-100", pourcentage = "0-100",
+  unspecified = "unspecified")
+
+#' Normalise scale_metric: "sum" (blank, the default), "item_mean", "0-100", or
+#' "unspecified" for a cell saying it was not reported or one that cannot be read. V44
+#' skips an "unspecified" row rather than guess the metric: read as a sum score, a 0-100
+#' mean gave five false [INVALID] and one false [UNUSUAL] on the COLIVE WHODAS sheet
+#' (audit 2026-09-27, D-16).
+#' @noRd
+.normalise_scale_metric <- function(x, warn = TRUE) {
+  r <- .label_resolve(x, .scale_metric_map, digits = TRUE)
+  if (any(r$bad) && isTRUE(warn)) {
+    warning(paste0(
+      "Unrecognised scale_metric value(s): '", paste(unique(r$raw[r$bad]), collapse = "', '"),
+      "'. Treated as 'unspecified' (the floor-effect check is skipped for those rows). ",
+      "Recognised values are 'sum' (the default), 'item_mean' and '0-100'."))
+  }
+  out <- r$out
+  # an empty cell is the documented default; a cell SAYING it was not reported is not
+  out[is.na(r$raw) | !nzchar(.label_key(r$raw, digits = TRUE))] <- "sum"
+  out[is.na(out)] <- "unspecified"
+  out
+}

@@ -57,7 +57,14 @@ library(metaConvert)
 
 # DT is a Suggests-only dependency, so it is absent on the check flavour that
 # installs hard dependencies only. Fall back to a static table there.
-show_table <- function(x, ...) {
+show_table <- function(x, ..., digits = 3) {
+  # summary() returns es/se/CI at full precision on purpose: se becomes an
+  # inverse-variance weight downstream, so rounding it in the data would bias
+  # every pooled estimate. Rounding is therefore a display-time job, done here.
+  if (is.data.frame(x)) {
+    num <- vapply(x, is.numeric, logical(1))
+    x[num] <- lapply(x[num], round, digits)
+  }
   if (requireNamespace("DT", quietly = TRUE)) DT::datatable(x, ...)
   else knitr::kable(x)
 }
@@ -66,7 +73,7 @@ show_table <- function(x, ...) {
 
 # Step 1. Protocol stage
 
-If you have not yet registered your protocol, you can benefit from our tools to select **a priori** the type of input data that could be extracted to estimate an effect size.
+If you have not yet registered your protocol, metaConvert can help you choose *a priori* the types of input data to extract.
 
 - start by determining the effect size measure (SMD, OR, RR, etc.) you plan to estimate
 - then, identify all types of input data that can be used to estimate this effect size measure
@@ -112,7 +119,7 @@ show_table(data_extraction_sheet(measure = "or", extension="data.frame"), option
 
 # Step 2. Dataset comparison
 
-When data extraction has been performed in duplicate, our tools offer the possibility to flag the differences between the two datasets. For this example, we will use two datasets (df.compare1 and df.compare2) distributed with metaConvert. 
+When data extraction has been performed in duplicate, `compare_df()` flags the differences between the two datasets. For this example, we use two datasets distributed with metaConvert, `df.compare1` and `df.compare2`.
 ```{r, message=FALSE, fig.width= 11}
 compare_df(
     df_extractor_1 = df.compare1,
@@ -137,12 +144,7 @@ compare_df(
 
 ## Basic usage
 
-To generate an effect size from a dataset that contains appropriate column names and information, you simply need to:<ul>
-<li> pass this dataset to the **convert_df()** function </li>
-<li> indicate the effect size measure that should be estimated </li>
-</ul>
-
-For this example, we will generate effect sizes from the **df.short** dataset, and we will estimate Hedges' g.
+To compute effect sizes, pass a dataset with the expected column names to `convert_df()` and choose the effect size measure. Here we estimate Hedges' g from the `df.short` dataset.
 
 ```{r, message=FALSE}
 res = convert_df(x = df.short, measure = "g")
@@ -167,17 +169,17 @@ show_table(summary(res), options = list(
                                      targets = "_all"))))
 ```
 
-To know more about the information stored in each column, refer to documentation of the summary.metaConvert function, available in the R manual of this package.
+When a row reports several types of input data (for example, means and SDs and a t statistic), `convert_df()` computes an effect size from each, and by default `summary()` keeps the one from the method ranked highest in the hierarchy described in `?convert_df`. The `info_used_crude` column names that method. All columns are described in `?summary.metaConvert`.
 
 ## More advanced usage
 
-A tutorial on a more advanced usage is given in the companion paper of this tool: Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. *Research Synthesis Methods*. 2025. <a href="https://doi.org/10.1017/rsm.2025.11" target="_blank">doi:10.1017/rsm.2025.11</a>
+A tutorial on a more advanced usage is given in the companion paper of this tool: Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. *Research Synthesis Methods*. 2025;16(3):575-586. <a href="https://doi.org/10.1017/rsm.2025.11" target="_blank">doi:10.1017/rsm.2025.11</a>
 
-You can also refer to the documentation of the convert_df function in the R manual of this package, in which all options are described.
+All the options of `convert_df()` are described in `?convert_df`.
 
 ## Risk difference and NNT
 
-Version 1.1.0 added the **risk difference** (`measure = "rd"`) as a measure in its own right, and gave the **number needed to treat** (`measure = "nnt"`), available since 1.0.3, a standard error and a confidence interval; before that its uncertainty was always `NA`. When the RD CI crosses zero, the NNT CI is set to NA to preserve the Altman (1998) discontinuous-CI convention - the point estimate and SE remain available.
+The risk difference (`measure = "rd"`) and the number needed to treat (`measure = "nnt"`) are computed with a standard error and a confidence interval. When the confidence interval of the risk difference crosses zero, the NNT interval is disjoint (Altman, 1998), so it is set to NA; the point estimate and its SE remain available. To pool NNTs, pool the RD, OR or RR and convert the pooled estimate to an NNT (see `?convert_df`).
 
 Only the rows of `df.haza` that hold a complete 2x2 table can yield a risk difference, so the estimable rows are selected before printing.
 
@@ -191,7 +193,7 @@ head(s_rd[!is.na(s_rd$es_crude),
 
 ## Quality flags and missing-data guidance
 
-`summary()` returns two diagnostic columns by default. The flags column (`flags_crude` and `flags_adjusted` when crude and adjusted estimates are split) reports validation errors (Tier 1: input integrity checks such as negative SDs or inverted CIs) and plausibility warnings (Tier 2: e.g. implausibly large SMD, RD outside `[-1, 1]`, ES/SE outliers across rows). The guidance column (`es_guidance_crude` / `es_guidance_adjusted`) explains, for rows where the effect size could not be estimated, which input columns would have to be added to unlock additional estimators. Both are controlled by the `flags` and `guidance` arguments of `summary()`, which default to `TRUE`; set either to `FALSE` to omit the corresponding column.
+`summary()` adds two diagnostic columns by default. The flags column (`flags_crude` and `flags_adjusted` when crude and adjusted estimates are split) reports problems in the input data, such as negative SDs or inverted CIs, and implausible results, such as a very large SMD, a risk difference outside `[-1, 1]`, or an effect size or SE far from those of the other rows. Each message starts with its severity: `[INVALID]`, `[UNUSUAL]`, `[DISCORDANT]` or `[INFO]`. The guidance column (`es_guidance_crude` / `es_guidance_adjusted`) lists, for rows without an effect size, the input columns that would allow one to be computed. Set `flags = FALSE` or `guidance = FALSE` in `summary()` to omit either column.
 
 ```{r, message=FALSE}
 res_flags <- convert_df(df.short, measure = "g")
@@ -216,7 +218,7 @@ summary(convert_df(df_gap, measure = "g"))[, c("row_id", "es_crude",
 
 ## Correction for attenuation due to measurement error
 
-`es_disattenuate()` corrects an observed correlation for unreliability in one or both measures (Spearman, 1904; Hunter & Schmidt, 2004) and propagates the uncertainty into the corrected SE and Fisher's z SE via the delta method. Apply it **after** `summary(convert_df(..., measure = "r"))`:
+`es_disattenuate()` corrects an observed correlation for unreliability in one or both measures (Spearman, 1904; Hunter & Schmidt, 2004) and propagates the uncertainty into the corrected SE and Fisher's z SE via the delta method. Apply it after `summary(convert_df(..., measure = "r"))`:
 
 ```{r, message=FALSE}
 # Observed correlation with known scale reliabilities
@@ -228,20 +230,22 @@ Set `reliability_y = 1.0` if only one side of the correlation needs correcting (
 
 ## Psychometric utilities: SEM and SDC
 
-Standalone functions compute the **standard error of measurement** and the **smallest detectable change** for meta-analyses of measurement properties. They chain naturally:
+Standalone functions compute the standard error of measurement and the smallest detectable change for meta-analyses of measurement properties. The result of `compute_sem()` can be passed to `compute_sdc()`:
 
 ```{r}
 sem_res <- compute_sem(sd = 10, icc = 0.85, n_sample = 100)
-sdc_res <- compute_sdc(sem = sem_res$sem, sem_se = sem_res$sem_se)
+# pass the SEM interval as well: it is rescaled, keeping its exact chi-square coverage
+sdc_res <- compute_sdc(sem = sem_res$sem, sem_se = sem_res$sem_se,
+                       sem_ci_lo = sem_res$sem_ci_lo, sem_ci_up = sem_res$sem_ci_up)
 sem_res
 sdc_res
 ```
 
-# I do not like R
+# Web application
 
-If you prefer having a graphical user interface (GUI) when performing data analysis, 
-we are pleased to introduce you to our web app, which enables you to perform ALL calculations of this
-package using an interactive GUI <a href="https://metaconvert.org/" target="_blank">https://metaconvert.org/</a>
+If you prefer a graphical interface, the web app at
+<a href="https://metaconvert.org/" target="_blank">https://metaconvert.org/</a>
+performs all the calculations of this package.
 
 ---
 

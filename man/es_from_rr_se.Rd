@@ -24,22 +24,26 @@ es_from_rr_se(
 
 \item{logrr_se}{standard error of the log risk ratio}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group (n_cases_nexp / n_nexp is used when missing)}
+\item{baseline_risk}{proportion of cases in the non-exposed group (required by \code{rr_to_or = "grant"}, and for the risk difference and the NNT). It is never derived from other columns.}
 
-\item{n_exp}{number of participants in the exposed group}
+\item{n_exp}{number of participants in the exposed group. With \code{n_nexp} and one of \code{n_cases}/\code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve the 2x2 table exactly.}
 
-\item{n_nexp}{number of participants in the non-exposed group}
+\item{n_nexp}{number of participants in the non-exposed group (see \code{n_exp})}
 
 \item{n_cases}{number of cases/events}
 
 \item{n_controls}{number of controls/no-event}
 
-\item{rr_to_or}{formula used to convert the \code{rr} value into an odds ratio (see details).}
+\item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
+(default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See Details.}
 
 \item{reverse_rr}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RR\cr
@@ -60,42 +64,40 @@ to odds ratio (OR) and number needed to treat.
 
 \strong{To estimate the odds ratio and its standard error}, various formulas can be used.
 
-\strong{A.} First, the approach identified by the \code{rr_to_or = "grant"} argument value
-can be used. The estimator is the inverse of the OR-to-RR conversion due to Zhang and
-Yu (1998); Grant (2014) restates the same expression and is cited here for the
-communication framing, not as the source of the formula. The argument value
-\code{"grant"} is retained for backward compatibility.
-Neither paper gives a variance, standard error or confidence interval for the converted
-value. To derive the variance, we used this formula to convert the bounds of the 95\% CI,
-which were then used to obtain the variance.
+\strong{A.} \code{rr_to_or = "grant"} applies the inverse of the OR-to-RR formula of Zhang and Yu
+(1998), restated by Grant (2014), after whom the option is named. Neither paper gives
+a variance, so the formula is applied to the bounds of the 95\% CI of the RR, and the
+standard error is recovered from the converted bounds.
 
-This value requires (rr + logrr_se + baseline_risk) to generate an OR.
-The 95\% CI of the RR is reconstructed internally from \code{rr} and \code{logrr_se}.
+This option needs \code{rr}, \code{logrr_se} and \code{baseline_risk}. The 95\% CI of the RR is
+obtained internally from \code{rr} and \code{logrr_se}.
 The following formulas are used (br = baseline_risk):
 \deqn{or = \frac{rr * (1 - br)}{1 - rr * br}}
 \deqn{or\_ci\_lo = \frac{rr\_ci\_lo * (1 - br)}{1 - rr\_ci\_lo * br}}
 \deqn{or\_ci\_up = \frac{rr\_ci\_up * (1 - br)}{1 - rr\_ci\_up * br}}
 \deqn{logor\_se = \frac{log(or\_ci\_up) - log(or\_ci\_lo)}{2 * qnorm(.975)}}
 
-\strong{B.} Second, the formulas implemented in the metaumbrella package can be used (\code{rr_to_or = "metaumbrella"}, the default).
-This value requires (rr + logrr_se + n_cases + n_controls) to generate an OR.
-More precisely, we previously developed functions that simulate all combinations of the possible number of cases and controls
-in the exposed and non-exposed groups compatible with the actual value of the RR.
-Then, the functions select the contingency table whose standard error coincides best with the standard error reported.
-The RR value and its standard are obtained from this estimated contingency table.
+\strong{B.} \code{rr_to_or = "metaumbrella"} (the default) reconstructs the 2x2 table, as in the
+metaumbrella package. It needs \code{rr} and \code{logrr_se}, plus either \code{n_cases} and
+\code{n_controls}, or \code{n_exp}, \code{n_nexp} and one of \code{n_cases}/\code{n_controls}. With the group
+sizes and \code{n_cases} (or \code{n_controls}), the table is solved exactly, without using the
+reported variance: \eqn{a = rr \cdot n\_exp \cdot n\_cases / (n\_nexp + rr \cdot n\_exp)}.
+Otherwise the function enumerates every table compatible with the RR and keeps the one
+whose standard error best matches the reported one. The OR is read off that table. Its
+standard error is the reported \code{logrr_se} multiplied by the table's ratio of the Woolf
+(log OR) to the Katz (log RR) standard error, so it stays proportional to the reported
+precision; it equals the table's Woolf SE when \code{logrr_se} is the table's own Katz SE.
 
-\strong{C.} Third, it is possible to transpose the RR to a OR (\code{rr_to_or = "transpose"}).
-This value requires (rr + logrr_se) to generate an OR.
-It is known that OR and RR are similar when the baseline risk is small.
-Therefore, users can request to simply transpose the RR value & standard error into a OR value & standard error.
+\strong{C.} \code{rr_to_or = "transpose"} needs \code{rr} and \code{logrr_se}. The RR approximates the OR
+when the baseline risk is small, so the RR and its standard error can simply be
+carried over as the OR:
 \deqn{or = rr}
 \deqn{logor\_se = logrr\_se}
 
-\strong{D.} Fourth, it is possible to recreate the 2x2 table using the dipietrantonj's formulas (\code{rr_to_or = "dipietrantonj"}).
-This value requires (rr + logrr_se + n_exp + n_nexp) to generate an OR. Information on this approach can be retrieved in
-Di Pietrantonj (2006).
+\strong{D.} \code{rr_to_or = "dipietrantonj"} rebuilds the 2x2 table with the formulas of
+Di Pietrantonj (2006). This option needs \code{rr}, \code{logrr_se}, \code{n_exp} and \code{n_nexp}.
 
-\strong{To estimate the NNT}, the formulas used are :
+\strong{To estimate the NNT}, the formula used is:
 \deqn{nnt = \frac{1}{br * (1 - rr)}}
 }
 \examples{

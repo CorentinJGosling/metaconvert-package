@@ -1,3 +1,10 @@
+# smd_var = "hedges_olkin" on every pre/post call below (2.0.1). These tests pin
+# agreement with metafor's SMCC/SMCR/SMCRH/SMCRPH variances and the Bonett (2008) /
+# Morris & DeShon (2002) formulas, which are the Hedges-Olkin ("LS") form. Since 2.0.1
+# the pre/post routes honour smd_var like the two-group routes, and the package
+# default "borenstein" applies J^2 to the d-scale variance instead; the metafor form is
+# reached with smd_var = "hedges_olkin", which is what these pins now request.
+
 test_that("pool_sd defaults to FALSE (per-arm d_ppc1, Becker 1988 / Morris d_ppc1)", {
   # The default is pool_sd = FALSE: each arm's mean change is standardized by
   # its OWN SD, the two within-arm values are subtracted, and their sampling
@@ -44,7 +51,7 @@ test_that("pool_sd=FALSE (the default) yields the per-arm d_ppc1 standardizer re
   r1 <- 0.6; r2 <- 0.7
 
   for (method in c("bonett", "morris_dz", "morris_drm", "morris_dav")) {
-    two_group <- es_from_means_sd_pre_post(
+    two_group <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
       n_exp = n1, n_nexp = n2,
       mean_pre_exp = 20, mean_exp = 28,
       mean_pre_sd_exp = 5, mean_sd_exp = 6,
@@ -55,14 +62,14 @@ test_that("pool_sd=FALSE (the default) yields the per-arm d_ppc1 standardizer re
       pool_sd = FALSE
     )
 
-    arm_exp <- es_from_means_sd_pre_post_single_group(
+    arm_exp <- es_from_means_sd_pre_post_single_group(smd_var = "hedges_olkin", 
       n_exp = n1,
       mean_pre_exp = 20, mean_exp = 28,
       mean_pre_sd_exp = 5, mean_sd_exp = 6,
       r_pre_post_exp = r1,
       pre_post_to_smd = method
     )
-    arm_nexp <- es_from_means_sd_pre_post_single_group(
+    arm_nexp <- es_from_means_sd_pre_post_single_group(smd_var = "hedges_olkin", 
       n_exp = n2,
       mean_pre_exp = 20, mean_exp = 22,
       mean_pre_sd_exp = 4, mean_sd_exp = 5,
@@ -84,7 +91,7 @@ test_that("pool_sd=FALSE (the default) yields the per-arm d_ppc1 standardizer re
 })
 
 test_that("pool_sd=TRUE produces different results from pool_sd=FALSE", {
-  res_unpooled <- es_from_means_sd_pre_post(
+  res_unpooled <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_pre_exp = 20, mean_exp = 25,
     mean_pre_sd_exp = 5, mean_sd_exp = 6,
@@ -95,7 +102,7 @@ test_that("pool_sd=TRUE produces different results from pool_sd=FALSE", {
     pool_sd = FALSE
   )
 
-  res_pooled <- es_from_means_sd_pre_post(
+  res_pooled <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_pre_exp = 20, mean_exp = 25,
     mean_pre_sd_exp = 5, mean_sd_exp = 6,
@@ -113,7 +120,7 @@ test_that("pool_sd=TRUE produces different results from pool_sd=FALSE", {
 test_that("pool_sd=TRUE with equal groups converges to pool_sd=FALSE for d", {
   # When both groups have identical SDs, n, and r, the pooled and unpooled
   # approaches should give the same d (but not necessarily the same variance)
-  res_unpooled <- es_from_means_sd_pre_post(
+  res_unpooled <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_pre_exp = 20, mean_exp = 25,
     mean_pre_sd_exp = 5, mean_sd_exp = 5,
@@ -124,7 +131,7 @@ test_that("pool_sd=TRUE with equal groups converges to pool_sd=FALSE for d", {
     pool_sd = FALSE
   )
 
-  res_pooled <- es_from_means_sd_pre_post(
+  res_pooled <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_pre_exp = 20, mean_exp = 25,
     mean_pre_sd_exp = 5, mean_sd_exp = 5,
@@ -149,7 +156,7 @@ test_that("pool_sd bonett method: manual formula verification", {
   sd_pre2 <- 4; sd_post2 <- 5
   r1 <- 0.6; r2 <- 0.7
 
-  res <- es_from_means_sd_pre_post(
+  res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = n1, n_nexp = n2,
     mean_pre_exp = mean_pre1, mean_exp = mean_post1,
     mean_pre_sd_exp = sd_pre1, mean_sd_exp = sd_post1,
@@ -168,17 +175,14 @@ test_that("pool_sd bonett method: manual formula verification", {
   sd_pooled <- sqrt(((n1 - 1) * sd_pre1^2 + (n2 - 1) * sd_pre2^2) / m)
   d_manual <- mean_diff / sd_pooled
   g_manual <- d_manual * J
-  r_avg <- (n1 * r1 + n2 * r2) / N
-
-  # Bonett (2008) / metafor SMCRH form, lifted to two arms: the numerator's
-  # EMPIRICAL variance (from the pooled change SD) expressed in standardizer
-  # units, plus g^2/(2*nu) with nu = m. No leading J^2. The old form used the
-  # 2(1-r)*sigma^2 identity, which assumes SD_pre = SD_post and understates the
-  # variance by ~43% when SD_pre/SD_post = 0.64.
+  # Bonett (2008) / metafor SMCRH form, lifted to two independent arms: add
+  # the mean-change variances in baseline-standardizer units, then add
+  # g^2/(2*N). The selected Hedges-Olkin (LS) convention has no leading J^2.
   sd_chg1 <- sqrt(sd_pre1^2 + sd_post1^2 - 2 * r1 * sd_pre1 * sd_post1)
   sd_chg2 <- sqrt(sd_pre2^2 + sd_post2^2 - 2 * r2 * sd_pre2 * sd_post2)
-  sd_chg_pooled <- sqrt(((n1 - 1) * sd_chg1^2 + (n2 - 1) * sd_chg2^2) / m)
-  T1 <- (sd_chg_pooled^2 / sd_pooled^2) * (N / (n1 * n2))
+  # The independent mean-change variances add; pooling the BASELINE SD does not
+  # imply equal change variances in the two arms.
+  T1 <- (sd_chg1^2 / n1 + sd_chg2^2 / n2) / sd_pooled^2
   var_g_manual <- T1 + g_manual^2 / (2 * N)
 
   expect_equal(res$d, d_manual, tolerance = 1e-8)
@@ -194,7 +198,7 @@ test_that("pool_sd morris_dz method: manual formula verification", {
   sd_pre2 <- 3.5; sd_post2 <- 4.5
   r1 <- 0.5; r2 <- 0.6
 
-  res <- es_from_means_sd_pre_post(
+  res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = n1, n_nexp = n2,
     mean_pre_exp = mean_pre1, mean_exp = mean_post1,
     mean_pre_sd_exp = sd_pre1, mean_sd_exp = sd_post1,
@@ -242,7 +246,7 @@ test_that("pool_sd morris_dz variance matches metafor::escalc(measure = 'SMD') o
   mc1 <- -12.4; sdc1 <- 6.52
   mc2 <- -3.5; sdc2 <- 10.67
 
-  res <- es_from_mean_change_sd(
+  res <- es_from_mean_change_sd(smd_var = "hedges_olkin", 
     n_exp = n1, n_nexp = n2,
     mean_change_exp = mc1, mean_change_sd_exp = sdc1,
     mean_change_nexp = mc2, mean_change_sd_nexp = sdc2,
@@ -290,7 +294,7 @@ test_that("pool_sd morris_drm method: manual formula verification", {
   sd_pre2 <- 3.5; sd_post2 <- 4.5
   r1 <- 0.5; r2 <- 0.6
 
-  res <- es_from_means_sd_pre_post(
+  res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = n1, n_nexp = n2,
     mean_pre_exp = mean_pre1, mean_exp = mean_post1,
     mean_pre_sd_exp = sd_pre1, mean_sd_exp = sd_post1,
@@ -333,7 +337,7 @@ test_that("pool_sd morris_dav method: manual formula verification", {
   sd_pre2 <- 3.5; sd_post2 <- 4.5
   r1 <- 0.5; r2 <- 0.6
 
-  res <- es_from_means_sd_pre_post(
+  res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = n1, n_nexp = n2,
     mean_pre_exp = mean_pre1, mean_exp = mean_post1,
     mean_pre_sd_exp = sd_pre1, mean_sd_exp = sd_post1,
@@ -365,16 +369,20 @@ test_that("pool_sd morris_dav method: manual formula verification", {
   d_manual <- mean_diff / sd_pooled
   g_manual <- d_manual * J
 
-  # Variance = Bonett (2008) eq. 19 (metafor SMCRPH carried across two arms): a robust
-  # change-SD leading term plus a per-arm FOURTH-MOMENT g^2 term (not the homoscedastic
-  # (1+r^2)/4 coefficient, which is only its SD_pre = SD_post special case).
+  # Variance (corrected 2026-09-19, audit/2026-09-19-review F1). The two arms are
+  # independent, so the leading term is each arm's OWN change variance over its OWN
+  # n, in standardizer units -- not the pooled change variance times (1/n1 + 1/n2),
+  # which this test used to restate and which gave the arms the wrong weights. The
+  # g^2 term is the delta method on the actual df-weighted standardizer
+  # S^2 = (df1 A1 + df2 A2)/m: Var(A_j) = fm_j / (2 df_j) under normality, so the
+  # coefficient is sum_j df_j fm_j / (8 m^2 S^4), which is (1+r^2)/(4m) at equal SDs
+  # and equals the former equal-weight expression only when n1 = n2.
   sd_chg1 <- sqrt(sd_pre1^2 + sd_post1^2 - 2 * r1 * sd_pre1 * sd_post1)
   sd_chg2 <- sqrt(sd_pre2^2 + sd_post2^2 - 2 * r2 * sd_pre2 * sd_post2)
-  sd_chg_pooled <- sqrt(((n1 - 1) * sd_chg1^2 + (n2 - 1) * sd_chg2^2) / m)
-  T1 <- (sd_chg_pooled^2 / sd_pooled^2) * (N / (n1 * n2))
+  T1 <- (sd_chg1^2 / n1 + sd_chg2^2 / n2) / sd_pooled^2
   fm1 <- sd_pre1^4 + sd_post1^4 + 2 * r1^2 * sd_pre1^2 * sd_post1^2
   fm2 <- sd_pre2^4 + sd_post2^4 + 2 * r2^2 * sd_pre2^2 * sd_post2^2
-  g2_coef <- (fm1 / (n1 - 1) + fm2 / (n2 - 1)) / (32 * sd_pooled^4)
+  g2_coef <- ((n1 - 1) * fm1 + (n2 - 1) * fm2) / (8 * m^2 * sd_pooled^4)
   var_g_manual <- T1 + g_manual^2 * g2_coef
 
   expect_equal(res$d, d_manual, tolerance = 1e-8)
@@ -383,7 +391,7 @@ test_that("pool_sd morris_dav method: manual formula verification", {
 })
 
 test_that("pool_sd works through mean change delegation chain", {
-  res_mc <- es_from_mean_change_sd(
+  res_mc <- es_from_mean_change_sd(smd_var = "hedges_olkin", 
     n_exp = 36, n_nexp = 35,
     mean_change_exp = 8.4, mean_change_sd_exp = 3.2,
     mean_change_nexp = 2.43, mean_change_sd_nexp = 2.8,
@@ -393,7 +401,7 @@ test_that("pool_sd works through mean change delegation chain", {
   )
 
   # Equivalent pre_post call with mean_pre=0
-  res_pp <- es_from_means_sd_pre_post(
+  res_pp <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 36, n_nexp = 35,
     mean_pre_exp = 0, mean_exp = 8.4,
     mean_pre_sd_exp = 0, mean_sd_exp = 3.2,
@@ -409,7 +417,7 @@ test_that("pool_sd works through mean change delegation chain", {
 })
 
 test_that("pool_sd flows through SE delegation chain", {
-  res <- es_from_mean_change_se(
+  res <- es_from_mean_change_se(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_change_exp = 5, mean_change_se_exp = 1,
     mean_change_nexp = 2, mean_change_se_nexp = 0.8,
@@ -424,7 +432,7 @@ test_that("pool_sd flows through SE delegation chain", {
 })
 
 test_that("pool_sd flows through CI delegation chain", {
-  res <- es_from_mean_change_ci(
+  res <- es_from_mean_change_ci(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_change_exp = 5,
     mean_change_ci_lo_exp = 3, mean_change_ci_up_exp = 7,
@@ -441,7 +449,7 @@ test_that("pool_sd flows through CI delegation chain", {
 })
 
 test_that("pool_sd flows through pval delegation chain", {
-  res <- es_from_mean_change_pval(
+  res <- es_from_mean_change_pval(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_change_exp = 5, mean_change_pval_exp = 0.001,
     mean_change_nexp = 2, mean_change_pval_nexp = 0.05,
@@ -456,7 +464,7 @@ test_that("pool_sd flows through pval delegation chain", {
 })
 
 test_that("pool_sd with very unequal sample sizes", {
-  res <- es_from_means_sd_pre_post(
+  res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 100, n_nexp = 10,
     mean_pre_exp = 20, mean_exp = 25,
     mean_pre_sd_exp = 5, mean_sd_exp = 6,
@@ -473,7 +481,7 @@ test_that("pool_sd with very unequal sample sizes", {
 })
 
 test_that("pool_sd with very unequal correlations", {
-  res <- es_from_means_sd_pre_post(
+  res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 50, n_nexp = 50,
     mean_pre_exp = 20, mean_exp = 25,
     mean_pre_sd_exp = 5, mean_sd_exp = 6,
@@ -496,7 +504,7 @@ test_that("pool_sd bonett at the smallest usable N (m = 2) now yields a finite v
   # plug-in form, which contains m/(m - 2) and is therefore undefined at m = 2 --
   # so the package returned NA. The LS form has no such singularity, so a finite
   # (if very wide) variance is now returned. J itself still requires df > 1.
-  res <- es_from_means_sd_pre_post(
+  res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 2, n_nexp = 2,
     mean_pre_exp = 20, mean_exp = 25,
     mean_pre_sd_exp = 5, mean_sd_exp = 6,
@@ -528,9 +536,9 @@ test_that("pool_sd works through convert_df pipeline", {
     r_pre_post_nexp = c(0.7, 0.5)
   )
 
-  res_unpooled <- convert_df(dat, measure = "g", verbose = FALSE,
+  res_unpooled <- convert_df(smd_var = "hedges_olkin", dat, measure = "g", verbose = FALSE,
                               pre_post_to_smd = "bonett", pool_sd = FALSE)
-  res_pooled <- convert_df(dat, measure = "g", verbose = FALSE,
+  res_pooled <- convert_df(smd_var = "hedges_olkin", dat, measure = "g", verbose = FALSE,
                             pre_post_to_smd = "bonett", pool_sd = TRUE)
 
   sum_unpooled <- summary(res_unpooled)
@@ -544,7 +552,7 @@ test_that("pool_sd works with all 4 methods in pre_post_to_smd", {
   methods <- c("bonett", "morris_dz", "morris_drm", "morris_dav")
 
   for (method in methods) {
-    res <- es_from_means_sd_pre_post(
+    res <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
       n_exp = 40, n_nexp = 38,
       mean_pre_exp = 15, mean_exp = 22,
       mean_pre_sd_exp = 4, mean_sd_exp = 5,
@@ -564,7 +572,7 @@ test_that("pool_sd works with all 4 methods in pre_post_to_smd", {
 })
 
 test_that("pool_sd cooper alias works", {
-  res_cooper <- es_from_means_sd_pre_post(
+  res_cooper <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 40, n_nexp = 38,
     mean_pre_exp = 15, mean_exp = 22,
     mean_pre_sd_exp = 4, mean_sd_exp = 5,
@@ -575,7 +583,7 @@ test_that("pool_sd cooper alias works", {
     pool_sd = TRUE
   )
 
-  res_drm <- es_from_means_sd_pre_post(
+  res_drm <- es_from_means_sd_pre_post(smd_var = "hedges_olkin", 
     n_exp = 40, n_nexp = 38,
     mean_pre_exp = 15, mean_exp = 22,
     mean_pre_sd_exp = 4, mean_sd_exp = 5,

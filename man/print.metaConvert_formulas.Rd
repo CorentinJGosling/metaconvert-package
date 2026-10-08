@@ -9,11 +9,15 @@
 \arguments{
 \item{x}{an object of class \dQuote{metaConvert_formulas}}
 
-\item{...}{other arguments that can be passed to the function}
+\item{...}{not used.}
 }
 \value{
 \code{x}, invisibly. Called for its printed output.
 }
 \description{
 Print the sensitivity of effect sizes to alternative conversion formulas
+}
+\details{
+Prints the first 40 rows of the table, then the ten comparisons most sensitive
+to the choice of conversion formula (the \code{"summary"} attribute).
 }

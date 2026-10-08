@@ -18,10 +18,13 @@ es_from_phi(phi, n_cases, n_exp, n_sample, reverse_phi)
 \item{reverse_phi}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
-\code{natural effect size measure} \tab OR + RR + NNT\cr
+\code{natural effect size measure} \tab OR + RR + RD + NNT\cr
 \tab \cr
 \code{converted effect size measure} \tab D + G + R + Z \cr
 \tab \cr
@@ -34,8 +37,8 @@ This function estimates and converts between several effect size measures.
 Convert a phi value to several effect size measures
 }
 \details{
-The functions computes an odds ratio (OR), risk ratio (RR), and number needed to treat (NNT)
-from the the phi coefficient, the total number of participants,
+This function computes an odds ratio (OR), risk ratio (RR), risk difference (RD) and number
+needed to treat (NNT) from the phi coefficient, the total number of participants,
 the total number of cases and the total number of people exposed.
 Cohen's d (D), Hedges' g (G) and the correlation coefficients (R/Z) are then derived
 from the reconstructed 2x2 table (see \code{\link{es_from_2x2}()}); the R/Z are
@@ -43,14 +46,18 @@ therefore tetrachoric correlations, not the phi coefficient itself. When the tab
 cannot be reconstructed, D, G, R and Z are obtained by treating the phi coefficient
 as a Pearson correlation (see below).
 
-\strong{To estimate the OR, RR, NNT,},
+The tetrachoric correlation of the rebuilt table requires the suggested package
+'mvtnorm'. Without it, R and Z are returned as \code{NA} with a message; the other measures
+are unaffected.
+
+\strong{To estimate the OR, RR and NNT},
 this function reconstructs a 2x2 table (using the approach proposed by Viechtbauer, 2023).
 
 Then, the calculations of the \code{\link{es_from_2x2}()} function are applied.
 
 \strong{To estimate D, G and the correlation coefficients (R/Z) when the 2x2 table cannot be
 reconstructed} (e.g., the number of cases or exposed participants is missing), the phi
-coefficient -- which is the Pearson correlation of the two binary variables -- is
+coefficient, which is the Pearson correlation of the two binary variables, is
 treated directly as a correlation coefficient and passed to
 \code{\link{es_from_pearson_r}()}. This yields R and Z with their standard large-sample
 sampling variances,
@@ -58,8 +65,7 @@ sampling variances,
 \deqn{z = atanh(r), \quad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 and D and G are then obtained from R exactly as in \code{\link{es_from_pearson_r}()}
 (the R to D step assumes balanced groups). In this situation the OR, RR and NNT require
-the 2x2 margins and are returned as NA. When the 2x2 table can be reconstructed, D, G,
-R and Z are instead derived from it (see \code{\link{es_from_2x2}()}).
+the 2x2 margins and are returned as NA.
 }
 \examples{
 es_from_phi(phi = 0.3, n_sample = 120, n_cases = 20, n_exp = 40)

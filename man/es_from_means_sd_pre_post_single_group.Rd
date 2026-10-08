@@ -13,6 +13,7 @@ es_from_means_sd_pre_post_single_group(
   r_pre_post_exp = 0.8,
   pre_post_to_smd = "bonett",
   smd_to_cor = "viechtbauer",
+  smd_var = "borenstein",
   reverse_means_pre_post
 )
 }
@@ -27,16 +28,34 @@ es_from_means_sd_pre_post_single_group(
 
 \item{n_exp}{number of participants in the group}
 
-\item{r_pre_post_exp}{pre-post correlation within the group}
+\item{r_pre_post_exp}{correlation between baseline and follow-up scores within the
+group. If missing, 0.8 is assumed.}
 
-\item{pre_post_to_smd}{formula used to convert the pre and post means/SD into a SMD (see details).}
+\item{pre_post_to_smd}{formula used to standardize the pre-post change: \code{"bonett"}
+(default), \code{"morris_drm"} (alias \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"}.
+See Details.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
+
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_means_pre_post}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+The within-group SMDs (Dw, Gw) are returned in the \code{d} and \code{g} columns, and the
+within-group mean difference, when it can be computed, in the \code{mdw} columns.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -56,7 +75,9 @@ This function converts pre-post means of a single group into within-group Cohen'
 These within-group effect sizes quantify the standardized change from baseline to follow-up within one group.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from Cohen's d.
 
-Four formulas can be used to convert the pre/post means into a SMD (\code{pre_post_to_smd} argument):
+Four formulas can be used to convert the pre/post means into a SMD (\code{pre_post_to_smd} argument).
+The variances shown for \code{"bonett"}, \code{"morris_dz"} and \code{"morris_dav"} are not those of
+the default \code{smd_var}; see "Which variance is shown" below.
 \enumerate{
 \item \code{"bonett"}: baseline SD standardizer (Bonett, 2008; equivalent to the SMCRH measure in metafor)
 \deqn{d\_w = \frac{mean\_exp - mean\_pre\_exp}{mean\_pre\_sd\_exp}}
@@ -82,12 +103,22 @@ form \eqn{2(1 - r)/n + g\_av^2(1 + r^2)/(4n)} (metafor's SMCRP), which assumes
 The within-group Hedges' g is obtained by applying a bias correction factor J to d:
 \deqn{g\_w = d\_w * J(n\_exp-1)}
 
+\strong{Which variance is shown.} Each variance is a leading term \eqn{L} plus a
+coefficient \eqn{C} times the squared effect size, and \code{smd_var} decides which effect
+size enters it. For \code{"bonett"}, \code{"morris_dz"} and \code{"morris_dav"}, the \code{var(g)} shown
+above is the \code{smd_var = "hedges_olkin"} form (metafor's): \eqn{var(g) = L + g^2 C},
+with \eqn{var(d) = var(g) / J^2}. Under the default \code{smd_var = "borenstein"},
+\eqn{var(d) = L + d^2 C} and \eqn{var(g) = J^2 var(d)}, so the default \code{var(g)} is
+smaller by about \eqn{J^2} (for example 0.1233 rather than 0.1497 for \code{"morris_dz"} at
+n = 8 and a paired t of 2). The \code{"morris_drm"} formula is written as \eqn{var(d)} and
+is the default's.
+
 The within-group mean difference is simply:
 \deqn{md\_w = mean\_exp - mean\_pre\_exp}
 \deqn{var(md\_w) = \frac{sd\_change^2}{n\_exp}}
 
-To estimate other effect size measures,
-calculations of the \code{\link{es_from_cohen_d}()} are applied, treating the single group as a matched design.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}},
+treating the single group as a matched design.
 }
 \examples{
 es_from_means_sd_pre_post_single_group(

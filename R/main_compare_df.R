@@ -1,26 +1,41 @@
-#' Flag the differences between two dataframes.
+#' Flag the differences between two dataframes
+#'
+#' Compares two datasets extracted independently by two reviewers during a
+#' systematic review and returns the rows that differ.
 #'
 #' @param df_extractor_1 a first dataset. Differences with the second dataset will be flagged in green.
 #' @param df_extractor_2 a second dataset. Differences with the first dataset will be flagged in red.
-#' @param tolerance the cut-off value used to flag differences between two numeric values
-#' @param tolerance_type must be either 'difference' or 'ratio'
-#' @param output type of object returned by the function (see 'Value' section). Must be either 'wide', 'long', 'html', 'html2' or 'xlsx'.
-#' @param file_name the name of the generated file (only used when \code{output="xlsx"})
-#' @param ordering_columns column names that should be used to re-order the two datasets before running the comparisons
+#' @param tolerance numeric differences within this tolerance are not flagged
+#'   (default 0: every difference is flagged). It does not apply to categorical
+#'   columns.
+#' @param tolerance_type how `tolerance` is read: `"ratio"` (default; relative to
+#'   the value) or `"difference"` (as an absolute difference).
+#' @param output type of object returned (see the Value section): `"html"`
+#'   (default), `"html2"`, `"wide"`, `"long"` or `"xlsx"`.
+#' @param file_name name of the Excel file created when `output = "xlsx"`
+#'   (default `"comparison.xlsx"`).
+#' @param ordering_columns names of the columns used to reorder the two datasets
+#'   before the comparison.
 #'
 #' @details
-#' This function aims to facilitate the comparison of two datasets created by blind data extractors during a systematic review.
-#' It is a wrapper of several functions from the 'compareDF' package.
+#' `compare_df()` is a wrapper of several functions of the 'compareDF' package.
 #'
 #' @return
-#' This function returns a dataframe composed of the rows that include a
-#' difference (all identical rows are removed).
-#' Several outputs can be requested :
-#' 1. setting \code{output="xlsx"} returns an excel file. A message indicates the location of the generated file on your computer.
-#' 1. setting \code{output="html"} returns an html file
-#' 1. setting \code{output="html2"} returns an html file (only useful when the "html" command did not make the html pane appear in R studio).
-#' 1. setting \code{output="wide"} a wide dataframe
-#' 1. setting \code{output="long"} a long dataframe
+#' The rows that include a difference (all identical rows are removed), in one
+#' of several forms:
+#' 1. \code{output="xlsx"} writes an Excel file (a message gives its location) and returns whatever \code{compareDF::create_output_table()} returns for that type, not the difference frame.
+#' 1. \code{output="html"} (the default) returns an \code{htmlTable} object (a character string of html, displayed in the viewer pane); no file is written.
+#' 1. \code{output="html2"} displays the same table through the RStudio viewer (only useful when \code{"html"} did not make the pane appear).
+#' 1. \code{output="wide"} returns a wide dataframe, one row per differing row of the sheets, with each compared column duplicated as \code{<column>_new} (the value in \code{df_extractor_1}) and \code{<column>_old} (the value in \code{df_extractor_2}).
+#' 1. \code{output="long"} returns a long dataframe, two rows per differing row (one per extractor, named in \code{chng_type}), with the differing cells shown.
+#'
+#' When the two sheets agree (exactly, or within \code{tolerance}), a message says
+#' so and an empty \code{data.frame()} is returned invisibly.
+#'
+#' The row key created for the comparison is named \code{rowname}, and a
+#' multi-column \code{ordering_columns} key is stored as \code{ID_metaConvert}; sheets
+#' carrying columns with either name are refused. \code{ordering_columns} must not
+#' contain missing values and must identify each row uniquely.
 #'
 #' @md
 #'
@@ -45,6 +60,9 @@ compare_df <- function(df_extractor_1, df_extractor_2,
                        tolerance_type = "ratio",
                        output = "html",
                        file_name = "comparison.xlsx") {
+  # An unrecognised value used to fall through every branch and fail later with
+  # "object 'res' not found", which says nothing about the argument that caused it.
+  output <- match.arg(output, c("wide", "long", "html", "html2", "xlsx"))
 
   df_extractor_1 = data.frame(df_extractor_1)
   df_extractor_2 = data.frame(df_extractor_2)
@@ -54,8 +72,22 @@ compare_df <- function(df_extractor_1, df_extractor_2,
   cols_retained = intersect(names(df_extractor_1), names(df_extractor_2))
   cols_unique = cols_available[!cols_available %in% cols_retained]
   if (length(cols_unique) > 0) {
-    warning("\nThe columns ", paste(cols_unique, collapse = " / "),
-            " were removed from the comparison since they were included only in one of the two datasets.\n")
+    warning("The columns ", paste(cols_unique, collapse = ", "),
+            " were removed from the comparison because they are in only one of the two datasets.",
+            call. = FALSE)
+  }
+
+  # Two column names are created internally below ('rowname' for compareDF's row key,
+  # 'ID_metaConvert' for a multi-column ordering key). A user column with either name
+  # was overwritten without notice, so a difference in it was invisible -- and
+  # 'rowname' is what tibble::rownames_to_column() produces by default (audit
+  # 2026-09-13, P2-6).
+  .reserved <- intersect(c("rowname", "ID_metaConvert"),
+                         union(names(df_extractor_1), names(df_extractor_2)))
+  if (length(.reserved)) {
+    stop("Column name(s) ", paste0("'", .reserved, "'", collapse = ", "),
+         " are reserved by compare_df(); rename them in both sheets before comparing.",
+         call. = FALSE)
   }
 
   if (!is.null(ordering_columns)) {
@@ -79,6 +111,39 @@ compare_df <- function(df_extractor_1, df_extractor_2,
 
 
   if (!is.null(ordering_columns)) {
+    # The alignment below matches each dataset's rows to a shared, DE-DUPLICATED list of
+    # key values and assigns them one at a time. A key that repeats therefore selects
+    # several rows for a single destination: base R assigns the first, warns
+    # "replacement element 1 has 2 rows to replace 1 row", and the other rows are
+    # silently dropped from the comparison. The warning is opaque and the data loss is
+    # invisible, so the ambiguity is refused here instead. ordering_columns exists to
+    # line the two sheets up row for row, which a non-unique key cannot do.
+    for (.d in list(df_extractor_1, df_extractor_2)) {
+      # A missing key never matches itself (`NA == x` is never TRUE), so a row whose key
+      # is NA in both sheets was blanked on both sides and its other cells never met:
+      # a 2.5-vs-99 difference on such a row returned 0 rows (audit 2026-09-13, P2-4).
+      # Refused like a duplicated key, for the same reason: the loss is invisible.
+      .na_key <- which(rowSums(is.na(.d[, ordering_columns, drop = FALSE])) > 0)
+      if (length(.na_key)) {
+        stop("'ordering_columns' must not contain missing values, but row(s) ",
+             paste(utils::head(.na_key, 5), collapse = ", "),
+             if (length(.na_key) > 5) paste0(" (and ", length(.na_key) - 5L, " more)") else "",
+             " have an NA key. Fill the key, or drop ordering_columns to compare the ",
+             "sheets in their given row order.", call. = FALSE)
+      }
+      .k <- if (length(ordering_columns) > 1) {
+        do.call(paste, c(.d[, ordering_columns, drop = FALSE], sep = "_"))
+      } else .d[, ordering_columns]
+      .dup <- unique(.k[duplicated(.k)])
+      if (length(.dup)) {
+        stop("'ordering_columns' must identify each row uniquely, but ",
+             paste0("'", utils::head(.dup, 5), "'", collapse = ", "),
+             if (length(.dup) > 5) paste0(" (and ", length(.dup) - 5L, " more)") else "",
+             " occur more than once. Add a column that distinguishes them, or drop ",
+             "ordering_columns to compare the sheets in their given row order.",
+             call. = FALSE)
+      }
+    }
     df_extractor_1 = suppressWarnings(df_extractor_1[order(df_extractor_1[, ordering_columns]), cols_retained])
     df_extractor_2 = suppressWarnings(df_extractor_2[order(df_extractor_2[, ordering_columns]), cols_retained])
 
@@ -113,17 +178,38 @@ compare_df <- function(df_extractor_1, df_extractor_2,
     }
 
 
-  comp <- suppressMessages(compareDF::compare_df(
-    df_new = df_extractor_1,
-    df_old = df_extractor_2,
-    group_col = "rowname",
-    exclude = NULL,
-    tolerance = tolerance,
-    tolerance_type = tolerance_type,
-    stop_on_error = TRUE,
-    change_markers = c("df_extractor_1", "df_extractor_2", "="),
-    round_output_to = 3
-  ))
+  # compareDF raises an ERROR when the two frames agree (or agree within the
+  # tolerance), which is the success case of double data extraction: the documented
+  # return value is a frame of the differing rows, i.e. zero rows, not an abort
+  # (AUDIT-2026-09-07).
+  comp <- tryCatch(
+    suppressMessages(compareDF::compare_df(
+      df_new = df_extractor_1,
+      df_old = df_extractor_2,
+      group_col = "rowname",
+      exclude = NULL,
+      tolerance = tolerance,
+      tolerance_type = tolerance_type,
+      stop_on_error = TRUE,
+      change_markers = c("df_extractor_1", "df_extractor_2", "="),
+      round_output_to = 3
+    )),
+    error = function(e) {
+      # compareDF has two "nothing differs" conditions: "are the same" when the frames
+      # are identical, and "similar after reordering" when no cell differs but the
+      # frames are not identical() -- a numeric column typed as text by one
+      # extractor's spreadsheet, or a factor from stringsAsFactors = TRUE. Both are
+      # the documented agree case (audit 2026-09-13, P2-5).
+      if (grepl("are the same", conditionMessage(e), fixed = TRUE) ||
+          grepl("similar after reordering", conditionMessage(e), fixed = TRUE)) NULL else stop(e)
+    }
+  )
+  if (is.null(comp)) {
+    message("The two data frames are identical",
+            if (tolerance > 0) " (within the requested tolerance)" else "",
+            ": no discrepancy to report.")
+    return(invisible(data.frame()))
+  }
 
   if (output == "long") {
     res <- comp$comparison_df[order(as.numeric(as.character(comp$comparison_df$rowname))), ]
@@ -133,6 +219,12 @@ compare_df <- function(df_extractor_1, df_extractor_2,
   } else if (output == "html") {
     res <- suppressMessages(compareDF::create_output_table(comp, output_type = "html", limit = 5000))
   } else if (output == "html2") {
+    # view_html() drives the RStudio viewer pane; outside RStudio getOption("viewer")
+    # is NULL and calling it raises "attempt to apply non-function".
+    if (is.null(getOption("viewer"))) {
+      stop("output = 'html2' needs the RStudio viewer pane; use output = 'html' instead.",
+           call. = FALSE)
+    }
     res <- suppressMessages(compareDF::view_html(comp))
   } else if (output == "xlsx") {
     if (!grepl(".xlsx", file_name)) {

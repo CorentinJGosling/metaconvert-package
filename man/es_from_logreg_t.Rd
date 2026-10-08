@@ -34,9 +34,9 @@ es_from_logreg_t(
 
 \item{logreg_t}{a t-statistic (Wald statistic) from a logistic, log-binomial, or modified Poisson regression model}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group}
+\item{baseline_risk}{proportion of cases in the non-exposed group (required by \code{or_to_rr = "grant"}, and for the risk difference and the NNT). It is never derived from other columns.}
 
-\item{small_margin_prop}{smallest margin proportion of cases/events in the underlying 2x2 table (a proportion in (0, 0.5])}
+\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
 
 \item{n_exp}{number of participants in the exposed group}
 
@@ -48,16 +48,23 @@ es_from_logreg_t(
 
 \item{n_sample}{total number of participants in the sample}
 
-\item{or_to_rr}{formula used to convert the \code{or} value into a risk ratio (see details).}
+\item{or_to_rr}{formula used to convert the OR into a risk ratio:
+\code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"} or
+\code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
 
-\item{or_to_cor}{formula used to convert the \code{or} value into a correlation coefficient (see details).}
+\item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
+(default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
 
-\item{rr_to_or}{formula used to convert the \code{rr} value into an odds ratio (see details).}
+\item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
+(default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
 
 \item{reverse_logreg_t}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR \cr
 \tab \cr
@@ -79,12 +86,11 @@ where \eqn{\beta} is \eqn{\log(OR)} or \eqn{\log(RR)} depending on the model.
 Then, if an OR (or logOR) is entered, calculations of \code{\link{es_from_or_se}()} are applied.
 If a RR (or logRR) is entered, calculations of \code{\link{es_from_rr_se}()} are applied.
 
-Note that the standardized-mean-difference and correlation conversions (D, G, R, Z) are
-produced for \strong{OR inputs only}. RR inputs are treated as a ratio measure and yield
-RR + OR + NNT + RD: RR is not converted to a standardized mean difference or correlation,
-because that would require going through the OR and the baseline risk (see
-\code{\link{es_from_rr_se}}). To obtain a SMD or correlation from an RR, convert it to an
-OR first (supplying the baseline risk) and then use the OR path.
+D, G, R and Z are produced for OR inputs only. An RR input yields the RR, OR, NNT and
+RD, because converting an RR to a standardized mean difference or a correlation would
+require going through the OR and the baseline risk (see \code{\link[=es_from_rr_se]{es_from_rr_se()}}). To obtain
+them from an RR, convert it to an OR first (supplying the baseline risk) and use the
+OR input.
 }
 \examples{
 es_or <- es_from_logreg_t(

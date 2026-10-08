@@ -1,13 +1,25 @@
 #' Convert a Spearman's rank correlation coefficient to several effect size measures
 #'
+#' Converts a Spearman's rank correlation into an approximate Pearson's r (Rupinski &
+#' Dunlap, 1996), with a delta-method standard error, and then into Fisher's z,
+#' Cohen's d, Hedges' g and the odds ratio as in \code{\link{es_from_pearson_r}()}.
+#'
 #' @param spearman_r a Spearman's rank correlation coefficient value
 #' @param n_sample the total number of participants
-#' @param sd_iv the standard deviation of the independent variable
-#' @param unit_increase_iv a value of the independent variable that will be used to estimate the Cohen's d (see details).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Must be either "sd" or "value"
-#' @param n_exp number of the experimental/exposed group
-#' @param n_nexp number of the non-experimental/non-exposed group
-#' @param cor_to_smd formula used to convert the derived Pearson's r value into a SMD.
+#' @param sd_iv standard deviation of the independent variable (used only by
+#'   `cor_to_smd = "mathur"`).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, in the unit set by `unit_type` (used only by
+#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
+#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
+#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
+#'   (standard deviations of the independent variable). Used only by
+#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param n_exp number of participants in the experimental/exposed group
+#' @param n_nexp number of participants in the non-experimental/non-exposed group
+#' @param cor_to_smd formula used to convert the derived Pearson's r into a standardized
+#'   mean difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
+#'   [es_from_pearson_r()].
 #' @param reverse_spearman_r a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -20,16 +32,21 @@
 #' extra \eqn{(1 + r_s^2 / 2)} factor relative to the Pearson variance
 #' (Bonett & Wright, 2000); omitting it would understate the SE, increasingly so
 #' for strong correlations:
-#' \deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}
+#' \deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}{r_p_se = sqrt((pi/3 cos(pi/6 r_s))^2 (1 + r_s^2/2) (1 - r_s^2)^2/(n - 1))}
 #'
-#' The converted Pearson's r is then further converted to a Fisher's z, Cohen's d, Hedges' g, and
-#' odds ratio using the same formulas as \code{\link{es_from_pearson_r}()}. This
-#' delta-method SE is propagated to the Fisher's z and (for the
-#' \code{cor_to_smd = "viechtbauer"} and \code{cor_to_smd = "cooper"} paths,
-#' whose SMD standard errors are proportional to the input r SE) to the Cohen's d,
-#' Hedges' g and odds ratio, so all measures share the corrected r variance.
-#' The \code{cor_to_smd = "mathur"} SMD variance contains no r SE term, so its
-#' d/g/OR standard errors are left as computed by \code{\link{es_from_pearson_r}()}.
+#' The standard error of Fisher's z is built in the same way from the variance that
+#' Bonett & Wright (2000) give for the Fisher z of a Spearman rho,
+#' \eqn{(1 + r_s^2 / 2) / (n - 3)}: as for a Pearson's r, the r scale uses
+#' \eqn{n - 1} and the z scale \eqn{n - 3}. The confidence interval of r is the
+#' back-transformed interval of z.
+#'
+#' The converted Pearson's r is then converted to Cohen's d, Hedges' g and the odds
+#' ratio with the formulas of \code{\link{es_from_pearson_r}()}. Under
+#' \code{cor_to_smd = "viechtbauer"} or \code{"cooper"} (whose SMD standard errors
+#' are proportional to the standard error of r), the delta-method standard error of r
+#' is carried to d, g and the odds ratio. Under \code{cor_to_smd = "mathur"}, whose
+#' SMD variance has no term in the standard error of r, the d, g and odds-ratio
+#' standard errors are those of \code{\link{es_from_pearson_r}()}.
 #'
 #' @export es_from_spearman_rho
 #'
@@ -43,7 +60,10 @@
 #' @md
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr
@@ -85,9 +105,7 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   if (missing(unit_increase_iv)) {
     unit_increase_iv <- rep(NA, length(spearman_r))
   }
-  if (missing(unit_type)) {
-    unit_type <- rep(NA, length(spearman_r))
-  }
+  unit_type <- .unit_type_or_raw(unit_type, length(spearman_r))
 
   # Mirror the sample-size fallback es_from_pearson_r applies internally, so a
   # direct call supplying only n_exp/n_nexp gets the same delta-method r/z SEs
@@ -95,8 +113,11 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   # r_se/z_se next to uncorrected SMD SEs.
   n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
 
-  # Rupinski & Dunlap (1996)
-  r <- 2 * sin(pi / 6 * spearman_r)
+  # Rupinski & Dunlap (1996). A Spearman rho of exactly +-1 maps to +-1, which
+  # 2 * sin(pi / 6) misses by one ulp (0.9999999999999999): the boundary then went
+  # through as an ordinary value, with z = 18.7 and a zero SE (audit 2026-10-07).
+  r <- ifelse(!is.na(spearman_r) & abs(spearman_r) >= 1, sign(spearman_r),
+              2 * sin(pi / 6 * spearman_r))
 
   es <- es_from_pearson_r(
     pearson_r = r, sd_iv = sd_iv, n_sample = n_sample,
@@ -115,6 +136,9 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   deriv <- (pi / 3) * cos(pi / 6 * r_applied)
   var_spearman <- (1 + r_applied^2 / 2) * (1 - r_applied^2)^2 / (n_sample - 1)
   r_se_delta <- sqrt(deriv^2 * var_spearman)
+  # no standard error at the boundary or with n_sample <= 3, as in es_from_pearson_r()
+  r_se_delta[!is.na(r_applied) &
+               (abs(r_applied) >= 1 | (!is.na(n_sample) & n_sample <= 3))] <- NA_real_
 
   # Reuse the (correct) converted Pearson r and z that es_from_pearson_r computed.
   r_p_applied <- es$r
@@ -141,15 +165,26 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   # values and their delta-method SEs.
   es$r <- r_p_applied
   es$r_se <- r_se_delta
-  es$r_ci_lo <- r_p_applied - qt(.975, n_sample - 2) * r_se_delta
-  es$r_ci_up <- r_p_applied + qt(.975, n_sample - 2) * r_se_delta
 
-  # dz/dr = 1/(1-r^2)
+  # dz/dr = 1/(1-r^2), evaluated at the ACTUAL converted correlation. Clamping r
+  # to 0.9999 in this denominator alone -- while the estimate kept the true r --
+  # divided by a too-large 1 - r^2 and understated the z SE 9x at r = 0.99999
+  # (84x the weight; audit 2026-09-19 F4). Only |r| = 1 exactly has no finite
+  # derivative, and there z itself is infinite, so the SE is NA.
   es$z <- z_applied
-  r_bounded <- pmin(pmax(r_p_applied, -0.9999), 0.9999)
-  es$z_se <- r_se_delta / (1 - r_bounded^2)
+  # Fisher z on n - 3, as Bonett & Wright (2000) give it, var(z_s) = (1 + r_s^2/2)/(n - 3),
+  # and as the Pearson route uses 1/(n - 3): built from the n - 1 r-scale SE, the z SE of
+  # a Spearman rho came out below the Pearson one at the same n (0.349 vs 0.378 at
+  # r_s = 0, n = 10). The r-scale SE keeps the COR convention (n - 1) of the Pearson route.
+  es$z_se <- ifelse(!is.na(r_p_applied) & abs(r_p_applied) < 1 & !is.na(n_sample) & n_sample > 3,
+                    r_se_delta / (1 - r_p_applied^2) * sqrt((n_sample - 1) / (n_sample - 3)),
+                    NA_real_)
   es$z_ci_lo <- es$z - qnorm(.975) * es$z_se
   es$z_ci_up <- es$z + qnorm(.975) * es$z_se
+  # r interval = back-transformed z interval, as in es_from_pearson_r() (stays in
+  # [-1, 1]; the former r +/- qt r_se did not at small n)
+  es$r_ci_lo <- tanh(es$z_ci_lo)
+  es$r_ci_up <- tanh(es$z_ci_up)
 
   es$info_used <- "spearman_r"
   return(es)

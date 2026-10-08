@@ -14,28 +14,32 @@ es_from_etasq(
 )
 }
 \arguments{
-\item{etasq}{an eta-squared value (binary predictor, ANOVA model), defined as
-\eqn{SS_{effect} / SS_{total}}. For a one-way, two-group ANOVA this equals the
-partial eta-squared \eqn{SS_{effect} / (SS_{effect} + SS_{error})}, so the two
-coincide and either label is correct here (unlike the ANCOVA case handled by
-\code{\link{es_from_etasq_adj}()}, which requires the partial form specifically).
-The model must be \strong{one-way}: a partial eta-squared from a factorial ANOVA has a
-smaller error degrees of freedom than \eqn{n\_exp + n\_nexp - 2} and is defined on
-that model's residual SD, so it would be overstated here. Prefer the group means
-and SDs in that case.}
+\item{etasq}{eta-squared of the group effect in a one-way, two-group ANOVA,
+\eqn{SS_{effect} / SS_{total}} (see Details).}
 
 \item{n_exp}{number of participants in the experimental/exposed group.}
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation.}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_etasq}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -55,6 +59,13 @@ This function first computes a Cohen's d (D) and Hedges' g (G)
 from the eta squared of a binary predictor (ANOVA model).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
+In a one-way, two-group ANOVA, eta-squared equals the partial eta-squared
+\eqn{SS_{effect} / (SS_{effect} + SS_{error})}, so either label is correct here. The
+model must be one-way: a partial eta-squared from a factorial ANOVA has fewer error
+degrees of freedom than \eqn{n\_exp + n\_nexp - 2} and is defined on that model's
+residual SD, so it would be overstated here. Use the group means and SDs instead. For
+an ANCOVA, use \code{\link[=es_from_etasq_adj]{es_from_etasq_adj()}}, which requires the partial form.
+
 \strong{To estimate a Cohen's d}, the exact one-way, two-group identity
 \eqn{\eta^2 = F / (F + df_{err})} is inverted (with \eqn{df_{err} = n\_exp + n\_nexp - 2})
 and the result fed to Cohen's d from F (table 12.1 in Cooper):
@@ -64,8 +75,7 @@ Because this expression carries both arm sizes it is exact for unequal groups, a
 returns the same value as \code{\link{es_from_anova_f}()} and
 \code{\link{es_from_pt_bis_r}()} applied to the same study.
 
-\strong{To estimate other effect size measures},
-calculations of the \code{\link{es_from_cohen_d}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_etasq(etasq = 0.28, n_exp = 20, n_nexp = 22)

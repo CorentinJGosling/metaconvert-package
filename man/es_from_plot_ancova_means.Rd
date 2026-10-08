@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PLOTS.R
 \name{es_from_plot_ancova_means}
 \alias{es_from_plot_ancova_means}
-\title{Converts the means and bounds of an error bar (generally extracted from a plot) into four effect measures (SMD, MD, OR, COR)}
+\title{Convert adjusted means and error bars read from a plot into several effect size measures}
 \usage{
 es_from_plot_ancova_means(
   n_exp,
@@ -33,51 +33,63 @@ es_from_plot_ancova_means(
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{plot_ancova_mean_exp}{ancova_mean of participants in the experimental/exposed group (extracted from a plot).}
+\item{plot_ancova_mean_exp}{adjusted mean of participants in the experimental/exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_nexp}{ancova_mean of participants in the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_ancova_mean_nexp}{adjusted mean of participants in the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_sd_lo_exp}{lower bound of an error bar depicting -1 SD from the ancova_mean of the experimental/exposed group (extracted from a plot).}
+\item{plot_ancova_mean_sd_lo_exp}{lower bound of an error bar depicting -1 SD from the adjusted mean of the experimental/exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_sd_lo_nexp}{lower bound of an error bar depicting -1 SD from the ancova_mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_ancova_mean_sd_lo_nexp}{lower bound of an error bar depicting -1 SD from the adjusted mean of the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_sd_up_exp}{upper bound of an error bar depicting +1 SD from the ancova_mean of the experimental/exposed group (extracted from a plot).}
+\item{plot_ancova_mean_sd_up_exp}{upper bound of an error bar depicting +1 SD from the adjusted mean of the experimental/exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_sd_up_nexp}{upper bound of an error bar depicting +1 SD from the ancova_mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_ancova_mean_sd_up_nexp}{upper bound of an error bar depicting +1 SD from the adjusted mean of the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_se_lo_exp}{lower bound of an error bar depicting -1 SE from the ancova_mean of the experimental/exposed group (extracted from a plot).}
+\item{plot_ancova_mean_se_lo_exp}{lower bound of an error bar depicting -1 SE from the adjusted mean of the experimental/exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_se_lo_nexp}{lower bound of an error bar depicting -1 SE from the ancova_mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_ancova_mean_se_lo_nexp}{lower bound of an error bar depicting -1 SE from the adjusted mean of the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_se_up_exp}{upper bound of an error bar depicting +1 SE from the ancova_mean of the experimental/exposed group (extracted from a plot).}
+\item{plot_ancova_mean_se_up_exp}{upper bound of an error bar depicting +1 SE from the adjusted mean of the experimental/exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_se_up_nexp}{upper bound of an error bar depicting +1 SE from the ancova_mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_ancova_mean_se_up_nexp}{upper bound of an error bar depicting +1 SE from the adjusted mean of the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_ci_lo_exp}{lower bound of an error bar depicting the 95\% CI of the ancova_mean of the experimental/exposed group (extracted from a plot).}
+\item{plot_ancova_mean_ci_lo_exp}{lower bound of an error bar depicting the 95\% CI of the adjusted mean of the experimental/exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_ci_lo_nexp}{lower bound of an error bar depicting the 95\% CI of the ancova_mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_ancova_mean_ci_lo_nexp}{lower bound of an error bar depicting the 95\% CI of the adjusted mean of the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_ci_up_exp}{upper bound of an error bar depicting the 95\% CI of the ancova_mean of the experimental/exposed group (extracted from a plot).}
+\item{plot_ancova_mean_ci_up_exp}{upper bound of an error bar depicting the 95\% CI of the adjusted mean of the experimental/exposed group (extracted from a plot).}
 
-\item{plot_ancova_mean_ci_up_nexp}{upper bound of an error bar depicting the 95\% CI of the ancova_mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_ancova_mean_ci_up_nexp}{upper bound of an error bar depicting the 95\% CI of the adjusted mean of the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{cov_outcome_r}{pooled \strong{within-group} correlation between the outcome and the
-covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-total-sample correlation, nor the square root of the whole model R-squared (which also
-absorbs the group effect): both bias the effect size AND its standard error by the
-same factor, so the p-value is unchanged and no quality flag can detect the error.}
+\item{cov_outcome_r}{pooled within-group correlation between the outcome and the
+covariate(s), or the multiple correlation when the ANCOVA model has several
+covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+total-sample correlation, or the square root of the model R-squared (which also
+absorbs the group effect). Either one biases the effect size and its standard error
+by the same factor; the p-value is unchanged, so no quality flag can detect the
+error.}
 
 \item{n_cov_ancova}{number of covariates in the ANCOVA model.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_plot_ancova_means}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -90,17 +102,19 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Converts the means and bounds of an error bar (generally extracted from a plot) into four effect measures (SMD, MD, OR, COR)
+Convert adjusted means and error bars read from a plot into several effect size measures
 }
 \details{
-This function uses the bounds of an error bar of a mean obtained from a plot into a standard deviation.
+This function converts the bounds of the error bars read from a plot into standard deviations.
 Then, a mean difference (MD), Cohen's d (D), and Hedges' g (G) are estimated.
 Odds ratio (OR) and correlation coefficients (R/Z) are converted from the Cohen's d value.
 
 \strong{To convert the bound of an error bar into a standard deviation,}
 this function always prioritizes information from the \code{plot_ancova_mean_sd_*} arguments,
 then those from the \code{plot_ancova_mean_se_*} arguments,
-then those from the \code{plot_ancova_mean_ci_*} arguments.
+then those from the \code{plot_ancova_mean_ci_*} arguments. The priority is applied
+per arm: a figure drawing SD whiskers on one arm and SE (or CI) whiskers on
+the other is usable, each arm's standard deviation being resolved from its own bar.
 \enumerate{
 \item If the bounds of the standard deviations are provided, the following formulas are used:
 \deqn{ancova\_mean\_sd\_lo\_exp = plot\_ancova\_mean\_exp - plot\_ancova\_mean\_sd\_lo\_exp}

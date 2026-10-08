@@ -33,6 +33,7 @@
     ("rd_se" %in% colnames(x) & !is.na(x$rd) & !is.na(x$rd_se)) |
     ("prop_se" %in% colnames(x) & !is.na(x$prop) & !is.na(x$prop_se)) |
     ("alpha_se" %in% colnames(x) & !is.na(x$alpha) & !is.na(x$alpha_se)) |
+    ("omega_se" %in% colnames(x) & !is.na(x$omega) & !is.na(x$omega_se)) |
     ("icc_se" %in% colnames(x) & !is.na(x$icc) & !is.na(x$icc_se)))
   info <- rep(NA, nrow(x))
   if (length(row) > 0) {
@@ -266,6 +267,13 @@
     } else {
       x$value <- x$se_value <- x$value_ci_lo <- x$value_ci_up <- rep(NA_real_, nrow(x))
     }
+  } else if (measure == "omega") {
+    if ("omega" %in% colnames(x)) {
+      x$value <- x$omega
+      x$se_value <- x$omega_se
+      x$value_ci_lo <- x$omega_ci_lo
+      x$value_ci_up <- x$omega_ci_up
+    }
   } else if (measure == "alpha") {
     if ("alpha" %in% colnames(x)) {
       x$value <- x$alpha
@@ -284,9 +292,33 @@
     } else {
       x$value <- x$se_value <- x$value_ci_lo <- x$value_ci_up <- rep(NA_real_, nrow(x))
     }
+  } else if (measure == "sem") {
+    if ("sem" %in% colnames(x)) {
+      x$value <- x$sem
+      x$se_value <- x$sem_se
+      x$value_ci_lo <- x$sem_ci_lo
+      x$value_ci_up <- x$sem_ci_up
+    } else {
+      x$value <- x$se_value <- x$value_ci_lo <- x$value_ci_up <- rep(NA_real_, nrow(x))
+    }
+  }
+  # Where the standard error came from, for the measures whose routes record it
+  # (alpha_se_source, omega_se_source, icc_se_source, sem_se_source): a closed form
+  # or df, a reported SE, or a reported CI. .generate_df() carries it to summary()'s
+  # se_source column for the route it selects (audit 2026-09-27, A-2).
+  if (measure %in% .se_source_measures) {
+    src_col <- paste0(measure, "_se_source")
+    x$se_source_value <- if (src_col %in% colnames(x)) {
+      as.character(x[[src_col]])
+    } else {
+      rep(NA_character_, nrow(x))
+    }
   }
   return(x)
 }
+
+# The measures whose routes name the source of their standard error.
+.se_source_measures <- c("alpha", "omega", "icc", "sem")
 
 
 ##########################################################################################
@@ -297,6 +329,15 @@
                          measure, suffix = "",
                          es_selected,
                          exp, digits) {
+  # se_source exists for the measures whose routes record where their standard error
+  # came from. Created before the early return, so a scope with no route (the adjusted
+  # one of a reliability measure) still has the column and the long format's rbind()
+  # of the two scopes aligns.
+  se_src <- measure %in% .se_source_measures
+  if (se_src && !paste0("se_source", suffix) %in% colnames(x)) {
+    x[, paste0("se_source", suffix)] <- NA_character_
+  }
+
   # Early return if ordering is empty (e.g., no adjusted entries for single-group measures)
   if (length(ordering) == 0) return(x)
 
@@ -304,7 +345,7 @@
   # discards the real row_id (its `timevar` collides with it) and the synthetic
   # 1..n index is renamed back to "row_id" positionally, which is only correct
   # while row_id is exactly seq_len(nrow(x)). .check_data() guarantees this
-  # (internal_check_data.R:33, re-sequenced at :239); assert it rather than
+  # (internal_check_data.R:33, re-sequenced at :264); assert it rather than
   # depend on it silently.
   if (!identical(as.numeric(x$row_id), as.numeric(seq_len(nrow(x))))) {
     stop("internal error: 'row_id' must be seq_len(nrow(x)) when .generate_df() is called")
@@ -324,17 +365,27 @@
 
   # select the requested ES to highlight BASED ON HIERARCHY -------------------------------------------------
   # we start by the first ES requested, and if NA, try the second one, etc...
-  for (i in 1:length(ordering)) {
+  #
+  # Two passes for measure = "nnt". The NNT exemption (a point estimate is accepted
+  # without a standard error, because some routes can only produce the estimate)
+  # used to apply on the FIRST route that had one, and a row was never revisited: an
+  # OR with a CI, an OR with a p-value or an RR with an SE was returned with
+  # nnt_se = NA from or_se / logreg_t, which rank above the routes that carry the SE
+  # for exactly those rows (AUDIT-2026-09-07). Pass 1 accepts only routes with BOTH
+  # a value and an SE, in hierarchy order; pass 2 lets an SE-less estimate fill the
+  # rows still empty, so the exemption keeps a bare NNT visible without outranking a
+  # poolable one.
+  passes <- if (measure == "nnt") 1:2 else 1L
+  for (pass in passes) for (i in 1:length(ordering)) {
     # i = 1
     # print(i);
     # print(ordering[i]);
     df_temp <- list_df_restrict[[which(df_info_min_max[1, ] == ordering[i])[1]]]
     row <- which(
       # info non-missing in the selected results
-      !is.na(df_temp$value) & (!is.na(df_temp$se_value) | measure == "nnt") &
+      !is.na(df_temp$value) & (!is.na(df_temp$se_value) | pass == 2) &
       # info missing in user datasets
-        ((((is.na(x[, paste0("es", suffix)]) | is.na(x[, paste0("se", suffix)]))) & measure != "nnt") |
-        (is.na(x[, paste0("es", suffix)]) & measure == "nnt"))
+        is.na(x[, paste0("es", suffix)])
       )
 
     # print(length(row))
@@ -361,12 +412,17 @@
   # From there, the info_used+ES+SE+CIs have been inserted
   # this is for info_measure
   # message("OK")
+  # Under measure = "nnt" an estimate without a standard error is kept only on rows where
+  # no route gives one with its SE: beside a poolable NNT, the bare NNT of the same ratio
+  # is a repeat, not a second estimate (audit 2026-10-07).
+  nnt_has_se <- rowSums(!is.na(df_value_min_max) & !is.na(df_se_min_max)) > 0
   for (col in 1:length(ordering)) {
     # for (col in 1:38) {
     for (row in 1:nrow(df_value_min_max)) {
       # print(col)
       # for a given information, if a calculation (ES or SE) failed, we delete the others (CI are necessarily NA)----------------------------
-      if ((!is.na(df_value_min_max[row, col]) & is.na(df_se_min_max[row, col]) & measure != "nnt") |
+      if ((!is.na(df_value_min_max[row, col]) & is.na(df_se_min_max[row, col]) &
+           (measure != "nnt" | nnt_has_se[row])) |
         (is.na(df_value_min_max[row, col]) & !is.na(df_se_min_max[row, col]))) {
         df_value_min_max[row, col] <- df_se_min_max[row, col] <- NA
       }
@@ -412,13 +468,33 @@
   col_min <- apply(df_value_min_max, 1, function(x) which.min(x)[1])
   col_max <- apply(df_value_min_max, 1, function(x) which.max(x)[1])
 
+  # `col_min == col_max` means the point estimates cannot separate the routes:
+  # either a single route is available, or several returned the SAME value (e.g.
+  # `2x2` and `2x2_sum` on one contingency table). We then break the tie on the CI
+  # lower bound, so that two routes agreeing on the point estimate but not on the
+  # interval are still reported as min/max.
+  #
+  # That re-derivation must not be allowed to destroy the indices it replaces. The
+  # CI bounds can be entirely missing on exactly these rows -- systematically so for
+  # an NNT whose risk-difference CI crosses zero, where the Altman (1998) disjoint
+  # rule blanks them on purpose -- and which.min() over an all-NA row returns
+  # integer(0), whose [1] is NA. Every min_*/max_* diagnostic and diff_min_max was
+  # then lost on a row whose min and max are perfectly well defined (both equal to
+  # the tied estimate). Keep the pre-tie-break index wherever the CI-based lookup
+  # yields NA. The lookup is also restricted to the columns that carry a non-NA
+  # point estimate, so a tie is never broken in favour of a route whose value was
+  # nulled above.
   cols_equal = which(col_min == col_max)
   if (length(cols_equal) > 0 && ncol(df_ci_lo_min_max) > 1) {
     # drop = FALSE keeps the matrix/data.frame shape when df_ci_lo_min_max
     # has 1 column (e.g. measure = "hr" with only user_input_crude),
     # which otherwise collapses to a vector and breaks apply().
-    col_min[cols_equal] <- apply(data.frame(df_ci_lo_min_max)[cols_equal, , drop = FALSE], 1, function(x) which.min(x)[1])
-    col_max[cols_equal] <- apply(data.frame(df_ci_lo_min_max)[cols_equal, , drop = FALSE], 1, function(x) which.max(x)[1])
+    ci_lo_usable <- data.frame(df_ci_lo_min_max)[cols_equal, , drop = FALSE]
+    ci_lo_usable[is.na(data.frame(df_value_min_max)[cols_equal, , drop = FALSE])] <- NA
+    tie_min <- apply(ci_lo_usable, 1, function(x) which.min(x)[1])
+    tie_max <- apply(ci_lo_usable, 1, function(x) which.max(x)[1])
+    col_min[cols_equal] <- ifelse(is.na(tie_min), col_min[cols_equal], tie_min)
+    col_max[cols_equal] <- ifelse(is.na(tie_max), col_max[cols_equal], tie_max)
   }
 
   for (i in 1:length(col_min)) {
@@ -449,9 +525,29 @@
   min_up <- as.numeric(x[, paste0("min_es_ci_up", suffix)])
   max_lo <- as.numeric(x[, paste0("max_es_ci_lo", suffix)])
   max_up <- as.numeric(x[, paste0("max_es_ci_up", suffix)])
+  # A missing bound makes the overlap UNKNOWN, not zero. The former fallback to 0
+  # meant every row whose two routes carry NA CI bounds emitted "[DISCORDANT] Zero
+  # CI overlap between min and max estimates" -- again systematic for a
+  # non-significant NNT under the Altman (1998) disjoint rule, i.e. a false
+  # positive on rows where the two routes agree to the last digit. NA is what
+  # .flag_internal_consistency() already skips (E2/E2b test !is.na(overlap)).
+  # Under exp = TRUE the stored bounds are exponentiated; intersection-over-union is
+  # not invariant under exp(), so the same two routes gave a different verdict at
+  # measure = "or" than at "logor". Every other log-calibrated check back-transforms
+  # first; so does this one now. An infinite bound (an Inf SE) makes the overlap
+  # unknown, not zero, and two coincident point intervals overlap fully
+  # (AUDIT-2026-09-07).
+  if (isTRUE(exp) && measure %in% c("logor", "logrr", "logirr", "loghr")) {
+    pos <- !is.na(min_lo) & !is.na(min_up) & !is.na(max_lo) & !is.na(max_up) &
+           min_lo > 0 & min_up > 0 & max_lo > 0 & max_up > 0
+    min_lo <- ifelse(pos, log(min_lo), NA_real_); min_up <- ifelse(pos, log(min_up), NA_real_)
+    max_lo <- ifelse(pos, log(max_lo), NA_real_); max_up <- ifelse(pos, log(max_up), NA_real_)
+  }
   inter_w <- pmax(0, pmin(min_up, max_up) - pmax(min_lo, max_lo))
   union_w <- pmax(min_up, max_up) - pmin(min_lo, max_lo)
-  overlap_val <- ifelse(is.finite(union_w) & union_w > 0, inter_w / union_w, 0)
+  bounds_known <- is.finite(min_lo) & is.finite(min_up) & is.finite(max_lo) & is.finite(max_up)
+  overlap_val <- ifelse(!bounds_known, NA_real_,
+                        ifelse(union_w > 0, inter_w / union_w, 1))
   x[, paste0("overlap_min_max", suffix)] <- ifelse(
     x[, paste0("n_estimations", suffix)] > 1,
     overlap_val,
@@ -479,10 +575,13 @@
                                     c("row_id", "row_id2", "row_id3", "row_id4", "row_id5")[i])
     dat_long = cbind(dat_long, dat_long_transit)
   }
+  # NNT: a bare estimate only on rows without an estimate carrying its SE (see above)
+  long_has_se <- stats::ave(!is.na(dat_long$es) & !is.na(dat_long$se), dat_long$row_id, FUN = any)
   dat_long = dat_long[(!is.na(dat_long$es) & !is.na(dat_long$se) &
                          !is.na(dat_long$es_ci_lo) & !is.na(dat_long$es_ci_up) &
                          measure != "nnt") |
-                        (!is.na(dat_long$es) & measure == "nnt"), ]
+                        (!is.na(dat_long$es) & measure == "nnt" &
+                           (!is.na(dat_long$se) | !long_has_se)), ]
   dat_long = dat_long[order(dat_long$row_id),]
 
   # Cross-method dispersion (E1 signal). Uses the k-robust max-absolute-deviation
@@ -493,23 +592,49 @@
   # MaxAD is k-invariant and, because diff_max = 2*dispersion_max for every
   # measure, coincides exactly with E3 at k = 2 while complementing it for k > 2.
   res_dispersion = data.frame(tapply(dat_long$es, dat_long$row_id, .dispersion_stat))
+  # E1's threshold for the log-ratio family is stated on the LOG scale, but under
+  # exp = TRUE the per-method values above are natural-scale ratios, so the MaxAD just
+  # computed is not the quantity that threshold names. It cannot be recovered further
+  # downstream either: a max-absolute-deviation-from-the-median depends on the median,
+  # and the per-method values are not carried past this point -- only their min, max
+  # and MaxAD are. The natural-to-log delta approximation that stood in for it,
+  # MaxAD / sqrt(min * max), is attained at a DIFFERENT element from the log-scale one
+  # in about a fifth of rows, so no scalar divisor can repair it: measured against the
+  # exact statistic it overstates by 24% on a 3-method row (2.897 against 2.332) and
+  # flips roughly 11% of E1 decisions, a quarter of the flags it raises being spurious.
+  # So it is computed here, where the values live, as .dispersion_stat(log(v)).
+  # NA unless every value is positive, which on a ratio scale they are.
+  res_dispersion_log = data.frame(tapply(dat_long$es, dat_long$row_id, function(v) {
+    v <- v[is.finite(v)]
+    if (length(v) < 2 || any(v <= 0)) return(NA_real_)
+    .dispersion_stat(log(v))
+  }))
   dispersion = data.frame(dispersion_es = res_dispersion[,1],
+                          dispersion_es_log = res_dispersion_log[,1],
                           row_id = rownames(res_dispersion))
 
   dat_long = merge(x = dat_long,
                    y = dispersion)
 
-  # NOTE: both merges below MUST pass `by = "row_id"` explicitly. Letting merge()
-  # infer the key from intersect(names(x), names(y)) silently pulls in any
-  # user-supplied input column that happens to share a name with the carrier
-  # frame -- a column called "blank" or "dat_long" then joined on NA, produced a
-  # 0-row result, and crashed summary() on the DEFAULT path.
+  # Both merges below must pass `by = "row_id"` explicitly. Letting merge() infer the
+  # key from intersect(names(x), names(y)) pulls in any user-supplied input column that
+  # happens to share a name with the carrier frame: a column called "blank" or
+  # "dat_long" then joins on NA, produces a 0-row result, and crashes summary() on the
+  # default path.
+  # Pre-allocate on x, so that both x_transit (which gets the value) and x_empty (rows
+  # with no long-format entry) carry the column and rbind() below still aligns.
+  # dispersion_es is already a column of x by this point; this one is new.
+  if (!paste0("dispersion_es_log", suffix) %in% colnames(x)) {
+    x[, paste0("dispersion_es_log", suffix)] <- NA_real_
+  }
+
   if (main_es == TRUE & nrow(dat_long) != 0) {
     dispersion$row_id = as.numeric(as.character(dispersion$row_id))
     x_transit = merge(x = dispersion[, "row_id", drop = FALSE],
                       y = x, by = "row_id")
     if (nrow(x_transit) == nrow(dispersion) && all(dispersion$row_id == x_transit$row_id)) {
       x_transit[, paste0("dispersion_es", suffix)] <- dispersion$dispersion_es
+      x_transit[, paste0("dispersion_es_log", suffix)] <- dispersion$dispersion_es_log
     } else {
       stop("an error occured when estimating the 'dispersion_es' variable")
     }
@@ -529,6 +654,7 @@
     x_transit[, paste0("es_ci_up", suffix)] <- dat_long$es_ci_up
     x_transit[, paste0("es_ci_lo", suffix)] <- dat_long$es_ci_lo
     x_transit[, paste0("dispersion_es", suffix)] <- dat_long$dispersion_es
+    x_transit[, paste0("dispersion_es_log", suffix)] <- dat_long$dispersion_es_log
 
     x_empty = x[!x$row_id %in% x_transit$row_id, ]
 
@@ -586,6 +712,26 @@
     ),
     suffix
   )] <- "< 2 types of input data available"
+
+  # The source of the standard error of the route each row ended with, read from the
+  # final info_used, so it follows the hierarchy, es_selected = "minimum"/"maximum" and
+  # the one-row-per-route expansion of main_es = FALSE alike. A user-input row carries
+  # the study's own SE or CI and is labelled so.
+  if (se_src) {
+    route_names <- as.character(df_info_min_max[1, ])
+    src_mat <- do.call(cbind, lapply(list_df_restrict, function(d) {
+      if (is.null(d$se_source_value)) rep(NA_character_, nrow(d)) else as.character(d$se_source_value)
+    }))
+    sel <- as.character(x[, paste0("info_used", suffix)])
+    rid <- suppressWarnings(as.integer(as.character(x$row_id)))
+    j <- match(sel, route_names)
+    src <- rep(NA_character_, nrow(x))
+    ok <- !is.na(j) & !is.na(rid) & rid >= 1L & rid <= nrow(src_mat)
+    src[ok] <- src_mat[cbind(rid[ok], j[ok])]
+    src[is.na(src) & !is.na(sel) & grepl("user_input", sel, fixed = TRUE)] <- "user_input"
+    src[is.na(suppressWarnings(as.numeric(as.character(x[, paste0("es", suffix)]))))] <- NA_character_
+    x[, paste0("se_source", suffix)] <- src
+  }
 
   # Note: rounding was moved to summary() so that quality flags operate on
   # full-precision values. See .round_numeric_cols() called after flag checks.

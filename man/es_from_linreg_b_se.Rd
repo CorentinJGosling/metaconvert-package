@@ -2,8 +2,7 @@
 % Please edit documentation in R/es_from_REGRESSION.R
 \name{es_from_linreg_b_se}
 \alias{es_from_linreg_b_se}
-\title{Convert an unstandardized regression coefficient and its standard error
-into several effect size measures}
+\title{Convert an unstandardized regression coefficient and its standard error into several effect size measures}
 \usage{
 es_from_linreg_b_se(
   linreg_b,
@@ -28,22 +27,33 @@ es_from_linreg_b_se(
 
 \item{n_covariates}{the number of covariates in the model (excluding the predictor of interest).}
 
-\item{sd_iv}{the standard deviation of the independent variable (optional, see details)}
+\item{sd_iv}{standard deviation of the independent variable (optional; used only by
+\code{cor_to_smd = "mathur"}).}
 
-\item{unit_increase_iv}{a value of the independent variable that will be used to estimate the Cohen's d (optional, see details).}
+\item{unit_increase_iv}{size of the increase in the independent variable that the
+Cohen's d describes, in the unit set by \code{unit_type} (optional; used only by
+\code{cor_to_smd = "mathur"}; see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}).}
 
-\item{unit_type}{the type of unit for the \code{unit_increase_iv} argument. Must be either "sd" or "raw_scale"}
+\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default; raw units of the
+independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \code{"sd"}
+(standard deviations of the independent variable). Used only by
+\code{cor_to_smd = "mathur"}; any other value is an error.}
 
-\item{n_exp}{number of the experimental/exposed group (optional)}
+\item{n_exp}{number of participants in the experimental/exposed group (optional)}
 
-\item{n_nexp}{number of the non-experimental/non-exposed group (optional)}
+\item{n_nexp}{number of participants in the non-experimental/non-exposed group (optional)}
 
-\item{cor_to_smd}{formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.}
+\item{cor_to_smd}{formula used to convert the correlation into a standardized mean
+difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}.}
 
 \item{reverse_linreg_b}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 \tabular{ll}{
 \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 \tab \cr
@@ -51,8 +61,7 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Convert an unstandardized regression coefficient and its standard error
-into several effect size measures
+Convert an unstandardized regression coefficient and its standard error into several effect size measures
 }
 \details{
 This function derives a t-statistic from a regression coefficient and its standard error,

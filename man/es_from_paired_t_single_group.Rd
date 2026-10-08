@@ -9,6 +9,7 @@ es_from_paired_t_single_group(
   n_exp,
   r_pre_post_exp = 0.8,
   smd_to_cor = "viechtbauer",
+  smd_var = "borenstein",
   pre_post_to_smd = "cooper",
   reverse_paired_t
 )
@@ -18,16 +19,34 @@ es_from_paired_t_single_group(
 
 \item{n_exp}{number of participants in the group.}
 
-\item{r_pre_post_exp}{pre-post correlation within the group}
+\item{r_pre_post_exp}{correlation between baseline and follow-up scores within the
+group. If missing, 0.8 is assumed.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{pre_post_to_smd}{formula used to convert the paired t statistic into a SMD (\code{"cooper"} by default; \code{"morris_dz"} also accepted, see details).}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
+
+\item{pre_post_to_smd}{formula used to standardize the change: \code{"cooper"} (default,
+an alias of \code{"morris_drm"}, which uses the pre-post correlation) or \code{"morris_dz"}
+(standardized by the SD of the change; the correlation is not used). See Details.}
 
 \item{reverse_paired_t}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+The within-group SMDs (Dw, Gw) are returned in the \code{d} and \code{g} columns, and the
+within-group mean difference, when it can be computed, in the \code{mdw} columns.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab Dw + Gw\cr
@@ -62,19 +81,22 @@ This estimate depends on the pre-post correlation (0.8 assumed when \code{r_pre_
 is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
 
 With \code{pre_post_to_smd = "morris_dz"}, the change is standardized by the standard deviation
-of the change score and the pre-post correlation is no longer involved (Morris & DeShon, 2002):
+of the change score and the pre-post correlation is not used (Morris & DeShon, 2002):
 \deqn{d\_z = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
-\deqn{var(g\_z) = \frac{1}{n\_exp} + \frac{g\_z^2}{2 \times n\_exp}}
-The variance is built on the bias-corrected g following the metafor SMCC convention, so that
-\eqn{var(d\_z) = var(g\_z) / J^2}.
+\deqn{var(d\_z) = \frac{1}{n\_exp} + \frac{d\_z^2}{2 \times n\_exp}, \quad var(g\_z) = J^2 \, var(d\_z)}
+That is the default \code{smd_var = "borenstein"}. With \code{smd_var = "hedges_olkin"}
+the variance is built on the bias-corrected g instead, following the metafor SMCC
+convention: \eqn{var(g\_z) = 1/n\_exp + g\_z^2/(2 n\_exp)} and
+\eqn{var(d\_z) = var(g\_z) / J^2}. The same choice applies to \code{"cooper"} above,
+whose \eqn{var(d\_rm)} is the default's.
 
 The within-group Hedges' g is obtained by applying a bias correction factor J to d.
 
-The raw mean difference is not identified by the t statistic alone and is returned as \code{NA}.
+The raw mean difference cannot be recovered from the t statistic alone and is returned as \code{NA}.
 Use \code{\link{es_from_mean_change_sd_single_group}()} when the mean change and its standard
 deviation are reported.
 
-To estimate other effect size measures, calculations of the \code{\link{es_from_cohen_d}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_paired_t_single_group(

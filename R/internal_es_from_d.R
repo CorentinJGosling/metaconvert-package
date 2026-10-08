@@ -9,7 +9,9 @@
   #   "hedges_olkin" (opt-in) = Hedges & Olkin (1985) / Viechtbauer (2007),
   #     metafor's own default: v_g = 1/n1 + 1/n2 + g^2/(2N), v_d = v_g / cm^2. This
   #     unifies the endpoint/between-group family with the pre/post family.
-  # The metafor codes "LS2"/"LS" are kept as accepted synonyms.
+  # The metafor codes are deliberately NOT accepted from users (pinned by
+  # tests_save/checked/test-endpoint-smd-variance.R); internal callers that already
+  # hold a canonical label use .smd_var_canonical() instead.
   lut <- c(
     "borenstein"  = "LS2",
     "hedges_olkin" = "LS", "hedges-olkin" = "LS", "viechtbauer" = "LS"
@@ -26,6 +28,15 @@
       "'borenstein' (the default) or 'hedges_olkin' (alias 'viechtbauer')."
     ), call. = FALSE)
   }
+  out
+}
+
+# Idempotent form for the kernels: a route normalises once and hands the canonical
+# label down, so the kernel must accept "LS"/"LS2" as well as the user-facing names.
+.smd_var_canonical <- function(smd_var) {
+  out <- as.character(smd_var)
+  is_can <- !is.na(out) & out %in% c("LS", "LS2")
+  if (any(!is_can)) out[!is_can] <- .normalize_smd_var(smd_var[!is_can])
   out
 }
 
@@ -60,18 +71,31 @@
 .glass_from_means <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp,
                               n_exp, n_nexp, smd_to_cor = "viechtbauer",
                               smd_var = "borenstein", reverse, robust = FALSE) {
-  # Glass's delta: the endpoint mean difference standardised by the CONTROL
+  # Glass's delta: the endpoint mean difference standardised by the control
   # (non-experimental) endpoint SD instead of the pooled SD. Bit-exact with
   # metafor measure = "SMD1" (homoscedastic variance, with the vtype matched to
   # smd_var: "borenstein" = LS2, "hedges_olkin" = LS) and "SMD1H" (robust,
   # heteroscedasticity-consistent variance). glass_robust/SMD1H has a single
   # variance form, so smd_var is ignored for it. The Hedges small-sample
   # correction and every variance term use the control-group degrees of freedom
-  # (n_nexp - 1), NOT the pooled df (this is what distinguishes SMD1 from SMD).
+  # (n_nexp - 1) rather than the pooled df, which is what distinguishes SMD1
+  # from SMD.
   if (missing(reverse)) reverse <- rep(FALSE, length(mean_exp))
   reverse[is.na(reverse)] <- FALSE
   smd_var <- .normalize_smd_var(smd_var)
   if (length(smd_var) == 1) smd_var <- rep(smd_var, length(mean_exp))
+  # The control SD is DIVIDED by here (the pooled branch squares its SDs, so a
+  # negative one was harmless there and the guard sweep, which ran the default
+  # smd_denom only, could not see this): a negative control SD sign-flipped d, g, r, z
+  # and logOR with a correct positive SE. .positive_or_na() blanks it instead
+  # (R/internal_guards.R).
+  mean_sd_nexp <- .positive_or_na(mean_sd_nexp)
+  # The exposed SD is NOT divided by: it enters only the robust variance, squared, so an
+  # exact zero (every exposed observation equal) is a valid value there, as it is for
+  # metafor's SMD1H and for es_from_means_sd()'s own guard. The strict guard turned it
+  # into NA and took the robust SE with it (audit 2026-09-23 #6). A negative or
+  # non-finite SD is still impossible and still blanked.
+  mean_sd_exp <- .nonneg_or_na(mean_sd_exp)
 
   di   <- (mean_exp - mean_nexp) / mean_sd_nexp           # uncorrected Glass delta
   df_g <- n_nexp - 1
@@ -86,6 +110,12 @@
   vg_rob <- (mean_sd_exp^2 / mean_sd_nexp^2) / (n_exp - 1) +
     1 / (n_nexp - 1) + g^2 / (2 * (n_nexp - 1))                           # SMD1H
   vg   <- if (robust) vg_rob else vg_hom
+  # No usable variance -- under glass_robust, an experimental SD that is missing -- means
+  # no SE at all. d_se = NA used to reach .es_from_d(), which fills a missing d_se with
+  # its POOLED-SD default, so d, r, z and logOR carried a non-robust SE while g carried
+  # none (audit 2026-09-23 #6). The point estimate needs only the control SD and stays.
+  no_var <- !is.na(di) & !is.finite(vg)
+  vg[no_var] <- NA_real_
   g_se <- sqrt(vg)
   d_se <- g_se / cm_g                                     # d-scale SE (g_se = cm * d_se)
 
@@ -94,6 +124,10 @@
     d = di, d_se = d_se, n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, reverse = reverse
   )
+  for (v in c("d_se", "d_ci_lo", "d_ci_up", "r_se", "r_ci_lo", "r_ci_up",
+              "z_se", "z_ci_lo", "z_ci_up", "logor_se", "logor_ci_lo", "logor_ci_up")) {
+    es[[v]][no_var] <- NA_real_
+  }
 
   # override g with the control-df correction (.es_from_d used the pooled df)
   g_signed <- ifelse(reverse, -g, g)
@@ -107,10 +141,71 @@
   es
 }
 
+# A pre/post or paired kernel can return a d without a variance: under bonett or
+# morris_dav the estimate does not need r_pre_post but its variance does, so
+# |r_pre_post| = 1 gives d with d_se = NA. .es_from_d() fills a missing d_se with its
+# two-independent-groups default, and r, z and logOR then carried a standard error the
+# design does not have and were selected under measure = "r", "z" or "or" while d and g
+# stayed unpooled (audit 2026-10-07; the same leak the Glass route had, audit
+# 2026-09-23 #6). Blank every variance-bearing column of those rows.
+.blank_unsupported_se <- function(es, no_var) {
+  no_var <- no_var %in% TRUE
+  if (!any(no_var)) return(es)
+  for (v in c("d_se", "d_ci_lo", "d_ci_up", "g_se", "g_ci_lo", "g_ci_up",
+              "r_se", "r_ci_lo", "r_ci_up", "z_se", "z_ci_lo", "z_ci_up",
+              "logor_se", "logor_ci_lo", "logor_ci_up")) {
+    if (!is.null(es[[v]])) es[[v]][no_var] <- NA_real_
+  }
+  es
+}
+
+# Complete the arm sizes from whatever the caller supplied, in the one order every
+# d/g route must agree on: n_sample with ONE known arm determines the other
+# (n_nexp = n_sample - n_exp), n_sample ALONE is split 50/50, and n_sample is completed
+# from the arms when absent. It used to be written out in .es_from_d() only, and the
+# user-input 'g' case built its df from the raw n_exp + n_nexp - 2 BEFORE any of this
+# ran: with n_sample alone that df was NA, J fell back to 1, the entered g went into
+# .es_from_d() as a d and was multiplied by J(n_sample - 2) a second time (0.5 came
+# back as 0.4788; AUDIT-2026-09-07 blocker 1). The r/z user cases and the linreg
+# routes carried the older n_sample / 2 fill on top of a known arm. One definition,
+# used by all of them, so the same design entered in any of the three forms lands on
+# the same df.
+.fill_arms <- function(n_exp, n_nexp, n_sample) {
+  n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
+  n_exp  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
+  n_sample <- ifelse(!is.na(n_sample), n_sample, n_exp + n_nexp)
+  n_exp <- ifelse(!is.na(n_exp), n_exp, n_sample / 2)
+  n_nexp <- ifelse(!is.na(n_nexp), n_nexp, n_sample / 2)
+  list(n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample)
+}
+
 .es_from_d <- function(d, d_se, n_exp, n_nexp, n_sample, smd_to_cor = "viechtbauer",
                        adjusted, n_cov_ancova, cov_outcome_r, reverse,
                        smd_var = "borenstein") {
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
+  # Every vector below is sized from length(d), so a scalar d beside vector sample sizes
+  # (a direct call such as es_from_md_sd(2, 2, n_exp = c(10, 20), n_nexp = c(10, 20)))
+  # gave rows 2..n the SE and CI of row 1 and no g, without any message (audit
+  # 2026-10-07). The exported routes recycle their own arguments first; this is the
+  # backstop for every caller.
+  .recycle_present_args(c("d", "d_se", "n_exp", "n_nexp", "n_sample", "adjusted",
+                          "n_cov_ancova", "cov_outcome_r", "reverse"),
+                        environment(), ".es_from_d")
   if (missing(d_se)) d_se <- rep(NA_real_, length(d))
+  # A SUPPLIED d_se must be recycled to length(d) before it is used, because the
+  # variance selection below is an ifelse() and ifelse() returns a result the length of
+  # its TEST. With a scalar d_se the test `!is.na(d_se)` is length 1, so rows 2..n of
+  # the selected variance came back NA and g_se was silently blank for every row after
+  # the first. Reachable from es_from_or_se()/es_from_or_ci(), which pass one SE for a
+  # whole vector of d. Recycling here rather than at each call site also matches what
+  # this function already does for smd_var. An incompatible length is an error, not
+  # something to recycle quietly: R's own recycling would pair row i with the wrong SE.
+  if (length(d_se) == 1L && length(d) > 1L) d_se <- rep(d_se, length(d))
+  if (length(d_se) != length(d)) {
+    stop("'d_se' must be length 1 or length(d) (", length(d_se), " vs ", length(d), ")",
+         call. = FALSE)
+  }
   if (missing(n_exp)) n_exp <- rep(NA_real_, length(d))
   if (missing(n_nexp)) n_nexp <- rep(NA_real_, length(d))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(d))
@@ -119,16 +214,19 @@
   # only costs degrees of freedom, so the crude default is a safe reading and keeps the
   # returned row internally coherent.
   if (missing(n_cov_ancova)) n_cov_ancova <- rep(0, length(d))
-  # cov_outcome_r is different: it scales the Cooper eq. 12.26 (1 - R^2) variance shrink,
-  # and there is no safe default value for it. It is read ONLY on the adjusted branch, so
-  # the 0.5 placeholder below is never used on the crude branch and stays. On the adjusted
-  # branch it must NOT be silently invented: R's missing() propagates through an unforced
-  # promise, so es_from_cohen_d_adj() -- the one adjusted entry point where cov_outcome_r
-  # never enters the POINT estimate, hence is never forced -- used to fall through to
-  # R = 0.5 and return a confidently wrong SE (weight inflated ~29%), while its 13 sibling
-  # routes hard-error on the same omission. NA propagates to d_se and from there to every
-  # variance-bearing output, blanking the row coherently; this matches what convert_df()
-  # already returns for an absent/NA column.
+  q_neg <- rep_len(!is.na(n_cov_ancova) & n_cov_ancova < 0, length(d))
+  n_cov_ancova <- .q_or_na(n_cov_ancova)   # a negative count would ADD df; see .q_or_na()
+  # cov_outcome_r is different: it scales the Cooper eq. 12.26 (1 - R^2) variance
+  # shrink, and there is no safe default value for it. It is read only on the adjusted
+  # branch, so the 0.5 placeholder below is never used on the crude branch and stays.
+  # On the adjusted branch it must not be invented, because R's missing() propagates
+  # through an unforced promise: es_from_cohen_d_adj() is the one adjusted entry point
+  # where cov_outcome_r never enters the point estimate and so is never forced, which
+  # would let it fall through to R = 0.5 and return a confidently wrong SE (weight
+  # inflated about 29%) while its 13 sibling routes hard-error on the same omission.
+  # NA propagates to d_se and from there to every variance-bearing output, blanking the
+  # row coherently, which matches what convert_df() returns for an absent or NA
+  # column.
   .is_adj <- rep_len(adjusted, length(d)) %in% TRUE
   if (missing(cov_outcome_r)) {
     cov_outcome_r <- rep(0.5, length(d))
@@ -159,19 +257,27 @@
   # ========= FLIP THE EFFECT SIZE ========== #
   d <- ifelse(reverse, -d, d)
   # ========= homogeneize sample sizes ========== #
-  n_sample <- ifelse(!is.na(n_sample), n_sample, n_exp + n_nexp)
-  n_exp <- ifelse(!is.na(n_exp), n_exp, n_sample / 2)
-  n_nexp <- ifelse(!is.na(n_nexp), n_nexp, n_sample / 2)
+  # n_sample with one arm determines the other; the balanced back-fill is for
+  # n_sample ALONE (see .fill_arms(), shared with the user-input and linreg routes).
+  .arms <- .fill_arms(n_exp, n_nexp, n_sample)
+  n_exp <- .arms$n_exp; n_nexp <- .arms$n_nexp; n_sample <- .arms$n_sample
 
   df <- ifelse(adjusted,
     n_exp + n_nexp - 2 - n_cov_ancova,
     n_exp + n_nexp - 2
   )
+  # An adjusted row whose ANCOVA has no residual df (q >= N - 2), or whose covariate
+  # count was refused above, has nothing valid to report: d is blanked here rather than
+  # left to ride out on the normal-quantile fallback the interval takes for an NA df
+  # (a t from a model with zero residual df is not a statistic).
+  bad_adj <- adjusted & (q_neg | (!is.na(df) & df <= 0))
+  d[bad_adj] <- NA_real_
+  d_se[bad_adj] <- NA_real_
 
   # ========= d_se ========= #
   # Large-sample default variance (only used for rows where d_se was not supplied).
   # The leading term is 1/n1 + 1/n2 (adjusted for the covariate multiple correlation
-  # in the ANCOVA case). g_se = d_se * J holds in BOTH conventions (see below), so the
+  # in the ANCOVA case). g_se = d_se * J holds in both conventions (see below), so the
   # only thing smd_var changes is the *default* d_se:
   #   LS2 (default): v_d = leading + d^2/(2N)                  -> v_g = cm^2 * v_d
   #   LS  (opt-in) : v_g = leading + g^2/(2N), v_d = v_g/cm^2  (g = d * J, metafor default)
@@ -185,17 +291,31 @@
   } else {
     d_se_ls <- rep(NA_real_, length(d))
   }
+  # Recorded before the default fills the gaps: the r/z conversion below has to tell a
+  # standard error the caller supplied (which carries real design information) from one
+  # this function invented (which carries none). vd_ls2 is that invented variance on the
+  # LS2 convention, kept separately because the conversion needs it whichever convention
+  # smd_var selected -- see the note on dat_r.
+  d_se_supplied <- !is.na(d_se)
+  vd_ls2 <- leading + d^2 / (2 * (n_exp + n_nexp))
   d_se <- ifelse(
-    !is.na(d_se),
+    d_se_supplied,
     d_se,
     ifelse(use_LS,
       d_se_ls,
-      sqrt(leading + d^2 / (2 * (n_exp + n_nexp)))
+      sqrt(vd_ls2)
     )
   )
 
-  d_ci_lo <- d - d_se * qt(.975, df)
-  d_ci_up <- d + d_se * qt(.975, df)
+  # with no sample size at all (or + logor_se only) df is NA; d and d_se are still
+  # fully determined, so the interval is built on the normal quantile like the
+  # logor / r / z intervals of the same row instead of being left NA
+  # a non-positive df (n_sample = 2, an arm of one participant) has no t quantile: NA,
+  # without the flood of "NaNs produced" warnings qt() raised (audit 2026-10-07)
+  df_t <- ifelse(!is.na(df) & df > 0, df, NA_real_)
+  .crit_d <- ifelse(is.na(df), qnorm(.975), qt(.975, df_t))
+  d_ci_lo <- d - d_se * .crit_d
+  d_ci_up <- d + d_se * .crit_d
 
   # ========= OR ========= #
   logor <- d * pi / sqrt(3)
@@ -216,13 +336,25 @@
   J <- .d_j(df[nn_miss])
   g[nn_miss] <- d[nn_miss] * J
   g_se[nn_miss] <- sqrt(d_se[nn_miss]^2 * (J^2))
-  g_ci_lo[nn_miss] <- g[nn_miss] - g_se[nn_miss] * qt(.975, df[nn_miss])
-  g_ci_up[nn_miss] <- g[nn_miss] + g_se[nn_miss] * qt(.975, df[nn_miss])
+  g_ci_lo[nn_miss] <- g[nn_miss] - g_se[nn_miss] * qt(.975, df_t[nn_miss])
+  g_ci_up[nn_miss] <- g[nn_miss] + g_se[nn_miss] * qt(.975, df_t[nn_miss])
 
 
   # ========= r/Z ========= #
+  # .smd_to_cor() rescales Soper's closed-form biserial variance by vd / vd_crude, and
+  # its vd_crude is the LS2 expression, so the ratio is exactly 1 on an ordinary crude
+  # row only when vd is on that same convention. A supplied d_se carries precision the
+  # closed form cannot know about (the ANCOVA (1 - R^2) shrink, the pre-post
+  # 2(1 - r_pre_post) factor, the control-group df of a Glass row, a user-reported
+  # standard error) and must pass through untouched. A defaulted one carries none, so it
+  # is handed over on the LS2 convention: otherwise smd_var = "hedges_olkin" would leak
+  # the pure estimator-convention factor 1/J^2 into r_se and z_se (11.6% of the variance
+  # at N = 16, 5.5% at N = 30, 0.74% at N = 200), taking r_se off metafor's exact RBIS
+  # variance and z_se^2 off the stabilised 1/(N - 1). Only what the conversion sees
+  # changes; the returned d_se/g_se stay on whichever convention smd_var selected.
   dat_r <- data.frame(
-    d = d, vd = d_se^2, n_exp = n_exp, n_nexp = n_nexp,
+    d = d, vd = ifelse(d_se_supplied, d_se^2, vd_ls2),
+    n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, n_cov_ancova = n_cov_ancova
   )
 

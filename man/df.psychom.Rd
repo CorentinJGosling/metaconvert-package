@@ -3,7 +3,7 @@
 \docType{data}
 \name{df.psychom}
 \alias{df.psychom}
-\title{Simulated dataset for a COSMIN-based systematic review of PROMs}
+\title{Simulated dataset for a COSMIN-based systematic review of patient-reported outcome measures}
 \format{
 An object of class \code{data.frame} with 30 rows and 25 columns.
 }
@@ -13,8 +13,9 @@ df.psychom
 \description{
 Simulated dataset of a systematic review evaluating measurement properties
 of a fictional patient-reported outcome measure (the Mental Health Wellbeing
-Scale, MHWS) following the COSMIN framework. Designed to demonstrate the
-psychometric functions of the metaConvert package.
+Scale, MHWS), following the COSMIN guidance for systematic reviews of
+measurement instruments. Designed to demonstrate the psychometric functions of
+the metaConvert package.
 }
 \details{
 The dataset contains studies reporting:
@@ -26,7 +27,8 @@ The dataset contains studies reporting:
   \item Floor/ceiling effects (proportions)
 }
 
-Additional columns support standalone psychometric utility functions
-(SEM, SDC, disattenuation, change-score reliability).
+Additional columns support the standalone psychometric functions (standard
+error of measurement, smallest detectable change, correction for attenuation,
+change-score reliability).
 }
 \keyword{datasets}

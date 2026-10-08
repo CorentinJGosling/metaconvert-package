@@ -1,20 +1,22 @@
 #' Convert single-group proportion into an effect size measure
 #'
+#' Puts a single-group proportion on the scale chosen by \code{prop_to_es}: the raw
+#' proportion (default), its logit, or the Freeman-Tukey double arcsine, with a
+#' standard error and a 95% confidence interval.
+#'
 #' @param prop proportion of cases in the single group (0-1)
 #' @param n_sample total sample size
 #' @param prop_to_es method used to compute the effect size from the proportion.
 #'   Must be \code{"raw"} (default), \code{"logit"}, or \code{"freeman_tukey"}.
-#' @param reverse_prop a logical value indicating whether the direction of the proportion should be flipped.
+#' @param reverse_prop a logical value; if \code{TRUE}, the complement \code{1 - prop} (the proportion of non-cases) is analysed.
 #'
 #' @details
-#' This function computes an effect size from a single-group proportion.
-#'
 #' 1. **When \code{prop_to_es = "raw"}** (default), the proportion is used as the effect size
 #' and its standard error is:
 #' \deqn{prop\_se = \sqrt{\frac{prop \times (1 - prop)}{n}}}
 #'
 #' 2. **When \code{prop_to_es = "logit"}**, the proportion is converted to a log odds:
-#' \deqn{logit = \log\left(\frac{prop}{1 - prop}\right)}
+#' \deqn{logit = \log\left(\frac{prop}{1 - prop}\right)}{logit = log(prop/(1 - prop))}
 #' \deqn{logit\_se = \sqrt{\frac{1}{n \times prop \times (1 - prop)}}}
 #'
 #' 3. **When \code{prop_to_es = "freeman_tukey"}**, the Freeman-Tukey double arcsine
@@ -23,15 +25,13 @@
 #' with \eqn{x = n \times prop}, and:
 #' \deqn{FT\_se = \frac{1}{\sqrt{4n + 2}}}
 #'
-#' When prop is equal to 0 or 1, a 0.5 correction is applied for the raw and logit methods:
-#' \eqn{prop\_corrected = \frac{x + 0.5}{n + 1}}. For the raw method this shifts the
-#' reported point estimate itself (a boundary proportion of exactly 0 or 1 is
-#' returned as \eqn{(x + 0.5)/(n + 1)}, i.e. nudged toward the interior), matching
-#' the convention of \code{metafor}'s \code{measure = "PR"}. The corrected
-#' denominator \eqn{n + 1} also replaces \eqn{n} in the raw and logit standard
-#' errors for these boundary rows (i.e.,
-#' \eqn{\sqrt{p_c (1 - p_c) / (n + 1)}} and \eqn{\sqrt{1 / ((n + 1) \times p_c \times (1 - p_c))}}),
-#' matching \code{metafor}'s \code{"PR"}/\code{"PLO"} convention throughout.
+#' When prop is 0 or 1, the raw and logit methods apply a 0.5 correction,
+#' \eqn{prop\_corrected = \frac{x + 0.5}{n + 1}}, as \code{metafor} does for
+#' \code{measure = "PR"} and \code{"PLO"}. For the raw method this moves the reported
+#' estimate itself toward the interior. For both methods, \eqn{n + 1} replaces \eqn{n}
+#' in the standard error of these boundary rows:
+#' \eqn{\sqrt{p_c (1 - p_c) / (n + 1)}} (raw) and
+#' \eqn{\sqrt{1 / ((n + 1) \times p_c \times (1 - p_c))}} (logit).
 #'
 #' Proportions outside \eqn{[0, 1]} are set to NA with a warning (the affected
 #' rows return NA, but do not abort the run).
@@ -41,8 +41,7 @@
 #' Meta-analysis of prevalence. Journal of Epidemiology and Community Health, 67(11), 974-978.
 #'
 #' Miller, J. J. (1978). The inverse of the Freeman-Tukey double arcsine transformation.
-#' The American Statistician, 32(4), 138-138. (Back-transformation left to the
-#' user; not applied here: Freeman-Tukey results stay on the transformed scale.)
+#' The American Statistician, 32(4), 138-138.
 #'
 #' @return
 #' This function estimates a single-group proportion.
@@ -56,10 +55,10 @@
 #'  \tab \cr
 #' }
 #'
-#' Note: when \code{prop_to_es = "logit"} or \code{"freeman_tukey"}, the returned
-#' \code{prop}, \code{prop_se}, \code{prop_ci_lo} and \code{prop_ci_up} columns are
-#' on the transformed (log-odds / Freeman-Tukey double-arcsine) scale, \strong{not}
-#' the `[0, 1]` proportion scale, and are not back-transformed. Only
+#' When \code{prop_to_es = "logit"} or \code{"freeman_tukey"}, the returned
+#' \code{prop}, \code{prop_se}, \code{prop_ci_lo} and \code{prop_ci_up} columns are on
+#' the transformed scale (log odds, or Freeman-Tukey double arcsine), not on the
+#' proportion scale, and they are not back-transformed. Only
 #' \code{prop_to_es = "raw"} returns values on the proportion scale.
 #'
 #' @export es_from_prop_single_group
@@ -69,6 +68,10 @@
 #' @examples
 #' es_from_prop_single_group(prop = 0.30, n_sample = 100)
 es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", reverse_prop) {
+  # a length-1 n_sample used to be subset by row index, blanking the SE from row 2 on
+  .a <- .recycle_rows(list(prop = prop, n_sample = n_sample), .n_rows(prop, n_sample),
+                      "es_from_prop_single_group")
+  list2env(.a, environment())
   if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(prop))
   reverse_prop[is.na(reverse_prop)] <- FALSE
   if (length(reverse_prop) == 1) reverse_prop <- rep(reverse_prop, length(prop))
@@ -163,7 +166,7 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #' @param n_sample total sample size
 #' @param prop_to_es method used to compute the effect size from the proportion.
 #'   Must be \code{"raw"} (default), \code{"logit"}, or \code{"freeman_tukey"}.
-#' @param reverse_prop a logical value indicating whether the direction of the proportion should be flipped.
+#' @param reverse_prop a logical value; if \code{TRUE}, the complement \code{1 - prop} (the proportion of non-cases) is analysed.
 #'
 #' @details
 #' This is a convenience function that converts case counts to proportions
@@ -172,7 +175,7 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #' The proportion is calculated as:
 #' \deqn{prop = \frac{n\_cases}{n\_sample}}
 #'
-#' Then, calculations of the \code{\link{es_from_prop_single_group}()} are applied.
+#' The effect size is then derived as in \code{\link{es_from_prop_single_group}()}.
 #'
 #' Rows where \code{n_cases > n_sample} are set to NA (both values) with a
 #' warning; the affected rows return NA, but do not abort the run.
@@ -192,6 +195,9 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #' @examples
 #' es_from_prop_single_group_counts(n_cases = 25, n_sample = 100)
 es_from_prop_single_group_counts <- function(n_cases, n_sample, prop_to_es = "raw", reverse_prop) {
+  .a <- .recycle_rows(list(n_cases = n_cases, n_sample = n_sample), .n_rows(n_cases, n_sample),
+                      "es_from_prop_single_group_counts")
+  list2env(.a, environment())
   if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(n_cases))
   reverse_prop[is.na(reverse_prop)] <- FALSE
 

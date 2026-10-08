@@ -271,11 +271,14 @@ test_that("mean-difference CI uses the Welch-Satterthwaite df (matches t.test) a
     expect_equal(c(p$md_ci_lo, p$md_ci_up), as.numeric(tt$conf.int),
                  tolerance = 1e-7)                                          # Welch CI (df + bounds)
   }
-  # degenerate: both arm SDs zero -> CI collapses to the point estimate (no NaN from 0/0 df)
+  # degenerate: both arm SDs zero. The mean difference is kept, but a zero SE is an
+  # infinite weight that measure = "md" used to select, so since the 2026-10-07 audit
+  # the SE and the CI are NA (no NaN from the 0/0 df either), as d is for this row.
   z <- es_from_means_sd(mean_exp = 5, mean_sd_exp = 0, mean_nexp = 3, mean_sd_nexp = 0,
                         n_exp = 10, n_nexp = 10)
-  expect_equal(z$md_ci_lo, z$md)
-  expect_equal(z$md_ci_up, z$md)
+  expect_equal(z$md, 2)
+  expect_true(is.na(z$md_se) && is.na(z$md_ci_lo) && is.na(z$md_ci_up))
+  expect_false(any(is.nan(c(z$md_se, z$md_ci_lo, z$md_ci_up))))
 })
 
 test_that("Glass reverse_means flips the sign but keeps the control-SD variance", {

@@ -4,34 +4,62 @@
 \alias{compute_sdc}
 \title{Compute Smallest Detectable Change (SDC) from SEM}
 \usage{
-compute_sdc(sem, sem_se)
+compute_sdc(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95)
 }
 \arguments{
 \item{sem}{standard error of measurement}
 
 \item{sem_se}{standard error of the SEM (optional; for propagating uncertainty)}
+
+\item{sem_ci_lo}{lower bound of the SEM confidence interval (optional), as
+returned by \code{\link{compute_sem}}. When supplied it is rescaled rather
+than discarded (see Details).}
+
+\item{sem_ci_up}{upper bound of the SEM confidence interval (optional), as
+returned by \code{\link{compute_sem}}.}
+
+\item{level}{the confidence level of the SDC itself, default \code{0.95}
+(SDC95 / MDC95, \eqn{z = 1.96}). \code{0.90} gives the MDC90
+(\eqn{z = 1.645}); the MDC67 of de Vet et al. (2011), \eqn{\sqrt{2} \times
+SEM} with \eqn{z = 1}, is any level from 0.665 to 0.685 (for example
+\code{0.67}), as in \code{\link{es_from_sdc}()}. This level scales the SDC, its
+standard error and its rescaled interval; the interval on the SDC estimate itself
+stays at 95\%.}
 }
 \value{
 A data.frame with the SDC, its standard error and 95\% CI.
 }
 \description{
-Compute Smallest Detectable Change (SDC) from SEM
+Computes one study's smallest detectable change, \eqn{SDC = z \sqrt{2} \times SEM},
+with a standard error and a confidence interval. For an SDC derived from a pooled
+SEM, use \code{\link{sem_backtransform}}.
 }
 \details{
 Computes the smallest detectable change (SDC) from the standard error
 of measurement:
 
-\deqn{SDC = 1.96 \times \sqrt{2} \times SEM}
+\deqn{SDC = z_{level} \times \sqrt{2} \times SEM}
 
-The SDC represents the smallest change in scores that can be detected
-beyond measurement error with 95\% confidence. If \code{sem_se} is provided,
-the uncertainty in SDC is propagated:
+with \eqn{z_{0.95} = 1.96}. The SDC represents the smallest change in scores
+that can be detected beyond measurement error with the given confidence. If
+\code{sem_se} is provided, the uncertainty in SDC is propagated:
 
-\deqn{SDC\_se = 1.96 \times \sqrt{2} \times SEM\_se}
+\deqn{SDC\_se = z_{level} \times \sqrt{2} \times SEM\_se}
+
+When \code{sem_ci_lo} and \code{sem_ci_up} are supplied (pass the whole
+\code{\link{compute_sem}} result, as in the example), the SDC interval is the SEM
+interval multiplied by the same constant \eqn{z_{level} \sqrt{2}}. It keeps the
+coverage of the SEM interval, including the exact chi-square coverage of the
+same-sample case of \code{\link{compute_sem}}. A Wald interval rebuilt from
+\code{sdc_se} would cover less, as the Wald interval of the SEM does (about 0.90
+instead of the nominal 0.95 at n = 10, k = 2; see \code{\link{compute_sem}}). Without an SEM
+interval, for example for an SDC computed from a published SEM, the bounds are
+\eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0.
 }
 \examples{
 sem_res <- compute_sem(sd = 10, icc = 0.85, n_sample = 100)
-compute_sdc(sem = sem_res$sem, sem_se = sem_res$sem_se)
+compute_sdc(sem = sem_res$sem, sem_se = sem_res$sem_se,
+            sem_ci_lo = sem_res$sem_ci_lo, sem_ci_up = sem_res$sem_ci_up)
 }
 \references{
 de Vet, H. C. W., Terwee, C. B., Mokkink, L. B., & Knol, D. L. (2011).

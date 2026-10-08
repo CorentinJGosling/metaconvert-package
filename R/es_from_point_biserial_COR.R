@@ -2,9 +2,17 @@
 #'
 #' @param pt_bis_r value of a point-biserial correlation coefficient
 #' @param n_exp total number of participants in the exposed group
-#' @param n_nexp total number of participants in the non exposed group
-#' @param smd_to_cor formula used to convert the \code{pt_bis_r} value into a coefficient correlation.
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param n_nexp total number of participants in the non-exposed group
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_pt_bis_r a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -12,16 +20,18 @@
 #' Cohen's d (D) and Hedges' g (G).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **The formula used to obtain the Cohen's d are (Viechtbauer, 2021)**:
+#' The Cohen's d is obtained as follows (Viechtbauer, 2021):
 #' \deqn{m = n\_exp + n\_nexp - 2}
 #' \deqn{h = \frac{m}{n\_exp} + \frac{m}{n\_nexp}}
 #' \deqn{d = \frac{pt\_bis\_r * \sqrt{h}}{\sqrt{1 - pt\_bis\_r^2}}}
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -43,10 +53,19 @@
 #' @examples
 #' es_from_pt_bis_r(pt_bis_r = 0.2, n_exp = 121, n_nexp = 121)
 es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_pt_bis_r) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("pt_bis_r", "n_exp", "n_nexp", "reverse_pt_bis_r"),
+                        environment(), "es_from_pt_bis_r")
   if (missing(reverse_pt_bis_r)) reverse_pt_bis_r <- rep(FALSE, length(pt_bis_r))
   reverse_pt_bis_r[is.na(reverse_pt_bis_r)] <- FALSE
   if (length(reverse_pt_bis_r) == 1) reverse_pt_bis_r = c(rep(reverse_pt_bis_r, length(pt_bis_r)))
   if (length(reverse_pt_bis_r) != length(pt_bis_r)) stop("The length of the 'reverse_pt_bis_r' argument is incorrectly specified.")
+
+  # |r| >= 1 makes sqrt(1 - r^2) zero or NaN: r = 1 returned d = Inf with se = Inf,
+  # |r| > 1 leaked a bare "NaNs produced" warning. Direct-call backstop for the V11
+  # bound convert_df() applies (AUDIT-2026-09-07).
+  pt_bis_r[!is.na(pt_bis_r) & abs(pt_bis_r) >= 1] <- NA_real_
 
   df <- n_exp + n_nexp - 2
   h <- df / n_exp + df / n_nexp
@@ -67,9 +86,17 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #'
 #' @param pt_bis_r_pval p-value of a point-biserial correlation coefficient
 #' @param n_exp total number of participants in the exposed group
-#' @param n_nexp total number of participants in the non exposed group
-#' @param smd_to_cor formula used to convert the \code{pt_bis_r_pval} value into a coefficient correlation.
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param n_nexp total number of participants in the non-exposed group
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_pt_bis_r_pval a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -85,7 +112,10 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #' encode the correct sign.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -111,6 +141,7 @@ es_from_pt_bis_r_pval <- function(pt_bis_r_pval, n_exp, n_nexp,
   if (missing(reverse_pt_bis_r_pval)) reverse_pt_bis_r_pval <- rep(FALSE, length(n_exp))
   reverse_pt_bis_r_pval[is.na(reverse_pt_bis_r_pval)] <- FALSE
 
+  pt_bis_r_pval <- .pval_or_na(pt_bis_r_pval, se_from_ratio = FALSE)  # p <= 0 -> NA
   t <- qt(p = pt_bis_r_pval / 2, df = n_exp + n_nexp - 2, lower.tail = FALSE)
 
   es <- es_from_student_t(

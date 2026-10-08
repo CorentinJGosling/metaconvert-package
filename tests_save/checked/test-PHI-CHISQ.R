@@ -571,16 +571,30 @@ test_that("reverse-chisq", {
                     es.mcv_g_r$info_used_crude,
                     es.mcv_z1_r$info_used_crude, es.mcv_r1_r$info_used_crude) == "chisq"))
 
-  expect_equal(es.mcv_d$es_crude, -es.mcv_d_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_d$se_crude, es.mcv_d_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_or$es_crude, -es.mcv_or_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_or$se_crude, es.mcv_or_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_z1$es_crude, -es.mcv_z1_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_z1$se_crude, es.mcv_z1_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_r1$es_crude, -es.mcv_r1_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_r1$se_crude, es.mcv_r1_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_g$es_crude, -es.mcv_g_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_g$se_crude, es.mcv_g_r$se_crude, tolerance = 1e-10)
+  # Re-pinned 2026-09-24 (audit 2026-09-23, BR2). reverse_* now gives the chi-square a
+  # negative sign BEFORE the 2x2 table is rebuilt, so a reversed row is the
+  # NEGATIVE-association table. With these unequal margins that table is not the mirror
+  # image of the positive one: the former expectation here (reversed = -estimate, same SE)
+  # described the positive table flipped, i.e. a different design. Expected values: the
+  # table from N a = n1 m1 - sqrt(chisq n1 n2 m1 m2 / N), independent of metafor, and
+  # rounded to whole counts because metafor::conv.2x2() returns whole counts.
+  N <- dat$n_sample; n1 <- dat$n_exp; m1 <- dat$n_cases
+  a <- round((n1 * m1 - sqrt(dat$chisq * n1 * (N - n1) * m1 * (N - m1) / N)) / N)
+  b <- n1 - a; cc <- m1 - a; dd <- N - n1 - m1 + a
+  neg <- es_from_2x2(n_cases_exp = a, n_controls_exp = b, n_cases_nexp = cc,
+                     n_controls_nexp = dd)
+  expect_equal(es.mcv_or_r$es_crude, log(a * dd / (b * cc)), tolerance = 1e-8)
+  expect_equal(es.mcv_or_r$se_crude, sqrt(1 / a + 1 / b + 1 / cc + 1 / dd), tolerance = 1e-8)
+  expect_equal(es.mcv_d_r$es_crude, neg$d, tolerance = 1e-8)
+  expect_equal(es.mcv_d_r$se_crude, neg$d_se, tolerance = 1e-8)
+  expect_equal(es.mcv_z1_r$es_crude, neg$z, tolerance = 1e-8)
+  expect_equal(es.mcv_z1_r$se_crude, neg$z_se, tolerance = 1e-8)
+  expect_equal(es.mcv_r1_r$es_crude, neg$r, tolerance = 1e-8)
+  expect_equal(es.mcv_r1_r$se_crude, neg$r_se, tolerance = 1e-8)
+  expect_equal(es.mcv_g_r$es_crude, neg$g, tolerance = 1e-8)
+  expect_equal(es.mcv_g_r$se_crude, neg$g_se, tolerance = 1e-8)
+  # and a reversed row is no longer the positive table flipped
+  expect_false(isTRUE(all.equal(es.mcv_or_r$es_crude, -es.mcv_or$es_crude)))
 })
 
 
@@ -628,14 +642,28 @@ test_that("reverse-chisq chisq_pval", {
                     es.mcv_d_r$info_used_crude, es.mcv_or_r$info_used_crude, es.mcv_g_r$info_used_crude,
                     es.mcv_z1_r$info_used_crude, es.mcv_r1_r$info_used_crude) == "chisq_pval"))
 
-  expect_equal(es.mcv_d$es_crude, -es.mcv_d_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_d$se_crude, es.mcv_d_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_or$es_crude, -es.mcv_or_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_or$se_crude, es.mcv_or_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_z1$es_crude, -es.mcv_z1_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_z1$se_crude, es.mcv_z1_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_r1$es_crude, -es.mcv_r1_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_r1$se_crude, es.mcv_r1_r$se_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_g$es_crude, -es.mcv_g_r$es_crude, tolerance = 1e-10)
-  expect_equal(es.mcv_g$se_crude, es.mcv_g_r$se_crude, tolerance = 1e-10)
+  # Re-pinned 2026-09-24 (audit 2026-09-23, BR2). reverse_* now gives the chi-square a
+  # negative sign BEFORE the 2x2 table is rebuilt, so a reversed row is the
+  # NEGATIVE-association table. With these unequal margins that table is not the mirror
+  # image of the positive one: the former expectation here (reversed = -estimate, same SE)
+  # described the positive table flipped, i.e. a different design. Expected values: the
+  # table from N a = n1 m1 - sqrt(chisq n1 n2 m1 m2 / N), independent of metafor, and
+  # rounded to whole counts because metafor::conv.2x2() returns whole counts.
+  N <- dat$n_sample; n1 <- dat$n_exp; m1 <- dat$n_cases
+  a <- round((n1 * m1 - sqrt(dat$chisq * n1 * (N - n1) * m1 * (N - m1) / N)) / N)
+  b <- n1 - a; cc <- m1 - a; dd <- N - n1 - m1 + a
+  neg <- es_from_2x2(n_cases_exp = a, n_controls_exp = b, n_cases_nexp = cc,
+                     n_controls_nexp = dd)
+  expect_equal(es.mcv_or_r$es_crude, log(a * dd / (b * cc)), tolerance = 1e-7)
+  expect_equal(es.mcv_or_r$se_crude, sqrt(1 / a + 1 / b + 1 / cc + 1 / dd), tolerance = 1e-7)
+  expect_equal(es.mcv_d_r$es_crude, neg$d, tolerance = 1e-7)
+  expect_equal(es.mcv_d_r$se_crude, neg$d_se, tolerance = 1e-7)
+  expect_equal(es.mcv_z1_r$es_crude, neg$z, tolerance = 1e-7)
+  expect_equal(es.mcv_z1_r$se_crude, neg$z_se, tolerance = 1e-7)
+  expect_equal(es.mcv_r1_r$es_crude, neg$r, tolerance = 1e-7)
+  expect_equal(es.mcv_r1_r$se_crude, neg$r_se, tolerance = 1e-7)
+  expect_equal(es.mcv_g_r$es_crude, neg$g, tolerance = 1e-7)
+  expect_equal(es.mcv_g_r$se_crude, neg$g_se, tolerance = 1e-7)
+  # and a reversed row is no longer the positive table flipped
+  expect_false(isTRUE(all.equal(es.mcv_or_r$es_crude, -es.mcv_or$es_crude)))
 })

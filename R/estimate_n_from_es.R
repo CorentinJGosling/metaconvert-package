@@ -30,136 +30,14 @@
   return(data.frame(n_cases_exp, time_exp, n_cases_nexp, time_nexp))
 }
 
-#' Estimate n value from OR and the number of cases and controls
-#'
-#' @param or OR
-#' @param var variance
-#' @param n_cases number of cases
-#' @param n_controls number of controls
-#'
-#' @noRd
-.estimate_n_from_or_and_n_cases <- function(or, var, n_cases, n_controls) {
-  # Create all possibilites of n
-  n_cases_nexp_sim1 <- 0:n_cases
-  n_controls_nexp_sim1 <- round(n_controls * (1 - (n_cases - n_cases_nexp_sim1) / (n_cases + (or - 1) * n_cases_nexp_sim1)))
-  n_cases_exp_sim1 <- n_cases - n_cases_nexp_sim1
-  n_controls_exp_sim1 <- n_controls - n_controls_nexp_sim1
-  # sim1: possiblities with strictly positive n
-  idx_non_zero <- which(
-    n_cases_nexp_sim1 > 0 &
-      n_controls_nexp_sim1 > 0 &
-      n_cases_exp_sim1 > 0 &
-      n_controls_exp_sim1 > 0
-  )
-  n_cases_nexp_sim1 <- n_cases_nexp_sim1[idx_non_zero]
-  n_controls_nexp_sim1 <- n_controls_nexp_sim1[idx_non_zero]
-  n_cases_exp_sim1 <- n_cases_exp_sim1[idx_non_zero]
-  n_controls_exp_sim1 <- n_controls_exp_sim1[idx_non_zero]
+# Do not define .estimate_n_from_or_and_n_cases() or .estimate_n_from_or_and_n_exp()
+# here. The live definitions are in R/internal_multiple_formulas.R, and because
+# DESCRIPTION has no Collate field the files are sourced alphabetically, so
+# internal_multiple_formulas.R ("i") would overwrite this file ("e"). A copy here is
+# dead code that looks live: patching it has no effect, and the two drift apart.
+#
+# The two helpers below are not duplicated and are live, so do not remove this file.
 
-  # sim2: possiblities with positive n and at least one zero (Add 0.5 to the possiblities with any 0)
-  n_cases_nexp_sim2 <- 0:n_cases
-  n_controls_nexp_sim2 <- round((n_controls + 0.5) - (n_controls + 1) * (n_cases - n_cases_nexp_sim2 + 0.5) / ((n_cases_nexp_sim2 + 0.5) * or + n_cases - n_cases_nexp_sim2 + 0.5))
-  n_cases_exp_sim2 <- n_cases - n_cases_nexp_sim2
-  n_controls_exp_sim2 <- n_controls - n_controls_nexp_sim2
-  # (n_cases_exp_sim2 + 0.5) / (n_cases_nexp_sim2 + 0.5) / (n_controls_exp_sim2 + 0.5) * (n_controls_nexp_sim2 + 0.5)
-  # select the ones with some 0 but non-negative
-  idx_some_zero <- which(
-    (n_cases_nexp_sim2 == 0 | n_controls_nexp_sim2 == 0 | n_cases_exp_sim2 == 0 | n_controls_exp_sim2 == 0) &
-      (n_cases_nexp_sim2 >= 0 & n_controls_nexp_sim2 >= 0 & n_cases_exp_sim2 >= 0 & n_controls_exp_sim2 >= 0)
-  )
-  n_cases_nexp_sim2 <- n_cases_nexp_sim2[idx_some_zero]
-  n_controls_nexp_sim2 <- n_controls_nexp_sim2[idx_some_zero]
-  n_cases_exp_sim2 <- n_cases_exp_sim2[idx_some_zero]
-  n_controls_exp_sim2 <- n_controls_exp_sim2[idx_some_zero]
-
-  # join both previous vectors
-  n_cases_nexp_sim <- append(n_cases_nexp_sim1, n_cases_nexp_sim2)
-  n_controls_nexp_sim <- append(n_controls_nexp_sim1, n_controls_nexp_sim2)
-  n_cases_exp_sim <- append(n_cases_exp_sim1, n_cases_exp_sim2)
-  n_controls_exp_sim <- append(n_controls_exp_sim1, n_controls_exp_sim2)
-
-  some_zero <- n_cases_exp_sim == 0 | n_controls_exp_sim == 0 | n_cases_nexp_sim == 0 | n_controls_nexp_sim == 0
-
-  var_sim <- ifelse(some_zero,
-    1 / ((n_cases + 1) - (n_cases_nexp_sim + 0.5)) + 1 / ((n_controls + 1) - (n_controls_nexp_sim + 0.5)) + 1 / (n_cases_nexp_sim + 0.5) + 1 / (n_controls_nexp_sim + 0.5),
-    1 / (n_cases - n_cases_nexp_sim) + 1 / (n_controls - n_controls_nexp_sim) + 1 / n_cases_nexp_sim + 1 / n_controls_nexp_sim
-  )
-
-  # var_sim2 = 1 / ((n_cases+1) - (n_cases_nexp_sim+0.5)) + 1 / ((n_controls+1) - (n_controls_nexp_sim+0.5)) + 1 / (n_cases_nexp_sim+0.5) + 1 / (n_controls_nexp_sim+0.5)
-
-  best <- order((var_sim - var)^2)[1]
-  n_cases_nexp <- n_cases_nexp_sim[best]
-  n_controls_nexp <- n_controls_nexp_sim[best]
-
-  n_cases_exp <- n_cases - n_cases_nexp
-  n_controls_exp <- n_controls - n_controls_nexp
-
-  return(data.frame(n_cases_exp, n_cases_nexp, n_controls_exp, n_controls_nexp))
-}
-
-#' Estimate the n, using the variance, the number of exposed and non-exposed subjects
-#'
-#' @param or OR
-#' @param var variance
-#' @param n_exp number of exposed participants
-#' @param n_nexp number of non exposed participants
-#'
-#' @noRd
-.estimate_n_from_or_and_n_exp <- function(or, var, n_exp, n_nexp) {
-  # first: uncorrected values with 0
-  n_controls_exp_sim1 <- 0:n_exp
-  n_controls_nexp_sim1 <- round(n_nexp / (1 + (n_exp - n_controls_exp_sim1) / (or * n_controls_exp_sim1)))
-  n_cases_exp_sim1 <- n_exp - n_controls_exp_sim1
-  n_cases_nexp_sim1 <- n_nexp - n_controls_nexp_sim1
-  # we take the ones without 0 and non-negative
-  idx_non_zero <- which(n_cases_nexp_sim1 > 0 & n_controls_nexp_sim1 > 0 & n_cases_exp_sim1 > 0 & n_controls_exp_sim1 > 0) # Posem ">" i no "!=" per treure els negatius!
-  n_cases_nexp_sim1 <- n_cases_nexp_sim1[idx_non_zero]
-  n_controls_nexp_sim1 <- n_controls_nexp_sim1[idx_non_zero]
-  n_cases_exp_sim1 <- n_cases_exp_sim1[idx_non_zero]
-  n_controls_exp_sim1 <- n_controls_exp_sim1[idx_non_zero]
-
-  # correcting by 0.5
-  n_controls_exp_sim2 <- 0:n_exp
-  n_controls_nexp_sim2 <- round((n_nexp + 0.5) - ((n_nexp + 1) * (n_exp - n_controls_exp_sim2 + 0.5)) / ((n_controls_exp_sim2 + 0.5) * or + n_exp - n_controls_exp_sim2 + 0.5))
-  n_cases_exp_sim2 <- n_exp - n_controls_exp_sim2
-  n_cases_nexp_sim2 <- n_nexp - n_controls_nexp_sim2
-
-  # SELECT THE ONES THAT HAS SOME 0 BUT NO NEGATIVE ONES
-  idx_some_zero <- which(
-    (n_cases_nexp_sim2 == 0 | n_controls_nexp_sim2 == 0 | n_cases_exp_sim2 == 0 | n_controls_exp_sim2 == 0) &
-      (n_cases_nexp_sim2 >= 0 & n_controls_nexp_sim2 >= 0 & n_cases_exp_sim2 >= 0 & n_controls_exp_sim2 >= 0)
-  )
-  n_cases_nexp_sim2 <- n_cases_nexp_sim2[idx_some_zero]
-  n_controls_nexp_sim2 <- n_controls_nexp_sim2[idx_some_zero]
-  n_cases_exp_sim2 <- n_cases_exp_sim2[idx_some_zero]
-  n_controls_exp_sim2 <- n_controls_exp_sim2[idx_some_zero]
-
-  n_controls_exp_sim <- append(n_controls_exp_sim1, n_controls_exp_sim2)
-  n_controls_nexp_sim <- append(n_controls_nexp_sim1, n_controls_nexp_sim2)
-  n_cases_exp_sim <- append(n_cases_exp_sim1, n_cases_exp_sim2)
-  n_cases_nexp_sim <- append(n_cases_nexp_sim1, n_cases_nexp_sim2)
-
-
-  some_zero <- n_cases_exp_sim == 0 | n_controls_exp_sim == 0 | n_cases_nexp_sim == 0 | n_controls_nexp_sim == 0
-  var_sim <- ifelse(some_zero,
-    # Continuity-corrected log-OR variance is a SUM of four reciprocals. Kept bit-for-bit
-    # in sync with the live copy in internal_multiple_formulas.R (this file's definition is
-    # shadowed by that one under the current source order); the missing ')' after the first
-    # term previously folded the whole sum into a single denominator -- fixed so a load-order
-    # change cannot reactivate the wrong formula (mirrors the .estimate_n_from_rr twin policy).
-    1 / ((n_exp + 1) - (n_controls_exp_sim + 0.5)) + 1 / (n_controls_exp_sim + 0.5) + 1 / ((n_nexp + 1) - (n_controls_nexp_sim + 0.5)) + 1 / (n_controls_nexp_sim + 0.5),
-    1 / (n_exp - n_controls_exp_sim) + 1 / n_controls_exp_sim + 1 / (n_nexp - n_controls_nexp_sim) + 1 / n_controls_nexp_sim
-  )
-
-  # var_sim = 1 / (n_exp - n_controls_exp_sim) + 1 / n_controls_exp_sim + 1 / (n_nexp - n_controls_nexp_sim) + 1 / n_controls_nexp_sim
-  best <- order((var_sim - var)^2)[1]
-  n_controls_exp <- n_controls_exp_sim[best]
-  n_controls_nexp <- n_controls_nexp_sim[best]
-  n_cases_exp <- n_exp - n_controls_exp
-  n_cases_nexp <- n_nexp - n_controls_nexp
-
-  return(data.frame(n_cases_exp, n_cases_nexp, n_controls_exp, n_controls_nexp))
-}
 #' Estimate the number of cases and controls exposed and non-exposed given the risk ratio
 #'
 #' @param rr RR
@@ -205,7 +83,7 @@
   n_cases_exp_sim <- append(n_cases_exp_sim1, n_cases_exp_sim2)
 
   some_zero <- n_cases_exp_sim == 0 | n_controls_exp_sim == 0 | n_cases_nexp_sim == 0 | n_controls_nexp_sim == 0
-  # var(log RR) = 1/a - 1/n1 + 1/c - 1/n2 (arm totals SUBTRACTED); mirrors the fixed
+  # var(log RR) = 1/a - 1/n1 + 1/c - 1/n2, with the arm totals subtracted; mirrors the
   # live copy .metaumbrella_rr_se_to_or in R/internal_multiple_formulas.R. This helper
   # is currently unused, but is kept in sync so a future load-order change cannot
   # silently reintroduce the added-sign bug. (Also drops the old unconditional

@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_ANCOVA_statistics.R
 \name{es_from_ancova_f_pval}
 \alias{es_from_ancova_f_pval}
-\title{Convert the p-value of an F-test obtained from an ANCOVA model into several effect size measures.}
+\title{Convert the p-value of an F-test obtained from an ANCOVA model into several effect size measures}
 \usage{
 es_from_ancova_f_pval(
   ancova_f_pval,
@@ -18,12 +18,13 @@ es_from_ancova_f_pval(
 \arguments{
 \item{ancova_f_pval}{a two-tailed p-value of an F-test in an ANCOVA (binary predictor)}
 
-\item{cov_outcome_r}{pooled \strong{within-group} correlation between the outcome and the
-covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do NOT supply the
-total-sample correlation, nor the square root of the whole model R-squared (which also
-absorbs the group effect): both bias the effect size AND its standard error by the
-same factor, so the p-value is unchanged and no quality flag can detect the error.}
+\item{cov_outcome_r}{pooled within-group correlation between the outcome and the
+covariate(s), or the multiple correlation when the ANCOVA model has several
+covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+total-sample correlation, or the square root of the model R-squared (which also
+absorbs the group effect). Either one biases the effect size and its standard error
+by the same factor; the p-value is unchanged, so no quality flag can detect the
+error.}
 
 \item{n_cov_ancova}{number of covariates in the ANCOVA model.}
 
@@ -31,14 +32,25 @@ same factor, so the p-value is unchanged and no quality flag can detect the erro
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_ancova_f_pval}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -51,7 +63,7 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Convert the p-value of an F-test obtained from an ANCOVA model into several effect size measures.
+Convert the p-value of an F-test obtained from an ANCOVA model into several effect size measures
 }
 \details{
 This function converts the p-value of an ANCOVA (binary predictor) into a t value,
@@ -63,8 +75,8 @@ and then relies on the calculations of the \code{\link{es_from_ancova_t}()} func
 Then, calculations of the \code{\link{es_from_ancova_t}()} are applied.
 }
 \note{
-This route has to assume the two groups were balanced on the covariate; when they
-were not, the effect size and its standard error are both attenuated. Prefer
+This function has to assume that the two groups were balanced on the covariate; when
+they were not, the effect size and its standard error are both attenuated. Prefer
 \code{\link{es_from_ancova_means_sd}()} when adjusted means are reported.
 }
 \examples{

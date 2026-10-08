@@ -96,8 +96,11 @@
     "r_pre_post_exp", "r_pre_post_nexp",
     "paired_t_exp", "paired_t_nexp", "reverse_paired_t",
     "paired_t_pval_exp", "paired_t_pval_nexp", "reverse_paired_t_pval",
+    "reverse_paired_t_pval_exp", "reverse_paired_t_pval_nexp",
     "paired_f_exp", "paired_f_nexp", "reverse_paired_f",
+    "reverse_paired_f_exp", "reverse_paired_f_nexp",
     "paired_f_pval_exp", "paired_f_pval_nexp", "reverse_paired_f_pval",
+    "reverse_paired_f_pval_exp", "reverse_paired_f_pval_nexp",
     # plot
     "reverse_plot_means",
     "plot_mean_exp", "plot_mean_nexp",
@@ -176,8 +179,17 @@
     # correlation (Spearman)
     "reverse_spearman_r", "spearman_r",
     # psychometrics
-    "cronbach_alpha", "n_items",
-    "icc", "n_measurements", "icc_type",
+    "cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
+    "cronbach_alpha_ci_up", "n_items",
+    "n_response_categories", "scale_mean", "scale_min", "scale_metric",
+    "omega", "omega_se", "omega_ci_lo", "omega_ci_up", "omega_type", "omega_estimator",
+    "omega_matrix",
+    "icc", "icc_se", "icc_ci_lo", "icc_ci_up", "n_measurements", "icc_type",
+    # measurement error (measure = "sem")
+    "sem", "sem_se", "sem_ci_lo", "sem_ci_up", "sem_basis",
+    "sdc", "sdc_level", "sdc_ci_lo", "sdc_ci_up",
+    "sd_diff", "loa_lo", "loa_up", "scale_sd", "scale_sd_n", "retest_mean_diff",
+    "alpha_type",
     "discard",
     # multi-arm trial pooling
     "pool_side"
@@ -209,11 +221,36 @@
   expected_cols_type[grepl("discard", expected_cols, fixed = TRUE)] <- "logical"
 
   expected_cols_type[which(expected_cols == "cov_outcome_r")] <- "numeric"
-  # n_measurements contains "measure", so the grepl above would otherwise type it "char";
-  # force it numeric. n_items does NOT match any char-triggering grepl, so its override
-  # is a harmless belt-and-braces guard (kept for symmetry).
+  # n_measurements contains "measure", so the grepl above would otherwise type it
+  # "char"; force it numeric. n_items matches no char-triggering grepl, so its override
+  # is a harmless guard kept for symmetry.
   expected_cols_type[which(expected_cols == "n_measurements")] <- "numeric"
   expected_cols_type[which(expected_cols == "n_items")] <- "numeric"
+  # V44's two inputs. Neither matches a char-triggering grepl, so these are guards like
+  # n_items, but they are the columns the floor-effect flag would go dark on, without
+  # saying so, if a future pattern ever started matching them.
+  expected_cols_type[which(expected_cols == "n_response_categories")] <- "numeric"
+  expected_cols_type[which(expected_cols == "scale_mean")] <- "numeric"
+  expected_cols_type[which(expected_cols == "scale_min")] <- "numeric"
+  # Character estimand/provenance labels. The automatic grepl() detection above types
+  # anything it does not recognise as numeric, so without an override here the column
+  # RAISES on first use -- "Non-numeric characters in column ..." out of the type check
+  # -- naming the column. (An earlier version of this comment said "every value becomes
+  # NA". Measured: it does not. A registered numeric column given text errors; it does
+  # not coerce silently. Loud is the right behaviour, but the error lands on the user,
+  # which is what tests/testthat/test-column-type-declarations.R exists to move to CI:
+  # it derives the expected type from the sheet's own "- character" suffix, so a column
+  # added later is covered without anyone remembering to update it.)
+  expected_cols_type[which(expected_cols == "omega_type")] <- "char"
+  expected_cols_type[which(expected_cols == "omega_estimator")] <- "char"
+  expected_cols_type[which(expected_cols == "omega_matrix")] <- "char"
+  expected_cols_type[which(expected_cols == "sem_basis")] <- "char"
+  expected_cols_type[which(expected_cols == "alpha_type")] <- "char"
+  expected_cols_type[which(expected_cols == "scale_metric")] <- "char"
+  # numeric already by the fall-through, forced like n_items so a future pattern cannot
+  # turn the lot-3 inputs of V62 (scale_sd_n) and the agreement SEM (retest_mean_diff)
+  expected_cols_type[which(expected_cols == "scale_sd_n")] <- "numeric"
+  expected_cols_type[which(expected_cols == "retest_mean_diff")] <- "numeric"
   expected_cols_type[which(expected_cols == "pool_side")] <- "char"
   # per-row Yates flag for chi-square back-derivation
   expected_cols_type[which(expected_cols == "yates_chisq")] <- "logical"
@@ -246,10 +283,14 @@
     }
   }
 
-  #### set "na", "inf" or blank as NA
-  x[x == "" | x == " " | x == "na" | x == "NA" | x == "n/a" | x == "N/A" |
-      x == "inf" | x == "infinity" | x == "Infinity" | x == "INFINITY" | x == "INF" |
-      x == "Inf"] <- NA
+  #### set "na" or blank as NA
+  # The missing-value spellings only. The infinity spellings used to be in this list
+  # too, applied to the WHOLE frame, so a study_id of 'inf' became NA (breaking the
+  # duplicate-study check and aggregate_df() grouping for that row), while +Inf in a
+  # numeric cell vanished with no flag and NaN -- which was not in the list -- aborted
+  # the run as a "non-numeric character". Non-finite numbers are handled in the
+  # numeric branch below (AUDIT-2026-09-07).
+  x[x == "" | x == " " | x == "na" | x == "NA" | x == "n/a" | x == "N/A"] <- NA
 
   #### Convert numerical and logical columns to correct type
   for (j in 1:length(expected_cols)) {
@@ -261,25 +302,53 @@
         commas_and_points <- which(grepl("\\.", x[, idx]) & grepl(",", x[, idx]))
         status <- "ERROR"
         # column_errors[commas_and_points] = paste(column_errors[commas_and_points], "Column '", paste(colnames(x)[idx]), "' contains both '.' and ','. //")
-        stop(paste("Column '", paste(colnames(x)[idx]), "' contains both '.' and ','. //"))
+        stop("Column '", colnames(x)[idx], "' contains both '.' and ',' (row(s) ",
+             paste(commas_and_points, collapse = ", "), "): use a single decimal separator.",
+             call. = FALSE)
         # column_type_errors[commas_and_points] = "ERROR"
       } else if (any(grepl(",", x[, idx]))) {
         commas <- which(grepl(",", x[, idx]))
         status <- ifelse(status == "ERROR", "ERROR", "WARNING")
         column_errors[commas] <- paste(column_errors[commas], "A ',' has been converted to a '.' in column '", paste(colnames(x)[idx]), "' (this is only a warning, not an error). //")
-        warning("A ',' has been converted to a '.' in column '", paste(colnames(x)[idx]), "' (this is only a warning, not an error).")
+        warning("A ',' has been converted to a '.' in column '", colnames(x)[idx],
+                "' (row(s) ", paste(commas, collapse = ", "), ").", call. = FALSE)
         x[, idx] <- gsub(",", ".", x[, idx])
       }
+      # NaN is R's own numeric missing value (is.na(NaN) is TRUE) and arises from
+      # ordinary preprocessing (0/0, sqrt of a negative variance); it is read as NA.
+      # as.numeric() parses "Inf"/"inf"/"infinity" itself; a non-finite value stays
+      # numeric and is flagged [INVALID] by .validate_input_data() rather than lost.
+      nan_like <- !is.na(x[, idx]) & tolower(trimws(x[, idx])) %in% c("nan", "na.n")
+      x[nan_like, idx] <- NA
       # check the presence of non-numeric characters in numeric columns
-      if (any(suppressWarnings(is.na(as.numeric(as.character(na.omit(x[, idx]))))))) {
-        not_num <- x[which(!is.na(x[, idx])), ][suppressWarnings(is.na(as.numeric(as.character(na.omit(x[, idx]))))), ]$row_id
-        stop("Non-numeric characters ('", paste(unique(x[not_num, idx]), collapse = " ' / ' "), "') in column '", paste(colnames(x)[idx], "'. //"))
+      parsed <- suppressWarnings(as.numeric(as.character(x[, idx])))
+      not_num_i <- which(!is.na(x[, idx]) & is.na(parsed) & !is.nan(parsed))
+      if (length(not_num_i) > 0) {
+        stop("Non-numeric characters ('", paste(unique(x[not_num_i, idx]), collapse = "', '"),
+             "') in the numeric column '", colnames(x)[idx], "' (row(s) ",
+             paste(not_num_i, collapse = ", "), ").", call. = FALSE)
       }
       # convert numeric columns to numeric format
-      x[, idx] <- as.numeric(as.character(x[, idx]))
+      x[, idx] <- parsed
+      x[is.nan(x[, idx]), idx] <- NA
     } else if (expected_cols_type[j] == "logical") {
-      # convert logical columns to logical format
-      x[, idx] <- as.logical(x[, idx])
+      # convert logical columns to logical format. The cells were cast to character
+      # above, and as.logical("1") is NA where as.logical(1) is TRUE, so a reverse_*
+      # or discard column coded 1/0 or yes/no (the usual spreadsheet coding) was read
+      # as all-FALSE and every requested sign reversal was dropped in silence
+      # (AUDIT-2026-09-07). Map the common spellings; warn on anything else.
+      raw_l <- tolower(trimws(as.character(x[, idx])))
+      lg <- rep(NA, length(raw_l))
+      lg[raw_l %in% c("1", "true", "t", "yes", "y")] <- TRUE
+      lg[raw_l %in% c("0", "false", "f", "no", "n")] <- FALSE
+      unread <- !is.na(raw_l) & is.na(lg)
+      if (any(unread)) {
+        warning("Column '", colnames(x)[idx], "' holds value(s) that cannot be read as ",
+                "TRUE/FALSE ('", paste(unique(raw_l[unread]), collapse = "', '"),
+                "'); they are treated as FALSE. Use TRUE/FALSE, 1/0 or yes/no.",
+                call. = FALSE)
+      }
+      x[, idx] <- lg
       # Set NA values to FALSE for logical columns - except yates_chisq,
       # where NA means "use the scalar yates_chisq default supplied to convert_df()"
       # (handled downstream in main_convert_df.R).

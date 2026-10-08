@@ -13,6 +13,7 @@ es_from_means_se_pre_post_single_group(
   r_pre_post_exp = 0.8,
   pre_post_to_smd = "bonett",
   smd_to_cor = "viechtbauer",
+  smd_var = "borenstein",
   reverse_means_pre_post
 )
 }
@@ -27,16 +28,34 @@ es_from_means_se_pre_post_single_group(
 
 \item{n_exp}{number of participants in the group}
 
-\item{r_pre_post_exp}{pre-post correlation within the group}
+\item{r_pre_post_exp}{correlation between baseline and follow-up scores within the
+group. If missing, 0.8 is assumed.}
 
-\item{pre_post_to_smd}{formula used to convert the pre and post means/SD into a SMD (see details).}
+\item{pre_post_to_smd}{formula used to standardize the pre-post change: \code{"bonett"}
+(default), \code{"morris_drm"} (alias \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"}.
+See Details.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
+
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_means_pre_post}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+The within-group SMDs (Dw, Gw) are returned in the \code{d} and \code{g} columns, and the
+within-group mean difference, when it can be computed, in the \code{mdw} columns.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MDw + Dw + Gw\cr

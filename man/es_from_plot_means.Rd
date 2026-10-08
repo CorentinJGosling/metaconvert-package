@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PLOTS.R
 \name{es_from_plot_means}
 \alias{es_from_plot_means}
-\title{Converts the means and bounds of an error bar (generally extracted from a plot) into four effect measures (SMD, MD, OR, COR)}
+\title{Convert means and error bars read from a plot into several effect size measures}
 \usage{
 es_from_plot_means(
   n_exp,
@@ -59,14 +59,25 @@ es_from_plot_means(
 
 \item{plot_mean_ci_up_nexp}{upper bound of an error bar depicting the 95\% CI of the mean of the non-experimental/non-exposed group (extracted from a plot).}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_plot_means}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -79,17 +90,19 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Converts the means and bounds of an error bar (generally extracted from a plot) into four effect measures (SMD, MD, OR, COR)
+Convert means and error bars read from a plot into several effect size measures
 }
 \details{
-This function uses the bounds of an error bar of a mean obtained from a plot into a standard deviation.
+This function converts the bounds of the error bars read from a plot into standard deviations.
 Then, a mean difference (MD), Cohen's d (D), and Hedges' g (G) are estimated.
 Odds ratio (OR) and correlation coefficients (R/Z) are converted from the Cohen's d value.
 
 \strong{To convert the bound of an error bar into a standard deviation,}
 this function always prioritizes information from the \code{plot_mean_sd_*} arguments,
 then those from the \code{plot_mean_se_*} arguments,
-then those from the \code{plot_mean_ci_*} arguments.
+then those from the \code{plot_mean_ci_*} arguments. The priority is applied
+per arm: a figure drawing SD whiskers on one arm and SE (or CI) whiskers on
+the other is usable, each arm's standard deviation being resolved from its own bar.
 \enumerate{
 \item If the bounds of the standard deviations are provided, the following formulas are used:
 \deqn{mean\_sd\_lo\_exp = plot\_mean\_exp - plot\_mean\_sd\_lo\_exp}

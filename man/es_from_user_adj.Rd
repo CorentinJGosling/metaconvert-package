@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_USER.R
 \name{es_from_user_adj}
 \alias{es_from_user_adj}
-\title{Directly input an adjusted effect size value + variance, with optional conversion}
+\title{Enter a reported adjusted effect size, with optional conversion}
 \usage{
 es_from_user_adj(
   user_es_original_measure_adj,
@@ -19,10 +19,15 @@ es_from_user_adj(
   baseline_risk,
   small_margin_prop,
   or_to_rr = "metaumbrella_cases",
-  or_to_cor = "pearson",
+  or_to_cor = "bonett",
   smd_to_cor = "viechtbauer",
   cor_to_smd = "viechtbauer",
   rr_to_or = "metaumbrella",
+  alpha_to_es = "bonett",
+  icc_to_es = "bonett",
+  prop_to_es = "raw",
+  omega_to_es = "bonett",
+  smd_var = "borenstein",
   measure,
   user_es_measure_adj
 )
@@ -30,7 +35,8 @@ es_from_user_adj(
 \arguments{
 \item{user_es_original_measure_adj}{the type of effect size entered (see details).}
 
-\item{user_es_adj}{adjusted effect size value}
+\item{user_es_adj}{adjusted effect size value. A risk difference is entered as the
+control risk minus the exposed risk, as for \code{user_es_crude}.}
 
 \item{user_se_adj}{adjusted standard error of the effect size (on the log scale for the or/rr/irr/hr measures)}
 
@@ -52,24 +58,51 @@ es_from_user_adj(
 
 \item{baseline_risk}{proportion of cases in the non-exposed group}
 
-\item{small_margin_prop}{smallest margin proportion of cases/events in the underlying 2x2 table}
+\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
 
 \item{or_to_rr}{formula used to convert an odds ratio value into a risk ratio (see \code{\link{es_from_or_se}}).}
 
 \item{or_to_cor}{formula used to convert an odds ratio value into a correlation coefficient (see \code{\link{es_from_or_se}}).}
 
-\item{smd_to_cor}{formula used to convert a SMD value into a coefficient correlation (see \code{\link{es_from_cohen_d}}).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
 \item{cor_to_smd}{formula used to convert a correlation coefficient value into a SMD (see \code{\link{es_from_pearson_r}}).}
 
 \item{rr_to_or}{formula used to convert a risk ratio value into an odds ratio (see \code{\link{es_from_rr_se}}).}
+
+\item{alpha_to_es}{transformation applied to Cronbach's alpha (see \code{\link{convert_df}}).
+When it is not \code{"raw"}, the analysis scale differs from the coefficient scale,
+so a value entered in \code{user_es_adj} for \code{measure = "alpha"} is refused
+(set to NA with a warning) rather than written unconverted onto the transformed scale.}
+
+\item{icc_to_es}{transformation applied to the ICC (see \code{\link{convert_df}}); same rule as
+\code{alpha_to_es}, for \code{measure = "icc"}.}
+
+\item{prop_to_es}{transformation applied to a proportion (see \code{\link{convert_df}}); same
+rule as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} is the
+proportion itself, so values are refused only under \code{"logit"} or
+\code{"freeman_tukey"}.}
+
+\item{omega_to_es}{transformation applied to McDonald's omega (see \code{\link{convert_df}}); same
+rule as \code{alpha_to_es}, for \code{measure = "omega"}.}
+
+\item{smd_var}{sampling-variance formula used when a mean difference entered with its
+standard error or confidence interval is converted into a standardized mean
+difference: \code{"borenstein"} (default) or \code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}).
+A d or g entered by the user keeps its own standard error.}
 
 \item{measure}{deprecated alias for \code{user_es_target_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.}
 
 \item{user_es_measure_adj}{deprecated alias for \code{user_es_original_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.}
 }
 \value{
-This function allows to directly input any of the available effect size measures
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab Any of the available measures\cr
@@ -82,20 +115,57 @@ This function allows to directly input any of the available effect size measures
 }
 }
 \description{
-Directly input an adjusted effect size value + variance, with optional conversion
+Enter a reported adjusted effect size, with optional conversion
 }
 \details{
-This function is a generic function allowing to include any adjusted effect size measure value + variance.
-Importantly, when the \code{user_es_original_measure_adj} is one of the known measures
-(d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd, nnt),
-conversions towards the other effect size measures are performed.
-Otherwise, no conversion is performed (the effect size value + variance you enter is
-the value + variance exported by this function) and a warning is issued.
-The sample sizes and baseline risk are used only to perform the conversions.
+This function takes an adjusted effect size reported by a study, with its
+standard error or 95\% CI. When \code{user_es_original_measure_adj} is one of d,
+g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or
+nnt, the value is converted into other measures; which ones depends on the
+measure entered (see Note). Any other measure is passed through unchanged, with
+a warning. The sample sizes and the baseline risk are used only for the
+conversions.
 
-For the or/rr/irr/hr measures, the standard error you enter must be on the log scale.
-If you indicate the 95\% CI bounds instead of the standard error, the log-transformation
-is applied automatically.
+For or, rr, irr and hr, the standard error must be on the log scale. If you
+enter the 95\% CI bounds instead, they are log-transformed automatically.
+}
+\note{
+The entered measure decides which targets are reachable, and no entered measure
+reaches all of them. A target this function cannot build is returned as NA, and
+\code{\link{convert_df}} then reports that row in the "Missing ES in input rows"
+line of \code{summary()} instead of pooling it (\code{guidance = TRUE} names the
+columns that would allow it to be estimated). The combinations that return NA are:
+
+\itemize{
+\item \strong{d, g, md, r, z} reach the SMD and correlation families and
+\code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
+\code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
+\code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
+entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
+gives neither.
+\item \strong{dw, gw} (within-subject SMD) reach the SMD family only:
+\code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
+\emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
+\eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
+\code{z}, \code{logor}, \code{logrr}, \code{nnt} and \code{rd} return NA: the
+point-biserial and Cox maps both assume two independent groups of size
+\code{n_exp} and \code{n_nexp}, so neither is defined for a paired SMD.
+\item \strong{mdw} (within-subject raw mean difference) reaches \code{mdw} and
+\code{md} only. Standardizing it needs the within-subject standardizer, which is
+not an input here; enter the value as \code{md} with \code{n_exp} and
+\code{n_nexp} if the between-group standardization is what is wanted.
+\item \strong{rr, logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
+only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
+\item \strong{rd, nnt} likewise stay inside the binary family (\code{nnt},
+\code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
+\item \strong{irr, logirr, hr, loghr} are carried through unconverted: no other
+measure is identified from a rate or a hazard ratio without the underlying
+time-to-event data.
+\item Any \code{user_es_original_measure_adj} outside the list above is exported
+unchanged, value and variance, with a warning, except for \code{measure = "alpha"},
+\code{"omega"}, \code{"icc"} or \code{"prop"} under a non-identity transform, where
+the value is refused (see \code{alpha_to_es} above).
+}
 }
 \examples{
 dat = data.frame(user_es_original_measure_adj = "or", user_es_adj = 2.5,

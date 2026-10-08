@@ -8,12 +8,13 @@
 An object of class \code{grouped_df} (inherits from \code{tbl_df}, \code{tbl}, \code{data.frame}) with 37 rows and 109 columns.
 }
 \source{
-Haza B, Gosling CJ, Conty L & Pinabiaux C (2024). Social Functioning in Children and Adolescents with ADHD: A Meta-analysis. Journal of Child Psychology and Psychiatry and Allied Disciplines.
+Haza B, Gosling CJ, Ciminaghi F, Conty L & Pinabiaux C (2024). Research Review: Social cognition and everyday social skills in children and adolescents with attention-deficit/hyperactivity disorder: a meta-analysis of case-control studies. Journal of Child Psychology and Psychiatry, 65(9), 1245-1254. https://doi.org/10.1111/jcpp.14006
 }
 \usage{
 df.short
 }
 \description{
-This dataset is a shorter version of the \code{\link{df.haza}} dataset.
+A shorter version of the \code{\link{df.haza}} dataset, with 37 rows, used in
+the Tutorial vignette.
 }
 \keyword{datasets}

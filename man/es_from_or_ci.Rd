@@ -37,13 +37,15 @@ es_from_or_ci(
 
 \item{logor_ci_up}{upper bound of the 95\% CI around the log odds ratio value}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group (only required for the \code{or_to_rr = "grant"} argument).}
+\item{baseline_risk}{proportion of cases in the non-exposed group. Required by
+\code{or_to_rr = "grant"}. With \code{or_to_rr = "metaumbrella_exp"}, it also lets
+the 2x2 table be solved exactly, which is required when \code{n_exp == n_nexp}.}
 
-\item{small_margin_prop}{smallest margin proportion of the underlying 2x2 table (a proportion in (0, 0.5])}
+\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
 
-\item{n_exp}{number of participants in the exposed group (only required for the \code{or_to_rr = "grant"}, and \code{or_to_rr = "metaumbrella_exp"} arguments)}
+\item{n_exp}{number of participants in the exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})}
 
-\item{n_nexp}{number of participants in the non-exposed group (only required for the \code{or_to_rr = "grant"}, and \code{or_to_rr = "metaumbrella_exp"} arguments)}
+\item{n_nexp}{number of participants in the non-exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})}
 
 \item{n_cases}{number of cases/events}
 
@@ -51,16 +53,22 @@ es_from_or_ci(
 
 \item{n_sample}{total number of participants in the sample}
 
-\item{max_asymmetry}{A percentage indicating the tolerance before detecting asymmetry in the 95\% CI bounds.}
+\item{max_asymmetry}{not used by this function; asymmetry of the 95\% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).}
 
-\item{or_to_cor}{formula used to convert the \code{or} value into a correlation coefficient (see details).}
+\item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
+(default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
 
-\item{or_to_rr}{formula used to convert the \code{or} value into a risk ratio (see details).}
+\item{or_to_rr}{formula used to convert the OR into a risk ratio:
+\code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"} or
+\code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
 
 \item{reverse_or}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR\cr
@@ -77,9 +85,13 @@ This function estimates and converts between several effect size measures.
 Convert an odds ratio value and its 95\% confidence interval to several effect size measures
 }
 \details{
-This function computes the standard error of the (log) odds ratio
-into a standard error (Section 6.5.2.2 in the Cochrane Handbook).
+This function derives the standard error of the log odds ratio from its 95\% confidence
+interval (Cochrane Handbook, Section 6.5.2.2):
 \deqn{logor\_se = \frac{\log{or\_ci\_up} - \log{or\_ci\_lo}}{2 * qnorm(.975)}}
+
+A lower bound of exactly 0 is read as a small positive bound rounded to zero (a table
+printing 0.00): the standard error is then taken from the upper half of the interval,
+\eqn{(\log(or\_ci\_up) - \log(or)) / qnorm(.975)}, which requires the odds ratio itself.
 
 Then, calculations of \code{\link{es_from_or_se}} are applied.
 }

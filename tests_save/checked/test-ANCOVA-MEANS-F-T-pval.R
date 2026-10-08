@@ -644,18 +644,13 @@ test_that("adjusted plot means + plot CI => d", {
 
 ## REVERSE ====
 test_that("ancova f - Reverse", {
-  dat <- subset(df.haza, !is.na(mean_sd_exp))
-  dat$ancova_t <- runif(nrow(dat), -5, 5)
-  dat$ancova_f <- dat$ancova_t^2
-  dat$ancova_pval <- 2 * pt(abs(dat$ancova_t), dat$n_exp + dat$n_nexp - 2 - dat$n_cov_ancova, lower.tail = FALSE)
-  dat$n_cov_ancova <- round(runif(nrow(dat), 1, 5))
-  dat$cov_outcome_r <- 0.3
-  dat <- subset(df.haza, !is.na(n_exp) & !is.na(n_nexp))
-  dat$ancova_t <- runif(nrow(dat), -5, 5)
-  dat$ancova_f <- dat$ancova_t^2
-  dat$ancova_pval <- 2 * pt(abs(dat$ancova_t), dat$n_exp + dat$n_nexp - 2 - dat$n_cov_ancova, lower.tail = FALSE)
-  dat$n_cov_ancova <- round(runif(nrow(dat), 1, 5))
-  dat$cov_outcome_r <- 0.3
+  # Fixed cases cover both an estimable default z and the intended refusal when
+  # the implied biserial r exceeds 1. Unseeded F values on df.haza's small arms
+  # previously made the all-rows-estimable expectation fail intermittently.
+  dat <- data.frame(n_exp = c(30, 10, 5), n_nexp = c(40, 4, 5),
+                    ancova_f = c(4, 25, 25), n_cov_ancova = c(2, 3, 1),
+                    cov_outcome_r = .3)
+  declined_z <- c(FALSE, TRUE, TRUE)
   dat$reverse_ancova_f <- FALSE
 
   es.mcv_t_d <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "ancova_f", measure = "d"), digits = 11)
@@ -675,12 +670,17 @@ test_that("ancova f - Reverse", {
   expect_equal(unique(es.mcv_t_g$info_used_adjusted), "ancova_f")
   expect_equal(unique(es.mcv_t_or$info_used_adjusted), "ancova_f")
   expect_equal(unique(es.mcv_t_r$info_used_adjusted), "ancova_f")
-  expect_equal(unique(es.mcv_t_z$info_used_adjusted), "ancova_f")
+  expect_route(es.mcv_t_z$info_used_adjusted, "ancova_f")
+  expect_equal(is.na(es.mcv_t_z$info_used_adjusted), declined_z)
+  expect_equal(is.na(es.mcv_t_z$es_adjusted), declined_z)
+  expect_equal(abs(es.mcv_t_r$es_adjusted) > 1, declined_z)
   expect_equal(unique(es.mcv_t_d_rv$info_used_adjusted), "ancova_f")
   expect_equal(unique(es.mcv_t_g_rv$info_used_adjusted), "ancova_f")
   expect_equal(unique(es.mcv_t_or_rv$info_used_adjusted), "ancova_f")
   expect_equal(unique(es.mcv_t_r_rv$info_used_adjusted), "ancova_f")
-  expect_equal(unique(es.mcv_t_z_rv$info_used_adjusted), "ancova_f")
+  expect_route(es.mcv_t_z_rv$info_used_adjusted, "ancova_f")
+  expect_equal(is.na(es.mcv_t_z_rv$info_used_adjusted), declined_z)
+  expect_equal(is.na(es.mcv_t_z_rv$es_adjusted), declined_z)
 
   expect_equal(es.mcv_t_d$es_adjusted, -es.mcv_t_d_rv$es_adjusted, tolerance = 1e-10)
   expect_equal(es.mcv_t_d$se_adjusted, es.mcv_t_d_rv$se_adjusted, tolerance = 1e-10)
@@ -965,9 +965,12 @@ test_that("ancova means - Reverse", {
   expect_equal(es.mcv_m_ci_r$se_adjusted, es.mcv_m_ci_r_rv$se_adjusted, tolerance = 1e-10)
 
   expect_equal(es.mcv_m_sd_z$info_used_adjusted, es.mcv_m_sd_z_rv$info_used_adjusted)
-  expect_equal(es.mcv_m_sd_z$es_adjusted, -es.mcv_m_sd_z_rv$es_adjusted, tolerance = 1e-10)
-  expect_equal(es.mcv_m_se_z$es_adjusted, -es.mcv_m_se_z_rv$es_adjusted, tolerance = 1e-10)
-  expect_equal(es.mcv_m_ci_z$es_adjusted, -es.mcv_m_ci_z_rv$es_adjusted, tolerance = 1e-10)
+  # z declined on an out-of-range biserial r -- see helper-z-declined.R
+  expect_negates_on_route(es.mcv_m_sd_z, es.mcv_m_sd_z_rv, "ancova_means")
+  # z declined on an out-of-range biserial r -- see helper-z-declined.R
+  expect_negates_on_route(es.mcv_m_se_z, es.mcv_m_se_z_rv, "ancova_means")
+  # z declined on an out-of-range biserial r -- see helper-z-declined.R
+  expect_negates_on_route(es.mcv_m_ci_z, es.mcv_m_ci_z_rv, "ancova_means")
   expect_equal(es.mcv_m_sd_z$se_adjusted, es.mcv_m_sd_z_rv$se_adjusted, tolerance = 1e-10)
   expect_equal(es.mcv_m_se_z$se_adjusted, es.mcv_m_se_z_rv$se_adjusted, tolerance = 1e-10)
   expect_equal(es.mcv_m_ci_z$se_adjusted, es.mcv_m_ci_z_rv$se_adjusted, tolerance = 1e-10)
@@ -1044,7 +1047,8 @@ test_that("ancova means plot - Reverse", {
   expect_equal(es.mcv_m_plot_r$es_adjusted, -es.mcv_m_plot_r_rv$es_adjusted, tolerance = 1e-10)
   expect_equal(es.mcv_m_plot_r$se_adjusted, es.mcv_m_plot_r_rv$se_adjusted, tolerance = 1e-10)
 
-  expect_equal(es.mcv_m_plot_z$es_adjusted, -es.mcv_m_plot_z_rv$es_adjusted, tolerance = 1e-10)
+  # z declined on an out-of-range biserial r -- see helper-z-declined.R
+  expect_negates_on_route(es.mcv_m_plot_z, es.mcv_m_plot_z_rv, "ancova_means")
   expect_equal(es.mcv_m_plot_z$se_adjusted, es.mcv_m_plot_z_rv$se_adjusted, tolerance = 1e-10)
 
   expect_equal(es.mcv_m_plot_or$se_adjusted, es.mcv_m_plot_or_rv$se_adjusted, tolerance = 1e-10)

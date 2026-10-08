@@ -15,22 +15,21 @@ reliability_change_score(reliability, r_pre_post)
 A data.frame containing the change-score reliability (\code{rel_change}).
 }
 \description{
-Compute change-score reliability
+Computes the reliability of a change (difference) score from a single-occasion
+reliability coefficient and the pre-post correlation of observed scores. Use it to
+disattenuate change-score correlations, which need the reliability of the change
+score rather than the single-occasion reliability (see
+\code{\link{es_disattenuate}}).
 }
 \details{
-Computes the reliability of a change (difference) score from a single-occasion
-reliability coefficient and the pre-post correlation of observed scores,
-assuming equal variances AND equal reliabilities at pre and post
+The formula assumes equal variances and equal reliabilities at pre and post
 (Lord, 1963; Cronbach & Furby, 1970):
 
 \deqn{rel_{change} = \frac{rel - r_{12}}{1 - r_{12}}}
 
-This is the equal-variance/equal-reliability special case of the general
-Lord (1963) formula; when the pre and post variances (or reliabilities)
-differ materially, the general formula should be used instead.
-
-This is useful for disattenuating change-score correlations, where the
-reliability of the change score is needed rather than the single-occasion reliability.
+This is the equal-variance, equal-reliability special case of the general
+Lord (1963) formula. When the pre and post variances (or reliabilities)
+differ materially, use the general formula instead.
 
 A negative result (which occurs when \code{r_pre_post} exceeds
 \code{reliability}) is population-impossible under classical test theory

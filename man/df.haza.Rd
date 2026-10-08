@@ -3,18 +3,19 @@
 \docType{data}
 \name{df.haza}
 \alias{df.haza}
-\title{Meta-analytic dataset inspired from Haza and colleagues (2024)}
+\title{Meta-analytic dataset inspired by Haza and colleagues (2024)}
 \format{
 An object of class \code{data.frame} with 170 rows and 106 columns.
 }
 \source{
-Haza B, Gosling CJ, Conty L & Pinabiaux C (2024). Social Functioning in Children and Adolescents with ADHD: A Meta-analysis. Journal of Child Psychology and Psychiatry and Allied Disciplines.
+Haza B, Gosling CJ, Ciminaghi F, Conty L & Pinabiaux C (2024). Research Review: Social cognition and everyday social skills in children and adolescents with attention-deficit/hyperactivity disorder: a meta-analysis of case-control studies. Journal of Child Psychology and Psychiatry, 65(9), 1245-1254. https://doi.org/10.1111/jcpp.14006
 }
 \usage{
 df.haza
 }
 \description{
 Dataset of a meta-analysis exploring the specificity of social functioning of children with ADHD (compared to healthy controls) in case-control studies.
+Most of its columns use the names of \code{\link{data_extraction_sheet}()}, so it can be passed directly to \code{\link{convert_df}()}.
 This dataset contains:
 \enumerate{
   \item several effect sizes coming from the same participants (due to the completion of multiple outcomes).

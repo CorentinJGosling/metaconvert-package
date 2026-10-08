@@ -17,6 +17,7 @@ es_from_mean_change_ci(
   n_nexp,
   max_asymmetry = 10,
   smd_to_cor = "viechtbauer",
+  smd_var = "borenstein",
   pre_post_to_smd = "cooper",
   pool_sd = FALSE,
   reverse_mean_change
@@ -35,39 +36,50 @@ es_from_mean_change_ci(
 
 \item{mean_change_ci_up_nexp}{upper bound of the 95\% CI around the mean change of the non-experimental/non-exposed group.}
 
-\item{r_pre_post_exp}{pre-post correlation in the experimental/exposed group (only used with \code{pre_post_to_smd = "morris_drm"}, see details).}
+\item{r_pre_post_exp}{correlation between baseline and follow-up scores in the
+experimental/exposed group. Used only by \code{"morris_drm"} (alias \code{"cooper"}, the
+default). If missing, 0.8 is assumed.}
 
-\item{r_pre_post_nexp}{pre-post correlation in the non-experimental/non-exposed group (only used with \code{pre_post_to_smd = "morris_drm"}, see details).}
+\item{r_pre_post_nexp}{correlation between baseline and follow-up scores in the
+non-experimental/non-exposed group. Used only by \code{"morris_drm"} (alias \code{"cooper"},
+the default). If missing, 0.8 is assumed.}
 
 \item{n_exp}{number of participants in the experimental/exposed group.}
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{max_asymmetry}{A percentage indicating the tolerance before detecting asymmetry in the 95\% CI bounds.}
+\item{max_asymmetry}{tolerance, in percent, for the asymmetry of a reported 95\% CI
+around its mean (default 10). A larger asymmetry raises a warning; the computation is
+unchanged.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{pre_post_to_smd}{formula used to convert the mean change into a SMD ("morris_drm" or "morris_dz", see details).}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
-\item{pool_sd}{a logical value indicating whether the standardizing SD should be pooled across the two
-groups (default \code{FALSE}). The two options target the same estimand when the arms' true SDs are
-equal (as randomization implies at baseline) and differ otherwise; the literature does not agree on
-which to prefer, so this is a deliberate choice and not a technical detail.
-\itemize{
-\item \code{FALSE} (default): each arm's change is standardized by that arm's OWN SD and the two
-within-group values are subtracted, their variances adding because the arms are independent. This
-is Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988). It makes no assumption that the arms' true
-SDs are equal, and Viechtbauer (see the metafor-project Morris 2008 page) describes it as the more
-broadly applicable of the two.
-\item \code{TRUE}: the difference in mean change is divided by a single SD pooled across arms. This
-is Morris's (2008) \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes the two arms' true standardizing SDs are equal.
-}}
+\item{pre_post_to_smd}{formula used to standardize the change: \code{"cooper"} (default,
+an alias of \code{"morris_drm"}, which uses the pre-post correlation) or \code{"morris_dz"}
+(standardized by the SD of the change; the correlation is not used). See Details.}
+
+\item{pool_sd}{logical. If \code{FALSE} (default), each arm's change is standardized by
+that arm's own SD and the two standardized changes are subtracted. If \code{TRUE}, the
+difference in mean change is divided by one SD pooled across the two arms. See
+Details.}
 
 \item{reverse_mean_change}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -86,7 +98,7 @@ Convert mean changes and 95\% CI of two independent groups into standard effect 
 This function converts the mean change and 95\% CI of two independent groups into a Cohen's d.
 The Cohen's d is then converted to other effect size measures.
 
-This function simply internally calls the \code{\link{es_from_means_ci_pre_post}} function but setting:
+Internally, this function calls \code{\link[=es_from_means_ci_pre_post]{es_from_means_ci_pre_post()}} with:
 \deqn{mean\_pre\_exp = 0}
 \deqn{mean\_pre\_ci\_lo\_exp = 0}
 \deqn{mean\_pre\_ci\_up\_exp = 0}
@@ -104,6 +116,15 @@ This function simply internally calls the \code{\link{es_from_means_ci_pre_post}
 \deqn{mean\_ci\_up\_nexp = mean\_change\_ci\_up\_nexp}
 
 To know more about the calculations, see \code{\link{es_from_means_sd_pre_post}} function.
+
+\strong{Pooling the standardizing SD (\code{pool_sd}).} Both options estimate the same quantity
+when the arms' true SDs are equal, as randomization implies at baseline, and differ
+otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
+Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
+arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
+as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
+\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
+assumes that the two arms' true standardizing SDs are equal.
 }
 \examples{
 es_from_mean_change_ci(
@@ -116,6 +137,8 @@ es_from_mean_change_ci(
 )
 }
 \references{
+Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
+
 Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
 
 Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.

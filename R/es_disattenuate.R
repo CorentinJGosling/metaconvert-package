@@ -1,11 +1,17 @@
 #' Disattenuate (correct for unreliability) a correlation coefficient
 #'
+#' Corrects an observed correlation for measurement error in one or both measures,
+#' \eqn{r_c = r_{obs} / \sqrt{rel_x \times rel_y}}, and returns the corrected
+#' correlation with its standard error and confidence interval, and its Fisher's z.
+#' To correct for one measure only, set the other reliability to 1.
+#'
 #' @param r observed correlation coefficient (values outside \eqn{[-1, 1]}
 #'   trigger a warning; the arithmetic is still applied so the inputs can be
 #'   inspected)
 #' @param r_se standard error of the observed correlation. Optional: when omitted,
 #'   it is derived from \code{n_sample} (see Details).
-#' @param reliability_x reliability of measure X (e.g., target PROM)
+#' @param reliability_x reliability of measure X (e.g., the target patient-reported
+#'   outcome measure, PROM)
 #' @param reliability_y reliability of measure Y (e.g., comparator instrument)
 #' @param n_sample sample size. Used only to derive \code{r_se} when \code{r_se}
 #'   is not supplied; otherwise unused.
@@ -90,13 +96,18 @@ es_disattenuate <- function(r, r_se, reliability_x, reliability_y, n_sample) {
 
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(r))
   if (missing(r_se)) r_se <- rep(NA_real_, length(r))
-  # Recycle scalar inputs to the length of r: the masked indexing below
-  # (n_sample[need_se]) NA-pads when the vector is shorter than the mask,
-  # which used to silently yield NA SEs for every row after the first.
-  if (length(r_se) == 1) r_se <- rep(r_se, length(r))
-  if (length(n_sample) == 1) n_sample <- rep(n_sample, length(r))
-  if (length(reliability_x) == 1) reliability_x <- rep(reliability_x, length(r))
-  if (length(reliability_y) == 1) reliability_y <- rep(reliability_y, length(r))
+  # Recycle every length-1 input to the longest one, r included: the masked
+  # indexing below (r[need_se], n_sample[need_se]) NA-pads when a vector is shorter
+  # than the mask, which silently yielded NA SEs for every row after the first --
+  # for a scalar r beside a vector n_sample as well (audit 2026-09-19 F8). Any other
+  # length mismatch is refused.
+  n_row <- max(length(r), length(r_se), length(reliability_x), length(reliability_y),
+               length(n_sample))
+  .a <- .recycle_rows(list(r = r, r_se = r_se, reliability_x = reliability_x,
+                           reliability_y = reliability_y, n_sample = n_sample),
+                      n_row, "es_disattenuate")
+  r <- .a$r; r_se <- .a$r_se; reliability_x <- .a$reliability_x
+  reliability_y <- .a$reliability_y; n_sample <- .a$n_sample
 
   # When r_se is not supplied, derive it from the sample size using the
   # large-sample Pearson correlation variance (Cooper et al., 2019):
@@ -121,7 +132,7 @@ es_disattenuate <- function(r, r_se, reliability_x, reliability_y, n_sample) {
   # first-order approx
   r_corrected_se <- r_se / A
 
-  # Single constant for the extreme trigger AND the atanh bound: a corrected r
+  # One constant serves as both the extreme trigger and the atanh bound: a corrected r
   # beyond it has no meaningful Fisher's z, so every derived-scale output is
   # suppressed below (the bounded value never surfaces in the output).
   extreme_threshold <- 0.999
@@ -143,7 +154,7 @@ es_disattenuate <- function(r, r_se, reliability_x, reliability_y, n_sample) {
   # CI from back-transformed z interval
   r_corrected_ci_lo <- tanh(z_corrected_ci_lo)
   r_corrected_ci_up <- tanh(z_corrected_ci_up)
-  # For extreme rows, NA every derived-scale output (r CI AND the z columns):
+  # For extreme rows, NA every derived-scale output, both the r CI and the z columns:
   # a bounded atanh would be a pure artifact (identical whatever the input),
   # and r_c >= 1 has no valid Fisher's z or SE. Only the point estimate and
   # its first-order SE are kept.

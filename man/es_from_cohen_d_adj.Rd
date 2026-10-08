@@ -16,8 +16,8 @@ es_from_cohen_d_adj(
 )
 }
 \arguments{
-\item{cohen_d_adj}{Adjusted Cohen's d, standardized on the \strong{marginal} (unadjusted)
-within-group SD -- the scale used throughout the \code{es_from_ancova_*} family, so
+\item{cohen_d_adj}{adjusted Cohen's d, standardized on the marginal (unadjusted)
+within-group SD, the scale used throughout the \code{es_from_ancova_*} family, so
 that adjusted and unadjusted studies remain poolable. If your source standardized on
 the residual (covariate-adjusted) SD, as software reporting an ANCOVA effect size
 typically does, multiply it by \code{sqrt(1 - cov_outcome_r^2)} first, or use
@@ -25,21 +25,33 @@ typically does, multiply it by \code{sqrt(1 - cov_outcome_r^2)} first, or use
 
 \item{n_cov_ancova}{number of covariates}
 
-\item{cov_outcome_r}{pooled \strong{within-group} correlation between the outcome and the
-covariate(s) (multiple correlation when the model includes several covariates).}
+\item{cov_outcome_r}{pooled within-group correlation between the outcome and the
+covariate(s), or the multiple correlation when the model has several covariates.
+Here it affects the standard error only (see Details).}
 
 \item{n_exp}{number of participants in the experimental/exposed group.}
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_d}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -61,16 +73,27 @@ converts an odds ratio (OR) and correlation coefficients (R/Z).
 \strong{To estimate the standard error of Cohen's d}, the following formula is used (table 12.3 in Cooper):
 \deqn{d\_se = \sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * (1 - cov\_outcome\_r^2) + \frac{cohen\_d\_adj^2}{2*(n\_exp+n\_nexp)}}}
 
-\strong{To estimate other effect size measures}, calculations of the
-\code{\link{es_from_cohen_d}()} function are used, with two exceptions. The error
-degrees of freedom become \code{df = n_exp + n_nexp - 2 - n_cov_ancova}, which set
-Hedges' small-sample correction and every t-based confidence interval. And the
-correlation variances inherit the \eqn{(1 - cov\_outcome\_r^2)} shrink above, so
-\code{r_se} and \code{z_se} reflect the precision the covariate adjustment actually
-bought. The correlation POINT estimates are unchanged by \code{n_cov_ancova}: the
-supplied \code{cohen_d_adj} is on the marginal SD scale, so it maps to the marginal
-correlation a two-group study would report, via the point-biserial identity at
-\code{n_exp + n_nexp - 2}.
+\strong{Role of \code{cov_outcome_r}.} Because \code{cohen_d_adj} is already standardized on the
+marginal SD, \code{cov_outcome_r} does not rescale it. It enters the sampling variance only,
+through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26. A misspecified value
+therefore leaves the effect size exactly unchanged but changes its standard error, and
+with it the p-value: supplying 0.9 where the truth is 0 multiplies \code{d_se} by 0.48 and
+the t statistic by 2.07, roughly quadrupling the study's inverse-variance weight.
+\code{\link[=es_from_ancova_means_sd_pooled_crude]{es_from_ancova_means_sd_pooled_crude()}} is the only other function that works this
+way; in the residual-SD \verb{es_from_ancova_*} functions, a wrong value moves the estimate
+and its standard error by the same factor. The input check of \code{\link[=convert_df]{convert_df()}} warns
+when \code{cov_outcome_r} is missing, not when it is wrong.
+
+The remaining measures are derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}, with two differences.
+The error degrees of freedom are \code{n_exp + n_nexp - 2 - n_cov_ancova}; they set Hedges'
+small-sample correction and every t-based confidence interval. And the correlation
+variances inherit the \eqn{(1 - cov\_outcome\_r^2)} factor above, so \code{r_se} and \code{z_se}
+reflect the precision gained by the covariate adjustment. The correlation point
+estimates do not depend on \code{n_cov_ancova}: \code{cohen_d_adj} is on the marginal SD scale,
+so it maps to the marginal correlation that a two-group study would report. Under
+\code{smd_to_cor = "lipsey_cooper"} this is Cooper's \eqn{r = d / \sqrt{d^2 + a}}, with
+\eqn{a = (n\_exp+n\_nexp)^2 / (n\_exp*n\_nexp)}; the default \code{"viechtbauer"} gives the
+biserial correlation instead.
 }
 \examples{
 es_from_cohen_d_adj(cohen_d_adj = 1, n_cov_ancova = 4, cov_outcome_r = .30, n_exp = 20, n_nexp = 20)
