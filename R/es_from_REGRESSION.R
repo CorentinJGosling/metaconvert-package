@@ -1,12 +1,19 @@
-#' Convert a standardized regression coefficient and the standard deviation of the dependent variable
-#' into several effect size measures
+#' Convert a standardized regression coefficient and the standard deviation of the dependent variable into several effect size measures
 #'
-#' @param beta_std a standardized regression coefficient value (binary predictor, no other covariables in the model)
+#' @param beta_std a standardized regression coefficient value (binary predictor, no other covariates in the model)
 #' @param sd_dv standard deviation of the dependent variable
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_beta_std a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -20,7 +27,10 @@
 #' Calculations of the \code{\link{es_from_beta_unstd}} functions are then used.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -71,15 +81,22 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
   return(es)
 }
 
-#' Convert an unstandardized regression coefficient and the standard deviation of the dependent variable
-#' into several effect size measures
+#' Convert an unstandardized regression coefficient and the standard deviation of the dependent variable into several effect size measures
 #'
-#' @param beta_unstd an unstandardized regression coefficient value (binary predictor, no other covariables in the model)
+#' @param beta_unstd an unstandardized regression coefficient value (binary predictor, no other covariates in the model)
 #' @param sd_dv standard deviation of the dependent variable
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_beta_unstd a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -92,11 +109,13 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #' \deqn{sd\_pooled = \sqrt{\frac{sd\_dv^2 * (N - 1) - unstd\_beta^2 * \frac{n\_exp * n\_nexp}{N}}{N - 2}}}
 #' \deqn{cohen\_d = \frac{unstd\_beta}{sd\_pooled}}
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -167,12 +186,20 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' @param linreg_t a t-statistic from a linear regression model
 #' @param n_sample the total number of participants
 #' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv the standard deviation of the independent variable (optional, see details)
-#' @param unit_increase_iv a value of the independent variable that will be used to estimate the Cohen's d (optional, see details).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
-#' @param n_exp number of the experimental/exposed group (optional)
-#' @param n_nexp number of the non-experimental/non-exposed group (optional)
-#' @param cor_to_smd formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.
+#' @param sd_iv standard deviation of the independent variable (optional; used only by
+#'   `cor_to_smd = "mathur"`).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
+#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
+#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
+#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
+#'   (standard deviations of the independent variable). Used only by
+#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param n_exp number of participants in the experimental/exposed group (optional)
+#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param cor_to_smd formula used to convert the correlation into a standardized mean
+#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
+#'   [es_from_pearson_r()].
 #' @param reverse_linreg_t a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -191,15 +218,15 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' The Fisher's z transformation and its variance are:
 #' \deqn{z_p = atanh(r_p)}
 #' \deqn{var(z_p) = \frac{1}{n - n\_covariates - 3}}
-#' The 95\% confidence interval for the partial correlation is the back-transformed
+#' The 95% confidence interval for the partial correlation is the back-transformed
 #' Fisher-z interval, \eqn{\tanh(z_p \pm 1.96\sqrt{var(z_p)})}. It stays within
 #' \code{[-1, 1]}; the sampling variance of \eqn{r_p} above is retained for meta-analysis.
 #'
 #' Cohen's d, Hedges' g and odds ratio are then converted from the partial correlation
 #' using the calculations of the \code{\link{es_from_pearson_r}} function.
-#' A partial correlation controls for covariates and thus targets a different estimand
-#' than a two-group comparison or a bivariate correlation (Aloe & Thompson, 2013);
-#' the converted d/g/OR values should not be pooled with such effect sizes.
+#' A partial correlation controls for covariates, so it measures a different quantity
+#' from a two-group comparison or a bivariate correlation (Aloe & Thompson, 2013): do not
+#' pool the converted d, g or OR with such effect sizes.
 #' For meta-analyses of regression results, use \code{measure = "rp"} or
 #' \code{measure = "zp"} in \code{\link{convert_df}}.
 #'
@@ -221,7 +248,10 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' 14(3), 520--525.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -239,6 +269,11 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
                              sd_iv, unit_increase_iv, unit_type = "raw_scale",
                              n_exp, n_nexp, cor_to_smd = "viechtbauer",
                              reverse_linreg_t) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("linreg_t", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv", "n_exp",
+                        "n_nexp", "reverse_linreg_t"),
+                        environment(), "es_from_linreg_t")
 
   if (missing(reverse_linreg_t)) reverse_linreg_t <- rep(FALSE, length(linreg_t))
   reverse_linreg_t[is.na(reverse_linreg_t)] <- FALSE
@@ -254,8 +289,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   if (!all(cor_to_smd %in% c("cooper", "mathur", "viechtbauer"))) {
     stop(paste0("'",
                 unique(cor_to_smd[!cor_to_smd %in% c("cooper", "mathur", "viechtbauer")]),
-                "' not in tolerated values for the 'cor_to_smd' argument.
-                Possible inputs are: 'cooper', 'mathur', 'viechtbauer'"))
+                "' not in tolerated values for the 'cor_to_smd' argument. Possible inputs are: 'cooper', 'mathur', 'viechtbauer'"))
   }
 
   df <- n_sample - n_covariates - 2
@@ -293,7 +327,9 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   # target Fisher-z variance of a partial correlation controlling for
   # n_covariates variables is 1 / (n - n_covariates - 3); with the residual
   # df = n - n_covariates - 2 this is 1 / (df - 1).
-  zp_se <- sqrt(1 / (df - 1))
+  # undefined at df = 1 (one residual degree of freedom): an infinite SE was exported
+  # and selected by summary() (audit 2026-10-07)
+  zp_se <- ifelse(!is.na(df) & df > 1, sqrt(1 / (df - 1)), NA_real_)
   zp_ci_lo <- zp - qnorm(.975) * zp_se
   zp_ci_up <- zp + qnorm(.975) * zp_se
   # Retain the published raw-scale SE, but construct the interval on Fisher's
@@ -367,19 +403,26 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 }
 
 
-#' Convert an unstandardized regression coefficient and its standard error
-#' into several effect size measures
+#' Convert an unstandardized regression coefficient and its standard error into several effect size measures
 #'
 #' @param linreg_b unstandardized regression coefficient from a linear regression model
 #' @param linreg_b_se standard error of the regression coefficient
 #' @param n_sample the total number of participants
 #' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv the standard deviation of the independent variable (optional, see details)
-#' @param unit_increase_iv a value of the independent variable that will be used to estimate the Cohen's d (optional, see details).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
-#' @param n_exp number of the experimental/exposed group (optional)
-#' @param n_nexp number of the non-experimental/non-exposed group (optional)
-#' @param cor_to_smd formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.
+#' @param sd_iv standard deviation of the independent variable (optional; used only by
+#'   `cor_to_smd = "mathur"`).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
+#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
+#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
+#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
+#'   (standard deviations of the independent variable). Used only by
+#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param n_exp number of participants in the experimental/exposed group (optional)
+#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param cor_to_smd formula used to convert the correlation into a standardized mean
+#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
+#'   [es_from_pearson_r()].
 #' @param reverse_linreg_b a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -396,7 +439,10 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #' which converts directly to Cohen's d.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -421,6 +467,11 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
                                 sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                 n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                 reverse_linreg_b) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("linreg_b", "linreg_b_se", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv",
+                        "n_exp", "n_nexp", "reverse_linreg_b"),
+                        environment(), "es_from_linreg_b_se")
 
   if (missing(reverse_linreg_b)) reverse_linreg_b <- rep(FALSE, length(linreg_b))
   reverse_linreg_b[is.na(reverse_linreg_b)] <- FALSE
@@ -453,20 +504,27 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 }
 
 
-#' Convert an unstandardized regression coefficient and its confidence interval
-#' into several effect size measures
+#' Convert an unstandardized regression coefficient and its confidence interval into several effect size measures
 #'
 #' @param linreg_b unstandardized regression coefficient from a linear regression model
 #' @param linreg_b_ci_lo lower bound of the 95% confidence interval of the regression coefficient
 #' @param linreg_b_ci_up upper bound of the 95% confidence interval of the regression coefficient
 #' @param n_sample the total number of participants
 #' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv the standard deviation of the independent variable (optional, see details)
-#' @param unit_increase_iv a value of the independent variable that will be used to estimate the Cohen's d (optional, see details).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
-#' @param n_exp number of the experimental/exposed group (optional)
-#' @param n_nexp number of the non-experimental/non-exposed group (optional)
-#' @param cor_to_smd formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.
+#' @param sd_iv standard deviation of the independent variable (optional; used only by
+#'   `cor_to_smd = "mathur"`).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
+#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
+#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
+#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
+#'   (standard deviations of the independent variable). Used only by
+#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param n_exp number of participants in the experimental/exposed group (optional)
+#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param cor_to_smd formula used to convert the correlation into a standardized mean
+#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
+#'   [es_from_pearson_r()].
 #' @param reverse_linreg_b a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -478,7 +536,10 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -503,6 +564,11 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
                                 sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                 n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                 reverse_linreg_b) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up", "n_sample", "n_covariates", "sd_iv",
+                        "unit_increase_iv", "n_exp", "n_nexp", "reverse_linreg_b"),
+                        environment(), "es_from_linreg_b_ci")
 
   if (missing(reverse_linreg_b)) reverse_linreg_b <- rep(FALSE, length(linreg_b))
   reverse_linreg_b[is.na(reverse_linreg_b)] <- FALSE
@@ -533,24 +599,32 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 }
 
 
-#' Convert an unstandardized regression coefficient and its p-value
-#' into several effect size measures
+#' Convert an unstandardized regression coefficient and its p-value into several effect size measures
 #'
 #' @param linreg_b unstandardized regression coefficient from a linear regression model
 #' @param linreg_b_pval two-sided p-value of the regression coefficient
 #' @param n_sample the total number of participants
 #' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv the standard deviation of the independent variable (optional, see details)
-#' @param unit_increase_iv a value of the independent variable that will be used to estimate the Cohen's d (optional, see details).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
-#' @param n_exp number of the experimental/exposed group (optional)
-#' @param n_nexp number of the non-experimental/non-exposed group (optional)
-#' @param cor_to_smd formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.
+#' @param sd_iv standard deviation of the independent variable (optional; used only by
+#'   `cor_to_smd = "mathur"`).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
+#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
+#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
+#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
+#'   (standard deviations of the independent variable). Used only by
+#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param n_exp number of participants in the experimental/exposed group (optional)
+#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param cor_to_smd formula used to convert the correlation into a standardized mean
+#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
+#'   [es_from_pearson_r()].
 #' @param reverse_linreg_b_pval a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
-#' This function recovers the t-statistic from the two-sided p-value:
-#' \deqn{t = qt(1 - pval/2, df) \times sign(b)}
+#' This function recovers the t-statistic from the two-sided p-value, as the upper-tail
+#' quantile:
+#' \deqn{t = qt(pval/2, df, lower.tail = FALSE) \times sign(b)}
 #' where \eqn{df = n\_sample - n\_covariates - 2}.
 #'
 #' The sign of the regression coefficient gives the direction, which the two-tailed
@@ -559,7 +633,10 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -584,6 +661,11 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
                                   sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                   n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                   reverse_linreg_b_pval) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("linreg_b", "linreg_b_pval", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv",
+                        "n_exp", "n_nexp", "reverse_linreg_b_pval"),
+                        environment(), "es_from_linreg_b_pval")
 
   if (missing(reverse_linreg_b_pval)) reverse_linreg_b_pval <- rep(FALSE, length(linreg_b))
   reverse_linreg_b_pval[is.na(reverse_linreg_b_pval)] <- FALSE
@@ -598,7 +680,10 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
 
   df <- n_sample - n_covariates - 2
   linreg_b_pval <- .pval_or_na(linreg_b_pval)  # se = |b / t|: p <= 0 or p >= 1 is degenerate
-  linreg_t <- qt(1 - linreg_b_pval / 2, df) * sign(linreg_b)
+  # The upper tail directly, as every sibling p-value route does: qt(1 - p / 2, df) rounds
+  # 1 - p / 2 to exactly 1 once p is below ~1e-16, so a representable p = 1e-20 became
+  # t = Inf, a NaN partial r and a study silently dropped (audit 2026-09-23 #5).
+  linreg_t <- qt(linreg_b_pval / 2, df, lower.tail = FALSE) * sign(linreg_b)
 
   es <- es_from_linreg_t(
     linreg_t = linreg_t, n_sample = n_sample, n_covariates = n_covariates,

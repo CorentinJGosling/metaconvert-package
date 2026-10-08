@@ -1,0 +1,11 @@
+harness loaded. studies available: run_01, run_02, run_03, run_04, run_05, run_06, run_07, run_08, run_09, run_10, run_11, run_12, run_99
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 12a: the I² paradox (alpha vs SMD vs log OR at equal practical spread)
+STUDY 12b: I² manufactured by a miscalibrated within-study variance (tau = 0)
+STUDY 12c: analytic expectation
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 
+ELAPSED_MIN 4.6 

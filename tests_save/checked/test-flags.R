@@ -267,7 +267,7 @@ test_that("[C6] small sample fires when enable_informational = TRUE", {
   expect_false(any(grepl("Small sample", flags[[3]])))
 })
 
-test_that("[C9] flags extreme transformed proportion - logit scale", {
+test_that("[C13] flags extreme transformed proportion - logit scale", {
   opts <- metaConvert:::.default_flag_options()
   # logit(0.001) ~ -6.9, logit(0.999) ~ 6.9, logit(0.3) ~ -0.847
   flags <- metaConvert:::.flag_plausibility(
@@ -282,7 +282,7 @@ test_that("[C9] flags extreme transformed proportion - logit scale", {
   expect_false(any(grepl("Extreme transformed proportion", flags[[3]])))
 })
 
-test_that("[C9] flags extreme transformed proportion - Freeman-Tukey scale", {
+test_that("[C13] flags extreme transformed proportion - Freeman-Tukey scale", {
   opts <- metaConvert:::.default_flag_options()
   # FT(0.001, n=1000) ~ 0.032, FT(0.999, n=1000) ~ 1.539, FT(0.3, n=100) ~ 0.580
   flags <- metaConvert:::.flag_plausibility(
@@ -297,7 +297,7 @@ test_that("[C9] flags extreme transformed proportion - Freeman-Tukey scale", {
   expect_false(any(grepl("Extreme transformed proportion", flags[[3]])))
 })
 
-test_that("[C9] does not flag raw proportions (B4 handles those)", {
+test_that("[C13] does not flag raw proportions (B4 handles those)", {
   opts <- metaConvert:::.default_flag_options()
   # Raw proportion 0.01 is in [0, 1] — not on transformed scale
   flags <- metaConvert:::.flag_plausibility(

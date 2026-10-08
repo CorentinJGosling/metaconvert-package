@@ -938,7 +938,7 @@ test_that("USER or: warns when SE appears to be on natural scale", {
       user_es_original_measure_crude = "or",
       user_es_crude = 2.5, user_se_crude = 3.0  # SE > ES → likely natural scale
     ),
-    "LOG scale"
+    "log scale"
   )
 })
 

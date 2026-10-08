@@ -46,8 +46,10 @@
     smd_var         = c("borenstein", "hedges_olkin"),
     prop_to_es      = c("raw", "logit", "freeman_tukey"),
     alpha_to_es     = c("bonett", "raw", "hakstian_whalen"),
-    icc_to_es       = c("bonett", "raw"),
+    icc_to_es       = c("bonett", "raw", "fisher_tf"),
     omega_to_es     = c("bonett", "raw", "hakstian_whalen"),
+    sem_to_es       = c("log", "raw"),
+    sem_df          = c("n", "nk"),
     # Three more switches that select between analytical conversions and move the
     # point estimate -- the chi-square back-transform (+19% on the ratio in the audit
     # case), the pre/post standardiser pooling (24% on g) and the regression
@@ -68,7 +70,7 @@
 # as NA: the choice determines which quantity is meta-analysed, not how precisely
 # a single quantity is computed.
 .scale_changing_parameters <- function() c("alpha_to_es", "icc_to_es", "prop_to_es",
-                                           "omega_to_es")
+                                           "omega_to_es", "sem_to_es")
 
 # Identifies the conversion parameters relevant to a specific target effect size.
 # Iterating over irrelevant parameters (e.g. varying alpha_to_es for Hedges' g)
@@ -106,6 +108,8 @@
     k <- "icc_to_es"
   } else if (measure == "omega") {
     k <- "omega_to_es"
+  } else if (measure == "sem") {
+    k <- c("sem_to_es", "sem_df")
   }
   intersect(k, names(.formula_parameters()))
 }
@@ -228,17 +232,15 @@
 #' alternative conversion formulas, and returns the results side by side, with
 #' one row per comparison per formula.
 #'
-#' Whereas \code{\link{convert_df}(main_es = FALSE)} evaluates variability in the
-#' \emph{source statistics} from which an effect size is derived,
-#' \code{es_formulas()} evaluates the uncertainty of the
-#' \emph{analytical conversion} applied to those statistics. For example, it
-#' assesses the five methodological approaches available for converting an odds
-#' ratio into a risk ratio (\code{or_to_rr}), or the four pre-post
-#' standardisation methods (\code{pre_post_to_smd}). Because alternative formulas
-#' encode different statistical assumptions rather than algebraic equivalencies,
-#' discrepancies among them constitute methodological uncertainty rather than
-#' data extraction errors. Results are therefore labelled \code{[FORMULA]} rather
-#' than with the metaDETECT \code{[DISCORDANT]} flag.
+#' [convert_df()] with `main_es = FALSE` shows how an effect size varies with the
+#' input data it is computed from; `es_formulas()` shows how it varies with the
+#' conversion formula applied to the same data. For example, it evaluates the five
+#' formulas available to convert an odds ratio into a risk ratio (`or_to_rr`), or
+#' the four pre-post standardisation methods (`pre_post_to_smd`). Alternative
+#' formulas rest on different statistical assumptions, so a discrepancy between
+#' them reflects methodological uncertainty and does not suggest an extraction
+#' error. For this reason, `summary(formulas = TRUE)` labels it `[FORMULA]`
+#' instead of `[DISCORDANT]`.
 #'
 #' @param object an object of class \dQuote{metaConvert} produced by
 #'   \code{\link{convert_df}}.
@@ -264,8 +266,13 @@
 #'  \code{smd_var} \tab borenstein, hedges_olkin (alias viechtbauer)\cr
 #'  \code{prop_to_es} \tab raw, logit, freeman_tukey\cr
 #'  \code{alpha_to_es} \tab bonett, raw, hakstian_whalen\cr
-#'  \code{icc_to_es} \tab bonett, raw\cr
+#'  \code{icc_to_es} \tab bonett, raw, fisher_tf\cr
 #'  \code{omega_to_es} \tab bonett, raw, hakstian_whalen\cr
+#'  \code{sem_to_es} \tab log, raw\cr
+#'  \code{sem_df} \tab n, nk\cr
+#'  \code{yates_chisq} \tab FALSE, TRUE\cr
+#'  \code{pool_sd} \tab FALSE, TRUE\cr
+#'  \code{unit_type} \tab raw_scale, sd\cr
 #' }
 #' Options documented under two names are evaluated once, under the name listed
 #' above.
@@ -277,7 +284,8 @@
 #' a comparison are re-evaluated separately and reported on separate rows, told
 #' apart by the \code{scope} column (\code{"crude"} / \code{"adjusted"};
 #' \code{"all"} for an object built with \code{split_adjusted = FALSE}), so that an
-#' adjusted-route estimate is never tabulated as the result of a crude formula. When
+#' estimate from adjusted input data is never reported as the result of a crude
+#' formula. When
 #' the original call supplied a conversion parameter as a column of the dataset
 #' rather than as a single value, the \code{deviation} of each comparison is
 #' measured against the formula that comparison itself received.
@@ -306,7 +314,7 @@
 #'
 #' Parameters whose options alter the analysis scale rather than the formula
 #' applied on a fixed scale (\code{alpha_to_es}, \code{omega_to_es},
-#' \code{icc_to_es}, \code{prop_to_es}) are reported with \code{deviation} set to
+#' \code{icc_to_es}, \code{prop_to_es}, \code{sem_to_es}) are reported with \code{deviation} set to
 #' \code{NA}, as are the \code{es_min}, \code{es_max} and \code{spread} columns of the
 #' \code{"summary"} attribute. For these parameters, \code{"bonett"} returns a
 #' transformed quantity, such as \eqn{\ln(1 - \alpha)}, whereas \code{"raw"}
@@ -331,6 +339,7 @@
 #' \tabular{ll}{
 #'  \code{row_id} \tab row index in the original dataset.\cr
 #'  \code{study_id} \tab study identifier, when available.\cr
+#'  \code{scope} \tab \code{"crude"} or \code{"adjusted"} (\code{"all"} when the object was built with \code{split_adjusted = FALSE}).\cr
 #'  \code{parameter} \tab the conversion parameter being varied.\cr
 #'  \code{formula} \tab the formula applied on this row.\cr
 #'  \code{is_active} \tab a logical value indicating whether this formula was the one applied to this comparison in the original \code{convert_df()} call.\cr
@@ -342,7 +351,7 @@
 #' One row per (comparison, parameter) combination is attached as the
 #' \code{"summary"} attribute, ordered by decreasing \code{spread}:
 #' \tabular{ll}{
-#'  \code{row_id}, \code{study_id}, \code{parameter} \tab as above.\cr
+#'  \code{row_id}, \code{study_id}, \code{scope}, \code{parameter} \tab as above.\cr
 #'  \code{n_formulas} \tab number of formulas evaluated.\cr
 #'  \code{n_estimated} \tab number of these formulas that produced an estimate. The remaining ones require input data the comparison does not report.\cr
 #'  \code{active} \tab the formula applied to this comparison in the original call.\cr
@@ -384,6 +393,9 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
   exp      <- attr(object, "exp")
   es_selected <- attr(object, "es_selected")
   hierarchy   <- attr(object, "hierarchy")
+  # a default hierarchy is not passed on, so the re-runs see it as the default too
+  # (NULL deletes the element from the argument list in .run_with_parameter())
+  if (isFALSE(attr(object, "hierarchy_supplied"))) hierarchy <- NULL
 
   all_parameters <- .formula_parameters()
   user_specified <- !is.null(parameters)
@@ -412,6 +424,10 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
   blocks <- list()
   failed <- character(0)
   unestimable <- character(0)
+  # The run under the formulas the object was built with is the same for every
+  # parameter whose formula is uniform across rows, so it is computed once (one run per
+  # parameter saved; audit 2026-10-07, where a 200-row sheet took 105 to 220 s).
+  baseline <- NULL
   for (pm in parameters) {
     opts <- all_parameters[[pm]]
     # The formula applied by the original call, resolved separately for every
@@ -419,11 +435,21 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
     # preference to the scalar argument, so a dataset may apply a different
     # formula to each row.
     active <- .resolve_formula(pm, cargs, raw_data, opts)
+    uniform <- length(active) > 0 && !anyNA(active) && length(unique(active)) == 1L
     runs <- list()
     for (op in opts) {
-      r <- .run_with_parameter(raw_data, cargs, pm, op, measure, exp,
-                               es_selected, hierarchy,
-                               split_adjusted = attr(object, "split_adjusted"))
+      if (uniform && identical(active[1], op)) {
+        if (is.null(baseline)) {
+          baseline <- list(.run_with_parameter(raw_data, cargs, pm, op, measure, exp,
+                                               es_selected, hierarchy,
+                                               split_adjusted = attr(object, "split_adjusted")))
+        }
+        r <- baseline[[1]]
+      } else {
+        r <- .run_with_parameter(raw_data, cargs, pm, op, measure, exp,
+                                 es_selected, hierarchy,
+                                 split_adjusted = attr(object, "split_adjusted"))
+      }
       if (!is.null(r)) runs[[op]] <- r
     }
     if (length(runs) < 2) {
@@ -625,7 +651,11 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
 #' Print the sensitivity of effect sizes to alternative conversion formulas
 #'
 #' @param x an object of class \dQuote{metaConvert_formulas}
-#' @param ... other arguments that can be passed to the function
+#' @param ... not used.
+#'
+#' @details
+#' Prints the first 40 rows of the table, then the ten comparisons most sensitive
+#' to the choice of conversion formula (the `"summary"` attribute).
 #'
 #' @return \code{x}, invisibly. Called for its printed output.
 #'

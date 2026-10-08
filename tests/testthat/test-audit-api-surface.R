@@ -1,14 +1,20 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 # Red half of red-green for the AUDIT-2026-08-28 "API surface" findings.
 # Every test in this file asserts the CORRECT behaviour and therefore FAILS
 # against the working tree as of the audit. Do not weaken an assertion to make
 # it pass; fix the code it names.
 
 # Values enumerated by man/data_extraction_sheet.Rd's \item{measure}.
-# Kept here as a fallback for the (installed) case where man/ is not on disk.
+# Kept here as a fallback for the (installed) case where man/ is not on disk, so it
+# must follow the Rd: "sem" (2026-09-24) was missing, which failed only under
+# R CMD check, the one place this fallback is read.
 .audit_documented_des_measures <- c(
   "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr",
   "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr",
-  "nnt", "rd", "prop", "alpha", "omega", "icc", "all"
+  "nnt", "rd", "prop", "alpha", "omega", "icc", "sem", "all"
 )
 
 # Locate the package source tree (present when running from the repo, absent

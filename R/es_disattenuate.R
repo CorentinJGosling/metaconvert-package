@@ -1,11 +1,17 @@
 #' Disattenuate (correct for unreliability) a correlation coefficient
 #'
+#' Corrects an observed correlation for measurement error in one or both measures,
+#' \eqn{r_c = r_{obs} / \sqrt{rel_x \times rel_y}}, and returns the corrected
+#' correlation with its standard error and confidence interval, and its Fisher's z.
+#' To correct for one measure only, set the other reliability to 1.
+#'
 #' @param r observed correlation coefficient (values outside \eqn{[-1, 1]}
 #'   trigger a warning; the arithmetic is still applied so the inputs can be
 #'   inspected)
 #' @param r_se standard error of the observed correlation. Optional: when omitted,
 #'   it is derived from \code{n_sample} (see Details).
-#' @param reliability_x reliability of measure X (e.g., target PROM)
+#' @param reliability_x reliability of measure X (e.g., the target patient-reported
+#'   outcome measure, PROM)
 #' @param reliability_y reliability of measure Y (e.g., comparator instrument)
 #' @param n_sample sample size. Used only to derive \code{r_se} when \code{r_se}
 #'   is not supplied; otherwise unused.

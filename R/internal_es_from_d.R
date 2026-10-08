@@ -88,10 +88,14 @@
   # negative one was harmless there and the guard sweep, which ran the default
   # smd_denom only, could not see this): a negative control SD sign-flipped d, g, r, z
   # and logOR with a correct positive SE. .positive_or_na() blanks it instead
-  # (R/internal_guards.R). The exposed SD enters the robust variance squared, but an
-  # impossible value is blanked on both arms alike.
+  # (R/internal_guards.R).
   mean_sd_nexp <- .positive_or_na(mean_sd_nexp)
-  mean_sd_exp <- .positive_or_na(mean_sd_exp)
+  # The exposed SD is NOT divided by: it enters only the robust variance, squared, so an
+  # exact zero (every exposed observation equal) is a valid value there, as it is for
+  # metafor's SMD1H and for es_from_means_sd()'s own guard. The strict guard turned it
+  # into NA and took the robust SE with it (audit 2026-09-23 #6). A negative or
+  # non-finite SD is still impossible and still blanked.
+  mean_sd_exp <- .nonneg_or_na(mean_sd_exp)
 
   di   <- (mean_exp - mean_nexp) / mean_sd_nexp           # uncorrected Glass delta
   df_g <- n_nexp - 1
@@ -106,6 +110,12 @@
   vg_rob <- (mean_sd_exp^2 / mean_sd_nexp^2) / (n_exp - 1) +
     1 / (n_nexp - 1) + g^2 / (2 * (n_nexp - 1))                           # SMD1H
   vg   <- if (robust) vg_rob else vg_hom
+  # No usable variance -- under glass_robust, an experimental SD that is missing -- means
+  # no SE at all. d_se = NA used to reach .es_from_d(), which fills a missing d_se with
+  # its POOLED-SD default, so d, r, z and logOR carried a non-robust SE while g carried
+  # none (audit 2026-09-23 #6). The point estimate needs only the control SD and stays.
+  no_var <- !is.na(di) & !is.finite(vg)
+  vg[no_var] <- NA_real_
   g_se <- sqrt(vg)
   d_se <- g_se / cm_g                                     # d-scale SE (g_se = cm * d_se)
 
@@ -114,6 +124,10 @@
     d = di, d_se = d_se, n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, reverse = reverse
   )
+  for (v in c("d_se", "d_ci_lo", "d_ci_up", "r_se", "r_ci_lo", "r_ci_up",
+              "z_se", "z_ci_lo", "z_ci_up", "logor_se", "logor_ci_lo", "logor_ci_up")) {
+    es[[v]][no_var] <- NA_real_
+  }
 
   # override g with the control-df correction (.es_from_d used the pooled df)
   g_signed <- ifelse(reverse, -g, g)
@@ -124,6 +138,24 @@
   # keep the d CI on the same (control) df as g for internal consistency
   es$d_ci_lo <- es$d - qt(.975, df_g) * es$d_se
   es$d_ci_up <- es$d + qt(.975, df_g) * es$d_se
+  es
+}
+
+# A pre/post or paired kernel can return a d without a variance: under bonett or
+# morris_dav the estimate does not need r_pre_post but its variance does, so
+# |r_pre_post| = 1 gives d with d_se = NA. .es_from_d() fills a missing d_se with its
+# two-independent-groups default, and r, z and logOR then carried a standard error the
+# design does not have and were selected under measure = "r", "z" or "or" while d and g
+# stayed unpooled (audit 2026-10-07; the same leak the Glass route had, audit
+# 2026-09-23 #6). Blank every variance-bearing column of those rows.
+.blank_unsupported_se <- function(es, no_var) {
+  no_var <- no_var %in% TRUE
+  if (!any(no_var)) return(es)
+  for (v in c("d_se", "d_ci_lo", "d_ci_up", "g_se", "g_ci_lo", "g_ci_up",
+              "r_se", "r_ci_lo", "r_ci_up", "z_se", "z_ci_lo", "z_ci_up",
+              "logor_se", "logor_ci_lo", "logor_ci_up")) {
+    if (!is.null(es[[v]])) es[[v]][no_var] <- NA_real_
+  }
   es
 }
 
@@ -150,6 +182,16 @@
 .es_from_d <- function(d, d_se, n_exp, n_nexp, n_sample, smd_to_cor = "viechtbauer",
                        adjusted, n_cov_ancova, cov_outcome_r, reverse,
                        smd_var = "borenstein") {
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
+  # Every vector below is sized from length(d), so a scalar d beside vector sample sizes
+  # (a direct call such as es_from_md_sd(2, 2, n_exp = c(10, 20), n_nexp = c(10, 20)))
+  # gave rows 2..n the SE and CI of row 1 and no g, without any message (audit
+  # 2026-10-07). The exported routes recycle their own arguments first; this is the
+  # backstop for every caller.
+  .recycle_present_args(c("d", "d_se", "n_exp", "n_nexp", "n_sample", "adjusted",
+                          "n_cov_ancova", "cov_outcome_r", "reverse"),
+                        environment(), ".es_from_d")
   if (missing(d_se)) d_se <- rep(NA_real_, length(d))
   # A SUPPLIED d_se must be recycled to length(d) before it is used, because the
   # variance selection below is an ifelse() and ifelse() returns a result the length of
@@ -268,7 +310,10 @@
   # with no sample size at all (or + logor_se only) df is NA; d and d_se are still
   # fully determined, so the interval is built on the normal quantile like the
   # logor / r / z intervals of the same row instead of being left NA
-  .crit_d <- ifelse(is.na(df), qnorm(.975), qt(.975, df))
+  # a non-positive df (n_sample = 2, an arm of one participant) has no t quantile: NA,
+  # without the flood of "NaNs produced" warnings qt() raised (audit 2026-10-07)
+  df_t <- ifelse(!is.na(df) & df > 0, df, NA_real_)
+  .crit_d <- ifelse(is.na(df), qnorm(.975), qt(.975, df_t))
   d_ci_lo <- d - d_se * .crit_d
   d_ci_up <- d + d_se * .crit_d
 
@@ -291,8 +336,8 @@
   J <- .d_j(df[nn_miss])
   g[nn_miss] <- d[nn_miss] * J
   g_se[nn_miss] <- sqrt(d_se[nn_miss]^2 * (J^2))
-  g_ci_lo[nn_miss] <- g[nn_miss] - g_se[nn_miss] * qt(.975, df[nn_miss])
-  g_ci_up[nn_miss] <- g[nn_miss] + g_se[nn_miss] * qt(.975, df[nn_miss])
+  g_ci_lo[nn_miss] <- g[nn_miss] - g_se[nn_miss] * qt(.975, df_t[nn_miss])
+  g_ci_up[nn_miss] <- g[nn_miss] + g_se[nn_miss] * qt(.975, df_t[nn_miss])
 
 
   # ========= r/Z ========= #

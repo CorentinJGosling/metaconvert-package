@@ -46,12 +46,63 @@
 
 PKG_ROOT <- .check_package_root()
 
-## References au 2026-09-12 (release v2.0.1). Mets-les a jour quand elles bougent
+## References au 2026-09-23 (release v2.0.1). Mets-les a jour quand elles bougent
 ## POUR UNE RAISON QUE TU PEUX EXPLIQUER -- un total qui BAISSE sans echec signifie que
 ## des assertions ont cesse de s'executer, pas que tout va bien.
 ## Hausse expliquee : regressions du 12/09, integration archivee recursive,
 ## fixtures deterministes et controles MCSE/provenance/interpretation des simulations.
-BASELINE <- c(main = 7272L, archived = 7314L, sims = 1152L)
+## main 7272 -> 7403 : test-audit-2026-09-19-fixes.R (+131) ; 7403 -> 7582 :
+## test-audit-2026-09-23-fixes.R (+177) et deux controles pipeline ajoutes au test du
+## 19/09 (+2). archived 7314 -> 7318 : test-guidance.R, logvr sans route SMD (+2), et
+## test-PHI-CHISQ.R, reverse_chisq reconstruit la table negative (+2).
+## 2026-09-28. main 7582 -> 7971 : +192 entre le 23/09 et le 27/09 (dont
+## test-sem-measure.R 113, test-V54 30, test-V55 21), +72 le 27/09 (V58-V60 et pi_type :
+## test-V58/V59/V60, test-backtransform-pi-type.R), +125 le 28/09 (test-icc-type-vocabulary.R
+## 20, test-V44-sem-floor.R 15, test-V46-reliability-silent-drop.R 15,
+## test-C12-agreement-sem.R 9, test-summary-se-source.R 12,
+## test-reliability-heterogeneity.R 26, test-H-duplicate-advice.R 22, famille silent_drop
+## du balayage de parite 6). archived 7318 -> 7340 : aucun fichier archive modifie apres
+## le 24/09 11:09 ; 18 viennent des deux boucles de test-guidance.R sur la table des
+## routes, qui compte six routes SEM de plus (3 assertions chacune), les 4 autres du bloc
+## ".ci_triplets returns a list of triplets with val/lo/up/scale" de test-flags.R, dont
+## la boucle fait 2 assertions par triplet et qui a gagne les triplets sem et sdc de la
+## mesure SEM (27 -> 29 triplets ; attribution faite au lot 3, le 28/09). sims 1152 ->
+## 1199 : l'etude 12 du 24/09, ses tests (33) et les controles qui parcourent les
+## agregats (fraicheur, registre), trois agregats de plus.
+## 2026-09-28 (soir). main 7971 -> 7991 : test-sem-bias-term-ci.R (+20), les bornes d'un
+## IC de SEM rapporte decalees du terme de biais +1/(2 df) comme le point.
+## 2026-09-28 (nuit, lot 3). main 7991 -> 8205 (+214) : les six fichiers test-lot3-*.R
+## (labels 52, fisher-tf 32, sem 29, psychometric-helpers 34, v44-scale-metric 30,
+## docs-messages 22 : 199), le balayage de parite (+13 : A5 Fisher TF, 4 ; B4 libelles
+## illisibles, 9), test-V45 (+1 : "pearson" -> "observed", un expect_silent de plus) et
+## test-column-type-declarations.R (+1 : le scanner voit scale_metric). archived
+## inchange (7340, 1 skip) : les seules retouches y sont des etiquettes "[C9]" -> "[C13]".
+## sims 1199 -> 1333 (+134), mesure fichier par fichier contre l'arbre d'avant le lot :
+## test-study-13-sem-sdc.R (+38) et test-study-14-pi-coverage.R (+40), nouveaux ;
+## test-study-10-reliability.R 40 -> 62 (le bloc qui constatait l'absence de 10c, 3,
+## remplace par quatre blocs sur 10c, 25) ; test-aggregates-fresh.R +24 (4 assertions
+## par agregat, six agregats nouveaux : 10c x 2, 13a, 13b, 13c, 14) ;
+## test-runner-registry.R +8 (4 par runner, run_13 et run_14) ;
+## test-audit-2026-09-12-evidence.R +2 (une par fichier d'etude, 13 et 14).
+## 2026-09-29 (decisions du mainteneur et reecriture de la doc publique). main 8205 ->
+## 8237 (+32) : test-lot3-sem.R +5 (V60 sur le SEM avec sem_basis vide, un bloc) ;
+## test-audit-2026-09-23-fixes.R +7 (le bloc split + quantiles re-epingle : la conversion
+## au n d'origine remplace le refus, 5 -> 12 assertions) ; test-pool-arms-quantiles.R +17
+## (nouveau) ; test-data-extraction-default-names.R +3 (nouveau). Re-epingles sans
+## changer le compte : test-lot3-docs-messages.R (B6 : "script 63" interdit dans l'aide de
+## compute_sem) et test-reliability-generalization.R (les noms des fichiers de simulation
+## interdits dans ?es_from_icc). archived inchange (7340, 1 skip). sims inchange (1333) :
+## les retouches #' avaient perime les 41 agregats, tous regeneres et identiques a l'octet.
+## 2026-10-08 (audit pre-publication des 07-08/10 et reponses du mainteneur). main 8237 ->
+## 8526 (+289) : test-audit-2026-10-07-fixes.R +287 (nouveau) ; test-lot3-labels.R +1 et
+## test-audit-2026-09-07-items-4-to-7.R +1 (re-epingles : un message sans code interne ; une
+## borne inferieure d'IC a 0 lue comme arrondie). Douze fichiers de tests/testthat commencent
+## par skip_on_cran() : check_main() pose NOT_CRAN = "true" et les execute, R CMD check sous
+## les conditions de CRAN les saute. archived 7340 -> 7341 : test-endpoint-smd-variance.R +1
+## (md_se NA quand les deux ET sont nuls). sims 1333 -> 1817 : la reference n'avait pas suivi
+## la restructuration du 02/10 (1817 deja sur l'arbre d'avant l'audit) ; les 41 agregats
+## regeneres le 08/10 sont identiques a l'octet a leur sauvegarde d'avant l'audit.
+BASELINE <- c(main = 8526L, archived = 7341L, sims = 1817L)
 
 
 .report <- function(label, r, key = NULL) {

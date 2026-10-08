@@ -26,6 +26,78 @@ actually pools: the point estimate, its standard error, and its interval.
 
 ## State of play — read this first if you are picking the project up
 
+Restructuring of the reliability studies, **2026-10-02, studies 10 to 14 regenerated** (16
+minutes on 26 workers, `run_10to14_2026-10-02.log`, zero provenance mismatches on all 41
+aggregates). Nothing a study measures changed; how the studies are organised and what
+their files carry did:
+
+- The reliability data-generating mechanisms live in `R/09_reliability_dgp.R`, so every
+  study file sources on its own over `R/` (12 and 13 used to call generators defined in
+  study 11's file). `tests/test-study-files-standalone.R` scans every study for that.
+- The meta-analysis-level parts (10c pooling, 11c, 12a, 12b, 13c, 14) run through
+  `run_meta_study()` (`R/10_meta_runner.R`), the counterpart of `run_study()` for a unit
+  that is a whole meta-analysis. They write one long format, with a Monte Carlo SE on
+  every mean (12a and 12b had none) and the paired differences between methods; the
+  viewer reads them (see "The results viewer"). See "Writing a meta-analysis-level
+  study" under "Running it".
+- Rows that only repeated others are gone: the `sample` target of 10a, 10c (calibration),
+  13a and 13b (an exact copy of the population rows: there is no same-sample statistic),
+  and 10a's consistency arm (`icc_type` is inert, so it repeated the agreement arm to the
+  last digit). The self-centred rows of 11a, 11b and 11e carry no bias and no bias or
+  coverage MCSE, and 11a's paired table no `delta_cov_mcse`: none of them was a
+  measurement. 11c's prediction-interval field is named `pi_contains_population_mean`,
+  and its estimated tau² `tau2_hat`.
+- Every value the aggregates carried before is unchanged, compared one by one against the
+  previous files. The only exception is 11c's I² inflation in 2 of its 36 conditions, where
+  one or two REML fits failed: it is now the mean of the paired differences over the
+  meta-analyses that converged (moves of 0.005 and 0.017 points).
+- Every reliability table of this README is rebuilt from the aggregates by
+  `R/11_reliability_tables.R` and pinned (`published_table()`,
+  `tests/test-published-numbers.R`). Pinning them corrected the printed figures that the
+  aggregates did not support: 12a (one percentile, 62 for 61), 13b (`"nk"` under a severe
+  floor, 0.48–0.59, printed 0.60 -- `?es_from_sem` and the Psychometrics vignette quote the
+  same 0.60), 13c (one I², 84 for 83), and 11e, whose two tables mixed subsets of the
+  sweep from row to row and now use all of it (the bands per coefficient, as V44's message
+  quotes them). `reliability_paired()` computes, from `data/raw/`, the paired
+  differences the prose quotes for 10c, 13a and 13b.
+- The two libraries are attributed per study in the provenance record
+  (`PROVENANCE_PER_STUDY`, `R/07_provenance.R`): editing them stales studies 10 to 14
+  only, not 01 to 09.
+
+Partial regeneration: **2026-09-28 (lot 3 of the COSMIN audit), studies 04, 05, 06, 09, 10, 11
+and 12**, plus the **new studies 10c, 13 and 14**, 26 workers, 121 minutes of study time
+(`run_04to14_2026-09-28.log`; 04 38.8, 05 26.7, 06 0.3, 09 40.0, 10 with 10c 1.3, 11 3.5, 12
+6.2, 13 1.3, 14 3.0), zero source-provenance mismatches afterwards. The lot changed
+`R/internal_flags.R`, `R/es_from_ALPHA.R`, `R/es_from_ICC.R`, `R/es_from_OMEGA.R`,
+`R/es_from_SEM.R`, `R/psychometric_utils.R` and added `R/internal_labels.R`, which those studies'
+provenance tracks. **Every regenerated aggregate (23 files) came back byte-identical**, so the
+35 aggregates shipped before the lot are unchanged and only `PROVENANCE.csv` moved; six are
+new (`10c_icc_scale_calibration`, `10c_icc_scale_pooling`, `13a_sem_retest`, `13b_sem_alpha`,
+`13c_sem_pooling`, `14_pi_coverage`). The package documentation was then made to quote
+studies 10c, 13 and 14, which staled their provenance again (the scheme cannot tell a roxygen
+edit from a code change), so 10, 13 and 14 were re-run once more (5.4 min,
+`run_10_13_14_2026-09-28.log`): all eight aggregates byte-identical, zero mismatches.
+Simulation tests afterwards: 1,333 pass, 0 fail (+134: the new studies' tests and the checks
+that walk the aggregates and the registry).
+
+Previous partial regeneration: **2026-09-26, studies 04, 05, 06, 09 and 10** (7 aggregate files),
+26 workers, 108 minutes (`run_04to10_2026-09-26.log`), zero source-provenance mismatches
+afterwards. The SEM flag messages and V37's scope changed in `R/internal_flags.R` and
+`R/es_from_SEM.R`, which those studies' provenance tracks; every aggregate came back
+**byte-identical**. Simulation tests afterwards: 1,199 pass, 0 fail
+(`run_tests_2026-09-27.log`).
+
+Previous partial regeneration: **2026-09-24, studies 04, 05, 06, 09, 10 and 11** (20 aggregate
+files), 26 workers, 115 minutes (`run_04to11_2026-09-24.log`), with zero
+source-provenance mismatches afterwards. They had gone stale because that day's package
+changes (ordinal alpha and omega levels, omega_HS, and the new `measure = "sem"`) touched
+files their provenance tracks: `R/es_from_ALPHA.R`, `R/es_from_OMEGA.R` and
+`R/internal_flags.R`, plus, for study 10, the new `R/es_from_SEM.R`, whose helpers the
+input checks now call. Every aggregate came back **byte-identical**, so only
+`PROVENANCE.csv` moved. Study 12 (the I² paradox) was added the same day and run on its
+own (`run_12_2026-09-24.log`). Simulation tests afterwards: 1,199 pass, 0 fail
+(`run_tests_2026-09-24.log`).
+
 Last full regeneration: **2026-09-19, all 12 registered studies**, 24 workers,
 **32 aggregate files / 58,683 rows**, with zero source-provenance mismatches
 (125 minutes; `audit/2026-09-19-review/simulations/`). Every aggregate came back
@@ -458,8 +530,17 @@ simulations/
 ├── R/                     the harness
 │   ├── 00_config.R          paths (no absolutes), seed policy, defaults
 │   ├── 03_performance.R     ADEMP measures + MCSE, dual targets
-│   └── 04_runner.R          run_study(): grid × reps, seeded, parallel, saves raw
+│   ├── 04_runner.R          run_study(): grid × reps, seeded, parallel, saves raw
+│   ├── 05_latent_2x2.R      the latent 2×2 tables of studies 03 and 09
+│   ├── 06_sparsity.R        the sparsity diagnostics of studies 04 and 05 (write-up only)
+│   ├── 07_provenance.R      which code produced each aggregate (PROVENANCE.csv)
+│   ├── 08_published_numbers.R  README tables recomputed from their CSV (pinned)
+│   ├── 09_reliability_dgp.R    the reliability data-generating mechanisms (studies 10-14)
+│   ├── 10_meta_runner.R        run_meta_study(): a whole meta-analysis per replication
+│   └── 11_reliability_tables.R the reliability tables of this README, and the paired
+│                               differences read from data/raw/
 ├── studies/               one file per conversion area (see table below)
+├── tests/                 the simulation test suite: Rscript tests/run_tests.R
 ├── data/
 │   ├── raw/                 per-replication output (large; regenerable, seeded)
 │   └── aggregated/          summary tables — the shipped result
@@ -485,14 +566,16 @@ be regenerated by anyone, including their author.
 
 ---
 
-## The eight conversion areas
+## The study areas
 
-| # | Area | Package argument(s) | Status |
-|---|---|---|---|
-All are implemented and run: `source("run_all.R")` registers `run_01` … `run_11`, plus
+All are implemented and run: `source("run_all.R")` registers `run_01` … `run_14`, plus
 `run_99` (a deterministic wiring check, not a Monte Carlo study). Studies 01–09 cover the
 conversion routes; studies 10-11 cover the reliability family, which had no coverage at all
-until roadmap item 3.1.
+until roadmap item 3.1; study 12 measures what I² reports in a reliability meta-analysis
+against SMD and log-OR meta-analyses of the same practical heterogeneity; study 13 covers the
+standard error of measurement and the smallest detectable change (`measure = "sem"`), and
+study 14 the prediction interval of a new population's reliability (both added in lot 3 of
+the COSMIN audit, 2026-09-28, with study 10's part `10c`).
 
 | # | Area | Package argument(s) | File |
 |---|---|---|---|
@@ -505,8 +588,11 @@ until roadmap item 3.1.
 | 07 | ANCOVA means → SMD | `cov_outcome_r` guess | `studies/07_ancova_to_smd.R` |
 | 08 | pre/post → SMD | `pre_post_to_smd` | `studies/08_pre_post_to_smd.R` |
 | 09 | OR → *r* / *z* | `or_to_cor` | `studies/09_or_to_cor.R` |
-| 10 | reliability (ICC, alpha) | `icc_to_es`, `icc_agreement_se` | `studies/10_reliability.R` |
+| 10 | reliability (ICC, alpha), and `10c` Bonett against Fisher TF | `icc_to_es`, `icc_agreement_se` | `studies/10_reliability.R` |
 | 11 | reliability **standard errors** (alpha vs omega) + the floor-effect detector | `alpha_to_es`; the omega SE that is *not* shipped | `studies/11_reliability_se.R` |
+| 12 | the **I² paradox**: equal practical heterogeneity, opposite I² (alpha vs SMD vs log OR) | none -- it measures what a heterogeneity statistic reports | `studies/12_i2_paradox.R` |
+| 13 | the **SEM and the SDC**: per-study calibration (test-retest, internal consistency) and a pooled SDC | `measure = "sem"`, `sem_df`, `retest_mean_diff` | `studies/13_sem_sdc.R` |
+| 14 | the **prediction interval** of a new population's reliability, and P(alpha ≥ 0.70) | `pi_type`; `reliability_heterogeneity()` | `studies/14_pi_coverage.R` |
 
 ### Study 10: the reliability family had zero coverage, and it mattered
 
@@ -523,26 +609,29 @@ Study 10 makes three of those numbers re-runnable at a fixed seed.
 **10a — the ICC(2,1) coverage table.** A two-way random-effects DGP, which is what an
 absolute-agreement ICC assumes and what the package's shared SE formula does *not*: the
 formula is a one-way approximation that drops the between-rater term. At `nrep = 1000`,
-`k = 2`, ICC = 0.80, rater variance 50% of the non-subject budget:
+`k = 2`, ICC = 0.80, rater variance 50% of the non-subject budget (empirical SD on the
+Bonett scale; the last column is the control without rater variance):
 
-| n | empirical SD | 95% coverage | SE ratio |
-|---:|---:|---:|---:|
-| 20 | 0.573 | 0.825 | 0.721 |
-| 50 | 0.459 | 0.654 | 0.563 |
-| 200 | 0.421 | 0.295 | 0.305 |
-| 1000 | 0.393 | 0.142 | 0.146 |
+<!-- pinned: study10a-coverage -->
+| n | empirical SD | 95% coverage | SE ratio | coverage, no rater variance |
+|---|---|---|---|---|
+| 20 | 0.573 | 0.825 | 0.721 | 0.939 |
+| 50 | 0.459 | 0.654 | 0.563 | 0.953 |
+| 200 | 0.421 | 0.295 | 0.305 | 0.944 |
+| 1000 | 0.393 | 0.142 | 0.146 | 0.959 |
 
 Coverage **degrades as n grows**, because ICC(2,1) inherits the between-rater mean
 square (k−1 df) while the reported SE shrinks like 1/√n. The grid also contains
 `rater_share = 0`, and that control is the point of the design: there the formula's own
-assumption holds and coverage returns to nominal (0.939 / 0.953 / 0.944 / 0.959), so the
+assumption holds and coverage returns to nominal (last column), so the
 degradation is attributable to rater variance rather than to a broken DGP. The
 comparison is internal and does not rest on trusting this study's data generation.
 
-The same run also settles a design question by demonstration rather than assertion:
-`agreement` and `consistency` differ by **exactly 0** in bias and coverage across all 32
-cells, which is why flipping the default `icc_type` was rejected as a remedy — it
-relabels rows and changes no number.
+A design question is settled by demonstration rather than assertion: `icc_type` moves
+neither the estimate nor the SE, by **exactly 0** (`icc_type_is_inert()`, pinned by the
+study's tests), which is why flipping the default `icc_type` was rejected as a remedy —
+it relabels rows and changes no number. The aggregate therefore scores the agreement
+type only.
 
 **`v36_false_positive_rate()`** and **`icc_se_by_k()`** are standalone deterministic
 functions rather than `run_study()` calls, in the style of `99_route_equivalence.R`:
@@ -551,12 +640,261 @@ do not fit the generate/estimate contract. The first refutes tightening V36's de
 gate (a 100-study pool still flags 95.8% of the time at 4 decimals — the driver is pool
 size, not precision); the second quantifies V42's premise.
 
-**What is left out, and why.** Roadmap 3.1 also asks for the low-ICC
-Bonett-vs-Fisher-TF pooling comparison (item 1.5). `icc_to_es = "fisher_tf"` **is not
-implemented**, so simulating it would mean re-typing the candidate formula inline and
-scoring the package against a private copy of a method it does not ship — the exact
-practice this rebuild exists to stop. When 1.5 ships, add a `10c` that calls the real
-route.
+**10c — Bonett against Fisher TF** (lot 3, 2026-09-28). Roadmap 3.1 also asked for the
+low-ICC Bonett-vs-Fisher-TF comparison (item 1.5). It waited until `icc_to_es =
+"fisher_tf"` shipped, since simulating it earlier would have meant scoring the package
+against a private copy of a formula it did not ship; it now calls the real route for the
+estimates **and** for the targets (the transform of a true ICC is taken from
+`es_from_icc()` itself). The mean squares of the balanced two-way design are drawn from
+their exact scaled chi-square distributions, which the study's tests check against 10a's
+raw-data generator. Two parts, run by `run_10` (1.3 min for the whole study on 26 workers):
+
+- **Per study** (`10c_icc_scale_calibration_nrep1000.csv`; n ∈ {20, 50, 200, 1000},
+  k ∈ {2, 3}, ICC ∈ {0.2, 0.5, 0.8}, rater share ∈ {0, 0.2, 0.5}; the agreement estimator
+  ICC(A,1) scored against the agreement ICC, the consistency estimator ICC(C,1) against the
+  consistency ICC). A **consistency** ICC's 95% interval covers **0.932–0.965 on the
+  Fisher scale and 0.914–0.961 on Bonett's**; paired over the same replications, Fisher
+  minus Bonett is +0.004 on average (MCSE 0.0004) and up to +0.02 at n = 20
+  (`reliability_paired("10c_icc_scale_calibration_raw_nrep1000.rds",
+  "fisher_tf_consistency", "bonett_consistency")`). The
+  **agreement** estimator loses coverage identically on both scales once the occasions
+  carry variance: 0.411 (Bonett) and 0.409 (Fisher) at n = 1000, ICC 0.8, rater share
+  0.2; 0.133 on both at a share of 0.5. No non-estimable replication on either scale.
+- **Pooled** (`10c_icc_scale_pooling_reps1000.csv`, run by `run_meta_study()`; 1,000
+  meta-analyses per cell, K ∈ {5, 20}
+  test-retest studies of log-uniform size 30–500, true ICCs Beta on the coefficient scale
+  with SD τ ∈ {0, 0.05}, REML + Knapp–Hartung, `reliability_backtransform(pi_type =
+  "riley")`; the Fisher − Bonett differences are the rows whose `vs` is `bonett`).
+  Without occasion variance, Bonett's variance, which grows with the estimate,
+  pulls the pooled ICC **down by 0.006 at ICC 0.2** (0.003–0.004 at 0.5, under 0.001 at
+  0.8) where the Fisher scale stays within 0.002 at τ = 0; the paired difference is
+  0.0055–0.0066 (MCSE ≤ 0.0002). The confidence intervals cover 0.935–0.957 on both
+  scales (paired differences −0.001 to +0.010), and the prediction intervals cover a new
+  study's true ICC 0.96–0.97 at τ = 0 but only 0.83–0.93 at τ = 0.05 on both. With a
+  fifth of the non-subject variance on the occasions (agreement estimator), both scales
+  under-cover (0.89–0.94), the Fisher one by up to 0.03 more at ICC 0.2 and K = 20.
+
+So the Fisher scale is the better calibrated for a consistency ICC at small n and gives
+the unbiased pooled value at a low ICC, which is what Bhat & Beretvas report for the
+one-way ICC; neither scale can repair an agreement ICC, which is why V31 stays on it.
+`?es_from_icc` quotes these numbers.
+
+### Study 12: the I² paradox — equal practical heterogeneity, opposite I²
+
+Reliability generalisations report I² of 90–99% as a matter of routine (mean 91.7% over the
+138 RG datasets re-analysed by López-Ibáñez et al. 2024), and the RG methods literature reads
+it as "true heterogeneity" and as the switch between fixed-effect and random-effects models.
+I² = τ²/(τ² + v) says otherwise: at a fixed τ it is driven by v, which shrinks like 1/n. Study 12
+turns that algebra into a measurement, with the package's routes producing the effect sizes.
+
+**Design.** 12a: K = 20 studies per meta-analysis, all of size n ∈ {50, 100, 400, 1000, 5000},
+1,000 meta-analyses per cell. True effects are normal on the analysis scale, with (μ, τ) solved
+so the central 95% of the **true natural-scale values** is exactly a stated range: none /
+narrow / wide = α .85 / .83–.87 / .80–.90 (Bonett scale, k = 10 parallel items, Wishart item
+covariances); d 0.5 / 0.4–0.6 / 0.2–0.8 (Hedges' g from `es_from_means_sd()`); OR 1.5 /
+1.25–1.80 / 0.75–3.0 (control risk 20%; the log OR through `metafor::escalc("OR")`, which the
+study's own tests prove equal to `es_from_2x2()` on its tables, zero cells included — the
+tetrachoric solve `es_from_2x2()` also runs would multiply the runtime ~50-fold). REML with
+Knapp–Hartung; 95% prediction interval with t_{K−2}, back-transformed. 12b: τ = 0 exactly, alpha
+on ordinal items drawn by `.rel_draw()` (study 11's generator, `R/09_reliability_dgp.R`), 500
+meta-analyses per cell. 12c: the analytic I² = τ²/(τ² + v) with the package's closed-form
+variances. 12a and 12b run through `run_meta_study()`, which writes one row per condition and
+measure, each mean with its Monte Carlo SE. Runtime 1.4 min on 26 workers.
+
+**12a — I² ranks practical heterogeneity backwards** (`12a_i2_paradox_reps1000.csv`; mean I²,
+10th–90th percentile):
+
+<!-- pinned: study12a-i2 -->
+| true 95% range | n = 100 | n = 400 | n = 1000 | n = 5000 |
+|---|---:|---:|---:|---:|
+| α .83–.87 (negligible) | 17 (0–42) | 40 (10–61) | **65** (49–77) | 90 (86–94) |
+| α .80–.90 (all "sufficient") | 53 (30–70) | **83** (75–90) | 93 (89–95) | 98 (98–99) |
+| d 0.2–0.8 (small to large) | **31** (0–55) | 66 (50–79) | 83 (75–89) | 96 (94–98) |
+| OR 0.75–3.0 (harm to strong benefit) | **27** (0–52) | 65 (49–78) | 83 (74–89) | 96 (94–98) |
+| none (τ = 0), any measure | 6–9 | 8–9 | 8–9 | 9 |
+
+A negligible spread of alpha at n = 1000 (65%) reads as twice as heterogeneous as an OR
+ranging from harm to strong benefit in 100-patient trials (27%). At each field's typical study
+size — about 400 for a validation study, about 100 for a trial — the wide spreads give 83% vs
+31% vs 27%. The Q test rejects in 100% of the alpha-wide meta-analyses from n = 400, against
+44% (d) and 40% (OR) at N = 100. Simulated mean I² sits within 3.3 points of the analytic value
+at the median cell (9.6 at worst, small n and small τ, where I²'s truncation at zero bites).
+
+**What does track the practical spread: the natural-scale prediction interval.** For the wide
+spreads its mean width is 1.01–1.14 times the true 95% range at every n from 50 to 5000 (alpha:
+1.08–1.11 while I² moves from 36% to 98%). For the narrow spreads it is too wide at small n
+(×1.5–2.4 at n = 50), which is estimation uncertainty honestly reported, and converges by
+n ≈ 400–1000. REML's τ̂ is 0.86–0.99 of τ from n = 400 on (0.58–1.43 at n = 50–100, where τ
+is hard to separate from sampling error): it does not climb with n the way I² does.
+
+**12b — I² manufactured by the within-study variance** (`12b_i2_misspecified_reps500.csv`,
+τ = 0, k = 8, K = 20):
+
+<!-- pinned: study12b-i2 -->
+| response format | c (measured) | mean I² | Q rejects at 5% |
+|---|---:|---:|---:|
+| continuous normal (control) | 0.95–0.98 | 7–9% | 3–5% |
+| 5-point, floor-skewed (BAT-like) | 1.08–1.09 | 12–13% | 7–9% |
+| 5-point, severe floor (65% bottom) | 1.54–1.58 | **30–32%** | **41–46%** |
+| binary, 10% endorsement | 2.39–2.50 | **53–55%** | **84–88%** |
+
+With no heterogeneity at all, a severe floor makes the Q test "detect" heterogeneity in almost
+half of the meta-analyses, and binary items in six out of seven; the inflation does not shrink
+with n, because c does not (study 11c's 1 − 1/c, observed slightly below the asymptotic value at
+K = 20).
+
+**What it licenses.** I² in a reliability meta-analysis reports the studies' size and the
+calibration of the closed-form variance at least as much as how much reliability varies; the
+Cochrane 25/50/75% labels and an "I² < 25% → fixed effect" rule cannot be applied to it. Report
+τ and the back-transformed prediction interval. **What it does not license**: it does not say
+heterogeneity is absent from reliability — it is present by theory — nor that the prediction
+interval is calibrated under a non-normal distribution of true reliabilities: study 14 measures
+that (below).
+
+### Study 13: the SEM and the smallest detectable change
+
+`measure = "sem"` (2026-09-24) pools the SEM on the log scale with the df-based variance
+`1/(2 df)`, `df = n − 1` by default and `(n − 1)(k − 1)` under `sem_df = "nk"`, and derives
+the SDC as a known multiple. Every number behind those choices came from audit scripts run
+once (`audit/2026-09-24-reliability-meta/scripts/05`, `audit/2026-09-27-cosmin-rcads-coverage/
+scripts/31`, `62`, `63`); study 13 makes them re-runnable, with the package's routes
+producing every estimate and `sem_backtransform()` every pooled number. 2.1 min on 26 workers.
+
+**13a — test-retest SEMs** (`13a_sem_retest_nrep1000.csv`; two occasions, var(p) = 0.80, an
+occasion share s ∈ {0, 0.05, 0.10} of the total variance, random or fixed, n ∈ {30, 100,
+400, 1000}; log-scale estimates scored against the SEM each route targets). Each cell gives the
+95% coverage at n = 30 → n = 1000, and the log-scale bias at n = 1000:
+
+<!-- pinned: study13a-retest -->
+| route (target) | fixed shift, s = 0.10 | random occasions, s = 0.05 | random occasions, s = 0.10 |
+|---|---|---|---|
+| SD x sqrt(1 - ICC_C), consistency (SEM_C) | 0.94 → 0.95 (bias -0.002) | 0.94 → 0.94 (bias 0.001) | 0.94 → 0.95 (bias 0.000) |
+| SD of the differences / sqrt(2) (SEM_C) | 0.94 → 0.95 (bias -0.002) | 0.94 → 0.94 (bias 0.001) | 0.94 → 0.95 (bias 0.000) |
+| SD x sqrt(1 - ICC_A), agreement (SEM_A) | 0.97 → **0.28** (bias -0.054) | 0.88 → **0.20** (bias -0.044) | 0.62 → **0.11** (bias -0.130) |
+| sqrt(SD^2 + dbar^2 / 2) x sqrt(1 - ICC_A) (SEM_A) | 0.98 → 0.98 (bias -0.001) | 0.84 → 0.19 (bias -0.019) | 0.55 → 0.09 (bias -0.083) |
+
+The consistency route and the SD-of-differences route return the same number exactly: with
+the SD pooled over both occasions, SD²(1 − ICC_C) is MSE, which is SD_diff²/2. The mean
+retest difference (`retest_mean_diff`) repairs the agreement SEM for a **fixed** shift — the
+paired bias difference is +0.054 on the log scale at s = 0.10 (MCSE < 0.001) and coverage
+rises by 0.25 (`reliability_paired("13a_sem_retest_raw_nrep1000.rds", "icc_agreement_dbar",
+"icc_agreement", by = c("frame", "share"))`) — but not for **random** occasions, whose variance rests on k − 1 = 1 degree of
+freedom: there it halves the bias and coverage stays as poor (paired difference −0.03). That is
+what C12's two messages say.
+
+**13b — internal-consistency SEMs** (`13b_sem_alpha_nrep1000.csv`; SD × √(1 − alpha), study 11's
+one-factor congeneric model and formats, k ∈ {5, 10}, n ∈ {30, 100, 400, 1000}; se_ratio =
+reported SE / Monte Carlo SD; ranges over k and n):
+
+<!-- pinned: study13b-alpha -->
+| response format | `sem_df = "n"` se_ratio (coverage) | `sem_df = "nk"` se_ratio (coverage) |
+|---|---|---|
+| continuous normal | 1.87–2.83 (0.999–1.000) | 0.92–0.95 (0.925–0.948) |
+| 5-point symmetric | 1.92–3.03 (1.000) | 0.96–1.01 (0.930–0.955) |
+| 5-point skewed | 1.61–2.25 (0.997–1.000) | 0.71–0.83 (0.833–0.897) |
+| 5-point, severe floor | 1.13–1.52 (0.973–0.998) | 0.48–0.59 (0.643–0.749) |
+| binary, 10% endorsement | 0.86–1.12 (0.913–0.969) | 0.34–0.46 (0.520–0.659) |
+
+The estimate itself is right (log-scale bias −0.021 to +0.016); only the variance is in
+question. The strict model behind `"nk"` holds for normal and symmetric items and fails as
+the item distribution piles up at an end; df = n − 1 is conservative on every Likert format
+and slightly anti-conservative for five binary items (0.86–0.91, coverage 0.913–0.930). Paired
+over the same replications, `"nk"` loses 0.056 (symmetric) to 0.365 (binary) of coverage
+against `"n"` (`reliability_paired("13b_sem_alpha_raw_nrep1000.rds", "alpha_df_nk",
+"alpha_df_n", by = "response")`).
+
+**13c — a pooled SDC, the BMJ case** (`13c_sem_pooling_reps1000.csv`; K ∈ {10, 40} samples of
+nine 4-point items, symmetric or under a floor, and the continuous control; n log-uniform on
+[50, 1000]; τ ∈ {0, 0.10} on the log SEM; 1,000 meta-analyses per cell, pooled three ways
+from the same estimates: df = n − 1, (n − 1)(k − 1), and the oracle, the estimator's true
+variance). The true variance is 0.13–0.14 of the df = n − 1 one for continuous and symmetric
+items and 0.49 of it under the floor (`c_ratio`, a column of the file). Every condition:
+
+<!-- pinned: study13c-pooled-sdc -->
+| format, K, τ | CI coverage n / nk / oracle | PI coverage n / nk / oracle | I² n / nk / oracle |
+|---|---|---|---|
+| continuous, K = 10, τ = 0 | 0.953 / 0.953 / 0.955 | 0.955 / 0.965 / 0.962 | 0 / 15 / 11 |
+| continuous, K = 10, τ = 0.1 | 0.933 / 0.940 / 0.938 | 0.898 / 0.955 / 0.955 | 75 / 97 / 97 |
+| continuous, K = 40, τ = 0 | 0.942 / 0.957 / 0.943 | 0.942 / 0.980 / 0.963 | 0 / 10 / 6 |
+| continuous, K = 40, τ = 0.1 | 0.951 / 0.957 / 0.955 | 0.908 / 0.941 / 0.941 | 82 / 98 / 98 |
+| 4-point symmetric, K = 10, τ = 0 | 0.943 / 0.944 / 0.942 | 0.946 / 0.954 / 0.947 | 0 / 11 / 10 |
+| 4-point symmetric, K = 10, τ = 0.1 | 0.939 / 0.952 / 0.952 | 0.905 / 0.948 / 0.947 | 75 / 97 / 97 |
+| 4-point symmetric, K = 40, τ = 0 | 0.929 / 0.957 / 0.928 | 0.930 / 0.971 / 0.951 | 0 / 7 / 6 |
+| 4-point symmetric, K = 40, τ = 0.1 | 0.945 / 0.947 / 0.943 | 0.910 / 0.954 / 0.954 | 82 / 98 / 98 |
+| 4-point floor, K = 10, τ = 0 | 0.943 / 0.962 / 0.944 | 0.943 / 0.988 / 0.948 | 1 / 71 / 10 |
+| 4-point floor, K = 10, τ = 0.1 | 0.935 / 0.947 / 0.941 | 0.900 / 0.946 / 0.935 | 76 / 97 / 89 |
+| 4-point floor, K = 40, τ = 0 | 0.930 / 0.957 / 0.935 | 0.930 / 1.000 / 0.948 | 0 / 78 / 6 |
+| 4-point floor, K = 40, τ = 0.1 | 0.950 / 0.953 / 0.952 | 0.923 / 0.949 / 0.938 | 83 / 98 / 92 |
+
+The pooled SDC is unbiased under every choice (relative bias < 0.5%) and its Knapp–Hartung
+interval covers 0.93–0.96: the variance choice does not touch the headline number, as 11c's
+algebra predicts. It moves everything around it. Under a floor, `"nk"` understates each
+study's variance 4-fold, so a pool with **no** heterogeneity reads I² = 71–78%, τ̂ ≈ 0.028 and
+a prediction interval that covers 0.99–1.00; df = n − 1 overstates it (2- to 8-fold), so I² sits
+at 0 without heterogeneity and 9–22 points below the oracle's with it, and the prediction
+interval runs slightly short (0.90–0.92) when the SEMs do vary. Paired differences are in the
+aggregate. A reviewer pooling an SDC should report the pooled value and its CI with either
+choice, and read I², τ and the PI only against the item format.
+
+### Study 14: the prediction interval of a new population's reliability
+
+The prediction interval is what the reliability vignette and the COSMIN RCADS synthesis tell a
+reader to report, because I² tracks the studies' size (study 12). Its coverage had not been
+measured: study 11c's `pi_contains_population_mean` scores the interval against the population
+**mean** (see "Release corrections") and is not reused. 4.4 min on 26 workers.
+
+**Design** (`14_pi_coverage_reps1000.csv`; 64 cells × 1,000 meta-analyses). K ∈ {5, 10, 20, 40}
+studies of k = 10 items, n log-uniform on [100, 300] (narrow) or [30, 3000] (dispersed, after
+Partlett & Riley 2017). True alphas from a super-population with mean 0.75 and SD 0.03 or 0.06,
+either normal on the Bonett scale (the model's assumption) or Beta on the alpha scale (Bonett
+2010's non-normal case). The within-study error is drawn on the analysis scale with variance
+c × the (n, k) variance the package reports, c ∈ {1, 2}, and the reported alpha goes through
+`es_from_cronbach_alpha()`. Four methods on the same studies: REML or Paule–Mandel, with a z
+interval (metafor's default under `test = "z"`) or Knapp–Hartung with a t(K − 2) prediction
+interval (`pi_type = "riley"`, the package default), back-transformed by
+`reliability_backtransform()`. Coverage is the conditional coverage F(PI_up) − F(PI_lo) of a new
+population's alpha under the known super-population (exact given the interval), averaged over
+the meta-analyses; differences carry paired Monte Carlo SEs (the rows whose `vs` is
+`REML_HK_t`; the last column gives their range over the 16 cells of each K, and the largest
+MCSE among them).
+
+<!-- pinned: study14a-pi-coverage -->
+| K | REML, z | REML + HK, t(K − 2) | PM, z | PM + HK, t(K − 2) | paired z − t(K − 2) |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 0.837 | **0.916** | 0.843 | 0.919 | −0.057 to −0.090 (MCSE 0.003) |
+| 10 | 0.898 | **0.929** | 0.902 | 0.932 | −0.021 to −0.037 (MCSE 0.001) |
+| 20 | 0.935 | **0.948** | 0.937 | 0.950 | −0.008 to −0.016 (MCSE 0.0004) |
+| 40 | 0.950 | **0.956** | 0.952 | 0.958 | −0.003 to −0.008 (MCSE 0.0001) |
+
+(mean over the 16 cells of each K; the largest MCSE of a cell is 0.008). The t(K − 2)
+interval earns its default at small K: the z interval misses a new population's alpha one time
+in six at five studies. REML and Paule–Mandel agree within 0.006, except under c = 2 with
+dispersed sizes, where Paule–Mandel covers up to 0.014 more. **Neither the super-population's shape (Beta: 0.915 at
+K = 5, 0.957 at K = 40; normal on the Bonett scale: 0.916 and 0.956) nor the size dispersion
+(within 0.01 at every K) moves it.** What does is the spread and c: with
+a calibrated variance and a small spread (SD 0.03) the interval runs short even at K = 10
+(0.87–0.91), and a variance half the true one (c = 2) pushes it above nominal from 20 studies
+(0.96–0.99), the excess going into τ̂. The interval is wide at small K: 1.7–2.5 times the true 95% range at
+K = 5, 1.0–1.5 times at K = 40.
+
+**14b — the three shares P(alpha ≥ 0.70)** of `reliability_heterogeneity()` on the REML + HK
+fit (true shares 0.78–0.95). Mean over cells:
+
+<!-- pinned: study14b-shares -->
+| K | `p_above` bias (RMSE) | `p_above_new` bias (RMSE) | `p_above_calibrated` bias (RMSE) |
+|---:|---:|---:|---:|
+| 5 | −0.026 (0.155) | −0.071 (0.159) | −0.024 (0.184) |
+| 10 | −0.022 (0.109) | −0.046 (0.114) | −0.021 (0.130) |
+| 20 | −0.021 (0.078) | −0.034 (0.082) | −0.022 (0.093) |
+| 40 | −0.019 (0.059) | −0.026 (0.061) | −0.020 (0.070) |
+
+None is precise below about 20 studies. The parametric and calibrated shares are nearly
+unbiased when the variance is calibrated (−0.01 to +0.01 at SD 0.06) and biased low by
+0.04–0.09 when c = 2 and the true share is near 0.95 (the excess variance goes into τ);
+`p_above_new` adds the uncertainty of the mean, so it is pulled towards 0.5 by design and sits
+0.01–0.05 below the other two (less as K grows). The calibrated share has the largest RMSE at small K (it moves in
+steps of 1/K). `?reliability_heterogeneity` and `?reliability_backtransform` quote these
+numbers.
 
 ### Study 11: the standard error metaConvert refuses to compute
 
@@ -582,12 +920,14 @@ replication** (the fairness rule; see below), 42 cells, `nrep = 1000`. The prima
 is *self-centred* coverage — a descriptive calibration diagnostic about the estimator's
 mean in this same Monte Carlo run. Its bias is zero by construction. Generic bias and
 coverage MCSEs, and the paired centred-coverage MCSE, omit estimation of that shared
-reference and are withheld from the dashboard and published summaries. They remain in
-the generating CSVs for reproducibility and must not be used as calibrated uncertainty.
+reference, so they are not written: the centred rows of the aggregates carry no bias and
+no bias or coverage MCSE, and the paired table no MCSE, because a number in those files is
+read as calibrated uncertainty.
 Population-target results use a large finite reference sample; their reported Monte
 Carlo error also excludes uncertainty in that reference. Δ = omega − alpha, paired over
 replication index; the following differences are descriptive:
 
+<!-- pinned: study11a-by-k -->
 | k | max &#124;Δ se_ratio&#124; | max &#124;Δ coverage&#124; | mean paired *r* |
 |---:|---:|---:|---:|
 | 3 | 0.105 | 0.083 | 0.831 |
@@ -606,15 +946,16 @@ arithmetic rather than measurement:
 
 All rows below are k = 8, n = 200, from `11a_delta_paired_reps1000.csv`:
 
+<!-- pinned: study11a-by-format -->
 | format | excess kurtosis | `se_ratio` (α / ω) | centred coverage (α / ω) |
 |---|---:|---:|---:|
-| continuous normal *(bound)* | 0.00 | 1.064 / 1.053 | .962 / .958 |
+| continuous normal (bound) | 0.00 | 1.064 / 1.053 | .962 / .958 |
 | 5-pt symmetric | −0.50 | 1.045 / 1.042 | .961 / .958 |
 | 7-pt floor-skew | −0.42 | 0.980 / 0.986 | .943 / .944 |
 | **5-pt floor-skew (BAT-like)** | **−0.32** | **0.948 / 0.941** | **.941 / .936** |
 | 5-pt severe floor (65% bottom) | +2.10 | 0.783 / 0.768 | .889 / .882 |
 | binary, 10% endorsement | +5.11 | 0.632 / 0.614 | .784 / .777 |
-| continuous χ²(1.5) *(bound)* | +8.00 | 0.520 / 0.494 | .686 / .665 |
+| continuous χ²(1.5) (bound) | +8.00 | 0.520 / 0.494 | .686 / .665 |
 
 Five-point categorisation **caps** the reachable excess kurtosis near 2, so the continuous
 cell — where the formula is worst — has no empirical referent in RG data and is labelled a
@@ -631,6 +972,7 @@ the level.
 **11b — the shipped rationale, tested directly.** If tau-equivalence were the operative
 mechanism, the omega arm would degrade as the loadings spread. It does not:
 
+<!-- pinned: study11b-loadings -->
 | loadings | `se_ratio` ω | coverage ω |
 |---|---:|---:|
 | tau-equivalent (all .70) | 0.984 | .952 |
@@ -648,17 +990,18 @@ The experiment varies study count, heterogeneity, response format and confoundin
 Its findings are specific to those scenarios:
 
 - **Pooled mean intervals.** Coverage with the Bonett variance vs coverage with
-  **oracle** variances differs by at most **0.0095** across the unconfounded cells.
-  This is a descriptive difference, without a stored paired MCSE for the contrast.
+  **oracle** variances differs by at most **0.0095** across the unconfounded cells, a
+  difference paired over the same meta-analyses whose Monte Carlo SE is at most 0.005
+  (the rows `reml_hk` vs `oracle_hk` of the aggregate).
   Fixed-effect coverage spans 0.082–0.935 in the evaluated scenarios.
 - **The heterogeneity statistics do not.** I² inflation tracks the predicted `1 − 1/c`
   almost exactly: for binary items, predicted 62.3%, **measured 55.5% (K=10) and 62.7%
   (K=30) against a true I² of exactly zero.** A homogeneous pool reports substantial
   heterogeneity out of nothing. For the BAT-like format, predicted 11.5%, measured 12.9 /
   10.1.
-- **PI containment of the population mean.** The historical raw `pi_coverage` field
-  tests containment of `mu_true`, rather than a newly drawn future-study true effect.
-  Presentation copies call it `pi_contains_population_mean`; future-study effect coverage was not evaluated.
+- **PI containment of the population mean.** The field `pi_contains_population_mean`
+  tests containment of `mu_true`, rather than a newly drawn future-study true effect;
+  future-study effect coverage was not evaluated here (study 14 measures it).
   This diagnostic has no nominal 95% prediction-coverage interpretation and does not
   establish PI overcoverage or correct a small-study prediction-interval shortfall.
 - **Spearman–Brown weighting can induce bias.** `v ∝ k/(k−1)` decreases in k, so
@@ -706,29 +1049,33 @@ floor_position = (scale_mean / k − 1) / (C − 1)      ∈ [0, 1]
 
 — 0 at a hard floor, 0.5 when symmetric, and comparable across scales of different length
 *and* different *C*. 11e sweeps 20 distributions (C ∈ {2,3,5,7} × five degrees of floor) and
-asks which reported quantity actually predicts c:
+asks which reported quantity actually predicts c (Spearman's ρ within each coefficient and
+n, averaged over the four; R² of one regression of log c over the 80 cells):
 
+<!-- pinned: study11e-predictors -->
 | predictor | Spearman ρ with c | R² (log c) |
-|---|---:|---:|
-| number of response categories | −0.15 | 0.05 |
-| **floor_position** | **−0.96** | **0.77** |
-| + total-score SD (Bhatia–Davis normalised) | — | 0.77 (**+0.002**) |
-| + category count on top of floor_position | — | 0.79 (+0.02) |
+|---|---|---|
+| number of response categories | −0.16 | 0.04 |
+| **floor_position** | **−0.96** | **0.79** |
+| + total-score SD (Bhatia–Davis normalised) | — | 0.79 (**+0.004**) |
+| + category count on top of floor_position | — | 0.81 (+0.02) |
 
 **The mean carries the signal; the SD adds nothing measurable.** That is a useful negative
 result — the extraction sheet needs *one* new number per study, not two. And the rule holds
-across every category count, which is what makes it shippable:
+across every category count, which is what makes it shippable (each coefficient over both n;
+these are the ranges V44's message quotes):
 
-| floor_position | c | centred coverage | category counts in band |
-|---|---:|---:|---|
-| < 0.20 | 1.56 – 4.28 | .653 – .874 | 2, 3, 5, 7 |
-| 0.20 – 0.28 | 1.08 – 1.44 | .895 – .941 | 2, 3, 5, 7 |
-| 0.28 – 0.40 | 0.92 – 1.03 | .939 – .954 | 2, 3, 5, 7 |
-| > 0.40 | 0.84 – 1.01 | .952 – .966 | 2, 3, 5, 7 |
+<!-- pinned: study11e-bands -->
+| floor_position | c, alpha | c, omega | centred coverage, alpha | centred coverage, omega | category counts in band |
+|---|---|---|---|---|---|
+| < 0.20 | 1.48 – 3.79 | 1.56 – 4.28 | .665 – .886 | .653 – .876 | 2, 3, 5, 7 |
+| 0.20 – 0.28 | 1.06 – 1.42 | 1.08 – 1.44 | .896 – .937 | .895 – .941 | 2, 3, 5, 7 |
+| 0.28 – 0.40 | 0.90 – 1.04 | 0.88 – 1.03 | .936 – .957 | .939 – .960 | 2, 3, 5, 7 |
+| > 0.40 | 0.86 – 1.03 | 0.84 – 1.01 | .945 – .965 | .952 – .966 | 2, 3, 5, 7 |
 
 Each band contains all four scale types. The only residual *C* effect is at the extreme
-floor, where a dichotomous item is worse than a 7-point one at the same position
-(c = 4.28 vs 2.21 at floor_position ≈ 0.05–0.10) — which is why the category count is worth
+floor, where a dichotomous item is worse than a 7-point one at about the same position
+(omega at n = 200: c = 4.28 at floor_position 0.05, against 2.21 at 0.10) — which is why the category count is worth
 collecting as well, but as an *ingredient* of floor_position rather than as the gate.
 
 **One fitter caveat worth knowing.** The production fitter is `factanal(covmat = )`, pinned
@@ -1201,12 +1548,21 @@ Rewritten against the rebuilt aggregates. Run it from the `simulations/` root:
 shiny::runApp("app")
 ```
 
-It is **generic**: every file matching `data/aggregated/*_nrepN.csv` is discovered
+It is **generic**: every file matching `data/aggregated/*_nrepN.csv`, and every
+`*_repsN.csv` written by `run_meta_study()`, is discovered
 at start-up, and each study's condition columns, methods, targets and available
 replication counts are read from the file itself. A new study appears in the app
 as soon as it has been run — nothing in the app is hard-coded to a study. (The
 one exception is the table of human-readable study titles, and a study missing
 from it still works; it simply shows its file stem.)
+
+A meta-analysis-level study (10c pooling, 11c, 12a, 12b, 13c, 14) is read the same way,
+with two differences. Its measures come from the file itself (`metric_label`, `ideal`)
+rather than from the ADEMP list, so the measure selector shows, say, the prediction
+interval's coverage and I² for study 14. And its paired differences appear as a second
+view in the strip where the other studies offer their targets, "paired difference from
+<method>", with a reference line at 0. The ledger, which reads estimands, is not shown
+for these studies, and the scorecard summarises the selected measure only.
 
 The page reads top-down as **study → answer → evidence**.
 
@@ -1384,6 +1740,85 @@ Outputs: `data/raw/<study>_raw_nrep<N>.rds` (per replication) and
 `data/aggregated/<study>_nrep<N>.csv` (one row per condition × method × target,
 with `bias`, `bias_mcse`, `emp_se`, `mod_se`, `se_ratio`, `rmse`, `coverage`,
 `coverage_mcse`, `nonest_rate`, `n_valid`, `n_valid_se`, `n_valid_ci`).
+
+The meta-analysis-level studies write `data/aggregated/<study>_reps<N>.csv`, N being the
+number of simulated meta-analyses per condition, in `run_meta_study()`'s long format: one
+row per condition × method × metric, with `value` (the mean over the meta-analyses), `mcse`
+and `n_valid`; `metric_label` says what the metric is and `ideal` what a perfect method would
+give (0.95 for a coverage, 0 for a bias, NA for an I²); `vs` is empty on a method's own value
+and names the other method on a paired difference (`value` = method − `vs`, taken over the
+same simulated studies). Columns after `n_valid` are constants of the condition (a true range,
+a target value). The other `_reps<N>` files are tables a study derives (a gate, a diagnostic,
+a deterministic check), described in the study's header.
+
+To read one result in R:
+
+```r
+d <- read.csv("data/aggregated/14_pi_coverage_reps1000.csv")
+subset(d, metric == "pi_cov" & is.na(vs) & K == 5)               # each method's coverage
+subset(d, metric == "pi_cov" & vs == "REML_HK_t" & K == 5)        # paired differences
+published_table("study14a-pi-coverage")                            # the README table
+reliability_paired("13b_sem_alpha_raw_nrep1000.rds", "alpha_df_nk", "alpha_df_n",
+                   by = "response")                                # from data/raw/
+```
+
+### Writing a meta-analysis-level study
+
+`run_meta_study()` (`R/10_meta_runner.R`) needs a grid of conditions and one function that
+simulates ONE meta-analysis and returns one row per method, with one column per quantity
+measured on that meta-analysis. The means, their Monte Carlo SEs, the paired differences,
+the seeds (one stream per condition, bit-for-bit reproducible in parallel), the CSV and its
+provenance record are the runner's job. The data-generating mechanisms of the reliability
+studies are in `R/09_reliability_dgp.R`; a new study draws from them rather than re-typing
+them, and calls the package for every estimate.
+
+```r
+## studies/15_my_question.R
+build_grid_15 <- function() expand.grid(K = c(5L, 20L), spread = c(0.03, 0.06))
+
+## one simulated meta-analysis: K studies, two confidence intervals, one row each
+.my_one <- function(cond, ctx) {
+  K <- cond$K; n <- rep(200, K); target <- ctx$report[["median_alpha"]]
+  alpha <- ctx$sp$draw(K)                                   # R/09: a super-population
+  v <- es_from_cronbach_alpha(rep(0.75, K), n_sample = n, n_items = 10)$alpha_se^2
+  y <- log(1 - alpha) + rnorm(K, 0, sqrt(v))                # within-study error, Bonett scale
+  e <- es_from_cronbach_alpha(1 - exp(y), n_sample = n, n_items = 10)
+  do.call(rbind, lapply(c(REML_z = "z", REML_HK = "knha"), function(tst) {
+    m <- if (tst == "z") "REML_z" else "REML_HK"
+    f <- try(metafor::rma(yi = e$alpha, sei = e$alpha_se, method = "REML", test = tst),
+             silent = TRUE)
+    if (inherits(f, "try-error")) return(data.frame(method = m, bias = NA, ci_cov = NA))
+    b <- reliability_backtransform(f, method = "bonett")
+    data.frame(method = m,
+               bias = b$reliability - target,               # an error: its mean is a bias
+               ci_cov = as.numeric(b$reliability_ci_lo <= target &
+                                   target <= b$reliability_ci_up))
+  }))
+}
+
+## the condition's constants, computed before its seed is set
+.my_setup <- function(cond, shared) {
+  sp <- .pi_superpop("beta", cond$spread)
+  list(sp = sp, report = c(median_alpha = sp$q(0.5)))
+}
+
+run_15 <- function(nrep = SIM_DEFAULTS$nrep, cores = SIM_DEFAULTS$cores) {
+  load_metaconvert()
+  run_meta_study("15_my_question", build_grid_15(), .my_one, nrep = nrep, cores = cores,
+                 setup = .my_setup, contrasts = list(c("REML_HK", "REML_z")),
+                 metrics = list(bias = list(label = "Bias of the pooled alpha", ideal = 0),
+                                ci_cov = list(label = "CI coverage", ideal = 0.95)))
+}
+```
+
+`source("run_all.R")` registers `run_15` automatically, the viewer shows its file as soon as
+it exists, and `tests/test-study-files-standalone.R` checks that it needs nothing but `R/`.
+A `setup()` that draws must set its own seed: it runs before the condition's stream is set.
+Write a test file beside it in `tests/` (the existing `test-study-1*.R` are the models: grid
+controls, the DGP's properties, the package calls), and give a new study its own number so
+its aggregates never overwrite another study's. Editing a file a study depends on (its
+study file, a library in `R/`, a package file it reaches) marks its aggregates stale in
+`tests/test-aggregates-fresh.R` until the study is re-run.
 
 **Read `n_valid_se` and `n_valid_ci`, not just `n_valid`.** A row's columns rest on
 three different subsets of the replications: `bias`/`emp_se`/`rmse` on those whose

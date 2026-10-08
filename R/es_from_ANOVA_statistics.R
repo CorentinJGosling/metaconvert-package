@@ -3,8 +3,16 @@
 #' @param student_t Student's t-test value.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_student_t a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -14,22 +22,24 @@
 #' **To estimate a Cohen's d** the formula used is (table 12.1 in Cooper):
 #' \deqn{cohen\_d = student\_t * \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}}
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
-#' **Important - Student's t, not Welch's t.** This formula is the exact inverse of the
-#' pooled-variance (Student) t-test, so \code{student_t} must be the *equal-variance* t.
-#' It should not be used with a Welch (unequal-variance) t-test, which is the default of
-#' R's \code{t.test()}. A Welch t uses \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} rather than
-#' \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so when group sizes and variances both differ,
-#' plugging a Welch t into this formula yields a biased Cohen's d (the bias can exceed
-#' 50% and may flip sign depending on which arm carries the larger variance; it vanishes
-#' only when \eqn{n_1 = n_2}). A Welch t cannot be converted to Cohen's d from
-#' \code{(t, n_exp, n_nexp)} alone: recovering the pooled SD requires the two arm SDs, in
-#' which case \code{\link{es_from_means_sd}} should be used directly.
+#' **Student's t, not Welch's t.** This formula inverts the pooled-variance (Student)
+#' t-test, so `student_t` must be the equal-variance t. Do not use it with a Welch
+#' (unequal-variance) t, the default of R's `t.test()`. A Welch t uses
+#' \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} instead of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so
+#' when both the group sizes and the variances differ, it gives a biased Cohen's d. The
+#' bias can exceed 50%, upwards or downwards depending on which arm has the larger
+#' variance (the sign of d is not affected); it vanishes when \eqn{n_1 = n_2} or when the
+#' two variances are equal. A Welch t cannot be converted from
+#' `(t, n_exp, n_nexp)` alone: recovering the pooled SD requires the two arm SDs, and then
+#' [es_from_means_sd()] should be used directly.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -72,25 +82,37 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #' @param student_t_pval p-value (two-tailed) from a Student's t-test. If your p-value is one-tailed, simply multiply it by two.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_student_t_pval a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
 #' This function converts the Student's t-test p-value into a t-value,
 #' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 #'
-#' **To convert the p-value into a t-value,** the following formula is used (table 12.1 in Cooper):
-#' \deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2)}
+#' **To convert the p-value into a t-value,** the following formula is used (table 12.1 in Cooper),
+#' taking the upper tail so that the recovered t is positive:
+#' \deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 #'
-#' Note that a two-sided p-value carries no direction, so the recovered t (and hence the
+#' A two-sided p-value carries no direction, so the recovered t (and hence the
 #' generated effect sizes) are always non-negative. Use \code{reverse_student_t_pval} to
 #' encode the correct sign for effects that favour the non-experimental group. The same
 #' equal-variance (Student, not Welch) assumption as \code{\link{es_from_student_t}} applies.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -135,8 +157,16 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' @param anova_f ANOVA F-value (one-way, binary predictor).
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_anova_f a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -147,7 +177,7 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' \deqn{student\_t = \sqrt{anova\_f}}
 #' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 #'
-#' **Important - single numerator degree of freedom only.** The identity
+#' **One numerator degree of freedom only.** The identity
 #' \eqn{\sqrt{F} = |t|} holds only when the F-test has a single numerator degree of freedom,
 #' i.e. a one-way ANOVA comparing exactly two groups (a binary predictor). Supplying an
 #' omnibus F from a factor with three or more levels (numerator df > 1) produces a
@@ -156,7 +186,10 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' use \code{reverse_anova_f} to encode direction.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -178,6 +211,7 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' @examples
 #' es_from_anova_f(anova_f = 2.01, n_exp = 20, n_nexp = 22)
 es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_anova_f) {
+  anova_f <- .nonneg_or_na(anova_f)   # an F cannot be negative
   if (missing(reverse_anova_f)) reverse_anova_f <- rep(FALSE, length(anova_f))
   reverse_anova_f[is.na(reverse_anova_f)] <- FALSE
 
@@ -198,16 +232,25 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' @param anova_f_pval p-value (two-tailed) from an ANOVA (binary predictor). If your p-value is one-tailed, simply multiply it by two.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_anova_f_pval a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
 #' This function converts the p-value from the F-value of an ANOVA (one-way, binary predictor) into a t-value,
 #' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 #'
-#' **To convert the p-value into a t-value,** the following formula is used (table 12.1 in Cooper):
-#' \deqn{student\_t = qt(\frac{anova\_f\_pval}{2}, df = n\_exp + n\_nexp - 2)}
+#' **To convert the p-value into a t-value,** the following formula is used (table 12.1 in Cooper),
+#' taking the upper tail so that the recovered t is positive:
+#' \deqn{student\_t = qt(\frac{anova\_f\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 #'
 #' As for \code{\link{es_from_anova_f}}, this conversion is valid only for an F-test with a
@@ -218,7 +261,10 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' \code{reverse_anova_f_pval} to encode the correct sign.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr

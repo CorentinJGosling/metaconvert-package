@@ -29,15 +29,18 @@ indicating whether the chi-square has been performed using Yates' correction
 for continuity. When a vector is supplied, each row is back-transformed using
 its own setting. Missing values are treated as \code{FALSE}.}
 
-\item{reverse_chisq}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_chisq}{logical; \code{TRUE} if the association is negative (the exposed group had fewer events than its share of the sample). A chi-square has no sign, so this is how the direction enters: the table is then rebuilt with a negative association (see Details).}
 
-\item{.caller, .info}{internal. The name of the entry point the user actually called, and the \code{info_used} its rows will carry. \code{es_from_chisq_pval()} delegates to this function, so without them the phi-family fallback message would name \code{es_from_chisq()} and \code{"chisq"} for a row that used neither.}
+\item{.caller, .info}{for internal use; leave them at their defaults.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
-\code{natural effect size measure} \tab OR + RR + NNT\cr
+\code{natural effect size measure} \tab OR + RR + RD + NNT\cr
 \tab \cr
 \code{converted effect size measure} \tab D + G + R + Z \cr
 \tab \cr
@@ -57,11 +60,25 @@ and then converts it to other effect size measures exactly as in
 \code{\link{es_from_phi}()} (including the correlation-based R/Z/D/G fallback with
 standard sampling variances when the 2x2 table cannot be reconstructed).
 
-Note that if \code{yates_chisq = TRUE}, the chi-square value is interpreted
-as Yates-corrected when back-transforming to a 2x2 contingency table; this is
-propagated row by row when a vector is supplied.
+If \code{yates_chisq = TRUE}, the chi-square value is read as Yates-corrected when the
+2x2 table is rebuilt; with a vector, this is applied row by row.
 
-Then, the phi coefficient is converted to other effect size measures (see \code{\link{es_from_phi}}).
+As in \code{\link[=es_from_phi]{es_from_phi()}}, the tetrachoric correlation of the rebuilt table requires the
+suggested package 'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
+
+\strong{Direction of the association.} A chi-square has no sign, so with the margins it
+matches two tables: one with a positive association (more events among the exposed
+than their share of the sample) and one with a negative association. By default the
+positive one is rebuilt. \code{reverse_chisq = TRUE} gives the chi-square a negative sign
+before the table is rebuilt (as \code{metafor::conv.2x2()} reads a signed \code{x2i}), so the
+negative-association table is used and its effect sizes are reported as they are.
+With balanced margins the two tables mirror each other, and this equals flipping the
+effect sizes; with unequal margins it does not. For example, with \code{n_exp = 50} and
+\code{n_cases = 80}, \code{chisq = 40.1} with \code{reverse_chisq = TRUE} rebuilds the table
+(1, 49, 79, 71) and returns its OR of 0.018, whereas flipping the positive table
+(39, 11, 41, 109) would give 0.106, the OR of a study whose 50-person arm had 78\%
+events rather than 2\%. A signed phi, \code{phi = -sqrt(chisq / n_sample)}, entered with the
+same margins in \code{\link[=es_from_phi]{es_from_phi()}}, gives the same table.
 }
 \examples{
 es_from_chisq(chisq = 4.21, n_sample = 78, n_cases = 51, n_exp = 50)

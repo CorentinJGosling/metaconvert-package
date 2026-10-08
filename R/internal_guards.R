@@ -75,6 +75,24 @@
   ifelse(is.finite(x) & x >= 0, x, NA_real_)
 }
 
+# Bounded statistics read by the exported routes. convert_df() refuses these values at
+# input validation but blanks them only under correct_inputs = TRUE, and a direct call
+# sees no validation at all, so out-of-range values reached the arithmetic (audit
+# 2026-10-07):
+#   .open_cor_or_na(): a correlation strictly inside (-1, 1). cov_outcome_r divides by
+#     sqrt(1 - R^2) and multiplies the variance by (1 - R^2): |R| = 1 gave d = 0 with
+#     SE = 0 (an infinite weight) on nine ANCOVA routes, and |R| > 1 a NaN.
+#   .etasq_or_na(): an eta-squared in [0, 1). 1 gave d = Inf, above 1 a NaN.
+# A negative F goes through .nonneg_or_na() (its square root was a NaN).
+.open_cor_or_na <- function(r) {
+  if (is.null(r) || length(r) == 0) return(r)
+  ifelse(!is.na(r) & abs(r) >= 1, NA_real_, r)
+}
+.etasq_or_na <- function(x) {
+  if (is.null(x) || length(x) == 0) return(x)
+  ifelse(!is.na(x) & (x < 0 | x >= 1), NA_real_, x)
+}
+
 # Normalises one per-arm direction flag. An unsigned statistic -- an F, or a two-sided
 # p-value -- carries no direction, so the routes that invert one assume both arms moved
 # the same way unless the caller says otherwise. These flags are how the caller says
@@ -212,7 +230,7 @@
   msg <- paste0("'", paste(bad, collapse = "', '"), "' not in tolerated values for the '",
                 arg_name, "' argument. Possible inputs are: ",
                 paste0("'", .unit_type_values(), "'", collapse = ", "),
-                " ('value' and 'raw_scale' are synonyms).")
+                " ('value', 'raw_data' and 'raw_scale' are synonyms).")
   if (column) {
     warning(msg, " Those rows are treated as raw units, which is what every ",
             "non-'sd' value does; supply 'sd' if the increase is in SD units.",
@@ -284,3 +302,35 @@
 # (rp = 0.188 at n_covariates = -100 against 0.278 at 0). convert_df() refuses such a
 # cell at Tier-1; the exported routes take it here, as NA, on a direct call.
 .q_or_na <- function(q) ifelse(!is.na(q) & q < 0, NA_real_, q)
+
+# A route that adds a statistic of its own (a CI, a p-value, a regression t, the margins
+# of es_from_or()) to a ratio or a risk difference also returns the NNT that
+# es_from_or_se() / es_from_rr_se() / es_from_rd_se() derive from the bare estimate and
+# the baseline risk. That NNT needs no standard error and is exempt from the SE
+# requirement under measure = "nnt", so on a row without the route's statistic it
+# repeated the bare NNT of the SE route: one estimate was counted up to five times in
+# n_estimations / info_measure, and an RR-only row was selected under the name
+# "logreg_t" (audit 2026-10-07). `no_own` marks the rows where the route's own
+# statistic gave no standard error.
+.blank_nnt <- function(es, no_own) {
+  no_own <- no_own %in% TRUE
+  if (!any(no_own)) return(es)
+  for (v in c("nnt", "nnt_se", "nnt_ci_lo", "nnt_ci_up")) {
+    if (!is.null(es[[v]])) es[[v]][no_own] <- NA_real_
+  }
+  es
+}
+
+# Warning handler for the block of route calls in convert_df(): drops base R's "NaNs
+# produced" (in English or in the session's language), which the routes raise on rows
+# whose degrees of freedom are 0 or negative although the result is NA or discarded, and
+# shows each other warning once however many routes raise it.
+.route_warning_filter <- function() {
+  seen <- character(0)
+  nan_msgs <- unique(c("NaNs produced", gettext("NaNs produced", domain = "R")))
+  function(w) {
+    msg <- conditionMessage(w)
+    if (msg %in% nan_msgs || msg %in% seen) invokeRestart("muffleWarning")
+    seen <<- c(seen, msg)
+  }
+}

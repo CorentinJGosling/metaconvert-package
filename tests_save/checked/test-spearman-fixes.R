@@ -138,7 +138,10 @@ test_that("default viechtbauer path is unchanged (pins + metafor oracle)", {
   # n1i = n2i = n / 2, so the oracle below carries the arm sizes; the values before
   # were 0.1714666763684312 / 0.1701505131503400 from transf.rtod's arm-less form.
   expect_equal(res$r_se, 0.0755226148886572, tolerance = 1e-10)
-  expect_equal(res$z_se, 0.1114986391448512, tolerance = 1e-10)
+  # z_se re-pinned on 2026-10-07: the Fisher z of a Spearman rho is on n - 3 (Bonett &
+  # Wright 2000), as the Pearson route's, while r_se keeps the n - 1 COR convention;
+  # the value before was 0.1114986391448512 (= this one x sqrt(97/99))
+  expect_equal(res$z_se, 0.1114986391448512 * sqrt(99 / 97), tolerance = 1e-10)
   expect_equal(res$d_se, 0.1697433494511764, tolerance = 1e-10)
   expect_equal(res$g_se, 0.1684404143398478, tolerance = 1e-10)
 
@@ -151,7 +154,7 @@ test_that("default viechtbauer path is unchanged (pins + metafor oracle)", {
                              transf = metafor::transf.rtod, n1i = n / 2, n2i = n / 2)
   J <- .orc_hedges_j(n - 2)
   expect_equal(res$r_se, r_se_delta, tolerance = 1e-10)
-  expect_equal(res$z_se, r_se_delta / (1 - rp^2), tolerance = 1e-10)
+  expect_equal(res$z_se, r_se_delta / (1 - rp^2) * sqrt((n - 1) / (n - 3)), tolerance = 1e-10)
   expect_equal(res$g_se, sqrt(orc$vi), tolerance = 1e-10)
   expect_equal(res$d_se, sqrt(orc$vi) / J, tolerance = 1e-10)
 })

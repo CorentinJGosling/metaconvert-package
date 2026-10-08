@@ -14,7 +14,8 @@ inspected)}
 \item{r_se}{standard error of the observed correlation. Optional: when omitted,
 it is derived from \code{n_sample} (see Details).}
 
-\item{reliability_x}{reliability of measure X (e.g., target PROM)}
+\item{reliability_x}{reliability of measure X (e.g., the target patient-reported
+outcome measure, PROM)}
 
 \item{reliability_y}{reliability of measure Y (e.g., comparator instrument)}
 
@@ -27,7 +28,10 @@ transformation (with their standard errors and 95\% CIs), and the
 attenuation factor.
 }
 \description{
-Disattenuate (correct for unreliability) a correlation coefficient
+Corrects an observed correlation for measurement error in one or both measures,
+\eqn{r_c = r_{obs} / \sqrt{rel_x \times rel_y}}, and returns the corrected
+correlation with its standard error and confidence interval, and its Fisher's z.
+To correct for one measure only, set the other reliability to 1.
 }
 \details{
 Corrects an observed correlation for attenuation due to measurement error

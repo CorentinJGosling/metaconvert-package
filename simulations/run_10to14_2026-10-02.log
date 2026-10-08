@@ -1,0 +1,94 @@
+harness loaded. studies available: run_01, run_02, run_03, run_04, run_05, run_06, run_07, run_08, run_09, run_10, run_11, run_12, run_13, run_14, run_99
+
+=== run_10 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 10a: ICC(2,1) agreement-type SE, coverage against rater variance
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/10a_icc_agreement_coverage_raw_nrep1000.rds
+  [10a_icc_agreement_coverage] 32 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10a_icc_agreement_coverage_nrep1000.csv
+STUDY 10b: V36 reliability-induction false-positive rate
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+  -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10b_v36_false_positive_reps400.csv
+STUDY 10c: Bonett against Fisher TF, per study (calibration)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/10c_icc_scale_calibration_raw_nrep1000.rds
+  [10c_icc_scale_calibration] 72 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10c_icc_scale_calibration_nrep1000.csv
+STUDY 10c: Bonett against Fisher TF, pooled (whole meta-analyses)
+  [10c_icc_scale_pooling] 24 conditions x 1000 meta-analyses in 0.6 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10c_icc_scale_pooling_reps1000.csv
+=== run_10 done in 1.2 min
+
+=== run_11 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 11d: deterministic audit of the ?es_from_omega @details claims
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+  k=3 Bonett SE at n=200: 0.12309 (largest in sweep: TRUE)
+STUDY 11a: alpha vs omega under six response formats
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/11a_alpha_vs_omega_raw_nrep1000.rds
+  [11a_alpha_vs_omega] 42 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11a_alpha_vs_omega_nrep1000.csv
+  NOTE: 2 cells have non-estimable replications (max 0.1%)
+  benchmark gate PASSED: coverage 0.784 / 0.783 (target ~0.79, flat in n)
+  |delta_se_ratio| max = 0.105 ; |delta_coverage| max = 0.083
+STUDY 11b: does the tau-equivalence rationale predict anything?
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/11b_loading_shape_raw_nrep1000.rds
+  [11b_loading_shape] 3 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11b_loading_shape_nrep1000.csv
+STUDY 11e: floor-effect sweep (does the scale mean identify c?)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/11e_floor_sweep_raw_nrep1000.rds
+  [11e_floor_sweep] 40 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11e_floor_sweep_nrep1000.csv
+  Spearman rho with c: categories -0.16 | floor_position -0.96 | sd_over_max -0.28
+STUDY 11c: meta-analytic propagation (zero new model fits)
+  [11c_meta_propagation] 36 conditions x 2000 meta-analyses in 6.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11c_meta_propagation_reps2000.csv
+  REML+HK coverage 0.625-0.955 | FE coverage 0.082-0.935 | I2 inflation up to 98.9 pp
+=== run_11 done in 7 min
+
+=== run_12 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 12a: the I² paradox (alpha vs SMD vs log OR at equal practical spread)
+  [12a_i2_paradox] 45 conditions x 1000 meta-analyses in 0.9 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/12a_i2_paradox_reps1000.csv
+STUDY 12b: I² manufactured by a miscalibrated within-study variance (tau = 0)
+  [12b_i2_misspecified] 12 conditions x 500 meta-analyses in 0.4 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/12b_i2_misspecified_reps500.csv
+STUDY 12c: analytic expectation
+=== run_12 done in 1.4 min
+
+=== run_13 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 13a: test-retest SEMs (ICC consistency, agreement, agreement + d, SD of differences)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/13a_sem_retest_raw_nrep1000.rds
+  [13a_sem_retest] 24 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13a_sem_retest_nrep1000.csv
+STUDY 13b: internal-consistency SEMs, df = n - 1 against (n - 1)(k - 1)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/13b_sem_alpha_raw_nrep1000.rds
+  [13b_sem_alpha] 40 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13b_sem_alpha_nrep1000.csv
+  NOTE: 6 cells have non-estimable replications (max 4.5%)
+STUDY 13c: a pooled SDC (the BMJ case)
+  [13c_sem_pooling] 12 conditions x 1000 meta-analyses in 1.6 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13c_sem_pooling_reps1000.csv
+=== run_13 done in 2.1 min
+
+=== run_14 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 14: prediction-interval coverage for a new population's alpha, and P(alpha >= 0.70)
+  [14_pi_coverage] 64 conditions x 1000 meta-analyses in 4.4 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/14_pi_coverage_reps1000.csv
+=== run_14 done in 4.4 min
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 
+total 16 min
+provenance mismatches: 0
+[1] aggregate  dependency issue     
+<0 lignes> (ou 'row.names' de longueur nulle)

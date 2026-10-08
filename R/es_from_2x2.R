@@ -1,22 +1,20 @@
 #' Convert a 2x2 table into several effect size measures
 #'
 #' @param n_cases_exp number of cases/events in the exposed group
-#' @param n_cases_nexp number of cases/events in the non exposed group
+#' @param n_cases_nexp number of cases/events in the non-exposed group
 #' @param n_controls_exp number of controls/no-event in the exposed group
-#' @param n_controls_nexp number of controls/no-event in the non exposed group
+#' @param n_controls_nexp number of controls/no-event in the non-exposed group
 #' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
 #' @param reverse_2x2 a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
-#' This function first computes (log) odds ratio (OR), (log) risk ratio (RR) and number needed to treat (NNT)
-#' from the 2x2 table. Note that if a cell is equal to 0, we applied the typical adjustment (add 0.5) to all cells.
-#' This adjustment feeds the OR, the RR, the RD and the NNT (the risk difference takes the
-#' correction exactly as \code{metafor::escalc(measure = "RD")} does by default, see below),
-#' and the SMD (D/G) converted from the OR. It does **not** feed the correlation
-#' coefficients (R/Z), which are solved from the raw table (see below).
-#' Cohen's d (D) and Hedges' g (G) are then estimated from the OR. The correlation coefficients
-#' (R/Z) are **not** obtained from the OR: they come from the tetrachoric solve on the 2x2 table
-#' itself (see below), which is a different route and returns a different value.
+#' This function computes the (log) odds ratio (OR), the (log) risk ratio (RR), the risk
+#' difference (RD) and the number needed to treat (NNT) from the 2x2 table. If a cell is
+#' 0, 0.5 is added to all cells (for the RD, exactly as `metafor::escalc(measure = "RD")`
+#' does by default). This correction is used for the OR, RR, RD and NNT, and for Cohen's
+#' d (D) and Hedges' g (G), which are derived from the OR. It is not used for the
+#' correlation coefficients (R/Z): these are the tetrachoric correlation of the raw table
+#' (see below), not a conversion of the OR, and they give a different value.
 #'
 #' **To estimate an OR**, the formulas used (Box 6.4.a in the Cochrane Handbook) are:
 #' \deqn{logor = log(\frac{n\_cases\_exp / n\_cases\_nexp}{n\_controls\_exp / n\_controls\_nexp})}
@@ -33,7 +31,7 @@
 #' \deqn{rd\_se = \sqrt{\frac{pt(1-pt)}{n\_exp} + \frac{pc(1-pc)}{n\_nexp}}}
 #' \deqn{nnt = \frac{1}{rd}}
 #' \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
-#' Note that NNT confidence intervals are set to NA when the RD confidence interval crosses zero
+#' NNT confidence intervals are set to NA when the RD confidence interval crosses zero
 #' (discontinuous CI; Altman, 1998).
 #'
 #' **Direction convention.** The risk difference is defined as \eqn{rd = pc - pt}
@@ -50,55 +48,32 @@
 #' (see formula in \code{\link{es_from_or_se}()}).
 #'
 #' **To convert the 2x2 table into a correlation coefficient**, only the tetrachoric
-#' correlation is currently available:
-#' - \code{table_2x2_to_cor = "tetrachoric"}.
-#' Given the heavy calculations required for this effect size measure,
-#' we relied on the implementation of the formulas of the 'metafor' package. More
-#' information can be retrieved here
-#' (https://wviechtb.github.io/metafor/reference/escalc.html#-b-measures-for-two-dichotomous-variables).
+#' correlation is available (`table_2x2_to_cor = "tetrachoric"`). It is computed with
+#' metafor (`escalc(measure = "RTET")`, see
+#' https://wviechtb.github.io/metafor/reference/escalc.html#-b-measures-for-two-dichotomous-variables)
+#' on the raw cell counts, without the +0.5 correction, so it matches metafor on every
+#' table. The tetrachoric correlation requires the suggested package 'mvtnorm'. Without it,
+#' R and Z are returned as `NA` with a message; the other measures are unaffected.
 #'
-#' That parity holds on **every** table, zero cell or not, because the tetrachoric solve is
-#' handed the **raw** cell counts. The +0.5 continuity correction is a ratio-measure device --
-#' it exists because a zero cell makes the OR and the RR undefined -- and it is not applied
-#' here. 'metafor' likewise refuses to apply its \code{add}/\code{to} correction to
-#' \code{"RTET"}, not even under \code{to = "all"}, because the tetrachoric is not undefined on
-#' such a table.
+#' On a table with a zero cell, the estimate lies on the boundary (r = -1 or 1) and its
+#' standard error is very large, because these counts cannot determine the correlation. For example,
+#' `es_from_2x2(n_cases_exp = 0, n_controls_exp = 20, n_cases_nexp = 10, n_controls_nexp = 10)`
+#' returns r = -1 with SE = 149.03, as metafor does. Because z = atanh(r) is then
+#' infinite, all Z columns and both the R and the Z confidence bounds are `NA`; r and its
+#' SE are kept, so the row stays visible. Do not pool such an r: pool the OR, RR or RD of
+#' the same table, which remain defined. On some zero-cell tables metafor returns no
+#' variance at all; r is then returned as `NA` as well.
 #'
-#' What a zero-cell table returns is therefore the boundary maximum-likelihood estimate together
-#' with its very large variance -- the pair by which the estimator says the correlation is not
-#' identified by these counts. On \eqn{a/b/c/d = 0/20/10/10},
-#' \code{es_from_2x2(n_cases_exp = 0, n_controls_exp = 20, n_cases_nexp = 10, n_controls_nexp = 10)}
-#' gives \eqn{r = -1} with \eqn{SE = 149.03}, which is exactly
-#' \code{metafor::escalc(measure = "RTET", ai = 0, bi = 20, ci = 10, di = 10)}
-#' (\eqn{v_i = 22209.73}). The \eqn{r = -0.856} with \eqn{SE = 0.113} that some tools report for
-#' this study belongs to the *corrected* table \eqn{0.5/20.5/10.5/10.5}, not to the study's own:
-#' its standard error is that of the shrunk table and takes no account of the shrinkage, so it is
-#' 1313 times smaller than the honest one -- an inverse-variance weight 1.7e6 times larger -- on
-#' a study whose correlation the data cannot pin down.
-#'
-#' Because \eqn{r = \pm 1} makes \eqn{z = atanh(r)} infinite, a boundary row returns \code{NA}
-#' for all four Fisher's z columns and for **both** the R and the Z confidence bounds; the R
-#' point estimate and its SE are kept, so the row stays visible and countable. A boundary r
-#' cannot be pooled -- read it as the "not identified" statement it is, and pool the OR, RR or
-#' RD from the same table, which are all defined there.
-#'
-#' A **perfect-association** table (both off-diagonal cells zero) is the other boundary shape,
-#' and 'metafor' reports it at the opposite extreme:
-#' \code{escalc(measure = "RTET", ai = 25, bi = 0, ci = 0, di = 25)} returns \eqn{r = 1} with
-#' \eqn{v_i = 0} exactly. A zero variance is not a precise estimate; it is the same "not
-#' identified" statement, and exporting it would mean \eqn{r_se = 0}, an infinite
-#' inverse-variance weight that \code{rma()} aborts on. \emph{metaConvert} keeps the point
-#' estimate and declines the variance: \code{es_from_2x2(n_cases_exp = 25, n_controls_exp = 0,}
-#' \code{n_cases_nexp = 0, n_controls_nexp = 25)} returns \eqn{r = 1} with \code{r_se}, both R
-#' bounds and every Z column \code{NA}. The OR, RR and RD are computed from the +0.5-corrected
-#' table and remain finite (here \eqn{logor = 7.864}, \eqn{SE = 2.020}); on the raw table both
-#' arm risks are 0 or 1 and \code{rd_se} would be exactly 0. The risk difference takes the
-#' correction exactly as \code{metafor::escalc(measure = "RD")} does by default
-#' (\code{add = 1/2, to = "only0"}): on a table without a zero cell it is computed from the
-#' raw counts.
+#' A table with a perfect association (both off-diagonal cells zero) gives r = 1, for
+#' which metafor reports a variance of exactly 0, that is, an infinite weight.
+#' metaConvert keeps r = 1 and returns `r_se`, both R bounds and all Z columns as `NA`.
+#' The OR, RR and RD of such a table come from the +0.5-corrected cells and stay finite.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -132,6 +107,10 @@
 es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
                         n_controls_exp, n_controls_nexp,
                         table_2x2_to_cor = "tetrachoric", reverse_2x2) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("n_cases_exp", "n_cases_nexp", "n_controls_exp", "n_controls_nexp", "reverse_2x2"),
+                        environment(), "es_from_2x2")
   if (missing(reverse_2x2)) reverse_2x2 <- rep(FALSE, length(n_cases_exp))
   reverse_2x2[is.na(reverse_2x2)] <- FALSE
   if (length(reverse_2x2) == 1) reverse_2x2 = c(rep(reverse_2x2, length(n_cases_exp)))
@@ -146,8 +125,8 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
       "The only possible input is 'tetrachoric'.\n",
       "  A 2x2 table is converted to a correlation by assuming both binary variables ",
       "are dichotomised continua, and estimating the correlation of those latent ",
-      "variables. This is a deliberate restriction, not a temporary one -- see ",
-      "?convert_df. If your variables are genuinely dichotomous rather than ",
+      "variables. This is a deliberate restriction, not a temporary one (see ",
+      "?convert_df). If your variables are genuinely dichotomous rather than ",
       "dichotomised, prefer a binary effect size (measure = 'logor', 'rr' or 'rd')."
     ), call. = FALSE)
   }
@@ -287,6 +266,16 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
       !is.na(dat2x2$n_cases_nexp) & !is.na(dat2x2$n_controls_nexp)
   )
 
+  # convert_df() sets skip_tetrachoric when the measure is neither r nor z (see there).
+  # The correlation is then left NA rather than filled with the d-based one, which is
+  # not the estimand this route reports.
+  if (isTRUE(get0("skip_tetrachoric", envir = .mcv_notices, ifnotfound = FALSE))) {
+    for (v in c("r", "r_se", "r_ci_lo", "r_ci_up", "z", "z_se", "z_ci_lo", "z_ci_up")) {
+      es[[v]][nn_miss] <- NA_real_
+    }
+    nn_miss <- integer(0)
+  }
+
   if (length(nn_miss) != 0) {
     # no_cooper = which(dat2x2$table_2x2_to_cor != "cooper")
     #
@@ -340,22 +329,26 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 #' Convert a table with the number of cases and row marginal sums into several effect size measures
 #'
 #' @param n_cases_exp number of cases/events in the exposed group
-#' @param n_cases_nexp number of cases/events in the non exposed group
+#' @param n_cases_nexp number of cases/events in the non-exposed group
 #' @param n_exp total number of participants in the exposed group
-#' @param n_nexp total number of participants in the non exposed group
+#' @param n_nexp total number of participants in the non-exposed group
 #' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
 #' @param reverse_2x2 a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
-#' This function uses the number of cases in both the exposed
-#' and non-exposed groups and the total number of participants exposed and non-exposed
-#' to recreate a 2x2 table.
-#' Then relies on the calculations of the \code{\link{es_from_2x2}} function.
+#' This function rebuilds the 2x2 table from the numbers of cases and the group sizes,
+#' then applies [es_from_2x2()]:
 #' \deqn{n\_controls\_exp = n\_exp - n\_cases\_exp}
 #' \deqn{n\_controls\_nexp = n\_nexp - n\_cases\_nexp}
 #'
+#' As in [es_from_2x2()], the tetrachoric correlation requires the suggested package
+#' 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
+#'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -376,6 +369,10 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 #' es_from_2x2_sum(n_cases_exp = 10, n_exp = 40, n_cases_nexp = 25, n_nexp = 47)
 es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
                             table_2x2_to_cor = "tetrachoric", reverse_2x2) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("n_cases_exp", "n_exp", "n_cases_nexp", "n_nexp", "reverse_2x2"),
+                        environment(), "es_from_2x2_sum")
   if (missing(reverse_2x2)) reverse_2x2 <- rep(FALSE, length(n_cases_exp))
   reverse_2x2[is.na(reverse_2x2)] <- FALSE
 
@@ -398,7 +395,7 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' @param prop_cases_exp proportion of cases/events in the exposed group (ranging from 0 to 1)
 #' @param prop_cases_nexp proportion of cases/events in the non-exposed group (ranging from 0 to 1)
 #' @param n_exp total number of participants in the exposed group
-#' @param n_nexp total number of participants in the non exposed group
+#' @param n_nexp total number of participants in the non-exposed group
 #' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
 #' @param reverse_prop a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
@@ -417,8 +414,14 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' genuine contingency table. The resulting effect sizes therefore differ slightly from
 #' those obtained from the unrounded cell counts.
 #'
+#' As in [es_from_2x2()], the tetrachoric correlation requires the suggested package
+#' 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
+#'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -439,6 +442,10 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' es_from_2x2_prop(prop_cases_exp = 0.80, prop_cases_nexp = 0.60, n_exp = 10, n_nexp = 20)
 es_from_2x2_prop <- function(prop_cases_exp, prop_cases_nexp, n_exp, n_nexp,
                              table_2x2_to_cor = "tetrachoric", reverse_prop) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("prop_cases_exp", "prop_cases_nexp", "n_exp", "n_nexp", "reverse_prop"),
+                        environment(), "es_from_2x2_prop")
   if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(prop_cases_exp))
   reverse_prop[is.na(reverse_prop)] <- FALSE
 

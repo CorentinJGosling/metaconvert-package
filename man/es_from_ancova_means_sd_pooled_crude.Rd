@@ -24,28 +24,11 @@ es_from_ancova_means_sd_pooled_crude(
 
 \item{mean_sd_pooled}{crude pooled standard deviation.}
 
-\item{cov_outcome_r}{pooled \strong{within-group} correlation between the outcome and the
-covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
-total-sample correlation, nor the square root of the whole model R-squared (which also
-absorbs the group effect).
-
-\strong{This route behaves differently from the rest of the \code{es_from_ancova_*} family,
-and the difference matters.} Here you supply an already-\strong{marginal} SD
-(\code{mean_sd_pooled}), so \code{cov_outcome_r} is not used to rescale it: the value
-enters the sampling variance alone, through the \eqn{(1 - R^2)} factor of Cooper's
-eq. 12.26. A mis-specified \code{cov_outcome_r} therefore leaves the effect size
-\strong{exactly unchanged} and shrinks its standard error. Nothing cancels here, so the
-p-value moves and the error is visible. On the residual-SD routes the estimate and
-the SE move by the same factor and the p-value is unaffected.
-Supplying 0.9 where the truth is 0 multiplies \code{d_se} by 0.48 and the t statistic
-by 2.07: a roughly 4-fold inflation of the study's inverse-variance weight. Simulation
-over a covariate-correlation grid gives coverage 0.633 and an SE ratio of 0.457 at
-that misspecification, against 0.95 / 0.99 when the value is correct.
-
-\code{\link{es_from_cohen_d_adj}()} is the only other route with this structure.
-Note that quality flag V22 fires when \code{cov_outcome_r} is \emph{missing}, not when it
-is \emph{wrong}, so it does not cover this case.}
+\item{cov_outcome_r}{pooled within-group correlation between the outcome and the
+covariate(s), or the multiple correlation when the ANCOVA model has several
+covariates: the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+total-sample correlation, or the square root of the model R-squared (which also
+absorbs the group effect). Here it affects the standard error only (see Details).}
 
 \item{n_cov_ancova}{number of covariates in the ANCOVA model.}
 
@@ -53,14 +36,25 @@ is \emph{wrong}, so it does not cover this case.}
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the adjusted \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_ancova_means}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -86,6 +80,18 @@ Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the C
 \strong{To estimate the mean difference}:
 \deqn{md =  ancova\_mean\_exp - ancova\_mean\_nexp}
 \deqn{md\_se =  \sqrt{\frac{n\_exp + n\_nexp}{n\_exp * n\_nexp} * (1 - cov\_outcome\_r^2) * mean\_sd\_pooled^2}}
+
+\strong{Role of \code{cov_outcome_r}.} Here you supply an SD that is already marginal
+(\code{mean_sd_pooled}), so \code{cov_outcome_r} does not rescale it. It enters the sampling
+variance only, through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26. A misspecified
+value therefore leaves the effect size exactly unchanged but changes its standard
+error; nothing cancels, so the p-value moves. Supplying 0.9 where the truth is 0
+multiplies \code{d_se} by 0.48 and the t statistic by 2.07, a roughly 4-fold inflation of
+the study's inverse-variance weight. In the residual-SD \verb{es_from_ancova_*} functions,
+by contrast, the estimate and the SE move by the same factor and the p-value is
+unaffected. \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}} is the only other function that works this way.
+The input check of \code{\link[=convert_df]{convert_df()}} warns when \code{cov_outcome_r} is missing, not when it
+is wrong.
 
 Then, calculations of the \code{\link{es_from_ancova_means_sd}()} and \code{\link{es_from_cohen_d_adj}()} are applied.
 }

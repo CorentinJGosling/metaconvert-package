@@ -20,26 +20,38 @@ es_from_means_se(
 \arguments{
 \item{mean_exp}{mean of participants in the experimental/exposed group.}
 
-\item{mean_se_exp}{standard error of participants in the experimental/exposed group.}
+\item{mean_se_exp}{standard error of the mean of the experimental/exposed group.}
 
 \item{mean_nexp}{mean of participants in the non-experimental/non-exposed group.}
 
-\item{mean_se_nexp}{standard error of participants in the non-experimental/non-exposed group.}
+\item{mean_se_nexp}{standard error of the mean of the non-experimental/non-exposed group.}
 
 \item{n_exp}{number of participants in the experimental/exposed group.}
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.
+The effect size itself depends on \code{smd_denom}.}
 
 \item{smd_denom}{standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.}
 
 \item{reverse_means}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -63,8 +75,7 @@ and then relies on the calculations of the \code{\link{es_from_means_sd}()} func
 \deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
 Then, calculations of the \code{\link{es_from_means_sd}()} are applied.
 
-\strong{To estimate other effect size measures},
-calculations of the \code{\link{es_from_cohen_d}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_means_se(

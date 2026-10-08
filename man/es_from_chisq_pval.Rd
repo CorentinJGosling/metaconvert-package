@@ -27,13 +27,16 @@ indicating whether the chi-square has been performed using Yates' correction
 for continuity. When a vector is supplied, each row is back-transformed using
 its own setting. Missing values are treated as \code{FALSE}.}
 
-\item{reverse_chisq_pval}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_chisq_pval}{logical; \code{TRUE} if the association is negative (the exposed group had fewer events than its share of the sample): the table is then rebuilt with a negative association (see \code{\link{es_from_chisq}}).}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
-\code{natural effect size measure} \tab OR + RR + NNT\cr
+\code{natural effect size measure} \tab OR + RR + RD + NNT\cr
 \tab \cr
 \code{converted effect size measure} \tab D + G + R + Z \cr
 \tab \cr
@@ -50,11 +53,15 @@ This function converts the p-value of a chi-square test with one degree of freed
 into the chi-square value it implies (Section 3.12 in Lipsey and Wilson, 2001):
 \deqn{chisq = qchisq(chisq\_pval, df = 1, lower.tail = FALSE)}
 
-Note that if \code{yates_chisq = TRUE}, the chi-square value is interpreted
-as Yates-corrected when back-transforming to a 2x2 contingency table; this is
-propagated row by row when a vector is supplied.
+If \code{yates_chisq = TRUE}, the chi-square value is read as Yates-corrected when the
+2x2 table is rebuilt; with a vector, this is applied row by row.
 
 Then, the chisq coefficient is converted to other effect size measures (see \code{\link{es_from_chisq}}).
+As in \code{\link[=es_from_phi]{es_from_phi()}}, the tetrachoric correlation of the rebuilt table requires the
+suggested package 'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
+As there, \code{reverse_chisq_pval = TRUE} gives the chi-square a negative sign before
+the 2x2 table is reconstructed, so a negative association with unequal margins yields
+its own table rather than the mirror image of the positive one.
 }
 \examples{
 es_from_chisq_pval(chisq_pval = 0.2, n_sample = 42, n_exp = 25, n_cases = 13)

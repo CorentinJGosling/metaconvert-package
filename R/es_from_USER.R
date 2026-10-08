@@ -57,9 +57,15 @@
     if (suffix == "crude") " with a badly wrong meta-analytic weight" else "",
     ". Supply the coefficient in its native columns instead (", native, "). ",
     "Setting ", scale_arg, " = 'raw' would also accept these values, but it is a ",
-    "DATASET-WIDE change of analysis scale -- it re-scales every other row too, ",
+    "dataset-wide change of analysis scale: it re-scales every other row too, ",
     "not just these. To report on the coefficient scale while analysing on the ",
-    "transformed one, use reliability_backtransform() at the reporting step."
+    "transformed one, ",
+    if (target == "prop") {
+      paste0("back-transform the pooled result at the reporting step (for example ",
+             "with metafor's transf.ilogit() or transf.ipft.hm()).")
+    } else {
+      "use reliability_backtransform() at the reporting step."
+    }
   )
 }
 
@@ -106,8 +112,12 @@
   # A correlation entered with an SE and no CI: back-transformed Fisher interval
   # rather than r +/- 1.96 se, which can leave [-1, 1] (see es_from_pearson_r()).
   is_r <- orig == "r" & !is.na(es_val) & !is.na(se_val) & abs(es_val) < 1
-  z_lo <- ifelse(is_r, tanh(atanh(es_val) - qnorm(.975) * se_val / (1 - es_val^2)), z_lo)
-  z_up <- ifelse(is_r, tanh(atanh(es_val) + qnorm(.975) * se_val / (1 - es_val^2)), z_up)
+  # atanh() only on the rows it is used for: ifelse() evaluates both branches on every
+  # row, and any other user value outside [-1, 1] raised "NaNs produced" (audit
+  # 2026-10-07)
+  es_r <- ifelse(is_r, es_val, 0)
+  z_lo <- ifelse(is_r, tanh(atanh(es_r) - qnorm(.975) * se_val / (1 - es_r^2)), z_lo)
+  z_up <- ifelse(is_r, tanh(atanh(es_r) + qnorm(.975) * se_val / (1 - es_r^2)), z_up)
 
   lo_raw <- ifelse(user_gave_ci, ifelse(natural_ratio, log_lo, user_ci_lo), z_lo)
   up_raw <- ifelse(user_gave_ci, ifelse(natural_ratio, log_up, user_ci_up), z_up)
@@ -203,7 +213,8 @@
                                        n_cases, n_controls,
                                        baseline_risk, small_margin_prop,
                                        or_to_rr, or_to_cor, smd_to_cor,
-                                       cor_to_smd, rr_to_or) {
+                                       cor_to_smd, rr_to_or,
+                                       smd_var = "borenstein") {
   len <- length(es_val)
   no_reverse <- rep(FALSE, len)
 
@@ -215,6 +226,7 @@
   smd_to_cor <- rep_len(smd_to_cor, len)
   cor_to_smd <- rep_len(cor_to_smd, len)
   rr_to_or <- rep_len(rr_to_or, len)
+  smd_var <- rep_len(smd_var, len)
 
   switch(original_type,
     "d" = {
@@ -401,7 +413,8 @@
       if (any(can_convert)) {
         res_md <- es_from_md_se(md = es_val, md_se = se_val,
                       n_exp = n_exp, n_nexp = n_nexp,
-                      smd_to_cor = smd_to_cor, reverse_md = no_reverse)
+                      smd_to_cor = smd_to_cor, smd_var = smd_var,
+                      reverse_md = no_reverse)
         no_convert <- which(!can_convert)
         if (length(no_convert) > 0) {
           res_md$md[no_convert] <- es_val[no_convert]
@@ -526,10 +539,12 @@
 }
 
 
-#' Directly input a crude effect size value + variance, with optional conversion
+#' Enter a reported crude effect size, with optional conversion
 #'
 #' @param user_es_original_measure_crude the type of effect size entered (see details).
-#' @param user_es_crude effect size value
+#' @param user_es_crude effect size value. A risk difference is entered as the control
+#'   risk minus the exposed risk, so that a protective effect is positive (the reverse of
+#'   metafor and of most papers), as in \code{\link{es_from_rd_se}}.
 #' @param user_se_crude standard error of the effect size (on the log scale for the or/rr/irr/hr measures)
 #' @param user_ci_lo_crude lower bound of the 95% CI around the effect size value
 #' @param user_ci_up_crude upper bound of the 95% CI around the effect size value
@@ -540,50 +555,60 @@
 #' @param n_cases number of cases/events across exposed/non-exposed groups
 #' @param n_controls number of controls/no-event across exposed/non-exposed groups
 #' @param baseline_risk proportion of cases in the non-exposed group
-#' @param small_margin_prop smallest margin proportion of cases/events in the underlying 2x2 table
+#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
 #' @param or_to_rr formula used to convert an odds ratio value into a risk ratio (see \code{\link{es_from_or_se}}).
 #' @param or_to_cor formula used to convert an odds ratio value into a correlation coefficient (see \code{\link{es_from_or_se}}).
-#' @param smd_to_cor formula used to convert a SMD value into a coefficient correlation (see \code{\link{es_from_cohen_d}}).
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
 #' @param cor_to_smd formula used to convert a correlation coefficient value into a SMD (see \code{\link{es_from_pearson_r}}).
 #' @param rr_to_or formula used to convert a risk ratio value into an odds ratio (see \code{\link{es_from_rr_se}}).
-#' @param alpha_to_es transformation applied to Cronbach's alpha (see \code{\link{convert_df}}). When it is
-#'   not \code{"raw"}, the analysis scale differs from the coefficient scale, so an untyped
-#'   \code{user_es_crude} value targeting \code{measure = "alpha"} is refused (set to NA with a warning)
-#'   rather than written unconverted onto the transformed scale.
-#' @param icc_to_es transformation applied to the ICC (see \code{\link{convert_df}}); same refusal rule as
+#' @param alpha_to_es transformation applied to Cronbach's alpha (see \code{\link{convert_df}}).
+#'   When it is not \code{"raw"}, the analysis scale differs from the coefficient scale,
+#'   so a value entered in \code{user_es_crude} for \code{measure = "alpha"} is refused
+#'   (set to NA with a warning) rather than written unconverted onto the transformed scale.
+#' @param icc_to_es transformation applied to the ICC (see \code{\link{convert_df}}); same rule as
 #'   \code{alpha_to_es}, for \code{measure = "icc"}.
-#' @param prop_to_es transformation applied to a proportion (see \code{\link{convert_df}}); same refusal rule
-#'   as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} IS the coefficient scale,
-#'   so the passthrough is unaffected unless \code{"logit"} or \code{"freeman_tukey"} is requested.
+#' @param prop_to_es transformation applied to a proportion (see \code{\link{convert_df}}); same
+#'   rule as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} is the
+#'   proportion itself, so values are refused only under \code{"logit"} or
+#'   \code{"freeman_tukey"}.
 #' @param omega_to_es transformation applied to McDonald's omega (see \code{\link{convert_df}}); same
-#'   refusal rule as \code{alpha_to_es}, for \code{measure = "omega"}.
+#'   rule as \code{alpha_to_es}, for \code{measure = "omega"}.
+#' @param smd_var sampling-variance formula used when a mean difference entered with its
+#'   standard error or confidence interval is converted into a standardized mean
+#'   difference: `"borenstein"` (default) or `"hedges_olkin"` (see [es_from_md_se()]).
+#'   A d or g entered by the user keeps its own standard error.
 #' @param measure deprecated alias for \code{user_es_target_measure_crude}, kept for backward compatibility with metaConvert <= 1.0.3.
 #' @param user_es_measure_crude deprecated alias for \code{user_es_original_measure_crude}, kept for backward compatibility with metaConvert <= 1.0.3.
 #'
 #' @details
-#' This function is a generic function allowing to include any crude effect size measure value + variance.
-#' Importantly, when the \code{user_es_original_measure_crude} is one of the known measures
-#' (d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd, nnt),
-#' conversions towards other effect size measures are performed -- but not towards
-#' \emph{every} other measure: which targets are reachable depends on the measure entered,
-#' and the combinations that are not identified are listed in the Note below.
-#' For a measure outside that list, no conversion is performed (the effect size value +
-#' variance you enter is the value + variance exported by this function) and a warning is issued.
-#' The sample sizes and baseline risk are used only to perform the conversions.
+#' This function takes an effect size reported by a study, with its standard error
+#' or 95% CI. When \code{user_es_original_measure_crude} is one of d, g, md, mdw, dw,
+#' gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or nnt, the value is
+#' converted into other measures; which ones depends on the measure entered (see
+#' Note). Any other measure is passed through unchanged, with a warning. The sample
+#' sizes and the baseline risk are used only for the conversions.
 #'
-#' For the or/rr/irr/hr measures, the standard error you enter must be on the log scale.
-#' If you indicate the 95% CI bounds instead of the standard error, the log-transformation
-#' is applied automatically.
+#' For or, rr, irr and hr, the standard error must be on the log scale. If you
+#' enter the 95% CI bounds instead, they are log-transformed automatically.
 #'
 #' @note
 #' The entered measure decides which targets are reachable, and no entered measure
 #' reaches all of them. A target this function cannot build is returned as NA, and
 #' \code{\link{convert_df}} then reports that row in the "Missing ES in input rows"
 #' line of \code{summary()} instead of pooling it (\code{guidance = TRUE} names the
-#' columns that would rescue it). The combinations that return NA are:
+#' columns that would allow it to be estimated). The combinations that return NA are:
 #'
 #' \itemize{
-#'  \item \strong{dw, gw} (within-subject SMD) reach the SMD family only --
+#'  \item \strong{d, g, md, r, z} reach the SMD and correlation families and
+#'    \code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
+#'    \code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
+#'    \code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
+#'    entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
+#'    gives neither.
+#'  \item \strong{dw, gw} (within-subject SMD) reach the SMD family only:
 #'    \code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
 #'    \emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
 #'    \eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
@@ -595,17 +620,16 @@
 #'    not an input here; enter the value as \code{md} with \code{n_exp} and
 #'    \code{n_nexp} if the between-group standardization is what is wanted.
 #'  \item \strong{rr, logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
-#'    only, never an SMD or a correlation -- see \code{\link{es_from_rr_se}}.
+#'    only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
 #'  \item \strong{rd, nnt} likewise stay inside the binary family (\code{nnt},
 #'    \code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
 #'  \item \strong{irr, logirr, hr, loghr} are carried through unconverted: no other
 #'    measure is identified from a rate or a hazard ratio without the underlying
 #'    time-to-event data.
-#'  \item Any \code{user_es_original_measure_crude} outside the list above is a
-#'    passthrough (value and variance are exported unchanged, with a warning), except
-#'    for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or \code{"prop"} under
-#'    a non-identity transform, where the passthrough is refused -- see
-#'    \code{alpha_to_es} above.
+#'  \item Any \code{user_es_original_measure_crude} outside the list above is exported
+#'    unchanged, value and variance, with a warning, except for \code{measure = "alpha"},
+#'    \code{"omega"}, \code{"icc"} or \code{"prop"} under a non-identity transform, where
+#'    the value is refused (see \code{alpha_to_es} above).
 #' }
 #'
 #' @md
@@ -613,7 +637,10 @@
 #' @export es_from_user_crude
 #'
 #' @return
-#' This function allows to directly input any of the available effect size measures
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr
@@ -646,6 +673,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 icc_to_es = "bonett",
                                 prop_to_es = "raw",
                                 omega_to_es = "bonett",
+                                smd_var = "borenstein",
                                 measure, user_es_measure_crude) {
 
   # Backward compatibility with the pre-2.0 argument names (metaConvert <= 1.0.3,
@@ -772,6 +800,27 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 ifelse(ot == "irr", "logirr",
                                 ifelse(ot == "hr",  "loghr", ot))))
   }
+  # A lower bound printed as 0 (0.00 in a table) is a small positive bound rounded to
+  # zero: with the estimate, the upper half of the interval gives the log-scale SE, as
+  # in es_from_or_ci(). The interval is then the Wald one rebuilt from that SE (the
+  # reported lower bound has no log). Refused before, like any non-positive bound
+  # (audit 2026-10-07).
+  ratio_lo_zero <- which(orig_type %in% c("or", "rr", "irr", "hr") &
+                           is.na(user_se_crude) & !is.na(user_es_crude) & user_es_crude > 0 &
+                           !is.na(user_ci_lo_crude) & user_ci_lo_crude == 0 &
+                           !is.na(user_ci_up_crude) & user_ci_up_crude > user_es_crude)
+  if (length(ratio_lo_zero) > 0) {
+    log_es <- log(user_es_crude[ratio_lo_zero])
+    half <- log(user_ci_up_crude[ratio_lo_zero]) - log_es
+    es_val[ratio_lo_zero] <- log_es
+    se_val[ratio_lo_zero] <- half / qnorm(.975)
+    ci_lo[ratio_lo_zero] <- log_es - half
+    ci_up[ratio_lo_zero] <- log_es + half
+    ot <- orig_type[ratio_lo_zero]
+    orig_type[ratio_lo_zero] <- ifelse(ot == "or",  "logor",
+                                ifelse(ot == "rr",  "logrr",
+                                ifelse(ot == "irr", "logirr", "loghr")))
+  }
 
   # An NNT interval is the inverse of a risk-difference interval (Altman 1998), so it
   # is asymmetric on the NNT scale and the generic (up - lo)/(2 z) half-width and
@@ -779,12 +828,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # nnt_se = 6.12 where the RD scale gives 3.40, and a CI-only entry returned 18
   # instead of 10 -- while the package's own es_from_rd_se(0.1, 0.034) builds exactly
   # [6, 30] (AUDIT-2026-09-07). Read the interval on the RD scale, as the or/rr/irr/hr
-  # block reads its own on the log scale; the reported bounds stay as entered. Only
-  # when both bounds share a sign: a bound at or across 0 is the discontinuous Altman
-  # case, which no single SE describes.
+  # block reads its own on the log scale; the reported bounds stay as entered. Bounds of
+  # opposite signs are Altman's disjoint interval (NNTB 3.55 to infinity to NNTH 31.45,
+  # entered as 3.55 and -31.45), whose reciprocals are still the RD bounds: they were
+  # read on the NNT scale, which describes nothing (rd_se 0.14 for 0.08; audit
+  # 2026-10-07). Only a bound of exactly 0 has no reciprocal.
   nnt_ci <- which(orig_type == "nnt" & !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude) &
-                    user_ci_lo_crude != 0 & user_ci_up_crude != 0 &
-                    sign(user_ci_lo_crude) == sign(user_ci_up_crude))
+                    user_ci_lo_crude != 0 & user_ci_up_crude != 0)
   if (length(nnt_ci) > 0) {
     rd_a <- 1 / user_ci_lo_crude[nnt_ci]
     rd_b <- 1 / user_ci_up_crude[nnt_ci]
@@ -831,6 +881,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                    !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude) &
                    !(user_ci_lo_crude > 0 & user_ci_up_crude > 0)
   if (any(ratio_ci_bad)) se_val[ratio_ci_bad] <- NA_real_
+  # A zero-width interval (lo == up) gave se = 0, an infinite weight that summary()
+  # selected; no variance can be read from it (audit 2026-10-07)
+  se_val[!is.na(se_val) & se_val <= 0] <- NA_real_
 
   irr_with_se <- which(orig_type == "irr" & !is.na(se_val))
   if (length(irr_with_se) > 0) {
@@ -860,7 +913,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   if (length(ratio_se_check) > 0) {
     warning(paste0(
       "For rows with user_es_original_measure_crude = 'or'/'rr', ",
-      "user_se_crude must be on the LOG scale (SE of logOR/logRR), ",
+      "user_se_crude must be on the log scale (SE of logOR/logRR), ",
       "not the natural scale. Detected SE > ES in ",
       length(ratio_se_check), " row(s), which suggests the SE may be ",
       "on the natural scale. If so, provide CI bounds instead and the ",
@@ -898,7 +951,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   if (length(passthrough_idx) > 0 && target %in% c("logor", "logrr", "logirr", "loghr")) {
     warning(paste0(
       length(passthrough_idx), " user_es_crude row(s) carry an unrecognised or blank ",
-      "user_es_original_measure_crude under a ratio measure and were NOT passed through: ",
+      "user_es_original_measure_crude under a ratio measure and were not passed through: ",
       "the requested column is on the log scale, and a value of unknown scale cannot ",
       "be right there (2.5 read as log(OR) is an OR of 12.2). Type the value as '",
       sub("^log", "", target), "' (natural scale) or '", target, "' (log scale)."),
@@ -941,7 +994,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       or_to_cor = .user_method_by_row(or_to_cor, idx, len),
       smd_to_cor = .user_method_by_row(smd_to_cor, idx, len),
       cor_to_smd = .user_method_by_row(cor_to_smd, idx, len),
-      rr_to_or = .user_method_by_row(rr_to_or, idx, len)
+      rr_to_or = .user_method_by_row(rr_to_or, idx, len),
+      smd_var = .user_method_by_row(smd_var, idx, len)
     )
 
     if (!is.null(converted)) {
@@ -978,10 +1032,11 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 }
 
 
-#' Directly input an adjusted effect size value + variance, with optional conversion
+#' Enter a reported adjusted effect size, with optional conversion
 #'
 #' @param user_es_original_measure_adj the type of effect size entered (see details).
-#' @param user_es_adj adjusted effect size value
+#' @param user_es_adj adjusted effect size value. A risk difference is entered as the
+#'   control risk minus the exposed risk, as for \code{user_es_crude}.
 #' @param user_se_adj adjusted standard error of the effect size (on the log scale for the or/rr/irr/hr measures)
 #' @param user_ci_lo_adj adjusted lower bound of the 95% CI around the effect size value
 #' @param user_ci_up_adj adjusted upper bound of the 95% CI around the effect size value
@@ -992,50 +1047,61 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param n_cases number of cases/events across exposed/non-exposed groups
 #' @param n_controls number of controls/no-event across exposed/non-exposed groups
 #' @param baseline_risk proportion of cases in the non-exposed group
-#' @param small_margin_prop smallest margin proportion of cases/events in the underlying 2x2 table
+#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
 #' @param or_to_rr formula used to convert an odds ratio value into a risk ratio (see \code{\link{es_from_or_se}}).
 #' @param or_to_cor formula used to convert an odds ratio value into a correlation coefficient (see \code{\link{es_from_or_se}}).
-#' @param smd_to_cor formula used to convert a SMD value into a coefficient correlation (see \code{\link{es_from_cohen_d}}).
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
 #' @param cor_to_smd formula used to convert a correlation coefficient value into a SMD (see \code{\link{es_from_pearson_r}}).
 #' @param rr_to_or formula used to convert a risk ratio value into an odds ratio (see \code{\link{es_from_rr_se}}).
-#' @param alpha_to_es transformation applied to Cronbach's alpha (see \code{\link{convert_df}}). When it is
-#'   not \code{"raw"}, the analysis scale differs from the coefficient scale, so an untyped
-#'   \code{user_es_adj} value targeting \code{measure = "alpha"} is refused (set to NA with a warning)
-#'   rather than written unconverted onto the transformed scale.
-#' @param icc_to_es transformation applied to the ICC (see \code{\link{convert_df}}); same refusal rule as
+#' @param alpha_to_es transformation applied to Cronbach's alpha (see \code{\link{convert_df}}).
+#'   When it is not \code{"raw"}, the analysis scale differs from the coefficient scale,
+#'   so a value entered in \code{user_es_adj} for \code{measure = "alpha"} is refused
+#'   (set to NA with a warning) rather than written unconverted onto the transformed scale.
+#' @param icc_to_es transformation applied to the ICC (see \code{\link{convert_df}}); same rule as
 #'   \code{alpha_to_es}, for \code{measure = "icc"}.
-#' @param prop_to_es transformation applied to a proportion (see \code{\link{convert_df}}); same refusal rule
-#'   as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} IS the coefficient scale,
-#'   so the passthrough is unaffected unless \code{"logit"} or \code{"freeman_tukey"} is requested.
+#' @param prop_to_es transformation applied to a proportion (see \code{\link{convert_df}}); same
+#'   rule as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} is the
+#'   proportion itself, so values are refused only under \code{"logit"} or
+#'   \code{"freeman_tukey"}.
 #' @param omega_to_es transformation applied to McDonald's omega (see \code{\link{convert_df}}); same
-#'   refusal rule as \code{alpha_to_es}, for \code{measure = "omega"}.
+#'   rule as \code{alpha_to_es}, for \code{measure = "omega"}.
+#' @param smd_var sampling-variance formula used when a mean difference entered with its
+#'   standard error or confidence interval is converted into a standardized mean
+#'   difference: `"borenstein"` (default) or `"hedges_olkin"` (see [es_from_md_se()]).
+#'   A d or g entered by the user keeps its own standard error.
 #' @param measure deprecated alias for \code{user_es_target_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.
 #' @param user_es_measure_adj deprecated alias for \code{user_es_original_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.
 #'
 #' @details
-#' This function is a generic function allowing to include any adjusted effect size measure value + variance.
-#' Importantly, when the \code{user_es_original_measure_adj} is one of the known measures
-#' (d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd, nnt),
-#' conversions towards other effect size measures are performed -- but not towards
-#' \emph{every} other measure: which targets are reachable depends on the measure entered,
-#' and the combinations that are not identified are listed in the Note below.
-#' For a measure outside that list, no conversion is performed (the effect size value +
-#' variance you enter is the value + variance exported by this function) and a warning is issued.
-#' The sample sizes and baseline risk are used only to perform the conversions.
+#' This function takes an adjusted effect size reported by a study, with its
+#' standard error or 95% CI. When \code{user_es_original_measure_adj} is one of d,
+#' g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or
+#' nnt, the value is converted into other measures; which ones depends on the
+#' measure entered (see Note). Any other measure is passed through unchanged, with
+#' a warning. The sample sizes and the baseline risk are used only for the
+#' conversions.
 #'
-#' For the or/rr/irr/hr measures, the standard error you enter must be on the log scale.
-#' If you indicate the 95% CI bounds instead of the standard error, the log-transformation
-#' is applied automatically.
+#' For or, rr, irr and hr, the standard error must be on the log scale. If you
+#' enter the 95% CI bounds instead, they are log-transformed automatically.
 #'
 #' @note
 #' The entered measure decides which targets are reachable, and no entered measure
 #' reaches all of them. A target this function cannot build is returned as NA, and
 #' \code{\link{convert_df}} then reports that row in the "Missing ES in input rows"
 #' line of \code{summary()} instead of pooling it (\code{guidance = TRUE} names the
-#' columns that would rescue it). The combinations that return NA are:
+#' columns that would allow it to be estimated). The combinations that return NA are:
 #'
 #' \itemize{
-#'  \item \strong{dw, gw} (within-subject SMD) reach the SMD family only --
+#'  \item \strong{d, g, md, r, z} reach the SMD and correlation families and
+#'    \code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
+#'    \code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
+#'    \code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
+#'    entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
+#'    gives neither.
+#'  \item \strong{dw, gw} (within-subject SMD) reach the SMD family only:
 #'    \code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
 #'    \emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
 #'    \eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
@@ -1047,17 +1113,16 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'    not an input here; enter the value as \code{md} with \code{n_exp} and
 #'    \code{n_nexp} if the between-group standardization is what is wanted.
 #'  \item \strong{rr, logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
-#'    only, never an SMD or a correlation -- see \code{\link{es_from_rr_se}}.
+#'    only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
 #'  \item \strong{rd, nnt} likewise stay inside the binary family (\code{nnt},
 #'    \code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
 #'  \item \strong{irr, logirr, hr, loghr} are carried through unconverted: no other
 #'    measure is identified from a rate or a hazard ratio without the underlying
 #'    time-to-event data.
-#'  \item Any \code{user_es_original_measure_adj} outside the list above is a
-#'    passthrough (value and variance are exported unchanged, with a warning), except
-#'    for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or \code{"prop"} under
-#'    a non-identity transform, where the passthrough is refused -- see
-#'    \code{alpha_to_es} above.
+#'  \item Any \code{user_es_original_measure_adj} outside the list above is exported
+#'    unchanged, value and variance, with a warning, except for \code{measure = "alpha"},
+#'    \code{"omega"}, \code{"icc"} or \code{"prop"} under a non-identity transform, where
+#'    the value is refused (see \code{alpha_to_es} above).
 #' }
 #'
 #' @md
@@ -1065,7 +1130,10 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @export es_from_user_adj
 #'
 #' @return
-#' This function allows to directly input any of the available effect size measures
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr
@@ -1098,6 +1166,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               icc_to_es = "bonett",
                               prop_to_es = "raw",
                               omega_to_es = "bonett",
+                              smd_var = "borenstein",
                               measure, user_es_measure_adj) {
 
   # Backward compatibility with the pre-2.0 argument names (metaConvert <= 1.0.3):
@@ -1212,6 +1281,27 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                                 ifelse(ot == "irr", "logirr",
                                 ifelse(ot == "hr",  "loghr", ot))))
   }
+  # A lower bound printed as 0 (0.00 in a table) is a small positive bound rounded to
+  # zero: with the estimate, the upper half of the interval gives the log-scale SE, as
+  # in es_from_or_ci(). The interval is then the Wald one rebuilt from that SE (the
+  # reported lower bound has no log). Refused before, like any non-positive bound
+  # (audit 2026-10-07).
+  ratio_lo_zero <- which(orig_type %in% c("or", "rr", "irr", "hr") &
+                           is.na(user_se_adj) & !is.na(user_es_adj) & user_es_adj > 0 &
+                           !is.na(user_ci_lo_adj) & user_ci_lo_adj == 0 &
+                           !is.na(user_ci_up_adj) & user_ci_up_adj > user_es_adj)
+  if (length(ratio_lo_zero) > 0) {
+    log_es <- log(user_es_adj[ratio_lo_zero])
+    half <- log(user_ci_up_adj[ratio_lo_zero]) - log_es
+    es_val[ratio_lo_zero] <- log_es
+    se_val[ratio_lo_zero] <- half / qnorm(.975)
+    ci_lo[ratio_lo_zero] <- log_es - half
+    ci_up[ratio_lo_zero] <- log_es + half
+    ot <- orig_type[ratio_lo_zero]
+    orig_type[ratio_lo_zero] <- ifelse(ot == "or",  "logor",
+                                ifelse(ot == "rr",  "logrr",
+                                ifelse(ot == "irr", "logirr", "loghr")))
+  }
 
   # An NNT interval is the inverse of a risk-difference interval (Altman 1998), so it
   # is asymmetric on the NNT scale and the generic (up - lo)/(2 z) half-width and
@@ -1222,9 +1312,10 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # block reads its own on the log scale; the reported bounds stay as entered. Only
   # when both bounds share a sign: a bound at or across 0 is the discontinuous Altman
   # case, which no single SE describes.
+  # opposite-sign bounds: Altman's disjoint interval, read on the RD scale as in the
+  # crude route (audit 2026-10-07)
   nnt_ci <- which(orig_type == "nnt" & !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj) &
-                    user_ci_lo_adj != 0 & user_ci_up_adj != 0 &
-                    sign(user_ci_lo_adj) == sign(user_ci_up_adj))
+                    user_ci_lo_adj != 0 & user_ci_up_adj != 0)
   if (length(nnt_ci) > 0) {
     rd_a <- 1 / user_ci_lo_adj[nnt_ci]
     rd_b <- 1 / user_ci_up_adj[nnt_ci]
@@ -1271,6 +1362,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                    !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj) &
                    !(user_ci_lo_adj > 0 & user_ci_up_adj > 0)
   if (any(ratio_ci_bad)) se_val[ratio_ci_bad] <- NA_real_
+  # A zero-width interval (lo == up) gave se = 0, an infinite weight that summary()
+  # selected; no variance can be read from it (audit 2026-10-07)
+  se_val[!is.na(se_val) & se_val <= 0] <- NA_real_
 
   irr_with_se <- which(orig_type == "irr" & !is.na(se_val))
   if (length(irr_with_se) > 0) {
@@ -1292,7 +1386,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   if (length(ratio_se_check) > 0) {
     warning(paste0(
       "For rows with user_es_original_measure_adj = 'or'/'rr', ",
-      "user_se_adj must be on the LOG scale (SE of logOR/logRR), ",
+      "user_se_adj must be on the log scale (SE of logOR/logRR), ",
       "not the natural scale. Detected SE > ES in ",
       length(ratio_se_check), " row(s), which suggests the SE may be ",
       "on the natural scale. If so, provide CI bounds instead and the ",
@@ -1330,7 +1424,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   if (length(passthrough_idx) > 0 && target %in% c("logor", "logrr", "logirr", "loghr")) {
     warning(paste0(
       length(passthrough_idx), " user_es_adj row(s) carry an unrecognised or blank ",
-      "user_es_original_measure_adj under a ratio measure and were NOT passed through: ",
+      "user_es_original_measure_adj under a ratio measure and were not passed through: ",
       "the requested column is on the log scale, and a value of unknown scale cannot ",
       "be right there (2.5 read as log(OR) is an OR of 12.2). Type the value as '",
       sub("^log", "", target), "' (natural scale) or '", target, "' (log scale)."),
@@ -1373,7 +1467,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       or_to_cor = .user_method_by_row(or_to_cor, idx, len),
       smd_to_cor = .user_method_by_row(smd_to_cor, idx, len),
       cor_to_smd = .user_method_by_row(cor_to_smd, idx, len),
-      rr_to_or = .user_method_by_row(rr_to_or, idx, len)
+      rr_to_or = .user_method_by_row(rr_to_or, idx, len),
+      smd_var = .user_method_by_row(smd_var, idx, len)
     )
 
     if (!is.null(converted)) {

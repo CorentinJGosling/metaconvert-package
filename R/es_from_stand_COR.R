@@ -24,12 +24,19 @@
 #'
 #' @param pearson_r a Pearson's correlation coefficient value
 #' @param n_sample the total number of participants
-#' @param sd_iv the standard deviation of the independent variable
-#' @param unit_increase_iv a value of the independent variable that will be used to estimate the Cohen's d (see details).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
-#' @param n_exp number of the experimental/exposed group
-#' @param n_nexp number of the non-experimental/non-exposed group
-#' @param cor_to_smd formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.
+#' @param sd_iv standard deviation of the independent variable (used only by
+#'   `cor_to_smd = "mathur"`).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, in the unit set by `unit_type` (used only by
+#'   `cor_to_smd = "mathur"`; see Details).
+#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
+#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
+#'   (standard deviations of the independent variable). Used only by
+#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param n_exp number of participants in the experimental/exposed group
+#' @param n_nexp number of participants in the non-experimental/non-exposed group
+#' @param cor_to_smd formula used to convert the correlation into a standardized mean
+#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See Details.
 #' @param reverse_pearson_r a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -38,8 +45,7 @@
 #' Cohen's d (D), Hedges' g (G) are converted from the Pearson's r, and odds ratio (OR)
 #' are converted from the Cohen's d.
 #'
-#' 1. **The formula used to estimate the standard error of the Pearson's correlation coefficient** and 95% CI
-#' are (Formula 12.27 in Cooper):
+#' 1. **Standard error and 95% CI of Pearson's r** (formula 12.27 in Cooper):
 #' \deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
 #' \deqn{R\_lo = tanh(Z\_ci\_lo)}
 #' \deqn{R\_up = tanh(Z\_ci\_up)}
@@ -47,7 +53,7 @@
 #' construction used by \code{cor.test()} and by 'metafor'), so it always lies within
 #' \eqn{[-1, 1]}; a symmetric \eqn{r \pm t \times R\_se} interval does not at small n.
 #'
-#' 2. **The formula used to estimate the Fisher's z** are (Formula 12.28 & 12.29 in Cooper):
+#' 2. **Fisher's z** (formulas 12.28 and 12.29 in Cooper):
 #' \deqn{Z = atanh(r)}
 #' \deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
 #' \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
@@ -92,7 +98,10 @@
 #' Viechtbauer (2023). Accessed at https://wviechtb.github.io/metafor/reference/conv.delta.html.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr
@@ -109,7 +118,7 @@
 #' @examples
 #' es_from_pearson_r(
 #'   pearson_r = .51, sd_iv = 0.24, n_sample = 214,
-#'   unit_increase_iv = 1, unit_type = "sd"
+#'   unit_increase_iv = 1, unit_type = "sd", cor_to_smd = "mathur"
 #' )
 es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
                               n_exp, n_nexp, cor_to_smd = "viechtbauer",
@@ -141,8 +150,7 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
   if (!all(cor_to_smd %in% c("cooper", "mathur", "viechtbauer"))) {
     stop(paste0("'",
                 unique(cor_to_smd[!cor_to_smd %in% c("cooper", "mathur", "viechtbauer")]),
-                "' not in tolerated values for the 'cor_to_smd' argument.
-                Possible inputs are: 'cooper', 'mathur', 'viechtbauer'"))
+                "' not in tolerated values for the 'cor_to_smd' argument. Possible inputs are: 'cooper', 'mathur', 'viechtbauer'"))
   }
 
   # pearson_r = dat$pearson_r; sd_iv = unit_increase_iv = rep(NA, length(pearson_r))#dat$sd_iv;
@@ -172,9 +180,16 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 
   r <- ifelse(reverse_pearson_r, -pearson_r, pearson_r)
   r_se <- sqrt((1 - r^2)^2 / (n_sample - 1))
+  # A correlation of exactly +-1 has no sampling variance on any scale (r_se = 0, z
+  # infinite), and with n_sample <= 3 the Fisher-z variance 1/(n - 3) is undefined.
+  # Such rows reached summary() with se = 0 (an infinite weight) or a NaN interval
+  # (audit 2026-10-07). The correlation is kept, without a standard error, as the
+  # point-biserial and tetrachoric routes already do.
+  r_unusable <- !is.na(r) & (abs(r) >= 1 | (!is.na(n_sample) & n_sample <= 3))
+  r_se[r_unusable] <- NA_real_
 
   dat_cor <- data.frame(
-    r = r, r_se = r_se,
+    r = ifelse(r_unusable, NA_real_, r), r_se = r_se,
     sd_iv = sd_iv, n_sample = n_sample,
     n_exp = n_exp_supplied, n_nexp = n_nexp_supplied,
     unit_increase_iv = unit_increase_iv,
@@ -215,8 +230,8 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
   es$r <- r
   es$r_se <- r_se
 
-  es$z <- atanh(r)
-  es$z_se <- sqrt(1 / (n_sample - 3))
+  es$z <- ifelse(!is.na(r) & abs(r) >= 1, NA_real_, atanh(r))
+  es$z_se <- ifelse(r_unusable, NA_real_, sqrt(1 / (n_sample - 3)))
   es$z_ci_lo <- es$z - qnorm(.975) * es$z_se
   es$z_ci_up <- es$z + qnorm(.975) * es$z_se
 
@@ -237,13 +252,21 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 #'
 #' @param fisher_z a Fisher's r-to-z transformed correlation coefficient
 #' @param n_sample the total number of participants
-#' @param sd_iv the standard deviation of the independent variable
-#' @param unit_increase_iv a value of the independent variable that will be used to estimate the Cohen's d (see details).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
+#' @param sd_iv standard deviation of the independent variable (used only by
+#'   `cor_to_smd = "mathur"`).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, in the unit set by `unit_type` (used only by
+#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
+#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
+#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
+#'   (standard deviations of the independent variable). Used only by
+#'   `cor_to_smd = "mathur"`; any other value is an error.
 #' @param reverse_fisher_z a logical value indicating whether the direction of the generated effect sizes should be flipped.
-#' @param n_exp number of the experimental/exposed group
-#' @param n_nexp number of the non-experimental/non-exposed group
-#' @param cor_to_smd formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.
+#' @param n_exp number of participants in the experimental/exposed group
+#' @param n_nexp number of participants in the non-experimental/non-exposed group
+#' @param cor_to_smd formula used to convert the correlation into a standardized mean
+#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
+#'   [es_from_pearson_r()].
 #'
 #' @details
 #' This function estimates the standard error of the Fisher's z and performs the z-to-r Fisher's transformation.
@@ -263,7 +286,10 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 #' @md
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr

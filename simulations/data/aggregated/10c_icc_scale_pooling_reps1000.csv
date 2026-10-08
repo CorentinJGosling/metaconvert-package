@@ -1,0 +1,361 @@
+"icc","K","tau","design","method","vs","metric","metric_label","ideal","value","mcse","n_valid","target_median","study","nrep"
+0.2,5,0,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.00599035745604148,0.00119476466917605,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.946,0.00714730718522718,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.967,0.00564898220921256,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.309906531913043,0.00801913344354765,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","bonett",NA,"I2","I2 (%)",NA,13.5595872432965,0.675665634493198,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.000520755329251098,0.00117159546771013,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.95,0.00689202437604511,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.97,0.00539444158370447,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.290123161049203,0.00682978015345822,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,12.8200921713679,0.661148590699038,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00546960212679038,0.000167482525074701,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.004,0.00346352363872343,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0.003,0.00223517247567072,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0197833708638401,0.00256223776134771,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.739495071928632,0.249126651142193,1000,0.2,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.0044352566345834,0.000923045458690176,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.945,0.00720936890441875,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.964,0.00589101010014412,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.250802563443411,0.00689902931388718,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","bonett",NA,"I2","I2 (%)",NA,13.7186810025871,0.688519118077569,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.00167301775875447,0.000911687570838127,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.947,0.00708456067798138,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.962,0.00604615580348373,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.236584743681162,0.00588299745283555,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,13.4784111410056,0.681217419852924,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00276223887582894,8.84098479105075e-05,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.002,0.00282913485079874,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.002,0.002,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.014217819762249,0.00174700452534334,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.240269861581532,0.167101376393928,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.000887325548738313,0.000455368128337651,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.949,0.00695693898205238,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.97,0.00539444158370447,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.121381807258927,0.00341560521078949,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","bonett",NA,"I2","I2 (%)",NA,13.4152261101668,0.681154011846144,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.000346369434386752,0.000451984533658125,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.95,0.00689202437604511,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.97,0.00539444158370447,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.117205542505136,0.00307374899775314,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,13.267915326012,0.674391807922697,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.000540956114351561,1.78812717306302e-05,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.001,0.00223696312084129,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0,0,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00417626475379083,0.000477624434937967,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.147310784154774,0.0728762948381926,1000,0.8,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.00623965656578223,0.00053876422563156,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.945,0.00720936890441875,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.966,0.00573096850453743,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.119384824851938,0.00253426502704728,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","bonett",NA,"I2","I2 (%)",NA,9.48390309654753,0.441612456903279,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00033138775056286,0.000531120717573931,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.955,0.00655553201502365,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.963,0.00596917079668525,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.11051110720603,0.0022458183448352,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,8.00264046446584,0.397581789003229,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00657104431634509,8.25372798202923e-05,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.01,0.00615937804798,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.003,0.00519788591814192,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00887371764590857,0.00100402650114452,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-1.48126263208169,0.184839836266469,1000,0.2,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.0029286577576345,0.000422356478170261,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.949,0.00695693898205238,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.96,0.00619677335393187,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.090088233870809,0.00182594095135542,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","bonett",NA,"I2","I2 (%)",NA,8.69564194734405,0.414999840232117,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.000323289532095437,0.000416705338670106,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.954,0.00662449998113065,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.963,0.00596917079668525,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.0862398514096821,0.00169120510137982,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,7.98032142081715,0.391840886150017,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00325194728972994,4.37608404528047e-05,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.005,0.00435820995295018,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0.003,0.00360610648816754,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00384838246112692,0.000541228984852767,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.715320526526906,0.128551195231676,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.000665273282185936,0.000206778524618265,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.948,0.00702111102319284,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.962,0.00604615580348373,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.0417886663465543,0.000846834566244271,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","bonett",NA,"I2","I2 (%)",NA,8.10479000217662,0.396408444517897,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-5.09902823968512e-05,0.0002056380757224,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.95,0.00689202437604511,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.963,0.00596917079668525,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.040982093156808,0.000811639383205185,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,7.82263111155191,0.385293252990306,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.000614282999789085,8.37718070900367e-06,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.002,0.00282913485079874,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0.001,0.00223696312084129,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0008065731897463,0.000116362706785334,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.28215889062471,0.055217906874231,1000,0.8,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.00204970919575705,0.00144314045151977,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.95,0.00689202437604511,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.879,0.0103130499853341,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.435365321657828,0.0100769700782019,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","bonett",NA,"I2","I2 (%)",NA,25.7623308659839,0.868549009201331,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00351489197705061,0.00143026853599204,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.957,0.00641490451994416,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.886,0.0100500746265886,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.404317042373503,0.0084558284452376,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,25.4254021418622,0.866778376916108,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00556460117280766,0.000168378439896316,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.007,0.00360055050845894,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0.007,0.00457951656531254,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.031048279284325,0.00278315083668414,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.336928724121678,0.246109826822857,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.00249616784037902,0.00120797902403389,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.942,0.00739161687318817,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.891,0.00985489725973843,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.385360618025926,0.00882886750142494,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","bonett",NA,"I2","I2 (%)",NA,29.6075896112261,0.905541898853043,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.000189890521401793,0.00119322878190847,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.946,0.00714730718522718,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.895,0.00969407035254026,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.357712456861488,0.00745858197846194,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,29.5500925122899,0.901463997373211,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00268605836178082,8.10603137263537e-05,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.004,0.00282701114111565,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0.004,0.004,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0276481611644383,0.00189983524152133,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.0574970989362447,0.153431023263256,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.000625415163451361,0.000862783980940969,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.951,0.00682634602111555,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.903,0.00935900635751467,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.420105527658238,0.00902169880632839,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","bonett",NA,"I2","I2 (%)",NA,60.0967580428225,0.924607089544625,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00085966819818971,0.000858585348629929,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.952,0.00675988165576884,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.903,0.00935900635751467,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.372154044186372,0.00664332352482509,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,60.0237949994257,0.92340368049305,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00023425303473835,2.25258834224099e-05,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.001,0.00173262863938064,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0,0.00245071540697936,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0479514834718659,0.00285427727595699,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.0729630433968691,0.0412851062110131,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.00486047490901617,0.000670967039097911,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.947,0.00708456067798138,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.845,0.0114444309600784,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.2168156364407,0.00347863930456061,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","bonett",NA,"I2","I2 (%)",NA,27.1243530538842,0.624034936980285,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00219332063477691,0.000660066825752553,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.954,0.00662449998113065,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.831,0.0118506961820815,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.206242257093542,0.0032459750005981,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,25.7351423998517,0.607260190779269,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00705379554379308,8.54726966119343e-05,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.007,0.00519403292037873,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.014,0.00706072615627131,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0105733793471584,0.00112887207636174,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-1.38921065403259,0.194608829233686,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,-0.0018535423180938,0.000600532214280732,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.945,0.00720936890441875,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.872,0.0105648473723003,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.216497535729918,0.00293725912138978,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","bonett",NA,"I2","I2 (%)",NA,37.328843714668,0.633005556647871,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00153825258089243,0.000589766822381664,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.944,0.00727076337120113,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.864,0.0108399261990108,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.208590789040638,0.00280534407460055,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,36.3810752296557,0.631262745765314,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00339179489898623,4.20938703342728e-05,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.001,0.00500240182552582,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.008,0.00509528821186417,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00790674668928038,0.000512607221127704,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.947768485012278,0.10586265853152,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00226369472586376,0.000442434813751361,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.935,0.0077958322198467,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.928,0.00817410545564467,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.228332709665212,0.00194404969740381,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","bonett",NA,"I2","I2 (%)",NA,73.4894616223793,0.397699307672599,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00254969363556205,0.000439612448373487,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.938,0.00762600813007697,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.928,0.00817410545564467,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.221739873140127,0.00182066360900462,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf",NA,"I2","I2 (%)",NA,73.2969881633518,0.398134938198276,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.000285998909698289,1.31060401243439e-05,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.003,0.00173031615434694,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0,0.00374352961975914,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00659283652508461,0.000167495065296175,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"consistency","fisher_tf","bonett","I2","I2 (%)",0,-0.192473459027446,0.0182952355503679,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00222357446093493,0.00117300594517796,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.935,0.0077958322198467,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.958,0.00634318531969546,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.286908165322472,0.0067085197876125,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","bonett",NA,"I2","I2 (%)",NA,13.0047285173518,0.634342141735029,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00702868339289162,0.00115861466882527,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.933,0.00790638982089803,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.959,0.00627048642451286,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.27330517922242,0.00594036670117846,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,12.4847629061669,0.618369200526169,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00480510893195669,0.000136024509855508,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.002,0.00282913485079874,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0.001,0.00300133437124357,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0136029861000521,0.00182858504776316,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,5,0,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.519965611184858,0.212561319120327,1000,0.2,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00723935027157215,0.00118765222373772,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.914,0.00886588969026797,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.94,0.00750999334220744,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.367061239526122,0.00859330618885409,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","bonett",NA,"I2","I2 (%)",NA,27.864548757708,0.891132726218801,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00992925063266523,0.00117242978467835,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.908,0.00913980306133562,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.934,0.00785136930732467,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.338566516687192,0.00728260031161358,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,27.2627979941697,0.886946659746233,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00268990036109308,0.000107692462702828,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.006,0.00282346807525284,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.006,0.00282346807525284,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0284947228389305,0.00200290317977733,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.601750763538285,0.190041232038449,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00396047733355727,0.000696137992933365,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.898,0.00957057991973318,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.934,0.00785136930732467,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.257219199328814,0.00681200579839615,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","bonett",NA,"I2","I2 (%)",NA,38.8645879623296,1.02230399426789,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00435623735608385,0.000695366804071379,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.893,0.00977501918156686,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.934,0.00785136930732467,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.238318916853024,0.00579184541135597,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,38.7132806339094,1.0218526129769,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.000395760022526575,1.82177255954241e-05,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.005,0.00264234403172297,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0,0.0014149211999267,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0189002824757893,0.00119631461843838,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,5,0,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.15130732842015,0.0522653621117613,1000,0.8,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00242099855248905,0.000572587561955438,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.923,0.00843036179532053,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.94,0.00750999334220744,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.11326181651787,0.00216504064271811,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","bonett",NA,"I2","I2 (%)",NA,8.72466343180576,0.390663907923686,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00840029650365407,0.00056427977397486,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.895,0.00969407035254026,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.916,0.00877177291087725,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.111055637284549,0.00209315300740639,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,8.46134186096263,0.382031178404294,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00597929795116502,7.13560069951839e-05,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.028,0.0075679107601288,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.024,0.00688995438819964,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00220617923332075,0.000790313184724035,1000,0.2,"10c_icc_scale_pooling",1000
+0.2,20,0,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.263321570843136,0.144694657179286,1000,0.2,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00652495082011733,0.000561884970771702,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.914,0.00886588969026797,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.967,0.00564898220921256,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.207649728351366,0.00280365904999555,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","bonett",NA,"I2","I2 (%)",NA,36.1579164432792,0.628817736607933,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00970531269627203,0.000560438738170219,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.897,0.00961202372032029,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.955,0.00655553201502365,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.199251742877177,0.00275728736006159,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,34.8440683403451,0.635569842231035,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.0031803618761547,4.22063503739064e-05,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.017,0.00476799053414892,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.012,0.00344497719409982,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00839798547418903,0.000449868664245653,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-1.3138481029341,0.101534141066072,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00411120229483227,0.000330062506015771,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.913,0.00891240708226459,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.981,0.00431729081716764,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.151147847562102,0.00190626356034546,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","bonett",NA,"I2","I2 (%)",NA,53.9238092961984,0.630867372044407,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00469118381630216,0.000330379070443779,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.904,0.00931579304192617,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.98,0.00442718872423573,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.147164974702396,0.00186408764612411,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,53.2026269481973,0.641602284400587,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.000579981521469887,1.13607055606883e-05,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.009,0.00298796384314267,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.001,0.001,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00398287285970597,0.00013060373562254,1000,0.8,"10c_icc_scale_pooling",1000
+0.8,20,0,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.721182348001127,0.0473364746823507,1000,0.8,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00519431345794959,0.00143545268258828,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.933,0.00790638982089803,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.878,0.0103496859855746,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.397578295874428,0.00891694802463063,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","bonett",NA,"I2","I2 (%)",NA,23.1985718431933,0.819594682116822,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.0103266565200472,0.0014195715612422,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.935,0.0077958322198467,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.878,0.0103496859855746,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.374453907448222,0.00767877344195285,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,23.1059088993769,0.818297141482142,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00513234306209765,0.000136259234508202,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.002,0.00346525727876128,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0,0.00447437370142683,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0231243884262064,0.00208493288961109,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,5,0.05,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.0926629438164467,0.184592012848915,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.0084974674593778,0.00137553428860849,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.937,0.00768316341099159,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.922,0.00848033018225116,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.493661825812125,0.0104363327015855,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","bonett",NA,"I2","I2 (%)",NA,40.2389910415635,0.968868681218114,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.0110093574972523,0.0013729703218653,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.935,0.0077958322198467,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.917,0.00872416185085994,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.443895106909103,0.00829556550417566,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,39.5718929519072,0.97177667084806,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00251189003787446,0.000101329145267009,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.002,0.00282913485079874,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.005,0.00360388512413867,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0497667189030217,0.00284535000605239,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,5,0.05,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.667098089656327,0.196874825964369,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00678418928417811,0.00101213895767431,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.927,0.00822623850857729,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.923,0.00843036179532053,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.514074388485633,0.0119463946506523,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","bonett",NA,"I2","I2 (%)",NA,64.9340425976482,0.926870434485773,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00682610144880579,0.00101136050074608,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.929,0.00812151463706124,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.918,0.00867617427210864,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.43473589617676,0.00802271049665996,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,64.8709630277599,0.924394826207688,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,4.19121646276752e-05,3.02220857645659e-05,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,0.002,0.002,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.005,0.00264234403172297,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.0793384923088729,0.00454059382230553,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,5,0.05,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.0630795698882779,0.0630742071934663,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00415658930924034,0.000687023992778379,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.944,0.00727076337120113,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.863,0.0108734079294396,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.222361521921211,0.0033763732698803,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","bonett",NA,"I2","I2 (%)",NA,28.6188910376041,0.618443953377501,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.0104562435484888,0.000676584450532188,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.924,0.00837997613361756,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.87,0.0106348483769163,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.221981536774405,0.00328064372916678,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,29.0375062104227,0.614152790433998,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00629965423924851,7.39361010311032e-05,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.02,0.00704625075126124,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,0.007,0.00574316846209338,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00037998514680564,0.000873832380161775,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.2,20,0.05,"agreement","fisher_tf","bonett","I2","I2 (%)",0,0.418615172818572,0.160785044693768,1000,0.196812530958463,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00677970600147221,0.000694078046126145,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.932,0.00796090447122687,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.967,0.00564898220921256,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.305283862620754,0.00296823785112553,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","bonett",NA,"I2","I2 (%)",NA,54.4234372459397,0.546984858873846,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00960561195755692,0.000688744451279734,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.925,0.00832916562447884,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.962,0.00604615580348373,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.295732670915491,0.00285203070688392,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,53.83682348576,0.551405051270196,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,0.00282590595608471,4.74126734869885e-05,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.007,0.00457951656531254,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.005,0.00264234403172297,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00955119170526294,0.000436883441327515,1000,0.5,"10c_icc_scale_pooling",1000
+0.5,20,0.05,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.586613760179698,0.075634336116269,1000,0.5,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","bonett",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00682864394459383,0.000486554446768042,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","bonett",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.938,0.00762600813007697,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","bonett",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.972,0.0052168956286282,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","bonett",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.273533737286158,0.00225227426488111,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","bonett",NA,"I2","I2 (%)",NA,79.933495982781,0.291734735077816,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf",NA,"bias","Bias of the pooled ICC (against the median true ICC)",0,0.00685076589867132,0.000486117593944244,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf",NA,"ci_cov","Coverage of the median true ICC by the 95% CI",0.95,0.934,0.00785136930732467,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf",NA,"pi_cov","Coverage of a new study's true ICC by the 95% PI",0.95,0.966,0.00573096850453743,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf",NA,"pi_width","Width of the 95% prediction interval (ICC scale)",NA,0.263978174248963,0.00208158415606383,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf",NA,"I2","I2 (%)",NA,79.7652270218694,0.292374088353856,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf","bonett","bias","Bias of the pooled ICC (against the median true ICC)",0,2.21219540774839e-05,1.56143500739405e-05,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf","bonett","ci_cov","Coverage of the median true ICC by the 95% CI",0,-0.004,0.00244744560511362,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf","bonett","pi_cov","Coverage of a new study's true ICC by the 95% PI",0,-0.006,0.00244335219932984,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf","bonett","pi_width","Width of the 95% prediction interval (ICC scale)",0,-0.00955556303719452,0.000216580065486185,1000,0.803187469041537,"10c_icc_scale_pooling",1000
+0.8,20,0.05,"agreement","fisher_tf","bonett","I2","I2 (%)",0,-0.168268960911674,0.0149215298668064,1000,0.803187469041537,"10c_icc_scale_pooling",1000

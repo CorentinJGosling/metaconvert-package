@@ -6,8 +6,17 @@
 #' @param mean_sd_nexp standard deviation of participants in the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#'   The effect size itself depends on \code{smd_denom}.
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
 #' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
@@ -16,19 +25,10 @@
 #' from the means and standard deviations of two independent groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **The Z returned here is not Fisher's z under the default.** \code{smd_to_cor}
-#' chooses two things at once. It chooses which correlation is estimated, the biserial
-#' under "viechtbauer" (the default) or the point-biserial under "lipsey_cooper", and
-#' it chooses which transform fills the Z column. "lipsey_cooper" returns Fisher's z,
-#' \eqn{atanh(r)}; "viechtbauer" returns a variance-stabilising transform, which is a
-#' different function of the correlation: at a point-biserial rho = 0.75 it
-#' returns 1.0925 where \eqn{atanh(r)} of its own R is 1.7468.
-#'
-#' This matters when pooling. \code{es_from_pearson_r()}, \code{es_from_fisher_z()},
-#' the odds-ratio routes and \code{es_from_2x2()} all report Fisher's z, so a
-#' \code{measure = "z"} review that mixes those studies with SMD studies pools two
-#' transforms. \code{convert_df()} reports this as flag E8; setting
-#' \code{smd_to_cor = "lipsey_cooper"} puts every row on Fisher's z.
+#' Under the default `smd_to_cor = "viechtbauer"`, the `z` column holds a
+#' variance-stabilizing transform of the biserial correlation, not Fisher's z. Read
+#' [es_from_cohen_d()] before pooling these rows with correlation studies on
+#' `measure = "z"`; `smd_to_cor = "lipsey_cooper"` returns Fisher's z.
 #'
 #' **To estimate a mean difference**  (formulas 12.1-12.6 in Cooper):
 #' \deqn{md = mean\_exp - mean\_nexp}
@@ -46,11 +46,13 @@
 #' \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
 #' \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -169,7 +171,10 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
   se_n2 <- mean_sd_nexp^2 / n_nexp
   md_df <- (se_e2 + se_n2)^2 / (se_e2^2 / (n_exp - 1) + se_n2^2 / (n_nexp - 1))
   md_df <- ifelse(is.finite(md_df) & md_df > 0, md_df, n_exp + n_nexp - 2)
-  es$md_se <- ifelse(!is.na(es$md), sqrt(se_e2 + se_n2), NA)
+  # Both arm SDs zero (a floor-effect IQR of 0 in both groups) gives md_se = 0, a
+  # zero-width interval and an infinite weight, which measure = "md" then selected; the
+  # SMD is already refused for that pooled SD (audit 2026-10-07)
+  es$md_se <- ifelse(!is.na(es$md) & (se_e2 + se_n2) > 0, sqrt(se_e2 + se_n2), NA)
   es$md_ci_lo <- ifelse(!is.na(es$md), es$md - qt(.975, md_df) * es$md_se, NA)
   es$md_ci_up <- ifelse(!is.na(es$md), es$md + qt(.975, md_df) * es$md_se, NA)
 
@@ -180,12 +185,21 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'
 #' @param mean_exp mean of participants in the experimental/exposed group.
 #' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
-#' @param mean_se_exp standard error of participants in the experimental/exposed group.
-#' @param mean_se_nexp standard error of participants in the non-experimental/non-exposed group.
+#' @param mean_se_exp standard error of the mean of the experimental/exposed group.
+#' @param mean_se_nexp standard error of the mean of the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#'   The effect size itself depends on \code{smd_denom}.
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
 #' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
@@ -198,11 +212,13 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #' \deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
 #' Then, calculations of the \code{\link{es_from_means_sd}()} are applied.
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -259,8 +275,16 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' @param mean_sd_pooled pooled standard deviation across both groups.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
 #'
 #' @details
@@ -268,19 +292,10 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' from the means of two independent groups and the pooled standard deviation across the groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **The Z returned here is not Fisher's z under the default.** \code{smd_to_cor}
-#' chooses two things at once. It chooses which correlation is estimated, the biserial
-#' under "viechtbauer" (the default) or the point-biserial under "lipsey_cooper", and
-#' it chooses which transform fills the Z column. "lipsey_cooper" returns Fisher's z,
-#' \eqn{atanh(r)}; "viechtbauer" returns a variance-stabilising transform, which is a
-#' different function of the correlation: at a point-biserial rho = 0.75 it
-#' returns 1.0925 where \eqn{atanh(r)} of its own R is 1.7468.
-#'
-#' This matters when pooling. \code{es_from_pearson_r()}, \code{es_from_fisher_z()},
-#' the odds-ratio routes and \code{es_from_2x2()} all report Fisher's z, so a
-#' \code{measure = "z"} review that mixes those studies with SMD studies pools two
-#' transforms. \code{convert_df()} reports this as flag E8; setting
-#' \code{smd_to_cor = "lipsey_cooper"} puts every row on Fisher's z.
+#' Under the default `smd_to_cor = "viechtbauer"`, the `z` column holds a
+#' variance-stabilizing transform of the biserial correlation, not Fisher's z. Read
+#' [es_from_cohen_d()] before pooling these rows with correlation studies on
+#' `measure = "z"`; `smd_to_cor = "lipsey_cooper"` returns Fisher's z.
 #'
 #' **To estimate a mean difference**  (formulas 12.1-12.6 in Cooper):
 #' \deqn{md = mean\_exp - mean\_nexp}
@@ -294,11 +309,13 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
 #' \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -325,6 +342,10 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' )
 es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, n_nexp,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_means) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("mean_exp", "mean_nexp", "mean_sd_pooled", "n_exp", "n_nexp", "reverse_means"),
+                        environment(), "es_from_means_sd_pooled")
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
   reverse_means[is.na(reverse_means)] <- FALSE
   if (length(reverse_means) == 1) reverse_means = c(rep(reverse_means, length(mean_exp)))
@@ -366,8 +387,17 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #' @param mean_ci_up_nexp upper bound of the 95% CI of the mean of the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#'   The effect size itself depends on \code{smd_denom}.
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
 #' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
 #' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
@@ -382,7 +412,10 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #' Calculations of the \code{\link{es_from_means_se}()} are then applied.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr

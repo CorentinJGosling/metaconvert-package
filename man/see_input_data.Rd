@@ -14,51 +14,55 @@ see_input_data(
 )
 }
 \arguments{
-\item{measure}{Target effect size measure. One of "all", "d", "g", "md", "or", "rr",
-"nnt", "r", "z", "irr", "logvr" or "logcvr". Default is "all". This table is built
-from the measure = "d" hierarchy, so the eleven remaining metaConvert measures - the
-within-group family (dw, gw, mdw), the partial-correlation family (rp, zp), the
-hazard ratio, the risk difference and the psychometric measures (prop, alpha, omega,
-icc) - are not covered by it; use \code{\link{data_extraction_sheet}()} for those.}
+\item{measure}{effect size measure whose input data are listed: \code{"all"}
+(default), \code{"d"}, \code{"g"}, \code{"md"}, \code{"or"}, \code{"rr"}, \code{"nnt"}, \code{"r"}, \code{"z"},
+\code{"irr"}, \code{"logvr"} or \code{"logcvr"}. The table is built from the \code{measure = "d"}
+hierarchy, so it does not cover the twelve other measures: the within-group
+measures (dw, gw, mdw), the partial correlations (rp, zp), the hazard ratio,
+the risk difference and the psychometric measures (prop, alpha, omega, icc,
+sem). Use \code{\link[=data_extraction_sheet]{data_extraction_sheet()}} for those.}
 
-\item{type_of_measure}{One of "natural+converted" or "natural" (see details).}
+\item{type_of_measure}{which input data to include: \code{"natural"} (default; the
+input data from which \code{measure} is estimated directly) or
+\code{"natural+converted"} (also the input data that metaConvert converts into
+\code{measure}).}
 
-\item{name}{Name of the file created}
+\item{name}{name of the file to create, without its extension (default
+\code{"mcv_input_data"}). Ignored when \code{extension = "data.frame"}.}
 
-\item{extension}{Extension of the file created. Most common are ".xlsx", ".csv" or ".txt". It is also possible to generate an R dataframe object by using the "data.frame" extension.}
+\item{extension}{\code{"data.frame"} (default) returns the table in R. A file
+extension, such as \code{".xlsx"}, \code{".csv"} or \code{".txt"}, writes the table to a file
+of that format in the working directory. See Details.}
 
-\item{verbose}{logical variable indicating whether some information should be printed (e.g., the location where the sheet is created when using ".xlsx", ".csv" or ".txt" extensions)}
+\item{verbose}{whether to print the location of the file created (default
+\code{TRUE}).}
 }
 \value{
-This function returns a table dataset presenting the input data enabling to
-compute each effect size measure.
+With \code{extension = "data.frame"}, a data frame with one row per type of input
+data, giving its name in the hierarchy (\code{hierarch_name}, the name to use in the
+\code{hierarchy} argument of \code{\link[=convert_df]{convert_df()}}), a description (\code{name_input_data}), the
+section of \url{https://metaconvert.org/input.html} that lists it
+(\code{list_input_data}), the R function that uses it (\code{corresponding_R_function}),
+the measures it estimates directly or by conversion
+(\code{natural_effect_size_measure}, \code{converted_effect_size_measure}) and whether it
+is adjusted input data (\code{adjusted_input_data}). With another extension, the
+table is written to a file in the working directory.
 }
 \description{
-Overview of effect size measures generated from each type of input data
+Lists the types of input data that \code{\link[=convert_df]{convert_df()}} can use and the effect size
+measures estimated or converted from each.
 }
 \details{
-This function generates, on your computer or in the console,
-a dataset showing each effect size measure computed from each type of input data.
-The exact combination and names of input data required are available in the links.
-
-The \code{measure} argument allows to filter the dataset created.
-Only the input data allowing to estimate the selected effect size measure will be shown. Default is "all".
-The \code{type_of_measure} argument allows to filter the dataset created.
-\itemize{
-\item If "natural+converted" is selected, the dataset will contain all input data allowing to naturally estimate
-and to convert the selected effect size measure
-\item If "natural" is selected, the dataset will contain all input data allowing to naturally estimate
-the selected effect size measure
-}
+Each row of the table is one type of input data. The table is designed to be
+used with the tables at \url{https://metaconvert.org/input.html}, which give the
+exact combination of input data that each method requires.
 \subsection{Extension}{
 
-You can export a file in various formats outside R
-(by indicating, for example, ".txt", ".xlsx", or ".csv") in the \code{extension} argument.
-You can also visualise this dataset directly in R by setting
-\code{extension = "data.frame"}.
-
-This table is designed to be used in combination with tables showing the combination of input data
-leading to estimate each of the effect size measures (https://metaconvert.org/input.html)
+With the default \code{extension = "data.frame"}, the table is returned in R and no
+file is written. With a file extension, the table is written to the working
+directory as \code{name} followed by the extension: for example,
+\code{extension = ".xlsx"} writes \code{mcv_input_data.xlsx} unless you give another
+\code{name}.
 }
 }
 \examples{

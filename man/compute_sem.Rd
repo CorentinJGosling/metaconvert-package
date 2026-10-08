@@ -23,45 +23,25 @@ ICC, but \eqn{SEM = SD \sqrt{1 - \rho}} holds for any reliability
 \eqn{\rho} (Cronbach's alpha, McDonald's omega); \code{reliability} is an
 alias of this argument.}
 
-\item{n_sample}{sample size (used for the SEM sampling-variance estimation).
-Required in both variance regimes: it feeds \eqn{Var(SD)} in the
-external-\code{icc_se} delta method and the degrees of freedom of the
-same-sample chi-square variance, so when it is omitted the SEM standard
-error and CI are \code{NA}.}
+\item{n_sample}{sample size. It is needed for the standard error and the interval
+of the SEM in both cases described in Details; without it they are \code{NA}.}
 
-\item{icc_se}{standard error of the ICC (optional), on the raw ICC scale.
-Note that \code{\link{es_from_icc}} under its default
-\code{icc_to_es = "bonett"} returns a column named \code{icc_se} on the
-\eqn{\ln(1 - ICC)} scale: that value must be converted first
-(\code{raw_se = bonett_se * (1 - icc)}) before being passed here (or use
-\code{icc_to_es = "raw"}, which returns the raw-scale SE directly).
-When supplied, the ICC is treated as an independent external estimate;
-when omitted, the ICC and SD are assumed to come from the same sample
-(see Details). A scale mix-up is warned about when the supplied value
-exceeds \eqn{1 - \rho}, or, when \code{n_sample} is known, when it exceeds
-\eqn{3 (1 - \rho) / \sqrt{n - 2}}: a raw-scale SE from a sample of that
-size cannot be larger (for alpha and for a k-measurement ICC alike,
-\eqn{se_{raw} \le 2 (1 - \rho) / \sqrt{n - 2}}), whereas the Bonett SE
-shrinks like \eqn{1/\sqrt{n}} and so, for a large sample, sits BELOW
-\eqn{1 - \rho} -- the only gate this function used to have, which went
-blind exactly on the large normative samples where the mix-up costs most
-(at \eqn{\rho = 0.94}, n = 1500 the Bonett SE is 0.050 against a gate of
-0.056, and the SEM standard error came out 17.8 times too large with no
-warning). The n-aware gate can misfire when the reliability comes from a
-sample much smaller than the one behind \code{sd} (the raw SE then scales
-with the smaller n); it is a warning only and the value is used as given.}
+\item{icc_se}{standard error of the reliability coefficient (optional), on the
+coefficient scale by default. If it comes from the \code{*_se} column of
+\code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} or
+\code{\link{es_from_omega}} under their default \code{*_to_es = "bonett"}, set
+\code{icc_se_scale = "bonett"}. Supplying it treats the coefficient as an
+external estimate, independent of \code{sd}; leave it out when both come from
+the same sample (see Details).}
 
-\item{n_measurements}{the k behind the reliability coefficient; must be >= 2;
-only used when \code{icc_se} is not supplied. For a test-retest or
-inter-rater ICC it is the number of occasions or raters, and the default 2
-is right. \strong{For Cronbach's alpha (or omega) it is the number of
-items, \code{n_items}, not 2}: \eqn{SD^2 (1 - \alpha) = k \times MSE} from the
-persons-by-items ANOVA (Hoyt), so the residual behind the same-sample
-chi-square variance carries \eqn{(n - 1)(k - 1)} degrees of freedom with
-\eqn{k} the item count. Left at the default on a 47-item scale, the SEM
-standard error is \eqn{\sqrt{46} = 6.8} times too large and the exact
-chi-square interval correspondingly too wide, which goes straight into the
-weights of a pooled SDC/MDC. The SEM itself does not depend on k.}
+\item{n_measurements}{k, the number of measurements behind the reliability (at
+least 2), used only when \code{icc_se} is not supplied. For a test-retest or
+inter-rater ICC it is the number of occasions or raters, and the default 2 is
+right. For alpha or omega, set it to the number of items, \code{n_items}: under
+the strict model the residual behind the SEM then has \eqn{(n - 1)(k - 1)}
+degrees of freedom, and the default 2 would give an SEM standard error
+\eqn{\sqrt{k - 1}} times the model's (6.8 times at 47 items). That model is
+optimistic for Likert items (see Details). The SEM itself does not depend on k.}
 
 \item{reliability}{alias of \code{icc}, for callers whose coefficient is an
 alpha or an omega rather than an ICC. Supply one of the two, not both.}
@@ -71,24 +51,26 @@ alpha or an omega rather than an ICC. Supply one of the two, not both.}
 \item{icc_se_scale}{the scale \code{icc_se} is on: \code{"raw"} (default, the
 coefficient scale) or \code{"bonett"}, the \eqn{\ln(1 - \rho)} scale that
 \code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} and
-\code{\link{es_from_omega}} return under their default \code{*_to_es =
-"bonett"}. Under \code{"bonett"} the SE is converted here
-(\code{raw_se = bonett_se * (1 - rho)}), so those routes' \code{*_se}
-columns can be passed straight through.}
+\code{\link{es_from_omega}} return under their default
+\code{*_to_es = "bonett"}. Under \code{"bonett"} the standard error is converted
+here (\code{raw_se = bonett_se * (1 - rho)}), so the \code{*_se} columns of
+those functions can be passed straight through.}
 }
 \value{
 A data.frame with the SEM, its standard error and 95\% CI.
 }
 \description{
-Compute Standard Error of Measurement (SEM) from reliability and SD
+Computes one study's SEM, \eqn{SD \sqrt{1 - \rho}}, with a standard error and a
+95\% confidence interval, from the score SD and a reliability coefficient (ICC,
+alpha or omega). To pool SEMs across studies, use
+\code{convert_df(measure = "sem")} and \code{\link{sem_backtransform}} instead.
 }
 \details{
-Computes the standard error of measurement (SEM) from a reliability
-coefficient and the standard deviation of scores:
+The standard error of measurement is
 
 \deqn{SEM = SD \times \sqrt{1 - ICC}}
 
-The sampling variance of SEM is computed in one of two ways:
+The sampling variance of the SEM is computed in one of two ways:
 \enumerate{
 \item \strong{When \code{icc_se} is supplied}, the ICC is treated as an external
 estimate, independent of the within-sample SD, and the bivariate delta method
@@ -97,67 +79,70 @@ estimate, independent of the within-sample SD, and the bivariate delta method
 with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}.
 \item \strong{When \code{icc_se} is not supplied}, the ICC and SD are assumed to come
 from the same reliability sample, where they are strongly positively
-correlated. Because \eqn{SEM = SD\sqrt{1 - ICC}} equals the within-subject
-residual root-mean-square \eqn{\sqrt{MSE}}, and \eqn{MSE / \sigma_e^2} follows
-a scaled chi-square with \eqn{(n-1)(k-1)} degrees of freedom, the leading-order
-(first-order in \eqn{MSE}) sampling variance implied by that chi-square is
+correlated. The SEM, \eqn{SD\sqrt{1 - ICC}}, then equals the within-subject
+residual root mean square \eqn{\sqrt{MSE}}, and \eqn{MSE / \sigma_e^2} follows a
+scaled chi-square with \eqn{(n-1)(k-1)} degrees of freedom. The leading-order
+sampling variance implied by that chi-square is
 \deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}
-where \eqn{k} is the number of measurement occasions/raters
+where \eqn{k} is the number of measurement occasions or raters
 (\code{n_measurements}, default 2 for test-retest). Treating the same-sample SD
 and ICC as independent (the delta method of case 1) would overestimate this
-variance by roughly 2-6x, so the same-sample form is used instead.
+variance by roughly 2-6x, so the same-sample form is used instead. At small
+degrees of freedom the reported standard error runs slightly below the true
+sampling SD of the SEM (0.974 of it at \eqn{df = 4}, 0.987 at \eqn{df = 9}, 0.995
+at \eqn{df = 24}), so it is at most about 2.6\% too small. The interval below does
+not depend on this variance.
 }
 
-That expression is a leading-order form, not an exact one: the exact variance
-of \eqn{\sqrt{MSE}} is \eqn{\sigma_e^2 (1 - c_1^2)} with
-\eqn{c_1 = \sqrt{2/df}\,\Gamma((df+1)/2)/\Gamma(df/2)}, which the formula above
-overstates by 7.4\% (3.6\% on the SE scale) at \eqn{df = 4} and by under 1.1\%
-from \eqn{df = 24}. In practice the two errors run in opposite directions,
-because the reported SE substitutes the estimate \eqn{\widehat{SEM}} (whose
-expectation is \eqn{c_1 \sigma_e < \sigma_e}) for \eqn{\sigma_e}: the reported
-SE divided by the true sampling SD of the SEM is 0.974 at \eqn{df = 4}, 0.987
-at \eqn{df = 9} and 0.995 at \eqn{df = 24}, i.e. mildly \emph{anti}-conservative,
-by at most about 2.6\%. The interval below is not affected -- it inverts the
-chi-square directly rather than going through a variance.
-
-The 95\% CI is likewise regime-specific. In the same-sample regime (case 2)
-the degrees of freedom \eqn{df = (n - 1)(k - 1)} are known, so the exact
-chi-square interval
+The 95\% interval also depends on the case. In the same-sample case the degrees of
+freedom \eqn{df = (n - 1)(k - 1)} are known, so the exact chi-square interval
 \deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}
-is returned; the symmetric Wald interval undercovers at small df (89.7\%
-instead of 95\% at n = 10, k = 2). When \code{icc_se} is supplied (case 1)
-the df behind the external estimate is unknown, so the Wald interval
+is returned; a symmetric Wald interval would cover less at small df (89.7\%
+instead of 95\% at n = 10, k = 2). When \code{icc_se} is supplied, the degrees of
+freedom behind the external estimate are unknown, so the Wald interval
 \eqn{SEM \pm 1.96 \times SE}, truncated at 0, is kept.
 
-\strong{ICC type.} The case-2 variance and chi-square interval are calibrated for a
-\emph{consistency} ICC(3,1), where \eqn{SD^2 (1 - ICC) = MSE} exactly and the
-residual carries all \eqn{(n-1)(k-1)} degrees of freedom. They are
-\strong{anti-conservative for an absolute-agreement ICC(2,1)} -- the estimand
-\code{\link{es_from_icc}} returns by default -- because there
-\eqn{SD^2 (1 - ICC)} also absorbs the systematic rater/occasion variance,
-whose sampling variability is dominated by a mean square carrying only
-\eqn{k - 1} degrees of freedom, not \eqn{(n-1)(k-1)}. Measured (two-way
-random-effects simulation, systematic occasion effect worth 5\% of the total
-variance): the reported SE is 0.61 times the empirical sampling SD at
-\eqn{n = 30} and 0.37 times it at \eqn{n = 100}, with nominal-95\% coverage of
-0.80 and 0.51. As with the V31 note \code{\link{es_from_icc}} carries, the
-failure gets \emph{worse} as n grows, because the reported SE shrinks like
-\eqn{1/\sqrt{n}} while the true sampling SD does not. The closed form is still
-computed on that path -- summary data hold no rater-variance component with
-which to widen it -- so when the ICC is an absolute-agreement one and a
-systematic occasion or rater effect is plausible, read the SE and CI as a
-lower bound on the uncertainty. A consistency ICC(3,1) is unaffected
-(measured coverage 0.949 at \eqn{n = 30}, 0.957 at \eqn{n = 100}).
+\strong{The scale warning.} \code{compute_sem()} warns of a possible scale mix-up
+when a supplied \code{icc_se} exceeds \eqn{1 - \rho} or, when \code{n_sample} is
+known, \eqn{3 (1 - \rho) / \sqrt{n - 2}}. A coefficient-scale standard error from
+a sample of that size cannot be larger (for alpha and for a k-measurement ICC
+alike, \eqn{se_{raw} \le 2 (1 - \rho) / \sqrt{n - 2}}). The second test matters in
+large samples, where a standard error on the \eqn{\ln(1 - \rho)} scale shrinks like
+\eqn{1/\sqrt{n}} and falls below \eqn{1 - \rho}: at \eqn{\rho = 0.944} and
+n = 1500 it is 0.050 against 0.056, although it is 17.9 times
+(\eqn{1/(1 - \rho)}) the coefficient-scale value. The warning can misfire when the
+reliability comes from a much smaller sample than \code{sd}. The value is always
+used as given.
 
-\strong{Which regime a reliability generalisation is in.} When alpha (or omega) and
-the SD are read from the same table of the same study -- the usual case, and the
-design requirement of a COSMIN-style RG -- the coefficient is not an external
-estimate and \code{icc_se} must \emph{not} be passed, even though the
-\code{es_from_cronbach_alpha()} / \code{es_from_omega()} output makes it easy to.
-Passing it switches to the delta-method regime, which treats SD and reliability
-as independent and overstates the SEM standard error by 2-6x (measured +42\\% on
-a real 47-item row). Use \code{n_measurements = n_items} instead (see the
-argument).
+\strong{ICC type.} The same-sample variance and interval are calibrated for a
+consistency ICC(3,1), where \eqn{SD^2 (1 - ICC) = MSE} exactly. For an
+absolute-agreement ICC(2,1), the default of \code{\link{es_from_icc}},
+\eqn{SD^2 (1 - ICC)} also contains the systematic rater or occasion variance,
+whose sampling error rests on only \eqn{k - 1} degrees of freedom. The standard
+error is then too small, and more so as n grows, as for the ICC itself (see
+\code{\link{es_from_icc}}). In simulations with two occasions, an occasion effect
+worth 5\% of the total variance and an agreement ICC of 0.85, the reported standard
+error was 0.66 times the empirical one at n = 30 and 0.40 times at n = 100 (95\%
+coverage 0.803 and 0.515). The larger the occasion's share of the error, the worse
+the coverage: 0.870 and 0.678 at an agreement ICC of 0.80, 0.623 and 0.298 at 0.90.
+Summary data hold no rater-variance component to widen it with, so the formula is
+still applied. With an agreement ICC and a plausible systematic occasion or rater
+effect, read the standard error and interval as a lower bound on the uncertainty. A
+consistency ICC is unaffected (coverage 0.927 to 0.956 in the same simulations).
+
+\strong{Alpha or omega from the same table as the SD.} In a reliability generalisation,
+the coefficient and the SD usually come from the same table of the same study. The
+coefficient is then not an external estimate: do not pass \code{icc_se}, even though
+\code{es_from_cronbach_alpha()} and \code{es_from_omega()} return one. Passing it
+switches to the delta method of case 1, which treats the two as independent and
+overstates the SEM standard error (by 42\% on a real 47-item row, even against the
+same-sample form with the default \code{n_measurements = 2}). Set
+\code{n_measurements = n_items} instead. The strict model behind it is accurate for
+symmetric items but optimistic for skewed or floor-affected Likert items, while
+\eqn{df = n - 1} is too conservative on Likert items; for binary items even
+\eqn{df = n - 1} can be too small (see \code{\link{es_from_sem}} for the simulated
+ratios). \code{convert_df(measure = "sem")} pools with \eqn{df = n - 1} unless
+\code{sem_df = "nk"}.
 
 Degenerate inputs: \code{n_measurements} = 1 makes the same-sample df zero,
 so the SE and CI are returned as \code{NA} with a warning; an ICC > 1 is

@@ -1,6 +1,6 @@
 Package: metaConvert
 Type: Package
-Title: An Automatic Suite for Estimation of Various Effect Size Measures 
+Title: An Automatic Suite for Estimation of Various Effect Size Measures
 Version: 2.0.1
 Authors@R: c(
         person(given = c("Corentin", "J."), family= "Gosling",  role = c("aut", "cre"),
@@ -27,8 +27,24 @@ Authors@R: c(
                family= "Radua",  role = "aut",
                email = "radua@clinic.cat"))
 Maintainer: Corentin J. Gosling <corentin.gosling@parisnanterre.fr>
-Description: Automatically estimate 22 effect size measures from a well-formatted dataset, including Cohen's d, Hedges' g, mean difference, their within-group counterparts, odds ratio, risk ratio, incidence rate ratio, hazard ratio, risk difference, number needed to treat, Pearson correlation, Fisher's z, partial correlation and its Fisher's z, log variability ratio, log coefficient of variation ratio, Cronbach's alpha, McDonald's omega, intraclass correlation coefficient, and single-group proportion. Provides a two-tier quality-flag diagnostic system for input validation and post-computation plausibility checks, missing-data guidance that tells users which columns would unlock additional estimators, post-hoc correction for attenuation due to measurement error, and standalone psychometric utilities (standard error of measurement, smallest detectable change, change-score reliability). Various other functions can help, for example, removing dependency between several effect sizes, or identifying differences between two datasets.
-    This package is mainly designed to assist in conducting a systematic review with a meta-analysis but can be useful to any researcher interested in estimating an effect size.
+Description: Automatically estimates 23 effect size measures from the summary
+    statistics reported in primary studies, entered in a wide-format dataset:
+    Cohen's d, Hedges' g and the mean difference, with their within-group
+    counterparts; odds ratio, risk ratio, incidence rate ratio, hazard ratio,
+    risk difference and number needed to treat; Pearson and partial
+    correlations and their Fisher's z; log variability ratio and log
+    coefficient of variation ratio; Cronbach's alpha, McDonald's omega, the
+    intraclass correlation coefficient and the standard error of measurement;
+    and single-group proportions. Quality flags check the input data and the
+    computed effect sizes; for rows without an effect size, a guidance column
+    names the input columns that are missing. Standalone functions correct
+    correlations for attenuation due to measurement error and compute the
+    standard error of measurement, the smallest detectable change and the
+    reliability of change scores. Other functions remove the dependency
+    between several effect sizes and identify the differences between two
+    datasets. The package is designed for systematic reviews with
+    meta-analysis but can be useful to any researcher who needs an effect
+    size.
 Imports: compareDF, metafor, estimraw, rio
 URL: https://metaconvert.org/, https://github.com/CorentinJGosling/metaconvert-package
 BugReports: https://github.com/CorentinJGosling/metaconvert-package/issues

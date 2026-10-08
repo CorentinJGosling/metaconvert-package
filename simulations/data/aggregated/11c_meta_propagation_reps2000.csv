@@ -1,37 +1,397 @@
-"K","tau2","response_mix","confound","M_valid","cov_reml_hk","cov_reml_z","cov_fe","cov_oracle_hk","cov_mcse","bias_mu","tau2_est","tau2_true","i2_rep","i2_true","i2_inflation","pi_coverage"
-10,0,"lik5_skew","none",1998,0.941941941941942,0.948448448448448,0.935,0.945472736368184,0.00523173307875124,-0.00445485693946034,0.000987219418286244,0,12.8668664482689,0,12.8668664482689,0.947947947947948
-30,0,"lik5_skew","none",2000,0.9375,0.942,0.928,0.9405,0.00541265877365274,-0.00429173554640261,0.000569958662466941,0,10.0793234580111,0,10.0793234580111,0.9525
-10,0.01,"lik5_skew","none",1999,0.931965982991496,0.898949474737369,0.634,0.931965982991496,0.00563192276634885,-0.00759359838384542,0.0103937332397184,0.01,60.6564395528466,67.6828298300769,-7.02639027723021,0.978989494747374
-30,0.01,"lik5_skew","none",2000,0.939,0.931,0.6135,0.937,0.00535158854920668,-0.00737269617876307,0.0103450796885727,0.01,68.9896231166983,69.1544274025278,-0.164804285829447,1
-10,0.06,"lik5_skew","none",2000,0.949,0.9265,0.326,0.949,0.00491929873051028,-0.00789078298511289,0.0608027718252245,0.06,90.7261385061108,92.4467636128505,-1.72062510673966,0.9995
-30,0.06,"lik5_skew","none",2000,0.953,0.944,0.3235,0.9535,0.00473238840333293,-0.00846233411744197,0.0601954624104668,0.06,93.0562148934447,93.0441899605988,0.0120249328458897,1
-10,0,"bin_10","none",2000,0.9425,0.9025,0.7305,0.9425,0.00520546587732549,-0.0183104078958501,0.0101987478471357,0,55.4753342669628,0,55.4753342669628,0.981
-30,0,"bin_10","none",2000,0.887,0.8475,0.6535,0.893,0.00707923018413725,-0.0188643910368246,0.00864265982580973,0,62.6968456415894,0,62.6968456415894,0.9995
-10,0.01,"bin_10","none",2000,0.938,0.8925,0.531,0.9285,0.00539240206216117,-0.0211119123376528,0.0208541231703089,0.01,75.7045192745014,46.1257205139805,29.5787987605208,0.997
-30,0.01,"bin_10","none",2000,0.8965,0.868,0.5125,0.894,0.00681130494105205,-0.0212120714667781,0.0200769773356814,0.01,81.1271015516849,47.4089968979437,33.7181046537412,1
-10,0.06,"bin_10","none",2000,0.9455,0.904,0.3055,0.9415,0.00507591124823908,-0.0227324255313649,0.070104906757569,0.06,92.1616603667277,83.4356696205024,8.72599074622525,1
-30,0.06,"bin_10","none",2000,0.935,0.9245,0.306,0.9315,0.00551248582764618,-0.0237220941830605,0.0725261299591398,0.06,94.1533423239761,84.2351299945344,9.91821232944166,1
-10,0,"lik5_skew","sb_tied",2000,0.9415,0.9135,0.114,0.9415,0.0052477495176504,0.000562016437062132,0.367751593003274,0,98.6479459835106,0,98.6479459835106,0.9995
-30,0,"lik5_skew","sb_tied",2000,0.947,0.9385,0.0995,0.947,0.0050095408971282,-0.0102486438179713,0.37007637553838,0,98.8641022688078,0,98.8641022688078,1
-10,0.01,"lik5_skew","sb_tied",2000,0.949,0.9255,0.1255,0.949,0.00491929873051028,-0.00687037412349113,0.382459946376336,0.01,98.686642658518,67.7568342456923,30.9298084128257,0.9985
-30,0.01,"lik5_skew","sb_tied",2000,0.9445,0.9345,0.106,0.9445,0.00511955808639769,-0.00589496936479194,0.379524339271591,0.01,98.8837240357897,68.9825717413951,29.9011522943946,1
-10,0.06,"lik5_skew","sb_tied",2000,0.9435,0.915,0.1195,0.9435,0.00516273909857936,-0.00513789666869892,0.42480559470081,0.06,98.802459160616,92.5118744404659,6.29058472015008,1
-30,0.06,"lik5_skew","sb_tied",2000,0.9535,0.9425,0.1165,0.9535,0.00470838348055891,-0.0110929796105939,0.42866071040178,0.06,99.0033034069071,93.0125436754872,5.99075973141991,1
-10,0,"bin_10","sb_tied",2000,0.944,0.921,0.132,0.943,0.00514120608417908,-0.0238264646345111,0.359974707273362,0,98.616838418026,0,98.616838418026,1
-30,0,"bin_10","sb_tied",2000,0.9445,0.932,0.108,0.946,0.00511955808639769,-0.0247499017438506,0.359925391652968,0,98.8268178948451,0,98.8268178948451,1
-10,0.01,"bin_10","sb_tied",2000,0.9525,0.9245,0.1215,0.953,0.00475624589355933,-0.0324053401031357,0.368822855714516,0.01,98.6264288418133,46.1773813218121,52.4490475200011,1
-30,0.01,"bin_10","sb_tied",2000,0.9535,0.947,0.106,0.954,0.00470838348055891,-0.0303720968576224,0.37069098893077,0.01,98.8621103281487,47.4082027948112,51.4539075333375,1
-10,0.06,"bin_10","sb_tied",2000,0.9465,0.9135,0.1215,0.946,0.00503178646208283,-0.0238791255062192,0.419731531178284,0.06,98.7643097649494,83.295273018675,15.4690367462744,1
-30,0.06,"bin_10","sb_tied",2000,0.9495,0.9375,0.104,0.95,0.00489641450451246,-0.0239931753706568,0.42019217751382,0.06,98.976851469714,84.2446502852985,14.7322011844156,1
-10,0,"lik5_skew","n_tied",1999,0.784892446223112,0.711855927963982,0.416,0.783891945972987,0.00919023270821372,0.0233017395223577,0.0051764322558517,0,39.645111245104,0,39.645111245104,0.856928464232116
-30,0,"lik5_skew","n_tied",2000,0.6245,0.563,0.082,0.607,0.0108281981418886,0.0263623423498731,0.00426892143699563,0,43.4626481332861,0,43.4626481332861,0.903
-10,0.01,"lik5_skew","n_tied",1998,0.931431431431431,0.895895895895896,0.4075,0.930965482741371,0.00565379743286978,0.00570368544832735,0.0165851844471223,0.01,71.7822776404855,67.6187525588274,4.16352508165814,0.990990990990991
-30,0.01,"lik5_skew","n_tied",2000,0.9255,0.9085,0.187,0.9225,0.00587153089066216,0.00931769503488749,0.0162006590673972,0.01,77.7293537609134,69.0430818075102,8.68627195340325,1
-10,0.06,"lik5_skew","n_tied",2000,0.9475,0.915,0.272,0.9475,0.00498717104178311,-0.00198881191900288,0.0670486286378886,0.06,91.9375043651785,92.5799138691487,-0.642409503970228,1
-30,0.06,"lik5_skew","n_tied",2000,0.9505,0.9415,0.2385,0.9505,0.0048502448391808,-0.0043206599011474,0.0668567131355818,0.06,93.6906186938376,93.0249935984671,0.66562509537053,1
-10,0,"bin_10","n_tied",2000,0.9355,0.8945,0.511,0.907,0.00549271107923947,-0.00424400742076166,0.0167266589465903,0,69.7817107888968,0,69.7817107888968,0.989
-30,0,"bin_10","n_tied",2000,0.9375,0.9095,0.2685,0.785,0.00541265877365274,-0.00454230012011358,0.0159874554968178,0,76.6613101297104,0,76.6613101297104,0.9995
-10,0.01,"bin_10","n_tied",2000,0.955,0.9125,0.452,0.941,0.00463546114210873,-0.0114456910560672,0.0278111796519328,0.01,81.2753113696141,46.1968219605979,35.0784894090162,0.995
-30,0.01,"bin_10","n_tied",2000,0.9385,0.925,0.3165,0.934,0.00537204569973116,-0.0119344811724948,0.0277021171211127,0.01,85.749782500155,47.3573413636109,38.3924411365441,1
-10,0.06,"bin_10","n_tied",2000,0.942,0.904,0.291,0.9425,0.00522666241496426,-0.0178051437674564,0.0780709136151069,0.06,92.8168207776969,83.5501183055559,9.26670247214108,0.9995
-30,0.06,"bin_10","n_tied",2000,0.947,0.939,0.2755,0.956,0.0050095408971282,-0.0187243896292292,0.0787700850557779,0.06,94.5525226569026,84.2376767521143,10.3148459047884,1
+"K","tau2","response_mix","confound","method","vs","metric","metric_label","ideal","value","mcse","n_valid","study","nrep"
+10,0,"lik5_skew","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.941941941941942,0.00523173307875124,1998,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00445485693946034,0.000488922667503658,1998,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.000987219418286244,4.03622656371332e-05,1998,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_hk",NA,"I2","I2 reported (%)",NA,12.8668664482689,0.395439566525417,1998,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,12.8668664482689,0.395439566525417,1998,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.947947947947948,0.00496950842423975,1998,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.948448448448448,0.00494686426012456,1998,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.935,0.00551248582764618,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.945472736368184,0.00507837725401414,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-0.0035035035035035,0.00149982972956241,1998,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9375,0.00541265877365274,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00429173554640261,0.000272190372301884,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.000569958662466941,1.80948221016567e-05,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk",NA,"I2","I2 reported (%)",NA,10.0793234580111,0.278804374034888,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,10.0793234580111,0.278804374034888,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.9525,0.00475624589355933,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.942,0.00522666241496426,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.928,0.0057799653978203,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9405,0.00528960064655168,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-0.003,0.00173118413210427,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.931965982991496,0.00563192276634885,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00759359838384542,0.000917720369925841,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0103937332397184,0.00017561716453327,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk",NA,"I2","I2 reported (%)",NA,60.6564395528466,0.513024335611893,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,67.6828298300769,0.122037717751398,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,-7.0318308618014,0.494171877140674,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.978989494747374,0.00320775260879442,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.898949474737369,0.00674109631240612,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.634,0.0107713508902087,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.931965982991496,0.00563192276634885,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0.00100075059424261,1999,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.939,0.00535158854920668,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00737269617876307,0.000518543246659485,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0103450796885727,9.23162117314678e-05,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk",NA,"I2","I2 reported (%)",NA,68.9896231166983,0.225977145608918,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,69.1544274025278,0.0625166497616002,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,-0.164804285829447,0.216746171338511,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.931,0.00566740681440815,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.6135,0.0108884744110458,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.937,0.00543281694887652,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.002,0.00122423419928025,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.949,0.00491929873051028,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00789078298511289,0.001769459544546,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0608027718252245,0.000711432245247454,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk",NA,"I2","I2 reported (%)",NA,90.7261385061108,0.164490123927168,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,92.4467636128505,0.0418741011009656,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,-1.72062510673965,0.155704234485496,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.9995,0.000499874984371065,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9265,0.00583514138646186,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.326,0.0104815075251607,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.949,0.00491929873051028,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0.000707283624200738,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.953,0.00473238840333293,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00846233411744197,0.00102147143921872,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0601954624104668,0.000393630391255251,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk",NA,"I2","I2 reported (%)",NA,93.0562148934447,0.048795541815512,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,93.0441899605988,0.0199468383575926,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,0.0120249328458847,0.0446506805958205,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.944,0.00514120608417908,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.3235,0.0104605867426259,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9535,0.00470838348055891,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-5e-04,5e-04,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9425,0.00520546587732549,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0183104078958501,0.000854392123822642,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0101987478471357,0.000234382034031142,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk",NA,"I2","I2 reported (%)",NA,55.4753342669628,0.583885749398153,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,55.4753342669628,0.583885749398153,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.981,0.00305278561317365,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9025,0.00663301402079025,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.7305,0.00992143512804473,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9425,0.00520546587732549,2000,"11c_meta_propagation",2000
+10,0,"bin_10","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0.00264641299703494,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.887,0.00707923018413725,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0188643910368246,0.000485047157153067,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.00864265982580973,0.000114500402552808,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk",NA,"I2","I2 reported (%)",NA,62.6968456415894,0.321678466301125,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,62.6968456415894,0.321678466301125,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.9995,0.000499874984371065,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.8475,0.00803877322730278,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.6535,0.0106404358463364,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.893,0.0069119823495145,2000,"11c_meta_propagation",2000
+30,0,"bin_10","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-0.006,0.00519571917532832,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.938,0.00539240206216117,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0211119123376528,0.00117676033385627,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0208541231703089,0.00032298501573745,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk",NA,"I2","I2 reported (%)",NA,75.7045192745014,0.381367490527823,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,46.1257205139805,0.130633508994853,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,29.5787987605208,0.382333960673068,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.997,0.00122290637417588,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.8925,0.00692617318582203,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.531,0.0111588305838918,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9285,0.00576141258720464,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.0095,0.00342209444130091,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.8965,0.00681130494105205,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0212120714667781,0.000664368095652768,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0200769773356814,0.000173149619252898,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk",NA,"I2","I2 reported (%)",NA,81.1271015516849,0.147933676964091,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,47.4089968979437,0.0714129356837706,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,33.7181046537412,0.152419086588556,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.868,0.00756888366933988,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.5125,0.0111768454851984,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.894,0.00688345843308435,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.0025,0.00477056119623924,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9455,0.00507591124823908,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0227324255313649,0.00201443849641902,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.070104906757569,0.000830623307298058,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk",NA,"I2","I2 reported (%)",NA,92.1616603667277,0.123488821909,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,83.4356696205024,0.0770036237070937,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,8.72599074622525,0.122666152037913,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.904,0.00658726043207645,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.3055,0.0102997512105876,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9415,0.0052477495176504,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.004,0.00244846839856049,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.935,0.00551248582764618,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0237220941830605,0.00113901016163689,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0725261299591398,0.00046043935470432,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk",NA,"I2","I2 reported (%)",NA,94.1533423239761,0.0400489405204379,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,84.2351299945344,0.0377224284377596,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,9.91821232944165,0.0448643027135536,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9245,0.00590761161553466,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.306,0.0103044650516172,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9315,0.00564835152942874,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","none","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.0035,0.00217858856236372,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9415,0.0052477495176504,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,0.000562016437062132,0.00432232522136606,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.367751593003274,0.00236024680058974,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.6479459835106,0.0157232564051047,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,98.6479459835106,0.0157232564051047,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.9995,0.000499874984371065,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9135,0.00628560856242258,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.114,0.00710647591989166,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9415,0.0052477495176504,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.947,0.0050095408971282,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0102486438179713,0.00253844239705434,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.37007637553838,0.00125585332644706,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.8641022688078,0.00523394141189844,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,98.8641022688078,0.00523394141189844,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9385,0.00537204569973116,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.0995,0.00669327087454258,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.947,0.0050095408971282,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.949,0.00491929873051028,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00687037412349113,0.00435289123762836,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.382459946376336,0.00260433489488658,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.686642658518,0.0170146656347126,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,67.7568342456923,0.118387534948691,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,30.9298084128257,0.11173550668333,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.9985,0.000865375640979091,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9255,0.00587153089066216,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.1255,0.00740775775791838,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.949,0.00491929873051028,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9445,0.00511955808639769,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00589496936479194,0.00257369432911966,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.379524339271591,0.00132944230325694,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.8837240357897,0.0053614739637991,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,68.9825717413951,0.0634359062374283,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,29.9011522943946,0.0603301369675206,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9345,0.00553216729681958,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.106,0.00688345843308435,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9445,0.00511955808639769,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0.000707283624200738,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9435,0.00516273909857936,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00513789666869892,0.00484203322662289,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.42480559470081,0.00322377132002282,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.802459160616,0.0136335024931563,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,92.5118744404659,0.0393768022524237,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,6.29058472015008,0.0346006484372725,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.915,0.00623598428477814,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.1195,0.00725326650551322,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9435,0.00516273909857936,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9535,0.00470838348055891,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0110929796105939,0.00265872565102704,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.42866071040178,0.00175513021926319,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,99.0033034069071,0.00520134311406225,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,93.0125436754872,0.0195133779736396,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,5.99075973141991,0.0172642688026188,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9425,0.00520546587732549,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.1165,0.00717383265765239,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9535,0.00470838348055891,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.944,0.00514120608417908,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0238264646345111,0.00425022010561918,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.359974707273362,0.00237456652857175,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.616838418026,0.0156335310940358,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,98.616838418026,0.0156335310940358,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.921,0.00603154209137265,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.132,0.00756888366933988,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.943,0.00518415856238985,2000,"11c_meta_propagation",2000
+10,0,"bin_10","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.001,0.00122484698026428,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9445,0.00511955808639769,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0247499017438506,0.00246822229895215,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.359925391652968,0.00129982803278864,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.8268178948451,0.00598373998550348,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,98.8268178948451,0.00598373998550348,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.932,0.00562920953598283,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.108,0.0069403169956422,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.946,0.00505390937789747,2000,"11c_meta_propagation",2000
+30,0,"bin_10","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-0.0015,0.00111781024770528,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9525,0.00475624589355933,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0324053401031357,0.00430134714325482,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.368822855714516,0.0026237302694843,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.6264288418133,0.0171652904472674,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,46.1773813218121,0.133029414126985,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,52.4490475200011,0.125770064637573,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9245,0.00590761161553466,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.1215,0.00730540039970432,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.953,0.00473238840333293,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-5e-04,0.00111825768502839,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9535,0.00470838348055891,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0303720968576224,0.0024118097741931,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.37069098893077,0.00133772608803441,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.8621103281487,0.00566382343357937,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,47.4082027948112,0.0690662158211958,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,51.4539075333375,0.0659909816182253,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.947,0.0050095408971282,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.106,0.00688345843308435,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.954,0.00468422885862764,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-5e-04,0.000866169801518462,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9465,0.00503178646208283,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0238791255062192,0.0046360425227401,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.419731531178284,0.00329935004007394,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.7643097649494,0.0156688656760512,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,83.295273018675,0.0793264092593513,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,15.4690367462744,0.0731506577852368,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9135,0.00628560856242258,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.1215,0.00730540039970432,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.946,0.00505390937789747,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,5e-04,0.00111825768502839,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9495,0.00489641450451246,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0239931753706568,0.00259154883166285,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.42019217751382,0.00182066501590372,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk",NA,"I2","I2 reported (%)",NA,98.976851469714,0.00578142005842162,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,84.2446502852985,0.0401487599865237,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,14.7322011844156,0.0373922503759785,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9375,0.00541265877365274,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.104,0.00682583328246449,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.95,0.00487339717240448,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","sb_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-5e-04,5e-04,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.784892446223112,0.00919023270821372,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,0.0233017395223577,0.000858808441317744,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0051764322558517,0.000122691730833397,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,39.645111245104,0.601765392920333,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,39.645111245104,0.601765392920333,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.856928464232116,0.00783145590303822,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.711855927963982,0.0101296514161232,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.416,0.0110214336635485,2000,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.783891945972987,0.00920570768778001,1999,"11c_meta_propagation",2000
+10,0,"lik5_skew","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.00100050025012506,0.00283046162553724,1999,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.6245,0.0108281981418886,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,0.0263623423498731,0.000504582044175319,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.00426892143699563,7.16325837354668e-05,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,43.4626481332861,0.453791311554718,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,43.4626481332861,0.453791311554718,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.903,0.00661781686056663,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.563,0.0110912352783628,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.082,0.00613498166256428,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.607,0.010921332336304,2000,"11c_meta_propagation",2000
+30,0,"lik5_skew","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.0175,0.00333203034396546,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.931431431431431,0.00565379743286978,1998,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,0.00570368544832735,0.00108876986552492,1998,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0165851844471223,0.000239985488734005,1998,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,71.7822776404855,0.412485602617837,1998,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,67.6187525588274,0.12257149867326,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,4.14692527445334,0.400936643417081,1998,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.990990990990991,0.00211385708471905,1998,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.895895895895896,0.00683226900129811,1998,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.4075,0.0109873506815792,2000,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.930965482741371,0.00567013682097116,1999,"11c_meta_propagation",2000
+10,0.01,"lik5_skew","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.0005005005005005,0.0015018356325769,1998,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9255,0.00587153089066216,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,0.00931769503488749,0.000638159929627663,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0162006590673972,0.0001334052277952,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,77.7293537609134,0.163417961520468,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,69.0430818075102,0.0615257693950077,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,8.68627195340326,0.163479358199748,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9085,0.00644700511865781,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.187,0.00871868682772813,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9225,0.00597886904021153,2000,"11c_meta_propagation",2000
+30,0.01,"lik5_skew","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.003,0.00158011024114999,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9475,0.00498717104178311,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00198881191900288,0.00193462156562566,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0670486286378886,0.000780328181621422,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,91.9375043651785,0.122048293860274,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,92.5799138691487,0.0391639564251245,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,-0.64240950397023,0.115612579462104,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.915,0.00623598428477814,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.272,0.00995027637807111,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9475,0.00498717104178311,2000,"11c_meta_propagation",2000
+10,0.06,"lik5_skew","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9505,0.0048502448391808,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0043206599011474,0.0011013002386262,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0668567131355818,0.000423960773118321,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,93.6906186938376,0.0453909527645561,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,93.0249935984671,0.0195055725592793,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,0.665625095370532,0.0427528692874043,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9415,0.0052477495176504,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.2385,0.00952936907670177,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9505,0.0048502448391808,2000,"11c_meta_propagation",2000
+30,0.06,"lik5_skew","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0,0,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9355,0.00549271107923947,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00424400742076166,0.00113014165771737,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0167266589465903,0.000282138833113762,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,69.7817107888968,0.461071664441653,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,69.7817107888968,0.461071664441653,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.989,0.00233227356885937,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.8945,0.00686912476229687,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.511,0.0111776339177842,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.907,0.00649426670225361,2000,"11c_meta_propagation",2000
+10,0,"bin_10","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.0285,0.00483275829898291,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9375,0.00541265877365274,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.00454230012011358,0.000670290691668061,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0159874554968178,0.000160245958323392,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,76.6613101297104,0.205587342597227,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,0,0,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,76.6613101297104,0.205587342597227,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.9995,0.000499874984371065,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9095,0.00641520654383006,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.2685,0.00990978682919063,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.785,0.00918626692405571,2000,"11c_meta_propagation",2000
+30,0,"bin_10","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.1525,0.00938967294313223,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.955,0.00463546114210873,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0114456910560672,0.00133595881430361,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0278111796519328,0.000390313206540908,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,81.2753113696141,0.30331003062709,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,46.1968219605979,0.129821391038748,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,35.0784894090162,0.312675077820141,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.995,0.00157718102955875,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9125,0.00631837597805006,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.452,0.0111287016313674,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.941,0.00526872849936301,2000,"11c_meta_propagation",2000
+10,0.01,"bin_10","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.014,0.00405095113554228,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9385,0.00537204569973116,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0119344811724948,0.000792741450829938,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0277021171211127,0.000221203047943,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,85.749782500155,0.102384545462383,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,47.3573413636109,0.0713666111847954,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,38.3924411365441,0.119578863621917,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.925,0.00588960949469487,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.3165,0.0104001862964083,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.934,0.0055517564788092,2000,"11c_meta_propagation",2000
+30,0.01,"bin_10","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,0.0045,0.00550045475404085,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.942,0.00522666241496426,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0178051437674564,0.002095246054812,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0780709136151069,0.000927124897515424,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,92.8168207776969,0.123243607336749,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,83.5501183055559,0.0773298825768441,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,9.26670247214109,0.123586174102646,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,0.9995,0.000499874984371065,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.904,0.00658726043207645,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.291,0.0101567465263243,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.9425,0.00520546587732549,2000,"11c_meta_propagation",2000
+10,0.06,"bin_10","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-5e-04,0.00259870191168839,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.947,0.0050095408971282,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk",NA,"bias","Bias of the pooled mean (Bonett scale)",0,-0.0187243896292292,0.00115235588184252,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk",NA,"tau2_hat","REML tau2 estimate (Bonett scale)",NA,0.0787700850557779,0.000517650477988775,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk",NA,"I2","I2 reported (%)",NA,94.5525226569026,0.0397639795891792,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk",NA,"I2_true","I2 under the true within-study variances (%)",NA,84.2376767521143,0.04030287049875,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk",NA,"I2_inflation","I2 reported minus true (percentage points)",0,10.3148459047884,0.0452073221628289,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk",NA,"pi_contains_population_mean","PI contains the population MEAN (not prediction coverage)",NA,1,0,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_z",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.939,0.00535158854920668,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","fe",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.2755,0.00998998873873239,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","oracle_hk",NA,"ci_cov","Coverage of the true mean by the 95% CI",0.95,0.956,0.00458606585212206,2000,"11c_meta_propagation",2000
+30,0.06,"bin_10","n_tied","reml_hk","oracle_hk","ci_cov","Coverage of the true mean by the 95% CI",0,-0.009,0.00290924936468722,2000,"11c_meta_propagation",2000

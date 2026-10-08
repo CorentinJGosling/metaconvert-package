@@ -131,164 +131,35 @@
 ## =============================================================================
 
 
-## ---- response formats -------------------------------------------------------
+## ---- the data-generating mechanism -------------------------------------------
 ##
-## The primary distribution factor is RESPONSE FORMAT, not continuous kurtosis,
-## and that is a correction to the obvious design rather than a convenience.
-## Real RG data is Likert. Five-point categorisation CAPS the reachable excess
-## kurtosis near 2 (exact marginal moments below), so the continuous
-## chi-square cell -- where the closed form is worst -- has no empirical referent
-## in the data metaConvert users hold. Response format is also the only candidate
-## outcome-(c) gate that a data extractor can actually read off a primary study;
-## kurtosis is not reported by anyone.
+## The one-factor model, the response formats and the coefficients live in
+## R/09_reliability_dgp.R, because studies 12 and 13 draw from them too:
+##   .response_formats()   the primary distribution factor is RESPONSE FORMAT, not
+##                         continuous kurtosis (five-point categorisation caps the
+##                         reachable excess kurtosis near 2, so the continuous
+##                         chi-square format is a labelled BOUND, not a condition)
+##   .floor_formats()      the 11e sweep, C-point formats from symmetric to hard floor
+##   .rel_loadings()       congeneric by default; tau_equiv and extreme exist for 11b
+##   .rel_draw()           one sample's item covariance matrix, item means attached
+##   .rel_coefficients()   alpha and omega from ONE covariance matrix (the fairness
+##                         rule above lives there)
+##   .rel_plim()           each coefficient's plim, from a reference sample
 ##
-## `cont_normal` and `cont_kurt8` are retained as explicitly labelled BOUNDS, not
-## as conditions. `bin_10` is the published benchmark cell.
-.response_formats <- function() {
-  list(
-    cont_normal = list(kind = "continuous", df = NA_real_),
-    cont_kurt8  = list(kind = "continuous", df = 1.5),
-    lik5_sym    = list(kind = "ordinal", p = c(.10, .20, .40, .20, .10)),
-    lik5_skew   = list(kind = "ordinal", p = c(.45, .23, .16, .10, .06)),
-    lik7_skew   = list(kind = "ordinal", p = c(.30, .22, .17, .12, .09, .06, .04)),
-    lik5_sev    = list(kind = "ordinal", p = c(.65, .18, .09, .05, .03)),
-    bin_10      = list(kind = "ordinal", p = c(.90, .10))
-  )
-}
-
-#' Exact marginal skew and excess kurtosis of a categorical response
-#'
-#' Computed from the category probabilities, not simulated: these are the
-#' numbers that justify calling the continuous cells unreachable, so they must
-#' not carry Monte Carlo error of their own.
-.rel_moments <- function(p) {
-  x <- seq_along(p)
-  m <- sum(p * x)
-  v <- sum(p * (x - m)^2)
-  c(skew = sum(p * (x - m)^3) / v^1.5,
-    exkurt = sum(p * (x - m)^4) / v^2 - 3)
-}
-
-#' Loading vector for k items
-#'
-#' `congeneric` is the working default. `tau_equiv` and `extreme` exist only for
-#' 11b, whose single job is to falsify the shipped tau-equivalence rationale.
-.rel_loadings <- function(k, shape = "congeneric") {
-  switch(shape,
-    tau_equiv  = rep(0.70, k),
-    congeneric = seq(0.40, 0.90, length.out = k),
-    extreme    = seq(0.25, 0.95, length.out = k),
-    stop("unknown loading shape: ", shape)
-  )
-}
-
-#' One simulated dataset, returned as its covariance matrix
-#'
-#' Ordinal cells threshold the SAME latent normal deviates, so the latent model
-#' is exactly the one-factor model in every cell and only the OBSERVED responses
-#' are coarse. That is what makes response format a clean factor rather than a
-#' confound with model misspecification.
-.rel_draw <- function(n, lam, fmt) {
-  k <- length(lam)
-  th <- 1 - lam^2
-  if (identical(fmt$kind, "continuous") && !is.na(fmt$df)) {
-    ## standardised chi-square: skew sqrt(8/df), excess kurtosis 12/df
-    rr <- function(m) (stats::rchisq(m, fmt$df) - fmt$df) / sqrt(2 * fmt$df)
-  } else {
-    rr <- function(m) stats::rnorm(m)
-  }
-  X <- outer(rr(n), lam) + matrix(rr(n * k), n, k) * rep(sqrt(th), each = n)
-  if (identical(fmt$kind, "ordinal")) {
-    thr <- stats::qnorm(cumsum(fmt$p)[-length(fmt$p)])
-    X <- apply(X, 2, function(z) as.numeric(cut(z, c(-Inf, thr, Inf), labels = FALSE)))
-  }
-  S <- stats::cov(X)
-  ## The item means ride along as an attribute rather than changing the return
-  ## type, so every existing caller is untouched. Everything else 11e needs is
-  ## already in S: the total score is a plain sum, so var(rowSums(X)) = sum(S)
-  ## exactly -- there is no second pass over the data and no approximation.
-  attr(S, "item_means") <- colMeans(X)
-  S
-}
-
-## ---- the floor-effect sweep (11e) -------------------------------------------
-##
-## 11a establishes that RESPONSE FORMAT drives the variance error, and that the
-## NUMBER OF CATEGORIES does not identify it: the three five-point formats span
-## c = 0.92 to 1.69 because what matters is where the item mass sits, not how
-## many bins it is cut into. Item skew is never reported, so that looked like the
-## end of the road.
-##
-## It is not, and 11e is the test of the way round. A floor effect is visible in
-## the TOTAL-SCORE MEAN, which reliability-generalisation extractors routinely
-## have: on a C-point scale of k items the mean item response
-## (mean_total / k) sits at 1 under a hard floor and at (1 + C)/2 under a
-## symmetric distribution. Rescaled to
+## 11e, the floor-effect sweep. 11a establishes that RESPONSE FORMAT drives the
+## variance error, and that the NUMBER OF CATEGORIES does not identify it: the three
+## five-point formats span c = 0.92 to 1.69 because what matters is where the item
+## mass sits, not how many bins it is cut into. Item skew is never reported, but a
+## floor effect is visible in the TOTAL-SCORE MEAN, which reliability-generalisation
+## extractors routinely have: on a C-point scale of k items the mean item response
+## (mean_total / k) sits at 1 under a hard floor and at (1 + C)/2 under a symmetric
+## distribution. Rescaled to
 ##
 ##     floor_position = (mean_total/k - 1) / (C - 1)   in [0, 1]
 ##
 ## it is comparable across scales of different length AND different numbers of
-## categories -- so if it tracks c, one reported number identifies the regime
-## that the category count cannot.
-##
-## The family below indexes distributions by (C, delta): C-1 cut points placed at
-## equally spaced latent quantiles and shifted by delta, so delta = 0 is
-## symmetric and delta > 0 pushes mass into the bottom category. This is a SWEEP,
-## not a set of hand-picked cells: the relationship has to be estimated over a
-## grid rather than interpolated from the five formats 11a happens to use.
-.floor_formats <- function(C = c(2, 3, 5, 7), delta = c(0, 0.4, 0.8, 1.2, 1.6)) {
-  g <- expand.grid(C = C, delta = delta, KEEP.OUT.ATTRS = FALSE)
-  out <- list()
-  for (i in seq_len(nrow(g))) {
-    CC <- g$C[i]; dd <- g$delta[i]
-    thr <- stats::qnorm(seq_len(CC - 1) / CC) + dd
-    p <- diff(c(0, stats::pnorm(thr), 1))
-    out[[sprintf("q%d_d%02d", CC, round(dd * 10))]] <- list(kind = "ordinal", p = p)
-  }
-  out
-}
-
-.all_formats <- function() c(.response_formats(), .floor_formats())
-
-#' Both coefficients, from ONE covariance matrix
-#'
-#' THE FAIRNESS RULE LIVES HERE. Any change that computes omega from a different
-#' moment matrix than alpha (a polychoric correlation, a WLSMV fit) invalidates
-#' the head-to-head and must become a separate labelled method instead.
-#'
-#' The fitter is `factanal(covmat = )` on the correlation matrix with the
-#' solution rescaled to the covariance scale. Pinned against lavaan to < 1e-5 in
-#' tests/test-study-11-reliability-se.R; it agrees to ~1e-7 and is 30x faster,
-#' which is what makes the bank affordable enough for 11c to be free.
-.rel_coefficients <- function(S, n) {
-  k <- ncol(S)
-  alpha_hat <- (k / (k - 1)) * (1 - sum(diag(S)) / sum(S))
-
-  sdv <- sqrt(diag(S))
-  fa <- try(suppressWarnings(
-    stats::factanal(covmat = stats::cov2cor(S), factors = 1, n.obs = n)),
-    silent = TRUE)
-  if (inherits(fa, "try-error")) {
-    omega_hat <- NA_real_
-  } else {
-    lam <- as.numeric(fa$loadings[, 1]) * sdv
-    th  <- as.numeric(fa$uniquenesses) * sdv^2
-    s <- sum(lam)
-    omega_hat <- s^2 / (s^2 + sum(th))
-  }
-  c(alpha = alpha_hat, omega = omega_hat)
-}
-
-#' The plim of each coefficient in one condition
-#'
-#' Obtained by running the SAME estimator on one large reference sample. For a
-#' consistent estimator that IS the plim, and it sidesteps the analytic
-#' categorised-covariance machinery whose errors would show up as bias rather
-#' than as a crash. Cost is one draw per condition, not per replication.
-.rel_plim <- function(lam, fmt, n_ref = 2e5) {
-  S <- .rel_draw(n_ref, lam, fmt)
-  .rel_coefficients(S, n_ref)
-}
+## categories -- so if it tracks c, one reported number identifies the regime that
+## the category count cannot.
 
 
 ## ---- 11a / 11b: generate ----------------------------------------------------
@@ -583,13 +454,10 @@ rel_delta <- function(raw) {
       delta_se_ratio = rw - ra,
       cov_centred_alpha = ca, cov_centred_omega = cw,
       delta_coverage = cw - ca,
-      ## paired MCSE on the coverage difference: McNemar-style, from the
-      ## discordant pairs rather than from two independent proportions
-      delta_cov_mcse = {
-        ia <- a$ci_lo <= mean(a$est) & a$ci_up >= mean(a$est)
-        iw <- w$ci_lo <= mean(w$est) & w$ci_up >= mean(w$est)
-        sqrt(max(sum(ia & !iw) + sum(iw & !ia), 1)) / R
-      },
+      ## No Monte Carlo SE for delta_coverage. Each arm's centre is its own mean in
+      ## this same run, and a paired SE built from the discordant pairs treats those
+      ## two fitted centres as known: it would understate the uncertainty, and a
+      ## number in this file is read as calibrated. The differences are descriptive.
       row.names = NULL))
   })
   res <- do.call(rbind, parts[!vapply(parts, is.null, logical(1))])
@@ -639,132 +507,137 @@ rel_delta <- function(raw) {
 
 .sb_alpha <- function(k, rbar = 0.35) k * rbar / (1 + (k - 1) * rbar)
 
-#' @param M meta-analyses per condition
-#' @param arm which coefficient's bank to pool ("omega" is the one at issue)
-rel_meta_propagation <- function(raw, M = 2000L, arm = "omega",
-                                 cores = 1L, seed_tag = "11c_meta") {
-  if (!requireNamespace("metafor", quietly = TRUE))
-    stop("metafor is required for 11c")
-
-  bank <- .rel_bank(raw)
-  ## the oracle variance of a cell is the measured dispersion of its deviations
-  oracle_v <- vapply(bank, function(d) stats::var(d$dev), numeric(1))
-
-  grid <- expand.grid(
+build_grid_11c <- function() {
+  expand.grid(
     K            = c(10L, 30L),
     tau2         = c(0, 0.01, 0.06),
     response_mix = c("lik5_skew", "bin_10"),
     confound     = c("none", "sb_tied", "n_tied"),
     KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE
   )
+}
 
-  one_cond <- function(i) {
-    cond <- grid[i, ]
-    set.seed(condition_seed(seed_tag, i), kind = "L'Ecuyer-CMRG")
-    K <- cond$K; tau2 <- cond$tau2
-    ks <- c(3, 8, 20); ns <- c(200, 1000)
-    mu0 <- log(1 - 0.85)
+#' One meta-analysis of K studies resampled from the 11a bank
+#'
+#' run_meta_study()'s contract: the same studies fitted four ways, one row per fit.
+#' `ctx` carries the bank, the oracle variances and the arm (`shared`).
+#' `pi_contains_population_mean` is whether the REML + Knapp-Hartung prediction
+#' interval contains mu_true, the MEAN of the true effects. It is NOT the coverage of a
+#' new study's effect (study 14 measures that) and has no nominal 95% reading.
+.rel_meta_one <- function(cond, ctx) {
+  bank <- ctx$bank; oracle_v <- ctx$oracle_v; arm <- ctx$arm
+  K <- cond$K; tau2 <- cond$tau2
+  ks <- c(3, 8, 20); ns <- c(200, 1000)
+  mu0 <- log(1 - 0.85)
+  methods <- c("reml_hk", "reml_z", "fe", "oracle_hk")
 
-    res <- vapply(seq_len(M), function(r) {
-      k_j <- sample(ks, K, TRUE)
-      n_j <- sample(ns, K, TRUE)
-      ## theta_j: mu + u_j, with the confound written into the LOCATION so it
-      ## correlates with the reported variance through (n, k)
-      theta <- mu0 + stats::rnorm(K, 0, sqrt(tau2))
-      if (cond$confound == "sb_tied")
-        theta <- log(1 - .sb_alpha(k_j)) + stats::rnorm(K, 0, sqrt(tau2))
-      if (cond$confound == "n_tied")
-        theta <- mu0 - 0.15 * (n_j == 200) + stats::rnorm(K, 0, sqrt(tau2))
-      ## mu_true is the UNWEIGHTED mean of the study-level effect law: the whole
-      ## point of a confounded cell is that the weighted estimate need not equal it
-      mu_true <- switch(cond$confound,
-        none    = mu0,
-        sb_tied = mean(log(1 - .sb_alpha(ks))),
-        n_tied  = mu0 - 0.15 * 0.5)
+  k_j <- sample(ks, K, TRUE)
+  n_j <- sample(ns, K, TRUE)
+  ## theta_j: mu + u_j, with the confound written into the LOCATION so it
+  ## correlates with the reported variance through (n, k)
+  theta <- mu0 + stats::rnorm(K, 0, sqrt(tau2))
+  if (cond$confound == "sb_tied")
+    theta <- log(1 - .sb_alpha(k_j)) + stats::rnorm(K, 0, sqrt(tau2))
+  if (cond$confound == "n_tied")
+    theta <- mu0 - 0.15 * (n_j == 200) + stats::rnorm(K, 0, sqrt(tau2))
+  ## mu_true is the UNWEIGHTED mean of the study-level effect law: the whole
+  ## point of a confounded cell is that the weighted estimate need not equal it
+  mu_true <- switch(cond$confound,
+    none    = mu0,
+    sb_tied = mean(log(1 - .sb_alpha(ks))),
+    n_tied  = mu0 - 0.15 * 0.5)
 
-      keys <- paste(cond$response_mix, n_j, k_j, "congeneric", arm, sep = "|")
-      if (!all(keys %in% names(bank))) return(rep(NA_real_, 9))
-      d <- vapply(keys, function(kk) {
-        b <- bank[[kk]]; b$dev[sample.int(nrow(b), 1L)] }, numeric(1))
-      v_rep <- vapply(keys, function(kk) {
-        b <- bank[[kk]]; b$se[sample.int(nrow(b), 1L)]^2 }, numeric(1))
-      v_orc <- oracle_v[keys]
+  keys <- paste(cond$response_mix, n_j, k_j, "congeneric", arm, sep = "|")
+  if (!all(keys %in% names(bank)))
+    return(data.frame(method = methods, ci_cov = NA_real_, bias = NA_real_,
+                      tau2_hat = NA_real_, I2 = NA_real_, I2_true = NA_real_,
+                      I2_inflation = NA_real_, pi_contains_population_mean = NA_real_,
+                      stringsAsFactors = FALSE))
+  ## The deviation and the reported SE come from two independent rows of the cell's
+  ## bank. That is harmless only because the Bonett SE is constant within a cell (a
+  ## function of n and k alone): a coefficient-dependent SE (Hakstian-Whalen, the raw
+  ## scale) would need both from the SAME row. Kept, because changing the draws would
+  ## move every 11c number for no gain under Bonett.
+  d <- vapply(keys, function(kk) {
+    b <- bank[[kk]]; b$dev[sample.int(nrow(b), 1L)] }, numeric(1))
+  v_rep <- vapply(keys, function(kk) {
+    b <- bank[[kk]]; b$se[sample.int(nrow(b), 1L)]^2 }, numeric(1))
+  v_orc <- oracle_v[keys]
 
-      y <- theta + d
+  y <- theta + d
 
-      ## NB the padding is load-bearing: an equal-effects fit does not carry the
-      ## same slots as a REML one (tau2/I2 can come back NULL), and an unpadded
-      ## c() would silently return a SHORT vector, shifting every downstream
-      ## index by one rather than failing.
-      fit <- function(vv, meth, tst) {
-        f <- try(suppressWarnings(
-          metafor::rma(yi = y, vi = vv, method = meth, test = tst)), silent = TRUE)
-        if (inherits(f, "try-error")) return(rep(NA_real_, 5))
-        num1 <- function(x) if (is.null(x) || !length(x)) NA_real_ else as.numeric(x)[1]
-        c(num1(f$b), num1(f$ci.lb), num1(f$ci.ub), num1(f$tau2), num1(f$I2))
-      }
-      hk  <- fit(v_rep, "REML", "knha")
-      z   <- fit(v_rep, "REML", "z")
-      fe  <- fit(v_rep, "FE",   "z")
-      orc <- fit(v_orc, "REML", "knha")
+  ## NB the padding is load-bearing: an equal-effects fit does not carry the
+  ## same slots as a REML one (tau2/I2 can come back NULL), and an unpadded
+  ## c() would silently return a SHORT vector, shifting every downstream
+  ## index by one rather than failing.
+  fit <- function(vv, meth, tst) {
+    f <- try(suppressWarnings(
+      metafor::rma(yi = y, vi = vv, method = meth, test = tst)), silent = TRUE)
+    if (inherits(f, "try-error")) return(rep(NA_real_, 5))
+    num1 <- function(x) if (is.null(x) || !length(x)) NA_real_ else as.numeric(x)[1]
+    c(num1(f$b), num1(f$ci.lb), num1(f$ci.ub), num1(f$tau2), num1(f$I2))
+  }
+  hk  <- fit(v_rep, "REML", "knha")
+  z   <- fit(v_rep, "REML", "z")
+  fe  <- fit(v_rep, "FE",   "z")
+  orc <- fit(v_orc, "REML", "knha")
 
-      ## true I2 from the oracle variances (Higgins-Thompson typical within-study
-      ## variance), so the DEFECT is I2_rep - I2_true rather than I2_rep alone
-      wt <- 1 / v_orc
-      v_typ <- (K - 1) * sum(wt) / (sum(wt)^2 - sum(wt^2))
-      i2_true <- 100 * tau2 / (tau2 + v_typ)
+  ## true I2 from the oracle variances (Higgins-Thompson typical within-study
+  ## variance), so the DEFECT is I2_rep - I2_true rather than I2_rep alone
+  wt <- 1 / v_orc
+  v_typ <- (K - 1) * sum(wt) / (sum(wt)^2 - sum(wt^2))
+  i2_true <- 100 * tau2 / (tau2 + v_typ)
 
-      ## prediction interval on the reported-variance REML+HK fit
-      pi_cov <- NA_real_
-      f <- try(metafor::rma(yi = y, vi = v_rep, method = "REML", test = "knha"),
-               silent = TRUE)
-      if (!inherits(f, "try-error")) {
-        p <- try(stats::predict(f), silent = TRUE)
-        if (!inherits(p, "try-error") && is.finite(p$pi.lb))
-          pi_cov <- as.numeric(p$pi.lb <= mu_true && p$pi.ub >= mu_true)
-      }
-
-      c(cov_hk  = as.numeric(hk[2]  <= mu_true && hk[3]  >= mu_true),
-        cov_z   = as.numeric(z[2]   <= mu_true && z[3]   >= mu_true),
-        cov_fe  = as.numeric(fe[2]  <= mu_true && fe[3]  >= mu_true),
-        cov_orc = as.numeric(orc[2] <= mu_true && orc[3] >= mu_true),
-        bias_hk = hk[1] - mu_true,
-        tau2_hk = hk[4],
-        i2_rep  = hk[5],
-        i2_true = i2_true,
-        pi_cov  = pi_cov)
-    }, numeric(9))
-
-    m <- rowMeans(res, na.rm = TRUE)
-    Mv <- sum(is.finite(res["cov_hk", ]))
-    cbind(cond, data.frame(
-      M_valid = Mv,
-      cov_reml_hk = m["cov_hk"], cov_reml_z = m["cov_z"],
-      cov_fe = m["cov_fe"], cov_oracle_hk = m["cov_orc"],
-      cov_mcse = sqrt(m["cov_hk"] * (1 - m["cov_hk"]) / max(Mv, 1)),
-      bias_mu = m["bias_hk"],
-      tau2_est = m["tau2_hk"], tau2_true = tau2,
-      i2_rep = m["i2_rep"], i2_true = m["i2_true"],
-      i2_inflation = m["i2_rep"] - m["i2_true"],
-      pi_coverage = m["pi_cov"],
-      row.names = NULL))
+  ## prediction interval on the reported-variance REML+HK fit
+  pi_cov <- NA_real_
+  f <- try(metafor::rma(yi = y, vi = v_rep, method = "REML", test = "knha"),
+           silent = TRUE)
+  if (!inherits(f, "try-error")) {
+    p <- try(stats::predict(f), silent = TRUE)
+    if (!inherits(p, "try-error") && is.finite(p$pi.lb))
+      pi_cov <- as.numeric(p$pi.lb <= mu_true && p$pi.ub >= mu_true)
   }
 
-  idx <- seq_len(nrow(grid))
-  parts <- if (cores > 1L && requireNamespace("parallel", quietly = TRUE)) {
-    cl <- parallel::makeCluster(cores)
-    on.exit(parallel::stopCluster(cl), add = TRUE)
-    parallel::clusterExport(cl, ls(envir = .GlobalEnv, all.names = TRUE),
-                            envir = .GlobalEnv)
-    parallel::clusterExport(cl, c("bank", "oracle_v", "grid", "M", "arm", "seed_tag"),
-                            envir = environment())
-    parallel::parLapply(cl, idx, one_cond)
-  } else {
-    lapply(idx, one_cond)
-  }
-  res <- do.call(rbind, parts)
-  rownames(res) <- NULL
-  res
+  covers <- function(r) as.numeric(r[2] <= mu_true && r[3] >= mu_true)
+  data.frame(method = methods,
+             ci_cov = c(covers(hk), covers(z), covers(fe), covers(orc)),
+             bias = c(hk[1] - mu_true, NA, NA, NA),
+             tau2_hat = c(hk[4], NA, NA, NA),        # the condition column `tau2` is the truth
+             I2 = c(hk[5], NA, NA, NA),
+             I2_true = c(i2_true, NA, NA, NA),
+             I2_inflation = c(hk[5] - i2_true, NA, NA, NA),
+             pi_contains_population_mean = c(pi_cov, NA, NA, NA),
+             stringsAsFactors = FALSE)
+}
+
+.REL_META_METRICS <- list(
+  ci_cov       = list(label = "Coverage of the true mean by the 95% CI", ideal = 0.95),
+  bias         = list(label = "Bias of the pooled mean (Bonett scale)", ideal = 0),
+  tau2_hat     = list(label = "REML tau2 estimate (Bonett scale)", ideal = NA),
+  I2           = list(label = "I2 reported (%)", ideal = NA),
+  I2_true      = list(label = "I2 under the true within-study variances (%)", ideal = NA),
+  I2_inflation = list(label = "I2 reported minus true (percentage points)", ideal = 0),
+  pi_contains_population_mean = list(
+    label = "PI contains the population MEAN (not prediction coverage)", ideal = NA))
+
+#' 11c through run_meta_study()
+#'
+#' @param raw 11a's per-replication frame (the bank)
+#' @param M meta-analyses per condition
+#' @param arm which coefficient's bank to pool ("omega" is the one at issue)
+#' @param save write data/aggregated/11c_meta_propagation_reps<M>.csv
+rel_meta_propagation <- function(raw, M = 2000L, arm = "omega",
+                                 cores = 1L, seed_tag = "11c_meta", save = TRUE) {
+  if (!requireNamespace("metafor", quietly = TRUE))
+    stop("metafor is required for 11c")
+  bank <- .rel_bank(raw)
+  ## the oracle variance of a cell is the measured dispersion of its deviations
+  oracle_v <- vapply(bank, function(d) stats::var(d$dev), numeric(1))
+  run_meta_study("11c_meta_propagation", build_grid_11c(), .rel_meta_one,
+                 nrep = M, cores = cores,
+                 shared = list(bank = bank, oracle_v = oracle_v, arm = arm),
+                 contrasts = list(c("reml_hk", "oracle_hk")),
+                 metrics = .REL_META_METRICS, seed_tag = seed_tag, save = save)
 }
 
 
@@ -874,7 +747,30 @@ tau_equivalence_premise <- function(k = c(4, 8, 20)) {
 ## =============================================================================
 ## Runner
 ## =============================================================================
-run_11 <- function(nrep = SIM_DEFAULTS$nrep, cores = SIM_DEFAULTS$cores) {
+#' Blank what a self-centred target cannot measure, in the CSV itself
+#'
+#' The `centred` reference is each arm's own mean in this same Monte Carlo run. Its
+#' bias is zero by construction, and the generic bias and coverage MCSEs treat that
+#' fitted centre as a known constant, so they understate the uncertainty. Writing them
+#' would publish numbers that look calibrated and are not, so they are NA in the
+#' aggregate (coverage, emp_se and se_ratio against the centre are kept: they are the
+#' descriptive diagnostics the study reports). run_study() has already written the
+#' file, hence the rewrite and the fresh provenance record.
+.withhold_self_centred <- function(res) {
+  agg <- res$agg
+  cen <- agg$target == "centred"
+  agg[cen, c("bias", "bias_mcse", "coverage_mcse")] <- NA_real_
+  f <- dir_agg(sprintf("%s_nrep%d.csv", agg$study[1], agg$nrep[1]))
+  utils::write.csv(agg, f, row.names = FALSE)
+  write_provenance(basename(f))
+  res$agg <- agg
+  res
+}
+
+#' @param nrep_11c meta-analyses per 11c condition. Fixed at 2000 rather than tied to
+#'   `nrep`: the figures quoted from 11c come from 2000, and a different count draws a
+#'   different sequence of meta-analyses
+run_11 <- function(nrep = SIM_DEFAULTS$nrep, cores = SIM_DEFAULTS$cores, nrep_11c = 2000L) {
   load_metaconvert()
   dir.create(dir_agg(), recursive = TRUE, showWarnings = FALSE)
 
@@ -896,9 +792,10 @@ run_11 <- function(nrep = SIM_DEFAULTS$nrep, cores = SIM_DEFAULTS$cores) {
 
   ## ---- 11a: the head-to-head -------------------------------------------------
   message("STUDY 11a: alpha vs omega under six response formats")
-  a <- run_study("11a_alpha_vs_omega", build_grid_11a(), gen_rel, estimate_rel,
-                 nrep, cores,
-                 targets = c(centred = "theta_centred", population = "theta_own"))
+  a <- .withhold_self_centred(
+    run_study("11a_alpha_vs_omega", build_grid_11a(), gen_rel, estimate_rel,
+              nrep, cores,
+              targets = c(centred = "theta_centred", population = "theta_own")))
 
   ## THE GATE. Nothing downstream is interpretable if this fails.
   gate <- rel_benchmark_gate(a$agg)
@@ -930,15 +827,17 @@ run_11 <- function(nrep = SIM_DEFAULTS$nrep, cores = SIM_DEFAULTS$cores) {
 
   ## ---- 11b: loading shape ----------------------------------------------------
   message("STUDY 11b: does the tau-equivalence rationale predict anything?")
-  b <- run_study("11b_loading_shape", build_grid_11b(), gen_rel, estimate_rel,
-                 nrep, cores,
-                 targets = c(centred = "theta_centred", population = "theta_own"))
+  b <- .withhold_self_centred(
+    run_study("11b_loading_shape", build_grid_11b(), gen_rel, estimate_rel,
+              nrep, cores,
+              targets = c(centred = "theta_centred", population = "theta_own")))
 
   ## ---- 11e: can a reported total-score mean identify the regime? -------------
   message("STUDY 11e: floor-effect sweep (does the scale mean identify c?)")
-  e <- run_study("11e_floor_sweep", build_grid_11e(), gen_rel, estimate_rel,
-                 nrep, cores,
-                 targets = c(centred = "theta_centred", population = "theta_own"))
+  e <- .withhold_self_centred(
+    run_study("11e_floor_sweep", build_grid_11e(), gen_rel, estimate_rel,
+              nrep, cores,
+              targets = c(centred = "theta_centred", population = "theta_own")))
   fd <- rel_floor_detector(e$raw)
   vd <- rel_floor_verdict(fd)
   for (nmv in list(c("11e_floor_detector", "fd"), c("11e_floor_verdict", "vd"))) {
@@ -952,14 +851,13 @@ run_11 <- function(nrep = SIM_DEFAULTS$nrep, cores = SIM_DEFAULTS$cores) {
 
   ## ---- 11c: propagation into a pooled RG -------------------------------------
   message("STUDY 11c: meta-analytic propagation (zero new model fits)")
-  cc <- rel_meta_propagation(a$raw, M = 2000L, arm = "omega", cores = cores)
-  f <- dir_agg("11c_meta_propagation_reps2000.csv")
-  utils::write.csv(cc, f, row.names = FALSE)
-  write_provenance(basename(f))
+  cc <- rel_meta_propagation(a$raw, M = nrep_11c, arm = "omega", cores = cores)
+  own <- function(m, q) cc$value[cc$method == m & is.na(cc$vs) & cc$metric == q]
   message(sprintf("  REML+HK coverage %.3f-%.3f | FE coverage %.3f-%.3f | I2 inflation up to %.1f pp",
-                  min(cc$cov_reml_hk, na.rm = TRUE), max(cc$cov_reml_hk, na.rm = TRUE),
-                  min(cc$cov_fe, na.rm = TRUE), max(cc$cov_fe, na.rm = TRUE),
-                  max(cc$i2_inflation, na.rm = TRUE)))
+                  min(own("reml_hk", "ci_cov"), na.rm = TRUE),
+                  max(own("reml_hk", "ci_cov"), na.rm = TRUE),
+                  min(own("fe", "ci_cov"), na.rm = TRUE), max(own("fe", "ci_cov"), na.rm = TRUE),
+                  max(own("reml_hk", "I2_inflation"), na.rm = TRUE)))
 
   invisible(list(head_to_head = a, loading_shape = b, propagation = cc,
                  floor_sweep = e, floor_detector = fd, floor_verdict = vd,

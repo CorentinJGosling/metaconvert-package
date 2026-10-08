@@ -292,9 +292,33 @@
     } else {
       x$value <- x$se_value <- x$value_ci_lo <- x$value_ci_up <- rep(NA_real_, nrow(x))
     }
+  } else if (measure == "sem") {
+    if ("sem" %in% colnames(x)) {
+      x$value <- x$sem
+      x$se_value <- x$sem_se
+      x$value_ci_lo <- x$sem_ci_lo
+      x$value_ci_up <- x$sem_ci_up
+    } else {
+      x$value <- x$se_value <- x$value_ci_lo <- x$value_ci_up <- rep(NA_real_, nrow(x))
+    }
+  }
+  # Where the standard error came from, for the measures whose routes record it
+  # (alpha_se_source, omega_se_source, icc_se_source, sem_se_source): a closed form
+  # or df, a reported SE, or a reported CI. .generate_df() carries it to summary()'s
+  # se_source column for the route it selects (audit 2026-09-27, A-2).
+  if (measure %in% .se_source_measures) {
+    src_col <- paste0(measure, "_se_source")
+    x$se_source_value <- if (src_col %in% colnames(x)) {
+      as.character(x[[src_col]])
+    } else {
+      rep(NA_character_, nrow(x))
+    }
   }
   return(x)
 }
+
+# The measures whose routes name the source of their standard error.
+.se_source_measures <- c("alpha", "omega", "icc", "sem")
 
 
 ##########################################################################################
@@ -305,6 +329,15 @@
                          measure, suffix = "",
                          es_selected,
                          exp, digits) {
+  # se_source exists for the measures whose routes record where their standard error
+  # came from. Created before the early return, so a scope with no route (the adjusted
+  # one of a reliability measure) still has the column and the long format's rbind()
+  # of the two scopes aligns.
+  se_src <- measure %in% .se_source_measures
+  if (se_src && !paste0("se_source", suffix) %in% colnames(x)) {
+    x[, paste0("se_source", suffix)] <- NA_character_
+  }
+
   # Early return if ordering is empty (e.g., no adjusted entries for single-group measures)
   if (length(ordering) == 0) return(x)
 
@@ -379,12 +412,17 @@
   # From there, the info_used+ES+SE+CIs have been inserted
   # this is for info_measure
   # message("OK")
+  # Under measure = "nnt" an estimate without a standard error is kept only on rows where
+  # no route gives one with its SE: beside a poolable NNT, the bare NNT of the same ratio
+  # is a repeat, not a second estimate (audit 2026-10-07).
+  nnt_has_se <- rowSums(!is.na(df_value_min_max) & !is.na(df_se_min_max)) > 0
   for (col in 1:length(ordering)) {
     # for (col in 1:38) {
     for (row in 1:nrow(df_value_min_max)) {
       # print(col)
       # for a given information, if a calculation (ES or SE) failed, we delete the others (CI are necessarily NA)----------------------------
-      if ((!is.na(df_value_min_max[row, col]) & is.na(df_se_min_max[row, col]) & measure != "nnt") |
+      if ((!is.na(df_value_min_max[row, col]) & is.na(df_se_min_max[row, col]) &
+           (measure != "nnt" | nnt_has_se[row])) |
         (is.na(df_value_min_max[row, col]) & !is.na(df_se_min_max[row, col]))) {
         df_value_min_max[row, col] <- df_se_min_max[row, col] <- NA
       }
@@ -537,10 +575,13 @@
                                     c("row_id", "row_id2", "row_id3", "row_id4", "row_id5")[i])
     dat_long = cbind(dat_long, dat_long_transit)
   }
+  # NNT: a bare estimate only on rows without an estimate carrying its SE (see above)
+  long_has_se <- stats::ave(!is.na(dat_long$es) & !is.na(dat_long$se), dat_long$row_id, FUN = any)
   dat_long = dat_long[(!is.na(dat_long$es) & !is.na(dat_long$se) &
                          !is.na(dat_long$es_ci_lo) & !is.na(dat_long$es_ci_up) &
                          measure != "nnt") |
-                        (!is.na(dat_long$es) & measure == "nnt"), ]
+                        (!is.na(dat_long$es) & measure == "nnt" &
+                           (!is.na(dat_long$se) | !long_has_se)), ]
   dat_long = dat_long[order(dat_long$row_id),]
 
   # Cross-method dispersion (E1 signal). Uses the k-robust max-absolute-deviation
@@ -671,6 +712,26 @@
     ),
     suffix
   )] <- "< 2 types of input data available"
+
+  # The source of the standard error of the route each row ended with, read from the
+  # final info_used, so it follows the hierarchy, es_selected = "minimum"/"maximum" and
+  # the one-row-per-route expansion of main_es = FALSE alike. A user-input row carries
+  # the study's own SE or CI and is labelled so.
+  if (se_src) {
+    route_names <- as.character(df_info_min_max[1, ])
+    src_mat <- do.call(cbind, lapply(list_df_restrict, function(d) {
+      if (is.null(d$se_source_value)) rep(NA_character_, nrow(d)) else as.character(d$se_source_value)
+    }))
+    sel <- as.character(x[, paste0("info_used", suffix)])
+    rid <- suppressWarnings(as.integer(as.character(x$row_id)))
+    j <- match(sel, route_names)
+    src <- rep(NA_character_, nrow(x))
+    ok <- !is.na(j) & !is.na(rid) & rid >= 1L & rid <= nrow(src_mat)
+    src[ok] <- src_mat[cbind(rid[ok], j[ok])]
+    src[is.na(src) & !is.na(sel) & grepl("user_input", sel, fixed = TRUE)] <- "user_input"
+    src[is.na(suppressWarnings(as.numeric(as.character(x[, paste0("es", suffix)]))))] <- NA_character_
+    x[, paste0("se_source", suffix)] <- src
+  }
 
   # Note: rounding was moved to summary() so that quality flags operate on
   # full-precision values. See .round_numeric_cols() called after flag checks.

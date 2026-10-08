@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 # Tests for the reliability-generalization (RG) feature set:
 #   * alpha_to_es = "hakstian_whalen"   (the transform the RG method literature uses)
 #   * C7 / C8 near-perfect alpha/ICC, made scale-aware
@@ -767,8 +771,9 @@ test_that('a consistency average-measures row is not given the agreement SE note
 # icc_se / icc_ci_lo / icc_ci_up were SILENTLY IGNORED. The ICC literature reports
 # intervals routinely, and this matters twice over: it is the only uncertainty a
 # study without a sample size supplies at all, and for an agreement-type ICC the
-# package's own (n, k) SE is the one whose coverage runs 0.82 at n = 20 down to
-# 0.14 at n = 1000, so a reported interval is the better source when both exist.
+# package's own (n, k) SE is the one whose coverage runs 0.825 at n = 20 down to
+# 0.142 at n = 1000 (aggregate 10a, rater variance half the non-subject budget), so
+# a reported interval is the better source when both exist.
 # Precedence mirrors es_from_omega(): reported SE > reported CI > computed (n, k).
 # ---------------------------------------------------------------------------
 
@@ -892,8 +897,10 @@ test_that('the extraction sheet and the guidance name the new columns', {
 # Reliability roadmap 1.1: the agreement-type SE is not merely 'approximate'.
 #
 # Measured (two-way DGP, ICC(2,1) = 0.80, k = 2, rater variance 50% of the
-# non-subject budget, 5000 reps): 95% coverage 0.820 at n = 20, 0.667 at n = 50,
-# 0.321 at n = 200, 0.144 at n = 1000 -- it DEGRADES with n, because ICC(2,1)
+# non-subject budget; shipped aggregate 10a, 1000 reps, re-quoted in lot 3,
+# 2026-09-28): 95% coverage 0.825 at n = 20, 0.654 at n = 50, 0.295 at n = 200,
+# 0.142 at n = 1000 (an earlier 5000-rep run, not in the aggregates, gave
+# 0.820 / 0.667 / 0.321 / 0.144) -- it DEGRADES with n, because ICC(2,1)
 # inherits MSC's k-1 df while the reported SE shrinks like 1/sqrt(n). The old
 # documented 'around 0.74-0.76' is not a range the estimator occupies at any n.
 #
@@ -988,7 +995,9 @@ test_that('V31 is [UNUSUAL] and names the two ways out', {
   # (test-flags.R V25), but now carries the MEASURED coverage and names both ways
   # out. Escalating it to [UNUSUAL] broke that pin, so the wording is load-bearing.
   expect_true(grepl('[INFO] ICC agreement-type SE', f[1], fixed = TRUE))
-  expect_true(grepl('0.14 at n = 1000', f[1], fixed = TRUE))
+  # re-pinned in lot 3 (2026-09-28, B5): the numbers of the SHIPPED aggregate 10a
+  expect_true(grepl('0.825 / 0.654 / 0.295 / 0.142 at n = 20 / 50 / 200 / 1000', f[1],
+                    fixed = TRUE))
   expect_true(grepl('icc_se', f[1], fixed = TRUE))
   expect_true(grepl("icc_agreement_se = 'drop'", f[1], fixed = TRUE))
   # a consistency row gets no such note
@@ -1006,9 +1015,11 @@ test_that('the documented coverage claim is the measured one, not 0.74-0.76', {
   expect_true(any(grepl('0.825', rd, fixed = TRUE)))
   expect_true(any(grepl('0.142', rd, fixed = TRUE)))
   expect_true(any(grepl('degrades as n grows', rd, fixed = TRUE)))
-  # ...and they name where they come from, so they can be re-run rather than trusted
-  expect_true(any(grepl('10_reliability.R', rd, fixed = TRUE)))
-  expect_true(any(grepl('10a_icc_agreement_coverage', rd, fixed = TRUE)))
+  # ...and, since 2026-09-29, they do not point to the simulation files: the package
+  # does not ship them, and the maintainer ruled that public text names no internal
+  # file (re-pinned on purpose; the source is recorded in CLAUDE.md)
+  expect_false(any(grepl('10_reliability.R', rd, fixed = TRUE)))
+  expect_false(any(grepl('10a_icc_agreement_coverage', rd, fixed = TRUE)))
   # the rater_share = 0 control belongs in the docs too: it is what makes the
   # degradation attributable to rater variance rather than to a coding error
   expect_true(any(grepl('0.939', rd, fixed = TRUE)))
@@ -1164,7 +1175,8 @@ test_that('V42 flags a dissenting measurement count, and only that row', {
   f <- icc_flags(d)
   expect_true(has(f, 'Measurement count differs')[3])
   expect_false(any(has(f, 'Measurement count differs')[c(1, 2, 4)]))
-  expect_true(grepl('3 of 4 studies report 2', f[3], fixed = TRUE))
+  # re-pinned in lot 3 (2026-09-28, B7): the count is of rows, and the message says so
+  expect_true(grepl('3 of 4 rows report 2', f[3], fixed = TRUE))
 })
 
 test_that('V42 stays silent without a majority k -- the multi-panel review', {
@@ -1312,12 +1324,12 @@ test_that('V36 reads as a prompt, not as a finding', {
                   n_sample = c(200, 340, 150), n_items = 10)
   f <- suppressWarnings(summary(convert_df(d, measure = 'alpha', verbose = FALSE),
                                 flags = TRUE))$flags_crude
-  expect_true(grepl('PROMPT TO CHECK THE PRIMARY SOURCES', f[1], fixed = TRUE))
+  expect_true(grepl('prompt to check the primary sources', f[1], fixed = TRUE))
   # the old wording asserted something the measurement contradicts
   expect_false(grepl('independent samples rarely reproduce a coefficient exactly',
                      f[1], fixed = TRUE))
   # it carries its own base rate, and forbids the misuse
-  expect_true(grepl('coincidental repeats are expected', f[1], fixed = TRUE))
+  expect_true(grepl('coincidental repeats are common', f[1], fixed = TRUE))
   expect_true(grepl('Never report the number of these flags as a count', f[1],
                     fixed = TRUE))
   # and it still names what is worth checking for
@@ -1331,7 +1343,7 @@ test_that('the entropy gate itself is unchanged', {
                                   n_sample = n, n_items = 10)
   fl <- function(d) suppressWarnings(
     summary(convert_df(d, measure = 'alpha', verbose = FALSE), flags = TRUE))$flags_crude
-  hit <- function(d) any(grepl('PROMPT TO CHECK', fl(d), fixed = TRUE))
+  hit <- function(d) any(grepl('prompt to check the primary sources', fl(d), fixed = TRUE))
 
   expect_true(hit(mk(c(0.873, 0.873), c(200, 340))))   # >= 3 dp alone
   expect_true(hit(mk(c(0.87, 0.87), c(200, 200))))     # 2 dp + identical n
@@ -1345,7 +1357,7 @@ test_that('a repeat WITHIN one study is not induction', {
                   n_sample = 200, n_items = 10)
   f <- suppressWarnings(summary(convert_df(d, measure = 'alpha', verbose = FALSE),
                                 flags = TRUE))$flags_crude
-  expect_false(any(grepl('PROMPT TO CHECK', f, fixed = TRUE)))
+  expect_false(any(grepl('prompt to check the primary sources', f, fixed = TRUE)))
 })
 
 test_that('the measured false-positive rate is recorded where a reader will find it', {

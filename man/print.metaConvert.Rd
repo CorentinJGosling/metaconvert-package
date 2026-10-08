@@ -4,12 +4,15 @@
 \alias{print.metaConvert}
 \title{Print a summary of an object of class \dQuote{metaConvert}}
 \usage{
-\method{print}{metaConvert}(x, ...)
+\method{print}{metaConvert}(x, digits = 3, ...)
 }
 \arguments{
 \item{x}{an object of class \dQuote{metaConvert}}
 
-\item{...}{other arguments that can be passed to the function}
+\item{digits}{number of decimal places in the printed summary columns (default 3),
+passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}.}
+
+\item{...}{further arguments passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}.}
 }
 \value{
 \code{x}, invisibly. Called for its side effect: the summary produced by
@@ -19,7 +22,7 @@
 Print a summary of an object of class \dQuote{metaConvert}
 }
 \details{
-Summary method for objects of class \dQuote{metaConvert}.
+Prints the data frame returned by \code{\link[=summary.metaConvert]{summary.metaConvert()}}.
 }
 \examples{
 ### print the results of an object of class metaConvert

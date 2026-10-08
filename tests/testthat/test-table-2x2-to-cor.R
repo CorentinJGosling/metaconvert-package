@@ -164,7 +164,7 @@ test_that("es_from_phi() warns loudly when ONE call mixes both estimands", {
   expect_message(
     es_from_phi(phi = c(0.2182, 0.2182), n_sample = c(200, 200),
                 n_cases = c(60, NA), n_exp = c(100, NA)),
-    "TWO DIFFERENT correlation estimands"
+    "two different correlation estimands"
   )
 })
 

@@ -1,22 +1,23 @@
 #' Compute change-score reliability
 #'
+#' Computes the reliability of a change (difference) score from a single-occasion
+#' reliability coefficient and the pre-post correlation of observed scores. Use it to
+#' disattenuate change-score correlations, which need the reliability of the change
+#' score rather than the single-occasion reliability (see
+#' \code{\link{es_disattenuate}}).
+#'
 #' @param reliability single-occasion reliability coefficient (e.g., Cronbach's alpha or ICC)
 #' @param r_pre_post pre-post correlation of observed scores
 #'
 #' @details
-#' Computes the reliability of a change (difference) score from a single-occasion
-#' reliability coefficient and the pre-post correlation of observed scores,
-#' assuming equal variances AND equal reliabilities at pre and post
+#' The formula assumes equal variances and equal reliabilities at pre and post
 #' (Lord, 1963; Cronbach & Furby, 1970):
 #'
 #' \deqn{rel_{change} = \frac{rel - r_{12}}{1 - r_{12}}}
 #'
-#' This is the equal-variance/equal-reliability special case of the general
-#' Lord (1963) formula; when the pre and post variances (or reliabilities)
-#' differ materially, the general formula should be used instead.
-#'
-#' This is useful for disattenuating change-score correlations, where the
-#' reliability of the change score is needed rather than the single-occasion reliability.
+#' This is the equal-variance, equal-reliability special case of the general
+#' Lord (1963) formula. When the pre and post variances (or reliabilities)
+#' differ materially, use the general formula instead.
 #'
 #' A negative result (which occurs when \code{r_pre_post} exceeds
 #' \code{reliability}) is population-impossible under classical test theory
@@ -86,6 +87,11 @@ reliability_change_score <- function(reliability, r_pre_post) {
 
 #' Compute Standard Error of Measurement (SEM) from reliability and SD
 #'
+#' Computes one study's SEM, \eqn{SD \sqrt{1 - \rho}}, with a standard error and a
+#' 95% confidence interval, from the score SD and a reliability coefficient (ICC,
+#' alpha or omega). To pool SEMs across studies, use
+#' \code{convert_df(measure = "sem")} and \code{\link{sem_backtransform}} instead.
+#'
 #' @param sd standard deviation of the PROM/test scores
 #' @param icc reliability coefficient of the scores. Named for the test-retest
 #'   ICC, but \eqn{SEM = SD \sqrt{1 - \rho}} holds for any reliability
@@ -97,55 +103,34 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' @param icc_se_scale the scale \code{icc_se} is on: \code{"raw"} (default, the
 #'   coefficient scale) or \code{"bonett"}, the \eqn{\ln(1 - \rho)} scale that
 #'   \code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} and
-#'   \code{\link{es_from_omega}} return under their default \code{*_to_es =
-#'   "bonett"}. Under \code{"bonett"} the SE is converted here
-#'   (\code{raw_se = bonett_se * (1 - rho)}), so those routes' \code{*_se}
-#'   columns can be passed straight through.
-#' @param n_sample sample size (used for the SEM sampling-variance estimation).
-#'   Required in both variance regimes: it feeds \eqn{Var(SD)} in the
-#'   external-\code{icc_se} delta method and the degrees of freedom of the
-#'   same-sample chi-square variance, so when it is omitted the SEM standard
-#'   error and CI are \code{NA}.
-#' @param icc_se standard error of the ICC (optional), on the raw ICC scale.
-#'   Note that \code{\link{es_from_icc}} under its default
-#'   \code{icc_to_es = "bonett"} returns a column named \code{icc_se} on the
-#'   \eqn{\ln(1 - ICC)} scale: that value must be converted first
-#'   (\code{raw_se = bonett_se * (1 - icc)}) before being passed here (or use
-#'   \code{icc_to_es = "raw"}, which returns the raw-scale SE directly).
-#'   When supplied, the ICC is treated as an independent external estimate;
-#'   when omitted, the ICC and SD are assumed to come from the same sample
-#'   (see Details). A scale mix-up is warned about when the supplied value
-#'   exceeds \eqn{1 - \rho}, or, when \code{n_sample} is known, when it exceeds
-#'   \eqn{3 (1 - \rho) / \sqrt{n - 2}}: a raw-scale SE from a sample of that
-#'   size cannot be larger (for alpha and for a k-measurement ICC alike,
-#'   \eqn{se_{raw} \le 2 (1 - \rho) / \sqrt{n - 2}}), whereas the Bonett SE
-#'   shrinks like \eqn{1/\sqrt{n}} and so, for a large sample, sits BELOW
-#'   \eqn{1 - \rho} -- the only gate this function used to have, which went
-#'   blind exactly on the large normative samples where the mix-up costs most
-#'   (at \eqn{\rho = 0.94}, n = 1500 the Bonett SE is 0.050 against a gate of
-#'   0.056, and the SEM standard error came out 17.8 times too large with no
-#'   warning). The n-aware gate can misfire when the reliability comes from a
-#'   sample much smaller than the one behind \code{sd} (the raw SE then scales
-#'   with the smaller n); it is a warning only and the value is used as given.
-#' @param n_measurements the k behind the reliability coefficient; must be >= 2;
-#'   only used when \code{icc_se} is not supplied. For a test-retest or
-#'   inter-rater ICC it is the number of occasions or raters, and the default 2
-#'   is right. \strong{For Cronbach's alpha (or omega) it is the number of
-#'   items, \code{n_items}, not 2}: \eqn{SD^2 (1 - \alpha) = k \times MSE} from the
-#'   persons-by-items ANOVA (Hoyt), so the residual behind the same-sample
-#'   chi-square variance carries \eqn{(n - 1)(k - 1)} degrees of freedom with
-#'   \eqn{k} the item count. Left at the default on a 47-item scale, the SEM
-#'   standard error is \eqn{\sqrt{46} = 6.8} times too large and the exact
-#'   chi-square interval correspondingly too wide, which goes straight into the
-#'   weights of a pooled SDC/MDC. The SEM itself does not depend on k.
+#'   \code{\link{es_from_omega}} return under their default
+#'   \code{*_to_es = "bonett"}. Under \code{"bonett"} the standard error is converted
+#'   here (\code{raw_se = bonett_se * (1 - rho)}), so the \code{*_se} columns of
+#'   those functions can be passed straight through.
+#' @param n_sample sample size. It is needed for the standard error and the interval
+#'   of the SEM in both cases described in Details; without it they are \code{NA}.
+#' @param icc_se standard error of the reliability coefficient (optional), on the
+#'   coefficient scale by default. If it comes from the \code{*_se} column of
+#'   \code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} or
+#'   \code{\link{es_from_omega}} under their default \code{*_to_es = "bonett"}, set
+#'   \code{icc_se_scale = "bonett"}. Supplying it treats the coefficient as an
+#'   external estimate, independent of \code{sd}; leave it out when both come from
+#'   the same sample (see Details).
+#' @param n_measurements k, the number of measurements behind the reliability (at
+#'   least 2), used only when \code{icc_se} is not supplied. For a test-retest or
+#'   inter-rater ICC it is the number of occasions or raters, and the default 2 is
+#'   right. For alpha or omega, set it to the number of items, \code{n_items}: under
+#'   the strict model the residual behind the SEM then has \eqn{(n - 1)(k - 1)}
+#'   degrees of freedom, and the default 2 would give an SEM standard error
+#'   \eqn{\sqrt{k - 1}} times the model's (6.8 times at 47 items). That model is
+#'   optimistic for Likert items (see Details). The SEM itself does not depend on k.
 #'
 #' @details
-#' Computes the standard error of measurement (SEM) from a reliability
-#' coefficient and the standard deviation of scores:
+#' The standard error of measurement is
 #'
 #' \deqn{SEM = SD \times \sqrt{1 - ICC}}
 #'
-#' The sampling variance of SEM is computed in one of two ways:
+#' The sampling variance of the SEM is computed in one of two ways:
 #'
 #' 1. **When \code{icc_se} is supplied**, the ICC is treated as an external
 #' estimate, independent of the within-sample SD, and the bivariate delta method
@@ -155,66 +140,69 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'
 #' 2. **When \code{icc_se} is not supplied**, the ICC and SD are assumed to come
 #' from the same reliability sample, where they are strongly positively
-#' correlated. Because \eqn{SEM = SD\sqrt{1 - ICC}} equals the within-subject
-#' residual root-mean-square \eqn{\sqrt{MSE}}, and \eqn{MSE / \sigma_e^2} follows
-#' a scaled chi-square with \eqn{(n-1)(k-1)} degrees of freedom, the leading-order
-#' (first-order in \eqn{MSE}) sampling variance implied by that chi-square is
+#' correlated. The SEM, \eqn{SD\sqrt{1 - ICC}}, then equals the within-subject
+#' residual root mean square \eqn{\sqrt{MSE}}, and \eqn{MSE / \sigma_e^2} follows a
+#' scaled chi-square with \eqn{(n-1)(k-1)} degrees of freedom. The leading-order
+#' sampling variance implied by that chi-square is
 #' \deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}
-#' where \eqn{k} is the number of measurement occasions/raters
+#' where \eqn{k} is the number of measurement occasions or raters
 #' (\code{n_measurements}, default 2 for test-retest). Treating the same-sample SD
 #' and ICC as independent (the delta method of case 1) would overestimate this
-#' variance by roughly 2-6x, so the same-sample form is used instead.
+#' variance by roughly 2-6x, so the same-sample form is used instead. At small
+#' degrees of freedom the reported standard error runs slightly below the true
+#' sampling SD of the SEM (0.974 of it at \eqn{df = 4}, 0.987 at \eqn{df = 9}, 0.995
+#' at \eqn{df = 24}), so it is at most about 2.6% too small. The interval below does
+#' not depend on this variance.
 #'
-#' That expression is a leading-order form, not an exact one: the exact variance
-#' of \eqn{\sqrt{MSE}} is \eqn{\sigma_e^2 (1 - c_1^2)} with
-#' \eqn{c_1 = \sqrt{2/df}\,\Gamma((df+1)/2)/\Gamma(df/2)}, which the formula above
-#' overstates by 7.4% (3.6% on the SE scale) at \eqn{df = 4} and by under 1.1%
-#' from \eqn{df = 24}. In practice the two errors run in opposite directions,
-#' because the reported SE substitutes the estimate \eqn{\widehat{SEM}} (whose
-#' expectation is \eqn{c_1 \sigma_e < \sigma_e}) for \eqn{\sigma_e}: the reported
-#' SE divided by the true sampling SD of the SEM is 0.974 at \eqn{df = 4}, 0.987
-#' at \eqn{df = 9} and 0.995 at \eqn{df = 24}, i.e. mildly \emph{anti}-conservative,
-#' by at most about 2.6%. The interval below is not affected -- it inverts the
-#' chi-square directly rather than going through a variance.
-#'
-#' The 95% CI is likewise regime-specific. In the same-sample regime (case 2)
-#' the degrees of freedom \eqn{df = (n - 1)(k - 1)} are known, so the exact
-#' chi-square interval
+#' The 95% interval also depends on the case. In the same-sample case the degrees of
+#' freedom \eqn{df = (n - 1)(k - 1)} are known, so the exact chi-square interval
 #' \deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}
-#' is returned; the symmetric Wald interval undercovers at small df (89.7%
-#' instead of 95% at n = 10, k = 2). When \code{icc_se} is supplied (case 1)
-#' the df behind the external estimate is unknown, so the Wald interval
+#' is returned; a symmetric Wald interval would cover less at small df (89.7%
+#' instead of 95% at n = 10, k = 2). When \code{icc_se} is supplied, the degrees of
+#' freedom behind the external estimate are unknown, so the Wald interval
 #' \eqn{SEM \pm 1.96 \times SE}, truncated at 0, is kept.
 #'
-#' **ICC type.** The case-2 variance and chi-square interval are calibrated for a
-#' *consistency* ICC(3,1), where \eqn{SD^2 (1 - ICC) = MSE} exactly and the
-#' residual carries all \eqn{(n-1)(k-1)} degrees of freedom. They are
-#' **anti-conservative for an absolute-agreement ICC(2,1)** -- the estimand
-#' \code{\link{es_from_icc}} returns by default -- because there
-#' \eqn{SD^2 (1 - ICC)} also absorbs the systematic rater/occasion variance,
-#' whose sampling variability is dominated by a mean square carrying only
-#' \eqn{k - 1} degrees of freedom, not \eqn{(n-1)(k-1)}. Measured (two-way
-#' random-effects simulation, systematic occasion effect worth 5% of the total
-#' variance): the reported SE is 0.61 times the empirical sampling SD at
-#' \eqn{n = 30} and 0.37 times it at \eqn{n = 100}, with nominal-95% coverage of
-#' 0.80 and 0.51. As with the V31 note \code{\link{es_from_icc}} carries, the
-#' failure gets *worse* as n grows, because the reported SE shrinks like
-#' \eqn{1/\sqrt{n}} while the true sampling SD does not. The closed form is still
-#' computed on that path -- summary data hold no rater-variance component with
-#' which to widen it -- so when the ICC is an absolute-agreement one and a
-#' systematic occasion or rater effect is plausible, read the SE and CI as a
-#' lower bound on the uncertainty. A consistency ICC(3,1) is unaffected
-#' (measured coverage 0.949 at \eqn{n = 30}, 0.957 at \eqn{n = 100}).
+#' **The scale warning.** \code{compute_sem()} warns of a possible scale mix-up
+#' when a supplied \code{icc_se} exceeds \eqn{1 - \rho} or, when \code{n_sample} is
+#' known, \eqn{3 (1 - \rho) / \sqrt{n - 2}}. A coefficient-scale standard error from
+#' a sample of that size cannot be larger (for alpha and for a k-measurement ICC
+#' alike, \eqn{se_{raw} \le 2 (1 - \rho) / \sqrt{n - 2}}). The second test matters in
+#' large samples, where a standard error on the \eqn{\ln(1 - \rho)} scale shrinks like
+#' \eqn{1/\sqrt{n}} and falls below \eqn{1 - \rho}: at \eqn{\rho = 0.944} and
+#' n = 1500 it is 0.050 against 0.056, although it is 17.9 times
+#' (\eqn{1/(1 - \rho)}) the coefficient-scale value. The warning can misfire when the
+#' reliability comes from a much smaller sample than \code{sd}. The value is always
+#' used as given.
 #'
-#' **Which regime a reliability generalisation is in.** When alpha (or omega) and
-#' the SD are read from the same table of the same study -- the usual case, and the
-#' design requirement of a COSMIN-style RG -- the coefficient is not an external
-#' estimate and \code{icc_se} must \emph{not} be passed, even though the
-#' \code{es_from_cronbach_alpha()} / \code{es_from_omega()} output makes it easy to.
-#' Passing it switches to the delta-method regime, which treats SD and reliability
-#' as independent and overstates the SEM standard error by 2-6x (measured +42\% on
-#' a real 47-item row). Use \code{n_measurements = n_items} instead (see the
-#' argument).
+#' **ICC type.** The same-sample variance and interval are calibrated for a
+#' consistency ICC(3,1), where \eqn{SD^2 (1 - ICC) = MSE} exactly. For an
+#' absolute-agreement ICC(2,1), the default of \code{\link{es_from_icc}},
+#' \eqn{SD^2 (1 - ICC)} also contains the systematic rater or occasion variance,
+#' whose sampling error rests on only \eqn{k - 1} degrees of freedom. The standard
+#' error is then too small, and more so as n grows, as for the ICC itself (see
+#' \code{\link{es_from_icc}}). In simulations with two occasions, an occasion effect
+#' worth 5% of the total variance and an agreement ICC of 0.85, the reported standard
+#' error was 0.66 times the empirical one at n = 30 and 0.40 times at n = 100 (95%
+#' coverage 0.803 and 0.515). The larger the occasion's share of the error, the worse
+#' the coverage: 0.870 and 0.678 at an agreement ICC of 0.80, 0.623 and 0.298 at 0.90.
+#' Summary data hold no rater-variance component to widen it with, so the formula is
+#' still applied. With an agreement ICC and a plausible systematic occasion or rater
+#' effect, read the standard error and interval as a lower bound on the uncertainty. A
+#' consistency ICC is unaffected (coverage 0.927 to 0.956 in the same simulations).
+#'
+#' **Alpha or omega from the same table as the SD.** In a reliability generalisation,
+#' the coefficient and the SD usually come from the same table of the same study. The
+#' coefficient is then not an external estimate: do not pass \code{icc_se}, even though
+#' \code{es_from_cronbach_alpha()} and \code{es_from_omega()} return one. Passing it
+#' switches to the delta method of case 1, which treats the two as independent and
+#' overstates the SEM standard error (by 42% on a real 47-item row, even against the
+#' same-sample form with the default \code{n_measurements = 2}). Set
+#' \code{n_measurements = n_items} instead. The strict model behind it is accurate for
+#' symmetric items but optimistic for skewed or floor-affected Likert items, while
+#' \eqn{df = n - 1} is too conservative on Likert items; for binary items even
+#' \eqn{df = n - 1} can be too small (see \code{\link{es_from_sem}} for the simulated
+#' ratios). \code{convert_df(measure = "sem")} pools with \eqn{df = n - 1} unless
+#' \code{sem_df = "nk"}.
 #'
 #' Degenerate inputs: \code{n_measurements} = 1 makes the same-sample df zero,
 #' so the SE and CI are returned as \code{NA} with a warning; an ICC > 1 is
@@ -302,7 +290,7 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
                  1 - icc)
   scale_suspect <- !is.na(icc_se) & !is.na(icc) & icc < 1 & icc_se > gate
   if (any(scale_suspect, na.rm = TRUE)) {
-    warning("icc_se looks like a transformed-scale (Bonett, ln(1 - rho)) standard error: it exceeds 1 - rho, or 3 (1 - rho)/sqrt(n_sample - 2), the ceiling of a raw-scale SE from a sample of that size. compute_sem() needs the RAW-scale standard error. If it comes from es_from_icc() / es_from_cronbach_alpha() / es_from_omega() under the default *_to_es = 'bonett', pass icc_se_scale = 'bonett' (or convert it: raw_se = bonett_se * (1 - rho)). If the reliability was estimated on a much smaller sample than sd, a larger raw SE is legitimate and this warning can be ignored. The value is used as supplied.")
+    warning("icc_se looks like a transformed-scale (Bonett, ln(1 - rho)) standard error: it exceeds 1 - rho, or 3 (1 - rho)/sqrt(n_sample - 2), the ceiling of a raw-scale SE from a sample of that size. compute_sem() needs the raw-scale standard error. If it comes from es_from_icc() / es_from_cronbach_alpha() / es_from_omega() under the default *_to_es = 'bonett', pass icc_se_scale = 'bonett' (or convert it: raw_se = bonett_se * (1 - rho)). If the reliability was estimated on a much smaller sample than sd, a larger raw SE is legitimate and this warning can be ignored. The value is used as supplied.")
   }
 
   # ICC > 1 is impossible: sqrt(1 - icc) would be NaN, and no variance is
@@ -345,9 +333,10 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   #     default - SD^2 (1 - ICC) also carries the systematic rater/occasion
   #     variance, whose sampling variability rides on a mean square with k - 1 df,
   #     so the SE is far too small and, like the V31 note, worsens with n
-  #     (coverage 0.80 at n = 30, 0.51 at n = 100 for a 5%-of-total occasion
-  #     effect). Documented in @details rather than fixed: nothing in summary
-  #     data identifies the rater-variance component.
+  #     (coverage 0.80 at n = 30, 0.52 at n = 100 for a 5%-of-total occasion
+  #     effect at an agreement ICC of 0.85; audit script 63). Documented in @details
+  #     rather than fixed: nothing in summary data identifies the rater-variance
+  #     component.
   var_sd <- sd^2 / (2 * (n_sample - 1))
   var_sem_delta <- (sd^2 / (4 * (1 - icc))) * icc_se^2 + (1 - icc) * var_sd
   var_sem_exact <- sem^2 / (2 * df_sem)
@@ -385,6 +374,10 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 
 #' Compute Smallest Detectable Change (SDC) from SEM
 #'
+#' Computes one study's smallest detectable change, \eqn{SDC = z \sqrt{2} \times SEM},
+#' with a standard error and a confidence interval. For an SDC derived from a pooled
+#' SEM, use \code{\link{sem_backtransform}}.
+#'
 #' @param sem standard error of measurement
 #' @param sem_se standard error of the SEM (optional; for propagating uncertainty)
 #' @param sem_ci_lo lower bound of the SEM confidence interval (optional), as
@@ -395,9 +388,10 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #' @param level the confidence level of the SDC itself, default \code{0.95}
 #'   (SDC95 / MDC95, \eqn{z = 1.96}). \code{0.90} gives the MDC90
 #'   (\eqn{z = 1.645}); the MDC67 of de Vet et al. (2011), \eqn{\sqrt{2} \times
-#'   SEM} with \eqn{z = 1}, is \code{level = 2 * pnorm(1) - 1} (0.6827). This
-#'   level scales the SDC, its standard error and its rescaled interval; the
-#'   interval on the SDC estimate itself stays at 95%.
+#'   SEM} with \eqn{z = 1}, is any level from 0.665 to 0.685 (for example
+#'   \code{0.67}), as in \code{\link{es_from_sdc}()}. This level scales the SDC, its
+#'   standard error and its rescaled interval; the interval on the SDC estimate itself
+#'   stays at 95%.
 #'
 #' @details
 #' Computes the smallest detectable change (SDC) from the standard error
@@ -411,24 +405,15 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #'
 #' \deqn{SDC\_se = z_{level} \times \sqrt{2} \times SEM\_se}
 #'
-#' The interval is handled the same way, and that matters. Since
-#' \eqn{SDC = c \times SEM} with \eqn{c = 1.96\sqrt{2}} a known constant, the SDC
-#' interval is simply \eqn{c} times the SEM interval -- a monotone rescaling,
-#' which carries over whatever coverage the SEM interval had. So when
-#' \code{sem_ci_lo} / \code{sem_ci_up} are supplied (pass through the whole
-#' \code{\link{compute_sem}} result, as in the example) the bounds returned are
-#' \eqn{c \times sem\_ci\_lo} and \eqn{c \times sem\_ci\_up}. Rebuilding a
-#' symmetric Wald interval \eqn{SDC \pm 1.96 \times SDC\_se} from the standard
-#' error instead would reinstate, one step downstream, exactly the undercoverage
-#' \code{\link{compute_sem}} abandons the Wald form to avoid: in the same-sample
-#' regime it returns an exact chi-square interval, and the Wald rebuild of it
-#' covers 0.918 against a nominal 0.95 at n = 10, k = 2 (against 0.961 for the
-#' rescaled interval), with bounds roughly 20% low at both ends.
-#'
-#' The Wald form is kept as the fallback for callers that have no SEM interval to
-#' rescale -- an SDC computed from a literature SEM, say -- so the bounds are
-#' \eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0, whenever the corresponding
-#' SEM bound is missing.
+#' When \code{sem_ci_lo} and \code{sem_ci_up} are supplied (pass the whole
+#' \code{\link{compute_sem}} result, as in the example), the SDC interval is the SEM
+#' interval multiplied by the same constant \eqn{z_{level} \sqrt{2}}. It keeps the
+#' coverage of the SEM interval, including the exact chi-square coverage of the
+#' same-sample case of \code{\link{compute_sem}}. A Wald interval rebuilt from
+#' \code{sdc_se} would cover less, as the Wald interval of the SEM does (about 0.90
+#' instead of the nominal 0.95 at n = 10, k = 2; see \code{\link{compute_sem}}). Without an SEM
+#' interval, for example for an SDC computed from a published SEM, the bounds are
+#' \eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0.
 #'
 #' @export compute_sdc
 #'
@@ -465,8 +450,10 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 
   # z of the SDC's own level (1.96 at the default; 1.645 for the MDC90, 1 for
   # the MDC67). The Wald fallback below is the 95% interval on the SDC ESTIMATE,
-  # a different quantity, and keeps qnorm(0.975).
-  multiplier <- qnorm(1 - (1 - level) / 2) * sqrt(2)
+  # a different quantity, and keeps qnorm(0.975). Read by .sdc_z(), as in
+  # es_from_sdc() and sem_backtransform(): a level between 0.665 and 0.685 is the MDC67
+  # with z = 1 (0.67 gave z = 0.974 here and 1 there; audit 2026-10-07).
+  multiplier <- .sdc_z(level) * sqrt(2)
 
   sdc <- multiplier * sem
   sdc_se <- multiplier * sem_se
@@ -476,7 +463,7 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
   # whatever interval compute_sem() built (exact chi-square in the same-sample
   # regime). Rebuilding sdc +/- 1.96 * sdc_se instead would put the Wald
   # undercoverage compute_sem() removed straight back one function downstream
-  # (0.918 vs 0.95 at n = 10, k = 2). The Wald form stays as the fallback for
+  # (about 0.90 vs 0.95 at n = 10, k = 2, as for the SEM). The Wald form stays as the fallback for
   # callers with no SEM interval to rescale.
   sdc_ci_lo <- ifelse(!is.na(sem_ci_lo), multiplier * sem_ci_lo,
                       pmax(0, sdc - qnorm(0.975) * sdc_se))
@@ -501,13 +488,26 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 # what makes C7 misfire: on that scale a strongly negative alpha maps to
 # ln(1 - alpha) in (0.99, 1], which satisfies an `es > 0 && es <= 1` guard and gets
 # reported as "Near-perfect alpha: 0.99".
-.to_reliability_scale <- function(es, scale) {
+.to_reliability_scale <- function(es, scale, k = 2) {
   if (identical(scale, "bonett")) return(1 - exp(es))
   if (identical(scale, "hakstian_whalen")) return(1 - (1 - es)^3)
+  # Fisher's normalising transformation of an ICC with k measurements (Bhat & Beretvas
+  # 2026, eq. 2.9): z = ln((1 + (k - 1) rho) / (1 - rho)) / 2, inverted here
+  if (identical(scale, "fisher_tf")) {
+    e2 <- exp(2 * es)
+    return((e2 - 1) / (e2 + k - 1))
+  }
   es
 }
 
 #' Back-transform a pooled reliability estimate to the coefficient scale
+#'
+#' Maps pooled (or per-study) reliability estimates from the analysis scale back to
+#' the coefficient scale, with their confidence and prediction intervals, and swaps
+#' the bounds where the scale requires it. Use it rather than
+#' \code{metafor::transf.iabt}, which returns a pooled reliability of exactly 0 on this
+#' package's default scale, the transformed scale of Bonett (2002),
+#' \eqn{\ln(1 - \rho)} (see Details).
 #'
 #' @param x a numeric vector of estimates on the analysis scale, OR an
 #'   \code{rma}/\code{rma.mv} object returned by \code{metafor}, OR the output of
@@ -518,9 +518,21 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #'   \code{x} is an \code{rma} or \code{predict.rma} object.
 #' @param method the transformation that produced \code{x}, i.e. the value passed
 #'   as \code{alpha_to_es} / \code{icc_to_es} in \code{\link{convert_df}}. Must be
-#'   one of \code{"bonett"} (default), \code{"raw"} or \code{"hakstian_whalen"}.
-#'   Only the Bonett scale swaps the confidence bounds; the Hakstian-Whalen scale is
-#'   stored in metafor's increasing orientation and does not.
+#'   one of \code{"bonett"} (default), \code{"raw"}, \code{"hakstian_whalen"} or, for an
+#'   ICC, \code{"fisher_tf"}. Only the Bonett scale swaps the confidence bounds; the
+#'   Hakstian-Whalen scale is stored in metafor's increasing orientation and does not,
+#'   nor does the Fisher scale.
+#' @param n_measurements the number of measurements k behind the ICCs, required by
+#'   \code{method = "fisher_tf"} only: the inverse of Fisher's transformation is
+#'   \eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}. One number, the k shared by the pool
+#'   (2 for a test-retest ICC), or one per estimate when \code{x} is numeric.
+#' @param pi_type how the prediction interval of an \code{rma} fit is built, passed to
+#'   \code{predict(x, pi.type = )}: \code{"riley"} (default), a t distribution with
+#'   k - 2 degrees of freedom (Higgins, Thompson & Spiegelhalter 2009; Riley et al.
+#'   2011); \code{"default"}, metafor's own (z under \code{test = "z"}, t with k - 1
+#'   degrees of freedom under \code{test = "knha"}); or metafor's \code{"simple"} and
+#'   \code{"t"}. Ignored when \code{x} is numeric or \code{predict()} output, which
+#'   carries its own interval.
 #'
 #' @details
 #' Under the default \code{"bonett"} scale, \code{\link{convert_df}} returns
@@ -528,31 +540,54 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #'
 #' \deqn{\rho = 1 - \exp(T)}
 #'
-#' \strong{This map is monotone decreasing, so the confidence bounds swap}: the
-#' upper bound on the \eqn{T} scale is the \emph{lower} bound on the reliability
-#' scale. Getting that swap wrong is the single most-botched step in published
-#' reliability-generalization work, and it is silent -- the interval still looks
-#' like an interval. This helper performs the swap for you.
+#' \strong{This map is decreasing, so the confidence bounds swap}: the upper bound on
+#' the \eqn{T} scale is the lower bound on the reliability scale. Getting the swap
+#' wrong is easy and silent: the interval still looks like an interval. This function
+#' does the swap for you.
 #'
-#' It also exists to keep users away from \code{metafor::transf.iabt}, which is
-#' \strong{not} a valid back-transformation for \code{metaConvert} output.
-#' \code{transf.iabt} implements \eqn{1 - \exp(-x)} and then \emph{clamps
-#' negative inputs to zero}, because \code{metafor}'s \code{measure = "ABT"}
-#' stores \eqn{-\ln(1 - \rho)} where \code{metaConvert} follows Bonett (2002) and
-#' stores \eqn{+\ln(1 - \rho)}. The standard errors are identical, but every sign
-#' is opposite, so \code{metaConvert}'s values are always negative and
-#' \code{transf.iabt} maps the whole pool to exactly 0 with no error, no warning
-#' and no \code{NA}.
+#' Do not use \code{metafor::transf.iabt} on \code{metaConvert} output: it is not a
+#' valid back-transformation for it. \code{transf.iabt} computes
+#' \eqn{1 - \exp(-x)} and then sets negative inputs to zero, because
+#' \code{metafor}'s \code{measure = "ABT"} stores \eqn{-\ln(1 - \rho)}, whereas
+#' \code{metaConvert} follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}. The
+#' standard errors are identical but every sign is opposite. For any coefficient
+#' between 0 and 1, \code{metaConvert}'s values are negative, so \code{transf.iabt}
+#' maps the whole pool to exactly 0, with no error, no warning and no \code{NA}.
 #'
 #' A negative back-transformed reliability is returned as computed rather than
-#' clamped: a negative Cronbach's alpha is unusual but mathematically possible
-#' (negative average inter-item covariance), and silently flooring it at zero
-#' would hide the very extraction problem worth seeing.
+#' clamped. A negative Cronbach's alpha is unusual but mathematically possible
+#' (negative average inter-item covariance), and flooring it at zero would hide the
+#' extraction problem worth seeing.
 #'
-#' Under \code{method = "raw"} the analysis scale already is the coefficient
-#' scale, so values pass through unchanged and the bounds are not swapped. Both
-#' methods are accepted so that the same reporting code works whichever
-#' \code{alpha_to_es} / \code{icc_to_es} was used.
+#' Under \code{method = "raw"} the analysis scale already is the coefficient scale,
+#' so values pass through unchanged and the bounds are not swapped. All four methods
+#' are accepted, so the same reporting code works whichever \code{alpha_to_es} /
+#' \code{icc_to_es} was used.
+#'
+#' Under \code{method = "fisher_tf"} (an ICC pooled on Fisher's normalising scale,
+#' \code{icc_to_es = "fisher_tf"}) the inverse is
+#' \eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}, increasing, so the bounds keep their
+#' order, and it needs the k of the pool: the transform depends on k, so a pool on this
+#' scale should hold one k. At \code{k = 2} it is \code{tanh()}. A prediction interval on
+#' this scale stays within \eqn{(-1/(k - 1), 1)}, the range of a single-measurement ICC,
+#' which the Bonett scale does not respect.
+#'
+#' \strong{The prediction interval.} For an \code{rma} fit it is computed with
+#' \code{pi_type}, t with k - 2 degrees of freedom by default. At the 3 to 10 studies
+#' of a typical reliability pool this interval is wide, often uninformative below
+#' k = 5 (t_1 = 12.7, t_2 = 4.3). On the Bonett scale its lower bound can also map
+#' below the range of the coefficient (an ICC below -1/(k - 1)). The values are
+#' returned as computed, since a clamped bound would look informative when it is not.
+#' When k is that small, report the observed range of the coefficients instead.
+#'
+#' In simulations, the Knapp-Hartung fit with this t(k - 2) interval contained a new
+#' population's alpha 0.92 of the time with 5 studies, 0.93 with 10 and 0.95 to 0.96
+#' from 20, against 0.84, 0.90 and 0.94 to 0.95 for a z-based interval. These figures
+#' average over designs where the variance computed from n and k was right and designs
+#' where it was half the true one, which widens the interval. With the right variance
+#' alone, the t(k - 2) interval covered 0.90 with 5 studies, 0.91 with 10 and 0.93 to
+#' 0.94 from 20 (z-based: 0.82, 0.88 and 0.92 to 0.93). Neither the shape of the
+#' distribution of true alphas nor the spread of the study sizes moved this much.
 #'
 #' @export reliability_backtransform
 #'
@@ -560,6 +595,13 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' Bonett, D. G. (2002). Sample size requirements for testing and estimating
 #' coefficient alpha. Journal of Educational and Behavioral Statistics, 27(4),
 #' 335-340.
+#'
+#' Higgins, J. P. T., Thompson, S. G., & Spiegelhalter, D. J. (2009). A re-evaluation of
+#' random-effects meta-analysis. Journal of the Royal Statistical Society: Series A,
+#' 172(1), 137-159.
+#'
+#' Riley, R. D., Higgins, J. P. T., & Deeks, J. J. (2011). Interpretation of random
+#' effects meta-analyses. BMJ, 342, d549.
 #'
 #' @md
 #'
@@ -583,12 +625,15 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML")
 #' reliability_backtransform(m)
 #' }
-reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett") {
+reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
+                                      pi_type = "riley", n_measurements = NULL) {
 
-  if (!method %in% c("bonett", "raw", "hakstian_whalen")) {
+  if (!method %in% c("bonett", "raw", "hakstian_whalen", "fisher_tf")) {
     stop(paste0("'", method, "' not in tolerated values for the 'method' argument. ",
-                "Possible inputs are: 'bonett', 'raw', 'hakstian_whalen'"))
+                "Possible inputs are: 'bonett', 'raw', 'hakstian_whalen', 'fisher_tf'"))
   }
+  .check_pi_type(pi_type)
+  if (identical(method, "fisher_tf")) .check_fisher_k(n_measurements)
 
   pi_lo <- NULL
   pi_up <- NULL
@@ -616,15 +661,15 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett") {
       stop(paste0(
         "'x' is a meta-regression (", n_coef, " coefficient", if (n_coef > 1) "s" else "",
         ", not intercept-only), which has no single pooled reliability to ",
-        "back-transform. Pass the fitted values instead -- ",
-        "reliability_backtransform(predict(x)) -- or, for named moderator values, ",
+        "back-transform. Pass the fitted values instead, ",
+        "reliability_backtransform(predict(x)), or, for named moderator values, ",
         "predict(x, newmods = ...)."
       ))
     }
     x <- as.numeric(fit$beta[1])
     ci_lo <- as.numeric(fit$ci.lb[1])
     ci_up <- as.numeric(fit$ci.ub[1])
-    pred <- try(stats::predict(fit), silent = TRUE)
+    pred <- try(stats::predict(fit, pi.type = pi_type), silent = TRUE)
     if (!inherits(pred, "try-error") && !is.null(pred$pi.lb)) {
       pi_lo <- as.numeric(pred$pi.lb)
       pi_up <- as.numeric(pred$pi.ub)
@@ -663,13 +708,23 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett") {
   # bonett: 1 - exp(t) is decreasing, so the transformed-scale upper bound is the
   # reliability-scale lower bound and the bounds swap. hakstian_whalen is stored in
   # metafor's increasing orientation, so its inverse 1 - (1 - t)^3 keeps the bounds
-  # in place, identically to metafor::transf.iahw(). raw is the identity.
+  # in place, identically to metafor::transf.iahw(). fisher_tf is increasing too, and
+  # its inverse needs the pool's k. raw is the identity.
   if (method == "bonett") {
     bt <- function(t) 1 - exp(t)
     out_lo <- bt(ci_up)
     out_up <- bt(ci_lo)
   } else if (method == "hakstian_whalen") {
     bt <- function(t) 1 - (1 - t)^3
+    out_lo <- bt(ci_lo)
+    out_up <- bt(ci_up)
+  } else if (method == "fisher_tf") {
+    kk <- if (length(n_measurements) == 1L) rep(n_measurements, length(x)) else n_measurements
+    if (length(kk) != length(x)) {
+      stop("The length of the 'n_measurements' argument must be 1 or the number of estimates.",
+           call. = FALSE)
+    }
+    bt <- function(t) .to_reliability_scale(t, "fisher_tf", kk)
     out_lo <- bt(ci_lo)
     out_up <- bt(ci_up)
   } else {
@@ -702,4 +757,512 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett") {
   }
 
   return(result)
+}
+
+# Share of the true effects beyond a cut-off q on the analysis scale, from an
+# intercept-only random-effects fit (audit 2026-09-27, A-14 / C-5 / D-8). Three
+# readings, which disagree exactly where the audit found them to (a small pool, one
+# extreme study):
+#   p_true  the proportion of populations whose TRUE value is beyond q, with the true
+#           values normal around mu with SD tau (Mathur & VanderWeele 2019);
+#   p_new   the probability for a NEW population, which adds the uncertainty of mu:
+#           t with k - 2 df under pi_type = "riley" (the prediction interval's
+#           distribution), normal otherwise;
+#   p_cal   the share of calibrated estimates beyond q (Wang & Lee 2019): each estimate
+#           shrunk towards mu by sqrt(tau2 / (tau2 + vi)). No normality assumption, but
+#           it moves in steps of 1/k. NA for an rma.mv fit (several variance components).
+# `below` counts values below q (a decreasing map such as the Bonett scale, or an SDC
+# below the MIC); otherwise values above.
+#' @noRd
+.re_prop_beyond <- function(fit, q, below, pi_type = "riley") {
+  mu <- as.numeric(fit$beta[1])
+  se <- as.numeric(fit$se[1])
+  multi <- inherits(fit, "rma.mv")
+  tau2 <- if (multi) sum(c(fit$sigma2, fit$tau2, fit$gamma2), na.rm = TRUE) else as.numeric(fit$tau2)
+  if (!length(tau2) || !is.finite(tau2)) tau2 <- 0
+  tau <- sqrt(tau2)
+  k <- as.integer(fit$k)
+  side <- function(p) if (below) p else 1 - p
+  q <- as.numeric(q)
+  p_true <- if (tau > 0) {
+    side(stats::pnorm((q - mu) / tau))
+  } else {
+    ifelse(q == mu, 0.5, as.numeric(if (below) mu < q else mu > q))
+  }
+  df <- if (identical(tolower(pi_type), "riley")) k - 2L else Inf
+  sd_new <- sqrt(tau2 + se^2)
+  p_new <- if (df >= 1) side(stats::pt((q - mu) / sd_new, df)) else rep(NA_real_, length(q))
+  p_cal <- rep(NA_real_, length(q))
+  if (!multi && !is.null(fit$yi) && !is.null(fit$vi) && length(fit$yi) == length(fit$vi)) {
+    yi <- as.numeric(fit$yi)
+    vi <- as.numeric(fit$vi)
+    theta <- mu + sqrt(tau2 / (tau2 + vi)) * (yi - mu)
+    p_cal <- vapply(q, function(qq) mean(if (below) theta < qq else theta > qq), numeric(1))
+  }
+  list(p_true = p_true, p_new = p_new, p_cal = p_cal, mu = mu, tau = tau, se = se, k = k)
+}
+
+# k for the Fisher scale: one or more integers >= 2 (the number of measurements behind
+# the ICCs), required because the transform and its inverse depend on it
+#' @noRd
+.check_fisher_k <- function(k) {
+  if (is.null(k) || !is.numeric(k) || !length(k) || any(!is.finite(k)) || any(k < 2)) {
+    stop("method = 'fisher_tf' needs 'n_measurements', the number of measurements behind the ICCs ",
+         "(2 for a test-retest ICC): the Fisher transformation depends on it.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# the check both heterogeneity helpers share: an intercept-only rma fit
+#' @noRd
+.check_int_only_rma <- function(x, what) {
+  if (!inherits(x, "rma")) {
+    stop("'x' must be a metafor rma() or rma.mv() fit of the ", what, " (intercept only).",
+         call. = FALSE)
+  }
+  n_coef <- if (!is.null(x$X)) ncol(x$X) else length(x$beta)
+  int_only <- if (!is.null(x$int.only)) isTRUE(x$int.only) else isTRUE(n_coef == 1L)
+  if (!int_only) {
+    stop("'x' is a meta-regression, which has no single distribution of true values. ",
+         "Fit the subgroups separately.", call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+#' Heterogeneity of a pooled reliability on the coefficient scale
+#'
+#' Reports what a reliability pool's heterogeneity means in coefficient units: the
+#' spread of the true reliabilities, and the share of populations in which the
+#' coefficient reaches a threshold (0.70, the COSMIN criterion for internal consistency
+#' and reliability), with the pooled estimate, its confidence interval and its
+#' prediction interval.
+#'
+#' @param x an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of
+#'   reliability estimates from \code{\link{convert_df}} (\code{measure = "alpha"},
+#'   \code{"omega"} or \code{"icc"}).
+#' @param threshold the coefficient value to reach, on the coefficient scale (default
+#'   0.70).
+#' @param method the scale the estimates are on, as passed to \code{alpha_to_es} /
+#'   \code{omega_to_es} / \code{icc_to_es}: \code{"bonett"} (default),
+#'   \code{"hakstian_whalen"}, \code{"raw"} or, for an ICC, \code{"fisher_tf"}.
+#' @param pi_type the prediction interval, as in \code{\link{reliability_backtransform}}:
+#'   \code{"riley"} (default, t with k - 2 degrees of freedom) or metafor's
+#'   \code{"default"}, \code{"simple"} or \code{"t"}. \code{p_above_new} uses a t
+#'   distribution with k - 2 degrees of freedom under \code{"riley"}, and the normal
+#'   distribution otherwise, whatever interval metafor builds for the other choices.
+#' @param n_measurements the number of measurements behind the ICCs (one number), required
+#'   by \code{method = "fisher_tf"}, whose transformation depends on it (2 for a test-retest
+#'   ICC).
+#'
+#' @details
+#' Three estimates of the share at or above \code{threshold} are returned. They answer
+#' different questions and can disagree:
+#' \itemize{
+#'   \item \code{p_above}: the proportion of populations whose true coefficient reaches
+#'   the threshold, with the true values normal on the analysis scale (Mathur and
+#'   VanderWeele 2019). Parametric, and sensitive to one extreme study, which inflates
+#'   tau.
+#'   \item \code{p_above_new}: the probability that a new population reaches it, which
+#'   adds the uncertainty of the pooled mean (t with k - 2 degrees of freedom under
+#'   \code{pi_type = "riley"}, normal otherwise).
+#'   \item \code{p_above_calibrated}: the share of calibrated study estimates at or above
+#'   it (Wang and Lee 2019; Mathur and VanderWeele 2020): each estimate is shrunk towards
+#'   the pooled mean by \eqn{\sqrt{\tau^2/(\tau^2 + v_i)}}. It does not assume normality
+#'   but moves in steps of 1/k, so do not interpret it below about ten studies. Its
+#'   confidence interval needs a bootstrap (\code{MetaUtility::prop_stronger()}). NA for
+#'   an \code{rma.mv} fit. The calibration uses the fit's own tau^2, whereas
+#'   \code{MetaUtility::prop_stronger()} re-estimates it (DerSimonian-Laird by default):
+#'   fit with \code{method = "DL"} to reproduce its point estimate.
+#' }
+#' In a real pool of twelve Cronbach's alphas with one study at 0.46, \code{p_above}
+#' was 0.62 and \code{p_above_calibrated} 0.83: the extreme study widened tau under the
+#' normal model, while 10 of the 12 calibrated estimates were above 0.70.
+#'
+#' None of the three is precise in a small pool. In simulations (true shares 0.78 to
+#' 0.95), their root mean square error was 0.16 to 0.18 with 5 studies and 0.06 to 0.07
+#' with 40. \code{p_above} and \code{p_above_calibrated} were biased low by about 0.02
+#' on average, and \code{p_above_new} by 0.03 to 0.07, since adding the uncertainty of
+#' the mean pulls it towards 0.5 by design. When the variance computed from n and k was
+#' half the true one and the true share near 0.95, the excess went into tau:
+#' \code{p_above} and \code{p_above_calibrated} were then biased low by 0.04 to 0.09,
+#' and \code{p_above_new} by 0.05 to 0.13.
+#'
+#' \code{tau} is the between-study SD on the analysis scale. \code{tau_reliability} is
+#' that SD carried to the coefficient scale by the delta method at the pooled value:
+#' \eqn{(1 - \rho)\tau} on the Bonett scale, \eqn{\ln(1 - \rho)}, and
+#' \eqn{(1 - \rho)(1 + (k - 1)\rho)\tau \cdot 2/k} on the Fisher scale. I-squared is
+#' not returned: on the Bonett scale the within-study variance does not depend on the
+#' coefficient, so I-squared tracks the sample sizes rather than the heterogeneity (see
+#' the Psychometrics vignette).
+#'
+#' @return A one-row data.frame: \code{k}, the back-transformed \code{reliability},
+#'   \code{reliability_ci_lo}, \code{reliability_ci_up}, \code{reliability_pi_lo},
+#'   \code{reliability_pi_up}, \code{tau}, \code{tau_reliability}, \code{threshold},
+#'   \code{p_above}, \code{p_above_new} and \code{p_above_calibrated}.
+#'
+#' @references
+#' Mathur, M. B., & VanderWeele, T. J. (2019). New metrics for meta-analyses of
+#' heterogeneous effects. Statistics in Medicine, 38(8), 1336-1342.
+#'
+#' Mathur, M. B., & VanderWeele, T. J. (2020). Robust metrics and sensitivity analyses
+#' for meta-analyses of heterogeneous effects. Epidemiology, 31(3), 356-358.
+#'
+#' Wang, C.-C., & Lee, W.-C. (2019). A simple method to estimate prediction intervals
+#' and predictive distributions: summarizing meta-analyses beyond means and confidence
+#' intervals. Research Synthesis Methods, 10(2), 255-266.
+#'
+#' @export reliability_heterogeneity
+#' @examples
+#' \donttest{
+#' es <- es_from_cronbach_alpha(cronbach_alpha = c(0.62, 0.71, 0.78, 0.85, 0.74, 0.69),
+#'                              n_sample = c(150, 220, 400, 310, 180, 260), n_items = 7)
+#' m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML", test = "knha")
+#' reliability_heterogeneity(m, threshold = 0.70)
+#' }
+reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
+                                      pi_type = "riley", n_measurements = NULL) {
+  if (!method %in% c("bonett", "raw", "hakstian_whalen", "fisher_tf")) {
+    stop("'method' must be 'bonett', 'raw', 'hakstian_whalen' or 'fisher_tf'.", call. = FALSE)
+  }
+  .check_pi_type(pi_type)
+  .check_int_only_rma(x, "reliability estimates")
+  if (identical(method, "fisher_tf")) {
+    .check_fisher_k(n_measurements)
+    if (length(n_measurements) != 1L) {
+      stop("'n_measurements' must be one number for a pooled fit: the Fisher scale depends ",
+           "on k, so the pool should hold one k.", call. = FALSE)
+    }
+  }
+  if (!(is.numeric(threshold) && length(threshold) == 1L && is.finite(threshold) &&
+        threshold < 1)) {
+    stop("'threshold' must be a single number below 1, on the coefficient scale.", call. = FALSE)
+  }
+  km <- if (identical(method, "fisher_tf")) n_measurements else 2
+  if (identical(method, "fisher_tf") && threshold <= -1 / (km - 1)) {
+    stop("'threshold' must be above -1/(k - 1), the lower bound of an ICC on k measurements.",
+         call. = FALSE)
+  }
+  q <- switch(method, bonett = log(1 - threshold),
+              hakstian_whalen = 1 - (1 - threshold)^(1 / 3), raw = threshold,
+              fisher_tf = 0.5 * log((1 + (km - 1) * threshold) / (1 - threshold)))
+  pr <- .re_prop_beyond(x, q, below = identical(method, "bonett"), pi_type = pi_type)
+  # d rho / d T at the pooled value: the delta map of tau onto the coefficient scale.
+  # Fisher: rho = (E - 1)/(E + k - 1), E = exp(2 z), so d rho/dz = 2 k E / (E + k - 1)^2.
+  e2mu <- exp(2 * pr$mu)
+  deriv <- switch(method, bonett = exp(pr$mu), hakstian_whalen = 3 * (1 - pr$mu)^2, raw = 1,
+                  fisher_tf = 2 * km * e2mu / (e2mu + km - 1)^2)
+  bt <- if (identical(method, "fisher_tf")) {
+    reliability_backtransform(x, method = method, pi_type = pi_type, n_measurements = km)
+  } else {
+    reliability_backtransform(x, method = method, pi_type = pi_type)
+  }
+  if (is.null(bt$reliability_pi_lo)) bt$reliability_pi_lo <- bt$reliability_pi_up <- NA_real_
+  data.frame(k = pr$k, bt[, c("reliability", "reliability_ci_lo", "reliability_ci_up",
+                              "reliability_pi_lo", "reliability_pi_up")],
+             tau = pr$tau, tau_reliability = abs(deriv) * pr$tau, threshold = threshold,
+             p_above = pr$p_true, p_above_new = pr$p_new, p_above_calibrated = pr$p_cal,
+             row.names = NULL)
+}
+
+
+#' Stratified alpha of a total score from its subscales
+#'
+#' The internal consistency of a total score that is the sum of subscales, from the
+#' subscales' alphas and standard deviations and the total score's standard deviation,
+#' all on one sample (Cronbach, Schoenemann & McKie 1965):
+#' \deqn{\alpha_{strat} = 1 - \frac{\sum_j SD_j^2 (1 - \alpha_j)}{SD_{total}^2}}
+#' Use it to check a reported total alpha, or, marked as derived, in place of a total
+#' alpha a study did not report.
+#'
+#' @param alpha the subscales' alphas (one per subscale, at least two).
+#' @param sd the subscales' score standard deviations, in the same order.
+#' @param sd_total the standard deviation of the total score (the sum of the subscales),
+#'   in the same sample.
+#' @param alpha_total optional: the total alpha the study reports, to compare.
+#' @param mean,mean_total optional: the subscales' mean scores and the total's, for the
+#'   neighbouring check that the means add up (a total is the sum of its subscales).
+#'
+#' @details
+#' \strong{What the three numbers imply.} The total's variance is the sum of the
+#' subscale variances plus twice the sum of their covariances, so \code{sd_total} fixes
+#' the between-subscale covariances: \code{mean_between_r} is the mean correlation
+#' between subscales it implies,
+#' \eqn{(SD_{total}^2 - \sum_j SD_j^2) / (2 \sum_{j<l} SD_j SD_l)}. A total SD above the
+#' sum of the subscale SDs would need a correlation above 1 and is impossible: the
+#' function then returns \code{NA} with a warning (an SD from another sample or table, or
+#' a transcription error). The subscale covariances need not be reported.
+#'
+#' \strong{Reading the comparison.} Stratified alpha treats the subscales as the strata of
+#' a multidimensional score, so on a scale whose subscales are distinct it is expected to
+#' sit a little above the alpha of all the items taken together: in one review of a
+#' questionnaire's reliability, it did so in 26 of 28 samples, by 0.007 in median. A large
+#' gap either way, or an impossible \code{sd_total}, points to the inputs rather than to
+#' the scale:
+#' the SD of one table beside the alphas of another, a subgroup's SD, a transcription
+#' error. \code{alpha_stratified_lo} and \code{_hi} are the values it takes when every
+#' input moves by half a unit in its last printed decimal, the band within which a
+#' reported total alpha cannot be told apart from it. R does not keep trailing zeros, so
+#' a value printed 0.90 counts as one decimal and widens the band a little.
+#'
+#' \strong{Which SD matters.} The result is sensitive to the SDs, and a source can print
+#' two sets for one sample: in the same review, one paper's first and seventh tables gave
+#' stratified alphas of 0.952 and 0.945 for the same children.
+#'
+#' \strong{No standard error} is returned (\code{alpha_stratified_se = NA}). Its sampling
+#' variance depends on the covariances between the subscale alphas and SDs, which are
+#' estimated on the same data and are not reported, and treating them as independent
+#' would be wrong. To pool a stratified alpha in place of a missing total alpha, give it
+#' the standard error that \code{\link{es_from_cronbach_alpha}} computes from the n and
+#' the item count of the total, mark the row as derived, and check the pool without it.
+#'
+#' \strong{The means.} With \code{mean} and \code{mean_total}, \code{mean_gap} is the
+#' reported total mean minus the sum of the subscale means, and \code{mean_gap_rel} that
+#' gap over the sum. Pro-rating of missing items allows a small gap; a large one is a
+#' transcription error or a total from another group, and it contaminates every
+#' SD-based use of the row too (in the same review, one sample's total mean was below its
+#' own anxiety subscale's).
+#'
+#' @return A one-row data.frame: \code{n_subscales}, \code{alpha_stratified},
+#'   \code{alpha_stratified_lo}, \code{alpha_stratified_hi}, \code{alpha_stratified_se}
+#'   (always \code{NA}), \code{mean_between_r}, \code{sd_total}, \code{sum_sd}; with
+#'   \code{alpha_total}, also \code{alpha_total}, \code{alpha_gap}
+#'   (\code{alpha_stratified - alpha_total}) and \code{alpha_total_in_band}; with the means,
+#'   \code{mean_total}, \code{mean_sum}, \code{mean_gap} and \code{mean_gap_rel}.
+#'
+#' @references
+#' Cronbach, L. J., Schoenemann, P., & McKie, D. (1965). Alpha coefficients for stratified
+#' parallel tests. Educational and Psychological Measurement, 25(2), 291-312.
+#'
+#' @export alpha_stratified
+#' @examples
+#' # six subscales and the total of one sample
+#' alpha_stratified(alpha = c(0.78, 0.84, 0.83, 0.86, 0.75, 0.86),
+#'                  sd = c(3.1, 4.9, 3.6, 4.4, 3.3, 5.0), sd_total = 20.2,
+#'                  alpha_total = 0.95)
+alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NULL,
+                             mean_total = NULL) {
+  alpha <- suppressWarnings(as.numeric(alpha))
+  sd <- suppressWarnings(as.numeric(sd))
+  if (length(alpha) < 2L || length(alpha) != length(sd)) {
+    stop("'alpha' and 'sd' must hold one value per subscale, at least two, in the same order.",
+         call. = FALSE)
+  }
+  if (!(is.numeric(sd_total) && length(sd_total) == 1L)) {
+    stop("'sd_total' must be one number, the SD of the total score.", call. = FALSE)
+  }
+  ok <- all(is.finite(alpha)) && all(alpha <= 1) && all(is.finite(sd)) && all(sd > 0) &&
+    is.finite(sd_total) && sd_total > 0
+  J <- length(alpha)
+  sum_sd <- sum(sd)
+  out <- data.frame(n_subscales = J, alpha_stratified = NA_real_, alpha_stratified_lo = NA_real_,
+                    alpha_stratified_hi = NA_real_, alpha_stratified_se = NA_real_,
+                    mean_between_r = NA_real_, sd_total = sd_total, sum_sd = sum_sd)
+  if (!ok) {
+    warning("alpha_stratified(): every alpha must be <= 1 and every SD positive; NA returned.",
+            call. = FALSE)
+  } else if (sd_total > sum_sd) {
+    warning(sprintf(paste0("alpha_stratified(): 'sd_total' = %s is larger than the sum of the ",
+                           "subscale SDs (%s), which would need a correlation above 1 between ",
+                           "subscales: impossible, so NA is returned. Check that the total SD and ",
+                           "the subscale SDs come from the same sample and table."),
+                    format(sd_total), format(sum_sd)), call. = FALSE)
+  } else {
+    strat <- function(a, s, st) 1 - sum(s^2 * (1 - a)) / st^2
+    out$alpha_stratified <- strat(alpha, sd, sd_total)
+    pairs <- sum(outer(sd, sd)[upper.tri(diag(J))])
+    out$mean_between_r <- (sd_total^2 - sum(sd^2)) / (2 * pairs)
+    # half a unit in the last printed decimal of every input, in the direction that moves
+    # the result: stratified alpha rises with the subscale alphas and the total SD and falls
+    # with the subscale SDs
+    h <- function(v) 0.5 * 10^(-vapply(v, .count_decimals, integer(1)))
+    lo <- strat(alpha - h(alpha), sd + h(sd), sd_total - h(sd_total))
+    hi <- strat(pmin(alpha + h(alpha), 1), pmax(sd - h(sd), 0), sd_total + h(sd_total))
+    out$alpha_stratified_lo <- lo
+    out$alpha_stratified_hi <- hi
+  }
+  if (!is.null(alpha_total)) {
+    at <- suppressWarnings(as.numeric(alpha_total))[1]
+    out$alpha_total <- at
+    out$alpha_gap <- out$alpha_stratified - at
+    ha <- if (is.finite(at)) 0.5 * 10^(-.count_decimals(at)) else NA_real_
+    out$alpha_total_in_band <- is.finite(out$alpha_stratified) & is.finite(at) &
+      at + ha >= out$alpha_stratified_lo & at - ha <= out$alpha_stratified_hi
+  }
+  if (!is.null(mean) || !is.null(mean_total)) {
+    m <- suppressWarnings(as.numeric(mean))
+    mt <- suppressWarnings(as.numeric(mean_total))[1]
+    if (length(m) != J) {
+      stop("'mean' must hold one mean per subscale, in the order of 'alpha' and 'sd'.",
+           call. = FALSE)
+    }
+    out$mean_total <- mt
+    out$mean_sum <- sum(m)
+    out$mean_gap <- mt - sum(m)
+    out$mean_gap_rel <- out$mean_gap / sum(m)
+  }
+  out
+}
+
+
+#' Caliper diagnostic: reported reliability values bunched just above a cut-off
+#'
+#' Counts the reported coefficients just below and just above conventional cut-offs
+#' (0.70, 0.80, 0.90) and compares the share above with the share the local density of
+#' the values predicts. An excess just above a cut-off is the signature of selective
+#' reporting, of rounding up, or of scales revised until they pass, which is the
+#' selection mechanism of a reliability generalisation (Edelsbrunner, Simonsmeier &
+#' Schneider 2025), and one a funnel plot cannot see.
+#'
+#' @param x the reported coefficients (alpha, omega, ICC...), on the coefficient scale.
+#' @param cutoffs the cut-offs to examine.
+#' @param width the width w of the two caliper windows, \eqn{[c - w, c)} and
+#'   \eqn{[c, c + w)}.
+#' @param cluster optional: a paper or sample identifier, one per value. The bootstrap then
+#'   resamples clusters, since the coefficients of one paper (its subscales, its samples)
+#'   are not independent. A value with a missing identifier is treated as its own cluster.
+#' @param digits the precision the values are counted at: they are rounded to it first,
+#'   as printed coefficients are.
+#' @param n_boot bootstrap replicates (0 skips the bootstrap).
+#' @param min_count the number of values in the two caliper windows below which the
+#'   result is flagged as too thin to read.
+#' @param min_clusters the number of clusters below which the cluster bootstrap is flagged
+#'   as unreliable.
+#'
+#' @details
+#' \strong{The null.} Without selection the share of values in \eqn{[c, c + w)} among
+#' those in \eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off,
+#' as it does for reliability coefficients around 0.70 (most sit above). It is read here
+#' off two flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}, whose counts
+#' \eqn{n_-} and \eqn{n_+} give a locally log-linear density, hence
+#' \deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}
+#' (exact for an exponential density; on five smooth test densities, each at two window
+#' widths, it was within 0.006
+#' of the realised share, where assuming a linear density was up to 0.11 off in the
+#' tails). \code{excess} is the observed share minus \eqn{p_0}.
+#'
+#' \strong{Uncertainty.} \code{p_value} is the one-sided exact binomial test of the share
+#' against \eqn{p_0}, treating the values as independent and \eqn{p_0} as known. The
+#' bootstrap re-estimates both in every replicate, resampling \code{cluster}s when given:
+#' \code{excess_ci_lo} / \code{excess_ci_up} are its percentile interval and
+#' \code{p_boot} the share of replicates with no excess.
+#'
+#' \strong{What it cannot tell you.}
+#' \itemize{
+#'   \item Why values bunch above a cut-off. Selective reporting, rounding up, a
+#'   manual's value copied (induction), and a population of instruments revised until they
+#'   pass all produce the same count.
+#'   \item Anything with few values. The test needs tens of values in the
+#'   windows. In simulations from a density fitted to real alphas, an excess that doubles
+#'   the odds of a value above the cut-off was detected (one-sided p < 0.05) about one
+#'   time in four with 15 values in the two windows, the size of a single-instrument
+#'   review, half the time with 30, 0.76 to 0.80 of the time with 60 and 0.97 with 120.
+#'   The false-positive rate stayed at or below 0.05. The independent alphas of one
+#'   instrument's review put 12 values in the windows around 0.70. A window with fewer
+#'   than \code{min_count} values is flagged in \code{note}, with a warning, and should
+#'   not be read.
+#'   \item A bias in the pooled estimate. The count is about the reported values,
+#'   not about the weight they get or the pooled mean.
+#'   \item Anything, when the flanking windows are empty: the density slope cannot then be
+#'   estimated and \eqn{p_0} is \code{NA}.
+#' }
+#' Values printed with two decimals are counted where they are printed; a spreadsheet
+#' that stores 0.80 as 0.8 does not change the count, since 0.8 rounds to 0.80.
+#'
+#' @return One row per cut-off: \code{cutoff}, \code{width}, \code{n_below},
+#'   \code{n_above}, \code{share_above}, \code{n_flank_below}, \code{n_flank_above},
+#'   \code{p0}, \code{excess}, \code{excess_ci_lo}, \code{excess_ci_up},
+#'   \code{p_value}, \code{p_boot}, \code{n_values}, \code{n_clusters} and \code{note}.
+#'
+#' @references
+#' Edelsbrunner, P. A., Simonsmeier, B. A., & Schneider, M. (2025). The Cronbach's alpha
+#' of domain-specific knowledge tests before and after learning: A meta-analysis of
+#' published studies. Educational Psychology Review, 37, 4.
+#'
+#' Gerber, A., & Malhotra, N. (2008). Do statistical reporting standards affect what is
+#' published? Publication bias in two leading political science journals. Quarterly
+#' Journal of Political Science, 3(3), 313-326.
+#'
+#' @export reliability_caliper
+#' @examples
+#' set.seed(1)
+#' alphas <- round(stats::rbeta(300, 16, 4), 2)
+#' reliability_caliper(alphas, cutoffs = 0.70, n_boot = 200)
+reliability_caliper <- function(x, cutoffs = c(0.70, 0.80, 0.90), width = 0.02,
+                                cluster = NULL, digits = 2, n_boot = 2000,
+                                min_count = 10, min_clusters = 10) {
+  x <- suppressWarnings(as.numeric(x))
+  if (!(is.numeric(width) && length(width) == 1L && is.finite(width) && width > 0)) {
+    stop("'width' must be one positive number.", call. = FALSE)
+  }
+  if (!is.null(cluster) && length(cluster) != length(x)) {
+    stop("'cluster' must hold one identifier per value of 'x'.", call. = FALSE)
+  }
+  keep <- is.finite(x)
+  x <- round(x[keep], digits)
+  cl <- if (is.null(cluster)) seq_along(x) else as.character(cluster)[keep]
+  # A value without a cluster identifier is its own cluster. split() dropped it from
+  # every bootstrap replicate while it was counted in the windows, and all the missing
+  # identifiers were counted as one cluster (audit 2026-10-07). A blank identifier is
+  # missing, as in aggregate_df() and pool_arms().
+  if (!is.null(cluster)) {
+    no_id <- is.na(cl) | !nzchar(trimws(cl))
+    cl[no_id] <- paste0(".no_cluster_", seq_len(sum(no_id)))
+  }
+  n_cl <- length(unique(cl))
+  eps <- 1e-9
+  counts <- function(v, c0) {
+    c(below = sum(v >= c0 - width - eps & v < c0 - eps),
+      above = sum(v >= c0 - eps & v < c0 + width - eps),
+      lo2 = sum(v >= c0 - 3 * width - eps & v < c0 - width - eps),
+      hi2 = sum(v >= c0 + width - eps & v < c0 + 3 * width - eps))
+  }
+  stat <- function(cn) {
+    tot <- cn[["below"]] + cn[["above"]]
+    p0 <- if (cn[["lo2"]] > 0 && cn[["hi2"]] > 0) 1 / (1 + (cn[["lo2"]] / cn[["hi2"]])^(1 / 4)) else NA_real_
+    share <- if (tot > 0) cn[["above"]] / tot else NA_real_
+    c(share = share, p0 = p0, excess = share - p0)
+  }
+  groups <- split(seq_along(x), cl)
+  rows <- lapply(cutoffs, function(c0) {
+    cn <- counts(x, c0)
+    st <- stat(cn)
+    tot <- cn[["below"]] + cn[["above"]]
+    pv <- if (tot > 0 && is.finite(st[["p0"]])) {
+      stats::binom.test(cn[["above"]], tot, p = st[["p0"]], alternative = "greater")$p.value
+    } else NA_real_
+    ci <- c(NA_real_, NA_real_); pb <- NA_real_
+    if (n_boot > 0 && tot > 0 && is.finite(st[["p0"]])) {
+      eb <- vapply(seq_len(n_boot), function(b) {
+        idx <- unlist(groups[sample.int(length(groups), length(groups), replace = TRUE)],
+                      use.names = FALSE)
+        stat(counts(x[idx], c0))[["excess"]]
+      }, numeric(1))
+      eb <- eb[is.finite(eb)]
+      if (length(eb) >= 0.5 * n_boot) {
+        ci <- unname(stats::quantile(eb, c(0.025, 0.975)))
+        pb <- mean(eb <= 0)
+      }
+    }
+    notes <- character(0)
+    if (tot < min_count) notes <- c(notes, sprintf("only %d values in the caliper windows", tot))
+    if (!is.finite(st[["p0"]])) notes <- c(notes, "a flanking window is empty: no density null")
+    if (n_boot > 0 && n_cl < min_clusters) {
+      notes <- c(notes, sprintf("%d clusters: the bootstrap interval is not reliable", n_cl))
+    }
+    data.frame(cutoff = c0, width = width, n_below = cn[["below"]], n_above = cn[["above"]],
+               share_above = st[["share"]], n_flank_below = cn[["lo2"]],
+               n_flank_above = cn[["hi2"]], p0 = st[["p0"]], excess = st[["excess"]],
+               excess_ci_lo = ci[1], excess_ci_up = ci[2], p_value = pv, p_boot = pb,
+               n_values = length(x), n_clusters = n_cl,
+               note = if (length(notes)) paste(notes, collapse = ", ") else "",
+               stringsAsFactors = FALSE)
+  })
+  out <- do.call(rbind, rows)
+  thin <- out$note != ""
+  if (any(thin)) {
+    warning(paste0("reliability_caliper(): too little information at cut-off(s) ",
+                   paste(out$cutoff[thin], collapse = ", "), " (see 'note'): do not read ",
+                   "the excess there."), call. = FALSE)
+  }
+  out
 }

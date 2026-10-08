@@ -36,7 +36,22 @@
 ## a number, and letting it into the dependency set would invalidate all 19 manifests
 ## every time a comment in it was edited -- reintroducing the exact failure mode the
 ## module exists to remove. Everything else is derived, never listed.
-PROVENANCE_EXCLUDED <- c("07_provenance.R")
+##
+## 11_reliability_tables.R is excluded for the same reason: it only READS aggregates to
+## rebuild the README's tables, so it cannot change a number either. Listing it keeps
+## its references to other reporting code (08_published_numbers.R) from turning that
+## code into a dependency of every aggregate.
+PROVENANCE_EXCLUDED <- c("07_provenance.R", "11_reliability_tables.R")
+
+## LIBRARY FILES: harness code that only SOME studies use -- the reliability
+## data-generating mechanisms, the meta-analysis-level runner. A library is a dependency
+## of an aggregate only when that aggregate's study reaches one of its definitions,
+## found exactly as study-to-study references are found (.study_files_for()). The four
+## original harness files keep the global rule below; a library under that rule would
+## mark the aggregates of studies that never call it stale (adding the reliability
+## library would have asked for a two-hour re-run of studies 01 to 09 that could not
+## change one number).
+PROVENANCE_PER_STUDY <- c("09_reliability_dgp.R", "10_meta_runner.R")
 
 PROVENANCE_FILE <- "PROVENANCE.csv"
 
@@ -64,6 +79,9 @@ PROVENANCE_FILE <- "PROVENANCE.csv"
   hf <- list.files(sim_path("R"), pattern = "[.]R$", full.names = TRUE)
   hf <- hf[!basename(hf) %in% PROVENANCE_EXCLUDED]
   others <- c(list.files(sim_path("studies"), pattern = "[.]R$", full.names = TRUE), hf)
+  ## libraries are attributed per study (.study_files_for()), never to every aggregate;
+  ## they stay in `others`, so a harness function only a library calls is still live
+  hf <- hf[!basename(hf) %in% PROVENANCE_PER_STUDY]
   keep <- vapply(hf, function(f) {
     l <- readLines(f, warn = FALSE)
     defs <- unlist(regmatches(l, regexpr("^[.]?[A-Za-z][A-Za-z0-9_.]*(?= *<- *function)",
@@ -147,8 +165,15 @@ PROVENANCE_FILE <- "PROVENANCE.csv"
 }
 
 .study_files_for <- function(study_file) {
-  files <- list.files(sim_path("studies"), pattern = "[.]R$", full.names = TRUE)
+  files <- c(list.files(sim_path("studies"), pattern = "[.]R$", full.names = TRUE),
+             .library_files())
   unique(c(study_file, .prov_definition_files(study_file, files)))
+}
+
+## The harness libraries present in the tree (PROVENANCE_PER_STUDY)
+.library_files <- function() {
+  f <- file.path(sim_path("R"), PROVENANCE_PER_STUDY)
+  normalizePath(f[file.exists(f)], winslash = "/", mustWork = FALSE)
 }
 
 .pkg_files_for <- function(study_file) {

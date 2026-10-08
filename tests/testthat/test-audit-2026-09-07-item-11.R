@@ -104,7 +104,7 @@ test_that("an unrecognised or blank user type under a ratio measure is refused, 
   d <- data.frame(study_id = c("a", "b", "c"), user_es_original_measure_crude = c("ror", NA, NA),
                   user_es_crude = 2.5, user_ci_lo_crude = c(1.2, 1.2, NA), user_ci_up_crude = c(5.2, 5.2, NA),
                   user_se_crude = c(NA, NA, 0.3))
-  expect_warning(x <- suppressMessages(convert_df(d, measure = "or", verbose = FALSE)), "NOT passed through")
+  expect_warning(x <- suppressMessages(convert_df(d, measure = "or", verbose = FALSE)), "not passed through")
   s <- as.data.frame(suppressWarnings(summary(x, flags = TRUE)))
   expect_true(all(is.na(s$es_crude)))
   # the blank-type passthrough on an additive measure is unchanged (pinned elsewhere)

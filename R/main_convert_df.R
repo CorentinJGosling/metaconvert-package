@@ -1,108 +1,212 @@
-#' Automatically compute effect sizes from a well formatted dataset
+#' Compute effect sizes from a data extraction sheet
 #'
-#' @param x a well formatted dataset
-#' @param measure the effect size measure that will be estimated from the information stored in the dataset. See details.
-#' @param main_es a logical variable indicating whether a main effect size should be selected when overlapping data are present. See details.
-#' @param split_adjusted a logical value indicating whether crude and adjusted effect sizes should be presented separately. See details.
-#' @param format_adjusted presentation format of the adjusted effect sizes. See details.
-#' @param hierarchy a character string indicating the hierarchy in the information to be prioritized for the effect size calculations. See details.
-#' @param selection_auto a character string giving details on the best "auto" hierarchy to use (only useful when \code{es_selected="auto"} and \code{measure= "d", "g" or "md"}). See details.
-#' @param es_selected the method used to select the main effect size when several information allows to estimate an effect size for the same association/comparison. Must be either "auto" (the default; the effect size computed from the information specified highest in the built-in hierarchy described below will be selected), "hierarchy" (same, using the hierarchy passed to the \code{hierarchy} argument), "minimum" (the smallest effect size will be selected) or "maximum" (the largest effect size will be selected). See details.
-#' @param table_2x2_to_cor formula used to obtain a correlation coefficient from a 2x2
-#'   contingency table. **Only \code{"tetrachoric"} is available, by design rather than
-#'   as a temporary restriction.**
+#' `convert_df()` computes effect sizes from a wide-format dataset with one row
+#' per comparison, whose columns have the names listed by
+#' [data_extraction_sheet()]. For each row, it applies every calculation method
+#' that the reported data allow (means and SDs, a t statistic, a 2x2 table, and
+#' so on) and returns a `metaConvert` object. Pass this object to
+#' [summary.metaConvert()] to obtain a data frame of effect sizes ready for
+#' meta-analysis.
 #'
-#'   The tetrachoric correlation treats both binary variables as *dichotomised continua*
-#'   and estimates the correlation of the two latent variables. It is the only member of
-#'   this family that is invariant to the margins, which is what makes it poolable: the
-#'   obvious alternative, the phi coefficient, has an attainable range bounded by the
-#'   margins (with balanced exposure, max \eqn{|\phi|} is 1.00 at a 50% event rate but
-#'   0.33 at 10% and 0.10 at 1%). Two studies of the same association but different event
-#'   rates therefore report different phi values, so pooling phi manufactures
-#'   heterogeneity that is pure margin artefact: at a fixed latent correlation of 0.40,
-#'   \eqn{I^2} for pooled phi rises from 14% to 88% as the primary studies get *larger*,
-#'   because the between-study variance is pinned by the margins while the within-study
-#'   variance falls as \eqn{1/n}. Jacobs & Viechtbauer (2017) make the same point.
-#'
-#'   No argument is offered to select the alternative, because the choice cannot be made
-#'   correctly: a 2x2 table with fixed *n* has three free parameters and the
-#'   dichotomised-bivariate-normal family also has three, so the latent-normal model is
-#'   saturated and admits no goodness-of-fit test. Nothing in the data can tell a user
-#'   whether their variables are dichotomised or genuinely dichotomous.
-#'
-#'   **If your variables are genuinely dichotomous** (allocation, genotype, sex) rather
-#'   than thresholded severity, a correlation is the wrong effect size for them: use a
-#'   binary measure instead (\code{measure = "logor"}, \code{"rr"} or \code{"rd"}), all
-#'   of which metaConvert estimates from the same table.
-#' @param rr_to_or formula used to convert the \code{rr} value into an odds ratio.
-#' @param or_to_rr formula used to convert the \code{or} value into a risk ratio.
-#' @param or_to_cor formula used to convert the \code{or} value into a correlation coefficient.
-#' @param pre_post_to_smd formula used to obtain a SMD from pre/post means and SD of two independent groups.
-#' @param pool_sd a logical value indicating whether the standardizing SD should be pooled across the two
-#'   groups (default \code{FALSE}). The two options target the same estimand when the arms' true SDs are
-#'   equal (as randomization implies at baseline) and differ otherwise; the literature does not agree on
-#'   which to prefer, so this is a deliberate choice and not a technical detail.
-#'   \itemize{
-#'     \item \code{FALSE} (default): each arm's change is standardized by that arm's own SD and the two
-#'       within-group values are subtracted, their variances adding because the arms are independent. This
-#'       is Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988). It makes no assumption that the arms' true
-#'       SDs are equal, and Viechtbauer (see the metafor-project Morris 2008 page) describes it as the more
-#'       broadly applicable of the two.
-#'     \item \code{TRUE}: the difference in mean change is divided by a single SD pooled across arms. This
-#'       is Morris's (2008) \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#'       assumes the two arms' true standardizing SDs are equal.
-#'   }
-#' @param r_pre_post pre-post correlation across the two groups (use this argument only if the precise correlation in each group is unknown). Note that when this correlation is defaulted rather than reported, the pre/post standard errors and confidence intervals are unreliable: at a true correlation of 0.3 with the default 0.8, the reported pre/post variance is about 68% too small (95% CI coverage ~0.75). Supply \code{r_pre_post_exp}/\code{r_pre_post_nexp} when available, or run a sensitivity analysis over plausible values.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient
-#'   correlation. Two things differ between the options, and they are independent.
-#'   First, which correlation is estimated: "viechtbauer" (the default) estimates the
-#'   biserial correlation and "lipsey_cooper" the point-biserial. Second, which
-#'   transform lands in the \code{z} column when \code{measure = "z"}: "lipsey_cooper"
-#'   reports Fisher's z, \code{atanh(r)}, whereas "viechtbauer" reports a
-#'   variance-stabilising transform, a different function of the correlation. At a
-#'   point-biserial \eqn{\rho = 0.75} it returns 1.0925 where \code{atanh()} of its own
-#'   r is 1.7468.
-#'   Every other family (\code{pearson_r}, \code{fisher_z}, the OR routes, 2x2) reports
-#'   Fisher's z. So under the default a \code{measure = "z"} review holding both SMD
-#'   studies and correlation studies pools two transforms; flag E8 reports it, and
-#'   \code{smd_to_cor = "lipsey_cooper"} puts the whole pool on Fisher's z.
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. It governs the two-group SMD routes and, since 2.0.1, every pre/post and paired route as well (all four \code{pre_post_to_smd} standardizers, single-group, two-group and pooled): "hedges_olkin" reproduces \code{metafor}'s \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} variances exactly, "borenstein" applies \eqn{J^2} to the d-scale variance throughout (Borenstein et al. 2009, CMA). The standardizer is selected with \code{smd_denom}, which does change the effect size.
-#' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance. Only the endpoint means family (es_from_means_sd/se/ci) honours this argument: rows whose effect size comes from any other method (t/F, cohen_d/hedges_g, eta-squared, point-biserial r, medians/ranges, plots, ANCOVA, raw mean differences) always use the pooled-SD standardizer, and a message lists the scoping when a non-pooled value is requested ("glass_robust" additionally has a single variance form, so smd_var is ignored for it).
-#' @param cor_to_smd formula used to convert a correlation coefficient value into a SMD.
-#' @param prop_to_es method used to compute the effect size from the proportion. Must be either "raw", "logit" or "freeman_tukey" (see \code{\link{es_from_prop_single_group}}).
-#' @param alpha_to_es method used to compute the effect size from Cronbach's alpha. One of "bonett" (default, the variance-stabilising log(1 - alpha) transform), "raw", or "hakstian_whalen" (the cube-root transform Rodriguez & Maeda (2006) recommend and most published reliability-generalization syntheses use; stored in metafor's increasing orientation, matching measure = "AHW"). See \code{\link{es_from_cronbach_alpha}}.
-#' @param omega_to_es method used to compute the effect size from McDonald's omega. One of "bonett" (default), "raw" or "hakstian_whalen" (see \code{\link{es_from_omega}}). Unlike alpha, omega has no published sampling variance in (n, k), so by default the standard error is taken from the reported omega_se or confidence interval; see \code{omega_se_source} to borrow alpha's closed form.
-#' @param alpha_se_source where the standard error of Cronbach's alpha comes from when the study reported neither an SE nor a confidence interval. "closed_form" (default, the pre-existing behaviour) uses the (n, k) formula belonging to the selected \code{alpha_to_es} scale; "reported" refuses it and leaves \code{alpha_se = NA}, so the row stays visible but is left out of the pool. The closed form inherits Bonett's multivariate-normality assumption. Measured on ordinary Likert items it is well calibrated (se_ratio 0.95-1.06, 95% coverage .94-.96), but under a severe floor effect it is ~22% too small (coverage .89) and on dichotomous items ~37% too small (coverage .78, and NOT improving with n). Flag V44 identifies the affected rows from \code{scale_mean} / \code{n_response_categories} / \code{scale_min}.
-#' @param omega_se_source where the standard error of McDonald's omega comes from when the study reported neither an SE nor a confidence interval. "reported" (default) leaves \code{omega_se = NA}, so the row stays visible but unpooled. "closed_form" borrows alpha's (n, k) formula on the selected \code{omega_to_es} scale - which is what every published omega reliability generalisation does, and what metafor's \code{measure = "ABT"} computes, so it is required to reproduce that literature. It is opt-in because switching it on makes previously unpooled rows enter the pool. Simulation support (\code{simulations/studies/11_reliability_se.R}) is for one narrow claim - the closed form is no more wrong for omega than for alpha - and NOT for the broader claim that it is safe for reliability generalisation, where estimator mixture moves omega_h by far more than any variance question.
-#' @param icc_to_es method used to compute the effect size from an ICC. Must be either "bonett" or "raw" (see \code{\link{es_from_icc}}).
-#' @param icc_agreement_se what to do about the closed-form standard error of an absolute-agreement ICC (ICC(2,1)) - which is the default \code{icc_type}, and therefore also what an absent one resolves to. One of:
+#' @param x a data frame with one row per comparison and the column names of
+#'   [data_extraction_sheet()].
+#' @param measure the effect size measure to estimate. The 23 available measures
+#'   are listed in Details.
+#' @param main_es whether to keep a single main effect size per row when several
+#'   methods can estimate it (default `TRUE`). See Details.
+#' @param split_adjusted whether crude and adjusted effect sizes are computed and
+#'   presented separately (default `TRUE`). See Details.
+#' @param format_adjusted layout of crude and adjusted effect sizes when
+#'   `split_adjusted = TRUE`: `"wide"` (default; separate columns) or `"long"`
+#'   (separate rows).
+#' @param hierarchy the order of preference among methods when
+#'   `es_selected = "hierarchy"`: method names separated by `">"`, for example
+#'   `"means_sd > means_se > student_t"`. Method names are those of the
+#'   `info_used` column of [summary.metaConvert()]; see also the `hierarch_name`
+#'   column of [see_input_data()].
+#' @param selection_auto which built-in hierarchy `es_selected = "auto"` uses when
+#'   `measure` is `"d"`, `"g"` or `"md"`: `"crude"` (default), `"paired"` or
+#'   `"adjusted"`. The three orders are listed in Details.
+#' @param es_selected how the main effect size of a row is chosen when several
+#'   methods give one: `"auto"` (default; the highest-ranked method in the
+#'   built-in hierarchy), `"hierarchy"` (the highest-ranked method in the order
+#'   given in `hierarchy`), `"minimum"` (the smallest effect size) or `"maximum"`
+#'   (the largest). See Details.
+#' @param table_2x2_to_cor formula used to obtain a correlation from a 2x2 table.
+#'   Only `"tetrachoric"` is available; see "Correlations from a 2x2 table" in
+#'   Details for the reason.
+#' @param rr_to_or formula used to convert a risk ratio into an odds ratio:
+#'   `"metaumbrella"` (default), `"transpose"`, `"grant"` or `"dipietrantonj"`.
+#'   See [es_from_rr_se()].
+#' @param or_to_rr formula used to convert an odds ratio into a risk ratio:
+#'   `"metaumbrella_cases"` (default), `"metaumbrella_exp"`, `"transpose"`,
+#'   `"grant"` or `"dipietrantonj"`. See [es_from_or_se()].
+#' @param or_to_cor formula used to convert an odds ratio into a correlation:
+#'   `"bonett"` (default), `"pearson"`, `"digby"` or `"lipsey_cooper"`. See
+#'   [es_from_or_se()].
+#' @param pre_post_to_smd formula used to standardize the pre-post change:
+#'   `"bonett"` (default), `"morris_drm"` (alias `"cooper"`), `"morris_dz"` or
+#'   `"morris_dav"`. See [es_from_means_sd_pre_post()]. Mean changes and paired t
+#'   or F statistics carry no separate pre and post SDs: for these rows,
+#'   `"bonett"` and `"morris_dav"` are replaced by `"cooper"`, and a message says
+#'   so.
+#' @param pool_sd logical, used for the pre/post means and the mean changes of two
+#'   groups. If `FALSE` (default), each arm's change is standardized by that arm's
+#'   own SD and the two standardized changes are subtracted. If `TRUE`, the
+#'   difference in mean change is divided by one SD pooled across the two arms.
+#'   See "Pooling the standardizing SD" in Details.
+#' @param r_pre_post pre-post correlation assumed for rows that do not report
+#'   `r_pre_post_exp` / `r_pre_post_nexp` (default 0.8). With an assumed value, the
+#'   standard errors and confidence intervals of pre/post effect sizes are
+#'   unreliable: if the true correlation is 0.3, the default makes the variance
+#'   about 68% too small (95% CI coverage about 0.73). Supply the per-group
+#'   correlations when available, or run a sensitivity analysis over plausible
+#'   values.
+#' @param smd_to_cor formula used to convert the standardized mean difference into
+#'   a correlation: `"viechtbauer"` (default; biserial correlation) or
+#'   `"lipsey_cooper"` (point-biserial correlation). The choice also sets what the
+#'   `z` column holds under `measure = "z"`: Fisher's z, `atanh(r)`, with
+#'   `"lipsey_cooper"`, and a variance-stabilizing transform of the biserial
+#'   correlation with `"viechtbauer"`. All other methods (from `pearson_r`,
+#'   `fisher_z`, odds ratios or 2x2 tables) report Fisher's z. Under the default,
+#'   a `measure = "z"` analysis that mixes standardized mean differences and
+#'   correlations therefore pools two transforms; the `flags` column of
+#'   [summary.metaConvert()] notes it, and `"lipsey_cooper"` puts every row on
+#'   Fisher's z. See [es_from_cohen_d()].
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two
+#'   differ by the squared small-sample correction factor \eqn{J^2} (about 10% on
+#'   the standard error with 10 participants, under 2% from 50), `"hedges_olkin"` giving the larger value. Only the standard error
+#'   changes; the effect size is the same. The choice applies to the two-group
+#'   methods and to every pre/post and paired method (all four `pre_post_to_smd`
+#'   formulas, in single-group, two-group and pooled designs). `"borenstein"`
+#'   applies \eqn{J^2} to the d-scale variance throughout (Borenstein et al. 2009).
+#'   The standardizer, which does change the effect size, is set by `smd_denom`.
+#' @param smd_denom standardizer of the standardized mean difference: `"pooled"`
+#'   (default; pooled endpoint SD, giving Cohen's d or Hedges' g), `"glass"`
+#'   (alias `"control"`; endpoint SD of the control group, giving Glass's delta)
+#'   or `"glass_robust"` (alias `"control_robust"`; Glass's delta with a
+#'   heteroscedasticity-consistent sampling variance, which has a single form, so
+#'   `smd_var` is ignored). Only the methods based on endpoint means
+#'   (`es_from_means_sd()`, `es_from_means_se()`, `es_from_means_ci()`) use this
+#'   argument. Every other method keeps the pooled SD, and a message says so when
+#'   another value is requested.
+#' @param cor_to_smd formula used to convert a correlation into a standardized
+#'   mean difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
+#'   [es_from_pearson_r()].
+#' @param prop_to_es scale on which proportions are analysed: `"raw"` (default),
+#'   `"logit"` or `"freeman_tukey"`. See [es_from_prop_single_group()].
+#' @param alpha_to_es scale on which Cronbach's alpha is analysed: `"bonett"`
+#'   (default; the transformed scale of Bonett (2002), ln(1 - alpha)), `"raw"`
+#'   (alpha itself) or `"hakstian_whalen"` (the cube-root transform that
+#'   Rodriguez & Maeda (2006) recommend and most published reliability
+#'   generalization studies use; stored in metafor's increasing orientation, as
+#'   `measure = "AHW"`). See [es_from_cronbach_alpha()].
+#' @param omega_to_es scale on which McDonald's omega is analysed: `"bonett"`
+#'   (default; ln(1 - omega)), `"raw"` or `"hakstian_whalen"`. See
+#'   [es_from_omega()]. The standard error of alpha can be computed from the
+#'   sample size n and the number of items k (the (n, k) formula). Omega has no
+#'   published formula of this kind, so by default its standard error is taken
+#'   from the reported `omega_se` or confidence interval. See `omega_se_source` to
+#'   use alpha's (n, k) formula instead.
+#' @param alpha_se_source source of the standard error of Cronbach's alpha when
+#'   the study reports neither an SE nor a confidence interval. `"closed_form"`
+#'   (default) computes it with the (n, k) formula of the selected `alpha_to_es`
+#'   scale; `"reported"` leaves `alpha_se = NA`, so the row stays visible but is
+#'   not pooled. Like Bonett's derivation, the (n, k) formula assumes
+#'   multivariate normality. In simulations, it was well calibrated on ordinary
+#'   Likert items, but about 22% too small under a severe floor effect and about
+#'   37% too small on dichotomous items, where the gap did not narrow as n grew. The
+#'   `flags` column of [summary.metaConvert()] identifies the affected rows from
+#'   `scale_mean`, `n_response_categories` and `scale_min`. See
+#'   [es_from_cronbach_alpha()].
+#' @param omega_se_source source of the standard error of McDonald's omega when
+#'   the study reports neither an SE nor a confidence interval. `"reported"`
+#'   (default) leaves `omega_se = NA`, so the row stays visible but is not pooled.
+#'   `"closed_form"` uses alpha's (n, k) formula on the selected `omega_to_es`
+#'   scale. Every published omega reliability generalization computes the
+#'   variance this way, as does metafor's `measure = "ABT"`, so this option is
+#'   needed to reproduce that literature. It is opt-in because it brings into the
+#'   pool rows that would otherwise stay out. Simulations show only that this
+#'   formula is no more wrong for omega than for alpha; they do not show that it
+#'   is safe for reliability generalization. See [es_from_omega()].
+#' @param icc_to_es scale on which ICCs are analysed: `"bonett"` (default;
+#'   ln(1 - ICC)), `"raw"` or `"fisher_tf"` (Fisher's normalising
+#'   transformation, whose variance does not depend on the ICC and which Bhat and
+#'   Beretvas (2026) found to give the most accurate weights for pooling ICCs; it
+#'   needs `n_measurements` to compute the estimate itself). See [es_from_icc()].
+#' @param sem_to_es analysis scale for `measure = "sem"`: `"log"` (default;
+#'   \eqn{\ln SEM + 1/(2 df)} with variance \eqn{1/(2 df)}, metafor's `"SDLN"` at
+#'   df = n - 1) or `"raw"` (the SEM itself, to reproduce pools computed on the
+#'   raw scale). See [es_from_sem()].
+#' @param sem_df degrees of freedom behind the SEM's sampling variance for
+#'   `measure = "sem"`: `"n"` (default, df = n - 1, conservative) or `"nk"`
+#'   (df = (n - 1)(k - 1); exact only under the strict parallel-items normal
+#'   model, it gives too small a standard error on Likert items with a floor
+#'   effect). See [es_from_sem()].
+#' @param icc_agreement_se what to do with the standard error computed from the
+#'   sample size n and the number of measurements k for an absolute-agreement ICC,
+#'   ICC(2,1), which is the default `icc_type` (a missing `icc_type` is read as
+#'   agreement). One of:
 #' \itemize{
-#'  \item \bold{"compute"} (default): emit it. This is the pre-existing behaviour and is accurate when the raters are exchangeable (negligible rater variance).
-#'  \item \bold{"drop"}: return \code{NA} for it, so the row is left out of the pool by \code{summary()} instead of entering it over-weighted. A standard error the study itself reported (\code{icc_se}, or \code{icc_ci_lo}/\code{icc_ci_up}) is kept either way, since the option targets the approximation rather than the row.
+#'  \item \code{"compute"} (default): return it. It is accurate when the raters are
+#'    exchangeable (negligible rater variance).
+#'  \item \code{"drop"}: return \code{NA}, so that \code{summary()} leaves the row out
+#'    of the pool rather than giving it too much weight, for example in a
+#'    sensitivity analysis. A standard error or confidence interval reported by the
+#'    study (\code{icc_se}, or \code{icc_ci_lo}/\code{icc_ci_up}) is kept either way.
 #' }
-#' The closed-form standard error is a one-way approximation assuming negligible between-rater variance. With real rater variance its measured 95% CI coverage is 0.82 at n = 20, 0.67 at n = 50, 0.32 at n = 200 and 0.14 at n = 1000: it degrades as studies get bigger, because ICC(2,1) inherits the between-rater mean square (k - 1 df) while the reported standard error shrinks like \eqn{1/\sqrt{n}}, so such a row can carry up to 50x too much weight. Agreement rows are flagged by V31 whichever option is used.
-#' The default is \code{"compute"} in 2.0.1 for backward compatibility and is expected to become \code{"drop"} in a future release; set it explicitly if you care which you get.
-#' Consistency ICCs (ICC(3,1)) are unaffected either way: for them the same formula is exact at leading order.
-#' @param yates_chisq a logical value indicating whether the Chi square has been performed using Yates' correction for continuity. Can also be given as a column of the dataset when studies differ (rows left NA use this argument).
-#' @param unit_type the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.
-#' @param max_asymmetry A percentage indicating the tolerance before detecting asymmetry in the 95% CI bounds. Asymmetric CIs are only flagged, not modified (see \code{\link{summary.metaConvert}}).
-#' @param verbose a logical variable indicating whether text outputs and messages should be generated. We recommend turning this option to FALSE only after having carefully read all the generated messages.
-#' @param correct_inputs a logical value indicating whether invalid input values (negative SDs, inverted CI bounds, etc.) should be set to NA before the calculations (default TRUE). If FALSE, invalid values are only flagged in the 'flags' column of summary() and kept in the data.
-#' @param flag_options a named list of thresholds used by the quality flags (see \code{\link{summary.metaConvert}} for the list of options and defaults).
+#' With real rater variance, this standard error is too small, and the error grows
+#' with the sample size: in simulations, 95% CI coverage fell to 0.142 at n = 1000
+#' when the rater (occasion) variance was half the non-subject variance. No scale
+#' and no (n, k) variance corrects it, `icc_to_es = "fisher_tf"` included; see
+#' [es_from_icc()]. The `flags` column of [summary.metaConvert()] notes agreement
+#' rows under either option. Consistency ICCs, ICC(3,1), are not affected: for
+#' them the formula is exact to a first approximation.
+#' @param yates_chisq whether the chi-square statistics of the dataset were
+#'   computed with Yates' continuity correction (default `FALSE`). It can also be
+#'   given as a column of the dataset when studies differ; rows left `NA` use
+#'   this argument.
+#' @param unit_type unit of the `unit_increase_iv` column, read only when
+#'   `cor_to_smd = "mathur"`: `"raw_scale"` (default; raw units of the independent
+#'   variable, with synonyms `"value"` and `"raw_data"`) or `"sd"` (standard
+#'   deviations of the independent variable). Any other value is rejected.
+#' @param max_asymmetry tolerance, in percent, for asymmetry between the two halves
+#'   of a reported 95% CI (default 50). Asymmetric intervals are flagged in
+#'   [summary.metaConvert()], never modified.
+#' @param verbose whether to print messages (default `TRUE`). Set it to `FALSE`
+#'   only after reading the messages once.
+#' @param correct_inputs whether invalid input values (negative SDs, inverted CI
+#'   bounds, etc.) are set to `NA` before the calculations (default `TRUE`). With
+#'   `FALSE`, they are kept and only flagged in the `flags` column of
+#'   [summary.metaConvert()].
+#' @param flag_options a named list of thresholds for the quality flags. Options
+#'   that tune the checks of the input data take effect only when passed here.
+#'   The options and their defaults are listed in [summary.metaConvert()].
 #'
 #' @details
-#' This function automatically computes or converts between 21 effect sizes
-#' measures from any relevant type of input data stored in the
-#' dataset you pass to this function.
+#' `convert_df()` computes or converts between the effect size measures listed
+#' below, from any type of input data it recognises.
+#'
+#' ## Calculation methods and hierarchy
+#' Each type of input data (for example, the means and SDs of two groups, a t
+#' statistic or a 2x2 table) has its own calculation method, an `es_from_*()`
+#' function. `convert_df()` applies every method whose inputs are present in a
+#' row, so a row that reports several types of data can give several estimates
+#' of the same effect size. The *hierarchy* is the order of preference among
+#' these methods: it decides which estimate becomes the row's main effect size
+#' (see "Hierarchy" below). The `info_used` column of [summary.metaConvert()]
+#' names the method behind each effect size.
 #'
 #' ## Input validation
-#' Before the calculations, the input data are checked (negative sample
-#' sizes/SD/SE/p-values, inverted CI bounds, values outside their CI,
-#' asymmetric CI). By default invalid values are set to NA; issues appear
-#' in the 'flags' column of summary().
+#' Before the calculations, the input data are checked for impossible values
+#' (negative sample sizes, SDs, SEs or p-values, inverted CI bounds, values
+#' outside their CI) and for asymmetric CIs. By default (`correct_inputs = TRUE`),
+#' invalid values are set to `NA`. Every issue is reported in the `flags` column
+#' of [summary.metaConvert()].
 #'
 #' ## Effect size measures
-#' Possible effect size measures are:
+#' The 23 effect size measures are:
 #' 1. Cohen's d ("d")
 #' 2. Hedges' g ("g")
 #' 3. mean difference ("md")
@@ -118,56 +222,72 @@
 #' 13. partial correlation coefficient ("rp")
 #' 14. Fisher's z of partial correlation ("zp")
 #' 15. log variability ratio ("logvr")
-#' 16. log coefficient of variation ("logcvr")
+#' 16. log coefficient of variation ratio ("logcvr")
 #' 17. number needed to treat ("nnt")
 #' 18. risk difference ("rd")
 #' 19. proportion ("prop")
 #' 20. Cronbach's alpha ("alpha")
-#'
 #' 21. McDonald's omega ("omega")
-#' 21. intraclass correlation coefficient ("icc")
+#' 22. intraclass correlation coefficient ("icc")
+#' 23. standard error of measurement ("sem"), pooled on the log scale; see
+#'     \code{\link{es_from_sem}} and \code{\link{sem_backtransform}} for the smallest
+#'     detectable change
 #'
 #' The hazard ratio is estimated from a user-reported effect size only
 #' (\code{user_es_crude}/\code{user_es_adj}), since its computation requires
 #' individual time-to-event data that a wide-format dataset cannot store.
 #'
-#' ## Computation of a main effect size
-#' If you enter multiple types of input data
-#' (e.g., means/sd of two groups and a student t-test value)
-#' for the same comparison i.e., for the same row of the dataset,
-#' the \code{convert_df()} function can have two behaviours.
-#' If you set:
-#' - \code{main_es = FALSE} the function will estimate all possible effect sizes from all
-#' types of input data (which implies that if a comparison has **several types of input data**,
-#' it will result in **multiple rows** in the dataframe returned by the function)
-#' - \code{main_es = TRUE} the function will select one effect size per comparison
-#' (which implies that if a comparison has **several types of input data**,
-#' it will result in a **unique row** in the dataframe returned by the function)
+#' ## Correlations from a 2x2 table
+#' A correlation is obtained from a 2x2 table with the tetrachoric correlation,
+#' which treats both binary variables as dichotomised continuous variables and
+#' estimates the correlation between the two underlying variables. It is the only
+#' such coefficient that does not depend on the margins of the table, which is
+#' what makes it poolable. The phi coefficient does depend on them: with balanced
+#' exposure, the largest attainable \eqn{|\phi|} is 1.00 at a 50% event rate,
+#' 0.33 at 10% and 0.10 at 1%. Studies of the same association with different
+#' event rates therefore report different phi values, and pooling phi creates
+#' heterogeneity that comes from the margins alone. At a fixed latent correlation,
+#' \eqn{I^2} for pooled phi grows as the primary studies get larger, because the
+#' between-study spread is fixed by the margins while the within-study variance
+#' falls as \eqn{1/n} (Jacobs & Viechtbauer, 2017, make the same point).
 #'
-#' ## Selection of input data for the computation of the main effect size
-#' If you choose to estimate one main effect size (i.e., by setting \code{main_es = TRUE}),
-#' you have several options to select this main effect size.
-#' If you set:
-#' - \code{es_selected = "auto"}: the main effect size will be **automatically** selected, by prioritizing
-#' specific types of input data over other (see next section "Hierarchy").
-#' - \code{es_selected = "hierarchy"}: the main effect size will be selected, by prioritizing
-#' specific types of input data over other (see next section "Hierarchy").
-#' - \code{es_selected = "minimum"}: the main effect size will be selected, by selecting
-#' the lowest effect size available.
-#' - \code{es_selected = "maximum"}: the main effect size will be selected, by selecting
-#' the highest effect size available.
+#' No option selects phi instead, because the data cannot justify that choice. A
+#' 2x2 table with fixed n has three free parameters, and so has the latent
+#' bivariate normal model, so the model fits every table exactly and cannot be
+#' tested: nothing in the data shows whether a variable is dichotomised or
+#' genuinely dichotomous. If your variables are genuinely dichotomous
+#' (allocation, genotype, sex) rather than thresholded severity, a correlation is
+#' the wrong effect size: use a binary measure instead (`measure = "logor"`,
+#' `"rr"` or `"rd"`), all of which metaConvert estimates from the same table.
+#'
+#' ## One or several effect sizes per row
+#' A row may report several types of input data for the same comparison, for
+#' example means and SDs and a t statistic. With `main_es = TRUE` (default), one
+#' effect size is kept per row; with `main_es = FALSE`, every method that can be
+#' applied gives its own row in the results.
+#'
+#' When `main_es = TRUE`, `es_selected` decides which estimate is kept:
+#' - `"auto"`: the highest-ranked method in the built-in hierarchy (see below);
+#' - `"hierarchy"`: the highest-ranked method in the order you give in
+#'   `hierarchy`;
+#' - `"minimum"` or `"maximum"`: the smallest or the largest effect size.
+#'
+#' ## Choosing a conversion formula study by study
+#' The formula options `rr_to_or`, `or_to_rr`, `or_to_cor`, `smd_to_cor`,
+#' `smd_var`, `smd_denom`, `pre_post_to_smd`, `cor_to_smd` and `unit_type` can
+#' also be given as columns of the dataset, with the same values. A row left
+#' `NA` in such a column uses the argument.
 #'
 #' ## Hierarchy
-#' Up to 76 different combinations of input data can be used to estimate an effect size.
-#' You can retrieve the effect size measures estimated by each combination of input data
-#' in the \code{\link{see_input_data}()} function and online \code{https://metaconvert.org/input.html}.
+#' Up to 76 calculation methods can estimate an effect size. [see_input_data()]
+#' shows the measures that each type of input data can estimate, as do the
+#' tables at <https://metaconvert.org/input.html>.
 #'
-#' You have two options to use a hierarchy in the types of input data.
-#' * an automatic way (\code{es_selected = "auto"})
-#' * an manual way (\code{es_selected = "hierarchy"})
+#' The hierarchy is either built in (`es_selected = "auto"`) or given by you
+#' (`es_selected = "hierarchy"`).
 #'
-#' ### Automatic
-#' If you select an automatic hierarchy, here are the types of input data that will be prioritized.
+#' ### Built-in hierarchies
+#' With `es_selected = "auto"`, the methods are ranked as follows.
 #'
 #' #### Crude SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="crude"})
 #' 1. User's input effect size value
@@ -202,7 +322,7 @@
 #' 13. Odds ratio value
 #' 14. Contingency table
 #' 15. Correlation coefficients
-#' 13. Phi/chi-square value
+#' 16. Phi/chi-square value
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
 #' 1. User's input adjusted effect size value
@@ -214,27 +334,31 @@
 #' 7. Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 #' 8. Estimated marginal means from ANCOVA extracted from a plot
 #'
-#' Items 3 to 7 are ordered by how much the covariate imbalance attenuates the estimate
-#' (Lai & Kelley 2012). A route handed a standardizer directly (3, 4) is unaffected; one
-#' that must recover it from a reported standard error, confidence interval or test
-#' statistic sets the leverage term to zero and shrinks both the effect size and its
-#' standard error. Item 5 carries half that term, items 6 and 7 the whole of it.
+#' Items 3 to 7 are ordered by how much covariate imbalance between the groups
+#' attenuates their estimate (Lai & Kelley 2012). Items 3 and 4 receive the
+#' standardizing SD directly and are unaffected. The others must recover it from a
+#' reported standard error, confidence interval or test statistic; in doing so,
+#' they set to zero the term of the ANCOVA variance that reflects covariate
+#' imbalance (the leverage term), which shrinks both the effect size and its
+#' standard error. Item 5 carries half that term, items 6 and 7 all of it.
 #'
 #' #### Odds Ratio (\code{measure=c("or")})
 #' 1.	User's input effect size value
 #' 2.	Odds ratio value
 #' 3.	Contingency table
 #' 4.	Risk ratio values
-#' 5.	Phi/chi-square value
-#' 6.	Correlation coefficients
-#' 7.	(Then hierarchy as for "d" or "g" option crude)
+#' 5.	Risk difference values (with the baseline risk)
+#' 6.	Phi/chi-square value
+#' 7.	Correlation coefficients
+#' 8.	Post-test inputs of the crude SMD hierarchy (its items 2 to 8)
 #'
 #' #### Risk Ratio (\code{measure=c("rr")})
 #' 1.	User's input effect size value
 #' 2.	Risk ratio values
 #' 3.	Contingency table
 #' 4.	Odds ratio values
-#' 5.	Phi/chi-square value
+#' 5.	Risk difference values (with the baseline risk)
+#' 6.	Phi/chi-square value
 #'
 #' #### Incidence rate ratio (\code{measure=c("irr")})
 #' 1.	User's input effect size value
@@ -257,18 +381,21 @@
 #' 14. Paired ANOVA/t-test
 #' 15. Mean change values
 #'
-#' #### Variability ratios (\code{measure=c("vr", "cvr")})
+#' #### Variability ratios (\code{measure=c("logvr", "logcvr")})
 #' 1.	User's input effect size value
-#' 2. means/variability indices at post-test
-#' 3. means/variability indices at post-test extracted from a plot
+#' 2. means/variability indices (SD, SE or 95% CI of each arm's mean) at post-test
+#'
+#' No other input (a pooled SD, figure error bars, medians) is read by these
+#' methods.
 #'
 #' #### Number needed to treat (\code{measure=c("nnt")})
 #' 1.	User's input effect size value
-#' 2.	Contingency table
-#' 3.	Odds ratio values
-#' 4.	Risk ratio values
-#' 5.	Incidence rate ratio (person-time NNT, requires baseline_rate)
-#' 6.	Phi/chi-square value
+#' 2.	Risk difference values
+#' 3.	Contingency table
+#' 4.	Odds ratio values
+#' 5.	Risk ratio values
+#' 6.	Incidence rate ratio (person-time NNT, requires baseline_rate)
+#' 7.	Phi/chi-square value
 #'
 #' NNT values should not be pooled directly (the NNT confidence interval is
 #' disjoint when the risk difference crosses zero). You should pool RD/OR/RR
@@ -277,54 +404,52 @@
 #'
 #' #### Risk difference (\code{measure=c("rd")})
 #' 1.	User's input effect size value
-#' 2.	Contingency table
-#' 3.	Odds ratio values
-#' 4.	Risk ratio values
-#' 5.	Incidence rate ratio (requires baseline_rate)
-#' 6.	Phi/chi-square value
+#' 2.	Risk difference values
+#' 3.	Contingency table
+#' 4.	Odds ratio values
+#' 5.	Risk ratio values
+#' 6.	Incidence rate ratio (requires baseline_rate)
+#' 7.	Phi/chi-square value
 #'
-#' ### Manual
+#' ### Hierarchy given by the user
+#' With `es_selected = "hierarchy"`, list the methods in the `hierarchy` argument
+#' in your order of preference, separated by `">"`. For example:
+#' - `hierarchy = "means_sd > means_se > student_t"` uses the means and SDs first,
+#'   then the means and SEs, then the Student's t statistic;
+#' - `hierarchy = "2x2 > or_se > phi"` uses the contingency table first, then the
+#'   odds ratio and its SE, then the phi coefficient.
 #'
-#' If you select a manual hierarchy, you can specify the order in which you want to
-#' use each type of input data.
-#' You can prioritize some types of input data by placing them at the begining of the
-#' hierarchy argument, and you must separate all input data with a ">" separator.
-#' For example, if you set:
-#' - \code{hierarchy = "means_sd > means_se > student_t"}, the convert_df function will prioritize
-#' the means + SD, then the means + SE, then the Student's t-test to estimate the main effect
-#' size.
-#' - \code{hierarchy = "2x2 > or_se > phi"}, the convert_df function will prioritize
-#' the contingency table, then the odds ratio value + SE, then the phi coefficient to estimate
-#' the main effect size.
-#'
-#' Importantly, if none of the types of input data indicated in the \code{hierarchy} argument
-#' can be used to estimate the target effect size measure,
-#' the \code{convert_df()} function will automatically try to use other types of input
-#' data to estimate an effect size.
+#' If none of the methods listed in `hierarchy` can estimate the requested
+#' measure for a row, `convert_df()` tries the other methods.
 #'
 #' ## Adjusted effect sizes
-#' Some datasets will be composed of crude (i.e., non-adjusted) types of input data
-#' (such as standard means + SD, Student's t-test, etc.) and adjusted types of input data
-#' (such as means + SE from an ANCOVA model, a t-test from an ANCOVA, etc.).
+#' A dataset may contain both crude (non-adjusted) input data, such as means and
+#' SDs or a Student's t statistic, and adjusted input data, such as means and SEs
+#' or a t statistic from an ANCOVA model. With `split_adjusted = TRUE` (default),
+#' crude and adjusted effect sizes are computed separately; with
+#' `split_adjusted = FALSE`, both types of input data are treated alike. Separate
+#' results are presented either in a wide format (`format_adjusted = "wide"`,
+#' default: crude and adjusted effect sizes in separate columns) or in a long
+#' format (`format_adjusted = "long"`: separate rows).
 #'
-#' In these situations, you can decide to:
-#' - treat crude and adjusted input data the same way \code{split_adjusted = FALSE}
-#' - split calculations for crude and adjusted types of input data \code{split_adjusted = TRUE}
-#'
-#' If you want to split the calculations, you can decide to present the final dataset:
-#' - in a long format (i.e., crude and adjusted effect sizes presented in separate rows \code{format_adjusted = "long"})
-#' - in a wide format (i.e., crude and adjusted effect sizes presented in separate columns \code{format_adjusted = "wide"})
+#' ## Pooling the standardizing SD
+#' For the pre/post means and the mean changes of two groups, both values of
+#' `pool_sd` estimate the same quantity when the arms' true SDs are equal, as
+#' randomization implies at baseline, and differ otherwise; the literature does
+#' not agree on which to prefer. `pool_sd = FALSE` is Morris's (2008)
+#' \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the arms' SDs,
+#' and Viechtbauer (see the metafor-project page on Morris, 2008) describes it as
+#' the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
+#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
+#' assumes that the two arms' true standardizing SDs are equal.
 #'
 #' @return
-#' The \code{convert_df()} function returns a list of dataframes, one for each
-#' estimation method applicable to the requested measure (76 for the SMD, MD,
+#' An object of class `metaConvert`: a list of data frames, one for each
+#' calculation method applicable to the requested measure (76 for the SMD, MD,
 #' correlation, OR and RR families; fewer for measures with a short hierarchy,
-#' down to two for \code{"hr"}, \code{"alpha"}, \code{"omega"} and \code{"icc"}).
-#' These dataframes systematically contain the columns described in
-#' \code{\link{metaConvert-package}}.
-#' The list of dataframes can be easily converted to a single,
-#' calculations-ready dataframe
-#' using the summary function (see \code{\link{summary.metaConvert}}).
+#' down to two for `"hr"`, `"alpha"`, `"omega"` and `"icc"`). Each data frame has
+#' the columns described in \code{\link{metaConvert-package}}. Pass the object to
+#' [summary.metaConvert()] to obtain a single data frame ready for meta-analysis.
 #'
 #' @md
 #'
@@ -341,7 +466,8 @@
 convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       "logor", "logrr", "logirr", "loghr",
                                       "nnt", "rd", "r", "z", "rp", "zp",
-                                      "logvr", "logcvr", "prop", "alpha", "omega", "icc"),
+                                      "logvr", "logcvr", "prop", "alpha", "omega", "icc",
+                                      "sem"),
                        main_es = TRUE,
                        es_selected = c("auto", "hierarchy", "minimum", "maximum"),
                        selection_auto = c("crude", "paired", "adjusted"),
@@ -370,6 +496,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                        omega_se_source = "reported",
                        icc_to_es = "bonett",
                        icc_agreement_se = "compute",
+                       sem_to_es = "log",
+                       sem_df = "n",
                        correct_inputs = TRUE,
                        flag_options = list()) {
   # @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table.
@@ -399,6 +527,48 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   es_selected = es_selected[1]
   selection_auto = selection_auto[1]
   format_adjusted = format_adjusted[1]
+  # The assumed pre-post correlation fills every row without its own: 1.2, -1.5 or NA
+  # used to reach the routes, which then computed at the 0.8 fallback while the flags
+  # reported something else (audit 2026-10-07)
+  if (!is.numeric(r_pre_post) || length(r_pre_post) != 1L || is.na(r_pre_post) ||
+      abs(r_pre_post) >= 1) {
+    stop("'r_pre_post' must be a single number strictly between -1 and 1.", call. = FALSE)
+  }
+  # Checked here under its own name: the route reported a typo under its argument,
+  # 'agreement_se', which the user never typed (audit 2026-10-07)
+  if (length(icc_agreement_se) != 1L || !icc_agreement_se %in% c("compute", "drop")) {
+    stop("'", paste(icc_agreement_se, collapse = "', '"), "' not in tolerated values for the ",
+         "'icc_agreement_se' argument. Possible inputs are: 'compute', 'drop'", call. = FALSE)
+  }
+  # a named vector is accepted, as summary() accepts it ("$ operator is invalid for
+  # atomic vectors" otherwise; audit 2026-10-07)
+  if (!is.list(flag_options)) flag_options <- as.list(flag_options)
+  # The input checks below read measure and max_asymmetry before the checks that used to
+  # come later in this function: measure = "ALPHA" disabled the measure-scoped input
+  # checks, and an NA max_asymmetry aborted with R's internal "integerOneIndex" error
+  # (audit 2026-10-07). Both are settled here, first.
+  measure = tolower(measure)
+  if (!is.numeric(max_asymmetry) || length(max_asymmetry) != 1L ||
+      is.na(max_asymmetry) || max_asymmetry < 0) {
+    stop("'max_asymmetry' must be a single non-negative number (a percentage, e.g. 50).",
+         call. = FALSE)
+  }
+  # summary() refuses a hierarchy naming routes that do not exist; the default one
+  # names three SMD routes, which most measures do not have (audit 2026-10-07)
+  hierarchy_supplied <- !missing(hierarchy)
+  # verbose = FALSE also silences the notes the routes print themselves (the
+  # bonett-to-digby fallback of or_to_cor, the out-of-range biserial correlation),
+  # which used to print whatever verbose said (audit 2026-10-07)
+  .old_quiet <- get0("quiet", envir = .mcv_notices, ifnotfound = FALSE)
+  assign("quiet", !isTRUE(verbose), envir = .mcv_notices)
+  on.exit(assign("quiet", .old_quiet, envir = .mcv_notices), add = TRUE)
+  # The tetrachoric correlation of a 2x2 table is the slow part of a binary row (a
+  # bivariate-normal integral per table: 226 s for 2000 tables under measure = "or")
+  # and only the r and z measures read it, so the 2x2 routes skip it for every other
+  # measure (audit 2026-10-07).
+  .old_skip_tet <- get0("skip_tetrachoric", envir = .mcv_notices, ifnotfound = FALSE)
+  assign("skip_tetrachoric", !measure %in% c("r", "z"), envir = .mcv_notices)
+  on.exit(assign("skip_tetrachoric", .old_skip_tet, envir = .mcv_notices), add = TRUE)
 
   x <- .check_data(x, split_adjusted = split_adjusted,
                    main_es = main_es, format = format_adjusted)
@@ -460,12 +630,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       .r_scales_point <- all(.pp_imputed %in% c("morris_dz", "morris_drm", "cooper"))
       .impact <- if (.r_scales_point) {
         paste0("Under the ", .pp_label, " standardizer the assumed\n",
-               "  correlation scales the POINT estimate, not only the SE.")
+               "  correlation can change the point estimate, not only the SE (under 'morris_dz',\n",
+               "  only where the change SD is rebuilt from the pre and post SDs).")
       } else {
         paste0("Under the ", .pp_label, " standardizer the point estimate is\n",
                "  r-free and only the SE/CI depend on the assumed correlation; note that\n",
                "  mean-change and paired-t/F rows are standardized by the change SD, whose\n",
-               "  POINT estimate does depend on r.")
+               "  point estimate does depend on r.")
       }
       message(
         "Note: r_pre_post was not reported for ", .n_imputed, " row(s) with pre/post, ",
@@ -593,6 +764,21 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else {
     .default_flag_options()$range_sd_hi_mult
   }
+  omega_hs_suspect_max_val <- if (!is.null(flag_options$omega_hs_suspect_max)) {
+    flag_options$omega_hs_suspect_max
+  } else {
+    .default_flag_options()$omega_hs_suspect_max
+  }
+  overlap_tol_val <- if (!is.null(flag_options$overlap_tol)) {
+    flag_options$overlap_tol
+  } else {
+    .default_flag_options()$overlap_tol
+  }
+  reliability_se_min_ratio_val <- if (!is.null(flag_options$reliability_se_min_ratio)) {
+    flag_options$reliability_se_min_ratio
+  } else {
+    .default_flag_options()$reliability_se_min_ratio
+  }
   # Normalise the reliability estimand and provenance columns before validation and
   # before they are stored, so the flags, the route and the data.frame the user
   # meta-regresses on all refer to the same levels. Without this, summary() returned
@@ -601,10 +787,32 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # .normalise_omega_type() returns NA for NA (unlike .normalise_icc_type() below), so a
   # blank cell survives this step and V38's own rescue line can still read it as the
   # documented default rather than as "unspecified".
+  #
+  # The normalisers run with warn = FALSE here, so a label they cannot read (a typo such
+  # as 'hierarchcal', 'polychorc', 'ordinl') became "unspecified" in silence and left
+  # V38/V39/V45/V54/V59 without a word (lot 3, 2026-09-28). The raw cells are read FIRST,
+  # for V61 to quote what the user typed; a cell saying the value was not reported is a
+  # blank, not an unreadable label.
+  .label_unrec <- .label_unrecognised(x)
+  # alpha_type is stored normalised like the omega columns, so the summary() output and a
+  # moderator analysis see the levels the flags see, not the strings typed on the sheet.
+  if ("alpha_type" %in% colnames(x))
+    x$alpha_type <- .normalise_alpha_type(x$alpha_type, warn = FALSE)
+  # scale_metric: the metric of scale_mean for V44 (blank = "sum").
+  if ("scale_metric" %in% colnames(x))
+    x$scale_metric <- .normalise_scale_metric(x$scale_metric, warn = FALSE)
   if ("omega_type" %in% colnames(x))
     x$omega_type <- .normalise_omega_type(x$omega_type, warn = FALSE)
   if ("omega_estimator" %in% colnames(x))
     x$omega_estimator <- .normalise_omega_estimator(x$omega_estimator, warn = FALSE)
+  # omega_matrix follows omega_estimator exactly: provenance with no package default,
+  # so a blank becomes "unspecified" and V54 does not count it as a level.
+  if ("omega_matrix" %in% colnames(x))
+    x$omega_matrix <- .normalise_omega_matrix(x$omega_matrix, warn = FALSE)
+  # sem_basis the same way (idempotent, so the two SEM routes that read it again stay
+  # silent). An unreadable label warns once, and only when the SEM is what is analysed.
+  if ("sem_basis" %in% colnames(x))
+    x$sem_basis <- .normalise_sem_basis(x$sem_basis, warn = identical(measure, "sem"))
   # icc_type too, for the same reason and one more: V31 keys on this column, and
   # without normalisation here it would compare the raw cell against the literal
   # "agreement", so 8 of the 10 spellings that es_from_icc() resolves to agreement
@@ -614,17 +822,21 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # An unrecognised label is recorded for the Tier-1 flag below and left NA in the
   # column (it resolves to the package default downstream, like a blank), rather than
   # rewritten into the literal 'agreement' the user never typed.
+  # A cell saying the type was not reported ('non precise', 'unspecified') is stored
+  # as a blank too: it is one, and V49 does not fire on it.
   .icc_unrec <- NULL
   if ("icc_type" %in% colnames(x)) {
     keep_na <- is.na(x$icc_type)
     unrec <- .icc_type_unrecognised(x$icc_type)
+    blank <- .icc_type_is_blank(x$icc_type)
     .icc_unrec <- list(flag = unrec, raw = as.character(x$icc_type))
     x$icc_type <- .normalise_icc_type(x$icc_type, warn = FALSE)
-    x$icc_type[keep_na | unrec] <- NA
+    x$icc_type[keep_na | unrec | blank] <- NA
   }
 
   validation <- .validate_input_data(x, max_asymmetry = max_asymmetry, verbose = verbose,
                                       icc_type_unrecognised = .icc_unrec,
+                                      label_unrecognised = .label_unrec,
                                       enable_informational = enable_info,
                                       sd_ratio_max = sd_ratio_max_val,
                                       sd_ratio_bl_ep_min = sd_ratio_bl_ep_min_val,
@@ -641,6 +853,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       margin_range_min = margin_range_min_val,
                                       range_sd_lo_mult = range_sd_lo_mult_val,
                                       range_sd_hi_mult = range_sd_hi_mult_val,
+                                      omega_hs_suspect_max = omega_hs_suspect_max_val,
+                                      overlap_tol = overlap_tol_val,
+                                      reliability_se_min_ratio = reliability_se_min_ratio_val,
                                       # The Tier-1 cross-row checks (V35-V43) assert a
                                       # fact about "the rest of the pool", so they must
                                       # see the same strata the Tier-2 ones do; and the
@@ -649,6 +864,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       flag_group = flag_options$flag_group,
                                       alpha_se_source = alpha_se_source,
                                       omega_se_source = omega_se_source,
+                                      # V44 under measure = "sem" reads the SEM
+                                      # routes, whose standard error depends on both
+                                      sem_to_es = sem_to_es,
+                                      sem_df = sem_df,
                                       correct_inputs = correct_inputs)
   x <- validation$data
 
@@ -717,8 +936,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     stop("'max_asymmetry' must be a single non-negative number (a percentage, e.g. 50).",
          call. = FALSE)
   }
-  if (!measure %in% c("d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc")) {
-    stop(paste0("'", measure, "' not in tolerated measures. Possible inputs are: 'md', 'd', 'g', 'dw', 'gw', 'mdw', 'or', 'rr', 'irr', 'hr', 'logor', 'logrr', 'logirr', 'loghr', 'r', 'z', 'rp', 'zp', 'logvr', 'logcvr', 'nnt', 'rd', 'prop', 'alpha', 'omega', 'icc'"))
+  if (!measure %in% c("d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem")) {
+    stop(paste0("'", measure, "' not in tolerated measures. Possible inputs are: 'md', 'd', 'g', 'dw', 'gw', 'mdw', 'or', 'rr', 'irr', 'hr', 'logor', 'logrr', 'logirr', 'loghr', 'r', 'z', 'rp', 'zp', 'logvr', 'logcvr', 'nnt', 'rd', 'prop', 'alpha', 'omega', 'icc', 'sem'"))
   } else if (!split_adjusted %in% c(TRUE, FALSE)) {
     stop(paste0("'", split_adjusted, "' not in tolerated values for the 'split_adjusted' argument. Should be a logical value (TRUE/FALSE)"))
   } else if (!format_adjusted %in% c("wide", "long")) {
@@ -750,8 +969,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       paste(unique(table_2x2_to_cor[!table_2x2_to_cor %in% c("tetrachoric")]),
             collapse = "', '"),
       "' not in tolerated values for the 'table_2x2_to_cor' argument. ",
-      "The only possible input is 'tetrachoric' -- see ?convert_df for why this is ",
-      "by design rather than a temporary restriction."
+      "The only possible input is 'tetrachoric' (see ?convert_df for why this is ",
+      "by design rather than a temporary restriction)."
     ), call. = FALSE)
   }
 
@@ -770,6 +989,46 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     exp <- FALSE
   }
 
+  # An omitted n_cov_ancova on a row that carries adjusted input means q = 0 (no
+  # covariate beyond the grouping factor), the reading .es_from_d() documents for a
+  # direct call; in the pipeline the cell is NA rather than missing, so the adjusted df
+  # was NA, measure = "d" returned an estimate with NA bounds and measure = "g" nothing
+  # (AUDIT-2026-09-07). Fill it, and say so.
+  # (This block runs before the SMD routes: es_from_cohen_d_adj() reads n_cov_ancova too,
+  # and ran before the fill until the audit of 2026-10-07.)
+  if ("n_cov_ancova" %in% colnames(x)) {
+    .adj_in <- intersect(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled",
+                           "ancova_md", "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
+                           "etasq_adj", "cohen_d_adj", "plot_ancova_mean_exp", "user_es_adj"),
+                         colnames(x))
+    .has_adj <- rep(FALSE, nrow(x))
+    for (cc in .adj_in) {
+      .in_cc <- !is.na(x[[cc]])
+      # an adjusted ratio, risk difference or NNT entered by the user is carried through
+      # without any degrees of freedom: the note fell on every such row (audit 2026-10-07)
+      if (cc == "user_es_adj" && "user_es_original_measure_adj" %in% colnames(x)) {
+        .in_cc <- .in_cc & !(tolower(as.character(x$user_es_original_measure_adj)) %in%
+          c("or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "rd", "nnt"))
+      }
+      .has_adj <- .has_adj | .in_cc
+    }
+    .fill_q <- which(is.na(x$n_cov_ancova) & .has_adj)
+    if (length(.fill_q) > 0) {
+      x$n_cov_ancova[.fill_q] <- 0
+      for (i in .fill_q) {
+        msg <- "[INFO] 'n_cov_ancova' not provided: the adjusted degrees of freedom are computed with q = 0 covariates beyond the grouping factor"
+        validation$issues[i] <- if (nzchar(validation$issues[i])) paste(validation$issues[i], msg, sep = "; ") else msg
+      }
+    }
+  }
+
+  # Every route below is evaluated on every row, so a row with n = 2 or an arm of one
+  # participant made base R warn "NaNs produced" from each t quantile and square root
+  # it touched (up to 56 warnings naming no row), and a package warning raised by a
+  # shared kernel came back once per route (audit 2026-10-07). The NaN branches are
+  # discarded or end as NA, so those warnings are dropped, and a repeated warning is
+  # shown once. See .route_warning_filter().
+  withCallingHandlers({
   # SMD ----------------------------------------------
   es_cohen_d <- with(x, es_from_cohen_d(
     cohen_d = cohen_d, n_exp = n_exp, n_nexp = n_nexp,
@@ -784,29 +1043,6 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     hedges_g = hedges_g, n_exp = n_exp, n_nexp = n_nexp,
     smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_g = reverse_g
   ))
-
-
-  # An omitted n_cov_ancova on a row that carries adjusted input means q = 0 (no
-  # covariate beyond the grouping factor), the reading .es_from_d() documents for a
-  # direct call; in the pipeline the cell is NA rather than missing, so the adjusted df
-  # was NA, measure = "d" returned an estimate with NA bounds and measure = "g" nothing
-  # (AUDIT-2026-09-07). Fill it, and say so.
-  if ("n_cov_ancova" %in% colnames(x)) {
-    .adj_in <- intersect(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled",
-                           "ancova_md", "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
-                           "etasq_adj", "cohen_d_adj", "plot_ancova_mean_exp", "user_es_adj"),
-                         colnames(x))
-    .has_adj <- rep(FALSE, nrow(x))
-    for (cc in .adj_in) .has_adj <- .has_adj | !is.na(x[[cc]])
-    .fill_q <- which(is.na(x$n_cov_ancova) & .has_adj)
-    if (length(.fill_q) > 0) {
-      x$n_cov_ancova[.fill_q] <- 0
-      for (i in .fill_q) {
-        msg <- "[INFO] 'n_cov_ancova' not provided: the adjusted degrees of freedom are computed with q = 0 covariates beyond the grouping factor"
-        validation$issues[i] <- if (nzchar(validation$issues[i])) paste(validation$issues[i], msg, sep = "; ") else msg
-      }
-    }
-  }
 
   # OR ----------------------------------------------
   # es_from_or() is the OR-alone route: it has no reported uncertainty to work from,
@@ -1180,8 +1416,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     reverse_prop = reverse_prop
   ))
 
+  # A person-time row's n_cases (derived from the arm event counts) counts EVENTS, which
+  # recurrent events let exceed n_sample: the route then warned that it had set to NA
+  # columns the user never entered, under every measure (audit 2026-10-07). Such rows
+  # are not single-group proportions.
+  .pt_row <- rep(FALSE, nrow(x))
+  for (.tc in intersect(c("time_exp", "time_nexp"), colnames(x))) .pt_row <- .pt_row | !is.na(x[[.tc]])
   es_prop_counts_sg <- with(x, es_from_prop_single_group_counts(
-    n_cases = n_cases,
+    n_cases = ifelse(.pt_row, NA_real_, n_cases),
     n_sample = n_sample,
     prop_to_es = prop_to_es,
     reverse_prop = reverse_prop
@@ -1193,7 +1435,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     omega_ci_lo = omega_ci_lo, omega_ci_up = omega_ci_up,
     n_sample = n_sample, n_items = n_items,
     omega_type = omega_type, omega_estimator = omega_estimator,
-    omega_to_es = omega_to_es, omega_se_source = omega_se_source
+    omega_to_es = omega_to_es, omega_se_source = omega_se_source,
+    omega_matrix = omega_matrix
   ))
   es_alpha_sg <- with(x, es_from_cronbach_alpha(
     cronbach_alpha = cronbach_alpha, n_sample = n_sample,
@@ -1202,6 +1445,45 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     cronbach_alpha_ci_lo = cronbach_alpha_ci_lo,
     cronbach_alpha_ci_up = cronbach_alpha_ci_up,
     alpha_to_es = alpha_to_es, alpha_se_source = alpha_se_source
+  ))
+
+  # SEM (measure = "sem") -------------------------------------
+  # Six routes, in the order of the auto hierarchy below: a reported SEM, a reported
+  # SDC/MDC converted back to its SEM, the SD of test-retest differences (or the
+  # Bland-Altman limits), then SD x sqrt(1 - reliability) from an ICC, alpha or omega.
+  # The last two are internal-consistency SEMs (C11 notes them; E9 flags a pool that
+  # mixes them with test-retest ones).
+  es_sem_rep <- with(x, es_from_sem(
+    sem = sem, sem_se = sem_se, sem_ci_lo = sem_ci_lo, sem_ci_up = sem_ci_up,
+    n_sample = n_sample, n_measurements = n_measurements, n_items = n_items,
+    sem_basis = sem_basis, sem_to_es = sem_to_es, sem_df = sem_df
+  ))
+  es_sdc_rep <- with(x, es_from_sdc(
+    sdc = sdc, sdc_level = sdc_level, sdc_ci_lo = sdc_ci_lo, sdc_ci_up = sdc_ci_up,
+    n_sample = n_sample, n_measurements = n_measurements, n_items = n_items,
+    sem_basis = sem_basis, sem_to_es = sem_to_es, sem_df = sem_df
+  ))
+  es_sem_sd_diff <- with(x, es_from_sd_diff(
+    sd_diff = sd_diff, loa_lo = loa_lo, loa_up = loa_up, n_sample = n_sample,
+    sem_to_es = sem_to_es
+  ))
+  # retest_mean_diff turns SD x sqrt(1 - ICC_agreement) into the agreement SEM at k = 2
+  es_sem_sd_icc <- with(x, es_from_sd_reliability(
+    scale_sd = scale_sd, reliability = icc, n_sample = n_sample, k = n_measurements,
+    reliability_type = "icc", icc_type = icc_type, retest_mean_diff = retest_mean_diff,
+    sem_to_es = sem_to_es, sem_df = sem_df
+  ))
+  # the estimand columns ride along so that a latent-response (ordinal, polychoric) alpha
+  # or omega, omega_h or omega_HS gives no SEM (V59 names the rows)
+  es_sem_sd_alpha <- with(x, es_from_sd_reliability(
+    scale_sd = scale_sd, reliability = cronbach_alpha, n_sample = n_sample, k = n_items,
+    reliability_type = "alpha", alpha_type = alpha_type, sem_to_es = sem_to_es,
+    sem_df = sem_df
+  ))
+  es_sem_sd_omega <- with(x, es_from_sd_reliability(
+    scale_sd = scale_sd, reliability = omega, n_sample = n_sample, k = n_items,
+    reliability_type = "omega", omega_matrix = omega_matrix, omega_type = omega_type,
+    sem_to_es = sem_to_es, sem_df = sem_df
   ))
 
   # ICC -------------------------------------------------------
@@ -1481,7 +1763,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     rr = rr, logrr = logrr, rr_pval = rr_pval,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
     n_cases = n_cases, n_controls = n_controls,
-    rr_to_or = rr_to_or, reverse_rr = reverse_rr_pval
+    rr_to_or = rr_to_or, reverse_rr_pval = reverse_rr_pval
   ))
 
   # RD (risk difference) --------------------------------------------------------
@@ -1571,7 +1853,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # (.user_method_by_row()), so the column arrives aligned.
     or_to_rr = x$or_to_rr, or_to_cor = x$or_to_cor,
     smd_to_cor = x$smd_to_cor, cor_to_smd = x$cor_to_smd,
-    rr_to_or = x$rr_to_or,
+    rr_to_or = x$rr_to_or, smd_var = x$smd_var,
     alpha_to_es = alpha_to_es, icc_to_es = icc_to_es, prop_to_es = prop_to_es,
     omega_to_es = omega_to_es
   )
@@ -1589,7 +1871,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # The merged per-row columns, as in es_from_user_crude() above.
     or_to_rr = x$or_to_rr, or_to_cor = x$or_to_cor,
     smd_to_cor = x$smd_to_cor, cor_to_smd = x$cor_to_smd,
-    rr_to_or = x$rr_to_or,
+    rr_to_or = x$rr_to_or, smd_var = x$smd_var,
     alpha_to_es = alpha_to_es, icc_to_es = icc_to_es, prop_to_es = prop_to_es,
     omega_to_es = omega_to_es
   )
@@ -1620,6 +1902,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_exp = n_exp, n_nexp = n_nexp,
     reverse_means_variability = reverse_means_variability
   ))
+  }, warning = .route_warning_filter())
   # ========================================= STEP 2. SYNTHESIS OF CALCULATIONS =========================================== #
 
   smd_list_L1 = list(es_cohen_d = es_cohen_d,
@@ -1760,6 +2043,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   icc_list_L29 = list(es_icc_sg = es_icc_sg)
 
+  # No user-input route for the SEM: a study's own SEM goes in the `sem` column, which
+  # es_from_sem() reads with its reported SE or CI.
+  sem_list_L32 = list(es_sem_rep = es_sem_rep, es_sdc_rep = es_sdc_rep,
+                      es_sem_sd_diff = es_sem_sd_diff, es_sem_sd_icc = es_sem_sd_icc,
+                      es_sem_sd_alpha = es_sem_sd_alpha, es_sem_sd_omega = es_sem_sd_omega)
+
   USER_crude = user_raw_L23
   USER_adjusted = es_user_adj_L24
 
@@ -1869,9 +2158,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               RR, RD_stand, IRR, VAR)
 
     } else if (measure %in% c("logvr", "logcvr")) {
-      res = c(USER_crude, VAR, SMD_post, SMD_paired, USER_adjusted,
+      # only VAR produces a VR; SMD_post / SMD_paired never did and sit below the line
+      # like every other non-producing family (internal_guidance.R mirrors this split)
+      res = c(USER_crude, VAR, USER_adjusted,
               #not used
-              OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
+              SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
               RR, IRR)
 
     } else if (measure %in% c("dw", "gw", "mdw")) {
@@ -1888,6 +2179,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     } else if (measure == "icc") {
       res = c(USER_crude, icc_list_L29)
 
+    } else if (measure == "sem") {
+      res = c(sem_list_L32)
+
     } else if (measure %in% c("rp", "zp")) {
       res = c(USER_crude, partial_cor_list_L27)
 
@@ -1903,6 +2197,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, omega_list_L31)
     } else if (measure == "icc") {
       res = c(USER_crude, icc_list_L29)
+    } else if (measure == "sem") {
+      res = c(sem_list_L32)
     } else if (measure %in% c("rp", "zp")) {
       res = c(USER_crude, partial_cor_list_L27)
     } else if (measure %in% c("loghr", "hr")) {
@@ -1944,9 +2240,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               SMD_adjusted,
               RR, RD_stand, IRR, VAR)
     } else if (measure %in% c("logvr", "logcvr")) {
-      res = c(USER_crude, VAR, SMD_post, SMD_paired, USER_adjusted,
+      # only VAR produces a VR; SMD_post / SMD_paired never did and sit below the line
+      # like every other non-producing family (internal_guidance.R mirrors this split)
+      res = c(USER_crude, VAR, USER_adjusted,
               #not used
-              OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
+              SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
               RR, IRR)
     } else {
       # d/g/md targets. selection_auto (crude/adjusted/paired) does not apply
@@ -1962,11 +2260,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     }
   }
 
+  # Routes whose input carries no sign (an F, an eta-squared, a chi-square, the p-value
+  # of a t): their direction comes from a reverse_* column alone. The p-value routes of
+  # an OR, RR or (adjusted) mean difference take their sign from the estimate and were
+  # listed by mistake, while the Student t and ANCOVA t p-values were missing (audit
+  # 2026-10-07).
   df_sq_list = list(
-    es_odds_ratio_pval,  es_rr_pval, es_chisq, es_chisq_pval,
-    es_md_pval, es_anova_f,  es_anova_f_pval, es_r_point_bis_pval,
-    es_etasq, es_mean_change_pval, es_paired_t_pval, es_paired_f,
-    es_paired_f_pval, es_ancova_f, es_ancova_f_pval, es_etasq_adj, es_ancova_md_pval
+    es_chisq, es_chisq_pval, es_t_student_pval, es_anova_f, es_anova_f_pval,
+    es_r_point_bis_pval, es_etasq, es_paired_t_pval, es_paired_f,
+    es_paired_f_pval, es_ancova_t_pval, es_ancova_f, es_ancova_f_pval, es_etasq_adj
   )
   warning_reverse = FALSE
   for (i in seq_along(df_sq_list)) {
@@ -1984,7 +2286,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   }
 
   if (warning_reverse & verbose) {
-    warning("When you enter input data that cannot be negative (F-test, eta-squared, p-value, or chi-square values), do not forget to properly set up the direction of the generated effect size using corresponding reverse_* argument!")
+    warning("When you enter input data that cannot be negative (F-test, eta-squared, p-value, or chi-square values), do not forget to properly set up the direction of the generated effect size using the corresponding reverse_* column.")
   }
   expected_length <- if (measure %in% c("dw", "gw", "mdw")) {
     9
@@ -1992,6 +2294,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     3
   } else if (measure %in% c("alpha", "omega", "icc", "loghr", "hr")) {
     2
+  } else if (measure == "sem") {
+    6
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
@@ -2008,6 +2312,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   attr(res, "es_selected") <- es_selected
   attr(res, "format_adjusted") <- format_adjusted
   attr(res, "hierarchy") <- hierarchy
+  attr(res, "hierarchy_supplied") <- hierarchy_supplied
   attr(res, "main_es") <- main_es
   flag_opts <- .default_flag_options()
   flag_opts[names(flag_options)] <- flag_options
@@ -2027,6 +2332,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   attr(res, "alpha_se_source") <- alpha_se_source
   attr(res, "omega_se_source") <- omega_se_source
   attr(res, "prop_to_es") <- prop_to_es
+  # the SEM's analysis scale (summary() names it; sem_backtransform() needs it) and df rule
+  attr(res, "sem_to_es") <- sem_to_es
+  attr(res, "sem_df") <- sem_df
   # standardizer used by the pre/post routes (drives the E6/E7 mixing flags)
   attr(res, "pre_post_to_smd") <- pre_post_to_smd
   # Which transform each route put in the `z` column: Fisher's atanh(r) for the
@@ -2054,6 +2362,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # leave a row visible but unpooled).
     alpha_se_source = alpha_se_source, omega_se_source = omega_se_source,
     icc_agreement_se = icc_agreement_se,
+    sem_to_es = sem_to_es, sem_df = sem_df,
     max_asymmetry = max_asymmetry, correct_inputs = correct_inputs,
     selection_auto = selection_auto
   )

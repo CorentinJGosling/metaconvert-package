@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PAIRED_STATISTICS.R
 \name{es_from_paired_f}
 \alias{es_from_paired_f}
-\title{Convert two paired ANOVA f value of two independent groups into several effect size measures}
+\title{Convert the paired F statistics of two independent groups into several effect size measures}
 \usage{
 es_from_paired_f(
   paired_f_exp,
@@ -28,27 +28,42 @@ es_from_paired_f(
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{r_pre_post_exp}{pre-post correlation in the experimental/exposed group}
+\item{r_pre_post_exp}{correlation between baseline and follow-up scores in the
+experimental/exposed group. If missing, 0.8 is assumed.}
 
-\item{r_pre_post_nexp}{pre-post correlation in the non-experimental/non-exposed group}
+\item{r_pre_post_nexp}{correlation between baseline and follow-up scores in the
+non-experimental/non-exposed group. If missing, 0.8 is assumed.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
-\item{pre_post_to_smd}{formula used to convert the paired t-test value into a SMD (see details).}
+\item{pre_post_to_smd}{formula used to standardize the change: \code{"cooper"} (default,
+an alias of \code{"morris_drm"}, which uses the pre-post correlation) or \code{"morris_dz"}
+(standardized by the SD of the change; the correlation is not used). See Details.}
 
 \item{reverse_paired_f}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 
-\item{reverse_paired_f_exp}{a logical value indicating that the experimental/exposed group changed in the
-NEGATIVE direction. A paired F value is unsigned, so this is the only way to state that arm's own
-direction (see details).}
+\item{reverse_paired_f_exp}{logical; \code{TRUE} if the experimental/exposed group
+changed in the negative direction. A paired F value has no sign, so this is the only
+way to give that arm's direction (see Details).}
 
-\item{reverse_paired_f_nexp}{a logical value indicating that the non-experimental/non-exposed group
-changed in the NEGATIVE direction (see details).}
+\item{reverse_paired_f_nexp}{logical; \code{TRUE} if the non-experimental/non-exposed
+group changed in the negative direction (see Details).}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -61,43 +76,35 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Convert two paired ANOVA f value of two independent groups into several effect size measures
+Convert the paired F statistics of two independent groups into several effect size measures
 }
 \details{
-This function converts the paired F-test obtained from two independent groups value into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+This function converts the paired F statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
 \strong{To estimate the Cohen's d,} the paired F values are first converted into paired t-test values:
 \deqn{paired\_t\_exp = \sqrt{paired\_f\_exp}}
 \deqn{paired\_t\_nexp = \sqrt{paired\_f\_nexp}}
 
-\strong{A paired F value carries no sign.} It is the square of the paired t, so the square roots above
-return \eqn{|t|} and only the MAGNITUDE of each arm's change is recoverable. Unless told otherwise,
-this function therefore assumes that both arms moved in the SAME direction. The between-group
-estimate is formed as \eqn{cohen\_d = d\_exp - d\_nexp}; when the control arm actually moved the
-other way -- it deteriorated while the treatment arm improved, an ordinary trial result -- the
-correct contrast is \eqn{|d\_exp| + |d\_nexp|}, so the assumption biases the estimate by
-\eqn{2|d\_nexp|}.
-"Biased by 2|d_nexp|" is not the same as "halved": what the function returns is
+\strong{A paired F value carries no sign.} It is the square of the paired t, so the square
+roots above return \eqn{|t|}: only the size of each arm's change is recovered, and the
+function assumes that both arms moved in the same direction. The between-group
+estimate is \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the
+other way (it deteriorated while the treatment arm improved, an ordinary trial result),
+the correct contrast is \eqn{|d\_exp| + |d\_nexp|}, and the function returns
 \eqn{\frac{|d\_exp| - |d\_nexp|}{|d\_exp| + |d\_nexp|}}{(|d_exp| - |d_nexp|)/(|d_exp| + |d_nexp|)}
-of the true contrast. It therefore collapses to exactly ZERO when the two arms' magnitudes are
-equal, is halved only in the particular case \eqn{|d\_exp| = 3|d\_nexp|}, and reverses sign when
-the control arm moved more than the treatment arm. Measured on es_from_paired_f() at
-n_exp = n_nexp = 50 and r_pre_post = 0.8: two equal F values of 9 return d = 0 where the true
-contrast is 0.5367; F_exp = 81 against F_nexp = 9 returns 0.5367 against a true 1.0733 (the exact
-halving); and F_exp = 9 against F_nexp = 81 returns -0.5367 against a true +1.0733. The
-assumption cannot be verified from the reported statistic, so no quality flag fires on such a row.
+of it: zero when the two arms changed by the same amount, and the wrong sign when the
+control arm changed more. The reported statistics cannot reveal this, and no quality
+flag detects it.
 
-Mark the arm that moved down with \code{reverse_paired_f_exp} / \code{reverse_paired_f_nexp},
-which flip the sign of that arm's recovered t before the contrast is formed.
-\code{reverse_paired_f} flips the whole contrast instead, so it cannot express two arms moving
-apart. Both per-arm flags are registered input columns, so
-they are usable from \code{\link{convert_df}()} as well as on a direct call. When the signed t values are reported, \code{\link{es_from_paired_t}()} needs no such
-assumption, and the \code{es_from_mean_change_*} family carries the direction in the sign of the
-mean change.
+Mark an arm that moved down with \code{reverse_paired_f_exp} or \code{reverse_paired_f_nexp}:
+they flip the sign of that arm's t before the contrast is formed, on a direct call as
+in \code{\link[=convert_df]{convert_df()}}. \code{reverse_paired_f} flips the whole contrast instead, so it cannot
+express two arms moving apart. When signed t values are reported, use
+\code{\link[=es_from_paired_t]{es_from_paired_t()}}; the \verb{es_from_mean_change_*} family carries the direction in the
+sign of the mean change.
 
-\strong{To estimate other effect size measures},
-calculations of the \code{\link{es_from_paired_t}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_paired_t]{es_from_paired_t()}}.
 }
 \note{
 Both arms are assumed to have changed in the same direction, and a paired F value can neither

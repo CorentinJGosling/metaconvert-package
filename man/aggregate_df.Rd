@@ -22,40 +22,64 @@ aggregate_df(
 )
 }
 \arguments{
-\item{x}{a dataframe that should be aggregated (must contain effect size values and standard errors).}
+\item{x}{a data frame to aggregate, with a column of effect sizes and a column
+of standard errors.}
 
-\item{dependence}{The type of dependence in your dataframe (can be "outcomes", "times", or "subgroups"). See details.}
+\item{dependence}{the source of the dependence: \code{"outcomes"} (default),
+\code{"times"} or \code{"subgroups"}. See Details.}
 
-\item{cor_unit}{The correlation between effect sizes coming from the same clustering unit. Used directly when \code{dependence = "outcomes"}. When \code{dependence = "times"} the within-cluster correlation is taken from a per-row \code{cor_unit} column if present (which must be constant within each cluster), and this argument is only used as a fallback when that column is absent; \code{dependence = "times"} additionally requires a \code{time_agg} column giving the time-point of each effect size. Ignored when \code{dependence = "subgroups"}.}
+\item{cor_unit}{correlation between effect sizes from the same cluster (default
+0.8). Used when \code{dependence = "outcomes"}; with \code{dependence = "times"} it is a
+fallback when the data have no \code{cor_unit} column (see Details); ignored when
+\code{dependence = "subgroups"}.}
 
-\item{agg_fact}{A character string identifying the column name that contains the clustering units (all rows with the same \code{agg_fact} value will be aggregated together). Missing cluster IDs are refused, with their input row numbers, because their dependence is unknown. The result names \code{es}, \code{se}, and \code{row_index} are reserved; rename a cluster column using one of these names first.}
+\item{agg_fact}{name of the column that holds the clusters: all rows with the
+same \code{agg_fact} value are aggregated together. Missing cluster IDs are
+refused, with their input row numbers, because their dependence is unknown.
+The result names \code{es}, \code{se} and \code{row_index} are reserved; rename a cluster
+column that uses one of these names first.}
 
-\item{es}{A character string identifying the column name containing the effect size values. Default is "es".}
+\item{es}{name of the column of effect sizes (default \code{"es"}).}
 
-\item{se}{A character string identifying the column name containing the standard errors of the effect size. Default is "se".}
+\item{se}{name of the column of standard errors (default \code{"se"}).}
 
-\item{col_mean}{a vector of character strings identifying the column names for which the dependent values are summarized by taking their mean.}
+\item{col_mean}{names of the columns to summarise by their mean within each
+cluster.}
 
-\item{col_weighted_mean}{a vector of character strings identifying the column names for which the dependent values are summarized by taking their weighted mean.}
+\item{col_weighted_mean}{names of the columns to summarise by their weighted mean
+within each cluster (weights in \code{weights}).}
 
-\item{weights}{The column containing weights for the weighted means. With \code{na.rm = TRUE}, each moderator uses only rows with both an observed value and an observed weight.}
+\item{weights}{name of the column holding the weights of \code{col_weighted_mean}.
+With \code{na.rm = TRUE}, each moderator uses only rows with both an observed value
+and an observed weight.}
 
-\item{col_sum}{a vector of character strings identifying the column names for which the dependent values are summarized by taking their sum.}
+\item{col_sum}{names of the columns to summarise by their sum within each cluster.}
 
-\item{col_min}{a vector of character strings identifying the column names for which the dependent values are summarized by taking their minimum.}
+\item{col_min}{names of the columns to summarise by their minimum within each
+cluster.}
 
-\item{col_max}{a vector of character strings identifying the column names for which the dependent values are summarized by taking their maximum.}
+\item{col_max}{names of the columns to summarise by their maximum within each
+cluster.}
 
-\item{col_fact}{a vector of character strings identifying the column names that are factors (different values will be separated by a "/" character).}
+\item{col_fact}{names of categorical columns: the distinct values of a cluster
+are joined with a "/" character. A cluster whose rows are all missing gets
+\code{NA}, as a singleton with a missing value does. A factor column is returned as
+a factor with its own levels, in their original order, followed by any
+combined "a / b" labels.}
 
-\item{na.rm}{a logical vector indicating whether missing values should be ignored in the calculations for the \code{col_mean}, \code{col_weighted_mean}, \code{col_sum}, \code{col_min} and \code{col_max} arguments. It does not govern the effect sizes: in every dependence mode a row whose \code{es} or \code{se} is missing, or whose \code{se} is not a finite positive number, is dropped from its cluster with a warning before combination (a cluster with no usable row returns \code{NA}).}
+\item{na.rm}{a logical value: whether missing values are ignored when computing
+the \code{col_mean}, \code{col_weighted_mean}, \code{col_sum}, \code{col_min} and \code{col_max}
+summaries (default \code{TRUE}). It does not govern the effect sizes: in every
+dependence mode, a row whose \code{es} or \code{se} is missing, or whose \code{se} is not a
+finite positive number, is dropped from its cluster with a warning (a cluster
+with no usable row returns \code{NA}).}
 }
 \value{
-A dataframe containing the aggregating factor, the aggregated effect size and its
-standard error, plus any columns named in the \code{col_*} arguments, and
-\strong{no other column of the input}. See the note in the details: everything not
-listed below is dropped, so a moderator must either be named in a \code{col_*}
-argument or merged back afterwards on the aggregating factor.
+A data frame containing the aggregating factor, the aggregated effect size and
+its standard error, plus any columns named in the \verb{col_*} arguments, and
+no other column of the input. See "Which columns survive" in Details: a
+moderator must either be named in a \verb{col_*} argument or merged back afterwards
+on the aggregating factor.
 \tabular{ll}{
 \code{row_index} \tab the row number in the original dataset.\cr
 \tab \cr
@@ -68,46 +92,58 @@ argument or merged back afterwards on the aggregating factor.
 }
 }
 \description{
-Aggregate a dataframe containing dependent effect sizes
+Combines dependent effect sizes (several outcomes, time points or subgroups of
+the same study) into one effect size per cluster, usually a study, before
+meta-analysis.
 }
 \details{
-Invalid non-positive or non-finite standard errors are excluded from a cluster
-with a warning. Invalid correlation structures return an NA estimate and SE
-for the affected cluster, with a warning. For outcomes the common correlation
-must be between -1/(k-1) and 1 for k retained outcomes; the lower boundary is
-positive semidefinite and is allowed. For times the correlation matrix must
-be finite and positive definite. Negative time correlations require integer
-time differences; repeated time points or perfect correlation are singular.
-
-Moderator selectors must not include the clustering column or the reserved
-names \code{es}, \code{se}, \code{row_index}, or \code{agg}. Rename such a
-moderator before aggregation, or omit a clustering column already returned.
-\enumerate{
-\item In the \code{dependence} argument, you should indicate "outcomes" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced from the same participants at the same time-point (e.g., multiple outcome measures)
-\item In the \code{dependence} argument, you should indicate "times" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced from the same participants at the different time-points (e.g., an RCT with several follow-up waves). This option requires a \code{time_agg} column (the time-point of each effect size) and a \code{cor_unit} column giving the within-cluster correlation (constant within each cluster; falls back to the \code{cor_unit} argument if the column is absent).
-\item In the \code{dependence} argument, you should indicate "subgroups" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced by independent subgroups (e.g., one effect size for boys, and one for girls).
+\code{aggregate_df()} combines the effect sizes of each cluster (all rows sharing the
+same \code{agg_fact} value, usually a study) into one effect size and its standard
+error. Choose \code{dependence} according to where the dependence comes from:
+\itemize{
+\item \code{"outcomes"}: several effect sizes from the same participants at the same
+time point (e.g. several outcome measures), combined with the correlation
+\code{cor_unit};
+\item \code{"times"}: effect sizes from the same participants at different time points
+(e.g. an RCT with several follow-up waves). This requires a \code{time_agg} column
+(the time point of each effect size) and a \code{cor_unit} column giving the
+within-cluster correlation (constant within each cluster; the \code{cor_unit}
+argument is used if the column is absent);
+\item \code{"subgroups"}: effect sizes from independent subgroups (e.g. one for boys and
+one for girls); \code{cor_unit} is ignored.
 }
+
+If you are working with ratio measures, the column passed to \code{es} must hold the
+effect sizes on the log scale.
 
 \strong{Which columns survive.} \code{aggregate_df()} returns the aggregating factor, the
-aggregated effect size and its standard error, and \emph{nothing else}. Every other
-column of the input is dropped, including the moderators a meta-regression will
-need. This is deliberate - there is no defined value for a column that varies
-within a cluster, so the function refuses to guess one - but it is silent, so it is
-worth stating: a 40-column \code{summary()} frame comes back with four columns.
-
-Two ways to keep a moderator, and the choice depends on the column, not on taste:
+aggregated effect size and its standard error, and nothing else. Every other
+column of the input, including the moderators a meta-regression will need, is
+dropped without warning: a 40-column \code{summary()} frame comes back with four
+columns. A column that varies within a cluster has no defined aggregated value,
+so the function does not guess one. To keep a moderator, either:
 \itemize{
-\item name it in \code{col_mean} / \code{col_weighted_mean} / \code{col_sum} / \code{col_min} / \code{col_max}
-(numeric, summarised across the cluster) or \code{col_fact} (categorical, and it must
-be constant within the cluster);
-\item or merge it back afterwards on the aggregating factor, which is the simpler route
-for study-level variables that cannot vary within a study anyway (publication
-year, country, risk-of-bias rating).
+\item name it in \code{col_mean}, \code{col_weighted_mean}, \code{col_sum}, \code{col_min} or \code{col_max}
+(numeric, summarised across the cluster) or in \code{col_fact} (categorical); or
+\item merge it back afterwards on the aggregating factor, which is simpler for
+study-level variables that cannot vary within a study (publication year,
+country, risk-of-bias rating).
 }
+\subsection{Checks}{
 
-If you are working with ratio measures, make sure that the information on
-the effect size estimates (i.e., the column passed to the es argument of the function)
-is presented on the log scale.
+A row whose standard error is missing, non-positive or non-finite is dropped
+from its cluster with a warning. A cluster whose correlation structure is
+invalid gets an \code{NA} estimate and SE, with a warning. For \code{"outcomes"}, the
+common correlation must lie between -1/(k-1) and 1, k being the number of
+outcomes retained (the lower bound itself is allowed). For \code{"times"}, the
+correlation matrix must be finite and positive definite: negative correlations
+require integer time differences, and repeated time points or a correlation of
+1 make the matrix singular.
+
+Moderator selectors must not include the clustering column or the reserved
+names \code{es}, \code{se}, \code{row_index} or \code{agg}. Rename such a moderator before
+aggregation, or omit a clustering column already returned.
+}
 }
 \examples{
 res <- summary(convert_df(df.haza, measure = "d"))

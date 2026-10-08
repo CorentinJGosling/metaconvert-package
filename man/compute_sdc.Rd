@@ -21,15 +21,18 @@ returned by \code{\link{compute_sem}}.}
 \item{level}{the confidence level of the SDC itself, default \code{0.95}
 (SDC95 / MDC95, \eqn{z = 1.96}). \code{0.90} gives the MDC90
 (\eqn{z = 1.645}); the MDC67 of de Vet et al. (2011), \eqn{\sqrt{2} \times
-SEM} with \eqn{z = 1}, is \code{level = 2 * pnorm(1) - 1} (0.6827). This
-level scales the SDC, its standard error and its rescaled interval; the
-interval on the SDC estimate itself stays at 95\%.}
+SEM} with \eqn{z = 1}, is any level from 0.665 to 0.685 (for example
+\code{0.67}), as in \code{\link{es_from_sdc}()}. This level scales the SDC, its
+standard error and its rescaled interval; the interval on the SDC estimate itself
+stays at 95\%.}
 }
 \value{
 A data.frame with the SDC, its standard error and 95\% CI.
 }
 \description{
-Compute Smallest Detectable Change (SDC) from SEM
+Computes one study's smallest detectable change, \eqn{SDC = z \sqrt{2} \times SEM},
+with a standard error and a confidence interval. For an SDC derived from a pooled
+SEM, use \code{\link{sem_backtransform}}.
 }
 \details{
 Computes the smallest detectable change (SDC) from the standard error
@@ -43,24 +46,15 @@ that can be detected beyond measurement error with the given confidence. If
 
 \deqn{SDC\_se = z_{level} \times \sqrt{2} \times SEM\_se}
 
-The interval is handled the same way, and that matters. Since
-\eqn{SDC = c \times SEM} with \eqn{c = 1.96\sqrt{2}} a known constant, the SDC
-interval is simply \eqn{c} times the SEM interval -- a monotone rescaling,
-which carries over whatever coverage the SEM interval had. So when
-\code{sem_ci_lo} / \code{sem_ci_up} are supplied (pass through the whole
-\code{\link{compute_sem}} result, as in the example) the bounds returned are
-\eqn{c \times sem\_ci\_lo} and \eqn{c \times sem\_ci\_up}. Rebuilding a
-symmetric Wald interval \eqn{SDC \pm 1.96 \times SDC\_se} from the standard
-error instead would reinstate, one step downstream, exactly the undercoverage
-\code{\link{compute_sem}} abandons the Wald form to avoid: in the same-sample
-regime it returns an exact chi-square interval, and the Wald rebuild of it
-covers 0.918 against a nominal 0.95 at n = 10, k = 2 (against 0.961 for the
-rescaled interval), with bounds roughly 20\% low at both ends.
-
-The Wald form is kept as the fallback for callers that have no SEM interval to
-rescale -- an SDC computed from a literature SEM, say -- so the bounds are
-\eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0, whenever the corresponding
-SEM bound is missing.
+When \code{sem_ci_lo} and \code{sem_ci_up} are supplied (pass the whole
+\code{\link{compute_sem}} result, as in the example), the SDC interval is the SEM
+interval multiplied by the same constant \eqn{z_{level} \sqrt{2}}. It keeps the
+coverage of the SEM interval, including the exact chi-square coverage of the
+same-sample case of \code{\link{compute_sem}}. A Wald interval rebuilt from
+\code{sdc_se} would cover less, as the Wald interval of the SEM does (about 0.90
+instead of the nominal 0.95 at n = 10, k = 2; see \code{\link{compute_sem}}). Without an SEM
+interval, for example for an SDC computed from a published SEM, the bounds are
+\eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0.
 }
 \examples{
 sem_res <- compute_sem(sd = 10, icc = 0.85, n_sample = 100)

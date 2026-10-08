@@ -31,7 +31,10 @@
 #' Senior, A. M., Viechtbauer, W., & Nakagawa, S. (2020). Revisiting and expanding the meta-analysis of variation: The log coefficient of variation ratio. Research Synthesis Methods, 11(4), 553-567. https://doi.org/10.1002/jrsm.1423
 #'
 #' @return
-#' This function estimates VR and CVR
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab VR + CVR\cr
@@ -55,6 +58,11 @@
 #' )
 es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("mean_exp", "mean_nexp", "mean_sd_exp", "mean_sd_nexp", "n_exp", "n_nexp",
+                        "reverse_means_variability"),
+                        environment(), "es_variab_from_means_sd")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_sd_exp))
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
   if (length(reverse_means_variability) == 1) reverse_means_variability = c(rep(reverse_means_variability, length(mean_sd_exp)))
@@ -68,13 +76,21 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
   # yi <- log(sd1i/m1i) + 1/(2 * (n1i - 1)) - log(sd2i/m2i) -
   #   1/(2 * (n2i - 1))
 
+  # The coefficient of variation needs a ratio-scale outcome with a positive mean. Two
+  # negative means cancelled in CVT / CVC (means -2 and -3 gave the logcvr of 2 and 3)
+  # and a zero or mixed-sign pair gave NaN beside a finite SE; metafor's CVR returns NA
+  # in all three cases (audit 2026-10-07). logvr below does not use the means.
+  cv_ok <- !is.na(mean_exp) & !is.na(mean_nexp) & mean_exp > 0 & mean_nexp > 0
+  mean_exp_cv <- ifelse(cv_ok, mean_exp, NA_real_)
+  mean_nexp_cv <- ifelse(cv_ok, mean_nexp, NA_real_)
+
   # lnCVRIND2 (equation 6) Nakagawa 202
-  CVT = mean_sd_exp / mean_exp
-  CVC = mean_sd_nexp / mean_nexp
+  CVT = mean_sd_exp / mean_exp_cv
+  CVC = mean_sd_nexp / mean_nexp_cv
   logcvr <- suppressWarnings(
     log(CVT / CVC) +
       1/2 * (1/(n_exp-1) - 1/(n_nexp-1)) +
-      1/2 * (mean_sd_nexp^2 / (n_nexp * mean_nexp^2) - mean_sd_exp^2 / (n_exp * mean_exp^2))
+      1/2 * (mean_sd_nexp^2 / (n_nexp * mean_nexp_cv^2) - mean_sd_exp^2 / (n_exp * mean_exp_cv^2))
   )
   es$logcvr <- ifelse(reverse_means_variability, -logcvr, logcvr)
 
@@ -85,11 +101,11 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
   # lnCVR variance is about twice too large, making the SE about 40% too wide and the
   # inverse-variance weights about 2x off.
   es$logcvr_se <- sqrt(
-    mean_sd_exp^2 / (n_exp * mean_exp^2) +
-    mean_sd_exp^4 / (2 * n_exp^2 * mean_exp^4) +
+    mean_sd_exp^2 / (n_exp * mean_exp_cv^2) +
+    mean_sd_exp^4 / (2 * n_exp^2 * mean_exp_cv^4) +
     0.5 * n_exp / ((n_exp - 1)^2) +
-    mean_sd_nexp^2 / (n_nexp * mean_nexp^2) +
-    mean_sd_nexp^4 / (2 * n_nexp^2 * mean_nexp^4) +
+    mean_sd_nexp^2 / (n_nexp * mean_nexp_cv^2) +
+    mean_sd_nexp^4 / (2 * n_nexp^2 * mean_nexp_cv^4) +
     0.5 * n_nexp / ((n_nexp - 1)^2))
 
   es$logcvr_ci_lo <- es$logcvr - qnorm(.975) * es$logcvr_se
@@ -113,8 +129,8 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #'
 #' @param mean_exp mean of participants in the experimental/exposed group.
 #' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
-#' @param mean_se_exp standard error of participants in the experimental/exposed group.
-#' @param mean_se_nexp standard error of participants in the non-experimental/non-exposed group.
+#' @param mean_se_exp standard error of the mean of the experimental/exposed group.
+#' @param mean_se_nexp standard error of the mean of the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
 #' @param reverse_means_variability a logical value indicating whether the direction of the generated effect sizes should be flipped.
@@ -128,7 +144,10 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #' Then, calculations of the \code{\link{es_variab_from_means_sd}} are applied.
 #'
 #' @return
-#' This function estimates VR and CVR
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab VR + CVR\cr
@@ -155,6 +174,11 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #' )
 es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("mean_exp", "mean_nexp", "mean_se_exp", "mean_se_nexp", "n_exp", "n_nexp",
+                        "reverse_means_variability"),
+                        environment(), "es_variab_from_means_se")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_se_exp))
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
 
@@ -196,7 +220,10 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
 #' @export es_variab_from_means_ci
 #'
 #' @return
-#' This function estimates VR and CVR
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab VR + CVR\cr
@@ -220,6 +247,11 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
                                     mean_ci_lo_exp, mean_ci_up_exp,
                                     mean_ci_lo_nexp, mean_ci_up_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("mean_exp", "mean_nexp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_ci_lo_nexp",
+                        "mean_ci_up_nexp", "n_exp", "n_nexp", "reverse_means_variability"),
+                        environment(), "es_variab_from_means_ci")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_ci_up_exp))
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
 

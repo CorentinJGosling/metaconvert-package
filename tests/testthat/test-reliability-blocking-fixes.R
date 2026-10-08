@@ -137,7 +137,7 @@ test_that("the refusal explains the scale rather than blaming the extraction", {
   expect_true(any(grepl("analysed on the 'bonett' scale", w, fixed = TRUE)))
   expect_true(any(grepl("set to NA instead of being written onto the", w, fixed = TRUE)))
   # the escape hatch must be described as the dataset-wide switch it is
-  expect_true(any(grepl("DATASET-WIDE change of analysis scale", w, fixed = TRUE)))
+  expect_true(any(grepl("dataset-wide change of analysis scale", w, fixed = TRUE)))
   expect_true(any(grepl("Unknown user_es_original_measure_crude", w, fixed = TRUE)))
 })
 

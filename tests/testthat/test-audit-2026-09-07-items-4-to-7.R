@@ -36,11 +36,17 @@ test_that("a log-scale ratio CI with a non-positive bound keeps its SE; a natura
                                   user_ci_lo_crude = -0.2, user_ci_up_crude = 0.8,
                                   user_es_target_measure_crude = "logor"))
   expect_equal(co$logor, 0.3); expect_equal(co$logor_se, se_ok, tolerance = 1e-10)
-  # the natural-scale guard the 2.0.1 fix was written for still holds
+  # the natural-scale guard the 2.0.1 fix was written for still holds: a negative bound
+  # gives no SE. A bound of exactly 0 is a printed 0.00 and is read from the upper half
+  # of the interval (re-pinned on purpose, pre-release audit 2026-10-07).
   nat <- .quiet(es_from_user_crude(user_es_original_measure_crude = "or", user_es_crude = 2,
-                                   user_ci_lo_crude = 0, user_ci_up_crude = 4.5,
+                                   user_ci_lo_crude = -0.5, user_ci_up_crude = 4.5,
                                    user_es_target_measure_crude = "logor"))
   expect_true(is.na(nat$logor_se))
+  nat0 <- .quiet(es_from_user_crude(user_es_original_measure_crude = "or", user_es_crude = 2,
+                                    user_ci_lo_crude = 0, user_ci_up_crude = 4.5,
+                                    user_es_target_measure_crude = "logor"))
+  expect_equal(nat0$logor_se, (log(4.5) - log(2)) / qnorm(.975), tolerance = 1e-12)
   # end to end
   d <- data.frame(study_id = c("spans_zero", "all_positive"), user_es_original_measure_crude = "logor",
                   user_es_crude = 0.5, user_ci_lo_crude = c(-0.2, 0.1), user_ci_up_crude = c(1.2, 1.5))

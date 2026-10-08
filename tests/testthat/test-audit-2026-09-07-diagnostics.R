@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 # AUDIT-2026-09-07, fix plan item 8: diagnostics that fired on correct data, and two
 # summary() guards. Every assertion below fails on the pre-fix tree.
 #

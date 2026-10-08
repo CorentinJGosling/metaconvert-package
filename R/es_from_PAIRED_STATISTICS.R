@@ -1,18 +1,30 @@
-#' Convert two paired t-test value of two independent groups into several effect size measures
+#' Convert the paired t statistics of two independent groups into several effect size measures
 #'
 #' @param paired_t_exp Paired t-test value of the experimental/exposed group.
 #' @param paired_t_nexp Paired t-test value of the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp pre-post correlation in the experimental/exposed group
-#' @param r_pre_post_nexp pre-post correlation in the non-experimental/non-exposed group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the paired t-test value into a SMD (see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
+#'   experimental/exposed group. If missing, 0.8 is assumed.
+#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
+#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_paired_t a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
-#' This function converts paired t-tests of two independent groups value into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
 #' **To estimate the Cohen's d,** the following formulas are used (Cooper et al., 2019):
@@ -24,29 +36,29 @@
 #' \deqn{d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 #'
 #' When \code{pre_post_to_smd = "morris_dz"}, the mean difference is standardized by the standard deviation
-#' of the change score and the pre-post correlation is no longer involved (Morris & DeShon, 2002):
+#' of the change score and the pre-post correlation is not used (Morris & DeShon, 2002):
 #' \deqn{cohen\_d\_exp = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
 #' \deqn{cohen\_d\_nexp = \frac{paired\_t\_nexp}{\sqrt{n\_nexp}}}
 #'
-#' Note that the Cohen's d obtained from a paired t-test strongly depends on the pre-post correlation.
-#' When \code{r_pre_post_exp} / \code{r_pre_post_nexp} are not indicated, a value of 0.8 is assumed and
-#' users should conduct sensitivity analyses with other plausible values.
+#' The Cohen's d obtained from a paired t-test strongly depends on the pre-post correlation.
+#' When \code{r_pre_post_exp} / \code{r_pre_post_nexp} are missing, 0.8 is assumed; run
+#' sensitivity analyses with other plausible values.
 #'
-#' **No \code{pool_sd} argument.** Unlike the means and mean-change converters, this function cannot
-#' pool the standardizing SD across arms: a paired t-statistic identifies each arm's
-#' \eqn{mean\_change / sd\_change} ratio but not the ratio of the two arms' SDs, so the pooled
-#' standardizer is not recoverable from the reported statistic. Each arm is therefore standardized by
-#' its own SD and the two within-group values are subtracted, a construction that coincides with the
-#' pooled one only when the arms' SDs are equal. When rows from this route are combined in one pool
-#' with rows that do use a pooled standardizer, \code{summary(..., flags = TRUE)} raises an
-#' informational flag. If the arm SDs are reported, prefer \code{\link{es_from_means_sd_pre_post}} or
-#' \code{\link{es_from_mean_change_sd}}.
+#' **No `pool_sd` argument.** A paired t statistic gives each arm's ratio of mean change
+#' to SD of change, but not the ratio of the two arms' SDs, so an SD pooled across arms
+#' cannot be recovered. Each arm is standardized by its own SD and the two values are
+#' subtracted; this matches the pooled version only when the arms' SDs are equal.
+#' `summary(..., flags = TRUE)` adds an informational flag when such rows are pooled with
+#' rows that use a pooled SD. If the arm SDs are reported, prefer
+#' [es_from_means_sd_pre_post()] or [es_from_mean_change_sd()].
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -125,68 +137,73 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
   es$g_se <- sqrt(g_var_exp + g_var_nexp)
   es$g_ci_lo <- es$g - qt(.975, n_exp + n_nexp - 2) * es$g_se
   es$g_ci_up <- es$g + qt(.975, n_exp + n_nexp - 2) * es$g_se
+  es <- .blank_unsupported_se(es, !is.na(d) & is.na(d_se))
 
   es$info_used <- "paired_t"
   return(es)
 }
 
-#' Convert two paired t-test p-value obtained from two independent groups into several effect size measures
+#' Convert the p-values of paired t tests of two independent groups into several effect size measures
 #'
 #' @param paired_t_pval_exp P-value of the paired t-test value of the experimental/exposed group.
 #' @param paired_t_pval_nexp P-value of the paired t-test value of the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp pre-post correlation in the experimental/exposed group
-#' @param r_pre_post_nexp pre-post correlation in the non-experimental/non-exposed group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the paired t-test value into a SMD (see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
+#'   experimental/exposed group. If missing, 0.8 is assumed.
+#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
+#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_paired_t_pval a logical value indicating whether the direction of generated effect sizes should be flipped.
-#' @param reverse_paired_t_pval_exp a logical value indicating that the experimental/exposed group changed in the
-#'   NEGATIVE direction. A two-sided p-value is unsigned, so this is the only way to state that arm's own
-#'   direction (see details).
-#' @param reverse_paired_t_pval_nexp a logical value indicating that the non-experimental/non-exposed group
-#'   changed in the NEGATIVE direction (see details).
+#' @param reverse_paired_t_pval_exp logical; \code{TRUE} if the experimental/exposed group
+#'   changed in the negative direction. A two-sided p-value has no sign, so this is the
+#'   only way to give that arm's direction (see Details).
+#' @param reverse_paired_t_pval_nexp logical; \code{TRUE} if the non-experimental/non-exposed
+#'   group changed in the negative direction (see Details).
 #'
 #' @details
-#' This function converts the p-values of two paired t-test obtained from two independent groups value into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the p-values of the paired t tests of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
 #' **To estimate the Cohen's d,** the p-values are first converted into paired t-test values:
-#' \deqn{paired\_t\_exp = qt(1 - \frac{paired\_t\_pval\_exp}{2}, df = n\_exp - 1)}
-#' \deqn{paired\_t\_nexp = qt(1 - \frac{paired\_t\_pval\_nexp}{2}, df = n\_nexp - 1)}
+#' \deqn{paired\_t\_exp = qt(\frac{paired\_t\_pval\_exp}{2}, df = n\_exp - 1, lower.tail = FALSE)}
+#' \deqn{paired\_t\_nexp = qt(\frac{paired\_t\_pval\_nexp}{2}, df = n\_nexp - 1, lower.tail = FALSE)}
 #'
 #' which are then converted into a Cohen's d (Cooper et al., 2019):
 #' \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 #' \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 #'
-#' **A two-sided p-value carries no sign.** The quantile above returns \eqn{|t|}, so only the
-#' MAGNITUDE of each arm's change is recoverable and, unless told otherwise, this function assumes
-#' that both arms moved in the SAME direction. The between-group estimate is formed as
-#' \eqn{cohen\_d = d\_exp - d\_nexp}; when the control arm actually moved the other way -- it
-#' deteriorated while the treatment arm improved, an ordinary trial result -- the correct contrast
-#' is \eqn{|d\_exp| + |d\_nexp|}, so the assumption biases the estimate by \eqn{2|d\_nexp|}.
-#' "Biased by 2|d_nexp|" is not the same as "halved": what the function returns is
+#' **A two-sided p-value carries no sign.** The quantile above returns \eqn{|t|}, so only
+#' the size of each arm's change is recovered, and the function assumes that both arms
+#' moved in the same direction. The between-group estimate is
+#' \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the other way (it
+#' deteriorated while the treatment arm improved, an ordinary trial result), the correct
+#' contrast is \eqn{|d\_exp| + |d\_nexp|}, and the function returns
 #' \eqn{\frac{|d\_exp| - |d\_nexp|}{|d\_exp| + |d\_nexp|}}{(|d_exp| - |d_nexp|)/(|d_exp| + |d_nexp|)}
-#' of the true contrast. It therefore collapses to exactly ZERO when the two arms' magnitudes are
-#' equal, is halved only in the particular case \eqn{|d\_exp| = 3|d\_nexp|}, and reverses sign when
-#' the control arm moved more than the treatment arm. Measured on es_from_paired_f() at
-#' n_exp = n_nexp = 50 and r_pre_post = 0.8: two equal F values of 9 return d = 0 where the true
-#' contrast is 0.5367; F_exp = 81 against F_nexp = 9 returns 0.5367 against a true 1.0733 (the exact
-#' halving); and F_exp = 9 against F_nexp = 81 returns -0.5367 against a true +1.0733. The
-#' assumption cannot be verified from the reported statistic, so no quality flag fires on such a row.
+#' of it: zero when the two arms changed by the same amount, and the wrong sign when the
+#' control arm changed more. The reported statistics cannot reveal this, and no quality
+#' flag detects it.
 #'
-#' Mark the arm that moved down with \code{reverse_paired_t_pval_exp} /
-#' \code{reverse_paired_t_pval_nexp}, which flip the sign of that arm's recovered t before the
-#' contrast is formed. \code{reverse_paired_t_pval} flips the whole contrast instead, so it cannot
-#' express two arms moving apart. Both per-arm flags are registered input columns, so
-#' they are usable from \code{\link{convert_df}()} as well as on a direct call. When the signed t values are reported,
-#' \code{\link{es_from_paired_t}()} needs no such assumption, and the
-#' \code{\link{es_from_mean_change_pval}()} family carries the direction in the sign of the mean
-#' change.
+#' Mark an arm that moved down with `reverse_paired_t_pval_exp` or
+#' `reverse_paired_t_pval_nexp`: they flip the sign of that arm's t before the contrast is
+#' formed, on a direct call as in [convert_df()]. `reverse_paired_t_pval` flips the whole
+#' contrast instead, so it cannot express two arms moving apart. When signed t values are
+#' reported, use [es_from_paired_t()]; the [es_from_mean_change_pval()] family carries the
+#' direction in the sign of the mean change.
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @note
 #' Both arms are assumed to have changed in the same direction, and a two-sided p-value can neither
@@ -200,7 +217,10 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -272,59 +292,63 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
   return(es)
 }
 
-#' Convert two paired ANOVA f value of two independent groups into several effect size measures
+#' Convert the paired F statistics of two independent groups into several effect size measures
 #'
 #' @param paired_f_exp Paired ANOVA F value of the experimental/exposed group.
 #' @param paired_f_nexp Paired ANOVA F value of the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp pre-post correlation in the experimental/exposed group
-#' @param r_pre_post_nexp pre-post correlation in the non-experimental/non-exposed group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the paired t-test value into a SMD (see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
+#'   experimental/exposed group. If missing, 0.8 is assumed.
+#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
+#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_paired_f a logical value indicating whether the direction of generated effect sizes should be flipped.
-#' @param reverse_paired_f_exp a logical value indicating that the experimental/exposed group changed in the
-#'   NEGATIVE direction. A paired F value is unsigned, so this is the only way to state that arm's own
-#'   direction (see details).
-#' @param reverse_paired_f_nexp a logical value indicating that the non-experimental/non-exposed group
-#'   changed in the NEGATIVE direction (see details).
+#' @param reverse_paired_f_exp logical; \code{TRUE} if the experimental/exposed group
+#'   changed in the negative direction. A paired F value has no sign, so this is the only
+#'   way to give that arm's direction (see Details).
+#' @param reverse_paired_f_nexp logical; \code{TRUE} if the non-experimental/non-exposed
+#'   group changed in the negative direction (see Details).
 #'
 #' @details
-#' This function converts the paired F-test obtained from two independent groups value into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the paired F statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
 #' **To estimate the Cohen's d,** the paired F values are first converted into paired t-test values:
 #' \deqn{paired\_t\_exp = \sqrt{paired\_f\_exp}}
 #' \deqn{paired\_t\_nexp = \sqrt{paired\_f\_nexp}}
 #'
-#' **A paired F value carries no sign.** It is the square of the paired t, so the square roots above
-#' return \eqn{|t|} and only the MAGNITUDE of each arm's change is recoverable. Unless told otherwise,
-#' this function therefore assumes that both arms moved in the SAME direction. The between-group
-#' estimate is formed as \eqn{cohen\_d = d\_exp - d\_nexp}; when the control arm actually moved the
-#' other way -- it deteriorated while the treatment arm improved, an ordinary trial result -- the
-#' correct contrast is \eqn{|d\_exp| + |d\_nexp|}, so the assumption biases the estimate by
-#' \eqn{2|d\_nexp|}.
-#' "Biased by 2|d_nexp|" is not the same as "halved": what the function returns is
+#' **A paired F value carries no sign.** It is the square of the paired t, so the square
+#' roots above return \eqn{|t|}: only the size of each arm's change is recovered, and the
+#' function assumes that both arms moved in the same direction. The between-group
+#' estimate is \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the
+#' other way (it deteriorated while the treatment arm improved, an ordinary trial result),
+#' the correct contrast is \eqn{|d\_exp| + |d\_nexp|}, and the function returns
 #' \eqn{\frac{|d\_exp| - |d\_nexp|}{|d\_exp| + |d\_nexp|}}{(|d_exp| - |d_nexp|)/(|d_exp| + |d_nexp|)}
-#' of the true contrast. It therefore collapses to exactly ZERO when the two arms' magnitudes are
-#' equal, is halved only in the particular case \eqn{|d\_exp| = 3|d\_nexp|}, and reverses sign when
-#' the control arm moved more than the treatment arm. Measured on es_from_paired_f() at
-#' n_exp = n_nexp = 50 and r_pre_post = 0.8: two equal F values of 9 return d = 0 where the true
-#' contrast is 0.5367; F_exp = 81 against F_nexp = 9 returns 0.5367 against a true 1.0733 (the exact
-#' halving); and F_exp = 9 against F_nexp = 81 returns -0.5367 against a true +1.0733. The
-#' assumption cannot be verified from the reported statistic, so no quality flag fires on such a row.
+#' of it: zero when the two arms changed by the same amount, and the wrong sign when the
+#' control arm changed more. The reported statistics cannot reveal this, and no quality
+#' flag detects it.
 #'
-#' Mark the arm that moved down with \code{reverse_paired_f_exp} / \code{reverse_paired_f_nexp},
-#' which flip the sign of that arm's recovered t before the contrast is formed.
-#' \code{reverse_paired_f} flips the whole contrast instead, so it cannot express two arms moving
-#' apart. Both per-arm flags are registered input columns, so
-#' they are usable from \code{\link{convert_df}()} as well as on a direct call. When the signed t values are reported, \code{\link{es_from_paired_t}()} needs no such
-#' assumption, and the \code{es_from_mean_change_*} family carries the direction in the sign of the
-#' mean change.
+#' Mark an arm that moved down with `reverse_paired_f_exp` or `reverse_paired_f_nexp`:
+#' they flip the sign of that arm's t before the contrast is formed, on a direct call as
+#' in [convert_df()]. `reverse_paired_f` flips the whole contrast instead, so it cannot
+#' express two arms moving apart. When signed t values are reported, use
+#' [es_from_paired_t()]; the `es_from_mean_change_*` family carries the direction in the
+#' sign of the mean change.
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_paired_t}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_paired_t()].
 #'
 #' @note
 #' Both arms are assumed to have changed in the same direction, and a paired F value can neither
@@ -338,7 +362,10 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -363,6 +390,8 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
                              reverse_paired_f,
                              reverse_paired_f_exp,
                              reverse_paired_f_nexp) {
+  paired_f_exp <- .nonneg_or_na(paired_f_exp)   # an F cannot be negative
+  paired_f_nexp <- .nonneg_or_na(paired_f_nexp)
   .a <- .recycle_rows(list(paired_f_exp = paired_f_exp, paired_f_nexp = paired_f_nexp,
                            n_exp = n_exp, n_nexp = n_nexp),
                       .n_rows(paired_f_exp, paired_f_nexp, n_exp, n_nexp), "es_from_paired_f")
@@ -408,63 +437,67 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
   return(es)
 }
 
-#' Convert two paired ANOVA f p-value of two independent groups into several effect size measures
+#' Convert the p-values of paired F tests of two independent groups into several effect size measures
 #'
 #' @param paired_f_pval_exp P-value of the paired ANOVA F of the experimental/exposed group.
 #' @param paired_f_pval_nexp P-value of the paired ANOVA F of the non-experimental/non-exposed group.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp pre-post correlation in the experimental/exposed group
-#' @param r_pre_post_nexp pre-post correlation in the non-experimental/non-exposed group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the paired t-test value into a SMD (see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
+#'   experimental/exposed group. If missing, 0.8 is assumed.
+#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
+#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_paired_f_pval a logical value indicating whether the direction of generated effect sizes should be flipped.
-#' @param reverse_paired_f_pval_exp a logical value indicating that the experimental/exposed group changed in the
-#'   NEGATIVE direction. A two-sided p-value is unsigned, so this is the only way to state that arm's own
-#'   direction (see details).
-#' @param reverse_paired_f_pval_nexp a logical value indicating that the non-experimental/non-exposed group
-#'   changed in the NEGATIVE direction (see details).
+#' @param reverse_paired_f_pval_exp logical; \code{TRUE} if the experimental/exposed group
+#'   changed in the negative direction. A two-sided p-value has no sign, so this is the
+#'   only way to give that arm's direction (see Details).
+#' @param reverse_paired_f_pval_nexp logical; \code{TRUE} if the non-experimental/non-exposed
+#'   group changed in the negative direction (see Details).
 #'
 #' @details
-#' This function converts the p-values of two paired F-test obtained from two independent groups value into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the p-values of the paired F tests of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
 #' **To estimate the Cohen's d,** the p-values are first converted into paired t-test values:
-#' \deqn{paired\_t\_exp = qt(1 - \frac{paired\_f\_pval\_exp}{2}, df = n\_exp - 1)}
-#' \deqn{paired\_t\_nexp = qt(1 - \frac{paired\_f\_pval\_nexp}{2}, df = n\_nexp - 1)}
+#' \deqn{paired\_t\_exp = qt(\frac{paired\_f\_pval\_exp}{2}, df = n\_exp - 1, lower.tail = FALSE)}
+#' \deqn{paired\_t\_nexp = qt(\frac{paired\_f\_pval\_nexp}{2}, df = n\_nexp - 1, lower.tail = FALSE)}
 #'
 #' which are then converted into a Cohen's d (Cooper et al., 2019):
 #' \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 #' \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 #'
-#' **A two-sided p-value carries no sign.** The quantile above returns \eqn{|t|}, so only the
-#' MAGNITUDE of each arm's change is recoverable and, unless told otherwise, this function assumes
-#' that both arms moved in the SAME direction. The between-group estimate is formed as
-#' \eqn{cohen\_d = d\_exp - d\_nexp}; when the control arm actually moved the other way -- it
-#' deteriorated while the treatment arm improved, an ordinary trial result -- the correct contrast
-#' is \eqn{|d\_exp| + |d\_nexp|}, so the assumption biases the estimate by \eqn{2|d\_nexp|}.
-#' "Biased by 2|d_nexp|" is not the same as "halved": what the function returns is
+#' **A two-sided p-value carries no sign.** The quantile above returns \eqn{|t|}, so only
+#' the size of each arm's change is recovered, and the function assumes that both arms
+#' moved in the same direction. The between-group estimate is
+#' \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the other way (it
+#' deteriorated while the treatment arm improved, an ordinary trial result), the correct
+#' contrast is \eqn{|d\_exp| + |d\_nexp|}, and the function returns
 #' \eqn{\frac{|d\_exp| - |d\_nexp|}{|d\_exp| + |d\_nexp|}}{(|d_exp| - |d_nexp|)/(|d_exp| + |d_nexp|)}
-#' of the true contrast. It therefore collapses to exactly ZERO when the two arms' magnitudes are
-#' equal, is halved only in the particular case \eqn{|d\_exp| = 3|d\_nexp|}, and reverses sign when
-#' the control arm moved more than the treatment arm. Measured on es_from_paired_f() at
-#' n_exp = n_nexp = 50 and r_pre_post = 0.8: two equal F values of 9 return d = 0 where the true
-#' contrast is 0.5367; F_exp = 81 against F_nexp = 9 returns 0.5367 against a true 1.0733 (the exact
-#' halving); and F_exp = 9 against F_nexp = 81 returns -0.5367 against a true +1.0733. The
-#' assumption cannot be verified from the reported statistic, so no quality flag fires on such a row.
+#' of it: zero when the two arms changed by the same amount, and the wrong sign when the
+#' control arm changed more. The reported statistics cannot reveal this, and no quality
+#' flag detects it.
 #'
-#' Mark the arm that moved down with \code{reverse_paired_f_pval_exp} /
-#' \code{reverse_paired_f_pval_nexp}, which flip the sign of that arm's recovered t before the
-#' contrast is formed. \code{reverse_paired_f_pval} flips the whole contrast instead, so it cannot
-#' express two arms moving apart. Both per-arm flags are registered input columns, so
-#' they are usable from \code{\link{convert_df}()} as well as on a direct call. When the signed t values are reported,
-#' \code{\link{es_from_paired_t}()} needs no such assumption, and the
-#' \code{\link{es_from_mean_change_pval}()} family carries the direction in the sign of the mean
-#' change.
+#' Mark an arm that moved down with `reverse_paired_f_pval_exp` or
+#' `reverse_paired_f_pval_nexp`: they flip the sign of that arm's t before the contrast is
+#' formed, on a direct call as in [convert_df()]. `reverse_paired_f_pval` flips the whole
+#' contrast instead, so it cannot express two arms moving apart. When signed t values are
+#' reported, use [es_from_paired_t()]; the [es_from_mean_change_pval()] family carries the
+#' direction in the sign of the mean change.
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_paired_t}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_paired_t()].
 #'
 #' @note
 #' Both arms are assumed to have changed in the same direction, and a two-sided p-value can neither
@@ -478,7 +511,10 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr

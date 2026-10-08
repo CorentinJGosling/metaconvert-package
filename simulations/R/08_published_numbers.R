@@ -37,6 +37,8 @@
 #' @return a data.frame whose columns are the table's columns, in published order and
 #'   at published precision, and whose first column is the row key
 published_table <- function(id) {
+  ## the reliability tables (studies 10 to 14) have their recipes in 11_reliability_tables.R
+  if (id %in% names(reliability_table_ids())) return(reliability_table(id))
   f <- switch(id,
     "study09a-result"       = .pub_09a_result,
     "study09a-ranking"      = .pub_09a_ranking,
@@ -55,7 +57,8 @@ published_table_ids <- function() {
   c("study09a-result"     = "README.md",
     "study09a-ranking"    = "README.md",
     "rank-disagreement"   = "README.md",
-    "roadmap26-or-to-cor" = "ROADMAP.md")
+    "roadmap26-or-to-cor" = "ROADMAP.md",
+    reliability_table_ids())
 }
 
 

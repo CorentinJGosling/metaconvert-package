@@ -21,22 +21,33 @@ es_from_spearman_rho(
 
 \item{n_sample}{the total number of participants}
 
-\item{n_exp}{number of the experimental/exposed group}
+\item{n_exp}{number of participants in the experimental/exposed group}
 
-\item{n_nexp}{number of the non-experimental/non-exposed group}
+\item{n_nexp}{number of participants in the non-experimental/non-exposed group}
 
-\item{cor_to_smd}{formula used to convert the derived Pearson's r value into a SMD.}
+\item{cor_to_smd}{formula used to convert the derived Pearson's r into a standardized
+mean difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}.}
 
-\item{sd_iv}{the standard deviation of the independent variable}
+\item{sd_iv}{standard deviation of the independent variable (used only by
+\code{cor_to_smd = "mathur"}).}
 
-\item{unit_increase_iv}{a value of the independent variable that will be used to estimate the Cohen's d (see details).}
+\item{unit_increase_iv}{size of the increase in the independent variable that the
+Cohen's d describes, in the unit set by \code{unit_type} (used only by
+\code{cor_to_smd = "mathur"}; see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}).}
 
-\item{unit_type}{the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.}
+\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default; raw units of the
+independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \code{"sd"}
+(standard deviations of the independent variable). Used only by
+\code{cor_to_smd = "mathur"}; any other value is an error.}
 
 \item{reverse_spearman_r}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr
@@ -49,7 +60,9 @@ This function estimates and converts between several effect size measures.
 }
 }
 \description{
-Convert a Spearman's rank correlation coefficient to several effect size measures
+Converts a Spearman's rank correlation into an approximate Pearson's r (Rupinski &
+Dunlap, 1996), with a delta-method standard error, and then into Fisher's z,
+Cohen's d, Hedges' g and the odds ratio as in \code{\link{es_from_pearson_r}()}.
 }
 \details{
 This function first converts a Spearman's rank correlation coefficient to an approximate Pearson's
@@ -61,16 +74,21 @@ The sampling variance of the Spearman rho under bivariate normality carries an
 extra \eqn{(1 + r_s^2 / 2)} factor relative to the Pearson variance
 (Bonett & Wright, 2000); omitting it would understate the SE, increasingly so
 for strong correlations:
-\deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}
+\deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}{r_p_se = sqrt((pi/3 cos(pi/6 r_s))^2 (1 + r_s^2/2) (1 - r_s^2)^2/(n - 1))}
 
-The converted Pearson's r is then further converted to a Fisher's z, Cohen's d, Hedges' g, and
-odds ratio using the same formulas as \code{\link{es_from_pearson_r}()}. This
-delta-method SE is propagated to the Fisher's z and (for the
-\code{cor_to_smd = "viechtbauer"} and \code{cor_to_smd = "cooper"} paths,
-whose SMD standard errors are proportional to the input r SE) to the Cohen's d,
-Hedges' g and odds ratio, so all measures share the corrected r variance.
-The \code{cor_to_smd = "mathur"} SMD variance contains no r SE term, so its
-d/g/OR standard errors are left as computed by \code{\link{es_from_pearson_r}()}.
+The standard error of Fisher's z is built in the same way from the variance that
+Bonett & Wright (2000) give for the Fisher z of a Spearman rho,
+\eqn{(1 + r_s^2 / 2) / (n - 3)}: as for a Pearson's r, the r scale uses
+\eqn{n - 1} and the z scale \eqn{n - 3}. The confidence interval of r is the
+back-transformed interval of z.
+
+The converted Pearson's r is then converted to Cohen's d, Hedges' g and the odds
+ratio with the formulas of \code{\link{es_from_pearson_r}()}. Under
+\code{cor_to_smd = "viechtbauer"} or \code{"cooper"} (whose SMD standard errors
+are proportional to the standard error of r), the delta-method standard error of r
+is carried to d, g and the odds ratio. Under \code{cor_to_smd = "mathur"}, whose
+SMD variance has no term in the standard error of r, the d, g and odds-ratio
+standard errors are those of \code{\link{es_from_pearson_r}()}.
 }
 \examples{
 es_from_spearman_rho(

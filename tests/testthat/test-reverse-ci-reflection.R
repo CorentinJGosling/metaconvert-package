@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 ## Reversing a tetrachoric correlation must REFLECT its confidence interval, not
 ## negate the bounds in place.
 ##

@@ -30,22 +30,31 @@ es_from_or(
 
 \item{n_sample}{total number of participants in the sample}
 
-\item{small_margin_prop}{smallest margin proportion of the underlying 2x2 table (a proportion in (0, 0.5])}
+\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group (required for the \code{or_to_rr = "grant"} argument, and for the risk difference and the NNT; also identifies the \code{or_to_rr = "metaumbrella_exp"} reconstruction, which is otherwise non-identified when \code{n_exp == n_nexp}). It is never derived from other columns.}
+\item{baseline_risk}{proportion of cases in the non-exposed group. Required by
+\code{or_to_rr = "grant"}, and for the risk difference and the NNT. With
+\code{or_to_rr = "metaumbrella_exp"}, it also lets the 2x2 table be solved exactly,
+which is required when \code{n_exp == n_nexp}. It is never derived from other columns.}
 
 \item{n_exp}{number of participants in the exposed group}
 
 \item{n_nexp}{number of participants in the non-exposed group}
 
-\item{or_to_cor}{formula used to convert the \code{or} value into a correlation coefficient (see details).}
+\item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
+(default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
 
-\item{or_to_rr}{formula used to convert the \code{or} value into a risk ratio (see details).}
+\item{or_to_rr}{formula used to convert the OR into a risk ratio:
+\code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"} or
+\code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
 
 \item{reverse_or}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab N/A\cr
@@ -63,59 +72,38 @@ Convert an odds ratio value to several effect size measures
 }
 \details{
 This function computes the standard error of the log odds ratio.
-Risk ratio (RR), Cohen's d (D), Hedges' g (G) and correlation coefficients (R/Z),
+Risk ratio (RR), Cohen's d (D), Hedges' g (G) and correlation coefficients (R/Z)
 are converted from the odds ratio value.
 
-\strong{Estimation of the standard error of the log OR.}
-This function generates the standard error of an odds ratio (OR) based on the OR value and the number of cases and controls.
-More precisely, this function simulates all combinations of the possible number of cases and controls in the exposed and non-exposed groups
-compatible with the reported OR value and with the overall number of cases and controls. Then, our function assumes that the variance of the log OR
-is equal to the mean of the variance of all possible situations (the reported standard error is the square root of that mean variance).
-This estimation thus necessarily comes with some imprecision and should not
-be used before having requested the value (or raw data) to authors of the original report.
+\strong{Standard error of the log OR.} The function enumerates every 2x2 table compatible
+with the OR and the numbers of cases and controls, and takes the mean of their log-OR
+variances; the returned standard error is the square root of that mean. This is an
+approximation: ask the study authors for the standard error, or for the raw counts,
+before relying on it (see Note).
 
-\strong{Conversion of other effect size measures.}
-Calculations of \code{\link{es_from_or_se}()} are then applied to
-estimate the other effect size measures
+The remaining effect size measures are then derived as in \code{\link[=es_from_or_se]{es_from_or_se()}}.
 }
 \note{
-\strong{When \code{n_exp} and \code{n_nexp} are supplied beside \code{n_cases} (or
-\code{n_controls}), the four margins identify the 2x2 table exactly and the
-standard error is the Woolf SE of that table} -- the same table the risk ratio is
-read from. Everything below concerns the rows the margins do NOT identify.
+When \code{n_exp} and \code{n_nexp} are supplied beside \code{n_cases} (or \code{n_controls}), the four
+margins determine the 2x2 table, and the standard error is the Woolf SE of that table.
+Otherwise the standard error is imputed, and it is too wide. The function averages the
+log-OR variance over every table compatible with the OR and the case/control margins,
+and near-empty tables, whose variance is very large, count as much as plausible ones.
+In simulated studies the median ratio of imputed to true SE was about 1.3, rising from
+1.1 to 1.35 in studies of 50 participants to 1.45 to 1.65 in studies of 1000, at fixed
+exposure prevalence. Such a study gets little more than half its correct
+inverse-variance weight, and because the inflation grows with study size it also
+shifts the pooled estimate.
 
-\strong{The imputed standard error is systematically too wide, and increasingly so in
-larger studies.} With no reported uncertainty to work from, this function
-enumerates every 2x2 table compatible with the odds ratio and the case/control
-margins and averages the log-OR \emph{variance}. Variance is convex in the cell counts
-and diverges as any cell approaches zero, so the average is pulled upward by
-near-degenerate tables that carry the same weight as plausible ones.
-
-Measured against the standard error the realised table would have given, over
-simulated studies crossing exposure prevalence, baseline risk, odds ratio and
-sample size, the median ratio of imputed to true SE is about \strong{1.4}, and it is not
-a constant offset: because the flat enumeration weight puts \eqn{1/(n\_cases - 1)}
-on the table with one case in the exposed arm, whose \eqn{1/a} term is 1, the
-inflation \strong{grows with study size}, from roughly 1.2x in the smallest studies to
-2.0x in the largest, at fixed exposure prevalence.
-
-Two consequences worth knowing. An SE 1.4x too wide gives that study about half its
-correct inverse-variance weight; and because the inflation is size-dependent rather
-than uniform, it also distorts weights \emph{between} imputed studies, which shifts the
-pooled point estimate rather than merely widening its interval.
-
-The remedy is to supply the uncertainty rather than have it imputed: prefer
-\code{\link{es_from_or_se}()}, \code{\link{es_from_or_ci}()} or
-\code{\link{es_from_or_pval}()} whenever the source reports a standard error, a
-confidence interval or a p-value. \code{\link{convert_df}()} does this
-automatically: when a row reports an SE or a CI, this route is skipped entirely
-rather than contributing a dominated second estimate.
+Prefer \code{\link[=es_from_or_se]{es_from_or_se()}}, \code{\link[=es_from_or_ci]{es_from_or_ci()}} or \code{\link[=es_from_or_pval]{es_from_or_pval()}} whenever the source
+reports a standard error, a confidence interval or a p-value. \code{\link[=convert_df]{convert_df()}} does this
+automatically: it skips this function for any row that reports an SE or a CI.
 }
 \examples{
 es_or_guess <- es_from_or(or = 0.5, n_cases = 210, n_controls = 220)
 es_or <- es_from_or_se(or = 0.5, logor_se = 0.4, n_cases = 210, n_controls = 220)
-es_or_guess$logor_se # standard error simulated from the margins (~1.4x too wide)
-es_or$logor_se # standard error as reported by the source study
+es_or_guess$logor_se # standard error imputed from the margins (too wide, see Note)
+es_or$logor_se # standard error reported by the source study (here an invented value)
 }
 \references{
 Gosling, C. J., Solanes, A., Fusar-Poli, P., & Radua, J. (2023). metaumbrella: the first comprehensive suite to perform data analysis in umbrella reviews with stratification of the evidence. BMJ mental health, 26(1), e300534. https://doi.org/10.1136/bmjment-2022-300534

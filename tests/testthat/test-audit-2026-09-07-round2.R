@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 ## =============================================================================
 ## 2026-09-07 audit, round 2: the MINOR findings left open after the first fix
 ## round, re-verified on the committed tree with their repro scripts on 2026-09-08.

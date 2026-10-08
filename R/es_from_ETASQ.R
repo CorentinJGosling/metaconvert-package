@@ -1,24 +1,32 @@
 #' Convert an eta-squared value to various effect size measures
 #'
-#' @param etasq an eta-squared value (binary predictor, ANOVA model), defined as
-#'   \eqn{SS_{effect} / SS_{total}}. For a one-way, two-group ANOVA this equals the
-#'   partial eta-squared \eqn{SS_{effect} / (SS_{effect} + SS_{error})}, so the two
-#'   coincide and either label is correct here (unlike the ANCOVA case handled by
-#'   \code{\link{es_from_etasq_adj}()}, which requires the partial form specifically).
-#'   The model must be **one-way**: a partial eta-squared from a factorial ANOVA has a
-#'   smaller error degrees of freedom than \eqn{n\_exp + n\_nexp - 2} and is defined on
-#'   that model's residual SD, so it would be overstated here. Prefer the group means
-#'   and SDs in that case.
+#' @param etasq eta-squared of the group effect in a one-way, two-group ANOVA,
+#'   \eqn{SS_{effect} / SS_{total}} (see Details).
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation.
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_etasq a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
 #' This function first computes a Cohen's d (D) and Hedges' g (G)
 #' from the eta squared of a binary predictor (ANOVA model).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+#'
+#' In a one-way, two-group ANOVA, eta-squared equals the partial eta-squared
+#' \eqn{SS_{effect} / (SS_{effect} + SS_{error})}, so either label is correct here. The
+#' model must be one-way: a partial eta-squared from a factorial ANOVA has fewer error
+#' degrees of freedom than \eqn{n\_exp + n\_nexp - 2} and is defined on that model's
+#' residual SD, so it would be overstated here. Use the group means and SDs instead. For
+#' an ANCOVA, use [es_from_etasq_adj()], which requires the partial form.
 #'
 #' **To estimate a Cohen's d**, the exact one-way, two-group identity
 #' \eqn{\eta^2 = F / (F + df_{err})} is inverted (with \eqn{df_{err} = n\_exp + n\_nexp - 2})
@@ -29,11 +37,13 @@
 #' returns the same value as \code{\link{es_from_anova_f}()} and
 #' \code{\link{es_from_pt_bis_r}()} applied to the same study.
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -55,6 +65,7 @@
 #' @examples
 #' es_from_etasq(etasq = 0.28, n_exp = 20, n_nexp = 22)
 es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_etasq) {
+  etasq <- .etasq_or_na(etasq)   # eta-squared lies in [0, 1)
   if (missing(reverse_etasq)) reverse_etasq <- rep(FALSE, length(etasq))
   reverse_etasq[is.na(reverse_etasq)] <- FALSE
 
@@ -84,57 +95,66 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 
 #' Convert an adjusted eta-squared value (i.e., from an ANCOVA) to various effect size measures
 #'
-#' @param etasq_adj an adjusted eta-squared value obtained from an ANCOVA model. This
-#'   must be the **partial** eta-squared of the group effect,
-#'   \eqn{\eta_p^2 = SS_{group} / (SS_{group} + SS_{error})} — the quantity that
-#'   most software (SPSS, \code{car}, \code{effectsize}) prints for an ANCOVA term.
-#'   Do **not** supply the classical eta-squared \eqn{SS_{group} / SS_{total}}: in an
-#'   ANCOVA the total sum of squares also contains the covariate variance, so the
-#'   classical value is smaller than the partial one and would be inverted into too
-#'   small an F, biasing the effect size toward zero. (In a covariate-free one-way
-#'   ANOVA the two definitions coincide; see \code{\link{es_from_etasq}()}.)
+#' @param etasq_adj partial eta-squared of the group effect in the ANCOVA,
+#'   \eqn{\eta_p^2 = SS_{group} / (SS_{group} + SS_{error})}, the value most software
+#'   (SPSS, `car`, `effectsize`) prints for an ANCOVA term. Do not supply the classical
+#'   eta-squared (see Details).
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param cov_outcome_r pooled **within-group** correlation between the outcome and the
-#'   covariate(s) (multiple correlation when the ANCOVA model includes several covariates).
-#'   This is the R satisfying \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
-#'   total-sample correlation, nor the square root of the whole model R-squared (which also
-#'   absorbs the group effect): both bias the effect size and its standard error by the
-#'   same factor, so the p-value is unchanged and no quality flag can detect the error.
+#' @param cov_outcome_r pooled within-group correlation between the outcome and the
+#'   covariate(s), or the multiple correlation when the ANCOVA model has several
+#'   covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
+#'   total-sample correlation, or the square root of the model R-squared (which also
+#'   absorbs the group effect). Either one biases the effect size and its standard error
+#'   by the same factor; the p-value is unchanged, so no quality flag can detect the
+#'   error.
 #' @param n_cov_ancova number of covariates in the ANCOVA model.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_etasq a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
 #' This function converts the adjusted (partial) eta-squared of a binary predictor
 #' (ANCOVA model) into the ANCOVA F-statistic it implies, and then relies on the
 #' calculations of the \code{\link{es_from_ancova_f}()} function. The returned
-#' Cohen's d (D) and Hedges' g (G) are therefore expressed on the
-#' **marginal (unadjusted) SD scale** — consistent with the other
-#' \code{es_from_ancova_*} functions — not on the residual (covariate-adjusted)
-#' SD scale on which a partial eta-squared is natively defined.
+#' Cohen's d (D) and Hedges' g (G) are therefore on the marginal (unadjusted) SD scale,
+#' like those of the other `es_from_ancova_*` functions, and not on the residual
+#' (covariate-adjusted) SD scale on which a partial eta-squared is defined.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
 #' **To convert the adjusted eta-squared into an ANCOVA F-statistic**,
 #' the partial-eta-squared identity \eqn{\eta_p^2 = F / (F + df)} is inverted
-#' (this is why a *partial* eta-squared, not a classical one, is required):
+#' (this is why a partial eta-squared, not a classical one, is required):
 #' \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
 #' \deqn{ancova\_f = \frac{etasq\_adj * df}{1 - etasq\_adj}}
 #'
+#' In an ANCOVA, the classical eta-squared \eqn{SS_{group} / SS_{total}} is smaller than
+#' the partial one, because the total sum of squares also contains the covariate
+#' variance. Inverted, it gives too small an F and biases the effect size toward zero. In
+#' a one-way ANOVA without covariates the two coincide (see [es_from_etasq()]).
+#'
 #' **To estimate a Cohen's d** the formula used is (table 12.3 in Cooper):
-#' \deqn{cohen\_d = \sqrt{ancova\_f * \frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}} * \sqrt{1 - cov\_out\_cor^2}}
+#' \deqn{cohen\_d = \sqrt{ancova\_f * \frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}} * \sqrt{1 - cov\_outcome\_r^2}}
 #'
-#' Note that the back-transformation to the marginal SD scale requires
-#' \code{cov_outcome_r}; when it is missing, the effect size estimates are
-#' returned as NA (the marginal scale is not identified from the adjusted
-#' eta-squared alone).
+#' The back-transformation to the marginal SD scale requires `cov_outcome_r`: when it is
+#' missing, the effect size estimates are returned as NA, because the adjusted
+#' eta-squared alone does not give the marginal scale.
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d_adj}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -147,13 +167,11 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 #' }
 #'
 #' @note
-#' Two cautions apply. First, \code{etasq_adj} must be the \emph{partial} eta-squared:
-#' a classical eta-squared will pull the effect size toward zero.
-#'
-#' Second, partial eta-squared is a direct function of the t statistic, so this route
-#' behaves exactly like \code{\link{es_from_ancova_t}()}. It has to assume the two
-#' groups were balanced on the covariate. Prefer
-#' \code{\link{es_from_ancova_means_sd}()} when adjusted means are reported.
+#' `etasq_adj` must be the partial eta-squared: a classical eta-squared pulls the effect
+#' size toward zero. A partial eta-squared is a direct function of the t statistic, so
+#' this function behaves exactly like [es_from_ancova_t()]: it has to assume that the two
+#' groups were balanced on the covariate. Prefer [es_from_ancova_means_sd()] when
+#' adjusted means are reported.
 #'
 #' @references
 #' Cooper, H., Hedges, L. V., & Valentine, J. C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
@@ -168,6 +186,9 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 #' es_from_etasq_adj(etasq_adj = 0.28, n_cov_ancova = 3, cov_outcome_r = 0.2, n_exp = 20, n_nexp = 22)
 es_from_etasq_adj <- function(etasq_adj, n_exp, n_nexp, n_cov_ancova, cov_outcome_r,
                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_etasq) {
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
+  etasq_adj <- .etasq_or_na(etasq_adj)   # eta-squared lies in [0, 1)
   if (missing(reverse_etasq)) reverse_etasq <- rep(FALSE, length(etasq_adj))
   reverse_etasq[is.na(reverse_etasq)] <- FALSE
 

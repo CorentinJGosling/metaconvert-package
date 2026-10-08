@@ -1,63 +1,98 @@
 #' Aggregate a dataframe containing dependent effect sizes
 #'
-#' @param x a dataframe that should be aggregated (must contain effect size values and standard errors).
-#' @param dependence The type of dependence in your dataframe (can be "outcomes", "times", or "subgroups"). See details.
-#' @param agg_fact A character string identifying the column name that contains the clustering units (all rows with the same \code{agg_fact} value will be aggregated together). Missing cluster IDs are refused, with their input row numbers, because their dependence is unknown. The result names \code{es}, \code{se}, and \code{row_index} are reserved; rename a cluster column using one of these names first.
-#' @param es A character string identifying the column name containing the effect size values. Default is "es".
-#' @param se A character string identifying the column name containing the standard errors of the effect size. Default is "se".
-#' @param cor_unit The correlation between effect sizes coming from the same clustering unit. Used directly when \code{dependence = "outcomes"}. When \code{dependence = "times"} the within-cluster correlation is taken from a per-row \code{cor_unit} column if present (which must be constant within each cluster), and this argument is only used as a fallback when that column is absent; \code{dependence = "times"} additionally requires a \code{time_agg} column giving the time-point of each effect size. Ignored when \code{dependence = "subgroups"}.
-#' @param col_mean a vector of character strings identifying the column names for which the dependent values are summarized by taking their mean.
-#' @param col_weighted_mean a vector of character strings identifying the column names for which the dependent values are summarized by taking their weighted mean.
-#' @param weights The column containing weights for the weighted means. With \code{na.rm = TRUE}, each moderator uses only rows with both an observed value and an observed weight.
-#' @param col_sum a vector of character strings identifying the column names for which the dependent values are summarized by taking their sum.
-#' @param col_min a vector of character strings identifying the column names for which the dependent values are summarized by taking their minimum.
-#' @param col_max a vector of character strings identifying the column names for which the dependent values are summarized by taking their maximum.
-#' @param col_fact a vector of character strings identifying the column names that are factors (different values will be separated by a "/" character).
-#' @param na.rm a logical vector indicating whether missing values should be ignored in the calculations for the \code{col_mean}, \code{col_weighted_mean}, \code{col_sum}, \code{col_min} and \code{col_max} arguments. It does not govern the effect sizes: in every dependence mode a row whose \code{es} or \code{se} is missing, or whose \code{se} is not a finite positive number, is dropped from its cluster with a warning before combination (a cluster with no usable row returns \code{NA}).
+#' Combines dependent effect sizes (several outcomes, time points or subgroups of
+#' the same study) into one effect size per cluster, usually a study, before
+#' meta-analysis.
+#'
+#' @param x a data frame to aggregate, with a column of effect sizes and a column
+#'   of standard errors.
+#' @param dependence the source of the dependence: `"outcomes"` (default),
+#'   `"times"` or `"subgroups"`. See Details.
+#' @param agg_fact name of the column that holds the clusters: all rows with the
+#'   same `agg_fact` value are aggregated together. Missing cluster IDs are
+#'   refused, with their input row numbers, because their dependence is unknown.
+#'   The result names `es`, `se` and `row_index` are reserved; rename a cluster
+#'   column that uses one of these names first.
+#' @param es name of the column of effect sizes (default `"es"`).
+#' @param se name of the column of standard errors (default `"se"`).
+#' @param cor_unit correlation between effect sizes from the same cluster (default
+#'   0.8). Used when `dependence = "outcomes"`; with `dependence = "times"` it is a
+#'   fallback when the data have no `cor_unit` column (see Details); ignored when
+#'   `dependence = "subgroups"`.
+#' @param col_mean names of the columns to summarise by their mean within each
+#'   cluster.
+#' @param col_weighted_mean names of the columns to summarise by their weighted mean
+#'   within each cluster (weights in `weights`).
+#' @param weights name of the column holding the weights of `col_weighted_mean`.
+#'   With `na.rm = TRUE`, each moderator uses only rows with both an observed value
+#'   and an observed weight.
+#' @param col_sum names of the columns to summarise by their sum within each cluster.
+#' @param col_min names of the columns to summarise by their minimum within each
+#'   cluster.
+#' @param col_max names of the columns to summarise by their maximum within each
+#'   cluster.
+#' @param col_fact names of categorical columns: the distinct values of a cluster
+#'   are joined with a "/" character. A cluster whose rows are all missing gets
+#'   `NA`, as a singleton with a missing value does. A factor column is returned as
+#'   a factor with its own levels, in their original order, followed by any
+#'   combined "a / b" labels.
+#' @param na.rm a logical value: whether missing values are ignored when computing
+#'   the `col_mean`, `col_weighted_mean`, `col_sum`, `col_min` and `col_max`
+#'   summaries (default `TRUE`). It does not govern the effect sizes: in every
+#'   dependence mode, a row whose `es` or `se` is missing, or whose `se` is not a
+#'   finite positive number, is dropped from its cluster with a warning (a cluster
+#'   with no usable row returns `NA`).
 #'
 #' @details
-#' Invalid non-positive or non-finite standard errors are excluded from a cluster
-#' with a warning. Invalid correlation structures return an NA estimate and SE
-#' for the affected cluster, with a warning. For outcomes the common correlation
-#' must be between -1/(k-1) and 1 for k retained outcomes; the lower boundary is
-#' positive semidefinite and is allowed. For times the correlation matrix must
-#' be finite and positive definite. Negative time correlations require integer
-#' time differences; repeated time points or perfect correlation are singular.
+#' `aggregate_df()` combines the effect sizes of each cluster (all rows sharing the
+#' same `agg_fact` value, usually a study) into one effect size and its standard
+#' error. Choose `dependence` according to where the dependence comes from:
+#' - `"outcomes"`: several effect sizes from the same participants at the same
+#'   time point (e.g. several outcome measures), combined with the correlation
+#'   `cor_unit`;
+#' - `"times"`: effect sizes from the same participants at different time points
+#'   (e.g. an RCT with several follow-up waves). This requires a `time_agg` column
+#'   (the time point of each effect size) and a `cor_unit` column giving the
+#'   within-cluster correlation (constant within each cluster; the `cor_unit`
+#'   argument is used if the column is absent);
+#' - `"subgroups"`: effect sizes from independent subgroups (e.g. one for boys and
+#'   one for girls); `cor_unit` is ignored.
 #'
-#' Moderator selectors must not include the clustering column or the reserved
-#' names \code{es}, \code{se}, \code{row_index}, or \code{agg}. Rename such a
-#' moderator before aggregation, or omit a clustering column already returned.
-#'
-#' 1. In the \code{dependence} argument, you should indicate "outcomes" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced from the same participants at the same time-point (e.g., multiple outcome measures)
-#' 2. In the \code{dependence} argument, you should indicate "times" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced from the same participants at the different time-points (e.g., an RCT with several follow-up waves). This option requires a \code{time_agg} column (the time-point of each effect size) and a \code{cor_unit} column giving the within-cluster correlation (constant within each cluster; falls back to the \code{cor_unit} argument if the column is absent).
-#' 3. In the \code{dependence} argument, you should indicate "subgroups" if the dependence within the same clustering unit (e.g., study) is due to the presence of multiple effect sizes produced by independent subgroups (e.g., one effect size for boys, and one for girls).
+#' If you are working with ratio measures, the column passed to `es` must hold the
+#' effect sizes on the log scale.
 #'
 #' **Which columns survive.** `aggregate_df()` returns the aggregating factor, the
-#' aggregated effect size and its standard error, and *nothing else*. Every other
-#' column of the input is dropped, including the moderators a meta-regression will
-#' need. This is deliberate - there is no defined value for a column that varies
-#' within a cluster, so the function refuses to guess one - but it is silent, so it is
-#' worth stating: a 40-column `summary()` frame comes back with four columns.
+#' aggregated effect size and its standard error, and nothing else. Every other
+#' column of the input, including the moderators a meta-regression will need, is
+#' dropped without warning: a 40-column `summary()` frame comes back with four
+#' columns. A column that varies within a cluster has no defined aggregated value,
+#' so the function does not guess one. To keep a moderator, either:
+#' - name it in `col_mean`, `col_weighted_mean`, `col_sum`, `col_min` or `col_max`
+#'   (numeric, summarised across the cluster) or in `col_fact` (categorical); or
+#' - merge it back afterwards on the aggregating factor, which is simpler for
+#'   study-level variables that cannot vary within a study (publication year,
+#'   country, risk-of-bias rating).
 #'
-#' Two ways to keep a moderator, and the choice depends on the column, not on taste:
+#' ## Checks
+#' A row whose standard error is missing, non-positive or non-finite is dropped
+#' from its cluster with a warning. A cluster whose correlation structure is
+#' invalid gets an `NA` estimate and SE, with a warning. For `"outcomes"`, the
+#' common correlation must lie between -1/(k-1) and 1, k being the number of
+#' outcomes retained (the lower bound itself is allowed). For `"times"`, the
+#' correlation matrix must be finite and positive definite: negative correlations
+#' require integer time differences, and repeated time points or a correlation of
+#' 1 make the matrix singular.
 #'
-#' - name it in `col_mean` / `col_weighted_mean` / `col_sum` / `col_min` / `col_max`
-#'   (numeric, summarised across the cluster) or `col_fact` (categorical, and it must
-#'   be constant within the cluster);
-#' - or merge it back afterwards on the aggregating factor, which is the simpler route
-#'   for study-level variables that cannot vary within a study anyway (publication
-#'   year, country, risk-of-bias rating).
-#'
-#' If you are working with ratio measures, make sure that the information on
-#' the effect size estimates (i.e., the column passed to the es argument of the function)
-#' is presented on the log scale.
+#' Moderator selectors must not include the clustering column or the reserved
+#' names `es`, `se`, `row_index` or `agg`. Rename such a moderator before
+#' aggregation, or omit a clustering column already returned.
 #'
 #' @return
-#' A dataframe containing the aggregating factor, the aggregated effect size and its
-#' standard error, plus any columns named in the \code{col_*} arguments, and
-#' \strong{no other column of the input}. See the note in the details: everything not
-#' listed below is dropped, so a moderator must either be named in a \code{col_*}
-#' argument or merged back afterwards on the aggregating factor.
+#' A data frame containing the aggregating factor, the aggregated effect size and
+#' its standard error, plus any columns named in the `col_*` arguments, and
+#' no other column of the input. See "Which columns survive" in Details: a
+#' moderator must either be named in a `col_*` argument or merged back afterwards
+#' on the aggregating factor.
 #' \tabular{ll}{
 #'  \code{row_index} \tab the row number in the original dataset.\cr
 #'  \tab \cr
@@ -90,7 +125,9 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   # col_sum = NA; col_min = NA; col_max = NA;
   # col_fact = "row_index"; na.rm = TRUE
   if (!dependence %in% c("outcomes", "times", "subgroups")) {
-    stop(paste0("'", dependence, "' not in tolerated measures. Possible inputs are: 'outcomes', 'times', or 'subgroups'."))
+    stop(paste0("'", paste(dependence, collapse = "', '"),
+                "' not in tolerated values for the 'dependence' argument. Possible inputs are: ",
+                "'outcomes', 'times' or 'subgroups'."), call. = FALSE)
   }
 
   if ((missing(es) & !"es" %in% colnames(x)) | (missing(se) & !"se" %in% colnames(x))) {
@@ -104,7 +141,9 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   }
 
   if (length(es) > 1 | length(se) > 1) {
-    stop(paste0("The '", es, "' and the '", se, "' arguments should contain only 1 element"))
+    stop("The 'es' and 'se' arguments must each name a single column (es = '",
+         paste(es, collapse = "', '"), "', se = '", paste(se, collapse = "', '"), "').",
+         call. = FALSE)
   }
   if (!es %in% colnames(x) | !se %in% colnames(x)) {
     stop(paste0("The '", es, "' or the '", se, "' variable has not been found in your dataset"))
@@ -137,6 +176,20 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
                  paste(shQuote(collisions), collapse = ", ")), call. = FALSE)
   }
 
+  # A row whose es or se is missing is left out of its cluster in every mode, whatever
+  # na.rm says (na.rm governs the moderator summaries only). With na.rm = TRUE such a
+  # row left without the warning the help page announces, and with na.rm = FALSE an
+  # es of NA beside a finite se gave the cluster es = NA with a finite se (audit
+  # 2026-10-07). One warning for the call; a singleton row passes through unchanged.
+  .ids <- as.character(x[[agg_fact]])
+  .miss_es <- (is.na(x[[es]]) | is.na(x[[se]])) & .ids %in% .ids[duplicated(.ids)]
+  if (any(.miss_es)) {
+    warning(sprintf(paste0("aggregate_df: %d row(s) with a missing '%s' or '%s' were left ",
+                           "out of their cluster before combination (a cluster with no ",
+                           "usable row returns NA)."), sum(.miss_es), es, se),
+            call. = FALSE)
+  }
+
   if (dependence == "outcomes") {
     res <- .agg.outcomes(
       x = x, agg_fact = agg_fact, es = es, se = se,
@@ -163,6 +216,28 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
       col_sum = col_sum, col_min = col_min, col_max = col_max,
       col_fact = col_fact, na.rm = na.rm
     )
+  }
+
+  # A factor moderator comes back as a factor with its own levels, in its own order, the
+  # combined "a / b" labels appended: the aggregated rows carry labels and the singleton
+  # rows the factor, and rbind() returned a factor, a character vector or the integer
+  # codes depending on which part came first (audit 2026-09-23 #4).
+  for (col in intersect(as.character(na.omit(col_fact)), names(res))) {
+    if (is.factor(x[[col]])) {
+      lab <- as.character(res[[col]])
+      res[[col]] <- factor(lab, levels = unique(c(levels(x[[col]]), lab[!is.na(lab)])))
+    }
+  }
+
+  # The cluster column keeps its type: split() names are character, so a numeric ID
+  # came back as character whenever some cluster was aggregated (sorting "10" before
+  # "2"), and numeric when none was (audit 2026-10-07).
+  if (agg_fact %in% names(res) && is.numeric(x[[agg_fact]]) && !is.numeric(res[[agg_fact]])) {
+    res[[agg_fact]] <- if (is.integer(x[[agg_fact]])) {
+      as.integer(as.character(res[[agg_fact]]))
+    } else {
+      as.numeric(as.character(res[[agg_fact]]))
+    }
   }
 
   rownames(res) <- seq_len(nrow(res))
@@ -553,9 +628,7 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   # behaviour of metafor::aggregate.escalc() (which discards NA rows). Without
   # this, a single NA nullifies the whole cluster and can leave an incoherent
   # (es = NA, se = <valid>) pair.
-  if (na.rm) {
-    x <- x[!is.na(x$es) & !is.na(x$se), , drop = FALSE]
-  }
+  x <- x[!is.na(x$es) & !is.na(x$se), , drop = FALSE]   # whatever na.rm (see aggregate_df())
   # A non-positive or non-finite SE cannot enter inverse-variance weighting: 1/se^2
   # becomes Inf/NaN, which turns the combined estimate into Inf/Inf = NaN paired with
   # se = 0, which is incoherent. Drop such rows and warn so the loss is visible; se = 0
@@ -580,9 +653,7 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
 .unique_es_outcomes <- function(x, cor_unit, na.rm = TRUE) {
   row_index <- x$row_index[1]
 
-  if (na.rm) {
-    x <- x[!is.na(x$es) & !is.na(x$se), , drop = FALSE]
-  }
+  x <- x[!is.na(x$es) & !is.na(x$se), , drop = FALSE]   # whatever na.rm (see aggregate_df())
   bad_se <- !is.finite(x$se) | x$se <= 0
   if (any(bad_se)) {
     warning(sprintf(
@@ -634,9 +705,7 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
     return(data.frame(es = NA_real_, se = NA_real_, row_index = row_index))
   }
 
-  if (na.rm) {
-    x <- x[!is.na(x[, "es"]) & !is.na(x[, "se"]), , drop = FALSE]
-  }
+  x <- x[!is.na(x[, "es"]) & !is.na(x[, "se"]), , drop = FALSE]   # whatever na.rm (see aggregate_df())
   # the same guard as .unique_es_subgroups(): a non-positive SE makes V singular and
   # used to abort the whole aggregate_df() call, every other cluster included
   bad_se <- !is.finite(x[, "se"]) | x[, "se"] <= 0
@@ -689,22 +758,20 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   data.frame(es = mean_es, se = se, row_index = row_index)
 }
 
-.agg.fact <- function(x, na.rm = na.rm) {
-  if (na.rm) {
-    ifelse(length(unique(na.omit(x))) == 0,
-      "N/A",
-      ifelse(length(unique(na.omit(x))) == 1,
-        unique(na.omit(x)),
-        paste(na.omit(sort(unique(x))), collapse = " / ")
-      )
-    )
-  } else {
-    ifelse(length(unique(x)) == 0,
-      "N/A",
-      ifelse(length(unique(x)) == 1,
-        unique(x),
-        paste(sort(unique(x)), collapse = " / ")
-      )
-    )
-  }
+# One category per cluster: the single value, "a / b" when the rows disagree (sort()
+# keeps a factor's level order), NA when every row is missing. Missing rows never enter
+# the label, whatever na.rm says -- which is what both branches of the previous version
+# did, sort() dropping the NA.
+#
+# A factor is returned as its LABEL. ifelse() stripped the class and returned the integer
+# code, which the row binding with the singleton clusters turned into NA, into a new
+# level named "2", or -- with no singleton -- into the numbers 2 / 1 (audit 2026-09-23
+# #4); aggregate_df() restores the factor at the end. An all-missing cluster used to come
+# back as the string "N/A", a category a meta-regression would fit, while a singleton
+# with the same missing value stayed NA.
+.agg.fact <- function(x, na.rm = TRUE) {
+  vals <- unique(x[!is.na(x)])
+  if (length(vals) == 0) return(NA)
+  if (length(vals) == 1) return(if (is.factor(vals)) as.character(vals) else vals)
+  paste(sort(vals), collapse = " / ")
 }

@@ -5,10 +5,21 @@
 #' @param mean_pre_sd_exp standard deviation of the group at baseline
 #' @param mean_sd_exp standard deviation of the group at follow up
 #' @param n_exp number of participants in the group
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param pre_post_to_smd formula used to convert the pre and post means/SD into a SMD (see details).
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param pre_post_to_smd formula used to standardize the pre-post change: `"bonett"`
+#'   (default), `"morris_drm"` (alias `"cooper"`), `"morris_dz"` or `"morris_dav"`.
+#'   See Details.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_means_pre_post a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -16,7 +27,9 @@
 #' These within-group effect sizes quantify the standardized change from baseline to follow-up within one group.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from Cohen's d.
 #'
-#' Four formulas can be used to convert the pre/post means into a SMD (\code{pre_post_to_smd} argument):
+#' Four formulas can be used to convert the pre/post means into a SMD (\code{pre_post_to_smd} argument).
+#' The variances shown for `"bonett"`, `"morris_dz"` and `"morris_dav"` are not those of
+#' the default `smd_var`; see "Which variance is shown" below.
 #'
 #' 1. \code{"bonett"}: baseline SD standardizer (Bonett, 2008; equivalent to the SMCRH measure in metafor)
 #' \deqn{d\_w = \frac{mean\_exp - mean\_pre\_exp}{mean\_pre\_sd\_exp}}
@@ -44,15 +57,30 @@
 #' The within-group Hedges' g is obtained by applying a bias correction factor J to d:
 #' \deqn{g\_w = d\_w * J(n\_exp-1)}
 #'
+#' **Which variance is shown.** Each variance is a leading term \eqn{L} plus a
+#' coefficient \eqn{C} times the squared effect size, and `smd_var` decides which effect
+#' size enters it. For `"bonett"`, `"morris_dz"` and `"morris_dav"`, the `var(g)` shown
+#' above is the `smd_var = "hedges_olkin"` form (metafor's): \eqn{var(g) = L + g^2 C},
+#' with \eqn{var(d) = var(g) / J^2}. Under the default `smd_var = "borenstein"`,
+#' \eqn{var(d) = L + d^2 C} and \eqn{var(g) = J^2 var(d)}, so the default `var(g)` is
+#' smaller by about \eqn{J^2} (for example 0.1233 rather than 0.1497 for `"morris_dz"` at
+#' n = 8 and a paired t of 2). The `"morris_drm"` formula is written as \eqn{var(d)} and
+#' is the default's.
+#'
 #' The within-group mean difference is simply:
 #' \deqn{md\_w = mean\_exp - mean\_pre\_exp}
 #' \deqn{var(md\_w) = \frac{sd\_change^2}{n\_exp}}
 #'
-#' To estimate other effect size measures,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied, treating the single group as a matched design.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()],
+#' treating the single group as a matched design.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -207,6 +235,7 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   es$g_se <- g_se
   es$g_ci_lo <- ifelse(reverse_means_pre_post, -g_ci_up, g_ci_lo)
   es$g_ci_up <- ifelse(reverse_means_pre_post, -g_ci_lo, g_ci_up)
+  es <- .blank_unsupported_se(es, !is.na(d) & is.na(d_se))
 
   es$mdw <- ifelse(reverse_means_pre_post, -mdw, mdw)
   es$mdw_se <- mdw_se
@@ -225,10 +254,21 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' @param mean_pre_se_exp standard error of the group at baseline
 #' @param mean_se_exp standard error of the group at follow up
 #' @param n_exp number of participants in the group
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param pre_post_to_smd formula used to convert the pre and post means/SD into a SMD (see details).
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param pre_post_to_smd formula used to standardize the pre-post change: `"bonett"`
+#'   (default), `"morris_drm"` (alias `"cooper"`), `"morris_dz"` or `"morris_dav"`.
+#'   See Details.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_means_pre_post a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -248,7 +288,12 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -321,11 +366,24 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' @param mean_ci_lo_exp lower bound of the 95% CI of the mean at follow up
 #' @param mean_ci_up_exp upper bound of the 95% CI of the mean at follow up
 #' @param n_exp number of participants in the group
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param pre_post_to_smd formula used to convert the pre and post means/SD into a SMD (see details).
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param max_asymmetry percentage indicating the tolerance before detecting asymmetry in the 95% CI bounds.
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param pre_post_to_smd formula used to standardize the pre-post change: `"bonett"`
+#'   (default), `"morris_drm"` (alias `"cooper"`), `"morris_dz"` or `"morris_dav"`.
+#'   See Details.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param max_asymmetry tolerance, in percent, for the asymmetry of a reported 95% CI
+#'   around its mean (default 10). A larger asymmetry raises a warning; the computation is
+#'   unchanged.
 #' @param reverse_means_pre_post a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -347,7 +405,12 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' @export es_from_means_ci_pre_post_single_group
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -427,10 +490,21 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' @param mean_change_exp mean change of participants in the group.
 #' @param mean_change_sd_exp standard deviation of the mean change for participants in the group.
 #' @param n_exp number of participants in the group.
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the mean change into a SMD (\code{"cooper"} by default; \code{"morris_dz"} also accepted, see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_mean_change a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -438,13 +512,13 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' from the mean change (MC) and standard deviation of a single group.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from Cohen's d.
 #'
-#' The effect size (d_rm) depends linearly on the pre-post correlation:
+#' The effect size (d_rm) depends directly on the pre-post correlation:
 #' \deqn{d\_rm = (mean\_change\_exp / sd\_change) \times \sqrt{2 \times (1 - r\_pre\_post\_exp)}}
 #' If \code{r_pre_post_exp} is not provided, a value of 0.8 is assumed. A misspecified correlation
 #' biases the point estimate, not only its precision; when the correlation is not reported,
 #' a sensitivity analysis using several plausible values (e.g., 0.3, 0.5, 0.7) is advisable.
 #'
-#' This function simply internally calls the \code{\link{es_from_means_sd_pre_post_single_group}} function but setting:
+#' Internally, this function calls [es_from_means_sd_pre_post_single_group()] with:
 #' \deqn{mean\_pre\_exp = 0}
 #' \deqn{mean\_pre\_sd\_exp = 0}
 #' \deqn{mean\_exp = mean\_change\_exp}
@@ -460,7 +534,12 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -522,20 +601,31 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
 #' @param mean_change_exp mean change of participants in the group.
 #' @param mean_change_se_exp standard error of the mean change for participants in the group.
 #' @param n_exp number of participants in the group.
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the mean change into a SMD (\code{"cooper"} by default; \code{"morris_dz"} also accepted, see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_mean_change a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
 #' This function converts the mean change and standard error of a single group
 #' into within-group Cohen's d, Hedges' g, and mean difference. The effect sizes are then converted to other measures.
 #'
-#' The effect size (d_rm) depends linearly on the pre-post correlation (0.8 assumed when
+#' The effect size (d_rm) depends directly on the pre-post correlation (0.8 assumed when
 #' \code{r_pre_post_exp} is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
 #'
-#' This function simply internally calls the \code{\link{es_from_means_se_pre_post_single_group}} function but setting:
+#' Internally, this function calls [es_from_means_se_pre_post_single_group()] with:
 #' \deqn{mean\_pre\_exp = 0}
 #' \deqn{mean\_pre\_se\_exp = 0}
 #' \deqn{mean\_exp = mean\_change\_exp}
@@ -551,7 +641,12 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
 #' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -614,21 +709,34 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #' @param mean_change_ci_lo_exp lower bound of the 95% CI around the mean change.
 #' @param mean_change_ci_up_exp upper bound of the 95% CI around the mean change.
 #' @param n_exp number of participants in the group.
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the mean change into a SMD (\code{"cooper"} by default; \code{"morris_dz"} also accepted, see details).
-#' @param max_asymmetry percentage indicating the tolerance before detecting asymmetry in the 95% CI bounds.
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
+#' @param max_asymmetry tolerance, in percent, for the asymmetry of a reported 95% CI
+#'   around its mean (default 10). A larger asymmetry raises a warning; the computation is
+#'   unchanged.
 #' @param reverse_mean_change a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
 #' This function converts the mean change and 95% CI of a single group
 #' into within-group Cohen's d, Hedges' g, and mean difference. The effect sizes are then converted to other measures.
 #'
-#' The effect size (d_rm) depends linearly on the pre-post correlation (0.8 assumed when
+#' The effect size (d_rm) depends directly on the pre-post correlation (0.8 assumed when
 #' \code{r_pre_post_exp} is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
 #'
-#' This function simply internally calls the \code{\link{es_from_means_ci_pre_post_single_group}} function but setting:
+#' Internally, this function calls [es_from_means_ci_pre_post_single_group()] with:
 #' \deqn{mean\_pre\_exp = 0}
 #' \deqn{mean\_pre\_ci\_lo\_exp = 0}
 #' \deqn{mean\_pre\_ci\_up\_exp = 0}
@@ -648,7 +756,12 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #' @export es_from_mean_change_ci_single_group
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -714,24 +827,35 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
 #' @param mean_change_exp mean change of participants in the group.
 #' @param mean_change_pval_exp p-value of the mean change for participants in the group.
 #' @param n_exp number of participants in the group.
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the mean change into a SMD (\code{"cooper"} by default; \code{"morris_dz"} also accepted, see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_mean_change a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
 #' This function converts the mean change and associated p-value of a single group
 #' into within-group Cohen's d, Hedges' g, and mean difference. The effect sizes are then converted to other measures.
 #'
-#' The effect size (d_rm) depends linearly on the pre-post correlation (0.8 assumed when
+#' The effect size (d_rm) depends directly on the pre-post correlation (0.8 assumed when
 #' \code{r_pre_post_exp} is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
 #'
 #' To start, this function estimates the mean change standard error from the p-value:
 #' \deqn{t <- qt(p = mean\_change\_pval\_exp / 2, df = n\_exp - 1, lower.tail = FALSE)}
 #' \deqn{mean\_change\_se\_exp <- |\frac{mean\_change\_exp}{t}|}
 #'
-#' Then, this function simply internally calls the \code{\link{es_from_means_se_pre_post_single_group}} function but setting:
+#' It then calls [es_from_means_se_pre_post_single_group()] with:
 #' \deqn{mean\_pre\_exp = 0}
 #' \deqn{mean\_pre\_se\_exp = 0}
 #' \deqn{mean\_exp = mean\_change\_exp}
@@ -749,7 +873,12 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
 #' @export es_from_mean_change_pval_single_group
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -812,10 +941,21 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #'
 #' @param paired_t_exp paired t-test statistic (pre-post comparison) for the group.
 #' @param n_exp number of participants in the group.
-#' @param r_pre_post_exp pre-post correlation within the group
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default, \eqn{J^2 \times} the d-scale variance, as in Borenstein et al. 2009 and CMA) or "hedges_olkin" (alias "viechtbauer": the metafor \code{SMCC}/\code{SMCR}/\code{SMCRH}/\code{SMCRPH} form, \eqn{leading + g^2 C}). The two differ by \eqn{J^2} on the leading term, a few percent at small n. Affects the standard error only; the estimate is identical. The same argument governs the two-group routes.
-#' @param pre_post_to_smd formula used to convert the paired t statistic into a SMD (\code{"cooper"} by default; \code{"morris_dz"} also accepted, see details).
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
+#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
+#'   (standardized by the SD of the change; the correlation is not used). See Details.
 #' @param reverse_paired_t a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -838,19 +978,22 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #' is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
 #'
 #' With \code{pre_post_to_smd = "morris_dz"}, the change is standardized by the standard deviation
-#' of the change score and the pre-post correlation is no longer involved (Morris & DeShon, 2002):
+#' of the change score and the pre-post correlation is not used (Morris & DeShon, 2002):
 #' \deqn{d\_z = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
-#' \deqn{var(g\_z) = \frac{1}{n\_exp} + \frac{g\_z^2}{2 \times n\_exp}}
-#' The variance is built on the bias-corrected g following the metafor SMCC convention, so that
-#' \eqn{var(d\_z) = var(g\_z) / J^2}.
+#' \deqn{var(d\_z) = \frac{1}{n\_exp} + \frac{d\_z^2}{2 \times n\_exp}, \quad var(g\_z) = J^2 \, var(d\_z)}
+#' That is the default \code{smd_var = "borenstein"}. With \code{smd_var = "hedges_olkin"}
+#' the variance is built on the bias-corrected g instead, following the metafor SMCC
+#' convention: \eqn{var(g\_z) = 1/n\_exp + g\_z^2/(2 n\_exp)} and
+#' \eqn{var(d\_z) = var(g\_z) / J^2}. The same choice applies to \code{"cooper"} above,
+#' whose \eqn{var(d\_rm)} is the default's.
 #'
 #' The within-group Hedges' g is obtained by applying a bias correction factor J to d.
 #'
-#' The raw mean difference is not identified by the t statistic alone and is returned as \code{NA}.
+#' The raw mean difference cannot be recovered from the t statistic alone and is returned as \code{NA}.
 #' Use \code{\link{es_from_mean_change_sd_single_group}()} when the mean change and its standard
 #' deviation are reported.
 #'
-#' To estimate other effect size measures, calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125.
@@ -858,7 +1001,12 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Dw + Gw\cr
@@ -945,11 +1093,15 @@ es_from_paired_t_single_group <- function(paired_t_exp, n_exp, r_pre_post_exp = 
   es$g_se <- g_se
   es$g_ci_lo <- ifelse(reverse_paired_t, -g_ci_up, g_ci_lo)
   es$g_ci_up <- ifelse(reverse_paired_t, -g_ci_lo, g_ci_up)
+  es <- .blank_unsupported_se(es, !is.na(d) & is.na(d_se))
 
-  es$md <- ifelse(reverse_paired_t, -md, md)
-  es$md_se <- md_se
-  es$md_ci_lo <- ifelse(reverse_paired_t, -md_ci_up, md_ci_lo)
-  es$md_ci_up <- ifelse(reverse_paired_t, -md_ci_lo, md_ci_up)
+  # Named mdw, like the within-group mean difference of the sibling routes (these
+  # columns were md; audit 2026-10-07). Not recoverable from the t statistic alone, so
+  # always NA.
+  es$mdw <- md
+  es$mdw_se <- md_se
+  es$mdw_ci_lo <- md_ci_lo
+  es$mdw_ci_up <- md_ci_up
 
   es$info_used <- "paired_t_single_group"
 

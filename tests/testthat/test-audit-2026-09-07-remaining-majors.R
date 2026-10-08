@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 # AUDIT-2026-09-07: the majors outside fix-plan items 1-11. Every assertion below
 # fails on the pre-fix tree.
 

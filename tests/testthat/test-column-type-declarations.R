@@ -25,7 +25,8 @@ test_that("every character-described column is typed as character by .check_data
   # the point is the TYPE, not the semantics
   vals <- c(info_expected = "means_sd", unit_type = "raw_scale",
             alpha_type = "covariance", omega_type = "total",
-            omega_estimator = "cfa_bifactor", icc_type = "agreement",
+            omega_estimator = "cfa_bifactor", omega_matrix = "pearson",
+            icc_type = "agreement", sem_basis = "test_retest",
             user_es_original_measure_crude = "d", user_es_target_measure_crude = "d",
             user_es_original_measure_adj = "d", user_es_target_measure_adj = "d")
 

@@ -1,0 +1,46 @@
+=== run_10 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 10a: ICC(2,1) agreement-type SE, coverage against rater variance
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/10a_icc_agreement_coverage_raw_nrep1000.rds
+  [10a_icc_agreement_coverage] 32 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10a_icc_agreement_coverage_nrep1000.csv
+STUDY 10b: V36 reliability-induction false-positive rate
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+  -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10b_v36_false_positive_reps400.csv
+STUDY 10c: Bonett against Fisher TF, per study (calibration)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/10c_icc_scale_calibration_raw_nrep1000.rds
+  [10c_icc_scale_calibration] 72 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10c_icc_scale_calibration_nrep1000.csv
+STUDY 10c: Bonett against Fisher TF, pooled (whole meta-analyses)
+  -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10c_icc_scale_pooling_reps1000.csv
+=== run_10 done in 1.2 min ===
+=== run_13 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 13a: test-retest SEMs (ICC consistency, agreement, agreement + d, SD of differences)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/13a_sem_retest_raw_nrep1000.rds
+  [13a_sem_retest] 24 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13a_sem_retest_nrep1000.csv
+STUDY 13b: internal-consistency SEMs, df = n - 1 against (n - 1)(k - 1)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/13b_sem_alpha_raw_nrep1000.rds
+  [13b_sem_alpha] 40 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13b_sem_alpha_nrep1000.csv
+  NOTE: 12 cells have non-estimable replications (max 4.5%)
+STUDY 13c: a pooled SDC (the BMJ case)
+  -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13c_sem_pooling_reps1000.csv
+=== run_13 done in 1.3 min ===
+=== run_14 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 14: prediction-interval coverage for a new population's alpha, and P(alpha >= 0.70)
+  -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/14_pi_coverage_reps1000.csv
+=== run_14 done in 2.9 min ===
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 
+provenance mismatches after the run: 0

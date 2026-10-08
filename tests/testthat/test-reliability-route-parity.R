@@ -62,6 +62,10 @@
 #     the default; the ICC has no switch. Asserted as such.
 #   * hakstian_whalen exists for alpha and omega only (there is no HW transform of
 #     an ICC in the literature). Its interval handling is compared on those two.
+#   * fisher_tf exists for the ICC only (lot 3, 2026-09-28): Fisher's normalising
+#     transformation is a property of an intraclass correlation over k measurements,
+#     and its variance needs that k for the estimate itself; alpha and omega keep the
+#     Bonett / HW scales. Pinned in A5.
 test_that("A1: the three routes return the same output shape", {
   for (m in names(.rel_routes)) {
     e <- .call_route(m, se = 0.02, n = 100)
@@ -141,6 +145,15 @@ test_that("A4: the same point estimate, delta map and guards on every route", {
   }
 })
 
+test_that("A5: the Fisher scale is an ICC scale only (a pinned asymmetry)", {
+  e <- .call_route("icc", n = 100, k = 2, scale = "fisher_tf")
+  expect_equal(e$icc, atanh(0.85), tolerance = 1e-14)
+  expect_equal(e$icc_se, sqrt(0.5 * (1 / 99 + 1 / 100)), tolerance = 1e-14)
+  expect_error(es_from_cronbach_alpha(0.85, n_sample = 100, n_items = 10, alpha_to_es = "fisher_tf"),
+               "alpha_to_es")
+  expect_error(es_from_omega(0.85, omega_se = 0.02, omega_to_es = "fisher_tf"), "omega_to_es")
+})
+
 # ------------------------------------------------------------------ (B) flags
 #
 # One example per family, run through convert_df() for each measure. Deliberate
@@ -169,8 +182,16 @@ test_that("B: every reliability flag family fires on alpha, ICC and omega alike"
                         hit = "Out-of-range"),
     se_ceiling   = list(rows = 1, test = function(m) .with_se(.rel_df(m, c(0.9, 0.9), n = 500), m, c(0.2, 0.005)),
                         hit = "above the ceiling"),
+    # V60, the floor twin of V47 (audit 2026-09-27)
+    se_floor     = list(rows = 1, test = function(m) .with_se(.rel_df(m, c(0.85, 0.8), n = 200), m, c(0.002, 0.03)),
+                        hit = "narrower than the sample size"),
     near_perfect = list(rows = 1, test = function(m) .with_se(.rel_df(m, c(0.995, 0.8)), m, 0.01),
                         hit = "Near-perfect"),
+    # V46 on all three (audit 2026-09-27, A-11): a row that leaves the pool for want of
+    # an SE says so, whether omega has no reported SE or alpha / the ICC lack the n of
+    # their closed form
+    silent_drop  = list(rows = 1, test = function(m) .with_se(.rel_df(m, c(0.85, 0.8), n = c(NA, 100)), m, c(NA, 0.02)),
+                        hit = "reported without a standard error or confidence interval"),
     outside_ci   = list(rows = 1, test = function(m) .with_ci(.rel_df(m, c(0.85, 0.8)), m, c(0.90, 0.7), c(0.95, 0.9)),
                         hit = "outside"),
     induction    = list(rows = 1:2, test = function(m) .with_se(.rel_df(m, c(0.873, 0.873, 0.81), n = c(120, 120, 90)), m, 0.02),
@@ -200,4 +221,39 @@ test_that("B2: the estimand-mixing flags exist for all three (V45 alpha_type, V4
   expect_true(all(grepl("mix", .rel_flags(a, "alpha"), ignore.case = TRUE)))
   expect_true(all(grepl("mix", .rel_flags(i, "icc"), ignore.case = TRUE)))
   expect_true(all(grepl("mix", .rel_flags(o, "omega"), ignore.case = TRUE)))
+})
+
+test_that("B3: the observed-vs-latent (polychoric) mix is flagged for alpha and omega; the ICC has no such axis", {
+  # alpha: alpha_type = 'polychoric' is ordinal alpha (V45); omega: omega_matrix (V54).
+  a <- .with_se(.rel_df("alpha", c(0.85, 0.80)), "alpha", 0.02); a$alpha_type <- c("covariance", "polychoric")
+  o <- .with_se(.rel_df("omega", c(0.85, 0.80)), "omega", 0.02); o$omega_matrix <- c("pearson", "polychoric")
+  expect_true(all(grepl("latent responses", .rel_flags(a, "alpha"), fixed = TRUE)))
+  expect_true(all(grepl("latent responses", .rel_flags(o, "omega"), fixed = TRUE)))
+  # Deliberate asymmetry: a test-retest or inter-rater ICC is computed on the observed
+  # scores, and no primary literature reports a "polychoric ICC" to mix it with, so the
+  # ICC route has no matrix column and no counterpart flag. Pinned so that adding one is
+  # a decision rather than drift.
+  expect_false("icc_matrix" %in% names(data_extraction_sheet(measure = "icc")))
+})
+
+test_that("B4: an unreadable type label is named on all three (V61 alpha_type / omega_type, V49 icc_type)", {
+  # lot 3 (2026-09-28, A2). convert_df() normalises the label columns with warn = FALSE,
+  # so before V61 an unreadable alpha_type or omega_type became "unspecified" with
+  # nothing said, where an unreadable icc_type raised V49 -- the same shape of gap the
+  # rest of this file exists to find.
+  cases <- list(alpha = c("alpha_type", "covarinace", "covariance"),
+                icc   = c("icc_type", "agreemnt", "consistency"),
+                omega = c("omega_type", "hierarchcal", "total"))
+  for (m in names(cases)) {
+    d <- .with_se(.rel_df(m, c(0.85, 0.80)), m, 0.02)
+    d[[cases[[m]][1]]] <- cases[[m]][2:3]
+    fl <- .rel_flags(d, m)
+    expect_match(fl[1], paste0("[UNUSUAL] Unrecognised '", cases[[m]][1], "' value '",
+                               cases[[m]][2], "'"), fixed = TRUE, label = m)
+    expect_false(grepl("Unrecognised", fl[2], fixed = TRUE), label = m)
+    # a cell saying the value was not reported is a blank on all three, never a flag
+    d[[cases[[m]][1]]] <- c("non precise", "not reported")
+    expect_false(any(grepl("Unrecognised", .rel_flags(d, m), fixed = TRUE)),
+                 label = paste(m, "not-reported cells"))
+  }
 })

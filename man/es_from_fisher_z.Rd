@@ -21,22 +21,33 @@ es_from_fisher_z(
 
 \item{n_sample}{the total number of participants}
 
-\item{unit_type}{the type of unit for the \code{unit_increase_iv} argument. Use '"sd"' when the increase is expressed in standard deviations of the independent variable, and '"raw_scale"' when it is in the raw units of that variable. '"value"' and '"raw_data"' are accepted synonyms of '"raw_scale"'. Defaults to '"raw_scale"'. Read only by \code{cor_to_smd = "mathur"}; any other value is rejected rather than silently treated as raw units.}
+\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default; raw units of the
+independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \code{"sd"}
+(standard deviations of the independent variable). Used only by
+\code{cor_to_smd = "mathur"}; any other value is an error.}
 
-\item{n_exp}{number of the experimental/exposed group}
+\item{n_exp}{number of participants in the experimental/exposed group}
 
-\item{n_nexp}{number of the non-experimental/non-exposed group}
+\item{n_nexp}{number of participants in the non-experimental/non-exposed group}
 
-\item{cor_to_smd}{formula used to convert a \code{pearson_r} or \code{fisher_z} value into a SMD.}
+\item{cor_to_smd}{formula used to convert the correlation into a standardized mean
+difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}.}
 
-\item{sd_iv}{the standard deviation of the independent variable}
+\item{sd_iv}{standard deviation of the independent variable (used only by
+\code{cor_to_smd = "mathur"}).}
 
-\item{unit_increase_iv}{a value of the independent variable that will be used to estimate the Cohen's d (see details).}
+\item{unit_increase_iv}{size of the increase in the independent variable that the
+Cohen's d describes, in the unit set by \code{unit_type} (used only by
+\code{cor_to_smd = "mathur"}; see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}).}
 
 \item{reverse_fisher_z}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr

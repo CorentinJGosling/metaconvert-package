@@ -1,0 +1,73 @@
+harness loaded. studies available: run_01, run_02, run_03, run_04, run_05, run_06, run_07, run_08, run_09, run_10, run_11, run_12, run_99
+
+=== run_04 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 04: OR -> RR (or_to_rr), with baseline-risk misspecification
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/04_or_to_rr_raw_nrep1000.rds
+  [04_or_to_rr] 360 conditions x 1000 reps in 40.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/04_or_to_rr_nrep1000.csv
+  NOTE: 566 cells have non-estimable replications (max 82.6%)
+=== run_04 done in 40.3 min ===
+
+=== run_05 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 05: RR -> OR (rr_to_or), with baseline-risk misspecification
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/05_rr_to_or_raw_nrep1000.rds
+  [05_rr_to_or] 360 conditions x 1000 reps in 27.4 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/05_rr_to_or_nrep1000.csv
+  NOTE: 520 cells have non-estimable replications (max 100.0%)
+=== run_05 done in 27.4 min ===
+
+=== run_06 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 06: imputing SE(log OR) from the OR and the case/control margins
+  [06_or_se_imputation] 27/160 conditions dropped: fewer than 5 expected cases or controls (margins too thin for the compatible-table enumeration to be meaningful)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/06_or_se_imputation_raw_nrep1000.rds
+  [06_or_se_imputation] 133 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/06_or_se_imputation_nrep1000.csv
+  NOTE: 200 cells have non-estimable replications (max 32.3%)
+=== run_06 done in 0.3 min ===
+
+=== run_09 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 09a: OR -> cor, CONTINUOUS latent (tetrachoric is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/09a_or_to_cor_CONT_raw_nrep1000.rds
+  [09a_or_to_cor_CONT] 120 conditions x 1000 reps in 22.8 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/09a_or_to_cor_CONT_nrep1000.csv
+  NOTE: 375 cells have non-estimable replications (max 92.5%)
+STUDY 09b: OR -> cor, CATEGORICAL latent (phi is the estimand)
+  [09_or_to_cor] 20/120 CAT conditions dropped: phi not attainable at those margins
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/09b_or_to_cor_CAT_raw_nrep1000.rds
+  [09b_or_to_cor_CAT] 100 conditions x 1000 reps in 16.6 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/09b_or_to_cor_CAT_nrep1000.csv
+  NOTE: 455 cells have non-estimable replications (max 97.5%)
+=== run_09 done in 39.4 min ===
+
+=== run_10 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+STUDY 10a: ICC(2,1) agreement-type SE, coverage against rater variance
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/10a_icc_agreement_coverage_raw_nrep1000.rds
+  [10a_icc_agreement_coverage] 32 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10a_icc_agreement_coverage_nrep1000.csv
+STUDY 10b: V36 reliability-induction false-positive rate
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. Published online 2025:1-12. doi:10.1017/rsm.2025.11.
+  -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10b_v36_false_positive_reps400.csv
+=== run_10 done in 0.4 min ===
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 
+
+ALL DONE in 107.9 min; provenance mismatches: 0

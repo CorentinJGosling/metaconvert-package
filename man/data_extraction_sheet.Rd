@@ -2,12 +2,12 @@
 % Please edit documentation in R/data_extraction.R
 \name{data_extraction_sheet}
 \alias{data_extraction_sheet}
-\title{Data extraction sheet generator}
+\title{Create a data extraction sheet}
 \usage{
 data_extraction_sheet(
   measure = c("d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr",
     "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop",
-    "alpha", "omega", "icc", "all"),
+    "alpha", "omega", "icc", "sem", "all"),
   type_of_measure = c("natural", "natural+converted"),
   name = "mcv_data_extraction",
   extension = c("data.frame", ".txt", ".csv", ".xlsx"),
@@ -15,48 +15,50 @@ data_extraction_sheet(
 )
 }
 \arguments{
-\item{measure}{Target effect size measure. One of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", or "all" to obtain every column. Default is "d".}
+\item{measure}{Target effect size measure. One of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" to obtain every column. Default is "d".}
 
-\item{type_of_measure}{One of "natural+converted" or "natural" (see details).}
+\item{type_of_measure}{which input data to include: \code{"natural"} (default; the
+input data from which \code{measure} is estimated directly) or
+\code{"natural+converted"} (also the input data that metaConvert converts into
+\code{measure}, such as a 2x2 table or an odds ratio for \code{measure = "d"}).}
 
-\item{name}{Name of the file created}
+\item{name}{name of the file to create, without its extension (default
+\code{"mcv_data_extraction"}). Ignored when \code{extension = "data.frame"}.}
 
-\item{extension}{Extension of the file created. Most common are ".xlsx", ".csv" or ".txt". It is also possible to generate an R dataframe object by using the "data.frame" extension.}
+\item{extension}{\code{"data.frame"} (default) returns the sheet in R. A file
+extension, such as \code{".xlsx"}, \code{".csv"} or \code{".txt"}, writes the sheet to a file
+of that format in the working directory. See Details.}
 
-\item{verbose}{logical variable indicating whether some information should be printed (e.g., the location where the sheet is created when using ".xlsx", ".csv" or ".txt" extensions)}
+\item{verbose}{whether to print the location of the file created (default
+\code{TRUE}).}
 }
 \value{
-This function returns a data extraction sheet that contains all the information
-necessary to estimate any effect size using the metaConvert tools.
+With \code{extension = "data.frame"}, a data frame with one column per input and
+one row describing what to enter in each column. With another extension, the
+sheet is written to a file in the working directory.
 }
 \description{
-Data extraction sheet generator
+Creates an empty data extraction sheet whose columns have the names that
+\code{\link[=convert_df]{convert_df()}} recognises, with a description of what to enter in each. Fill
+in one row per comparison, then pass the sheet to \code{\link[=convert_df]{convert_df()}}.
 }
 \details{
-This function generates, on your computer, a data extraction sheet that contains the name of columns
-that can be used by our tools to estimate various effect size measures.
+With a specific measure (e.g. \code{measure = "g"}), the sheet contains only the
+columns most commonly used to estimate it. For example, a sheet for
+\code{measure = "d"} has no contingency-table columns: \code{\link[=convert_df]{convert_df()}} can convert a
+contingency table into a "d", but only by converting the odds ratio that the
+table estimates directly. Use \code{type_of_measure = "natural+converted"} to include
+such columns, and \code{measure = "all"} to obtain every column.
 
-If you select a specific measure (e.g., \code{measure = "g"}), you will be presented only with most common
-information allowing to estimate this measure (e.g., you will not be provided with columns for contingency
-tables if you request a data extraction sheet for \code{measure = "g"}).
-\subsection{Measure}{
-
-You can specify a specific effect size measures (among those available in the \code{\link{metaConvert-package}}).
-Doing this, the data extraction sheet will contain only the columns of the input data allowing \strong{a natural estimation
-of the effect size measure}. For example, if you request \code{measure="d"} the data extraction
-sheet will not contain the columns for the contingency table since, although the \code{\link{convert_df}}
-function allows you to \strong{convert} a contingency table into a "d", this requires to convert the "OR"
-that is naturally estimated from the contingency table into a "d".
-
-This table is designed to be used in combination with tables showing the combination of input data
-leading to estimate each of the effect size measures (https://metaconvert.org/input.html)
-}
-
+The sheet is designed to be used with the tables listing the input data needed
+for each effect size measure (\url{https://metaconvert.org/input.html}).
 \subsection{Extension}{
 
-You can export a file in various formats outside R
-(by indicating, for example, ".txt", ".xlsx", or ".csv") in the \code{extension} argument.
-You can also visualise this dataset directly in R by setting \code{extension = "data.frame"}.
+With the default \code{extension = "data.frame"}, the sheet is returned in R and no
+file is written. With a file extension, the sheet is written to the working
+directory as \code{name} followed by the extension: for example,
+\code{extension = ".xlsx"} writes \code{mcv_data_extraction.xlsx} unless you give
+another \code{name}.
 }
 }
 \examples{

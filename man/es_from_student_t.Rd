@@ -20,14 +20,25 @@ es_from_student_t(
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_student_t}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -49,19 +60,18 @@ Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the C
 \strong{To estimate a Cohen's d} the formula used is (table 12.1 in Cooper):
 \deqn{cohen\_d = student\_t * \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}}
 
-\strong{To estimate other effect size measures},
-calculations of the \code{\link{es_from_cohen_d}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-\strong{Important - Student's t, not Welch's t.} This formula is the exact inverse of the
-pooled-variance (Student) t-test, so \code{student_t} must be the \emph{equal-variance} t.
-It should not be used with a Welch (unequal-variance) t-test, which is the default of
-R's \code{t.test()}. A Welch t uses \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} rather than
-\eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so when group sizes and variances both differ,
-plugging a Welch t into this formula yields a biased Cohen's d (the bias can exceed
-50\% and may flip sign depending on which arm carries the larger variance; it vanishes
-only when \eqn{n_1 = n_2}). A Welch t cannot be converted to Cohen's d from
-\code{(t, n_exp, n_nexp)} alone: recovering the pooled SD requires the two arm SDs, in
-which case \code{\link{es_from_means_sd}} should be used directly.
+\strong{Student's t, not Welch's t.} This formula inverts the pooled-variance (Student)
+t-test, so \code{student_t} must be the equal-variance t. Do not use it with a Welch
+(unequal-variance) t, the default of R's \code{t.test()}. A Welch t uses
+\eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} instead of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so
+when both the group sizes and the variances differ, it gives a biased Cohen's d. The
+bias can exceed 50\%, upwards or downwards depending on which arm has the larger
+variance (the sign of d is not affected); it vanishes when \eqn{n_1 = n_2} or when the
+two variances are equal. A Welch t cannot be converted from
+\verb{(t, n_exp, n_nexp)} alone: recovering the pooled SD requires the two arm SDs, and then
+\code{\link[=es_from_means_sd]{es_from_means_sd()}} should be used directly.
 }
 \examples{
 es_from_student_t(student_t = 2.1, n_exp = 20, n_nexp = 22)

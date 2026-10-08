@@ -19,9 +19,9 @@ es_variab_from_means_se(
 
 \item{mean_nexp}{mean of participants in the non-experimental/non-exposed group.}
 
-\item{mean_se_exp}{standard error of participants in the experimental/exposed group.}
+\item{mean_se_exp}{standard error of the mean of the experimental/exposed group.}
 
-\item{mean_se_nexp}{standard error of participants in the non-experimental/non-exposed group.}
+\item{mean_se_nexp}{standard error of the mean of the non-experimental/non-exposed group.}
 
 \item{n_exp}{number of participants in the experimental/exposed group.}
 
@@ -30,7 +30,10 @@ es_variab_from_means_se(
 \item{reverse_means_variability}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates VR and CVR
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab VR + CVR\cr

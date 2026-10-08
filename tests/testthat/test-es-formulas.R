@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 ## Tests for es_formulas(): sensitivity to the CONVERSION FORMULA (or_to_rr, cor_to_smd,
 ## pre_post_to_smd, ...), as distinct from the choice of source statistics covered by
 ## test-main-es-routes.R.

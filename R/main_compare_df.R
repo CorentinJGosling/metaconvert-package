@@ -1,16 +1,24 @@
-#' Flag the differences between two dataframes.
+#' Flag the differences between two dataframes
+#'
+#' Compares two datasets extracted independently by two reviewers during a
+#' systematic review and returns the rows that differ.
 #'
 #' @param df_extractor_1 a first dataset. Differences with the second dataset will be flagged in green.
 #' @param df_extractor_2 a second dataset. Differences with the first dataset will be flagged in red.
-#' @param tolerance the cut-off value used to flag differences between two numeric values
-#' @param tolerance_type must be either 'difference' or 'ratio'
-#' @param output type of object returned by the function (see 'Value' section). Must be either 'wide', 'long', 'html', 'html2' or 'xlsx'.
-#' @param file_name the name of the generated file (only used when \code{output="xlsx"})
-#' @param ordering_columns column names that should be used to re-order the two datasets before running the comparisons
+#' @param tolerance numeric differences within this tolerance are not flagged
+#'   (default 0: every difference is flagged). It does not apply to categorical
+#'   columns.
+#' @param tolerance_type how `tolerance` is read: `"ratio"` (default; relative to
+#'   the value) or `"difference"` (as an absolute difference).
+#' @param output type of object returned (see the Value section): `"html"`
+#'   (default), `"html2"`, `"wide"`, `"long"` or `"xlsx"`.
+#' @param file_name name of the Excel file created when `output = "xlsx"`
+#'   (default `"comparison.xlsx"`).
+#' @param ordering_columns names of the columns used to reorder the two datasets
+#'   before the comparison.
 #'
 #' @details
-#' This function aims to facilitate the comparison of two datasets created by blind data extractors during a systematic review.
-#' It is a wrapper of several functions from the 'compareDF' package.
+#' `compare_df()` is a wrapper of several functions of the 'compareDF' package.
 #'
 #' @return
 #' The rows that include a difference (all identical rows are removed), in one
@@ -64,8 +72,9 @@ compare_df <- function(df_extractor_1, df_extractor_2,
   cols_retained = intersect(names(df_extractor_1), names(df_extractor_2))
   cols_unique = cols_available[!cols_available %in% cols_retained]
   if (length(cols_unique) > 0) {
-    warning("\nThe columns ", paste(cols_unique, collapse = " / "),
-            " were removed from the comparison since they were included only in one of the two datasets.\n")
+    warning("The columns ", paste(cols_unique, collapse = ", "),
+            " were removed from the comparison because they are in only one of the two datasets.",
+            call. = FALSE)
   }
 
   # Two column names are created internally below ('rowname' for compareDF's row key,

@@ -1,86 +1,30 @@
 #' Convert Cronbach's alpha into an effect size measure
 #'
+#' Puts Cronbach's alpha on the analysis scale chosen by \code{alpha_to_es}: the
+#' transformed scale of Bonett (2002), \eqn{\ln(1 - \alpha)} (the default, called the
+#' Bonett scale below), the Hakstian-Whalen scale, or the raw coefficient, which is
+#' not recommended for pooling. The standard error is taken from the standard error
+#' or the confidence interval that the study reported, when there is one. Otherwise
+#' it is computed from the sample size n and the number of items k (the \eqn{(n, k)}
+#' formula), unless \code{alpha_se_source = "reported"}.
+#'
 #' @param cronbach_alpha Cronbach's alpha reliability coefficient
-#' @param n_sample the total number of participants that completed the scale
+#' @param n_sample the total number of participants who completed the scale
 #' @param n_items number of items in the scale
-#' @param cronbach_alpha_se standard error of alpha, \strong{on the natural (coefficient)
-#'   scale}. Optional. When supplied it takes precedence over the closed-form
-#'   \eqn{(n, k)} standard error.
+#' @param cronbach_alpha_se standard error of alpha, on the natural (coefficient)
+#'   scale. Optional. When supplied, it takes precedence over the \eqn{(n, k)} formula.
 #' @param cronbach_alpha_ci_lo lower bound of the 95% confidence interval of alpha (natural scale)
 #' @param cronbach_alpha_ci_up upper bound of the 95% confidence interval of alpha (natural scale)
-#' @param alpha_se_source where the standard error comes from when the study reported
-#'   neither \code{cronbach_alpha_se} nor a confidence interval. \code{"closed_form"}
-#'   (default, the pre-existing behaviour) uses the \eqn{(n, k)} formula belonging to the
-#'   selected \code{alpha_to_es} scale; \code{"reported"} refuses it and leaves
-#'   \code{alpha_se = NA}, so the row stays visible but unpooled.
-#'
-#'   The closed form inherits Bonett's multivariate-\strong{normality} assumption, which this
-#'   help page did not previously state. Measured
-#'   (\code{simulations/studies/11_reliability_se.R}): on ordinary Likert items it is well
-#'   calibrated (SE ratio 0.95-1.06, 95% coverage .94-.96), but under a severe floor effect
-#'   it is about 22% too small (coverage .89) and on dichotomous items about 37% too small
-#'   (coverage .78, reproducing Maydeu-Olivares et al. (2007) Table 5, and \emph{not}
-#'   improving with \eqn{n}). Flag V44 identifies the affected rows from \code{scale_mean},
-#'   \code{n_response_categories} and \code{scale_min}. It also detects the equivalent
-#'   ceiling effect after reversing every item's score, using the distance to the
-#'   nearer endpoint, and applies only when this analysis uses the closed-form SE.
+#' @param alpha_se_source what to do when the study reported neither
+#'   \code{cronbach_alpha_se} nor a confidence interval. \code{"closed_form"}
+#'   (default) computes the standard error with the \eqn{(n, k)} formula of the
+#'   selected \code{alpha_to_es} scale. \code{"reported"} does not, and returns
+#'   \code{alpha_se = NA}, so the row stays visible but is not pooled. See Details for
+#'   when the formula can be trusted.
 #' @param alpha_to_es method used to compute the effect size from Cronbach's alpha.
 #'   Must be one of \code{"bonett"} (default), \code{"raw"} or \code{"hakstian_whalen"}.
 #'
 #' @details
-#'
-#' \strong{Which alpha: the \code{alpha_type} column.} Raw alpha is computed from the
-#' covariance matrix and standardised alpha from the correlation matrix -- alpha on
-#' standardised items -- and they coincide only when the item variances are equal,
-#' diverging as those variances spread. \code{psych::alpha()} prints both
-#' (\code{raw_alpha} and \code{std.alpha}), so an extractor routinely has the pair in
-#' front of them. Record which was taken in the \code{alpha_type} column of
-#' \code{\link{data_extraction_sheet}()}: \code{"covariance"} or \code{"correlation"},
-#' with \code{"raw"}/\code{"raw_alpha"} and \code{"std"}/\code{"std.alpha"}/
-#' \code{"standardized"} accepted as synonyms so it can be filled straight from that
-#' printout.
-#'
-#' The values name the \emph{computation} rather than the printed label because
-#' \code{alpha_to_es} already takes \code{"raw"}, where it means the untransformed
-#' Bonett scale and has nothing to do with raw-versus-standardised alpha. The two would
-#' sit in one call meaning unrelated things, both valid, so the collision would produce
-#' no error -- only a wrong reading of your own data.
-#'
-#' It is provenance: it changes no estimate and no standard error. Its purpose is that a
-#' pool mixing the two mixes estimands, and \emph{nothing numeric can reveal that},
-#' since \code{alpha_type} enters neither the point estimate nor the \eqn{(n, k)}
-#' variance. \code{\link{convert_df}()} therefore raises an \code{[INFO]} flag (V45)
-#' when two known types coexist in one pool, the alpha analogue of the mixed-\code{omega_type}
-#' and mixed-\code{icc_type} flags. A blank is \strong{not} treated as a level: unlike
-#' \code{icc_type} there is no package default to fall back on, and most primary reports
-#' never say which they computed, so resolving blanks would fire the flag on a guess.
-#'
-#' \strong{Where the standard error comes from.} Three sources, in this order (the same
-#' precedence \code{\link{es_from_omega}} and \code{\link{es_from_icc}} use):
-#' \enumerate{
-#'   \item \code{cronbach_alpha_se}, read on the natural scale and delta-mapped onto the
-#'     analysis scale;
-#'   \item otherwise \code{cronbach_alpha_ci_lo} / \code{cronbach_alpha_ci_up}, transformed at
-#'     the \strong{bounds} so an asymmetric interval maps correctly instead of being
-#'     symmetrised first;
-#'   \item otherwise the closed-form \eqn{(n, k)} standard error below.
-#' }
-#' A confidence limit of 1 is finite on the raw and Hakstian-Whalen scales and is
-#' retained there. It cannot supply a CI-derived standard error on the Bonett scale,
-#' where \eqn{\ln(1 - 1)} is infinite. This does not change the separate rule for
-#' a coefficient estimate equal to 1 on a transformed scale, which is not pooled.
-#' \code{n_sample} and \code{n_items} gate only the third route, not the point estimate, so a
-#' study reporting \emph{"alpha = .88, 95% CI .85 to .91"} without an item count is usable
-#' rather than being dropped whole. A row with none of the three keeps its effect size and
-#' gets \code{alpha_se = NA}, so it stays visible and countable but is left out of the pool
-#' by \code{summary()}.
-#'
-#' Unlike omega, alpha does have a closed-form variance in \eqn{(n, k)}, so the third route
-#' is the usual one. The first two matter because a reported interval is sometimes all a
-#' study gives, and because they are the only way to enter an alpha whose item count was
-#' never reported.
-#' This function computes an effect size from a Cronbach's alpha.
-#'
 #' 1. When \code{alpha_to_es = "bonett"} (default), the Bonett (2002) transformation
 #' is applied:
 #' \deqn{T(\alpha) = \ln(1 - \alpha)}
@@ -91,40 +35,99 @@
 #' (equivalently the van Zyl, Neudecker & Nel, 2000, asymptotic variance; this is
 #' the form implemented by \code{metafor}'s \code{measure = "ARAW"}):
 #' \deqn{\alpha\_se = (1 - \alpha) \sqrt{\frac{2k}{(k - 1)(n - 2)}}}
-#' Note that Feldt et al.'s (1987) classical asymptotic variance instead uses an
-#' \eqn{(n - 1)} denominator; the \eqn{(n - 2)} form above follows Bonett (2002)
-#' for consistency with the Bonett transformation used in method 1.
+#' The classical asymptotic variance of Feldt et al. (1987) uses an \eqn{(n - 1)}
+#' denominator instead. The \eqn{(n - 2)} form above follows Bonett (2002), for
+#' consistency with method 1.
 #'
 #' 3. When \code{alpha_to_es = "hakstian_whalen"}, the Hakstian & Whalen (1976)
-#' cube-root normalising transformation is applied. This is the transformation
-#' Rodriguez & Maeda (2006) recommend for the meta-analysis of coefficient alpha,
-#' and the one used by most published reliability-generalization syntheses:
+#' cube-root normalising transformation is applied. Rodriguez & Maeda (2006) recommend
+#' it for the meta-analysis of coefficient alpha, and most published
+#' reliability-generalization syntheses use it:
 #' \deqn{T(\alpha) = 1 - (1 - \alpha)^{1/3}}
 #' \deqn{T\_var = \frac{18 k (n - 1) (1 - \alpha)^{2/3}}{(k - 1)(9n - 11)^2}}
 #' It derives from Paulson's (1942) normalising transformation of the \eqn{F}
-#' distribution applied to the Feldt (1965) / Kristof (1963) result that
+#' distribution, applied to the Feldt (1965) / Kristof (1963) result that
 #' \eqn{(1 - r)/(1 - \alpha)} is distributed as \eqn{F}.
 #'
-#' \strong{Orientation.} Rodriguez & Maeda write \eqn{T = (1 - \alpha)^{1/3}},
-#' which \emph{decreases} in alpha; this function instead stores
-#' \eqn{1 - (1 - \alpha)^{1/3}}, which \emph{increases} in alpha, matching
-#' \code{metafor}'s \code{measure = "AHW"} bit for bit (both \code{yi} and
-#' \code{vi}). The two differ by a constant, so the sampling variance is
-#' identical, but the increasing orientation means \code{metafor::transf.iahw()}
-#' back-transforms this output correctly and moderator coefficients read in the
-#' same direction as alpha. Contrast the Bonett scale, where metaConvert and
-#' metafor deliberately differ in sign (see \code{\link{reliability_backtransform}}).
+#' \strong{Orientation.} Rodriguez & Maeda write \eqn{T = (1 - \alpha)^{1/3}}, which
+#' decreases in alpha. This function stores \eqn{1 - (1 - \alpha)^{1/3}}, which
+#' increases in alpha, and matches \code{metafor}'s \code{measure = "AHW"} bit for bit
+#' (both \code{yi} and \code{vi}). The two differ by a constant, so the sampling
+#' variance is identical. With the increasing orientation,
+#' \code{metafor::transf.iahw()} back-transforms this output correctly, and moderator
+#' coefficients read in the same direction as alpha. On the Bonett scale, by contrast,
+#' metaConvert and metafor differ in sign on purpose (see
+#' \code{\link{reliability_backtransform}}).
 #'
-#' \strong{Choosing between them.} Bonett's standard error does not involve alpha
-#' at all, so two studies with the same \eqn{n} and \eqn{k} receive identical
-#' weight whether their alpha is .85 or .98; the Hakstian-Whalen variance does
-#' involve alpha and separates them (a 3.8:1 weight ratio at \eqn{n = 200},
-#' \eqn{k = 10}). Use \code{"hakstian_whalen"} to reproduce or audit the
-#' reliability-generalization method literature, and \code{"bonett"} (the
-#' default) otherwise.
+#' \strong{Choosing between them.} The Bonett and Hakstian-Whalen transformations both
+#' stabilise the variance and suit meta-analysis; the raw scale is not recommended.
+#' The Bonett standard error does not involve alpha at all, so two studies with the
+#' same \eqn{n} and \eqn{k} receive identical weight whether their alpha is .85 or
+#' .98. The Hakstian-Whalen variance does involve alpha and separates them (a 3.8:1
+#' weight ratio at \eqn{n = 200}, \eqn{k = 10}). Use \code{"hakstian_whalen"} to
+#' reproduce or audit the reliability-generalization literature, and \code{"bonett"}
+#' (the default) otherwise.
 #'
-#' Both the Bonett and Hakstian-Whalen transformations stabilise the variance and
-#' are suitable for meta-analysis; the raw scale is not recommended.
+#' \strong{Where the standard error comes from.} Three sources, in this order (the
+#' same order as in \code{\link{es_from_omega}} and \code{\link{es_from_icc}}):
+#' \enumerate{
+#'   \item \code{cronbach_alpha_se}, read on the natural scale and mapped onto the
+#'     analysis scale by the delta method;
+#'   \item otherwise \code{cronbach_alpha_ci_lo} / \code{cronbach_alpha_ci_up},
+#'     transformed at the bounds, so that an asymmetric interval maps correctly;
+#'   \item otherwise the \eqn{(n, k)} formula above.
+#' }
+#' \code{n_sample} and \code{n_items} are needed only for the third source, not for
+#' the point estimate. A study reporting \emph{"alpha = .88, 95% CI .85 to .91"}
+#' without an item count is therefore usable. A row with none of the three keeps its
+#' effect size and gets \code{alpha_se = NA}, so it stays visible and countable, but
+#' \code{summary()} leaves it out of the pool. Unlike omega, alpha has an \eqn{(n, k)}
+#' formula, so the third source is the usual one. The first two matter because a
+#' reported interval is sometimes all a study gives, and because they are the only way
+#' to enter an alpha whose item count was never reported.
+#'
+#' \strong{When the \eqn{(n, k)} formula can be trusted.} It assumes multivariate
+#' normal items (Bonett, 2002). In simulations, it was well calibrated on ordinary
+#' Likert items (standard-error ratio 0.95 to 1.04, 95% coverage .94 to .96). It was
+#' about 22% too small under a severe floor effect (coverage .89), and about 37% too
+#' small on dichotomous items (coverage .78, not improving with n, as in
+#' Maydeu-Olivares et al., 2007, Table 5). With \code{scale_mean},
+#' \code{n_response_categories} and \code{scale_min} in the data,
+#' \code{summary(flags = TRUE)} flags the rows at risk
+#' (\code{Floor effect in the response distribution}, or the matching ceiling effect,
+#' judged by the distance to the nearer end of the scale), and only where the standard
+#' error comes from the formula.
+#'
+#' \strong{Raw, standardised or ordinal alpha: the \code{alpha_type} column.} This
+#' function does not read it, but \code{\link{convert_df}} does. Raw alpha is computed
+#' from the item covariances and standardised alpha from the item correlations. They
+#' coincide only when the item variances are equal, and diverge as those variances
+#' spread; \code{psych::alpha()} prints both (\code{raw_alpha}, \code{std.alpha}).
+#' Ordinal alpha is computed from polychoric (tetrachoric, for binary items)
+#' correlations (Zumbo, Gadermann & Zeisser, 2007). It is the reliability of the
+#' continuous latent responses assumed to underlie the categories, not of the observed
+#' sum score, and it is systematically larger, the more so with few categories and
+#' skewed items (Chalmers, 2018). Its sampling variance is not the \eqn{(n, k)} formula
+#' either: that formula treats the correlations as computed on observed normal items,
+#' whereas polychoric correlations are estimated from coarsened data and carry more
+#' error. Prefer a reported standard error or interval for such a row.
+#'
+#' Record the type as \code{"covariance"} (raw alpha), \code{"correlation"}
+#' (standardised alpha) or \code{"polychoric"} (ordinal alpha). Use \code{"observed"}
+#' for an observed-score alpha when the paper does not say whether it is raw or
+#' standardised. The printed labels (\code{"raw_alpha"}, \code{"std.alpha"},
+#' \code{"ordinal"}, ...) are accepted as synonyms. The column changes no number, so
+#' no number can reveal a mix. \code{summary(flags = TRUE)} uses it to note a pool that
+#' holds two different quantities, raw beside standardised alpha, or ordinal beside
+#' any observed-score alpha (\code{[INFO] Pool mixes alpha types}).
+#' \code{\link{convert_df}} stores the normalised type, so it can also serve as a
+#' moderator. A blank cell, or one saying that the type was not reported, counts as no
+#' type and never triggers the note. A label the package cannot read is flagged
+#' (\code{[UNUSUAL] Unrecognised 'alpha_type' value}).
+#'
+#' A confidence limit of 1 is finite on the raw and Hakstian-Whalen scales and is kept
+#' there. It cannot give a standard error on the Bonett scale, where \eqn{\ln(1 - 1)}
+#' is infinite. An alpha estimate of exactly 1 is not pooled on a transformed scale.
 #'
 #' @export es_from_cronbach_alpha
 #'
@@ -135,6 +138,20 @@
 #' Hakstian, A. R., & Whalen, T. E. (1976). A k-sample significance test for independent
 #' alpha coefficients. Psychometrika, 41(2), 219-231.
 #'
+#' Feldt, L. S. (1965). The approximate sampling distribution of Kuder-Richardson
+#' reliability coefficient twenty. Psychometrika, 30(3), 357-370.
+#'
+#' Kristof, W. (1963). The statistical theory of stepped-up reliability coefficients
+#' when a test has been divided into several equivalent parts. Psychometrika, 28(3),
+#' 221-238.
+#'
+#' Maydeu-Olivares, A., Coffman, D. L., & Hartmann, W. M. (2007). Asymptotically
+#' distribution-free (ADF) interval estimation of coefficient alpha. Psychological
+#' Methods, 12(2), 157-176.
+#'
+#' Paulson, E. (1942). An approximate normalization of the analysis of variance
+#' distribution. The Annals of Mathematical Statistics, 13(2), 233-235.
+#'
 #' Rodriguez, M. C., & Maeda, Y. (2006). Meta-analysis of coefficient alpha.
 #' Psychological Methods, 11(3), 306-322.
 #'
@@ -144,25 +161,33 @@
 #' van Zyl, J. M., Neudecker, H., & Nel, D. G. (2000). On the distribution of the maximum likelihood
 #' estimator of Cronbach's alpha. Psychometrika, 65(3), 271-280.
 #'
+#' Zumbo, B. D., Gadermann, A. M., & Zeisser, C. (2007). Ordinal versions of coefficients
+#' alpha and theta for Likert rating scales. Journal of Modern Applied Statistical Methods,
+#' 6(1), 21-29.
+#'
+#' Chalmers, R. P. (2018). On misconceptions and the limited usefulness of ordinal alpha.
+#' Educational and Psychological Measurement, 78(6), 1056-1071.
+#'
 #' @md
 #'
 #' @return
-#' This function estimates the standard error of the Cronbach's alpha.
+#' A data.frame with alpha on the \code{alpha_to_es} scale, its standard error and
+#' confidence interval, and the inputs used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab alpha\cr
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab N/A\cr
 #'  \tab \cr
-#'  \code{required input data} \tab cronbach_alpha + n_sample + n_items\cr
+#'  \code{required input data} \tab cronbach_alpha + (cronbach_alpha_se, or cronbach_alpha_ci_lo and cronbach_alpha_ci_up, or n_sample and n_items)\cr
 #'  \tab \cr
 #' }
 #'
-#' The returned \code{alpha_se_source} column names the regime that set the
-#' standard error (\code{"reported_se"}, \code{"reported_ci"} or
-#' \code{"closed_form"}; \code{NA} when none). A reported confidence interval is
-#' returned at its \strong{own bounds} on the analysis scale (swapped on the Bonett
-#' scale), not rebuilt symmetrically from the standard error read off its width.
+#' The \code{alpha_se_source} column says where the standard error came from:
+#' \code{"reported_se"}, \code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when
+#' there is none. A reported confidence interval is returned at its own bounds on the
+#' analysis scale (swapped on the Bonett scale). It is not rebuilt symmetrically from
+#' the standard error read off its width.
 #'
 #' @examples
 #' es_from_cronbach_alpha(
@@ -418,29 +443,59 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
 # accepted; there is no package default alpha here -- the coefficient comes from the
 # study. Most primary reports do not say which they computed, and resolving those to
 # a level would let V45 fire on a guess.
+#
+# "polychoric" is ordinal alpha (Zumbo et al. 2007): the same formula applied to the
+# polychoric correlation matrix. It is a different ESTIMAND, not a third computation of
+# the same one -- the reliability of hypothetical latent responses rather than of the
+# observed sum score (Chalmers 2018) -- and it runs systematically above the
+# observed-score alpha. Before this level existed, "ordinal" was unrecognised, fell to
+# "unspecified", and a pool mixing ordinal and Pearson alphas raised nothing at all
+# (measured on the COLIVE RCADS sheet: 15 ordinal alphas beside 351 others, silent).
+# "latent" is deliberately NOT a synonym: it is ambiguous with latent-variable
+# reliability in general.
+#
+# "observed" (lot 3, 2026-09-28) is an observed-score alpha whose computation the study
+# does not state: raw or standardised, which is what most primary reports give. Before it
+# existed a sheet had to guess "covariance" for every "Cronbach's alpha" to let V45 see an
+# ordinal alpha beside it. It conflicts with "polychoric" only (V45). "pearson" maps here:
+# it used to be left unmapped because it could mean the raw or the standardised alpha, and
+# "observed" is exactly that ambiguity; as the opposite of "polychoric" (an extraction
+# sheet's matrix column) it names the observed-score estimand.
+#
+# The table is a constant so that .label_unrecognised() (V61) reads the same one; the
+# keys fold accents and the shared "not reported" cells (.label_blank_keys) resolve to
+# "unspecified" without a warning.
+.alpha_type_map <- c(
+  covariance = "covariance", cov = "covariance", covariancematrix = "covariance",
+  raw = "covariance", rawalpha = "covariance", unstandardized = "covariance",
+  unstandardised = "covariance", cronbach = "covariance", cronbachalpha = "covariance",
+  correlation = "correlation", cor = "correlation", correlationmatrix = "correlation",
+  std = "correlation", stdalpha = "correlation", standardized = "correlation",
+  standardised = "correlation", standardizedalpha = "correlation",
+  standardisedalpha = "correlation",
+  polychoric = "polychoric", polychoricalpha = "polychoric",
+  polychoriccorrelation = "polychoric", polychoriccorrelations = "polychoric",
+  polychoricmatrix = "polychoric", ordinal = "polychoric", ordinalalpha = "polychoric",
+  tetrachoric = "polychoric", tetrachoricalpha = "polychoric",
+  polychorique = "polychoric", tetrachorique = "polychoric",
+  observed = "observed", observedscore = "observed", observedalpha = "observed",
+  observedscorealpha = "observed", observe = "observed", scoreobserve = "observed",
+  pearson = "observed", pearsonalpha = "observed",
+  unspecified = "unspecified", unknown = "unspecified", notreported = "unspecified",
+  nr = "unspecified", na = "unspecified", none = "unspecified"
+)
+
 .normalise_alpha_type <- function(x, warn = TRUE) {
-  raw <- as.character(x)
-  key <- gsub("[^a-z]", "", tolower(trimws(raw)))
-  map <- c(
-    covariance = "covariance", cov = "covariance", covariancematrix = "covariance",
-    raw = "covariance", rawalpha = "covariance", unstandardized = "covariance",
-    unstandardised = "covariance", cronbach = "covariance", cronbachalpha = "covariance",
-    correlation = "correlation", cor = "correlation", correlationmatrix = "correlation",
-    std = "correlation", stdalpha = "correlation", standardized = "correlation",
-    standardised = "correlation", standardizedalpha = "correlation",
-    standardisedalpha = "correlation",
-    unspecified = "unspecified", unknown = "unspecified", notreported = "unspecified",
-    nr = "unspecified", na = "unspecified", none = "unspecified"
-  )
-  out <- unname(map[key])
-  bad <- which(is.na(out) & !is.na(raw) & nzchar(key))
-  if (length(bad) && isTRUE(warn)) {
+  r <- .label_resolve(x, .alpha_type_map)
+  if (any(r$bad) && isTRUE(warn)) {
     warning(paste0(
-      "Unrecognised alpha_type value(s): '", paste(unique(raw[bad]), collapse = "', '"),
-      "'. Treated as 'unspecified'. Recognised values are 'covariance' and ",
-      "'correlation' (case-insensitive; 'raw'/'raw_alpha' and ",
-      "'std'/'std.alpha'/'standardized' are accepted as synonyms)."))
+      "Unrecognised alpha_type value(s): '", paste(unique(r$raw[r$bad]), collapse = "', '"),
+      "'. Treated as 'unspecified'. Recognised values are 'covariance', ",
+      "'correlation', 'polychoric' and 'observed' (case-insensitive; 'raw'/'raw_alpha', ",
+      "'std'/'std.alpha'/'standardized', 'ordinal'/'ordinal_alpha'/'tetrachoric' and ",
+      "'observed_score'/'pearson' are accepted as synonyms)."))
   }
+  out <- r$out
   out[is.na(out)] <- "unspecified"
   out
 }

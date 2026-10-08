@@ -27,7 +27,10 @@ es_from_cases_time(
 \item{reverse_irr}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates IRR and, when baseline rate information is available, NNT.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab IRR + IRD (returned in the \code{rd} columns) + NNT\cr
@@ -53,9 +56,7 @@ When either arm has zero events, 0.5 is added to both counts before the ratio an
 its standard error are computed (the \code{metafor::escalc(measure = "IRR")}
 default, and the rate analogue of the correction applied to a 2x2 table with an
 empty cell). The incidence rate difference and the person-time NNT below use the
-same corrected counts (the \code{metafor::escalc(measure = "IRD")} default): a zero
-arm contributes exactly 0 to the Poisson variance, so on the raw counts the
-rate-difference standard error is understated and a double-zero table is lost.
+same corrected counts (the \code{metafor::escalc(measure = "IRD")} default).
 
 \strong{To estimate a person-time NNT} (Mayne et al., 2006), the following formulas are used:
 \deqn{ird = baseline\_rate \times (1 - irr)}

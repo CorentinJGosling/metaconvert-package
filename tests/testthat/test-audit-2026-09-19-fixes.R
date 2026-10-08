@@ -63,12 +63,22 @@ test_that("F2: splitting rescales the shared arm's SE so its implied SD is prese
   expect_equal(sp(dat_se, "md")$se_crude, rep(sqrt(4 / 20 + 4 / 20), 2), tolerance = 1e-10)
   split_se <- suppressWarnings(pool_arms(dat_se, study_id = "study_id", pool_side = "pool_side", method = "split"))
   expect_equal(split_se$mean_se_nexp * sqrt(split_se$n_nexp), rep(2, 2), tolerance = 1e-12)
-  # a mean +/- CI on the shared arm is rescaled about its mean the same way
+  # a mean +/- CI on the shared arm is rescaled about its mean so that it still implies
+  # SD = 2 on the df its route reads it with, qt(.975, n - 1) at the DIVIDED n. This
+  # assertion used to expect qt(.975, 39) * 2 / sqrt(20) -- the old quantile at the new n,
+  # which implies SD = 2 * qt(.975, 39) / qt(.975, 19) = 1.94 (audit 2026-09-23 #2).
   dat_ci <- dat_sd
+  dat_ci$mean_sd_nexp <- NULL
   dat_ci$mean_ci_lo_nexp <- 10 - qt(.975, 39) * 2 / sqrt(40)
   dat_ci$mean_ci_up_nexp <- 10 + qt(.975, 39) * 2 / sqrt(40)
   split_ci <- suppressWarnings(pool_arms(dat_ci, study_id = "study_id", pool_side = "pool_side", method = "split"))
-  expect_equal(split_ci$mean_ci_up_nexp - 10, rep(qt(.975, 39) * 2 / sqrt(20), 2), tolerance = 1e-10)
+  expect_equal(split_ci$mean_ci_up_nexp - 10, rep(qt(.975, 19) * 2 / sqrt(20), 2), tolerance = 1e-10)
+  # and the pipeline reads the same study from the SD, the SE and the CI representations
+  dat_ci$mean_sd_exp <- NULL
+  dat_ci$mean_ci_lo_exp <- dat_ci$mean_exp - qt(.975, 19) * 2 / sqrt(20)
+  dat_ci$mean_ci_up_exp <- dat_ci$mean_exp + qt(.975, 19) * 2 / sqrt(20)
+  expect_equal(sp(dat_ci, "d")$es_crude, c(1, 2), tolerance = 1e-10)
+  expect_equal(sp(dat_ci, "md")$se_crude, rep(sqrt(4 / 20 + 4 / 20), 2), tolerance = 1e-10)
 })
 
 test_that("F2: a comparison statistic built on the original shared n is refused after a split", {
@@ -124,13 +134,15 @@ test_that("F4: the Spearman z SE uses the derivative at the actual converted r",
   se_rs <- sqrt((1 + rs^2 / 2) * (1 - rs^2)^2 / 99)
   se_rp <- (pi / 3) * cos(pi * rs / 6) * se_rs
   expect_equal(a$r_se, se_rp, tolerance = 1e-12)
-  expect_equal(a$z_se, se_rp / (1 - rp^2), tolerance = 1e-10)
-  expect_equal(a$z_ci_up, atanh(rp) + qnorm(.975) * se_rp / (1 - rp^2), tolerance = 1e-10)
+  # z on n - 3 (Bonett & Wright 2000), the r scale on n - 1 (audit 2026-10-07)
+  bw <- sqrt(99 / 97)
+  expect_equal(a$z_se, se_rp / (1 - rp^2) * bw, tolerance = 1e-10)
+  expect_equal(a$z_ci_up, atanh(rp) + qnorm(.975) * se_rp / (1 - rp^2) * bw, tolerance = 1e-10)
   # an ordinary correlation is unchanged
   b <- suppressMessages(es_from_spearman_rho(0.5, n_sample = 100))
   rp2 <- 2 * sin(pi * 0.5 / 6)
   se2 <- (pi / 3) * cos(pi * 0.5 / 6) * sqrt((1 + 0.25 / 2) * (1 - 0.25)^2 / 99)
-  expect_equal(b$z_se, se2 / (1 - rp2^2), tolerance = 1e-12)
+  expect_equal(b$z_se, se2 / (1 - rp2^2) * sqrt(99 / 97), tolerance = 1e-12)
 })
 
 # ---- F5: coherent binary split ----------------------------------------------------------------

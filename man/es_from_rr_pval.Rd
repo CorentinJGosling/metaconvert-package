@@ -26,20 +26,24 @@ es_from_rr_pval(
 
 \item{baseline_risk}{proportion of cases in the non-exposed group (required for \code{rr_to_or = "grant"}, and for the risk difference and the NNT)}
 
-\item{n_exp}{number of participants in the exposed group (required for \code{rr_to_or = "dipietrantonj"})}
+\item{n_exp}{number of participants in the exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})}
 
-\item{n_nexp}{number of participants in the non-exposed group (required for \code{rr_to_or = "dipietrantonj"})}
+\item{n_nexp}{number of participants in the non-exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})}
 
-\item{n_cases}{number of cases/events (required for \code{rr_to_or = "metaumbrella"}, the default)}
+\item{n_cases}{number of cases/events. With \code{n_controls}, or with \code{n_exp}, \code{n_nexp} and one of the two, it lets \code{rr_to_or = "metaumbrella"} (the default) rebuild the 2x2 table.}
 
-\item{n_controls}{number of controls/no-event (required for \code{rr_to_or = "metaumbrella"}, the default)}
+\item{n_controls}{number of controls/no-event (see \code{n_cases})}
 
-\item{rr_to_or}{formula used to convert the \code{rr} value into an odds ratio (see details).}
+\item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
+(default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
 
 \item{reverse_rr_pval}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RR\cr
@@ -56,7 +60,7 @@ Convert a risk ratio value and its p-value to various effect size measures
 }
 \details{
 This function uses the p-value of the (log) risk ratio to obtain the standard error (Section 6.3.2 in the Cochrane Handbook).
-\deqn{logrr\_z = qnorm(rr_pval/2, lower.tail=FALSE)}
+\deqn{logrr\_z = qnorm(rr\_pval/2, lower.tail=FALSE)}
 \deqn{logrr\_se = |\frac{\log(rr)}{logrr\_z}|}
 
 Then, calculations of \code{\link{es_from_rr_se}} are applied.

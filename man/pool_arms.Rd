@@ -7,21 +7,23 @@
 pool_arms(x, study_id, pool_side, method = c("pool", "split"), verbose = TRUE)
 }
 \arguments{
-\item{x}{a data.frame in metaConvert wide format (as used by \code{\link{convert_df}}).}
+\item{x}{a data frame in the wide format used by \code{\link[=convert_df]{convert_df()}}.}
 
 \item{study_id}{character string: column name identifying which rows belong
 to the same multi-arm trial.}
 
-\item{pool_side}{character string: column name whose values indicate which
-side to pool (\code{"exp"} or \code{"nexp"}) or \code{NA} for single-comparison rows
-that should be left unchanged.
-Tagged rows must have a non-missing \code{study_id}; otherwise the function
-stops and reports their row numbers. Untagged rows may have missing IDs and
-pass through independently.}
+\item{pool_side}{name of the column that marks each row of a multi-arm trial
+with the side that has several arms: \code{"exp"} (several experimental arms
+sharing one control arm) or \code{"nexp"} (several control arms sharing one
+experimental arm). With \code{method = "pool"}, these arms are combined; with
+\code{method = "split"}, the shared arm on the other side is divided. Rows with
+\code{NA} are single comparisons and are left unchanged. Tagged rows must have a
+non-missing \code{study_id}; otherwise the function stops and reports their row
+numbers. Untagged rows may have missing IDs and pass through independently.}
 
-\item{method}{either \code{"pool"} (Cochrane-recommended pooling of summary
-statistics) or \code{"split"} (divide the shared arm's sample size).
-See details.}
+\item{method}{either \code{"pool"} (default; pools the summary statistics of the
+arms, as the Cochrane Handbook recommends) or \code{"split"} (divides the shared
+arm's sample size across the comparisons). See Details.}
 
 \item{verbose}{logical: whether to print warnings about columns set to NA
 and non-identical shared-side values. Default is \code{TRUE}.}
@@ -31,53 +33,88 @@ A data.frame suitable for \code{\link{convert_df}}. The
 \code{pool_side} column is removed from the output.
 }
 \description{
-Pool or split arms in multi-arm trials
+Removes the dependency created when several arms of a trial share one control
+(or experimental) arm, before the effect sizes are computed with
+\code{\link[=convert_df]{convert_df()}}: the arms are either pooled into one or the shared arm is split
+across the comparisons.
 }
 \details{
-Multi-arm trials create dependency when multiple experimental arms share a
-common control group (or vice versa). This function resolves the dependency
-before effect size computation with \code{\link{convert_df}}.
-
 With \code{method = "pool"} (recommended), the arms to be pooled are combined
-into a single composite arm using Cochrane Handbook formulas (Table 23.3.a):
+into a single composite arm using Cochrane Handbook formulas (Table 6.5.a):
 \itemize{
 \item Sample sizes and event counts: summed
 \item Means: weighted average by sample size
 \item SDs: Cochrane pooling formula
 \item SEs: recomputed from pooled SD and pooled n
+\item Proportions: recomputed from the pooled counts, or, when the arms give
+only a proportion and their sample size, averaged with the sample sizes as
+weights
 \item Overall margins \code{n_sample}, \code{n_cases}, \code{n_controls}:
 recomputed from the pooled arms
-\item CIs, medians, paired statistics: set to NA (cannot be pooled)
+\item An SD pooled across the two sides (\code{mean_sd_pooled},
+\code{ancova_mean_sd_pooled}): set to NA, and listed in the warning, since
+it cannot be rebuilt without each arm's own SD
+\item Medians, quartiles and ranges: an arm summarised by them alone is first
+converted to a mean and SD (see below), then pooled like the other arms
+\item CIs, paired statistics: set to NA (cannot be pooled)
 \item Comparison-level statistics (\code{student_t}, \code{anova_f},
 \code{cohen_d}, \code{md}, \code{or}, \code{rr}, \code{chisq},
 \code{pearson_r}, regression coefficients, ANCOVA statistics, the
-\code{user_es_*} inputs, ...): set to NA. Each of them describes ONE arm
-against the shared arm; keeping the first arm's value beside the pooled
-sample size would combine a statistic from one comparison with the sample
-size of another (Cochrane Handbook Table 23.3.a pools summary statistics,
-not test statistics). The columns set to NA are listed in the warning.
-\item Every pooled statistic needs its input for EVERY arm being pooled. An
-arm whose event count, mean, SD (or SE) or person-time is missing makes the
-corresponding pooled value \code{NA}, named in the warning: a partial sum of
-events would count the unreported arm as having none, and one arm's SD is
-not the SD of the composite arm. The sample size is still summed.
+\code{user_es_*} inputs, ...): set to NA, and listed in the warning. Each
+describes one arm against the shared arm, so it cannot go with the pooled
+sample size (the formulas of Cochrane Handbook Table 6.5.a pool summary
+statistics, not test statistics).
+\item A pooled statistic is computed only when every arm reports its input
+(sample size, event count, mean, SD or SE, person-time). Otherwise it is
+\code{NA} and named in the warning: summing the arms that report it would
+treat the others as having none, and one arm's SD is not the SD of the
+composite arm. A missing sample size is first recovered from the arm's own
+2x2 cells when both are known (\code{n = events + non-events}); otherwise
+the pooled sample size, and with it \code{n_sample} and every n-weighted
+statistic, is \code{NA}.
 }
 Returns one row per multi-arm group.
 
-With \code{method = "split"}, the shared arm's sample size is divided equally
-across comparisons (Cochrane Handbook 23.3.4), and its 2x2 counts with it, so
-that in every output row \code{events + non-events = n} while the column totals
-are preserved. Each comparison retains its own arm data unchanged, and the
-shared arm's mean and SD are preserved: a standard error, confidence interval or
-plot error bar on the shared arm is rescaled by \code{sqrt(n_old / n_new)} so the
-SD it implies does not change. Comparison-level statistics whose value depends
-on the shared arm's original n (test statistics, p-values, and the SEs and
-confidence limits of a contrast, \code{student_t}, \code{md_se}, \code{or_ci_*},
-\code{chisq}, ...) cannot be made consistent with the divided n and are set to
-\code{NA}, listed in a warning; the n-free point estimates (\code{cohen_d},
-\code{md}, \code{or}, \code{pearson_r}, ...) are kept and \code{\link{convert_df}}
-rebuilds their uncertainty from the divided n. Simpler than pooling but slightly
-conservative.
+With \code{method = "split"}, the shared arm's sample size, and its 2x2 counts, are
+divided equally across the comparisons (Cochrane Handbook 23.3.4), so that
+\code{events + non-events = n} in every output row while the column totals are
+preserved. Each comparison keeps its own arm data. The shared arm keeps its mean
+and SD, so its dispersion inputs are rescaled to imply the same SD:
+\itemize{
+\item standard errors and plot SE bars are multiplied by \code{sqrt(n_old / n_new)};
+\item the half-width h of the arm's mean CI, read on n - 1 df, becomes
+\code{h * sqrt(n_old / n_new) * qt(.975, n_new - 1) / qt(.975, n_old - 1)};
+\item an ANCOVA adjusted-mean CI is read on the model's residual df
+(\code{n_exp + n_nexp - 2 - n_cov_ancova}), which the split changes for both
+arms: the shared arm's interval is rescaled like its mean CI but with the t
+quantiles at that df, and the other arm's interval by the ratio of those
+quantiles alone;
+\item the arm's paired t, paired F, their p-values and the p-value of its mean
+change are rescaled so that its standardized change is kept
+(\code{t_new = t_old * sqrt(n_new / n_old)});
+\item its median, quartiles and range cannot be rescaled, because the SD estimated
+from them depends on n: they are set to \code{NA}, after the arm has been
+converted to a mean and SD at its original n (see below).
+}
+
+Comparison-level statistics that depend on the shared arm's original n (test
+statistics, p-values, and the SEs and confidence limits of a contrast, such as
+\code{student_t}, \code{md_se}, \verb{or_ci_*} or \code{chisq}) are set to \code{NA} and listed in a
+warning. So are the point estimates whose conversion reads the group sizes:
+\code{pt_bis_r}, \code{etasq}, \code{etasq_adj}, \code{phi}, \code{beta_std} and \code{beta_unstd}. The other
+point estimates (\code{cohen_d}, \code{md}, \code{or}, \code{pearson_r}, ...) are kept, and
+\code{\link[=convert_df]{convert_df()}} rebuilds their uncertainty from the divided n.
+Splitting is simpler than pooling but slightly conservative.
+
+With either method, an arm summarised by its median with quartiles and/or range, and
+reporting neither a mean nor an SD, is first converted to a mean and SD at its own
+sample size, with the estimators of the median methods (Wan et al. 2014: quartiles
+first, then the range, then the five-number summary, the order in which the default
+hierarchy tries them). The conversion has to come before the split or the pooling,
+because these estimates depend on n. Both sides are converted, so that every output
+row carries means and SDs, and \code{\link{convert_df}} computes these rows with the
+means + SD method (\code{info_used = "means_sd"}). Like the median methods, the
+conversion assumes a roughly normal outcome; a warning names the converted arms.
 }
 \examples{
 # Two experimental arms vs one shared control
@@ -104,5 +141,10 @@ split_dat <- pool_arms(dat, study_id = "study_id",
 \references{
 Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA
 (editors). Cochrane Handbook for Systematic Reviews of Interventions.
-Chapter 23, Table 23.3.a.
+Section 6.5.2.10 and Table 6.5.a (combining groups); section 23.3.4 (studies with
+more than two intervention groups).
+
+Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation
+from the sample size, median, range and/or interquartile range. BMC Med Res Methodol
+14, 135 (2014). https://doi.org/10.1186/1471-2288-14-135
 }

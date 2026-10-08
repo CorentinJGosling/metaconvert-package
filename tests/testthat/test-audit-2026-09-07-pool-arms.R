@@ -127,8 +127,15 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
   single_sample <- c("prop", "cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
                      "cronbach_alpha_ci_up", "n_items", "n_response_categories",
                      "scale_mean", "scale_min", "omega", "omega_se", "omega_ci_lo",
-                     "omega_ci_up", "omega_type", "omega_estimator", "icc", "icc_se",
-                     "icc_ci_lo", "icc_ci_up", "n_measurements", "icc_type", "alpha_type")
+                     "omega_ci_up", "omega_type", "omega_estimator", "omega_matrix", "icc", "icc_se",
+                     "icc_ci_lo", "icc_ci_up", "n_measurements", "icc_type", "alpha_type",
+                     # standard error of measurement (measure = "sem")
+                     "sem", "sem_se", "sem_ci_lo", "sem_ci_up", "sem_basis", "sdc",
+                     "sdc_level", "sdc_ci_lo", "sdc_ci_up", "sd_diff", "loa_lo", "loa_up",
+                     "scale_sd",
+                     # lot 3 (2026-09-28): the metric of scale_mean (V44), the n behind
+                     # scale_sd (V62) and the mean retest difference of an agreement SEM
+                     "scale_metric", "scale_sd_n", "retest_mean_diff")
   # summary() bookkeeping columns that .check_data() pre-allocates
   bookkeeping <- registered[grepl("^(all_info|measure|info_measure|n_estimations|es_selected|info_used|es|se|es_ci_lo|es_ci_up|min_info|min_es_value|min_es_se|min_es_ci_lo|min_es_ci_up|max_info|max_es_value|max_es_se|max_es_ci_lo|max_es_ci_up|diff_min_max|overlap_min_max|dispersion_es|adjusted_input)(_crude|_adjusted)?$", registered)]
   unsuffixed <- registered[!arm & !grepl("^reverse_", registered)]

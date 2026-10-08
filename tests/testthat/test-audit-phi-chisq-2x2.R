@@ -39,7 +39,7 @@ test_that("AUDIT-major (379): es_from_chisq() discloses the estimand switch, as 
   expect_message(
     es_from_phi(phi = c(0.2182, 0.2182), n_sample = c(200, 200),
                 n_cases = c(60, NA), n_exp = c(100, NA)),
-    "TETRACHORIC", fixed = TRUE)
+    "tetrachoric", fixed = TRUE)
 
   # The two chisq rows really are two different quantities: row 1 is the tetrachoric
   # (metafor RTET on the reconstructed table), row 2 is phi = sqrt(chisq/n) = 0.2182.

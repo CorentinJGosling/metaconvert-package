@@ -16,18 +16,21 @@ es_from_2x2(
 \arguments{
 \item{n_cases_exp}{number of cases/events in the exposed group}
 
-\item{n_cases_nexp}{number of cases/events in the non exposed group}
+\item{n_cases_nexp}{number of cases/events in the non-exposed group}
 
 \item{n_controls_exp}{number of controls/no-event in the exposed group}
 
-\item{n_controls_nexp}{number of controls/no-event in the non exposed group}
+\item{n_controls_nexp}{number of controls/no-event in the non-exposed group}
 
 \item{table_2x2_to_cor}{formula used to obtain a correlation coefficient from the contingency table (see details).}
 
 \item{reverse_2x2}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -43,15 +46,13 @@ This function estimates and converts between several effect size measures.
 Convert a 2x2 table into several effect size measures
 }
 \details{
-This function first computes (log) odds ratio (OR), (log) risk ratio (RR) and number needed to treat (NNT)
-from the 2x2 table. Note that if a cell is equal to 0, we applied the typical adjustment (add 0.5) to all cells.
-This adjustment feeds the OR, the RR, the RD and the NNT (the risk difference takes the
-correction exactly as \code{metafor::escalc(measure = "RD")} does by default, see below),
-and the SMD (D/G) converted from the OR. It does \strong{not} feed the correlation
-coefficients (R/Z), which are solved from the raw table (see below).
-Cohen's d (D) and Hedges' g (G) are then estimated from the OR. The correlation coefficients
-(R/Z) are \strong{not} obtained from the OR: they come from the tetrachoric solve on the 2x2 table
-itself (see below), which is a different route and returns a different value.
+This function computes the (log) odds ratio (OR), the (log) risk ratio (RR), the risk
+difference (RD) and the number needed to treat (NNT) from the 2x2 table. If a cell is
+0, 0.5 is added to all cells (for the RD, exactly as \code{metafor::escalc(measure = "RD")}
+does by default). This correction is used for the OR, RR, RD and NNT, and for Cohen's
+d (D) and Hedges' g (G), which are derived from the OR. It is not used for the
+correlation coefficients (R/Z): these are the tetrachoric correlation of the raw table
+(see below), not a conversion of the OR, and they give a different value.
 
 \strong{To estimate an OR}, the formulas used (Box 6.4.a in the Cochrane Handbook) are:
 \deqn{logor = log(\frac{n\_cases\_exp / n\_cases\_nexp}{n\_controls\_exp / n\_controls\_nexp})}
@@ -68,7 +69,7 @@ itself (see below), which is a different route and returns a different value.
 \deqn{rd\_se = \sqrt{\frac{pt(1-pt)}{n\_exp} + \frac{pc(1-pc)}{n\_nexp}}}
 \deqn{nnt = \frac{1}{rd}}
 \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
-Note that NNT confidence intervals are set to NA when the RD confidence interval crosses zero
+NNT confidence intervals are set to NA when the RD confidence interval crosses zero
 (discontinuous CI; Altman, 1998).
 
 \strong{Direction convention.} The risk difference is defined as \eqn{rd = pc - pt}
@@ -85,54 +86,26 @@ that is then converted to a SMD
 (see formula in \code{\link{es_from_or_se}()}).
 
 \strong{To convert the 2x2 table into a correlation coefficient}, only the tetrachoric
-correlation is currently available:
-\itemize{
-\item \code{table_2x2_to_cor = "tetrachoric"}.
-Given the heavy calculations required for this effect size measure,
-we relied on the implementation of the formulas of the 'metafor' package. More
-information can be retrieved here
-(https://wviechtb.github.io/metafor/reference/escalc.html#-b-measures-for-two-dichotomous-variables).
-}
+correlation is available (\code{table_2x2_to_cor = "tetrachoric"}). It is computed with
+metafor (\code{escalc(measure = "RTET")}, see
+https://wviechtb.github.io/metafor/reference/escalc.html#-b-measures-for-two-dichotomous-variables)
+on the raw cell counts, without the +0.5 correction, so it matches metafor on every
+table. The tetrachoric correlation requires the suggested package 'mvtnorm'. Without it,
+R and Z are returned as \code{NA} with a message; the other measures are unaffected.
 
-That parity holds on \strong{every} table, zero cell or not, because the tetrachoric solve is
-handed the \strong{raw} cell counts. The +0.5 continuity correction is a ratio-measure device --
-it exists because a zero cell makes the OR and the RR undefined -- and it is not applied
-here. 'metafor' likewise refuses to apply its \code{add}/\code{to} correction to
-\code{"RTET"}, not even under \code{to = "all"}, because the tetrachoric is not undefined on
-such a table.
-
-What a zero-cell table returns is therefore the boundary maximum-likelihood estimate together
-with its very large variance -- the pair by which the estimator says the correlation is not
-identified by these counts. On \eqn{a/b/c/d = 0/20/10/10},
+On a table with a zero cell, the estimate lies on the boundary (r = -1 or 1) and its
+standard error is very large, because these counts cannot determine the correlation. For example,
 \code{es_from_2x2(n_cases_exp = 0, n_controls_exp = 20, n_cases_nexp = 10, n_controls_nexp = 10)}
-gives \eqn{r = -1} with \eqn{SE = 149.03}, which is exactly
-\code{metafor::escalc(measure = "RTET", ai = 0, bi = 20, ci = 10, di = 10)}
-(\eqn{v_i = 22209.73}). The \eqn{r = -0.856} with \eqn{SE = 0.113} that some tools report for
-this study belongs to the \emph{corrected} table \eqn{0.5/20.5/10.5/10.5}, not to the study's own:
-its standard error is that of the shrunk table and takes no account of the shrinkage, so it is
-1313 times smaller than the honest one -- an inverse-variance weight 1.7e6 times larger -- on
-a study whose correlation the data cannot pin down.
+returns r = -1 with SE = 149.03, as metafor does. Because z = atanh(r) is then
+infinite, all Z columns and both the R and the Z confidence bounds are \code{NA}; r and its
+SE are kept, so the row stays visible. Do not pool such an r: pool the OR, RR or RD of
+the same table, which remain defined. On some zero-cell tables metafor returns no
+variance at all; r is then returned as \code{NA} as well.
 
-Because \eqn{r = \pm 1} makes \eqn{z = atanh(r)} infinite, a boundary row returns \code{NA}
-for all four Fisher's z columns and for \strong{both} the R and the Z confidence bounds; the R
-point estimate and its SE are kept, so the row stays visible and countable. A boundary r
-cannot be pooled -- read it as the "not identified" statement it is, and pool the OR, RR or
-RD from the same table, which are all defined there.
-
-A \strong{perfect-association} table (both off-diagonal cells zero) is the other boundary shape,
-and 'metafor' reports it at the opposite extreme:
-\code{escalc(measure = "RTET", ai = 25, bi = 0, ci = 0, di = 25)} returns \eqn{r = 1} with
-\eqn{v_i = 0} exactly. A zero variance is not a precise estimate; it is the same "not
-identified" statement, and exporting it would mean \eqn{r_se = 0}, an infinite
-inverse-variance weight that \code{rma()} aborts on. \emph{metaConvert} keeps the point
-estimate and declines the variance: \code{es_from_2x2(n_cases_exp = 25, n_controls_exp = 0,}
-\code{n_cases_nexp = 0, n_controls_nexp = 25)} returns \eqn{r = 1} with \code{r_se}, both R
-bounds and every Z column \code{NA}. The OR, RR and RD are computed from the +0.5-corrected
-table and remain finite (here \eqn{logor = 7.864}, \eqn{SE = 2.020}); on the raw table both
-arm risks are 0 or 1 and \code{rd_se} would be exactly 0. The risk difference takes the
-correction exactly as \code{metafor::escalc(measure = "RD")} does by default
-(\code{add = 1/2, to = "only0"}): on a table without a zero cell it is computed from the
-raw counts.
+A table with a perfect association (both off-diagonal cells zero) gives r = 1, for
+which metafor reports a variance of exactly 0, that is, an infinite weight.
+metaConvert keeps r = 1 and returns \code{r_se}, both R bounds and all Z columns as \code{NA}.
+The OR, RR and RD of such a table come from the +0.5-corrected cells and stay finite.
 }
 \examples{
 es_from_2x2(n_cases_exp = 467, n_cases_nexp = 22087, n_controls_exp = 261, n_controls_nexp = 8761)

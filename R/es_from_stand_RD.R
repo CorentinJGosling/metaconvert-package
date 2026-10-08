@@ -18,15 +18,14 @@
 #' argument before calculation; other unequal lengths are rejected. The same rule
 #' applies to \code{\link{es_from_rd_ci}} and \code{\link{es_from_rd_pval}}.
 #'
-#' A risk difference is a ratio-family (binary-outcome) effect size and is **not** converted
-#' to a standardized mean difference (D/G) or a correlation (R/Z). Such a conversion would
-#' require reconstructing an odds ratio from an assumed baseline risk, which is not identified
-#' by the risk difference alone; and because the baseline risk would be treated as a fixed
-#' known constant, the resulting standardized SEs would be anti-conservative. In metaConvert
-#' the standardized families are reached only through the odds ratio or a raw 2x2 table (the
-#' Cox transform \eqn{d = \log(or)\sqrt{3}/\pi}), neither of which needs an assumed baseline
-#' risk. To obtain a D/G/R/Z from a risk difference, first convert it to an OR (supplying the
-#' baseline risk) and then use \code{\link{es_from_or_se}}.
+#' A risk difference is not converted to a standardized mean difference (D/G) or a
+#' correlation (R/Z). That would require reconstructing an odds ratio from an assumed
+#' baseline risk, which the risk difference alone does not determine; and because that
+#' baseline risk would be treated as a known constant, the resulting standard errors
+#' would be too small. metaConvert reaches D, G, R and Z only through an odds ratio or a
+#' 2x2 table (the Cox transform \eqn{d = \log(or)\sqrt{3}/\pi}), which need no assumed
+#' baseline risk. To obtain them from a risk difference, convert it to an OR first
+#' (supplying the baseline risk), then use [es_from_or_se()].
 #'
 #' **NNT is always computed from RD:**
 #' \deqn{nnt = \frac{1}{rd}}
@@ -45,18 +44,16 @@
 #' \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
 #' where the SE is derived via the delta method from \eqn{\frac{d(\log RR)}{d(RD)} = \frac{-1}{baseline\_risk - rd}}.
 #'
-#' Note that the conversions to OR and RR assume the baseline risk is a fixed constant.
-#'
-#' The sample sizes (\code{n_exp}, \code{n_nexp}, \code{n_cases}, \code{n_controls} and
-#' \code{n_sample}) are accepted for consistency with the other entry points of the package,
-#' but they enter none of the formulas above: the results depend only on \code{rd},
-#' \code{rd_se} and \code{baseline_risk}.
+#' The conversions to OR and RR assume that the baseline risk is a fixed constant.
 #'
 #' @references
 #' Deeks, J.J. (2002). Issues in the selection of a summary statistic for meta-analysis of clinical trials with binary outcomes. Statistics in Medicine, 21(11), 1575-1600.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -110,6 +107,12 @@ es_from_rd_se <- function(rd, rd_se,
   # standardized families are reached in metaConvert only through the odds ratio
   # or a raw 2x2 table (the Cox transform); see es_from_or_se() / es_from_2x2().
   treatment_risk <- baseline_risk - rd
+  # Near a treatment risk of 0 or 1 the delta-method SEs of log(OR) and log(RR), which
+  # divide by it, become very large but stay exact for the values given (rd = 0.2727
+  # with baseline_risk = 0.273: SE(logOR) = 447, almost no weight). A refusal "within
+  # the rounding of the reported values" was tried and withdrawn (audit 2026-10-07):
+  # stored values lose their trailing zeros, so rd = 0.20 with baseline_risk = 0.25 was
+  # read as rounded to +/- 0.05 and a treatment risk of 0.05 was refused.
   valid_pt <- !is.na(treatment_risk) & treatment_risk > 0 & treatment_risk < 1 &
               !is.na(baseline_risk) & baseline_risk > 0 & baseline_risk < 1
 
@@ -196,7 +199,10 @@ es_from_rd_se <- function(rd, rd_se,
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -254,6 +260,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
     reverse_rd = reverse_rd
   )
 
+  es <- .blank_nnt(es, is.na(rd_se))
   es$info_used <- "rd_ci"
   return(es)
 }
@@ -283,7 +290,10 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #' Higgins, J. P., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (Eds.). (2019). Cochrane handbook for systematic reviews of interventions. John Wiley & Sons.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -342,6 +352,7 @@ es_from_rd_pval <- function(rd, rd_pval,
     reverse_rd = reverse_rd_pval
   )
 
+  es <- .blank_nnt(es, is.na(rd_se))
   es$info_used <- "rd_pval"
   return(es)
 }

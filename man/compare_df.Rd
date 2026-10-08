@@ -2,7 +2,7 @@
 % Please edit documentation in R/main_compare_df.R
 \name{compare_df}
 \alias{compare_df}
-\title{Flag the differences between two dataframes.}
+\title{Flag the differences between two dataframes}
 \usage{
 compare_df(
   df_extractor_1,
@@ -19,15 +19,21 @@ compare_df(
 
 \item{df_extractor_2}{a second dataset. Differences with the first dataset will be flagged in red.}
 
-\item{ordering_columns}{column names that should be used to re-order the two datasets before running the comparisons}
+\item{ordering_columns}{names of the columns used to reorder the two datasets
+before the comparison.}
 
-\item{tolerance}{the cut-off value used to flag differences between two numeric values}
+\item{tolerance}{numeric differences within this tolerance are not flagged
+(default 0: every difference is flagged). It does not apply to categorical
+columns.}
 
-\item{tolerance_type}{must be either 'difference' or 'ratio'}
+\item{tolerance_type}{how \code{tolerance} is read: \code{"ratio"} (default; relative to
+the value) or \code{"difference"} (as an absolute difference).}
 
-\item{output}{type of object returned by the function (see 'Value' section). Must be either 'wide', 'long', 'html', 'html2' or 'xlsx'.}
+\item{output}{type of object returned (see the Value section): \code{"html"}
+(default), \code{"html2"}, \code{"wide"}, \code{"long"} or \code{"xlsx"}.}
 
-\item{file_name}{the name of the generated file (only used when \code{output="xlsx"})}
+\item{file_name}{name of the Excel file created when \code{output = "xlsx"}
+(default \code{"comparison.xlsx"}).}
 }
 \value{
 The rows that include a difference (all identical rows are removed), in one
@@ -49,11 +55,11 @@ carrying columns with either name are refused. \code{ordering_columns} must not
 contain missing values and must identify each row uniquely.
 }
 \description{
-Flag the differences between two dataframes.
+Compares two datasets extracted independently by two reviewers during a
+systematic review and returns the rows that differ.
 }
 \details{
-This function aims to facilitate the comparison of two datasets created by blind data extractors during a systematic review.
-It is a wrapper of several functions from the 'compareDF' package.
+\code{compare_df()} is a wrapper of several functions of the 'compareDF' package.
 }
 \examples{
 df.compare1 = df.compare1[order(df.compare1$author), ]

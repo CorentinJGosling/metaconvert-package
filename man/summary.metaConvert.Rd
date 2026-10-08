@@ -2,7 +2,7 @@
 % Please edit documentation in R/functions_summary.R
 \name{summary.metaConvert}
 \alias{summary.metaConvert}
-\title{Synthesize information of an object of class \dQuote{metaConvert} into a dataframe}
+\title{Summarise a metaConvert object into a data frame of effect sizes}
 \usage{
 \method{summary}{metaConvert}(
   object,
@@ -16,64 +16,58 @@
 )
 }
 \arguments{
-\item{object}{an object of class \dQuote{metaConvert}}
+\item{object}{an object of class \code{metaConvert}, returned by \code{\link[=convert_df]{convert_df()}}.}
 
-\item{digits}{an integer value specifying the number of decimal places for the rounding of numeric values. Default is 3.
-This controls the human-readable \code{es_summary} / \code{es_consistency} strings and the diagnostic
-min/max/dispersion columns. The analysis columns \code{es}, \code{se}, \code{es_ci_lo} and \code{es_ci_up}
-are always returned at full precision, since \code{se} is used as an inverse-variance weight downstream and
-rounding it would bias every pooled estimate.}
+\item{digits}{number of decimal places in the \code{es_summary} and \code{es_consistency}
+text columns and in the diagnostic min/max/dispersion columns (default 3). The
+analysis columns \code{es}, \code{se}, \code{es_ci_lo} and \code{es_ci_up} are never rounded:
+\code{se} becomes an inverse-variance weight, and rounding it would bias every
+pooled estimate.}
 
-\item{flags}{a logical value indicating whether quality/plausibility flags should be generated. Default is TRUE. The \code{flags} column (\code{flags_crude} / \code{flags_adjusted} when \code{split_adjusted = TRUE} and \code{format = "wide"}) includes both input validation flags (generated during \code{\link{convert_df}}) and post-computation quality flags.}
+\item{flags}{whether to add the quality flags (default \code{TRUE}). The \code{flags}
+column (\code{flags_crude} / \code{flags_adjusted} when \code{split_adjusted = TRUE} and
+\code{format_adjusted = "wide"} in \code{\link[=convert_df]{convert_df()}}) holds the messages of the checks
+run on the input data by \code{\link[=convert_df]{convert_df()}} and of the checks run on the computed
+effect sizes.}
 
-\item{flag_options}{a named list of thresholds overriding the defaults (and any options set in \code{\link{convert_df}}).
-Available options:
-\itemize{
-\item \code{smd_max} (default 3): |SMD| above this value is flagged
-\item \code{r_max} (default 0.95): same, for |r|
-\item \code{log_or_max} (default 5): same, for the log-ratio family (|logOR|, |logRR|, |logIRR|, |logHR|)
-\item \code{n_min} (default 10): flag sample sizes below this value
-\item \code{iqr_mult} (default 3): IQR multiplier for the cross-row outlier detection
-\item \code{dispersion_max_smd} / \code{dispersion_max_r} / \code{dispersion_max_logor} (defaults 0.5 / 0.15 / 1.0): maximum absolute deviation of the per-method estimates from their median, for the SMD family (d, g, dw, gw, md, mdw), for r, and for the log-ratio family (logOR, logRR, logIRR, logHR) respectively. Other measures use the SMD value
-\item \code{diff_max_smd} / \code{diff_max_r} / \code{diff_max_logor} (defaults 1.0 / 0.3 / 2.0): maximum min-max ES difference across estimation methods
-\item \code{overlap_min} (default 0.85): minimum CI overlap between the min/max estimates (0-1 scale)
-\item \code{enable_cross_row} (default TRUE): enable/disable the cross-row checks
-\item \code{se_outlier_missing_n} (default FALSE) and \code{se_missing_n_ratio} (default 5): opt-in check (D2c) for a row that reports a standard error but no sample size. The sample-size-normalised SE-outlier checks (D2/D2b) drop such a row silently, so nothing distinguishes "checked and found fine" from "never checked", and no threshold reaches it. When enabled, a dropped row whose \emph{raw} standard error is more than \code{se_missing_n_ratio}-fold tighter than the pool median is flagged. It is confined to rows the normalised checks could not see, so it can add a flag but never change one they raised. Off by default because it is the only check comparing un-normalised standard errors
-\item \code{direction_conflict_min} (default 2): number of significantly-positive and significantly-negative studies needed to raise the direction conflict flag (G1)
-\item \code{direction_conflict_pct} (default 10) and \code{direction_conflict_lone_pct} (default 20): a side of the direction conflict also needs at least this percentage of the pool; a single significant row qualifies on its own when it is at least \code{direction_conflict_lone_pct} percent of the pool (set to \code{Inf} to disable the lone-outlier tier). \code{direction_conflict_info} (default TRUE) reports the majority side of a conflict as \code{[INFO]} and only the minority side as \code{[UNUSUAL]} (FALSE: both sides \code{[UNUSUAL]})
-\item \code{direction_disagreement_min} (default 0.1): the minimum distance from the null (analysis scale) both sides must reach before the cross-method direction disagreement (E5) fires
-\item \code{outlier_min_deviation} (default \code{NULL}, i.e. measure-aware: 1.0 for the SMD and log-ratio families, 0.3 for r/rd, 0.5 for z): minimum absolute deviation from the pool median before an effect size is reported as a cross-row outlier (D1)
-\item \code{se_outlier_min_ratio} (default 3): minimum ratio between a normalised SE and the pool median before it is reported as an SE outlier (D2); \code{se_ratio_extreme} (default 10): ratio above which D2b reports an extreme SE
-\item \code{sd_outlier_ratio} (default 5) and \code{sd_outlier_smd} (default FALSE): cross-row spread check (D3/V27) reporting a row whose SD is at least this many times below the pool median; on by default for md/mdw only, \code{sd_outlier_smd = TRUE} opts the standardised measures in
-\item \code{ignore_sign_reversal} (default FALSE): treat a pool whose min and max estimates are exact sign reversals of each other as a coding-direction issue rather than a discordance
-\item \code{enable_informational} (default FALSE): also emit the \code{[INFO]} checks that are gated (small sample size C6, identical SDs across arms, the t-consistent-but-z-inconsistent user CI note)
-\item \code{group_ratio_max} (default 10): flag an n_exp/n_nexp imbalance above this ratio (C10)
-\item \code{alpha_max} / \code{icc_max} / \code{omega_max} (defaults 0.99): near-perfect reliability coefficients (C7/C8/C9)
-\item \code{sd_ratio_max} (default 10): Tier-1, flag an SD ratio between arms above this value; \code{sd_ratio_bl_ep_min} (default 0.7): Tier-1 V18, flag a baseline/endpoint SD ratio below this value; \code{baseline_imbalance_max} (default 0.30): Tier-1 V21, flag a standardised baseline imbalance above this value
-\item \code{templated_min_match} (default 3): Tier-1 V23, number of non-integer values a cross-study identical block must share
-\item \code{paired_as_indep_tol} (default 0.07): Tier-1 V26, tolerance on the implied critical value when testing whether a within-subject CI was built with the independent-groups SE
-\item \code{range_sd_lo_mult} / \code{range_sd_hi_mult} (defaults 0.5 / 2.5): Tier-1 V29, band (as multiples of Wan's expected range/SD ratio) outside which a reported range and SD are inconsistent
-\item \code{margin_range_min} (default 0.3): Tier-1 V35 (\code{measure = "r"}/\code{"z"} pools built from 2x2 tables), the spread of event rates across the pool above which, when the pool also reaches below 0.10 or above 0.90, an \code{[INFO]} note discloses that the tetrachoric correlation is weakly identified at extreme margins
-\item \code{floor_position_severe} / \code{floor_position_mild} (defaults 0.20 / 0.28): Tier-1 V44, standardised floor positions below which the closed-form reliability variance is reported as unreliable (\code{[UNUSUAL]} / \code{[INFO]})
-\item \code{flag_group} (default NULL): one or more input-column names (e.g. \code{"outcome"} or \code{c("outcome", "subgroup")}) used to scope the cross-row checks (ES/SE/SD outliers, direction conflict, study-duplication, NNT-type and standardizer mixing). With the default \code{NULL} the whole dataset is one pool. Set it for multivariate / multi-outcome data, where a deviation or a repeated \code{study_id} is only meaningful within a group of comparable rows; a study contributing several outcomes is then no longer flagged as a duplicate, and outliers are judged against same-group peers. Per-row and cross-method checks, and the byte-identical templated-data check (V23), are unaffected.
-}}
+\item{flag_options}{a named list of thresholds for the quality flags, overriding
+the defaults and any values set in \code{\link[=convert_df]{convert_df()}}. The options and their
+defaults are listed under "Flag options" in Details. Options that tune the
+checks of the input data must be passed to \code{\link[=convert_df]{convert_df()}}: given to
+\code{summary()}, they have no effect.}
 
-\item{guidance}{a logical value indicating whether missing data guidance should be generated for rows where the effect size is NA. Default is TRUE. When enabled, a column \code{es_guidance} (or \code{es_guidance_crude}/\code{es_guidance_adjusted}) is appended, listing the closest estimation methods and which specific columns are missing.}
+\item{guidance}{whether to add, for rows without an effect size, the closest
+calculation methods and the input columns they still need (default \code{TRUE}).
+The column is \code{es_guidance}, or \code{es_guidance_crude} / \code{es_guidance_adjusted}.}
 
-\item{include_raw}{a logical value indicating whether the raw input columns should be appended after the effect size columns in the returned dataframe. Default is TRUE.}
+\item{include_raw}{whether the input columns are appended after the effect size
+columns (default \code{TRUE}).}
 
-\item{formulas}{a logical value indicating whether the sensitivity of each effect size to the choice of conversion formula (\code{or_to_rr}, \code{cor_to_smd}, \code{pre_post_to_smd}, ...) should be reported. Default is FALSE. When TRUE, a concise \code{[FORMULA]} message is appended to the flags column for every comparison whose estimate depends on such a choice, and the complete table of alternative estimates (as returned by \code{\link{es_formulas}}) is attached as the \code{"formulas"} attribute. \code{\link{es_formulas}} re-estimates one effect size per comparison, so the message is appended only where the reported \code{info_used} is the type of input data that estimate was derived from: an estimate obtained from other input data is left unannotated, even when it belongs to the same comparison. This reports methodological uncertainty rather than a data quality problem: unlike the \code{[DISCORDANT]} flags, a discrepancy between conversion formulae reflects differing statistical assumptions rather than an extraction error. Each alternative formula requires one additional evaluation of \code{\link{convert_df}}.}
+\item{formulas}{whether to report how much each effect size depends on the
+choice of conversion formula (\code{or_to_rr}, \code{cor_to_smd}, \code{pre_post_to_smd},
+...). Default \code{FALSE}. When \code{TRUE}, a \verb{[FORMULA]} message is added to the
+flags column of each row whose estimate depends on such a choice, and the full
+table of alternative estimates (as returned by \code{\link[=es_formulas]{es_formulas()}}) is attached as
+the \code{"formulas"} attribute. \code{\link[=es_formulas]{es_formulas()}} re-estimates one effect size per
+comparison, so the message appears only on rows whose \code{info_used} is the
+input data of that estimate. A \verb{[FORMULA]} message describes a difference in
+statistical assumptions; it does not suggest an extraction error. Each
+alternative formula requires one more run of \code{\link[=convert_df]{convert_df()}} on the whole
+dataset (about 30 runs for an SMD or an odds ratio), so on a few hundred rows
+this can take a minute or more.}
 
-\item{...}{other arguments that can be passed to the function}
+\item{...}{not used.}
 }
 \value{
-This function returns a dataframe with many columns. We present below the information stored in each column of the returned dataframe
+A data frame with, by default, one row per comparison (see \code{main_es} and
+\code{format_adjusted} in \code{\link[=convert_df]{convert_df()}} for the other layouts). Columns marked \code{*}
+below carry the suffix \verb{_crude} or \verb{_adjusted} when crude and adjusted
+estimates are shown in separate columns (\code{split_adjusted = TRUE} with
+\code{format_adjusted = "wide"} in \code{\link[=convert_df]{convert_df()}}), and no suffix otherwise.
 
-\strong{1. Raw user information.}
-The first columns placed at the left of the returned dataset are simply information provided
-by the users to facilitate the identification of each row.
-If the following columns are missing in the original dataset, these columns will not appear in
-the returned dataset.
+\strong{1. Row identifiers.}
+The first columns copy the identifiers of each row from the input data. A
+column absent from the input is absent from the output.
 
 \tabular{ll}{
 \code{row_id} \tab Row number in the original dataset.\cr
@@ -93,29 +87,14 @@ the returned dataset.
 }
 
 \strong{2. Information on generated effect sizes.}
-Then, the function returns information on calculations. For example, users can retrieve
-the effect size measure estimated, the number and type(s) of input data allowing to estimate the
-chosen effect size measure, and the method used to obtain a unique effect size if overlapping
-input data were available.
-These columns could have several suffix.
-\itemize{
-\item If users requested to separate crude and adjusted estimates,
-then the following columns will be presented with both a "_crude" suffix and a "_adjusted" suffix.
-\item If users did not request to separate the presentation of crude and adjusted estimates, the following columns
-will have no suffix.
-}
-
-For example, let's take column "all_info". It can be "all_info_crude" (all input data used to estimate any crude effect size),
-"all_info_adjusted" (all input data leading to estimate any adjusted effect size),
-or "all_info" (all input data leading to estimate any crude or adjusted effect sizes).
-
-To facilitate the presentation, we thus refer to these columns as \code{name_of_the_column*},
-the \code{*} meaning that it could end by _crude, _adjusted or "".
+These columns describe the calculations: the measure estimated, the number and
+types of input data available for it, and the method that gave the main effect
+size.
 
 \tabular{ll}{
 \code{all_info*} \tab list of input data available in the dataset that was used to estimate any effect size measure.\cr
 \tab \cr
-\code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was ENTERED as (\code{user_es_original_measure_*}), which records the provenance of the conversion; the effect size itself is always on the requested scale.\cr
+\code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}), which records where the conversion started; the effect size itself is always on the requested scale.\cr
 \tab \cr
 \code{info_measure*} \tab input data available to estimate the requested effect size measure.\cr
 \tab \cr
@@ -128,10 +107,7 @@ the \code{*} meaning that it could end by _crude, _adjusted or "".
 }
 
 \strong{3. Main effect size.}
-The following columns contain the key information, namely, the main effect size + standard error + 95\% CI.
-
-Again, the suffix of these columns can vary depending on the separation of effect sizes
-estimated from crude and adjusted input data.
+The main effect size, its standard error and its 95\% CI.
 
 \tabular{ll}{
 \code{es*} \tab main effect size value.\cr
@@ -142,17 +118,14 @@ estimated from crude and adjusted input data.
 \tab \cr
 \code{es_ci_up*} \tab upper bound of the 95\% CI around the effect size.\cr
 \tab \cr
+\code{se_source*} \tab for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} and \code{"sem"} only: where the standard error came from, \code{"closed_form"} (computed from the sample size and the number of items or measurements; \code{"df"} for an SEM, computed from its degrees of freedom), \code{"reported_se"}, \code{"reported_ci"} or \code{"user_input"}. Reviews following the COSMIN guidance for systematic reviews of measurement instruments report which estimates rely on a computed standard error.\cr
+\tab \cr
 }
 
-\strong{4. Overlapping effect sizes}
-These columns are useful ONLY if a given comparison (i.e., row) has multiple input data
-enabling to compute the requested effect size measure.
-
-These columns identify the smallest/largest effect size per comparison,
-and some indicators of consistency.
-
-Again, the suffix of these columns can vary depending on the separation of effect sizes
-estimated from crude and adjusted input data.
+\strong{4. Overlapping effect sizes.}
+These columns are useful only when a row has several types of input data for
+the requested measure. They identify the smallest and the largest effect size
+of the row, with indicators of their agreement.
 
 \tabular{ll}{
 \code{min_info*} \tab type of input data leading to the smallest effect size for the comparison.\cr
@@ -185,46 +158,54 @@ estimated from crude and adjusted input data.
 \tab \cr
 \code{overlap_min_max*} \tab \% of overlap between the 95\% CIs of the largest/smallest effect sizes for the comparison.\cr
 \tab \cr
-\code{dispersion_es*} \tab maximum absolute deviation of the effect sizes from their median for the comparison (used by the cross-method discordance check).\cr
+\code{dispersion_es*} \tab maximum absolute deviation of the effect sizes from their median for the comparison (used by the check of agreement between methods).\cr
 \tab \cr
 }
 
-\strong{5. Quality/plausibility flags}
-When \code{flags = TRUE} (the default), a flags* column is added, containing
-the semicolon-separated list of issues detected for the row (empty when none).
+\strong{5. Quality flags.}
+When \code{flags = TRUE} (the default), a \verb{flags*} column lists the issues detected
+for the row, separated by semicolons (empty when none).
 
 \tabular{ll}{
-\code{flags*} \tab quality/plausibility flags for the effect size in this row.\cr
+\code{flags*} \tab quality flags for the effect size in this row.\cr
 \tab \cr
 }
 
-Flag categories:
+The checks cover:
 \itemize{
-\item \strong{A (Numeric integrity)}: Inf/NaN values, negative SE, inverted CI, ES outside CI
-\item \strong{B (Bounds violations)}: correlation outside \eqn{[-1,1]}, non-positive OR/RR, NNT in (-1,1), proportion outside \eqn{[0,1]}, RD outside \eqn{[-1,1]}
-\item \strong{C (Plausibility)}: unusually large SMD, zero SE, high correlation, large logOR/logRR, small sample size
-\item \strong{D (Cross-row outliers)}: ES or SE is an outlier relative to other rows (IQR method)
-\item \strong{E (Internal consistency)}: high dispersion across estimation methods, low/zero CI overlap, large min-max difference, direction disagreement across methods, mixed standardisers / z-transforms / NNT types across rows
-\item \strong{F (SE vs sample size)}: implausibly small or large standard error for the sample size
-\item \strong{G (Cross-row direction conflict)}: significantly positive and significantly negative studies in the same pool
-\item \strong{H (Cross-row duplication)}: several rows sharing the same \code{study_id}
+\item numeric integrity: Inf/NaN values, negative SE, inverted CI, effect size
+outside its CI;
+\item bounds: correlation outside -1 to 1, non-positive OR/RR, NNT between -1 and 1,
+proportion outside 0 to 1, RD outside -1 to 1;
+\item plausibility: unusually large SMD, zero SE, high correlation, large logOR or
+logRR, small sample size;
+\item outliers: an effect size or SE far from those of the other rows (IQR method);
+\item agreement between methods: high dispersion, low or zero CI overlap, large
+min-max difference, opposite directions, and rows that mix standardizers,
+z-transforms or NNT types;
+\item standard error versus sample size: an SE implausibly small or large for the
+sample size;
+\item direction conflict: significantly positive and significantly negative studies
+in the same pool;
+\item duplication: several rows sharing the same \code{study_id}.
 }
-Every message starts with a severity tag: \code{[INVALID]} (arithmetically impossible),
-\code{[UNUSUAL]} (verify the extraction), \code{[DISCORDANT]} (estimation methods disagree),
-\code{[INFO]} (a disclosure, nothing to fix). The Tier-1 input-validation messages
-generated by \code{\link{convert_df}} (V-checks) are merged into the same column.
 
-Two further columns summarise the row in words: \code{es_summary*} (the selected
-estimate, its interval and the method it came from) and \code{es_consistency*}
-(the agreement between the estimation methods available for the row); their
-rounding is governed by \code{digits}. With \code{format_adjusted = "long"} an
-\code{adjusted_input} column (TRUE/FALSE) says whether the row holds the adjusted
-or the crude estimate.
+Every message starts with a severity tag: \verb{[INVALID]} (arithmetically
+impossible), \verb{[UNUSUAL]} (verify the extraction), \verb{[DISCORDANT]} (calculation
+methods disagree) or \verb{[INFO]} (a disclosure, nothing to fix). Messages from the
+checks of the input data, run by \code{\link[=convert_df]{convert_df()}}, appear in the same column.
 
-\strong{6. Missing data guidance}
-When \code{guidance = TRUE} (the default), an es_guidance* column indicates,
-for rows without an effect size, the closest estimation methods and which
-input columns are missing (empty otherwise).
+Two further columns summarise the row in words: \verb{es_summary*} (the selected
+estimate, its interval and the method it came from) and \verb{es_consistency*} (the
+agreement between the calculation methods available for the row); \code{digits}
+sets their rounding. With \code{format_adjusted = "long"}, an \code{adjusted_input}
+column (TRUE/FALSE) says whether the row holds the adjusted or the crude
+estimate.
+
+\strong{6. Missing data guidance.}
+When \code{guidance = TRUE} (the default), an \verb{es_guidance*} column gives, for rows
+without an effect size, the closest calculation methods and the input columns
+they still need (empty otherwise).
 
 \tabular{ll}{
 \code{es_guidance*} \tab guidance on which columns to add to obtain an effect size.\cr
@@ -232,20 +213,162 @@ input columns are missing (empty otherwise).
 }
 }
 \description{
-Synthesize information of an object of class \dQuote{metaConvert} into a dataframe
+Turns the object returned by \code{\link[=convert_df]{convert_df()}} into a data frame ready for
+meta-analysis. By default, it has one row per comparison, with the main effect
+size, its standard error and 95\% CI, columns comparing the calculation methods,
+quality flags, and guidance for rows where no effect size could be computed.
 }
 \details{
-Summary method for objects of class \dQuote{metaConvert} produced by the \code{\link{convert_df}}
-function. This function automatically:
+For each row, \code{summary()} gathers the effect sizes that \code{\link[=convert_df]{convert_df()}} computed
+from the available input data, and:
 \enumerate{
-\item computes all effect sizes from all available input data
-\item selects, if requested, a  main effect size for each association/comparison using the information passed by
-the user in the \code{es_selected} argument of the \code{convert_df} function
-\item identifies the smallest and largest effect size for each association/comparison
-\item estimates the absolute difference between the smallest and largest effect size for each
-association/comparison
-\item estimates the percentage of overlap between the 95\% confidence intervals of the smallest and
-largest effect size for each association/comparison
+\item keeps a main effect size when requested (\code{main_es = TRUE} in
+\code{\link[=convert_df]{convert_df()}}), following the \code{es_selected} argument of \code{\link[=convert_df]{convert_df()}};
+\item reports the smallest and the largest estimate, their difference and the
+percentage of overlap of their 95\% confidence intervals;
+\item adds the quality flags (\code{flags = TRUE}) and, for rows without an effect
+size, the missing-data guidance (\code{guidance = TRUE}).
+}
+\subsection{Flag options}{
+
+\code{flag_options} is a named list; options you leave out keep their default.
+\code{enable_cross_row}, \code{enable_informational} and \code{flag_group} act both on the
+checks of the input data, run by \code{\link[=convert_df]{convert_df()}}, and on the checks of the
+computed effect sizes, run by \code{summary()}: pass them to \code{\link[=convert_df]{convert_df()}} to
+change both.
+
+\strong{Plausibility of each effect size.}
+\itemize{
+\item \code{smd_max} (default 3): an SMD whose absolute value exceeds this value is
+flagged.
+\item \code{r_max} (default 0.95): same, for the absolute value of r.
+\item \code{log_or_max} (default 5): same, for the log-ratio measures (logOR, logRR,
+logIRR, logHR).
+\item \code{n_min} (default 10): sample sizes below this value are flagged (a note shown
+only with \code{enable_informational = TRUE}).
+\item \code{group_ratio_max} (default 10): an n_exp/n_nexp imbalance above this ratio is
+flagged.
+\item \code{alpha_max}, \code{icc_max}, \code{omega_max} (default 0.99 each): reliability
+coefficients above this value are flagged as near-perfect.
+}
+
+\strong{Agreement between the methods of one row.}
+\itemize{
+\item \code{dispersion_max_smd} / \code{dispersion_max_r} / \code{dispersion_max_logor} (defaults
+0.5 / 0.15 / 1.0): largest accepted absolute deviation of the per-method
+estimates from their median, for the standardized mean differences (d, g, dw,
+gw), for r, and for the log-ratio family (logOR, logRR, logIRR, logHR). Other
+measures use the SMD value, except md, mdw and nnt, whose units are each study's
+own and which are not checked.
+\item \code{diff_max_smd} / \code{diff_max_r} / \code{diff_max_logor} (defaults 1.0 / 0.3 / 2.0):
+largest accepted difference between the smallest and the largest estimate (not
+checked for md, mdw and nnt).
+\item \code{overlap_min} (default 0.85): smallest accepted overlap between the
+confidence intervals of the smallest and the largest estimate (0-1 scale).
+\item \code{direction_disagreement_min} (default 0.1): the smallest and the largest
+estimate are reported as pointing in opposite directions only when both are
+at least this far from the null (analysis scale).
+\item \code{ignore_sign_reversal} (default FALSE): when, in every row with several
+estimates, the smallest and the largest are exact sign reversals of each
+other, treat this as a coding-direction issue, not a disagreement.
+}
+
+\strong{Comparison between rows.}
+\itemize{
+\item \code{enable_cross_row} (default TRUE): run the checks that compare rows with each
+other.
+\item \code{flag_group} (default NULL): one or more column names (e.g. \code{"outcome"} or
+\code{c("outcome", "subgroup")}) defining the groups of comparable rows within
+which the cross-row checks run (outliers, direction conflict, duplicated
+\code{study_id}, mixed NNT types or standardizers). With \code{NULL}, the whole dataset
+is one pool. Set it for multi-outcome data: a study contributing several
+outcomes is then no longer flagged as a duplicate, and outliers are judged
+against rows of the same group. Checks within a row, and the check for
+byte-identical statistics across studies, are unaffected.
+\item \code{iqr_mult} (default 3): IQR multiplier of the outlier checks.
+\item \code{outlier_min_deviation} (default \code{NULL}, which uses 1.0 for d, g, dw, gw and the
+log-ratio families, 0.3 for r, rp and rd, 0.5 for z and zp, 0.5 for the SEM on the
+log scale, and for alpha, the ICC and omega 0.5 on the Bonett and Fisher scales,
+0.08 on the Hakstian-Whalen scale and 0.05 on the raw scale; no minimum for the
+other measures, such as md, mdw, nnt and proportions): smallest absolute deviation
+from the pool median for an effect size to be reported as an outlier.
+\item \code{se_outlier_min_ratio} (default 3): smallest ratio between a size-normalised
+standard error and the pool median for the SE to be reported as an outlier;
+\code{se_ratio_extreme} (default 10): ratio above which it is reported as extreme.
+\item \code{se_outlier_missing_n} (default FALSE) and \code{se_missing_n_ratio} (default 5):
+the SE outlier checks normalise each SE by the sample size, so a row that
+reports an SE but no sample size is left out of them without any message.
+With \code{se_outlier_missing_n = TRUE}, such a row is flagged when its raw SE is
+more than \code{se_missing_n_ratio} times smaller than the pool median. This can
+add a flag but never change another one. It is off by default because it is
+the only check that compares standard errors not adjusted for sample size.
+\item \code{sd_outlier_ratio} (default 5) and \code{sd_outlier_smd} (default FALSE): flag a
+row whose SD is at least \code{sd_outlier_ratio} times below the pool median. The
+check runs by default for \code{md} and \code{mdw} only; \code{sd_outlier_smd = TRUE}
+extends it to the standardized measures.
+\item \code{direction_conflict_min} (default 2), \code{direction_conflict_pct} (default 10),
+\code{direction_conflict_lone_pct} (default 20) and \code{direction_conflict_info}
+(default TRUE): a pool is flagged when it holds both significantly positive
+and significantly negative studies. Each side needs at least
+\code{direction_conflict_min} studies and \code{direction_conflict_pct} percent of the
+pool, unless it is a single significant row making up at least
+\code{direction_conflict_lone_pct} percent of the pool (\code{Inf} disables this
+exception). With \code{direction_conflict_info = TRUE}, the majority side is
+reported as \verb{[INFO]} and the minority side as \verb{[UNUSUAL]}; with \code{FALSE}, only
+the minority side is flagged.
+}
+
+\strong{Checks of the input data (pass these to \code{\link[=convert_df]{convert_df()}}).}
+\itemize{
+\item \code{sd_ratio_max} (default 10): SD ratio between arms above which a row is
+flagged.
+\item \code{sd_ratio_bl_ep_min} (default 0.7): baseline/endpoint SD ratio below which a
+row is flagged.
+\item \code{baseline_imbalance_max} (default 0.30): standardised baseline imbalance above
+which a row is flagged.
+\item \code{templated_min_match} (default 3): number of non-integer values that a block
+of statistics identical across studies must share to be flagged.
+\item \code{paired_as_indep_tol} (default 0.07): tolerance on the implied critical value
+when testing whether a within-subject CI was built with the
+independent-groups SE.
+\item \code{range_sd_lo_mult} / \code{range_sd_hi_mult} (defaults 0.5 / 2.5): band, in
+multiples of Wan's expected range/SD ratio, outside which a reported range
+and SD are flagged as inconsistent.
+\item \code{margin_range_min} (default 0.3): for \code{measure = "r"} or \code{"z"} pools built
+from 2x2 tables, the spread of event rates across the pool above which, when
+the pool also reaches below 0.10 or above 0.90, an \verb{[INFO]} note says that the
+tetrachoric correlation is weakly identified at extreme margins.
+\item \code{floor_position_severe} / \code{floor_position_mild} (defaults 0.20 / 0.28):
+standardised floor positions below which the reliability standard error
+computed from n and k (the number of items) is reported as unreliable
+(\verb{[UNUSUAL]} / \verb{[INFO]}).
+\item \code{omega_hs_suspect_max} (default 0.40): an omega recorded as
+\code{omega_type = "total"} or \code{"subscale"} at or below this value is flagged
+\verb{[UNUSUAL]} as a possible omega_hierarchical_subscale (the specific factor's
+share of a subscale score) entered under the wrong label; \code{0} disables the
+check.
+\item \code{overlap_tol} (default 0.02): used only when the data contain a \code{cohort_id}
+column (an identifier shared by every row and every paper that describe the
+same participants). Within a pool, the check flags one cohort reported by two
+papers, and a row whose \code{n_sample} equals, within \verb{max(2, overlap_tol x n)},
+the sum of other rows of the same cohort (a sample beside its subgroups).
+\item \code{reliability_se_min_ratio} (default 0.5): a reported standard error of alpha,
+omega or an ICC, or the one implied by its reported interval, below this
+multiple of the standard error computed from n and k (the number of items or
+measurements) is flagged \verb{[UNUSUAL]} as narrower than the sample size allows,
+since it sets the row's weight. Under \code{measure = "sem"}, the same ratio
+applies to a reported SEM or SDC standard error or interval, read on the log
+scale against \eqn{\sqrt{1/(2\,df)}} with the largest df the design allows,
+\eqn{(n - 1)(k - 1)}.
+}
+
+\strong{Optional notes.}
+\itemize{
+\item \code{enable_informational} (default FALSE): also show the optional \verb{[INFO]} notes
+(small sample size, identical SDs in both arms, identical means in both arms, a
+zero cell in a 2x2 table, a possible change score entered as an endpoint, and a
+user-entered CI whose width matches a t but not a z critical value).
+}
 }
 }
 \examples{
@@ -255,6 +378,6 @@ summary(
   digits = 5)
 }
 \seealso{
-\code{\link{metaConvert-package}} for the formatting of well-formatted datasets\cr
+\code{\link{data_extraction_sheet}} for the expected format of the dataset\cr
 \code{\link{convert_df}} for estimating effect sizes from a dataset\cr
 }

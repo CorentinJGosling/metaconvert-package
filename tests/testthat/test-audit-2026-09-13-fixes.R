@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 # Regression tests for the P2 findings of the 2026-09-13 targeted audit
 # (audit/2026-09-13-targeted/REPORT.md). Each block names the finding it pins and fails
 # on the pre-fix tree.

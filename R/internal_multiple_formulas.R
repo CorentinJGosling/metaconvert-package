@@ -210,9 +210,16 @@
       nchar(gsub("^.+[.]", "", or_ci_up))
     )
 
-    estim <- estimraw::estim_raw(
-      es = or, lb = or_ci_lo, ub = or_ci_up,
-      m1 = n_exp, m2 = n_nexp, dec = n_dec, measure = "or"
+    # estimraw takes square roots of a possibly negative discriminant; its bare
+    # "NaNs produced" warnings carry no information the messages below do not give.
+    estim <- withCallingHandlers(
+      estimraw::estim_raw(
+        es = or, lb = or_ci_lo, ub = or_ci_up,
+        m1 = n_exp, m2 = n_nexp, dec = n_dec, measure = "or"
+      ),
+      warning = function(w) {
+        if (grepl("NaN", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+      }
     )
 
     if (length(estim) != 4) {
@@ -265,7 +272,9 @@
                 "reported event rate.")
       }
 
-      if (length(estim) < numb || length(numb) != 1L) {
+      # The unusable case announced above returns NA here; it used to fall through to
+      # es_from_2x2() on NaN cells and return NaN (audit 2026-10-07).
+      if (length(estim) < numb || length(numb) != 1L || !isTRUE(usable[numb])) {
         # cbind(), to match the other or_to_rr branches. It does NOT remove the
         # list-matrix: this branch's own terminal return below is a data.frame on
         # the successful reconstruction too, and mapply() only simplifies to a
@@ -285,6 +294,15 @@
       )
 
     } else {
+      if (!isTRUE(.estimraw_usable(list(estim)))) {
+        warning("or_to_rr = 'dipietrantonj': the 2x2 reconstruction has no real ",
+                "solution for or = ", or, " with the supplied confidence interval and ",
+                "group sizes, so the risk ratio is returned as NA. This is expected ",
+                "when the outcome is not rare. Use another 'or_to_rr' method, or ",
+                "supply the 2x2 counts directly.")
+        return(cbind(logrr = NA_real_, logrr_se = NA_real_,
+                     logrr_ci_lo = NA_real_, logrr_ci_up = NA_real_))
+      }
       calc_dipie <- es_from_2x2(
         n_cases_exp = estim$a[1],
         n_controls_exp = estim$b[1],
@@ -908,7 +926,7 @@
                        " does not admit a finite odds ratio for this interval")
               },
               ". Grant's conversion requires RR * baseline_risk < 1 for the point ",
-              "estimate AND both confidence limits; the upper limit is the largest ",
+              "estimate and both confidence limits; the upper limit is the largest ",
               "of the three and so fails first. The odds ratio, its standard error ",
               "and both limits are returned as NA rather than a finite estimate with ",
               "a missing variance. Use rr_to_or = 'metaumbrella' or 'transpose', ",
@@ -1003,9 +1021,16 @@
       nchar(gsub("^.+[.]", "", rr_ci_up))
     )
 
-    estim <- estimraw::estim_raw(
-      es = rr, lb = rr_ci_lo, ub = rr_ci_up,
-      m1 = n_exp, m2 = n_nexp, dec = n_dec, measure = "rr"
+    # estimraw takes square roots of a possibly negative discriminant; its bare
+    # "NaNs produced" warnings carry no information the messages below do not give.
+    estim <- withCallingHandlers(
+      estimraw::estim_raw(
+        es = rr, lb = rr_ci_lo, ub = rr_ci_up,
+        m1 = n_exp, m2 = n_nexp, dec = n_dec, measure = "rr"
+      ),
+      warning = function(w) {
+        if (grepl("NaN", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+      }
     )
     if (length(estim) != 4) {
       # See the matching guard in the or_to_rr branch above: estimraw can return
@@ -1041,7 +1066,9 @@
                 "reported event rate.")
       }
 
-      if (length(estim) < numb || length(numb) != 1L) {
+      # The unusable case announced above returns NA here; it used to fall through to
+      # es_from_2x2() on NaN cells and return NaN (audit 2026-10-07).
+      if (length(estim) < numb || length(numb) != 1L || !isTRUE(usable[numb])) {
         return(cbind(logor = NA_real_, logor_se = NA_real_,
                      logor_ci_lo = NA_real_, logor_ci_up = NA_real_))
       }
@@ -1053,6 +1080,15 @@
         n_controls_nexp = estim[[numb]]$d[1]
       )
     } else {
+      if (!isTRUE(.estimraw_usable(list(estim)))) {
+        warning("rr_to_or = 'dipietrantonj': the 2x2 reconstruction has no real ",
+                "solution for rr = ", rr, " with the supplied confidence interval and ",
+                "group sizes, so the odds ratio is returned as NA. This is expected ",
+                "when the outcome is not rare. Use another 'rr_to_or' method, or ",
+                "supply the 2x2 counts directly.")
+        return(cbind(logor = NA_real_, logor_se = NA_real_,
+                     logor_ci_lo = NA_real_, logor_ci_up = NA_real_))
+      }
       calc_dipie <- es_from_2x2(
         n_cases_exp = estim$a[1],
         n_controls_exp = estim$b[1],
@@ -1226,6 +1262,12 @@
 # must not spam the console. That suppression would swallow a warning raised here, so the
 # installation notice is signalled as a message, which survives it.
 .notify_once <- function(key, ...) {
+  # convert_df(verbose = FALSE) sets "quiet" for the duration of the call (audit
+  # 2026-10-07: these notes printed whatever verbose said). The key is not marked, so
+  # the note still appears once on the next verbose run.
+  if (isTRUE(get0("quiet", envir = .mcv_notices, ifnotfound = FALSE))) {
+    return(invisible(NULL))
+  }
   if (isTRUE(get0(key, envir = .mcv_notices, ifnotfound = FALSE))) {
     return(invisible(NULL))
   }
@@ -2485,12 +2527,12 @@
   if (context == "mean_change") {
     paste0(
       "For mean change data, two standardization methods are available:\n\n",
-      "  - 'morris_drm' (alias: 'cooper'): Raw score standardizer [DEFAULT]\n",
+      "  - 'morris_drm' (alias: 'cooper'): Raw score standardizer (default)\n",
       "      d_rm = (mean_change / sd_change) * sqrt(2*(1-r))\n",
-      "      REQUIRES pre-post correlation (r). Converts d_z to d_rm.\n\n",
+      "      Requires the pre-post correlation (r). Converts d_z to d_rm.\n\n",
       "  - 'morris_dz': Change score standardizer\n",
       "      d_z = mean_change / sd_change\n",
-      "      INDEPENDENT of r. Direct standardization by change SD.\n\n",
+      "      Independent of r. Direct standardization by change SD.\n\n",
       "Other methods not applicable:\n",
       "  - 'bonett': requires baseline SD (not available with mean change data)\n",
       "  - 'morris_dav': requires separate pre/post SDs (not available)\n\n",
@@ -2499,12 +2541,12 @@
   } else if (context == "paired_t") {
     paste0(
       "For paired t-test data, two standardization methods are available:\n\n",
-      "  - 'morris_drm' (alias: 'cooper'): Raw score standardizer [DEFAULT]\n",
+      "  - 'morris_drm' (alias: 'cooper'): Raw score standardizer (default)\n",
       "      d_rm = t * sqrt(2*(1-r)/n)\n",
-      "      REQUIRES pre-post correlation (r). Most common in meta-analysis.\n\n",
+      "      Requires the pre-post correlation (r). Most common in meta-analysis.\n\n",
       "  - 'morris_dz': Change score standardizer\n",
       "      d_z = t / sqrt(n)\n",
-      "      INDEPENDENT of r. Use when correlation is unknown or when\n",
+      "      Independent of r. Use when correlation is unknown or when\n",
       "      synthesizing with other d_z estimates.\n\n",
       "Note: d_rm and d_z are on different scales. See Morris & DeShon (2002)\n",
       "for guidance on choosing between them."
@@ -2512,15 +2554,17 @@
   } else if (context == "pre_post_means") {
     paste0(
       "For pre-post means data, four standardization methods are available:\n\n",
-      "  - 'bonett': baseline-SD standardizer (Morris 2008 d_ppc2). Sensitive to a\n",
+      "  - 'bonett': baseline-SD standardizer (each arm's own baseline SD, Becker's\n",
+      "      d_ppc1; the pooled baseline SD, Morris 2008 d_ppc2, with pool_sd = TRUE). Sensitive to a\n",
       "      baseline SD that is restricted relative to the endpoint SD (e.g. by\n",
       "      eligibility cut-offs), which inflates the effect size.\n",
       "  - 'morris_drm' (alias: 'cooper'): change SD rescaled by sqrt(2(1-r)) onto\n",
       "      the raw-score metric. Depends on r_pre_post; assumes SD_pre = SD_post.\n",
-      "  - 'morris_dz': change-SD standardizer. Independent of r, but NOT on the\n",
-      "      same metric as an endpoint SMD -- do not pool the two (Cochrane 10.5.2).\n",
+      "  - 'morris_dz': change-SD standardizer. The change SD is rebuilt from the\n",
+      "      pre/post SDs and r_pre_post, so it depends on r. Not on the same metric as\n",
+      "      an endpoint SMD: do not pool the two (Cochrane 10.5.2).\n",
       "  - 'morris_dav': average-SD standardizer (Morris 2008 d_ppc3). Morris\n",
-      "      recommends AGAINST it (2008, p.384): its sampling variance was unknown\n",
+      "      recommends against it (2008, p.384): its sampling variance was unknown\n",
       "      and it is downward-biased when the post-treatment SD inflates.\n\n",
       "No single method is best in all cases; the choice changes the estimand.\n",
       "See Morris (2008) and Morris & DeShon (2002) for detailed comparisons."

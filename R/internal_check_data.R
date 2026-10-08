@@ -181,9 +181,14 @@
     # psychometrics
     "cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
     "cronbach_alpha_ci_up", "n_items",
-    "n_response_categories", "scale_mean", "scale_min",
+    "n_response_categories", "scale_mean", "scale_min", "scale_metric",
     "omega", "omega_se", "omega_ci_lo", "omega_ci_up", "omega_type", "omega_estimator",
+    "omega_matrix",
     "icc", "icc_se", "icc_ci_lo", "icc_ci_up", "n_measurements", "icc_type",
+    # measurement error (measure = "sem")
+    "sem", "sem_se", "sem_ci_lo", "sem_ci_up", "sem_basis",
+    "sdc", "sdc_level", "sdc_ci_lo", "sdc_ci_up",
+    "sd_diff", "loa_lo", "loa_up", "scale_sd", "scale_sd_n", "retest_mean_diff",
     "alpha_type",
     "discard",
     # multi-arm trial pooling
@@ -238,7 +243,14 @@
   # added later is covered without anyone remembering to update it.)
   expected_cols_type[which(expected_cols == "omega_type")] <- "char"
   expected_cols_type[which(expected_cols == "omega_estimator")] <- "char"
+  expected_cols_type[which(expected_cols == "omega_matrix")] <- "char"
+  expected_cols_type[which(expected_cols == "sem_basis")] <- "char"
   expected_cols_type[which(expected_cols == "alpha_type")] <- "char"
+  expected_cols_type[which(expected_cols == "scale_metric")] <- "char"
+  # numeric already by the fall-through, forced like n_items so a future pattern cannot
+  # turn the lot-3 inputs of V62 (scale_sd_n) and the agreement SEM (retest_mean_diff)
+  expected_cols_type[which(expected_cols == "scale_sd_n")] <- "numeric"
+  expected_cols_type[which(expected_cols == "retest_mean_diff")] <- "numeric"
   expected_cols_type[which(expected_cols == "pool_side")] <- "char"
   # per-row Yates flag for chi-square back-derivation
   expected_cols_type[which(expected_cols == "yates_chisq")] <- "logical"
@@ -290,13 +302,16 @@
         commas_and_points <- which(grepl("\\.", x[, idx]) & grepl(",", x[, idx]))
         status <- "ERROR"
         # column_errors[commas_and_points] = paste(column_errors[commas_and_points], "Column '", paste(colnames(x)[idx]), "' contains both '.' and ','. //")
-        stop(paste("Column '", paste(colnames(x)[idx]), "' contains both '.' and ','. //"))
+        stop("Column '", colnames(x)[idx], "' contains both '.' and ',' (row(s) ",
+             paste(commas_and_points, collapse = ", "), "): use a single decimal separator.",
+             call. = FALSE)
         # column_type_errors[commas_and_points] = "ERROR"
       } else if (any(grepl(",", x[, idx]))) {
         commas <- which(grepl(",", x[, idx]))
         status <- ifelse(status == "ERROR", "ERROR", "WARNING")
         column_errors[commas] <- paste(column_errors[commas], "A ',' has been converted to a '.' in column '", paste(colnames(x)[idx]), "' (this is only a warning, not an error). //")
-        warning("A ',' has been converted to a '.' in column '", paste(colnames(x)[idx]), "' (this is only a warning, not an error).")
+        warning("A ',' has been converted to a '.' in column '", colnames(x)[idx],
+                "' (row(s) ", paste(commas, collapse = ", "), ").", call. = FALSE)
         x[, idx] <- gsub(",", ".", x[, idx])
       }
       # NaN is R's own numeric missing value (is.na(NaN) is TRUE) and arises from
@@ -309,7 +324,9 @@
       parsed <- suppressWarnings(as.numeric(as.character(x[, idx])))
       not_num_i <- which(!is.na(x[, idx]) & is.na(parsed) & !is.nan(parsed))
       if (length(not_num_i) > 0) {
-        stop("Non-numeric characters ('", paste(unique(x[not_num_i, idx]), collapse = " ' / ' "), "') in column '", paste(colnames(x)[idx], "'. //"))
+        stop("Non-numeric characters ('", paste(unique(x[not_num_i, idx]), collapse = "', '"),
+             "') in the numeric column '", colnames(x)[idx], "' (row(s) ",
+             paste(not_num_i, collapse = ", "), ").", call. = FALSE)
       }
       # convert numeric columns to numeric format
       x[, idx] <- parsed

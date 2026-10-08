@@ -35,20 +35,31 @@ es_from_med_quarts(
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_med}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 }
 \description{
 Convert median and interquartile range of two independent groups into several effect size measures
 }
 \details{
-This function first converts a Cohen's d (D), Hedges' g (G) and mean difference (MD)
+This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
 from the medians and interquartile ranges of two independent groups.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
@@ -59,20 +70,19 @@ Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the C
 \deqn{mean\_sd\_nexp = \frac{q3\_nexp - q1\_nexp}{2*qnorm(\frac{0.75*n\_nexp - 0.125}{n\_nexp+0.25})}}
 
 The denominator shown above is a large-sample approximation. When \eqn{Q = (n - 1)/4}
-is no greater than 50 - that is, for group sample sizes up to 201 - the tabulated
+is no greater than 50, that is, for group sample sizes up to 201, the tabulated
 constant of Wan et al. (2014) is used in its place. Wan's Table 2 is indexed by
 \eqn{Q} and assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the paper gives no rule,
 and this function (like the \pkg{meta} package) reads the entry at
 \eqn{\lceil Q \rceil}, i.e. the constant of the next tabulated sample size. That
-constant is slightly larger than the closed form above (by 8\\% at \eqn{n = 6},
-3.6\\% at \eqn{n = 10}, 0.5\\% at \eqn{n = 20}), so the recreated SD is
-correspondingly smaller at such \eqn{n}.
+constant is slightly larger than the closed form above, so the recreated SD is
+smaller at such \eqn{n}: by 8\% at \eqn{n = 6}, 3.6\% at \eqn{n = 10} and 0.5\% at
+\eqn{n = 20}.
 
 \strong{From these means+SD, the function computes MD, D and G} using formulas
 described in \code{\link{es_from_means_sd}()}.
 
-\strong{To estimate other effect size measures},
-calculations of the \code{\link{es_from_cohen_d}()} are applied.
+The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_med_quarts(

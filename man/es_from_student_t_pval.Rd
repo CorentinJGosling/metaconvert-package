@@ -20,14 +20,25 @@ es_from_student_t_pval(
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the generated \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
+scale of the returned \code{z}.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_student_t_pval}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -46,11 +57,12 @@ Convert a Student's t-test p-value to several effect size measures
 This function converts the Student's t-test p-value into a t-value,
 and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 
-\strong{To convert the p-value into a t-value,} the following formula is used (table 12.1 in Cooper):
-\deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2)}
+\strong{To convert the p-value into a t-value,} the following formula is used (table 12.1 in Cooper),
+taking the upper tail so that the recovered t is positive:
+\deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 
-Note that a two-sided p-value carries no direction, so the recovered t (and hence the
+A two-sided p-value carries no direction, so the recovered t (and hence the
 generated effect sizes) are always non-negative. Use \code{reverse_student_t_pval} to
 encode the correct sign for effects that favour the non-experimental group. The same
 equal-variance (Student, not Welch) assumption as \code{\link{es_from_student_t}} applies.

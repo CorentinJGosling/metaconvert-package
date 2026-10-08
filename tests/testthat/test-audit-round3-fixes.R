@@ -1,3 +1,7 @@
+# Long-running file (10 s to 2 min): run locally and by checks.R, which set
+# NOT_CRAN = "true", and skipped on CRAN to keep the check time reasonable.
+skip_on_cran()
+
 # Third-round audit fixes (2.0.1). Every assertion here is pinned to an EXTERNAL
 # reference -- metafor 5.0.1, a closed form with a citation, or an identity the
 # package's own forward map must satisfy -- never to a value the code once produced.

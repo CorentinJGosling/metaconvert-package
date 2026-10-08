@@ -20,14 +20,24 @@ es_from_cohen_d(
 
 \item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
 
-\item{smd_to_cor}{formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).}
+\item{smd_to_cor}{formula used to convert the standardized mean difference into a
+correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
+(point-biserial correlation). See Details.}
 
-\item{smd_var}{name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.}
+\item{smd_var}{sampling-variance formula for the standardized mean difference:
+\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
+by the squared small-sample correction factor J^2 (about 10\% on the standard
+error with 10 participants, under 2\% from 50),
+\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
+effect size is the same.}
 
 \item{reverse_d}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 }
 \value{
-This function estimates and converts between several effect size measures.
+A data frame with one row per input value. Each effect size measure listed below
+comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
+95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
+(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -64,7 +74,7 @@ Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the C
 \deqn{logor\_se = \sqrt{\frac{cohen\_d\_se^2 * \pi^2}{3}}}
 \deqn{logor\_lo = logor - logor\_se * qnorm(.975)}
 \deqn{logor\_up = logor + logor\_se * qnorm(.975)}
-Note that this conversion assumes that responses within the two groups follow logistic distributions.
+This conversion assumes that responses within the two groups follow logistic distributions.
 
 \strong{To estimate the correlation coefficient and its standard error}, various formulas can be used.
 
@@ -87,14 +97,15 @@ Note that this conversion assumes that responses within the two groups follow lo
 \deqn{R\_ci\_lo = \frac{1}{a} * tanh(\frac{Z\_lo}{a})}
 \deqn{R\_ci\_up = \frac{1}{a} * tanh(\frac{Z\_up}{a})}
 
-Note: this \eqn{Z} is Jacobs & Viechtbauer's (2017) variance-stabilizing transform of the
-biserial correlation (with variance \eqn{1/(n-1)}), which is analogous to, but not the
-same as, Fisher's \eqn{atanh(R)} z-transform for a Pearson correlation (the two coincide
-only as the effect approaches 0). It is intended for constructing the confidence interval
-of a single coefficient. For a meta-analysis that mixes standardized-mean-difference and
-genuine-correlation studies, pool on the correlation (\eqn{R}) scale, where biserial and
-product-moment correlations are directly comparable (Jacobs & Viechtbauer, 2017), rather
-than on this \eqn{Z} scale (which summary() labels "Fisher's z" for all correlation inputs).
+\strong{The Z of \code{"viechtbauer"} is not Fisher's z.} It is the variance-stabilizing
+transform of the biserial correlation of Jacobs and Viechtbauer (2017), with variance
+\eqn{1/(n-1)}. It resembles Fisher's \eqn{atanh(R)} but coincides with it only as the
+effect approaches 0, and it is meant for the confidence interval of a single
+coefficient. To pool standardized-mean-difference studies with correlation studies,
+pool on the R scale, where biserial and product-moment correlations are comparable
+(Jacobs and Viechtbauer, 2017), not on this Z scale, which \code{summary()} labels
+"Fisher's z" for all correlation inputs. \code{smd_to_cor = "lipsey_cooper"} (B below)
+returns Fisher's z.
 
 \strong{B.} To estimate the correlation coefficient according to Cooper et al. (2019) (formulas 12.40-42)
 and Borenstein et al. (2009) (formulas 54-56),
@@ -104,13 +115,15 @@ the following formulas are used (\code{smd_to_cor="lipsey_cooper"}):
 \deqn{a = \frac{(n\_exp + n\_nexp)^2}{(n\_exp*n\_nexp)}}
 \deqn{var\_R = \frac{a^2 * cohen\_d\_se^2}{(cohen\_d^2 + a)^3}}
 \deqn{R\_se = \sqrt{R\_var}}
-\deqn{R\_ci\_lo = R - qt(.975, n\_exp+n\_nexp- 2) * R\_se}
-\deqn{R\_ci\_up = R + qt(.975, n\_exp+n\_nexp- 2) * R\_se}
 \deqn{Z = atanh(R)}
 \deqn{Z\_var = \frac{cohen\_d\_se^2}{cohen\_d^2 + 1 / (p * (1 - p))}}
 \deqn{Z\_se = \sqrt{Z\_var}}
 \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
 \deqn{Z\_ci\_up = Z + qnorm(.975) * Z\_se}
+The interval of \eqn{R} is the back-transformed interval of \eqn{Z}, so it stays
+between -1 and 1:
+\deqn{R\_ci\_lo = tanh(Z\_ci\_lo)}
+\deqn{R\_ci\_up = tanh(Z\_ci\_up)}
 }
 \examples{
 es_from_cohen_d(cohen_d = 1, n_exp = 20, n_nexp = 20)

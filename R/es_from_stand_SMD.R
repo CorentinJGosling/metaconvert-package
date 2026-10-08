@@ -3,8 +3,15 @@
 #' @param cohen_d Cohen's d (i.e., standardized mean difference) value.
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See Details.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_d a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -29,7 +36,7 @@
 #' \deqn{logor\_se = \sqrt{\frac{cohen\_d\_se^2 * \pi^2}{3}}}
 #' \deqn{logor\_lo = logor - logor\_se * qnorm(.975)}
 #' \deqn{logor\_up = logor + logor\_se * qnorm(.975)}
-#' Note that this conversion assumes that responses within the two groups follow logistic distributions.
+#' This conversion assumes that responses within the two groups follow logistic distributions.
 #'
 #' **To estimate the correlation coefficient and its standard error**, various formulas can be used.
 #'
@@ -52,14 +59,15 @@
 #' \deqn{R\_ci\_lo = \frac{1}{a} * tanh(\frac{Z\_lo}{a})}
 #' \deqn{R\_ci\_up = \frac{1}{a} * tanh(\frac{Z\_up}{a})}
 #'
-#' Note: this \eqn{Z} is Jacobs & Viechtbauer's (2017) variance-stabilizing transform of the
-#' biserial correlation (with variance \eqn{1/(n-1)}), which is analogous to, but not the
-#' same as, Fisher's \eqn{atanh(R)} z-transform for a Pearson correlation (the two coincide
-#' only as the effect approaches 0). It is intended for constructing the confidence interval
-#' of a single coefficient. For a meta-analysis that mixes standardized-mean-difference and
-#' genuine-correlation studies, pool on the correlation (\eqn{R}) scale, where biserial and
-#' product-moment correlations are directly comparable (Jacobs & Viechtbauer, 2017), rather
-#' than on this \eqn{Z} scale (which summary() labels "Fisher's z" for all correlation inputs).
+#' **The Z of `"viechtbauer"` is not Fisher's z.** It is the variance-stabilizing
+#' transform of the biserial correlation of Jacobs and Viechtbauer (2017), with variance
+#' \eqn{1/(n-1)}. It resembles Fisher's \eqn{atanh(R)} but coincides with it only as the
+#' effect approaches 0, and it is meant for the confidence interval of a single
+#' coefficient. To pool standardized-mean-difference studies with correlation studies,
+#' pool on the R scale, where biserial and product-moment correlations are comparable
+#' (Jacobs and Viechtbauer, 2017), not on this Z scale, which `summary()` labels
+#' "Fisher's z" for all correlation inputs. `smd_to_cor = "lipsey_cooper"` (B below)
+#' returns Fisher's z.
 #'
 #' **B.** To estimate the correlation coefficient according to Cooper et al. (2019) (formulas 12.40-42)
 #' and Borenstein et al. (2009) (formulas 54-56),
@@ -69,13 +77,15 @@
 #' \deqn{a = \frac{(n\_exp + n\_nexp)^2}{(n\_exp*n\_nexp)}}
 #' \deqn{var\_R = \frac{a^2 * cohen\_d\_se^2}{(cohen\_d^2 + a)^3}}
 #' \deqn{R\_se = \sqrt{R\_var}}
-#' \deqn{R\_ci\_lo = R - qt(.975, n\_exp+n\_nexp- 2) * R\_se}
-#' \deqn{R\_ci\_up = R + qt(.975, n\_exp+n\_nexp- 2) * R\_se}
 #' \deqn{Z = atanh(R)}
 #' \deqn{Z\_var = \frac{cohen\_d\_se^2}{cohen\_d^2 + 1 / (p * (1 - p))}}
 #' \deqn{Z\_se = \sqrt{Z\_var}}
 #' \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
 #' \deqn{Z\_ci\_up = Z + qnorm(.975) * Z\_se}
+#' The interval of \eqn{R} is the back-transformed interval of \eqn{Z}, so it stays
+#' between -1 and 1:
+#' \deqn{R\_ci\_lo = tanh(Z\_ci\_lo)}
+#' \deqn{R\_ci\_up = tanh(Z\_ci\_up)}
 #'
 #' @references
 #' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
@@ -87,7 +97,10 @@
 #' Jacobs, P., & Viechtbauer, W. (2017). Estimation of the biserial correlation and its sampling variance for use in meta-analysis. Research synthesis methods, 8(2), 161-180.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -106,6 +119,10 @@
 #' @examples
 #' es_from_cohen_d(cohen_d = 1, n_exp = 20, n_nexp = 20)
 es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("cohen_d", "n_exp", "n_nexp", "reverse_d"),
+                        environment(), "es_from_cohen_d")
   if (missing(reverse_d)) reverse_d <- rep(FALSE, length(n_exp))
   reverse_d[is.na(reverse_d)] <- FALSE
 
@@ -121,31 +138,28 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 
 #' Convert an adjusted Cohen's d value to several effect size measures
 #'
-#' @param cohen_d_adj Adjusted Cohen's d, standardized on the **marginal** (unadjusted)
+#' @param cohen_d_adj adjusted Cohen's d, standardized on the marginal (unadjusted)
 #'   within-group SD, the scale used throughout the \code{es_from_ancova_*} family, so
 #'   that adjusted and unadjusted studies remain poolable. If your source standardized on
 #'   the residual (covariate-adjusted) SD, as software reporting an ANCOVA effect size
 #'   typically does, multiply it by \code{sqrt(1 - cov_outcome_r^2)} first, or use
 #'   \code{\link{es_from_ancova_md_sd}()} instead.
 #' @param n_cov_ancova number of covariates
-#' @param cov_outcome_r pooled **within-group** correlation between the outcome and the
-#'   covariate(s) (multiple correlation when the model includes several covariates).
-#'
-#'   Because \code{cohen_d_adj} is already standardized on the **marginal** SD (see
-#'   above), \code{cov_outcome_r} is not used to rescale anything here: it enters the
-#'   sampling variance alone, through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26.
-#'   A mis-specified value therefore leaves the effect size **exactly unchanged** and
-#'   shrinks its standard error, so the p-value moves and the error is visible;
-#'   the opposite of the residual-SD \code{es_from_ancova_*} routes, where the estimate
-#'   and the SE move by the same factor and cancel. Supplying 0.9 where the truth is 0
-#'   multiplies \code{d_se} by 0.48 and the t statistic by 2.07, roughly quadrupling the
-#'   study's inverse-variance weight. \code{\link{es_from_ancova_means_sd_pooled_crude}()}
-#'   is the only other route with this structure. Quality flag V22 fires when
-#'   \code{cov_outcome_r} is *missing*, not when it is *wrong*, so it does not cover this.
+#' @param cov_outcome_r pooled within-group correlation between the outcome and the
+#'   covariate(s), or the multiple correlation when the model has several covariates.
+#'   Here it affects the standard error only (see Details).
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{cohen_d} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_d a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
@@ -155,30 +169,36 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' **To estimate the standard error of Cohen's d**, the following formula is used (table 12.3 in Cooper):
 #' \deqn{d\_se = \sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * (1 - cov\_outcome\_r^2) + \frac{cohen\_d\_adj^2}{2*(n\_exp+n\_nexp)}}}
 #'
-#' **To estimate other effect size measures**, calculations of the
-#'  \code{\link{es_from_cohen_d}()} function are used, with two exceptions. The error
-#'  degrees of freedom become \code{df = n_exp + n_nexp - 2 - n_cov_ancova}, which set
-#'  Hedges' small-sample correction and every t-based confidence interval. And the
-#'  correlation variances inherit the \eqn{(1 - cov\_outcome\_r^2)} shrink above, so
-#'  \code{r_se} and \code{z_se} reflect the precision the covariate adjustment actually
-#'  bought. The correlation point estimates are unchanged by \code{n_cov_ancova}: the
-#'  supplied \code{cohen_d_adj} is on the marginal SD scale, so it maps to the marginal
-#'  correlation a two-group study would report. Under
-#'  \code{smd_to_cor = "lipsey_cooper"} that mapping is Cooper's
-#'  \eqn{r = d / \sqrt{d^2 + a}} with \eqn{a = (n\_exp+n\_nexp)^2 / (n\_exp*n\_nexp)},
-#'  which uses the total sample size and is algebraically \eqn{t / \sqrt{t^2 + N}}. It is
-#'  not the sample point-biserial identity \eqn{t / \sqrt{t^2 + N - 2}}: the
-#'  \code{n_exp + n_nexp - 2 - n_cov_ancova} degrees of freedom named above set the
-#'  confidence interval, not the point estimate. The default
-#'  \code{smd_to_cor = "viechtbauer"} targets the biserial correlation instead, so it
-#'  does not follow this identity at all: at \code{n_exp = n_nexp = 30} and
-#'  \code{cohen_d_adj = 0.6} the two options return 0.3658 and 0.2873 respectively.
+#' **Role of `cov_outcome_r`.** Because `cohen_d_adj` is already standardized on the
+#' marginal SD, `cov_outcome_r` does not rescale it. It enters the sampling variance only,
+#' through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26. A misspecified value
+#' therefore leaves the effect size exactly unchanged but changes its standard error, and
+#' with it the p-value: supplying 0.9 where the truth is 0 multiplies `d_se` by 0.48 and
+#' the t statistic by 2.07, roughly quadrupling the study's inverse-variance weight.
+#' [es_from_ancova_means_sd_pooled_crude()] is the only other function that works this
+#' way; in the residual-SD `es_from_ancova_*` functions, a wrong value moves the estimate
+#' and its standard error by the same factor. The input check of [convert_df()] warns
+#' when `cov_outcome_r` is missing, not when it is wrong.
+#'
+#' The remaining measures are derived as in [es_from_cohen_d()], with two differences.
+#' The error degrees of freedom are `n_exp + n_nexp - 2 - n_cov_ancova`; they set Hedges'
+#' small-sample correction and every t-based confidence interval. And the correlation
+#' variances inherit the \eqn{(1 - cov\_outcome\_r^2)} factor above, so `r_se` and `z_se`
+#' reflect the precision gained by the covariate adjustment. The correlation point
+#' estimates do not depend on `n_cov_ancova`: `cohen_d_adj` is on the marginal SD scale,
+#' so it maps to the marginal correlation that a two-group study would report. Under
+#' `smd_to_cor = "lipsey_cooper"` this is Cooper's \eqn{r = d / \sqrt{d^2 + a}}, with
+#' \eqn{a = (n\_exp+n\_nexp)^2 / (n\_exp*n\_nexp)}; the default `"viechtbauer"` gives the
+#' biserial correlation instead.
 #'
 #' @references
 #' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -198,6 +218,12 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' es_from_cohen_d_adj(cohen_d_adj = 1, n_cov_ancova = 4, cov_outcome_r = .30, n_exp = 20, n_nexp = 20)
 es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp, n_nexp,
                                 smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("cohen_d_adj", "n_cov_ancova", "cov_outcome_r", "n_exp", "n_nexp", "reverse_d"),
+                        environment(), "es_from_cohen_d_adj")
+  # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
+  if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_d)) reverse_d <- rep(FALSE, length(n_exp))
   reverse_d[is.na(reverse_d)] <- FALSE
 
@@ -212,20 +238,27 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
   return(es)
 }
 
-#' Convert a Hedges' g value to other effect size measures (G, OR, COR)
+#' Convert a Hedges' g value to several effect size measures
 #'
 #' @param hedges_g Hedges' g value
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the \code{hedges_g} value into a coefficient correlation (see details).
-#' @param smd_var name of the sampling-variance formula for the standardized mean difference: "borenstein" (default) or "hedges_olkin" (alias "viechtbauer"). The two differ by a squared small-sample-correction factor (J^2); "hedges_olkin" is a few percent larger at small samples. This choice affects the standard error only: the effect size itself is identical under both formulas. The standardizer is selected with \code{smd_denom}, which does change the effect size.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()].
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
 #' @param reverse_g a logical value indicating whether the direction of the \code{hedges_g} value should be flipped.
 #'
 #' @details
 #' This function estimates the standard error of the Hedges' g and the Cohen's d (D).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate standard error of Hedges'g**, the following formula is used (Hedges, 1981):
+#' **To estimate the standard error of Hedges' g**, the following formula is used (Hedges, 1981):
 #' \deqn{df = n\_exp + n\_nexp - 2}
 #' \deqn{hedges\_g\_se = \sqrt{cohen\_d\_se^2 * J^2}}
 #' \deqn{hedges\_g\_ci\_lo = hedges\_g - hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
@@ -236,14 +269,16 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #' \deqn{cohen\_d = \frac{hedges\_g}{J}}
 #' \deqn{cohen\_d\_se = \sqrt{(\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2*(n\_exp+n\_nexp)})}}
 #'
-#' **To estimate other effect size measures**,
-#' calculations of the \code{\link{es_from_cohen_d}()} are applied.
+#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @references
 #' Hedges LV (1981): Distribution theory for Glass's estimator of effect size and related estimators. Journal of Educational and Behavioral Statistics, 6, 107-28
 #'
 #' @return
-#' This function estimates and converts between several effect size measures.
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -262,6 +297,10 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #' @examples
 #' es_from_hedges_g(hedges_g = 0.243, n_exp = 20, n_nexp = 20)
 es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_g) {
+  # A scalar argument beside vector siblings is recycled before anything is sized
+  # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  .recycle_present_args(c("hedges_g", "n_exp", "n_nexp", "reverse_g"),
+                        environment(), "es_from_hedges_g")
   if (missing(reverse_g)) reverse_g <- rep(FALSE, length(n_exp))
   reverse_g[is.na(reverse_g)] <- FALSE
   if (length(reverse_g) == 1) reverse_g = c(rep(reverse_g, length(hedges_g)))

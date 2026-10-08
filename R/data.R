@@ -1,6 +1,7 @@
-#' Meta-analytic dataset inspired from Haza and colleagues (2024)
+#' Meta-analytic dataset inspired by Haza and colleagues (2024)
 #'
 #' Dataset of a meta-analysis exploring the specificity of social functioning of children with ADHD (compared to healthy controls) in case-control studies.
+#' Most of its columns use the names of \code{\link{data_extraction_sheet}()}, so it can be passed directly to \code{\link{convert_df}()}.
 #' This dataset contains:
 #' \enumerate{
 #'   \item several effect sizes coming from the same participants (due to the completion of multiple outcomes).
@@ -9,37 +10,39 @@
 #'   \item several types of input data from which a standardized mean difference can be estimated or converted.
 #' }
 #'
-#' @source Haza B, Gosling CJ, Conty L & Pinabiaux C (2024). Social Functioning in Children and Adolescents with ADHD: A Meta-analysis. Journal of Child Psychology and Psychiatry and Allied Disciplines.
+#' @source Haza B, Gosling CJ, Ciminaghi F, Conty L & Pinabiaux C (2024). Research Review: Social cognition and everyday social skills in children and adolescents with attention-deficit/hyperactivity disorder: a meta-analysis of case-control studies. Journal of Child Psychology and Psychiatry, 65(9), 1245-1254. https://doi.org/10.1111/jcpp.14006
 "df.haza"
 
 #' Short version of the df.haza dataset
 #'
-#' This dataset is a shorter version of the \code{\link{df.haza}} dataset.
+#' A shorter version of the \code{\link{df.haza}} dataset, with 37 rows, used in
+#' the Tutorial vignette.
 #'
-#' @source Haza B, Gosling CJ, Conty L & Pinabiaux C (2024). Social Functioning in Children and Adolescents with ADHD: A Meta-analysis. Journal of Child Psychology and Psychiatry and Allied Disciplines.
+#' @source Haza B, Gosling CJ, Ciminaghi F, Conty L & Pinabiaux C (2024). Research Review: Social cognition and everyday social skills in children and adolescents with attention-deficit/hyperactivity disorder: a meta-analysis of case-control studies. Journal of Child Psychology and Psychiatry, 65(9), 1245-1254. https://doi.org/10.1111/jcpp.14006
 "df.short"
 
 
 #' Fictitious dataset 1
 #'
-#' First fictitious dataset aiming to understand how the \code{\link{compare_df}} function works.
-#' Slightly different from \code{\link{df.compare2}}
+#' First fictitious dataset, to illustrate \code{\link{compare_df}}. It differs
+#' slightly from \code{\link{df.compare2}}.
 #'
 "df.compare1"
 
 #' Fictitious dataset 2
 #'
-#' Second fictitious dataset aiming to understand how the \code{\link{compare_df}} function works.
-#' Slightly different from \code{\link{df.compare1}}
+#' Second fictitious dataset, to illustrate \code{\link{compare_df}}. It differs
+#' slightly from \code{\link{df.compare1}}.
 #'
 "df.compare2"
 
-#' Simulated dataset for a COSMIN-based systematic review of PROMs
+#' Simulated dataset for a COSMIN-based systematic review of patient-reported outcome measures
 #'
 #' Simulated dataset of a systematic review evaluating measurement properties
 #' of a fictional patient-reported outcome measure (the Mental Health Wellbeing
-#' Scale, MHWS) following the COSMIN framework. Designed to demonstrate the
-#' psychometric functions of the metaConvert package.
+#' Scale, MHWS), following the COSMIN guidance for systematic reviews of
+#' measurement instruments. Designed to demonstrate the psychometric functions of
+#' the metaConvert package.
 #'
 #' The dataset contains studies reporting:
 #' \itemize{
@@ -50,7 +53,8 @@
 #'   \item Floor/ceiling effects (proportions)
 #' }
 #'
-#' Additional columns support standalone psychometric utility functions
-#' (SEM, SDC, disattenuation, change-score reliability).
+#' Additional columns support the standalone psychometric functions (standard
+#' error of measurement, smallest detectable change, correction for attenuation,
+#' change-score reliability).
 #'
 "df.psychom"

@@ -1,0 +1,61 @@
+
+=== run_01 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 01a: SMD -> correlation, r scale
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/01a_smd_to_cor_r_raw_nrep1000.rds
+  [01a_smd_to_cor_r] 60 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/01a_smd_to_cor_r_nrep1000.csv
+  NOTE: 90 cells have non-estimable replications (max 0.5%)
+STUDY 01b: SMD -> correlation, Fisher-z scale
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/01b_smd_to_cor_z_raw_nrep1000.rds
+  [01b_smd_to_cor_z] 60 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/01b_smd_to_cor_z_nrep1000.csv
+  NOTE: 75 cells have non-estimable replications (max 6.7%)
+=== run_01 done in 0.3 min ===
+
+=== run_02 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 02a: r -> SMD, GROUPS mechanism (r is a genuine point-biserial)
+  [02a_cor_to_smd_GROUPS] 60 conditions, none dropped (all arms >= 2)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/02a_cor_to_smd_GROUPS_raw_nrep1000.rds
+  [02a_cor_to_smd_GROUPS] 60 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/02a_cor_to_smd_GROUPS_nrep1000.csv
+STUDY 02b: r -> SMD, CONT mechanism (r is continuous-continuous; the target is the d a split would have produced)
+  [02b_cor_to_smd_CONT] 60 conditions, none dropped (all arms >= 2)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/02b_cor_to_smd_CONT_raw_nrep1000.rds
+  [02b_cor_to_smd_CONT] 60 conditions x 1000 reps in 0.5 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/02b_cor_to_smd_CONT_nrep1000.csv
+=== run_02 done in 0.8 min ===
+
+=== run_03 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+  [03_2x2_to_cor] 20/120 conditions dropped: phi unattainable at those marginals (max |phi| is bounded by the margins)
+STUDY 03a: 2x2 -> cor, CATEGORICAL latent (phi is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/03a_2x2_to_cor_CAT_raw_nrep1000.rds
+  [03a_2x2_to_cor_CAT] 100 conditions x 1000 reps in 3.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/03a_2x2_to_cor_CAT_nrep1000.csv
+  NOTE: 462 cells have non-estimable replications (max 96.1%)
+STUDY 03b: 2x2 -> cor, CONTINUOUS latent (tetrachoric is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/03b_2x2_to_cor_CONT_raw_nrep1000.rds
+  [03b_2x2_to_cor_CONT] 100 conditions x 1000 reps in 3.5 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/03b_2x2_to_cor_CONT_nrep1000.csv
+  NOTE: 387 cells have non-estimable replications (max 56.4%)
+=== run_03 done in 6.7 min ===
+
+=== run_04 ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 04: OR -> RR (or_to_rr), with baseline-risk misspecification
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+Erreur dans unserialize(node$con) : erreur de lecture de la connexion
+Appels : do.call ... FUN -> recvData -> recvData.SOCKnode -> unserialize
+De plus : Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 
+Erreur dans serialize(data, node$con) : erreur d'écriture vers la connexion
+Appels : do.call ... postNode -> sendData -> sendData.SOCKnode -> serialize
+Exécution arrêtée

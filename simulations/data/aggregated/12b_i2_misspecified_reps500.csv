@@ -1,0 +1,61 @@
+"response","n","method","vs","metric","metric_label","ideal","value","mcse","n_valid","K","n_items","study","nrep"
+"cont_normal",100,"REML_HK",NA,"I2","I2 (%)",NA,7.11463664886447,0.535121063919,500,20,8,"12b_i2_misspecified",500
+"cont_normal",100,"REML_HK",NA,"I2_p90","I2_p90",NA,26.8875027745715,NA,500,20,8,"12b_i2_misspecified",500
+"cont_normal",100,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.032,0.00787095928079926,500,20,8,"12b_i2_misspecified",500
+"cont_normal",100,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,0.948605588348034,NA,10000,20,8,"12b_i2_misspecified",500
+"cont_normal",100,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,0,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_skew",100,"REML_HK",NA,"I2","I2 (%)",NA,12.0276159808944,0.650330453306866,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",100,"REML_HK",NA,"I2_p90","I2_p90",NA,33.7449660269982,NA,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",100,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.072,0.0115599307956406,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",100,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,1.08072796496468,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_skew",100,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,7.4697766303581,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_sev",100,"REML_HK",NA,"I2","I2 (%)",NA,30.2158143025005,0.880544816545854,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",100,"REML_HK",NA,"I2_p90","I2_p90",NA,54.8298758192147,NA,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",100,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.412,0.0220116332878776,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",100,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,1.54361901044207,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_sev",100,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,35.217175142614,NA,10000,20,8,"12b_i2_misspecified",500
+"bin_10",100,"REML_HK",NA,"I2","I2 (%)",NA,55.342646210398,0.712439769338364,500,20,8,"12b_i2_misspecified",500
+"bin_10",100,"REML_HK",NA,"I2_p90","I2_p90",NA,71.2756858480889,NA,500,20,8,"12b_i2_misspecified",500
+"bin_10",100,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.878,0.0146366662871024,500,20,8,"12b_i2_misspecified",500
+"bin_10",100,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,2.49949978481873,NA,10000,20,8,"12b_i2_misspecified",500
+"bin_10",100,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,59.9919949554018,NA,10000,20,8,"12b_i2_misspecified",500
+"cont_normal",400,"REML_HK",NA,"I2","I2 (%)",NA,7.42530700612724,0.537059782130065,500,20,8,"12b_i2_misspecified",500
+"cont_normal",400,"REML_HK",NA,"I2_p90","I2_p90",NA,27.3745969107141,NA,500,20,8,"12b_i2_misspecified",500
+"cont_normal",400,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.036,0.0083311463797007,500,20,8,"12b_i2_misspecified",500
+"cont_normal",400,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,0.967183019613034,NA,10000,20,8,"12b_i2_misspecified",500
+"cont_normal",400,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,0,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_skew",400,"REML_HK",NA,"I2","I2 (%)",NA,12.8718243578481,0.678005593506251,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",400,"REML_HK",NA,"I2_p90","I2_p90",NA,36.3348517305517,NA,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",400,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.094,0.0130509769749241,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",400,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,1.09161472231198,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_skew",400,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,8.39258764465396,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_sev",400,"REML_HK",NA,"I2","I2 (%)",NA,32.0425746571146,0.890034133881487,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",400,"REML_HK",NA,"I2_p90","I2_p90",NA,55.7633904570089,NA,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",400,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.462,0.0222960086114085,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",400,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,1.5821474857001,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_sev",400,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,36.7947672996173,NA,10000,20,8,"12b_i2_misspecified",500
+"bin_10",400,"REML_HK",NA,"I2","I2 (%)",NA,53.9096431441912,0.716041464256728,500,20,8,"12b_i2_misspecified",500
+"bin_10",400,"REML_HK",NA,"I2_p90","I2_p90",NA,71.2347790307057,NA,500,20,8,"12b_i2_misspecified",500
+"bin_10",400,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.86,0.0155177317930167,500,20,8,"12b_i2_misspecified",500
+"bin_10",400,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,2.42261945847489,NA,10000,20,8,"12b_i2_misspecified",500
+"bin_10",400,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,58.7223657226988,NA,10000,20,8,"12b_i2_misspecified",500
+"cont_normal",1000,"REML_HK",NA,"I2","I2 (%)",NA,8.50330960644185,0.583847131026592,500,20,8,"12b_i2_misspecified",500
+"cont_normal",1000,"REML_HK",NA,"I2_p90","I2_p90",NA,30.591373310441,NA,500,20,8,"12b_i2_misspecified",500
+"cont_normal",1000,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.052,0.00992935043192655,500,20,8,"12b_i2_misspecified",500
+"cont_normal",1000,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,0.977832497410748,NA,10000,20,8,"12b_i2_misspecified",500
+"cont_normal",1000,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,0,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_skew",1000,"REML_HK",NA,"I2","I2 (%)",NA,12.2630895033686,0.656334416571651,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",1000,"REML_HK",NA,"I2_p90","I2_p90",NA,33.3680250869839,NA,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",1000,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.07,0.0114105214604767,500,20,8,"12b_i2_misspecified",500
+"lik5_skew",1000,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,1.0906562864365,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_skew",1000,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,8.31208581144297,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_sev",1000,"REML_HK",NA,"I2","I2 (%)",NA,30.8586075934848,0.868047861936165,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",1000,"REML_HK",NA,"I2_p90","I2_p90",NA,55.0362528650143,NA,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",1000,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.442,0.0222097275985096,500,20,8,"12b_i2_misspecified",500
+"lik5_sev",1000,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,1.55278615440145,NA,10000,20,8,"12b_i2_misspecified",500
+"lik5_sev",1000,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,35.5996318510793,NA,10000,20,8,"12b_i2_misspecified",500
+"bin_10",1000,"REML_HK",NA,"I2","I2 (%)",NA,53.3504813870971,0.715105498189961,500,20,8,"12b_i2_misspecified",500
+"bin_10",1000,"REML_HK",NA,"I2_p90","I2_p90",NA,71.1386353713529,NA,500,20,8,"12b_i2_misspecified",500
+"bin_10",1000,"REML_HK",NA,"Q_reject","Q test rejects homogeneity at 5%",NA,0.836,0.0165592270351004,500,20,8,"12b_i2_misspecified",500
+"bin_10",1000,"REML_HK",NA,"c_measured","Variance error c (true / reported within-study variance)",1,2.38741895402875,NA,10000,20,8,"12b_i2_misspecified",500
+"bin_10",1000,"REML_HK",NA,"I2_predicted","I2 predicted by c alone, 1 - 1/c (%)",NA,58.1137613776372,NA,10000,20,8,"12b_i2_misspecified",500

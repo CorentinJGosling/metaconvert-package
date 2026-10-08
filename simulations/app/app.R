@@ -72,7 +72,19 @@ STUDY_LABELS <- c(
   "08b_pre_post_to_smd_g" = "Pre-post to SMD (Hedges' g)",
   "09a_or_to_cor_CONT"    = "Odds ratio to correlation (continuous latent)",
   "09b_or_to_cor_CAT"     = "Odds ratio to correlation (categorical latent)",
-  "10a_icc_agreement_coverage" = "ICC agreement-type interval coverage"
+  "10a_icc_agreement_coverage" = "ICC agreement-type interval coverage",
+  "10c_icc_scale_calibration"  = "ICC on Bonett's or Fisher's scale, per study",
+  "10c_icc_scale_pooling"      = "ICC on Bonett's or Fisher's scale, pooled",
+  "11a_alpha_vs_omega"         = "Alpha and omega standard errors, by response format",
+  "11b_loading_shape"          = "Omega standard error and loading shape",
+  "11c_meta_propagation"       = "A misstated reliability SE in a pooled analysis",
+  "11e_floor_sweep"            = "Floor effects and the reliability standard error",
+  "12a_i2_paradox"             = "I² at equal practical heterogeneity",
+  "12b_i2_misspecified"        = "I² manufactured by the within-study variance",
+  "13a_sem_retest"             = "SEM from test-retest data",
+  "13b_sem_alpha"              = "SEM from internal consistency",
+  "13c_sem_pooling"            = "A pooled smallest detectable change",
+  "14_pi_coverage"             = "Prediction interval of a new population's alpha"
 )
 
 ## Every lookup into the STUDY_* maps goes through this. `x[["absent"]]` on a
@@ -425,13 +437,81 @@ METRICS <- list(
   !grepl("sample", target)
 }
 
+## ---- meta-analysis-level studies ---------------------------------------------
+## run_meta_study() (R/10_meta_runner.R) writes ONE ROW PER condition x method x metric:
+## the unit of those studies is a whole simulated meta-analysis, and their measures
+## (the coverage of a prediction interval, I², a pooled bias...) are not the
+## estimator measures of METRICS. The viewer works on one row per condition x method x
+## target with one column per measure, so the long file is spread back here:
+##   * each metric becomes a column, with <metric>_mcse beside it, and the measure list
+##     (label, reference value) is read from the file instead of METRICS;
+##   * the paired differences become a second reference quantity, "difference from
+##     <method>", which the strip then offers beside each method's own result.
+## Nothing below is specific to a study: a new run_meta_study() file appears as soon as
+## it exists, as the run_study() ones do.
+META_OWN <- "pooled"
+
+.is_meta_frame <- function(d) all(c("method", "metric", "value", "mcse") %in% names(d))
+
+.meta_target <- function(vs) ifelse(is.na(vs) | vs == "", META_OWN, paste("difference from", vs))
+
+.meta_wide <- function(d) {
+  cc <- condition_cols(d)
+  d$target <- .meta_target(d$vs)
+  key <- c(cc, "method", "target")
+  kk <- do.call(paste, c(unname(as.list(d[key])), list(sep = "\r")))
+  out <- d[!duplicated(kk), key, drop = FALSE]
+  ko <- kk[!duplicated(kk)]
+  info <- d[!duplicated(d$metric), c("metric", "metric_label", "ideal")]
+  for (m in info$metric) {
+    s <- which(d$metric == m)
+    i <- s[match(ko, kk[s])]
+    out[[m]] <- d$value[i]
+    out[[paste0(m, "_mcse")]] <- d$mcse[i]
+  }
+  ## Cell constants (a true range, a target value) are context, not results: once per
+  ## condition, after the measures.
+  const <- setdiff(names(d), c(cc, "method", "vs", "metric", "metric_label", "ideal",
+                               "value", "mcse", "n_valid", "target", "study", "nrep"))
+  if (length(const)) {
+    kc <- do.call(paste, c(unname(as.list(d[cc])), list(sep = "\r")))
+    oc <- do.call(paste, c(unname(as.list(out[cc])), list(sep = "\r")))
+    for (cn in const) out[[cn]] <- d[[cn]][match(oc, kc)]
+  }
+  rownames(out) <- NULL
+  attr(out, "meta") <- TRUE
+  attr(out, "metrics") <- stats::setNames(lapply(seq_len(nrow(info)), function(j) {
+    ref <- suppressWarnings(as.numeric(info$ideal[j]))
+    list(label = info$metric_label[j], mcse = paste0(info$metric[j], "_mcse"),
+         ref = if (is.finite(ref)) ref else NA_real_,
+         better = if (is.finite(ref)) paste("closer to", ref) else "")
+  }), info$metric)
+  out
+}
+
+## The measure the page opens on for a meta-analysis-level study: the first coverage
+## (a measure whose ideal is 0.95), else the first measure in the file.
+.meta_default_metric <- function(defs) {
+  cov <- names(defs)[vapply(defs, function(m) isTRUE(m$ref == 0.95), logical(1))]
+  if (length(cov)) cov[1] else names(defs)[1]
+}
+
 ## ---- discovery ---------------------------------------------------------------
 scan_files <- function() {
-  f <- list.files(AGG_DIR, pattern = "_nrep[0-9]+[.]csv$", full.names = TRUE)
+  f <- list.files(AGG_DIR, pattern = "_(nrep|reps)[0-9]+[.]csv$", full.names = TRUE)
   if (!length(f)) return(NULL)
-  stem <- sub("_nrep[0-9]+[.]csv$", "", basename(f))
-  nrep <- as.integer(sub(".*_nrep([0-9]+)[.]csv$", "\\1", basename(f)))
-  d <- data.frame(path = f, stem = stem, nrep = nrep, stringsAsFactors = FALSE)
+  ## A _reps file is shown when it is in run_meta_study()'s long format; the other
+  ## _reps files (deterministic tables, a benchmark gate, per-cell diagnostics) are not
+  ## grids of methods and stay in data/aggregated/ for the README and the tests.
+  meta <- grepl("_reps[0-9]+[.]csv$", f)
+  keep <- !meta | vapply(f, function(p)
+    .is_meta_frame(utils::read.csv(p, nrows = 1, check.names = FALSE)), logical(1))
+  f <- f[keep]; meta <- meta[keep]
+  if (!length(f)) return(NULL)
+  stem <- sub("_(nrep|reps)[0-9]+[.]csv$", "", basename(f))
+  nrep <- as.integer(sub(".*_(nrep|reps)([0-9]+)[.]csv$", "\\2", basename(f)))
+  d <- data.frame(path = f, stem = stem, nrep = nrep,
+                  kind = ifelse(meta, "meta", "estimate"), stringsAsFactors = FALSE)
   d <- d[order(d$stem, -d$nrep), ]
   d$label <- ifelse(d$stem %in% names(STUDY_LABELS), STUDY_LABELS[d$stem], d$stem)
   ## the leading number of the study file, used as the index chip
@@ -474,11 +554,13 @@ condition_cols <- function(df) {
         "are not calibrated for this fitted reference and are withheld.")
 }
 
-.has_mcse <- function(d, metric) {
-  mcse <- METRICS[[metric]]$mcse
-  !is.na(mcse) && mcse %in% names(d) &&
+.has_mcse <- function(d, metric, defs = METRICS) {
+  mcse <- defs[[metric]]$mcse
+  !is.null(mcse) && !is.na(mcse) && mcse %in% names(d) &&
     any(is.finite(suppressWarnings(as.numeric(d[[mcse]]))))
 }
+
+
 
 fmt_n <- function(x) format(as.integer(x), big.mark = ",")
 fmt_v <- function(x, d = 3) if (!is.finite(x)) "--" else formatC(x, format = "f", digits = d)
@@ -505,7 +587,9 @@ target_order <- function(targets) {
   own_like <- grep("^own", targets, value = TRUE)
   shared <- setdiff(targets, own_like)
   pop <- grep("population", shared, value = TRUE)
-  c(sort(pop), sort(setdiff(shared, pop)), sort(own_like))
+  ## a meta-analysis-level study: each method's pooled result, then its differences
+  pooled <- intersect(META_OWN, shared)
+  c(pooled, sort(pop), sort(setdiff(shared, c(pop, pooled))), sort(own_like))
 }
 
 ## Which target the app opens on. A declared entry in STUDY_RANK_ON wins, but only if
@@ -518,6 +602,7 @@ default_target <- function(targets, study = NULL) {
     want <- STUDY_RANK_ON[[study]]
     if (want %in% targets) return(want)
   }
+  if (META_OWN %in% targets) return(META_OWN)
   pop <- grep("population", setdiff(targets, grep("^own", targets, value = TRUE)),
               value = TRUE)
   if (length(pop)) sort(pop)[1] else target_order(targets)[1]
@@ -1103,10 +1188,39 @@ server <- function(input, output, session) {
     req(input$study, input$nrep)
     p <- FILES$path[FILES$stem == input$study & FILES$nrep == as.integer(input$nrep)]
     req(length(p) == 1)
-    .dashboard_data(utils::read.csv(p, stringsAsFactors = FALSE))
+    d <- utils::read.csv(p, stringsAsFactors = FALSE)
+    if (.is_meta_frame(d)) .meta_wide(d) else .dashboard_data(d)
   })
 
   cond_cols <- reactive(condition_cols(raw()))
+
+  ## A run_meta_study() file carries its own measures (see .meta_wide()); a run_study()
+  ## file is read with METRICS. metric_def() is the selected measure's definition, with
+  ## the reference moved to 0 on a paired difference.
+  is_meta <- reactive(isTRUE(attr(raw(), "meta")))
+  cur_metrics <- reactive(if (is_meta()) attr(raw(), "metrics") else METRICS)
+  metric_def <- reactive({
+    m <- cur_metrics()[[input$metric]]
+    req(!is.null(m))
+    if (is_meta() && isTRUE(startsWith(input$target, "difference from"))) {
+      m$ref <- 0
+      m$better <- "0 = no difference"
+    }
+    m
+  })
+
+  ## The measure list follows the study. Updated from the server rather than rendered,
+  ## for the reason given above the ui: a select that re-renders itself drops focus.
+  observeEvent(raw(), {
+    defs <- cur_metrics()
+    cur <- isolate(input$metric)
+    sel <- if (!is.null(cur) && cur %in% names(defs)) cur
+           else if (is_meta()) .meta_default_metric(defs) else "coverage"
+    updateSelectInput(session, "metric",
+                      choices = stats::setNames(names(defs),
+                                                vapply(defs, `[[`, "", "label")),
+                      selected = sel)
+  })
 
   ## Target names are study-specific: most studies record own/population/sample,
   ## but study 01 records biserial_* and pointbiserial_* separately and study 08
@@ -1232,7 +1346,7 @@ server <- function(input, output, session) {
     d <- dat(); if (!nrow(d)) return(character(0))
     Filter(function(k) k %in% names(d) &&
              any(is.finite(suppressWarnings(as.numeric(d[[k]])))),
-           names(METRICS))
+           names(cur_metrics()))
   })
 
   ## ---- the question ----------------------------------------------------------
@@ -1284,7 +1398,8 @@ server <- function(input, output, session) {
             paste0("  &middot;  held at ",
                    paste(sprintf("%s <b>%s</b>", names(held), unlist(held)), collapse = ", "))
           else "",
-          "  &middot;  <b>", fmt_n(input$nrep), "</b> replications each")))
+          "  &middot;  <b>", fmt_n(input$nrep), "</b> ",
+          if (is_meta()) "simulated meta-analyses each" else "replications each")))
     )
   })
 
@@ -1369,13 +1484,15 @@ server <- function(input, output, session) {
       else if (z == "population") "population parameter"
       else if (z == "sample") "same-sample statistic"
       else if (z == "centred") "self-centred (descriptive)"
+      else if (z == META_OWN) "each method's result"
+      else if (startsWith(z, "difference from")) sub("^difference from", "paired difference from", z)
       else sub("_sample$", " (samp.)", sub("_population$", " (pop.)", z))
       base
     }, character(1))
     names(ord) <- pretty
     div(
       class = "estr",
-      p(class = "lb", "Scored against"),
+      p(class = "lb", if (is_meta()) "Showing" else "Scored against"),
       radioButtons("target", NULL, inline = TRUE,
                    choiceNames = lapply(seq_along(ord), function(i)
                      if (ord[[i]] %in% unattained)
@@ -1423,6 +1540,9 @@ server <- function(input, output, session) {
   })
 
   output$ledger_block <- renderUI({
+    ## The ledger reads coverage and bias across estimands; a meta-analysis-level study
+    ## has one result per method and its paired differences, which the strip offers.
+    if (is_meta()) return(NULL)
     L <- ledger_df()
     if (is.null(L))
       return(div(class = "note info", span(class = "ic", "i"),
@@ -1494,23 +1614,30 @@ server <- function(input, output, session) {
 
   ## ---- the plot section ------------------------------------------------------
   output$metric_note <- renderUI({
-    m <- METRICS[[input$metric]]
+    m <- metric_def()
     span(class = "n",
          if (!is.na(m$ref)) paste0("reference ", m$ref) else m$better)
   })
 
   output$plot_cap <- renderUI({
-    d <- dat(); m <- METRICS[[input$metric]]
+    d <- dat(); m <- metric_def()
     if (!nrow(d)) return(NULL)
+    band <- if (.has_mcse(d, input$metric, cur_metrics()) && !is.na(m$ref))
+      "; the shaded band is twice the panel's median Monte Carlo standard error, a visual guide rather than a test of method differences"
+    else ""
     div(class = "figcap", HTML(paste0(
       "<b>", m$label, "</b> against <code>", input$xvar, "</code>",
       if (!identical(input$facet_row, "(none)"))
         paste0(", split by <code>", input$facet_row, "</code>") else "",
-      ", scored against the <b>", pretty_target(input$target), "</b>. ",
-      fmt_n(input$nrep), " replications per cell",
-      if (.has_mcse(d, input$metric) && !is.na(m$ref))
-        "; the shaded band is twice the panel's median Monte Carlo standard error, a visual guide rather than a test of method differences"
-      else "", ".")))
+      if (is_meta())
+        paste0(". Each point is a mean over ", fmt_n(input$nrep),
+               " simulated meta-analyses, with its Monte Carlo standard error",
+               if (startsWith(input$target, "difference from"))
+                 ", taken on the paired differences (the same simulated studies in both methods)"
+               else "")
+      else paste0(", scored against the <b>", pretty_target(input$target), "</b>. ",
+                  fmt_n(input$nrep), " replications per cell"),
+      band, ".")))
   })
 
   ## ---- key row ---------------------------------------------------------------
@@ -1520,7 +1647,7 @@ server <- function(input, output, session) {
   ## screenshotted with the plot.
   output$key_row <- renderUI({
     d <- dat()
-    m <- METRICS[[input$metric]]
+    m <- metric_def()
     pal <- method_pal()
     ms <- intersect(names(pal), unique(d$method))
     ## if the study never recorded this measure there is no reference line and no
@@ -1559,13 +1686,13 @@ server <- function(input, output, session) {
             div(HTML(paste0("<b>", m$label, "</b> was not recorded for this study. ",
                             "Measures available: ",
                             paste(vapply(available_metrics(),
-                                         function(k) paste0("<b>", METRICS[[k]]$label, "</b>"),
+                                         function(k) paste0("<b>", cur_metrics()[[k]]$label, "</b>"),
                                          character(1)), collapse = ", "), "."))))
       else NULL,
       div(class = "key",
           lapply(ms, function(k)
             span(class = "m", tags$i(style = paste0("background:", pal[[k]], ";")), k)),
-          if (have && .has_mcse(d, input$metric) && !is.na(m$ref))
+          if (have && .has_mcse(d, input$metric, cur_metrics()) && !is.na(m$ref))
             span(class = "band", tags$i(), "MC uncertainty guide, per panel")
           else NULL)
     )
@@ -1597,7 +1724,7 @@ server <- function(input, output, session) {
     d <- dat()
     validate(need(length(input$methods) > 0, "No method selected."))
     validate(need(nrow(d) > 0, "No rows match these filters."))
-    m <- METRICS[[input$metric]]
+    m <- metric_def()
     req(input$xvar)
 
     d$.x <- d[[input$xvar]]
@@ -1615,7 +1742,7 @@ server <- function(input, output, session) {
     ## panel: reference +/- twice the median cell MCSE. This is neither a
     ## simultaneous confidence band nor a test of between-method differences;
     ## those differences require the covariance of paired simulation results.
-    if (.has_mcse(d, input$metric) && !is.na(m$ref)) {
+    if (.has_mcse(d, input$metric, cur_metrics()) && !is.na(m$ref)) {
       e <- suppressWarnings(as.numeric(d[[m$mcse]]))
       grp <- if (length(keys)) interaction(d[keys], drop = TRUE) else factor(rep(1, nrow(d)))
       band <- do.call(rbind, lapply(split(seq_len(nrow(d)), grp), function(i) {
@@ -1633,7 +1760,7 @@ server <- function(input, output, session) {
       p <- p + geom_hline(yintercept = m$ref, linetype = "22",
                           colour = MC$ink2, linewidth = 0.5)
 
-    if (.has_mcse(d, input$metric)) {
+    if (.has_mcse(d, input$metric, cur_metrics())) {
       e <- suppressWarnings(as.numeric(d[[m$mcse]]))
       p <- p + geom_linerange(aes(ymin = .y - e, ymax = .y + e),
                               alpha = 0.5, linewidth = 0.45)
@@ -1663,6 +1790,11 @@ server <- function(input, output, session) {
   ## The full scenario grid remains in the plot/data and failure-rate column.
   rank_data <- reactive({
     d <- dat()
+    ## a meta-analysis-level study: one measure, the methods present under the selected
+    ## view (a paired difference has no row for the method it is taken from)
+    if (is_meta())
+      return(.rank_common_rows(d, input$metric, cond_cols(),
+                               intersect(input$methods, unique(d$method))))
     validate(need(.calibration_ok(input$metric, input$target),
                   "This calibration measure requires a fixed population target."))
     validate(need(!.scale_mismatch(input$study, input$scale, input$target),
@@ -1674,6 +1806,17 @@ server <- function(input, output, session) {
   })
   output$rank_lede <- renderUI({
     req(input$target)
+    if (is_meta()) {
+      m <- metric_def()
+      return(div(class = "lede", HTML(paste0(
+        "Means use <b>", rank_data()$retained, " of ", rank_data()$total,
+        " conditions</b> with a value for every method shown, sorted by <b>", m$label,
+        "</b> (", if (is.na(m$ref)) "mean absolute value" else paste0("mean distance to ", m$ref),
+        " per condition). <code>lowest</code> and <code>highest</code> are single conditions, ",
+        "and <code>largest MCSE</code> is the Monte Carlo standard error of the least precise ",
+        "one. A difference between two methods is read on the paired differences ",
+        "(the reference-quantity strip above), not by comparing two of these means."))))
+    }
     m <- METRICS[[input$metric]]
     tagList(
       div(class = "lede",
@@ -1715,6 +1858,7 @@ server <- function(input, output, session) {
   })
 
   rank_df <- reactive({
+    if (is_meta()) return(meta_rank_df())
     comparison <- rank_data()
     d <- comparison$data; full <- comparison$full; m <- METRICS[[input$metric]]
     validate(need(nrow(d) > 0, "No common evaluable conditions. Inspect the full grid in the plot or data."))
@@ -1760,9 +1904,53 @@ server <- function(input, output, session) {
     out
   })
 
+  ## The scorecard of a meta-analysis-level study: the selected measure only, per method,
+  ## over the conditions every method shown has a value for.
+  meta_rank_df <- reactive({
+    comparison <- rank_data()
+    d <- comparison$data; m <- metric_def()
+    validate(need(nrow(d) > 0, "No common evaluable conditions. Inspect the full grid in the plot or data."))
+    v <- suppressWarnings(as.numeric(d[[input$metric]]))
+    e <- suppressWarnings(as.numeric(d[[paste0(input$metric, "_mcse")]]))
+    dev <- if (is.na(m$ref)) abs(v) else abs(v - m$ref)
+    s <- split(seq_along(v), d$method)
+    out <- do.call(rbind, lapply(names(s), function(k) {
+      i <- s[[k]]
+      data.frame(method = k, conditions = length(i),
+                 sortkey = mean(dev[i], na.rm = TRUE),
+                 mean = mean(v[i], na.rm = TRUE),
+                 lowest = suppressWarnings(min(v[i], na.rm = TRUE)),
+                 highest = suppressWarnings(max(v[i], na.rm = TRUE)),
+                 `largest MCSE` = suppressWarnings(max(e[i], na.rm = TRUE)),
+                 check.names = FALSE, stringsAsFactors = FALSE)
+    }))
+    out <- out[order(out$sortkey), ]
+    isnum <- vapply(out, is.numeric, logical(1))
+    out[isnum] <- lapply(out[isnum], function(x) { x[!is.finite(x)] <- NA; x })
+    names(out)[names(out) == "sortkey"] <-
+      if (is.na(m$ref)) paste0("mean |", input$metric, "|")
+      else paste0("mean |", input$metric, " - ", m$ref, "|")
+    out <- cbind(`#` = seq_len(nrow(out)), out)
+    rownames(out) <- NULL
+    out
+  })
+
   output$rank_tbl <- renderDT({
     r <- rank_df()
     pal <- method_pal()
+    if (is_meta()) {
+      dt <- datatable(r, rownames = FALSE,
+                      options = list(dom = "t", pageLength = 30, ordering = TRUE,
+                                     columnDefs = list(
+                                       list(className = "rk", targets = 0),
+                                       list(className = "mth", targets = 1))))
+      known <- intersect(r$method, names(pal))
+      if (length(known))
+        dt <- formatStyle(dt, "method",
+                          borderLeft = styleEqual(known, paste0("3px solid ", unname(pal[known])),
+                                                  default = "3px solid transparent"))
+      return(formatRound(dt, names(r)[-(1:3)], 4))
+    }
     dt <- datatable(r, rownames = FALSE,
                     options = list(dom = "t", pageLength = 30, ordering = TRUE,
                                    columnDefs = list(
@@ -1805,7 +1993,7 @@ server <- function(input, output, session) {
   output$data_lede <- renderUI({
     ## emp_se and rmse sit next to each other here, and on a random target they do
     ## not compose the way readers expect. Say so at the point of confusion.
-    random_target <- !is.null(input$target) && !grepl("population", input$target)
+    random_target <- !is.null(input$target) && !is_meta() && !grepl("population", input$target)
     tagList(
       div(class = "lede",
           "The rows behind the current view, with every ADEMP measure and its Monte Carlo standard error."),
@@ -1847,7 +2035,8 @@ server <- function(input, output, session) {
         span(HTML(paste0("<b>Aggregated</b> <span class=\"mono\">",
                          format(file.info(p[1])$mtime, "%Y-%m-%d"), "</span>"))),
         span(HTML(paste0("<b>Measures</b> ADEMP, after Morris, White &amp; Crowther (2019)"))),
-        span(HTML(paste0("<b>Produced by</b> <span class=\"mono\">run_study()</span>, ",
+        span(HTML(paste0("<b>Produced by</b> <span class=\"mono\">",
+                         if (is_meta()) "run_meta_study()" else "run_study()", "</span>, ",
                          "calling metaConvert directly — no formula is re-implemented here"))))
   })
 }
