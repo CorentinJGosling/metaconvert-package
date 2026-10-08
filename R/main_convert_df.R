@@ -173,7 +173,8 @@
 #'   deviations of the independent variable). Any other value is rejected.
 #' @param max_asymmetry tolerance, in percent, for asymmetry between the two halves
 #'   of a reported 95% CI (default 50). Asymmetric intervals are flagged in
-#'   [summary.metaConvert()], never modified.
+#'   [summary.metaConvert()], never modified. The intervals of an ICC, the SEM and the
+#'   SDC are not checked, being asymmetric by construction when computed exactly.
 #' @param verbose whether to print messages (default `TRUE`). Set it to `FALSE`
 #'   only after reading the messages once.
 #' @param correct_inputs whether invalid input values (negative SDs, inverted CI

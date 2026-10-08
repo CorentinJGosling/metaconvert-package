@@ -612,3 +612,82 @@ test_that("guidance says when a column it asks for was entered and set to missin
     summary(convert_df(d, measure = "g", verbose = FALSE), guidance = TRUE)))$es_guidance_crude
   expect_false(grepl("set to missing by the input checks", g2, fixed = TRUE))
 })
+
+# === Flag calibration P1-P8 (decided by the maintainer on 2026-10-08) ==================================
+# Each block fails on the tree before the calibration (commit e6ec1cb) and passes after it. The
+# measurements behind the rules: audit/2026-10-07-pre-release/RAPPORT.md, section 5.
+.cal_flags <- function(d, m) {
+  suppressWarnings(suppressMessages(summary(convert_df(d, measure = m, verbose = FALSE))))
+}
+.cal_input <- function(d, m) {
+  attr(suppressWarnings(suppressMessages(convert_df(d, measure = m, verbose = FALSE))),
+       "input_validation")
+}
+
+test_that("P1: a low CI overlap is not reported between an endpoint and a pre-post estimate", {
+  d <- data.frame(study_id = "p1", n_exp = 30, n_nexp = 30,
+                  mean_pre_exp = 48, mean_pre_nexp = 50, mean_pre_sd_exp = 11, mean_pre_sd_nexp = 9,
+                  mean_exp = 55, mean_nexp = 50, mean_sd_exp = 10, mean_sd_nexp = 10.5,
+                  r_pre_post_exp = 0.8, r_pre_post_nexp = 0.8)
+  s <- .cal_flags(d, "g")
+  expect_true(s$overlap_min_max_crude < 0.85)
+  expect_false(grepl("Low CI overlap", s$flags_crude, fixed = TRUE))
+  # two single-group routes that should agree, and do not, are still reported
+  w <- data.frame(study_id = "p1b", n_exp = 30, mean_pre_exp = 100, mean_exp = 110,
+                  mean_pre_sd_exp = 20, mean_sd_exp = 20, r_pre_post_exp = 0.5,
+                  mean_change_exp = 2.25, mean_change_sd_exp = 20)
+  expect_true(grepl("Low CI overlap", .cal_flags(w, "mdw")$flags_crude, fixed = TRUE))
+})
+
+test_that("P2: the cross-row outlier checks are not run on the NNT", {
+  d <- data.frame(study_id = paste0("t", 1:8), n_exp = 100, n_nexp = 100,
+                  n_cases_exp = c(28, 26, 24, 20, 15, 10, 5, 29), n_cases_nexp = 30)
+  expect_false(any(grepl("outlier", .cal_flags(d, "nnt")$flags_crude, fixed = TRUE)))
+})
+
+test_that("P3 and P4: exact ICC intervals raise neither the SE-ceiling nor the asymmetry note", {
+  d <- data.frame(study_id = c("a", "b"), icc = c(0.79, 0.95), icc_ci_lo = c(0.06, 0.94),
+                  icc_ci_up = c(0.93, 0.96), n_sample = c(159, 1153), n_measurements = 2,
+                  icc_type = c("agreement", "consistency"))
+  v <- .cal_input(d, "icc")
+  expect_false(any(grepl("above the ceiling", v, fixed = TRUE)))
+  expect_false(any(grepl("Asymmetric CI for 'icc'", v, fixed = TRUE)))
+  # a reported SE above the ceiling is still reported
+  e <- data.frame(study_id = "c", icc = 0.9, icc_se = 0.2, n_sample = 100, n_measurements = 2)
+  expect_true(grepl("above the ceiling", .cal_input(e, "icc"), fixed = TRUE))
+})
+
+test_that("P5: the CI-width check allows for the rounding of a printed SE and interval", {
+  d <- data.frame(study_id = "u", user_es_crude = 0.26, user_se_crude = 0.06,
+                  user_ci_lo_crude = 0.14, user_ci_up_crude = 0.39,
+                  user_es_original_measure_crude = "g", n_exp = 493, n_nexp = 493)
+  expect_false(grepl("CI width inconsistent", .cal_flags(d, "g")$flags_crude, fixed = TRUE))
+  d$user_se_crude <- 0.6
+  expect_true(grepl("CI width inconsistent", .cal_flags(d, "g")$flags_crude, fixed = TRUE))
+})
+
+test_that("P6: the smallest plausible SE of a within-group SMD allows for the pre-post correlation", {
+  d <- data.frame(study_id = "w", n_exp = 81, n_sample = 81, mean_pre_exp = 50, mean_exp = 53.3,
+                  mean_pre_sd_exp = 10, mean_sd_exp = 10, r_pre_post_exp = 0.97)
+  expect_false(grepl("Implausibly small SE", .cal_flags(d, "gw")$flags_crude, fixed = TRUE))
+})
+
+test_that("P7: a within-group row sized by n_exp alone gets the SE-versus-N checks", {
+  d <- data.frame(study_id = c("x", "y", "z"), user_es_crude = 0.3,
+                  user_se_crude = c(0.03, 2, 0.2), user_es_original_measure_crude = "gw",
+                  n_exp = 30)
+  f <- .cal_flags(d, "gw")$flags_crude
+  expect_true(grepl("Implausibly small SE for N=30", f[1], fixed = TRUE))
+  expect_true(grepl("Implausibly large SE for N=30", f[2], fixed = TRUE))
+  expect_false(grepl("Implausibly", f[3], fixed = TRUE))
+})
+
+test_that("P8: the lower range/SD limit is capped at 3", {
+  d <- data.frame(study_id = "s", n_exp = 2000, n_nexp = 2000, mean_exp = 50, mean_nexp = 48,
+                  mean_sd_exp = 29.75, mean_sd_nexp = 29.75, min_exp = 0, max_exp = 100,
+                  min_nexp = 0, max_nexp = 100)
+  expect_false(any(grepl("Range/SD ratio implausible", .cal_input(d, "g"), fixed = TRUE)))
+  # a ratio of 2.5 is still reported
+  d$mean_sd_exp <- 40
+  expect_true(any(grepl("Range/SD ratio implausible for 'exp'", .cal_input(d, "g"), fixed = TRUE)))
+})

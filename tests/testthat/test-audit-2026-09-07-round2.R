@@ -213,8 +213,10 @@ test_that("V47 reads a reported interval through the same gate as a reported SE"
                    cronbach_alpha_ci_lo = 0.5, cronbach_alpha_ci_up = 1.0)
   s <- suppressMessages(summary(suppressWarnings(convert_df(ci, measure = "alpha", verbose = FALSE)),
                                 flags = TRUE))
+  # re-pinned on 2026-10-08 (flag calibration P3): the interval is read on its narrower
+  # side, min(0.9 - 0.5, 1.0 - 0.9) / 1.96 = 0.051, still far above the ceiling of 0.0134
   expect_match(s$flags_crude[1],
-               "'cronbach_alpha_ci_lo' / 'cronbach_alpha_ci_up' \\(half-width / 1.96\\) = 0.128 is above")
+               "'cronbach_alpha_ci_lo' / 'cronbach_alpha_ci_up' \\(narrower half-width / 1.96\\) = 0.051 is above")
   # a plausible interval is silent
   ci$cronbach_alpha_ci_lo <- 0.88; ci$cronbach_alpha_ci_up <- 0.92
   s <- suppressMessages(summary(suppressWarnings(convert_df(ci, measure = "alpha", verbose = FALSE)),
