@@ -102,7 +102,13 @@ PKG_ROOT <- .check_package_root()
 ## (md_se NA quand les deux ET sont nuls). sims 1333 -> 1817 : la reference n'avait pas suivi
 ## la restructuration du 02/10 (1817 deja sur l'arbre d'avant l'audit) ; les 41 agregats
 ## regeneres le 08/10 sont identiques a l'octet a leur sauvegarde d'avant l'audit.
-BASELINE <- c(main = 8526L, archived = 7341L, sims = 1817L)
+## 2026-10-08, plus tard (calibrage P1-P8 des controles, demande par le mainteneur). main
+## 8526 -> 8541 (+15) : les sept blocs P1-P8 de test-audit-2026-10-07-fixes.R ;
+## test-audit-2026-09-07-round2.R re-epingle sans changer le compte (le message de V47 cite
+## le cote etroit de l'intervalle). archived inchange (7341, 1 skip). sims inchange (1817) :
+## internal_flags.R perimait les neuf agregats des etudes 04, 05, 06, 09 et 10, regeneres
+## et identiques a l'octet (le calibrage ne touche que les messages, pas les estimations).
+BASELINE <- c(main = 8541L, archived = 7341L, sims = 1817L)
 
 
 .report <- function(label, r, key = NULL) {

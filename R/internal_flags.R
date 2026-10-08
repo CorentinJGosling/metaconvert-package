@@ -561,7 +561,8 @@
     # and a transposition that severe usually means the whole block was taken off the
     # wrong row, so the coefficient is not above suspicion either.
     list(val = "omega",     lo = "omega_ci_lo",     up = "omega_ci_up",     scale = "additive", keep_val = TRUE),
-    list(val = "icc",       lo = "icc_ci_lo",       up = "icc_ci_up",       scale = "additive", keep_val = TRUE),
+    # skip_asym: exact F-based ICC intervals are asymmetric by construction (proposal P4)
+    list(val = "icc",       lo = "icc_ci_lo",       up = "icc_ci_up",       scale = "additive", keep_val = TRUE, skip_asym = TRUE),
     list(val = "cronbach_alpha", lo = "cronbach_alpha_ci_lo", up = "cronbach_alpha_ci_up", scale = "additive", keep_val = TRUE),
     # The SEM and the SDC get keep_val for the same reason: an interval-free standard
     # error (df = n - 1) is there to fall back on. skip_asym: their intervals are
@@ -2024,11 +2025,15 @@
         row_issues[[i]] <- c(row_issues[[i]],
           sprintf("[INVALID] Range/SD ratio arithmetically impossible for '%s': (max - min)/SD = %.3f, but for n = %d it must lie in [%.3f, %.3f] whatever the distribution. One of min, max, SD or n is wrong",
                   arm$sfx, r_obs, as.integer(nv[i]), hard_lo, hard_hi))
-      } else if (r_obs < range_sd_lo_mult * xi || r_obs > hi_mult_n * xi) {
+      } else if (r_obs < min(range_sd_lo_mult * xi, 3) || r_obs > hi_mult_n * xi) {
+        # the floor is capped at 3, its value near n = 400: a bounded scale cannot exceed
+        # sqrt(12) = 3.46 (uniform data), so a floor still rising with n flagged clean
+        # large samples of a 0-100 scale; the errors it targets fall far below 3
+        # (proposal P8)
         row_issues[[i]] <- c(row_issues[[i]],
           sprintf("[UNUSUAL] Range/SD ratio implausible for '%s': (max - min)/SD = %.2f (expected ~%.1f for n = %d, accepted band %.1f to %.1f). Possible SD-as-SE, variance-as-SD, or range/IQR mix-up",
                   arm$sfx, r_obs, xi, as.integer(nv[i]),
-                  range_sd_lo_mult * xi, hi_mult_n * xi))
+                  min(range_sd_lo_mult * xi, 3), hi_mult_n * xi))
       }
     }
   }
@@ -3125,10 +3130,30 @@
     if (!rc$coef %in% colnames(x)) next
     rho <- suppressWarnings(as.numeric(x[[rc$coef]]))
     se_r <- if (rc$se %in% colnames(x)) suppressWarnings(as.numeric(x[[rc$se]])) else rep(NA_real_, n)
+    # An exact interval (F-based ICC, Feldt alpha) is asymmetric: an agreement ICC with
+    # k = 2 has a lower bound resting on a 1-df mean square, so its half-width / 1.96
+    # exceeded 1 - ICC on correct rows. The narrower side is the one a symmetric SE
+    # would describe, and a mis-scaled symmetric interval still trips the gate on both
+    # sides. Half a unit in the last printed decimal of the coefficient and of the bound
+    # is allowed (proposal P3), at the common precision of the printed values and at least
+    # 2 decimals: a stored value loses its trailing zeros (0.90 arrives as 0.9), and a
+    # 1-decimal pad, ten times the rounding of a 2-decimal print, hid an alpha interval of
+    # [0.5, 1.0] at n = 500.
+    pad47 <- function(v) ifelse(is.na(v), 0, vapply(v, function(u)
+      if (is.na(u)) 0 else 0.5 * 10^(-max(2L, .count_decimals(u))), numeric(1)))
+    rho_raw <- suppressWarnings(as.numeric(x[[rc$coef]]))
     se_ci <- if (all(c(rc$lo, rc$up) %in% colnames(x))) {
       lo <- suppressWarnings(as.numeric(x[[rc$lo]])); up <- suppressWarnings(as.numeric(x[[rc$up]]))
-      ifelse(!is.na(lo) & !is.na(up), abs(up - lo) / (2 * stats::qnorm(.975)), NA_real_)
+      inside <- !is.na(rho_raw) & !is.na(lo) & !is.na(up) & lo <= rho_raw & rho_raw <= up
+      ifelse(!is.na(lo) & !is.na(up),
+             ifelse(inside, pmin(rho_raw - lo, up - rho_raw), abs(up - lo) / 2) / stats::qnorm(.975),
+             NA_real_)
     } else rep(NA_real_, n)
+    pad_ci <- if (all(c(rc$lo, rc$up) %in% colnames(x))) {
+      (pad47(rho_raw) + pmax(pad47(suppressWarnings(as.numeric(x[[rc$lo]]))),
+                             pad47(suppressWarnings(as.numeric(x[[rc$up]]))))) / stats::qnorm(.975)
+    } else rep(0, n)
+    pad_se <- if (rc$se %in% colnames(x)) pad47(suppressWarnings(as.numeric(x[[rc$se]]))) else rep(0, n)
     if (all(is.na(se_r)) && all(is.na(se_ci))) next
     nn <- if ("n_sample" %in% colnames(x)) suppressWarnings(as.numeric(x$n_sample)) else rep(NA_real_, n)
     n_known <- !is.na(nn) & nn > 3
@@ -3140,12 +3165,13 @@
     } else rep(FALSE, n)
     use_form <- n_known & !agreement
     gate <- ifelse(use_form, pmin(1 - rho, 3 * (1 - rho) / sqrt(nn - 2)), 1 - rho)
-    for (src in list(list(v = se_r, what = paste0("'", rc$se, "'"), only_if_no_se = FALSE),
+    for (src in list(list(v = se_r, what = paste0("'", rc$se, "'"), only_if_no_se = FALSE,
+                          pad = pad_se),
                      list(v = se_ci, what = paste0("'", rc$lo, "' / '", rc$up,
-                                                   "' (half-width / 1.96)"),
-                          only_if_no_se = TRUE))) {
+                                                   "' (narrower half-width / 1.96)"),
+                          only_if_no_se = TRUE, pad = pad_ci))) {
       v <- src$v
-      hit <- which(!is.na(rho) & rho < 1 & !is.na(v) & v > 0 & v > gate &
+      hit <- which(!is.na(rho) & rho < 1 & !is.na(v) & v > 0 & v > gate + src$pad &
                      (!src$only_if_no_se | is.na(se_r)))
       for (i in hit) {
         row_issues[[i]] <- c(row_issues[[i]], paste0(
@@ -4158,6 +4184,27 @@
         expected_width <- min(es[i] + z_crit * se[i], 1) -
           max(es[i] - z_crit * se[i], 0)
       }
+      # A user-entered SE and interval are printed values: half a unit in the last
+      # decimal of the SE and of each bound moves the comparison by up to
+      # pad_se / se + (pad_lo + pad_up) / expected width (on the log scale for an
+      # exp-displayed ratio). Without it, 41% of clean user g rows printed to 2 dp at
+      # n 200-800 per arm were [DISCORDANT] (proposal P5). The precision is the common one
+      # of the printed values and at least 2 decimals, because stored values lose their
+      # trailing zeros (0.20 arrives as 0.2): a 1-decimal pad hid a CI half the expected
+      # width.
+      if (is_user_es && is.finite(se[i]) && se[i] > 0 && is.finite(ci_width) && ci_width > 0 &&
+          expected_width > 0) {
+        dp_t <- max(2L, .triplet_precision(es[i], ci_lo[i], ci_up[i]))
+        dp_s <- if (log_scale_a6) max(2L, .count_decimals(se[i])) else
+          max(dp_t, .count_decimals(se[i]))
+        if (log_scale_a6) {
+          # the bounds are on the natural scale here, the width on the log scale
+          ci_pad <- 0.5 * 10^(-dp_t) / ci_lo[i] + 0.5 * 10^(-dp_t) / ci_up[i]
+        } else {
+          ci_pad <- 2 * 0.5 * 10^(-dp_t)
+        }
+        tol <- tol + 0.5 * 10^(-dp_s) / se[i] + ci_pad / expected_width
+      }
       fires_a6 <- expected_width > 0 &&
         abs(ci_width - expected_width) / expected_width > tol
       # P6: package-computed md CIs legitimately use any df between the Welch
@@ -4776,6 +4823,10 @@
   for (i in seq_len(n)) flags[[i]] <- character(0)
 
   if (!isTRUE(opts$enable_cross_row)) return(flags)
+  # NNT = 1/RD spans orders of magnitude between ordinary studies (RD 0.35 -> NNT 2.9,
+  # RD 0.02 -> NNT 50), so outlier rules flagged 15% of clean 2x2 rows under nnt and
+  # none of the same tables under rd; E1/E3 already skip nnt (proposal P2).
+  if (identical(measure, "nnt")) return(flags)
 
   # outlier decision on the log scale when exp = TRUE, messages keep the natural value
   log_measures <- c("logor", "logrr", "logirr", "loghr")
@@ -5552,7 +5603,8 @@
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_se_sample_size <- function(es, se, measure, n_total, info_used = NULL,
-                                  n_exp = NULL, n_nexp = NULL, cov_outcome_r = NULL) {
+                                  n_exp = NULL, n_nexp = NULL, cov_outcome_r = NULL,
+                                  r_pre_post = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -5613,6 +5665,13 @@
           abs(cov_outcome_r[i]) < 1 &&
           !is.null(info_used) && !is.na(info_used[i]) && grepl("ancova|_adj", info_used[i])) {
         se_floor <- se_floor * sqrt(1 - cov_outcome_r[i]^2)
+      }
+      # dw / gw: the SE of a within-group SMD carries sqrt(2 (1 - r)) (Morris & DeShon
+      # 2002), so with a high pre-post correlation a correct SE falls below the two-group
+      # floor: 21-72% of correct rows were flagged at r >= 0.85 (proposal P6).
+      if (measure %in% c("dw", "gw") && !is.null(r_pre_post) && length(r_pre_post) >= i &&
+          !is.na(r_pre_post[i]) && is.finite(r_pre_post[i]) && abs(r_pre_post[i]) < 1) {
+        se_floor <- se_floor * min(1, sqrt(2 * (1 - r_pre_post[i])))
       }
       if (se[i] < se_floor) {
         flags[[i]] <- c(flags[[i]],
@@ -5701,7 +5760,8 @@
                                         min_es = NULL, max_es = NULL,
                                         exp = FALSE, es = NULL,
                                         r_defaulted = NULL, dispersion_log = NULL,
-                                        sem_to_es = "log") {
+                                        sem_to_es = "log",
+                                        min_se = NULL, max_se = NULL) {
   n <- length(n_estimations)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -5844,8 +5904,35 @@
         paste0("[DISCORDANT] Zero CI overlap between min and max estimates", mmsuf, rsuf))
     }
 
-    # E2b: Low overlap between min/max CIs
+    # E2b: Low overlap between min/max CIs. The 85% fence is crossed when two intervals
+    # of similar width have centres 0.32 standard errors apart, so E2b fired on 84-98%
+    # of clean rows whose routes are not the same estimator (proposal P1, audit
+    # 2026-10-07). It now needs (a) estimates that differ by at least a quarter of the
+    # standard error of their difference, sqrt(se_min^2 + se_max^2): below that, the
+    # mismatch is in the standard errors, which D2/F1/F2/A6 and the within-subject check
+    # read; (b) for a between-group SMD or MD, two routes of the same design (two
+    # endpoint routes, or two pre-post change routes), since an endpoint and a pre-post
+    # effect are different estimands; (c) not two estimators of different summaries of
+    # the same data: the quartile- and range-based means and SDs, or a Pearson r and a
+    # converted Spearman rho. E2 (no overlap at all) is unchanged.
+    prepost_e2b <- c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
+                     "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
+                     "paired_t", "paired_t_pval", "paired_f", "paired_f_pval")
+    mi <- if (!is.null(min_info)) as.character(min_info[i]) else NA_character_
+    ma <- if (!is.null(max_info)) as.character(max_info[i]) else NA_character_
+    z_small <- FALSE
+    if (!is.null(min_se) && !is.null(max_se) && length(min_se) >= i && length(max_se) >= i &&
+        !is.na(min_se[i]) && !is.na(max_se[i]) && min_se[i] > 0 && max_se[i] > 0 &&
+        !is.na(diff_work) && is.finite(diff_work)) {
+      z_small <- abs(diff_work) / sqrt(min_se[i]^2 + max_se[i]^2) < 0.25
+    }
+    other_design <- !is.null(measure) && measure %in% c("d", "g", "md") &&
+      !is.na(mi) && !is.na(ma) && ((mi %in% prepost_e2b) != (ma %in% prepost_e2b))
+    other_estimator <- !is.na(mi) && !is.na(ma) &&
+      ((grepl("^med_", mi) && grepl("^med_", ma)) ||
+       (any(c(mi, ma) == "spearman_r") && any(c(mi, ma) %in% c("pearson_r", "fisher_z"))))
     if (!no_overlap_check && !is.na(overlap[i]) && is.finite(overlap[i]) &&
+        !z_small && !other_design && !other_estimator &&
         overlap[i] > 0 && overlap[i] < opts$overlap_min) {
       flags[[i]] <- c(flags[[i]],
         paste0("[DISCORDANT] Low CI overlap between min/max estimates: ",
@@ -6031,6 +6118,13 @@
   n_total <- ifelse(!is.na(n_sample), n_sample,
                     ifelse(!is.na(n_exp_vec) & !is.na(n_nexp_vec),
                            n_exp_vec + n_nexp_vec, NA_real_))
+  # A within-group estimate (dw, gw, mdw) is the pre-post change of ONE arm, which the
+  # single-group routes read from n_exp: its size is n_exp, then n_sample. Taking
+  # n_exp + n_nexp doubled it, and n_exp alone gave no size at all, so F1/F2 were
+  # skipped and D2 compared raw SEs (proposal P7).
+  if (measure %in% c("dw", "gw", "mdw")) {
+    n_total <- ifelse(!is.na(n_exp_vec), n_exp_vec, n_sample)
+  }
 
   n_est_col <- paste0("n_estimations", suffix)
   disp_col <- paste0("dispersion_es", suffix)
@@ -6272,9 +6366,14 @@
   } else {
     NULL
   }
+  r_pp_row <- if ("r_pre_post_exp" %in% colnames(raw_data)) {
+    suppressWarnings(as.numeric(raw_data$r_pre_post_exp[match(res$row_id, raw_data$row_id)]))
+  } else {
+    NULL
+  }
   f_f <- .flag_se_sample_size(es, se, measure, n_total, info_used,
                               n_exp = n_exp_vec, n_nexp = n_nexp_vec,
-                              cov_outcome_r = cov_r_row)
+                              cov_outcome_r = cov_r_row, r_pre_post = r_pp_row)
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
   min_es_vec <- if (min_es_col %in% colnames(res)) {
@@ -6284,6 +6383,14 @@
     suppressWarnings(as.numeric(as.character(res[[max_es_col]])))
   } else NULL
 
+  min_se_col <- paste0("min_es_se", suffix)
+  max_se_col <- paste0("max_es_se", suffix)
+  min_se_vec <- if (min_se_col %in% colnames(res)) {
+    suppressWarnings(as.numeric(as.character(res[[min_se_col]])))
+  } else NULL
+  max_se_vec <- if (max_se_col %in% colnames(res)) {
+    suppressWarnings(as.numeric(as.character(res[[max_se_col]])))
+  } else NULL
   f_e <- .flag_internal_consistency(n_estimations, dispersion, overlap,
                                      diff_mm, opts, measure,
                                      min_info_vec, max_info_vec,
@@ -6291,7 +6398,8 @@
                                      exp = exp, es = es,
                                      r_defaulted = r_def_row,
                                      dispersion_log = dispersion_log,
-                                     sem_to_es = sem_to_es)
+                                     sem_to_es = sem_to_es,
+                                     min_se = min_se_vec, max_se = max_se_vec)
 
   # E4: Cross-row NNT type mixing (risk-based vs rate-based), scoped WITHIN group_key
   # (only rows that would actually be pooled together can be "mixed").

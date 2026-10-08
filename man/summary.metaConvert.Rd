@@ -174,7 +174,8 @@ for the row, separated by semicolons (empty when none).
 The checks cover:
 \itemize{
 \item numeric integrity: Inf/NaN values, negative SE, inverted CI, effect size
-outside its CI;
+outside its CI, a CI whose width does not match the SE (allowing for the
+rounding of the values a study printed);
 \item bounds: correlation outside -1 to 1, non-positive OR/RR, NNT between -1 and 1,
 proportion outside 0 to 1, RD outside -1 to 1;
 \item plausibility: unusually large SMD, zero SE, high correlation, large logOR or
@@ -184,7 +185,8 @@ logRR, small sample size;
 min-max difference, opposite directions, and rows that mix standardizers,
 z-transforms or NNT types;
 \item standard error versus sample size: an SE implausibly small or large for the
-sample size;
+sample size (for a within-group effect, the sample size is that of the group,
+and the lower limit allows for the pre-post correlation);
 \item direction conflict: significantly positive and significantly negative studies
 in the same pool;
 \item duplication: several rows sharing the same \code{study_id}.
@@ -264,7 +266,14 @@ own and which are not checked.
 largest accepted difference between the smallest and the largest estimate (not
 checked for md, mdw and nnt).
 \item \code{overlap_min} (default 0.85): smallest accepted overlap between the
-confidence intervals of the smallest and the largest estimate (0-1 scale).
+confidence intervals of the smallest and the largest estimate (0-1 scale). A low
+overlap is reported only when the two estimates differ by at least a quarter of
+the standard error of their difference, come from the same kind of data (two
+endpoint statistics, or two pre-post change statistics, for a between-group
+effect) and are not two different estimators of the same data (two of the
+conversions of a median with its quartiles, its range or both, or a Pearson
+and a converted Spearman correlation). Intervals that do not overlap at all
+are reported whatever these conditions.
 \item \code{direction_disagreement_min} (default 0.1): the smallest and the largest
 estimate are reported as pointing in opposite directions only when both are
 at least this far from the null (analysis scale).
@@ -285,12 +294,14 @@ is one pool. Set it for multi-outcome data: a study contributing several
 outcomes is then no longer flagged as a duplicate, and outliers are judged
 against rows of the same group. Checks within a row, and the check for
 byte-identical statistics across studies, are unaffected.
-\item \code{iqr_mult} (default 3): IQR multiplier of the outlier checks.
+\item \code{iqr_mult} (default 3): IQR multiplier of the outlier checks. The outlier
+checks are not run for \code{nnt}, whose values span orders of magnitude between
+ordinary studies (an RD of 0.35 is an NNT of 3, an RD of 0.02 an NNT of 50).
 \item \code{outlier_min_deviation} (default \code{NULL}, which uses 1.0 for d, g, dw, gw and the
 log-ratio families, 0.3 for r, rp and rd, 0.5 for z and zp, 0.5 for the SEM on the
 log scale, and for alpha, the ICC and omega 0.5 on the Bonett and Fisher scales,
 0.08 on the Hakstian-Whalen scale and 0.05 on the raw scale; no minimum for the
-other measures, such as md, mdw, nnt and proportions): smallest absolute deviation
+other measures, such as md, mdw and proportions): smallest absolute deviation
 from the pool median for an effect size to be reported as an outlier.
 \item \code{se_outlier_min_ratio} (default 3): smallest ratio between a size-normalised
 standard error and the pool median for the SE to be reported as an outlier;
@@ -333,7 +344,10 @@ when testing whether a within-subject CI was built with the
 independent-groups SE.
 \item \code{range_sd_lo_mult} / \code{range_sd_hi_mult} (defaults 0.5 / 2.5): band, in
 multiples of Wan's expected range/SD ratio, outside which a reported range
-and SD are flagged as inconsistent.
+and SD are flagged as inconsistent. The lower limit never exceeds 3: on a
+bounded scale the range cannot grow beyond the width of the scale, so a large
+sample spread evenly across it keeps a range of about 3.5 SDs, and a limit
+still growing with the sample size would flag it.
 \item \code{margin_range_min} (default 0.3): for \code{measure = "r"} or \code{"z"} pools built
 from 2x2 tables, the spread of event rates across the pool above which, when
 the pool also reaches below 0.10 or above 0.90, an \verb{[INFO]} note says that the

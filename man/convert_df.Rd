@@ -75,7 +75,8 @@ only after reading the messages once.}
 
 \item{max_asymmetry}{tolerance, in percent, for asymmetry between the two halves
 of a reported 95\% CI (default 50). Asymmetric intervals are flagged in
-\code{\link[=summary.metaConvert]{summary.metaConvert()}}, never modified.}
+\code{\link[=summary.metaConvert]{summary.metaConvert()}}, never modified. The intervals of an ICC, the SEM and the
+SDC are not checked, being asymmetric by construction when computed exactly.}
 
 \item{hierarchy}{the order of preference among methods when
 \code{es_selected = "hierarchy"}: method names separated by \code{">"}, for example
