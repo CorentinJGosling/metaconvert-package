@@ -2,6 +2,7 @@
 - New measures: McDonald's omega (`measure = "omega"`) and the standard error of measurement (`measure = "sem"`)
 - New functions for reliability and measurement-error meta-analyses: `es_from_omega()`, `es_from_sem()`, `es_from_sdc()`, `es_from_sd_diff()`, `es_from_sd_reliability()`, `reliability_backtransform()`, `reliability_heterogeneity()`, `sem_backtransform()`, `sdc_mic_probability()`, `alpha_stratified()` and `reliability_caliper()`; and `es_formulas()`, which shows how much an effect size depends on the conversion formula
 - `summary(flags = TRUE)` checks the input data and the computed effect sizes for many more errors, and raises fewer false alarms on correct data
+- A standard error of zero, entered as such or implied by a confidence interval whose two bounds are equal or by a correlation of exactly 1 or -1, is flagged as invalid in every input column and set to missing before pooling
 - Several conversions were corrected, so some results obtained with 2.0.0 change (among others: odds ratio to risk ratio conversions, pre/post and paired standard errors, confidence intervals of correlations, the standard error of Fisher's z for a Spearman correlation, 2x2 tables with an empty cell, p-values of 0 or above 1, `pool_arms()`). Re-run analyses made with version 2.0.0
 - The default `or_to_cor` of `es_from_or_se()`, `es_from_user_crude()` and `es_from_user_adj()` is now `"bonett"`, as in `convert_df()`: the correlations returned by direct calls to these functions change
 

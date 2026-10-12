@@ -108,7 +108,12 @@ PKG_ROOT <- .check_package_root()
 ## le cote etroit de l'intervalle). archived inchange (7341, 1 skip). sims inchange (1817) :
 ## internal_flags.R perimait les neuf agregats des etudes 04, 05, 06, 09 et 10, regeneres
 ## et identiques a l'octet (le calibrage ne touche que les messages, pas les estimations).
-BASELINE <- c(main = 8541L, archived = 7341L, sims = 1817L)
+## 2026-10-09 (SE nulles et IC de largeur nulle signales a l'entree). main 8541 -> 9127
+## (+586) : test-zero-se.R (nouveau). archived 7341 -> 7343 (+2) : test-flags.R, le bloc
+## "[V4] skips zero-width CI" re-epingle (2 -> 4 assertions). sims inchange (1817) une fois
+## regeneres les neuf agregats des etudes 04, 05, 06, 09 et 10 que internal_flags.R perime
+## (1816 + 1 echec de fraicheur d'ici la).
+BASELINE <- c(main = 9127L, archived = 7343L, sims = 1817L)
 
 
 .report <- function(label, r, key = NULL) {
