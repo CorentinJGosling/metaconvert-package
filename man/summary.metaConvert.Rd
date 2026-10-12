@@ -186,11 +186,19 @@ reliability coefficient entered with \code{user_es_crude} or \code{user_es_adj})
 logRR, small sample size;
 \item outliers: an effect size or SE far from those of the other rows (IQR method);
 \item agreement between methods: high dispersion, low or zero CI overlap, large
-min-max difference, opposite directions, and rows that mix standardizers,
-z-transforms or NNT types;
+min-max difference, opposite directions, standard errors that differ by a
+factor of two or more, a within-group effect that the pre/post means and SDs
+of its row cannot reproduce or that does not follow the convention of its
+pool, an interval that treats the two time points of a group as independent
+groups, and rows that mix standardizers, z-transforms or NNT types. When one
+of the two estimates compared is converted from a median with its quartiles
+or range, the message says so, and gives the ratio of the two halves of the
+interquartile range (or of the range) when it is below 0.67 or above 1.5:
+the converted mean is then unreliable;
 \item standard error versus sample size: an SE implausibly small or large for the
 sample size (for a within-group effect, the sample size is that of the group,
-and the lower limit allows for the pre-post correlation), and, for an odds
+the lower limit allows for the pre-post correlation and the upper limit for
+the size of the effect), and, for an odds
 ratio or a hazard ratio, an SE below the smallest value a comparison of two
 groups allows given its number of events or participants;
 \item direction conflict: significantly positive and significantly negative studies
@@ -248,8 +256,14 @@ change both.
 
 \strong{Plausibility of each effect size.}
 \itemize{
-\item \code{smd_max} (default 3): an SMD whose absolute value exceeds this value is
-flagged.
+\item \code{smd_max} (default 3): an SMD between two groups (d, g) whose absolute value
+exceeds this value is flagged.
+\item \code{smd_within_max} (default \code{Inf}): same, for a within-group SMD (dw, gw). It
+is not checked by default: the change of one group over time is often several
+standard deviations (a pain score falling from 7 to 2 with an SD of 1 gives a
+within-group SMD of 5), so no single limit separates plausible from
+implausible values. The checks that compare each row with the rest of its
+pool still apply.
 \item \code{r_max} (default 0.95): same, for the absolute value of r.
 \item \code{log_or_max} (default 5): same, for the log-ratio measures (logOR, logRR,
 logIRR, logHR).
@@ -294,6 +308,62 @@ effect) and are not two different estimators of the same data (two of the
 conversions of a median with its quartiles, its range or both, or a Pearson
 and a converted Spearman correlation). Intervals that do not overlap at all
 are reported whatever these conditions.
+\item \code{overlap_min_diff_smd} / \code{overlap_min_diff_r} / \code{overlap_min_diff_logor} /
+\code{overlap_min_diff_prop} / \code{overlap_min_diff_rel} (defaults 0.1 / 0.03 / 0.05 /
+0.01 / 0.05): smallest difference between the smallest and the largest
+estimate for their confidence intervals to be compared at all (no overlap or
+low overlap). With a few hundred participants, two intervals can overlap
+little around estimates that differ in the second decimal. The values apply
+to the standardized mean differences (d, g, dw, gw), to correlations (r, z,
+rp, zp), to the ratio measures on the log scale, to proportions (raw scale)
+and risk differences and, for a mean difference (md, mdw), as a share of the
+larger of the two absolute values. Other measures have no minimum.
+\item \code{se_route_ratio_max} (default 2): a row is flagged when two of its methods
+give standard errors that differ by at least this ratio, whether or not their
+estimates agree. A standard error taken for a standard deviation, for
+example, leaves a mean difference unchanged and changes its precision by the
+square root of the sample size. The comparison is not made when one of the
+two methods relies on an assumed pre-post correlation, when the larger
+standard error comes from a p-value (a p-value reported as "p < 0.001" gives
+a standard error that is too large) or from an odds ratio reported without
+its interval and group sizes, nor for \code{nnt}, \code{icc} and \code{sem}, nor for a
+proportion with no event or with events only, whose standard error depends
+entirely on the method used. Two situations
+can produce such a ratio on correct data: a confidence interval adjusted for
+clustering beside the unadjusted summary data (in simulations, almost always
+once the design effect reaches 4), and a 2x2 table with an empty cell analysed
+with a continuity correction other than 0.5 in every cell.
+\item \code{r_implied_range} (default \code{c(0, 0.95)}) and \code{r_implied_tolerance} (default
+0.2): for a within-group effect (dw, gw or mdw) entered with \code{user_es_crude}
+on a row that also reports the pre/post means and SDs of the group, without a
+pre-post correlation. A within-group SMD depends on the standardizer and on
+the pre-post correlation that were used, which reviews rarely report, so the
+entered effect is not compared with the one computed at the assumed
+correlation. The check asks whether the entered effect can be reproduced from
+the means and SDs of the row with a usual standardizer (the baseline SD, the
+follow-up SD, their mean, their pooled value, the pooled value with the two
+time points entered as two groups, or the SD of the change, with or without
+rescaling to the raw-score metric) and a pre-post correlation within
+\code{r_implied_range}. If it can, an \verb{[INFO]} note gives the standardizer and the
+correlation it implies; if it cannot, the row is flagged with the range of
+values the means and SDs allow. A meta-analysis usually applies one formula
+to all its rows: when at least three rows of a pool, and at least three
+quarters of those the means and SDs can reproduce, follow the same convention
+(the same standardizer, or the same correlation within 0.03), a note on the
+first of them states it, with the arguments of \code{\link[=convert_df]{convert_df()}} that reproduce
+the entered effects. The rows that follow the convention then carry no note
+of their own, and a row that is more than \code{r_implied_tolerance} away from it
+in correlation (10\% in effect for a standardizer without correlation) is
+flagged. For mdw, the entered mean change is compared with the difference
+between the two means, and the correlation is the one implied by the entered
+confidence interval. An interval that implies a correlation of 0, or a
+within-group SMD computed as the SMD of two groups, means that the two time
+points were analysed as two independent groups, which gives the study the
+wrong weight: such rows are flagged when their pool reads that way (at least
+three quarters of its rows, or all of them in a pool of one or two rows).
+Rows that report \code{r_pre_post_exp} are compared with the effect computed at
+that correlation instead, and so are all rows when both \code{r_pre_post} and
+\code{pre_post_to_smd} were passed to \code{\link[=convert_df]{convert_df()}}.
 \item \code{direction_disagreement_min} (default 0.1): the smallest and the largest
 estimate are reported as pointing in opposite directions only when both are
 at least this far from the null (analysis scale).

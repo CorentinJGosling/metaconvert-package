@@ -206,7 +206,11 @@
 #' (an SD or SE of zero, a CI whose two bounds are equal, a correlation of exactly
 #' 1 or -1) and for asymmetric CIs. By default (`correct_inputs = TRUE`),
 #' invalid values are set to `NA`. Every issue is reported in the `flags` column
-#' of [summary.metaConvert()].
+#' of [summary.metaConvert()]. A 2x2 table in which a group size is not the sum of
+#' its two cells is invalid, with one exception: when the four cells are reported
+#' and the difference is at most 2 participants or 2% of the group, the row is
+#' kept, the table is read from its cells and the difference is flagged for
+#' verification.
 #'
 #' ## Effect size measures
 #' The 23 effect size measures are:
@@ -446,6 +450,21 @@
 #' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
 #' assumes that the two arms' true standardizing SDs are equal.
 #'
+#' ## Means reported with different kinds of dispersion
+#' A study may report a standard deviation at baseline and a standard error or a
+#' 95% CI of the mean at follow-up, or one kind of dispersion in one group and
+#' another in the other group. For the pre/post means of one or two groups, the
+#' endpoint means of two groups and the mean changes of two groups, each mean is
+#' then read with what it reports: its SD, otherwise its SE multiplied by the
+#' square root of the group size, otherwise its 95% CI (converted to an SE with
+#' the t distribution, then to an SD). In the `info_used` column of
+#' [summary.metaConvert()], such a row appears under the method of the least
+#' direct kind it used: `means_se_pre_post` (`means_se_pre_post_single_group` for
+#' one group), `means_se` or `mean_change_se` when an SE was converted, and
+#' `means_ci_pre_post` (`means_ci_pre_post_single_group`), `means_ci` or
+#' `mean_change_ci` when a CI was. A row that reports the same kind of dispersion
+#' everywhere uses the method of that kind.
+#'
 #' @return
 #' An object of class `metaConvert`: a list of data frames, one for each
 #' calculation method applicable to the requested measure (76 for the SMD, MD,
@@ -559,6 +578,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # summary() refuses a hierarchy naming routes that do not exist; the default one
   # names three SMD routes, which most measures do not have (audit 2026-10-07)
   hierarchy_supplied <- !missing(hierarchy)
+  # Whether the pre-post correlation and the pre/post standardizer were stated in this
+  # call or left at their defaults. summary() reads a within-group effect entered by the
+  # user against the pre/post means of its row for any usual convention only while the
+  # user has not stated one.
+  .pre_post_explicit <- c(r_pre_post = !missing(r_pre_post),
+                          pre_post_to_smd = !missing(pre_post_to_smd))
   # verbose = FALSE also silences the notes the routes print themselves (the
   # bonett-to-digby fallback of or_to_cor, the out-of-range biserial correlation),
   # which used to print whatever verbose said (audit 2026-10-07)
@@ -1184,6 +1209,24 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       max_asymmetry = max_asymmetry
     )
   )
+  # The two arms report different kinds of dispersion (an SD in one, an SE or a 95% CI in
+  # the other): none of the three routes above reads the row, which each take one kind in
+  # both arms. Each arm is then read with the first it reports of the SD, the SE and the
+  # CI (.mixed_dispersion()), and the row is reported under the least direct kind it used.
+  # A row one of the three routes can read does not come here.
+  .mix_ep <- .mixed_dispersion(x, stems = c(end = "mean"), arms = c("exp", "nexp"))
+  if (any(.mix_ep$mixed)) {
+    .es_mix_ep <- with(x, es_from_means_sd(
+      n_exp = n_exp, n_nexp = n_nexp,
+      mean_exp = mean_exp, mean_sd_exp = .mix_ep$sd$end_exp,
+      mean_nexp = mean_nexp, mean_sd_nexp = .mix_ep$sd$end_nexp,
+      smd_var = smd_var, smd_denom = smd_denom, smd_to_cor = smd_to_cor, reverse_means = reverse_means
+    ))
+    es_means_se_raw <- .splice_route_rows(es_means_se_raw, .es_mix_ep,
+                                          which(.mix_ep$kind %in% 2L))
+    es_means_ci_raw <- .splice_route_rows(es_means_ci_raw, .es_mix_ep,
+                                          which(.mix_ep$kind %in% 3L))
+  }
   es_means_sd_pooled <- with(
     x,
     es_from_means_sd_pooled(
@@ -1253,6 +1296,34 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       max_asymmetry = max_asymmetry
     )
   )
+  # A row whose time points or arms report different kinds of dispersion (an SD at
+  # baseline, an SE or a 95% CI at follow-up) is read by none of the three routes above,
+  # which each take one kind everywhere. Every time point is then read with the first it
+  # reports of the SD, the SE and the CI (.pre_post_mixed_dispersion()), and the row is
+  # reported under the least direct kind it used: the SE route when an SE was converted,
+  # the CI route when a CI was. A row one of the three routes can read does not come here.
+  .mix_2g <- .pre_post_mixed_dispersion(x, arms = c("exp", "nexp"))
+  if (any(.mix_2g$mixed)) {
+    .es_mix_2g <- with(
+      x,
+      es_from_means_sd_pre_post(
+        n_exp = n_exp, n_nexp = n_nexp,
+        mean_pre_exp = mean_pre_exp, mean_exp = mean_exp,
+        mean_pre_sd_exp = .mix_2g$sd$pre_exp, mean_sd_exp = .mix_2g$sd$post_exp,
+        mean_pre_nexp = mean_pre_nexp, mean_nexp = mean_nexp,
+        mean_pre_sd_nexp = .mix_2g$sd$pre_nexp, mean_sd_nexp = .mix_2g$sd$post_nexp,
+        r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+        smd_to_cor = smd_to_cor, reverse_means_pre_post = reverse_means_pre_post,
+        pre_post_to_smd = pre_post_to_smd, smd_var = smd_var,
+        pool_sd = pool_sd
+      )
+    )
+    es_means_se_pre_post <- .splice_route_rows(es_means_se_pre_post, .es_mix_2g,
+                                               which(.mix_2g$kind %in% 2L))
+    es_means_ci_pre_post <- .splice_route_rows(es_means_ci_pre_post, .es_mix_2g,
+                                               which(.mix_2g$kind %in% 3L))
+  }
 
   # bonett/morris_dav need separate pre/post SDs, use cooper for mean change and paired
   # t/f. Resolved PER ROW: pre_post_to_smd is one of the nine method arguments merged
@@ -1339,6 +1410,25 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     pool_sd = pool_sd,
     max_asymmetry = max_asymmetry
   ))
+  # the two arms report different kinds of dispersion for their mean change: as for the
+  # endpoint means above
+  .mix_chg <- .mixed_dispersion(x, stems = c(chg = "mean_change"), arms = c("exp", "nexp"))
+  if (any(.mix_chg$mixed)) {
+    .es_mix_chg <- with(x, es_from_mean_change_sd(
+      n_exp = n_exp, n_nexp = n_nexp,
+      mean_change_exp = mean_change_exp, mean_change_sd_exp = .mix_chg$sd$chg_exp,
+      mean_change_nexp = mean_change_nexp, mean_change_sd_nexp = .mix_chg$sd$chg_nexp,
+      r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+      smd_to_cor = smd_to_cor, reverse_mean_change = reverse_mean_change,
+      pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var,
+      pool_sd = pool_sd
+    ))
+    es_mean_change_se <- .splice_route_rows(es_mean_change_se, .es_mix_chg,
+                                            which(.mix_chg$kind %in% 2L))
+    es_mean_change_ci <- .splice_route_rows(es_mean_change_ci, .es_mix_chg,
+                                            which(.mix_chg$kind %in% 3L))
+  }
   es_mean_change_pval <- with(x, es_from_mean_change_pval(
     n_exp = n_exp, n_nexp = n_nexp,
     mean_change_exp = mean_change_exp, mean_change_pval_exp = mean_change_pval_exp,
@@ -1376,6 +1466,22 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     max_asymmetry = max_asymmetry,
     reverse_means_pre_post = reverse_means_pre_post
   ))
+  # the two time points of the group report different kinds of dispersion: see the
+  # two-group routes above
+  .mix_sg <- .pre_post_mixed_dispersion(x, arms = "exp")
+  if (any(.mix_sg$mixed)) {
+    .es_mix_sg <- with(x, es_from_means_sd_pre_post_single_group(
+      mean_pre_exp = mean_pre_exp, mean_exp = mean_exp,
+      mean_pre_sd_exp = .mix_sg$sd$pre_exp, mean_sd_exp = .mix_sg$sd$post_exp,
+      n_exp = n_exp, r_pre_post_exp = r_pre_post_exp,
+      pre_post_to_smd = pre_post_to_smd, smd_var = smd_var, smd_to_cor = smd_to_cor,
+      reverse_means_pre_post = reverse_means_pre_post
+    ))
+    es_means_se_pp_sg <- .splice_route_rows(es_means_se_pp_sg, .es_mix_sg,
+                                            which(.mix_sg$kind %in% 2L))
+    es_means_ci_pp_sg <- .splice_route_rows(es_means_ci_pp_sg, .es_mix_sg,
+                                            which(.mix_sg$kind %in% 3L))
+  }
 
   es_mean_change_sg <- with(x, es_from_mean_change_sd_single_group(
     mean_change_exp = mean_change_exp, mean_change_sd_exp = mean_change_sd_exp,
@@ -2329,6 +2435,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   attr(res, "input_validation") <- validation$issues
   # rows where r_pre_post was defaulted (used by the summary flags)
   attr(res, "r_defaulted") <- .r_defaulted
+  # the same for the exposed arm alone: the single-group routes read r_pre_post_exp only,
+  # and a within-group row may carry an unrelated second arm
+  attr(res, "r_defaulted_exp") <- .r_defaulted_exp & .v6_arms$exp
+  attr(res, "pre_post_explicit") <- .pre_post_explicit
   attr(res, "alpha_to_es") <- alpha_to_es
   attr(res, "omega_to_es") <- omega_to_es
   attr(res, "icc_to_es") <- icc_to_es

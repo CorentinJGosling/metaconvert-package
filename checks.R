@@ -117,7 +117,27 @@ PKG_ROOT <- .check_package_root()
 ## du log OR / log HR, resultats identiques entre etudes, borne d'IC saisie hors plage).
 ## main 9127 -> 9223 (+96) : test-flags-se-event-floor.R (38), test-flags-identical-results.R
 ## (25) et test-flags-user-ci-range.R (33), nouveaux. archived et sims inchanges.
-BASELINE <- c(main = 9223L, archived = 7343L, sims = 1817L)
+## 2026-10-11 (cinq regles : effet intra-groupe saisi contre les moyennes pre/post et
+## correlation implicite, dispersions pre/post de types differents, C1 et F2 pour dw/gw,
+## ecart minimal pour le recouvrement des IC, precision discordante entre deux routes).
+## main 9223 -> 9686 (+463) : test-flags-within-implied-r.R (236),
+## test-pre-post-mixed-dispersion.R (144), test-flags-precision-routes.R (39),
+## test-flags-overlap-min-diff.R (26) et test-flags-within-smd-magnitude.R (18), nouveaux ;
+## aucun test existant re-epingle. Les deux premiers commencent par skip_on_cran() (53 s et
+## 16 s). archived inchange (7343, 1 skip). sims inchange : toujours 1816 + 1 echec de
+## fraicheur tant que les neuf agregats des etudes 04, 05, 06, 09 et 10 ne sont pas
+## regeneres (internal_flags.R) ; les fonctions de R2 sont dans un fichier a part
+## (internal_pre_post_dispersion.R) pour ne pas en perimer vingt de plus.
+## 2026-10-12 (retouches de la seconde note du mainteneur sur ces cinq regles : avant et
+## apres traites comme deux groupes independants, convention de pool generalisee,
+## standardisation a deux groupes de n, annotation des routes par mediane, effectif a
+## quelques unites de ses cellules 2x2, dispersions mixtes entre bras). main 9686 -> 10021
+## (+335) : test-flags-within-implied-r.R reecrit (236 -> 343),
+## test-pre-post-mixed-dispersion.R (144 -> 323), test-flags-precision-routes.R (39 -> 48),
+## test-flags-median-conversion.R (20) et test-flags-2x2-cells-sample-size.R (20),
+## nouveaux ; les 103 autres fichiers a leur compte. archived inchange (7343, 1 skip). sims
+## inchange (1816 + le meme echec de fraicheur sur les neuf agregats).
+BASELINE <- c(main = 10021L, archived = 7343L, sims = 1817L)
 
 
 .report <- function(label, r, key = NULL) {

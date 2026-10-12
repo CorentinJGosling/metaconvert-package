@@ -294,7 +294,11 @@ outside their CI), for values that would give a study a standard error of zero
 (an SD or SE of zero, a CI whose two bounds are equal, a correlation of exactly
 1 or -1) and for asymmetric CIs. By default (\code{correct_inputs = TRUE}),
 invalid values are set to \code{NA}. Every issue is reported in the \code{flags} column
-of \code{\link[=summary.metaConvert]{summary.metaConvert()}}.
+of \code{\link[=summary.metaConvert]{summary.metaConvert()}}. A 2x2 table in which a group size is not the sum of
+its two cells is invalid, with one exception: when the four cells are reported
+and the difference is at most 2 participants or 2\% of the group, the row is
+kept, the table is read from its cells and the difference is flagged for
+verification.
 }
 
 \subsection{Effect size measures}{
@@ -587,6 +591,23 @@ and Viechtbauer (see the metafor-project page on Morris, 2008) describes it as
 the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
 \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
 assumes that the two arms' true standardizing SDs are equal.
+}
+
+\subsection{Means reported with different kinds of dispersion}{
+
+A study may report a standard deviation at baseline and a standard error or a
+95\% CI of the mean at follow-up, or one kind of dispersion in one group and
+another in the other group. For the pre/post means of one or two groups, the
+endpoint means of two groups and the mean changes of two groups, each mean is
+then read with what it reports: its SD, otherwise its SE multiplied by the
+square root of the group size, otherwise its 95\% CI (converted to an SE with
+the t distribution, then to an SD). In the \code{info_used} column of
+\code{\link[=summary.metaConvert]{summary.metaConvert()}}, such a row appears under the method of the least
+direct kind it used: \code{means_se_pre_post} (\code{means_se_pre_post_single_group} for
+one group), \code{means_se} or \code{mean_change_se} when an SE was converted, and
+\code{means_ci_pre_post} (\code{means_ci_pre_post_single_group}), \code{means_ci} or
+\code{mean_change_ci} when a CI was. A row that reports the same kind of dispersion
+everywhere uses the method of that kind.
 }
 }
 \examples{

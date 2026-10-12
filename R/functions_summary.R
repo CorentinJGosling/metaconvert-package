@@ -199,8 +199,14 @@
 #'
 #' **Plausibility of each effect size.**
 #'
-#' - `smd_max` (default 3): an SMD whose absolute value exceeds this value is
-#'   flagged.
+#' - `smd_max` (default 3): an SMD between two groups (d, g) whose absolute value
+#'   exceeds this value is flagged.
+#' - `smd_within_max` (default `Inf`): same, for a within-group SMD (dw, gw). It
+#'   is not checked by default: the change of one group over time is often several
+#'   standard deviations (a pain score falling from 7 to 2 with an SD of 1 gives a
+#'   within-group SMD of 5), so no single limit separates plausible from
+#'   implausible values. The checks that compare each row with the rest of its
+#'   pool still apply.
 #' - `r_max` (default 0.95): same, for the absolute value of r.
 #' - `log_or_max` (default 5): same, for the log-ratio measures (logOR, logRR,
 #'   logIRR, logHR).
@@ -244,6 +250,62 @@
 #'   conversions of a median with its quartiles, its range or both, or a Pearson
 #'   and a converted Spearman correlation). Intervals that do not overlap at all
 #'   are reported whatever these conditions.
+#' - `overlap_min_diff_smd` / `overlap_min_diff_r` / `overlap_min_diff_logor` /
+#'   `overlap_min_diff_prop` / `overlap_min_diff_rel` (defaults 0.1 / 0.03 / 0.05 /
+#'   0.01 / 0.05): smallest difference between the smallest and the largest
+#'   estimate for their confidence intervals to be compared at all (no overlap or
+#'   low overlap). With a few hundred participants, two intervals can overlap
+#'   little around estimates that differ in the second decimal. The values apply
+#'   to the standardized mean differences (d, g, dw, gw), to correlations (r, z,
+#'   rp, zp), to the ratio measures on the log scale, to proportions (raw scale)
+#'   and risk differences and, for a mean difference (md, mdw), as a share of the
+#'   larger of the two absolute values. Other measures have no minimum.
+#' - `se_route_ratio_max` (default 2): a row is flagged when two of its methods
+#'   give standard errors that differ by at least this ratio, whether or not their
+#'   estimates agree. A standard error taken for a standard deviation, for
+#'   example, leaves a mean difference unchanged and changes its precision by the
+#'   square root of the sample size. The comparison is not made when one of the
+#'   two methods relies on an assumed pre-post correlation, when the larger
+#'   standard error comes from a p-value (a p-value reported as "p < 0.001" gives
+#'   a standard error that is too large) or from an odds ratio reported without
+#'   its interval and group sizes, nor for `nnt`, `icc` and `sem`, nor for a
+#'   proportion with no event or with events only, whose standard error depends
+#'   entirely on the method used. Two situations
+#'   can produce such a ratio on correct data: a confidence interval adjusted for
+#'   clustering beside the unadjusted summary data (in simulations, almost always
+#'   once the design effect reaches 4), and a 2x2 table with an empty cell analysed
+#'   with a continuity correction other than 0.5 in every cell.
+#' - `r_implied_range` (default `c(0, 0.95)`) and `r_implied_tolerance` (default
+#'   0.2): for a within-group effect (dw, gw or mdw) entered with `user_es_crude`
+#'   on a row that also reports the pre/post means and SDs of the group, without a
+#'   pre-post correlation. A within-group SMD depends on the standardizer and on
+#'   the pre-post correlation that were used, which reviews rarely report, so the
+#'   entered effect is not compared with the one computed at the assumed
+#'   correlation. The check asks whether the entered effect can be reproduced from
+#'   the means and SDs of the row with a usual standardizer (the baseline SD, the
+#'   follow-up SD, their mean, their pooled value, the pooled value with the two
+#'   time points entered as two groups, or the SD of the change, with or without
+#'   rescaling to the raw-score metric) and a pre-post correlation within
+#'   `r_implied_range`. If it can, an `[INFO]` note gives the standardizer and the
+#'   correlation it implies; if it cannot, the row is flagged with the range of
+#'   values the means and SDs allow. A meta-analysis usually applies one formula
+#'   to all its rows: when at least three rows of a pool, and at least three
+#'   quarters of those the means and SDs can reproduce, follow the same convention
+#'   (the same standardizer, or the same correlation within 0.03), a note on the
+#'   first of them states it, with the arguments of [convert_df()] that reproduce
+#'   the entered effects. The rows that follow the convention then carry no note
+#'   of their own, and a row that is more than `r_implied_tolerance` away from it
+#'   in correlation (10% in effect for a standardizer without correlation) is
+#'   flagged. For mdw, the entered mean change is compared with the difference
+#'   between the two means, and the correlation is the one implied by the entered
+#'   confidence interval. An interval that implies a correlation of 0, or a
+#'   within-group SMD computed as the SMD of two groups, means that the two time
+#'   points were analysed as two independent groups, which gives the study the
+#'   wrong weight: such rows are flagged when their pool reads that way (at least
+#'   three quarters of its rows, or all of them in a pool of one or two rows).
+#'   Rows that report `r_pre_post_exp` are compared with the effect computed at
+#'   that correlation instead, and so are all rows when both `r_pre_post` and
+#'   `pre_post_to_smd` were passed to [convert_df()].
 #' - `direction_disagreement_min` (default 0.1): the smallest and the largest
 #'   estimate are reported as pointing in opposite directions only when both are
 #'   at least this far from the null (analysis scale).
@@ -484,11 +546,19 @@
 #'   logRR, small sample size;
 #' - outliers: an effect size or SE far from those of the other rows (IQR method);
 #' - agreement between methods: high dispersion, low or zero CI overlap, large
-#'   min-max difference, opposite directions, and rows that mix standardizers,
-#'   z-transforms or NNT types;
+#'   min-max difference, opposite directions, standard errors that differ by a
+#'   factor of two or more, a within-group effect that the pre/post means and SDs
+#'   of its row cannot reproduce or that does not follow the convention of its
+#'   pool, an interval that treats the two time points of a group as independent
+#'   groups, and rows that mix standardizers, z-transforms or NNT types. When one
+#'   of the two estimates compared is converted from a median with its quartiles
+#'   or range, the message says so, and gives the ratio of the two halves of the
+#'   interquartile range (or of the range) when it is below 0.67 or above 1.5:
+#'   the converted mean is then unreliable;
 #' - standard error versus sample size: an SE implausibly small or large for the
 #'   sample size (for a within-group effect, the sample size is that of the group,
-#'   and the lower limit allows for the pre-post correlation), and, for an odds
+#'   the lower limit allows for the pre-post correlation and the upper limit for
+#'   the size of the effect), and, for an odds
 #'   ratio or a hazard ratio, an SE below the smallest value a comparison of two
 #'   groups allows given its number of events or participants;
 #' - direction conflict: significantly positive and significantly negative studies
@@ -752,8 +822,12 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     .bad_fo <- .validate_flag_options(flag_options, context = "summary")
     if (length(.bad_fo)) flag_options <- flag_options[setdiff(names(flag_options), .bad_fo)]
     stored_opts <- attr(object, "flag_options")
-    if (is.null(stored_opts)) stored_opts <- .default_flag_options()
-    opts <- stored_opts
+    # Start from the defaults: an object saved by an earlier version does not hold the
+    # options added since, and a check comparing against a missing option stops with
+    # "argument is of length zero". An object of the current version holds them all, so
+    # nothing moves for it.
+    opts <- .default_flag_options()
+    if (!is.null(stored_opts)) opts[names(stored_opts)] <- stored_opts
     opts[names(flag_options)] <- flag_options
     input_val <- attr(object, "input_validation")
     r_def <- attr(object, "r_defaulted")
@@ -777,6 +851,15 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     # score units, as they do md
     sem_method <- attr(object, "sem_to_es")
     if (is.null(sem_method)) sem_method <- "log"
+    # The estimate of every route, by route name and aligned with the rows of raw_data.
+    # The within-group check reads the entered effect and the pre/post route from it: the
+    # min / max columns do not say which is which once a row has three routes.
+    route_es <- lapply(df_es, function(d) {
+      d[, intersect(c("value", "se_value", "value_ci_lo", "value_ci_up"), names(d)), drop = FALSE]
+    })
+    names(route_es) <- list_order
+    r_def_exp <- attr(object, "r_defaulted_exp")
+    pp_explicit <- attr(object, "pre_post_explicit")
 
     # info_used values ranked by the hierarchy actually in force -- the same
     # ordering_crude / ordering_adj this function already uses to select the reported
@@ -792,14 +875,18 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               pool_sd = pool_sd_used, r_defaulted = r_def,
                               smd_denom = smd_denom_used, es_order = ordering_crude,
                               z_transform = z_transform_used,
-                              sem_to_es = sem_method)
+                              sem_to_es = sem_method,
+                              route_es = route_es, r_defaulted_exp = r_def_exp,
+                              pre_post_explicit = pp_explicit)
       res <- .flag_es_quality(res, measure, exp, "_adjusted", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
                               prop_to_es = prop_method, pre_post_to_smd = pp_method,
                               pool_sd = pool_sd_used, r_defaulted = r_def,
                               smd_denom = smd_denom_used, es_order = ordering_adj,
                               z_transform = z_transform_used,
-                              sem_to_es = sem_method)
+                              sem_to_es = sem_method,
+                              route_es = route_es, r_defaulted_exp = r_def_exp,
+                              pre_post_explicit = pp_explicit)
     } else {
       res <- .flag_es_quality(res, measure, exp, "", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
@@ -807,7 +894,9 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               pool_sd = pool_sd_used, r_defaulted = r_def,
                               smd_denom = smd_denom_used, es_order = ordering_tot,
                               z_transform = z_transform_used,
-                              sem_to_es = sem_method)
+                              sem_to_es = sem_method,
+                              route_es = route_es, r_defaulted_exp = r_def_exp,
+                              pre_post_explicit = pp_explicit)
     }
   }
 
