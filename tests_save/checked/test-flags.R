@@ -935,11 +935,15 @@ test_that("[V4] respects custom max_asymmetry threshold", {
 })
 
 test_that("[V4] skips zero-width CI (no division by zero)", {
-  # md=5, CI=[5, 5]: avg_dist=0, should be skipped
+  # md=5, CI=[5, 5]: avg_dist=0, should be skipped by V4. Re-pinned on 2026-10-09: the
+  # zero-width interval is itself [INVALID] (its SE is 0), so the issue string is no
+  # longer empty. correct_inputs = FALSE keeps the interval, so V4 still meets it.
   dat <- data.frame(md = 5.0, md_ci_lo = 5.0, md_ci_up = 5.0)
-  result <- metaConvert:::.validate_input_data(dat, max_asymmetry = 10)
-  expect_equal(result$issues[1], "")
+  result <- metaConvert:::.validate_input_data(dat, max_asymmetry = 10, correct_inputs = FALSE)
+  expect_false(grepl("Asymmetric CI", result$issues[1]))
+  expect_true(grepl("Zero-width CI for 'md'", result$issues[1], fixed = TRUE))
   expect_equal(result$data$md[1], 5.0)
+  expect_equal(result$data$md_ci_lo[1], 5.0)
 })
 
 test_that("[V4] log-transforms exp-scale CIs (OR) before asymmetry check", {

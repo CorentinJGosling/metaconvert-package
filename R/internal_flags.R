@@ -742,15 +742,21 @@
                     "mean_change_se_exp", "mean_change_se_nexp",
                     "ancova_mean_se_exp", "ancova_mean_se_nexp",
                     # omega_se is the ONLY route by which an omega row gets a weight,
-                    # so a zero there silently removes the study. The alpha route
-                    # surfaces the equivalent through the Tier-2 "SE is zero" check,
-                    # which omega cannot reach: .positive_or_na() has already NA'd the
-                    # value before any effect size exists to check.
+                    # so a zero there silently removes the study.
                     "omega_se",
                     # a zero sem_se would otherwise be dropped by .positive_or_na() and
                     # the row would fall back to the df-based SE without a word
                     "sem_se",
-                    "ancova_md_se")
+                    "ancova_md_se",
+                    # Every other standard error a route reads (2026-10-09). Each route
+                    # passes it through .positive_or_na(), so a zero dropped the row with an
+                    # empty flag string (alpha and the ICC fell back to the closed form,
+                    # just as silently): the Tier-2 "SE is zero" check only sees an SE a
+                    # route returns, never an input a guard has already refused.
+                    "mean_pre_se_exp", "mean_pre_se_nexp",
+                    "md_se", "logor_se", "logrr_se", "rd_se", "linreg_b_se",
+                    "cronbach_alpha_se", "icc_se",
+                    "user_se_crude", "user_se_adj")
   for (col in c(.sd_columns, .se_columns)) {
     if (!col %in% colnames(x)) next
     zeros <- which(x[[col]] == 0 & !is.na(x[[col]]))
@@ -975,6 +981,35 @@
     }
   }
 
+  # V64: a perfect correlation (2026-10-09), inside V11's [-1, 1] but with no sampling
+  # variance: (1 - r^2)^2 / (n - 1) is 0 and the Fisher z infinite. The routes keep r
+  # without a standard error (es_from_pearson_r() and es_from_spearman_rho() since the
+  # 2026-10-07 audit, es_from_pt_bis_r() before), so the row left the pool with an empty
+  # flag string, where it used to carry the Tier-2 "SE is zero" flag: the regression of
+  # the zero-width interval (V63), on another route. A Fisher z is read as the
+  # correlation its route computes, tanh(z), which is 1 to machine precision from about
+  # z = 19.
+  for (pc in c("pearson_r", "spearman_r", "pt_bis_r", "fisher_z")) {
+    if (!pc %in% colnames(x)) next
+    vals <- suppressWarnings(as.numeric(x[[pc]]))
+    r64 <- if (pc == "fisher_z") tanh(vals) else vals
+    bad <- which(is.finite(vals) & abs(r64) == 1)
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]], if (pc == "fisher_z") {
+        sprintf(paste0("[INVALID] Perfect correlation: 'fisher_z' = %g gives r = tanh(z) = %g to ",
+                       "machine precision, which implies SE = 0 (infinite precision)%s"),
+                vals[i], r64[i], if (correct_inputs) ", set to missing" else "")
+      } else {
+        sgn <- if (vals[i] < 0) "-" else ""
+        sprintf(paste0("[INVALID] Perfect correlation: '%s' = %g implies SE = 0 (infinite ",
+                       "precision)%s. Verify the value - a reported %s1.00 is usually a ",
+                       "rounded %s0.99x"),
+                pc, vals[i], if (correct_inputs) ", set to missing" else "", sgn, sgn)
+      })
+    }
+    if (correct_inputs && length(bad) > 0) x[[pc]][bad] <- NA_real_
+  }
+
   # V32: eta-squared must lie in [0, 1). A value >= 1 makes the Cohen's d conversion
   # diverge, whether through d = 2*sqrt(eta2 / (1 - eta2)) for a raw eta-squared or
   # through the implied ANCOVA F = eta2 * df / (1 - eta2) for an adjusted one, so such
@@ -1162,8 +1197,12 @@
     # is zero there), so such a row IS pooled; the message said it drops out (audit
     # 2026-10-07).
     rep_cols <- paste0(cl, c("_se", "_ci_lo", "_ci_up"))
-    rep_val <- function(nm) if (nm %in% colnames(x)) !is.na(suppressWarnings(as.numeric(x[[nm]]))) else rep(FALSE, n)
-    reported <- rep_val(rep_cols[1]) | (rep_val(rep_cols[2]) & rep_val(rep_cols[3]))
+    rep_num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+    se40 <- rep_num(rep_cols[1]); lo40 <- rep_num(rep_cols[2]); up40 <- rep_num(rep_cols[3])
+    # A zero (or negative) SE and a zero-width interval give the route no variance (V10,
+    # V63), so such a row is dropped: counting them as reported told the user the row
+    # entered the pool at 1 (2026-10-09).
+    reported <- (!is.na(se40) & se40 > 0) | (!is.na(lo40) & !is.na(up40) & lo40 != up40)
     for (i in which(!is.na(v1) & v1 == 1)) {
       kept_raw <- identical(sc, "raw") && !identical(which_scale, "icc") && reported[i]
       row_issues[[i]] <- c(row_issues[[i]], if (kept_raw) {
@@ -1450,7 +1489,35 @@
       }
     }
 
-    # V3: value outside its CI, re-read after the V2 cleanup, and rounding-aware. The
+    # V63: a zero-width interval (lo == up, 2026-10-09). The standard error a route reads
+    # from it is 0, an infinite inverse-variance weight. The routes refuse that SE
+    # (.positive_or_na(), and the user routes since the 2026-10-07 audit), which keeps the
+    # row out of the pool but said nothing: the Tier-2 "SE is zero" check only sees an SE
+    # a route returns, and once the user routes stopped returning this one the row lost
+    # its only flag (d = 1.37 [1.37, 1.37] in the validation-set supplement). Named here,
+    # before any effect size exists. Only the interval is set to missing: it does not
+    # contradict the estimate, which another dispersion (a reported SE, a p-value) or, on
+    # the keep_val triplets, the interval-free SE can still carry. Exact equality, as in
+    # the route guards, so the flag and the refusal agree on every row.
+    lo <- x[[tri$lo]]; up <- x[[tri$up]]
+    zero_w <- which(is.finite(lo) & is.finite(up) & lo == up)
+    if (length(zero_w) > 0) {
+      keep_val <- isTRUE(tri$keep_val)
+      for (i in zero_w) {
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(
+          "[INVALID] Zero-width CI for '%s': lower = upper = %g implies SE = 0 (infinite precision)%s",
+          tri$val, lo[i],
+          if (!correct_inputs) "" else if (keep_val) paste0(
+            ", so the interval is set to missing and the coefficient kept, since its ",
+            "standard error does not have to come from the interval") else ", set to missing"))
+      }
+      if (correct_inputs) {
+        x[[tri$lo]][zero_w] <- NA_real_
+        x[[tri$up]][zero_w] <- NA_real_
+      }
+    }
+
+    # V3: value outside its CI, re-read after the V2 and V63 cleanups, and rounding-aware. The
     # point value and the CI bounds may be reported to different decimal precisions,
     # so a value that merely rounds to a bound must not be destroyed: md = 0.1 at 1 dp
     # and lo = 0.15 at 2 dp are both consistent with a true md in [0.145, 0.155). Flag
@@ -1507,6 +1574,47 @@
                     tri$val, val[i], lo[i], up[i]))
         }
       }
+    }
+  }
+
+  # V63, continued: the other intervals a route reads a dispersion from, refused just as
+  # silently. A plotted error bar is read as the mean of its two half-widths
+  # (es_from_plot_means(), es_from_plot_ancova_means()), so equal ends are a zero SE or SD
+  # whatever the plotted mean; the limits of agreement give the SD of the differences as
+  # their width / 3.92 (es_from_sd_diff()), the quantity V10 checks when it is entered.
+  zero_w_pairs <- list(
+    list(lo = "plot_mean_se_lo_exp", up = "plot_mean_se_up_exp", of = "plot_mean_exp", bar = "SE"),
+    list(lo = "plot_mean_se_lo_nexp", up = "plot_mean_se_up_nexp", of = "plot_mean_nexp", bar = "SE"),
+    list(lo = "plot_mean_sd_lo_exp", up = "plot_mean_sd_up_exp", of = "plot_mean_exp", bar = "SD"),
+    list(lo = "plot_mean_sd_lo_nexp", up = "plot_mean_sd_up_nexp", of = "plot_mean_nexp", bar = "SD"),
+    list(lo = "plot_ancova_mean_se_lo_exp", up = "plot_ancova_mean_se_up_exp",
+         of = "plot_ancova_mean_exp", bar = "SE"),
+    list(lo = "plot_ancova_mean_se_lo_nexp", up = "plot_ancova_mean_se_up_nexp",
+         of = "plot_ancova_mean_nexp", bar = "SE"),
+    list(lo = "plot_ancova_mean_sd_lo_exp", up = "plot_ancova_mean_sd_up_exp",
+         of = "plot_ancova_mean_exp", bar = "SD"),
+    list(lo = "plot_ancova_mean_sd_lo_nexp", up = "plot_ancova_mean_sd_up_nexp",
+         of = "plot_ancova_mean_nexp", bar = "SD"),
+    list(lo = "loa_lo", up = "loa_up", of = NA_character_, bar = NA_character_))
+  for (zp in zero_w_pairs) {
+    if (!all(c(zp$lo, zp$up) %in% colnames(x))) next
+    lo <- suppressWarnings(as.numeric(x[[zp$lo]])); up <- suppressWarnings(as.numeric(x[[zp$up]]))
+    zero_w <- which(is.finite(lo) & is.finite(up) & lo == up)
+    for (i in zero_w) {
+      # The leading quoted column routes the message to its scope (.v_flag_matches_scope():
+      # the plot_ancova_* bars are adjusted, the rest crude).
+      row_issues[[i]] <- c(row_issues[[i]], paste0(if (is.na(zp$bar)) {
+        sprintf(paste0("[INVALID] Zero-width limits of agreement: 'loa_lo' = 'loa_up' = %g, ",
+                       "which implies an SD of the differences of 0"), lo[i])
+      } else {
+        sprintf("[INVALID] Zero-width %s bar for '%s': lower = upper = %g implies %s",
+                zp$bar, zp$of, lo[i],
+                if (zp$bar == "SE") "SE = 0 (infinite precision)" else "SD = 0")
+      }, if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs && length(zero_w) > 0) {
+      x[[zp$lo]][zero_w] <- NA_real_
+      x[[zp$up]][zero_w] <- NA_real_
     }
   }
 

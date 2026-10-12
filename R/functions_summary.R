@@ -453,7 +453,9 @@
 #' The checks cover:
 #' - numeric integrity: Inf/NaN values, negative SE, inverted CI, effect size
 #'   outside its CI, a CI whose width does not match the SE (allowing for the
-#'   rounding of the values a study printed);
+#'   rounding of the values a study printed), a standard error of zero, whether
+#'   entered as such or implied by a CI whose two bounds are equal or by a
+#'   correlation of exactly 1 or -1;
 #' - bounds: correlation outside -1 to 1, non-positive OR/RR, NNT between -1 and 1,
 #'   proportion outside 0 to 1, RD outside -1 to 1;
 #' - plausibility: unusually large SMD, zero SE, high correlation, large logOR or

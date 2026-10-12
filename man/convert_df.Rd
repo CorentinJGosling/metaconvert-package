@@ -290,7 +290,9 @@ names the method behind each effect size.
 
 Before the calculations, the input data are checked for impossible values
 (negative sample sizes, SDs, SEs or p-values, inverted CI bounds, values
-outside their CI) and for asymmetric CIs. By default (\code{correct_inputs = TRUE}),
+outside their CI), for values that would give a study a standard error of zero
+(an SD or SE of zero, a CI whose two bounds are equal, a correlation of exactly
+1 or -1) and for asymmetric CIs. By default (\code{correct_inputs = TRUE}),
 invalid values are set to \code{NA}. Every issue is reported in the \code{flags} column
 of \code{\link[=summary.metaConvert]{summary.metaConvert()}}.
 }
