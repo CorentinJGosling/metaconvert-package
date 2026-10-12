@@ -189,15 +189,41 @@ test_that("the paired-t/F family now DELEGATES to the single-group kernel", {
 })
 
 
-test_that("the 19 routes taking pre_post_to_smd split 7 / 8 / 5 across the paths", {
+test_that("a within-group d or g reported by a study goes through the paired t routes", {
+  .needs_pkg()
+  ## Four routes added on 2026-10-12 (R/es_from_PAIRED_D.R). They hold no arithmetic: the
+  ## reported value is written as the paired t that gives it and handed to
+  ## es_from_paired_t() / es_from_paired_t_single_group(), so they land on the same path
+  ## as the paired-t/F family, with the same counts: 2 per row for the two-group routes
+  ## (one per arm), 1 for the single-group ones, and never the pooled kernel.
+  tg <- list(n_exp = 40, n_nexp = 42, r_pre_post_exp = 0.8, r_pre_post_nexp = 0.8,
+             paired_d_type = "change_score")
+  sg <- list(n_exp = 40, r_pre_post_exp = 0.8, paired_d_type = "raw_score")
+  calls <- list(
+    es_from_paired_d = c(tg, list(paired_d_exp = 0.66, paired_d_nexp = 0.28)),
+    es_from_paired_g = c(tg, list(paired_g_exp = 0.65, paired_g_nexp = 0.27)),
+    es_from_paired_d_single_group = c(sg, list(paired_d_exp = 0.66)),
+    es_from_paired_g_single_group = c(sg, list(paired_g_exp = 0.65)))
+  expected <- c(es_from_paired_d = 2L, es_from_paired_g = 2L,
+                es_from_paired_d_single_group = 1L, es_from_paired_g_single_group = 1L)
+  for (f in names(calls)) {
+    n <- .count_kernel_calls(do.call(f, calls[[f]]))
+    expect_equal(unname(n[["single_group"]]), expected[[f]], info = f)
+    expect_equal(unname(n[["pooled"]]), 0L, info = f)
+  }
+})
+
+
+test_that("the 23 routes taking pre_post_to_smd split 7 / 10 / 9 across the paths", {
   .needs_pkg()
   ns <- asNamespace("metaConvert")
   ex <- sort(grep("^es_from_", getNamespaceExports("metaConvert"), value = TRUE))
   pp <- ex[vapply(ex, function(f)
     "pre_post_to_smd" %in% names(formals(get(f, envir = ns))), logical(1))]
-  ## The README quotes 19. Asserting it here rather than trusting the prose is the
+  ## The README quotes 23 (19 until the four routes of a reported within-group d or g
+  ## were added on 2026-10-12). Asserting it here rather than trusting the prose is the
   ## whole point: adding a pre/post route now edits a test, not just a paragraph.
-  expect_equal(length(pp), 19L)
+  expect_equal(length(pp), 23L)
 
   ## Only the two-group means / mean-change routes can pool. The single-group and
   ## paired families expose no pool_sd -- a paired t does not identify the two arms'
@@ -207,11 +233,14 @@ test_that("the 19 routes taking pre_post_to_smd split 7 / 8 / 5 across the paths
   expect_equal(length(poolable), 7L)
   expect_false(any(grepl("_single_group$|^es_from_paired_", poolable)))
 
-  ## 8 single-group-named routes, but only 7 are on the kernel path: the eighth,
-  ## es_from_paired_t_single_group, is on the inline paired path above.
-  expect_equal(length(grep("_single_group$", pp)), 8L)
-  expect_equal(length(grep("^es_from_paired_", pp)), 5L)
-  expect_true("es_from_paired_t_single_group" %in% grep("_single_group$", pp, value = TRUE))
+  ## 10 single-group-named routes, but only 7 reach the kernel directly: the three
+  ## others, es_from_paired_t_single_group and the single-group routes of a reported d
+  ## or g, are on the paired path above.
+  expect_equal(length(grep("_single_group$", pp)), 10L)
+  expect_equal(length(grep("^es_from_paired_", pp)), 9L)
+  expect_true(all(c("es_from_paired_t_single_group", "es_from_paired_d_single_group",
+                    "es_from_paired_g_single_group") %in%
+                    grep("_single_group$", pp, value = TRUE)))
 })
 
 

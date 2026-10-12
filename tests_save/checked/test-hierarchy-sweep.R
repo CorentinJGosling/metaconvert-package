@@ -18,21 +18,25 @@ library(testthat)
 library(metaConvert)
 
 test_that("every measure is reachable through both es_selected branches", {
-  measures_76 <- c("d", "g", "md", "or", "logor", "rr", "logrr",
+  # 78 routes in the full list and 11 in the within-group one since 2026-10-12 (76 and 9
+  # before): a within-group d or g reported by the study has two two-group routes
+  # (paired_d, paired_g) and two single-group ones (paired_d_single_group,
+  # paired_g_single_group).
+  measures_78 <- c("d", "g", "md", "or", "logor", "rr", "logrr",
                    "irr", "logirr", "nnt", "rd", "r", "z", "logvr", "logcvr")
   measures_other <- list(
-    "dw" = 9, "gw" = 9, "mdw" = 9,
+    "dw" = 11, "gw" = 11, "mdw" = 11,
     "prop" = 3, "alpha" = 2, "icc" = 2,
     "rp" = 5, "zp" = 5
   )
 
-  for (m in measures_76) {
+  for (m in measures_78) {
     for (sel in c("auto", "hierarchy")) {
       res <- expect_no_error(
         convert_df(df.haza, measure = m, es_selected = sel, verbose = FALSE),
         message = sprintf("convert_df failed for measure='%s', es_selected='%s'", m, sel)
       )
-      expect_equal(length(res), 76L,
+      expect_equal(length(res), 78L,
                    info = sprintf("measure='%s', es_selected='%s'", m, sel))
       expect_s3_class(res, "metaConvert")
     }

@@ -452,7 +452,7 @@
 #' Input columns whose presence means a row feeds an r_pre_post-consuming route
 #'
 #' A row is "r-consuming" when it carries pre/post, mean-change or paired data, that
-#' is, when it reaches one of the 19 exported routes that take \code{r_pre_post_exp}
+#' is, when it reaches one of the 23 exported routes that take \code{r_pre_post_exp}
 #' or \code{r_pre_post_nexp}. Those routes impute \code{r_pre_post} when the user
 #' leaves it blank, which is a substantive assumption: under the change-SD
 #' standardizers (\code{morris_dz}, \code{cooper}/\code{morris_drm}) the assumed
@@ -511,7 +511,11 @@
     "paired_t_exp", "paired_t_nexp",
     "paired_t_pval_exp", "paired_t_pval_nexp",
     "paired_f_exp", "paired_f_nexp",
-    "paired_f_pval_exp", "paired_f_pval_nexp"
+    "paired_f_pval_exp", "paired_f_pval_nexp",
+    # Within-group d / g reported by the study -- es_from_paired_{d,g} and their
+    # single-group twins, which read the value as the paired t that gives it
+    "paired_d_exp", "paired_d_nexp",
+    "paired_g_exp", "paired_g_nexp"
   )
 }
 
@@ -865,7 +869,7 @@
     # between were not, so a mistyped bound reached the SE cascade unchecked.
     list(col = "icc_ci_lo",       lo = -1, up = 1, label = "ICC CI bound"),
     list(col = "icc_ci_up",       lo = -1, up = 1, label = "ICC CI bound"),
-    # Pre-post correlations: a correlation, and consumed as one by 19 routes
+    # Pre-post correlations: a correlation, and consumed as one by 23 routes
     list(col = "r_pre_post_exp",  lo = -1, up = 1, label = "correlation"),
     list(col = "r_pre_post_nexp", lo = -1, up = 1, label = "correlation"),
     # small_margin_prop is the SMALLER of the two 2x2 margin proportions, so its domain
@@ -1435,6 +1439,11 @@
   # reported is a blank, not unreadable, and is not named. [UNUSUAL] like V49, scoped to
   # the measures whose checks read the column, only on rows that carry the coefficient.
   # The leading quoted column name routes the message to the crude scope; no "; ".
+  #
+  # The measures that the routes reading a within-group d or g of the study can produce
+  # (their two messages, here and below, are scoped to them)
+  pd_measures <- c("d", "g", "dw", "gw", "r", "z", "or", "logor")
+  pd_measure_ok <- is.null(measure) || !nzchar(measure) || measure %in% pd_measures
   if (!is.null(label_unrecognised) && length(label_unrecognised)) {
     num61 <- function(nm) {
       if (nm %in% colnames(x)) !is.na(suppressWarnings(as.numeric(x[[nm]]))) else rep(FALSE, n)
@@ -1473,15 +1482,82 @@
         read = "unspecified",
         why = paste0("so the floor-effect check cannot place 'scale_mean' on the item ",
                      "scale and skips this row"),
-        use = "'sum' (the default), 'item_mean' or '0-100'"))
+        use = "'sum' (the default), 'item_mean' or '0-100'"),
+      # The standardizer of a within-group d or g reported by the study. It has no
+      # "unspecified" level and no default: an unreadable label leaves the row without an
+      # estimate from those columns, like a blank (`reads` replaces the "it is read as"
+      # clause of the other columns).
+      paired_d_type = list(ok = in61(pd_measures),
+        rows = num61("paired_d_exp") | num61("paired_d_nexp") |
+          num61("paired_g_exp") | num61("paired_g_nexp"),
+        reads = "it is read as a blank, ",
+        why = "so the within-group d or g of this row gives no effect size",
+        use = paste0("'change_score' (standardized by the SD of the change, d_z) or ",
+                     "'raw_score' (by an SD of the raw scores: baseline, follow-up, ",
+                     "average or pooled SD, or d_rm), see ?es_from_paired_d_single_group")))
     for (nm in intersect(names(spec61), names(label_unrecognised))) {
       sp <- spec61[[nm]]
       lu <- label_unrecognised[[nm]]
       if (!isTRUE(sp$ok) || length(lu$flag) != n) next
       for (i in which(lu$flag & sp$rows)) {
         row_issues[[i]] <- c(row_issues[[i]], paste0(
-          "[UNUSUAL] Unrecognised '", nm, "' value '", .group_label(lu$raw[i]), "' - it is read as '",
-          sp$read, "', ", sp$why, ". Use ", sp$use))
+          "[UNUSUAL] Unrecognised '", nm, "' value '", .group_label(lu$raw[i]), "' - ",
+          if (is.null(sp$reads)) paste0("it is read as '", sp$read, "', ") else sp$reads,
+          sp$why, ". Use ", sp$use))
+      }
+    }
+  }
+
+  # A within-group d or g reported by the study with no statement of its standardizer.
+  # The four routes that read 'paired_d_exp' / 'paired_g_exp' (and the '_nexp' twins)
+  # have no default for 'paired_d_type': the SD of the change and an SD of the raw
+  # scores give values that differ by 1 / sqrt(2 (1 - r)), 37% at r = 0.8, and nothing
+  # in the number says which was used. The row therefore gets no estimate from those
+  # columns, and this says why (no silent drop). An unreadable label has been named
+  # just above and is not named twice. [INFO]: nothing is wrong with the value. Scoped
+  # to the measures those routes can produce; the leading quoted 'paired_d_type' routes
+  # the message to the crude scope; no "; " inside.
+  if (pd_measure_ok && "paired_d_type" %in% colnames(x)) {
+    pd_cols <- intersect(c("paired_d_exp", "paired_d_nexp", "paired_g_exp", "paired_g_nexp"),
+                         colnames(x))
+    pd_unread <- if (!is.null(label_unrecognised$paired_d_type) &&
+                     length(label_unrecognised$paired_d_type$flag) == n) {
+      label_unrecognised$paired_d_type$flag %in% TRUE
+    } else rep(FALSE, n)
+    pd_type_na <- is.na(x[["paired_d_type"]])
+    for (i in which(pd_type_na & !pd_unread)) {
+      have <- pd_cols[vapply(pd_cols, function(cc) !is.na(x[[cc]][i]), logical(1))]
+      if (!length(have)) next
+      row_issues[[i]] <- c(row_issues[[i]], paste0(
+        "[INFO] 'paired_d_type' is missing: ", paste0("'", have, "'", collapse = " and "),
+        if (length(have) > 1L) " give" else " gives", " no effect size until this column ",
+        "says how the reported value was standardized, 'change_score' (by the SD of the ",
+        "change, d_z) or 'raw_score' (by an SD of the raw scores: baseline, follow-up, ",
+        "average or pooled SD, or d_rm). The two differ by 37% at a pre-post correlation ",
+        "of 0.8, so no default is assumed"))
+    }
+  }
+
+  # A between-group SMD entered under a within-group measure. Under dw / gw / mdw only
+  # the user-input route and the single-group routes are read: a 'cohen_d' or a
+  # 'hedges_g' was ignored without a word, although a reviewer who holds a within-group
+  # d or g of the study and finds no other column for it puts it there. Those columns
+  # hold the SMD between two groups (and their route needs both group sizes). The note
+  # names the columns that do read a within-group d or g. [INFO]: nothing is computed
+  # from the value, and nothing can be said about it. Crude scope (leading quoted
+  # column); no "; " inside.
+  if (!is.null(measure) && measure %in% c("dw", "gw", "mdw")) {
+    for (cc in intersect(c("cohen_d", "hedges_g"), colnames(x))) {
+      v_cc <- suppressWarnings(as.numeric(x[[cc]]))
+      pd_col <- if (identical(cc, "cohen_d")) "paired_d_exp" else "paired_g_exp"
+      for (i in which(!is.na(v_cc))) {
+        row_issues[[i]] <- c(row_issues[[i]], paste0(
+          "[INFO] '", cc, "' is not read under a within-group measure: it holds the ",
+          "standardized mean difference between two groups. A within-group ",
+          if (identical(cc, "cohen_d")) "Cohen's d" else "Hedges' g",
+          " reported by the study goes in '", pd_col, "', with 'paired_d_type' saying ",
+          "how it was standardized",
+          if (identical(measure, "mdw")) " (it gives a within-group SMD under 'dw' or 'gw', not a mean difference)" else ""))
       }
     }
   }
@@ -6189,6 +6265,9 @@
 #'   only, whose standard error is entirely that of the method (E10 does not read it)
 #' @param med_note character vector, the annotation of the cross-method messages of a row
 #'   where one of the two estimates is converted from a median ("" elsewhere)
+#' @param paired_d_r_free logical vector, TRUE where the routes that read a within-group d
+#'   or g reported by the study do not use the pre-post correlation: the value is of the
+#'   change-score type and the change-SD standardizer is requested (E10)
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_internal_consistency <- function(n_estimations, dispersion, overlap,
@@ -6205,7 +6284,8 @@
                                         zero_cell = NULL,
                                         or_table_known = NULL,
                                         prop_edge = NULL,
-                                        med_note = NULL) {
+                                        med_note = NULL,
+                                        paired_d_r_free = NULL) {
   n <- length(n_estimations)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6233,6 +6313,13 @@
                      "mean_change_sd_single_group", "mean_change_se_single_group",
                      "mean_change_ci_single_group", "mean_change_pval_single_group",
                      "paired_t_single_group")
+  # A within-group d or g reported by the study is read as the paired t that gives it,
+  # so its standard error is built with r like a paired t's, with one difference: a
+  # value standardized by an SD of the raw scores is CONVERTED with r when the change-SD
+  # metric (morris_dz) is requested, where a paired t needs none. Its routes are free of
+  # r only on the rows where the reported value is of the change-score type and
+  # morris_dz is requested (paired_d_r_free).
+  paired_d_routes <- c("paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group")
 
   # md, mdw and nnt are in the study's own units (points on an instrument, patients),
   # so a fixed threshold in SD units is meaningless for them: E1/E3 fired on a 0.35%
@@ -6329,8 +6416,11 @@
       r_imputed <- !is.null(r_defaulted) && length(r_defaulted) >= i && isTRUE(r_defaulted[i])
       r_free_i <- measure %in% c("md", "mdw") ||
         (!is.null(change_r_free) && length(change_r_free) >= i && isTRUE(change_r_free[i]))
+      pd_r_free_i <- !is.null(paired_d_r_free) && length(paired_d_r_free) >= i &&
+        isTRUE(paired_d_r_free[i])
       uses_r <- any(c(mi, ma) %in% prepost_means_routes) ||
-        (any(c(mi, ma) %in% change_routes) && !r_free_i)
+        (any(c(mi, ma) %in% change_routes) && !r_free_i) ||
+        (any(c(mi, ma) %in% paired_d_routes) && !pd_r_free_i)
       se_ratio <- max(min_se[i], max_se[i]) / min(min_se[i], max_se[i])
       wider <- if (min_se[i] >= max_se[i]) mi else ma
       pval_bound <- grepl("pval", wider, fixed = TRUE) ||
@@ -6487,7 +6577,8 @@
     # both need the minimum difference above.
     prepost_e2b <- c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
                      "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
-                     "paired_t", "paired_t_pval", "paired_f", "paired_f_pval")
+                     "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
+                     "paired_d", "paired_g")
     z_small <- FALSE
     if (!is.null(min_se) && !is.null(max_se) && length(min_se) >= i && length(max_se) >= i &&
         !is.na(min_se[i]) && !is.na(max_se[i]) && min_se[i] > 0 && max_se[i] > 0 &&
@@ -7676,6 +7767,13 @@
                                      min_se = min_se_vec, max_se = max_se_vec,
                                      prop_to_es = prop_to_es,
                                      change_r_free = eff_method %in% "morris_dz",
+                                     # a within-group d or g reported by the study: free
+                                     # of r only when it is of the change-score type and
+                                     # the change-SD standardizer is requested
+                                     paired_d_r_free = eff_method %in% "morris_dz" &
+                                       (if ("paired_d_type" %in% colnames(raw_data)) {
+                                         as.character(raw_data$paired_d_type[row_idx_map])
+                                       } else rep(NA_character_, n)) %in% "change_score",
                                      within_handled = within_handled,
                                      zero_cell = .b5_zero2x2,
                                      or_table_known = is.finite(n_exp_vec) & is.finite(n_nexp_vec) &
@@ -7756,7 +7854,10 @@
       "means_ci_pre_post_single_group",
       "mean_change_sd_single_group", "mean_change_se_single_group",
       "mean_change_ci_single_group", "mean_change_pval_single_group",
-      "paired_t_single_group"
+      "paired_t_single_group",
+      # a within-group d or g reported by the study is returned on the requested
+      # standardizer whatever the one it was computed with (converted with r if needed)
+      "paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group"
     )
     # A row is on the change-SD metric iff it used a change-eligible method AND its
     # effective standardizer is morris_dz (a means_sd_pre_post row on bonett/d_rm is
@@ -7806,7 +7907,10 @@
   for (i in seq_len(n)) f_paired_t_mix[[i]] <- character(0)
   if (isTRUE(opts$enable_cross_row) && measure %in% smd_measures &&
       !is.null(info_used) && isTRUE(pool_sd)) {
-    per_arm_only_methods <- c("paired_t", "paired_t_pval", "paired_f", "paired_f_pval")
+    # the within-group d or g of each arm, reported by the study, is in the same case:
+    # two within-group values do not give the ratio of the two arms' SDs either
+    per_arm_only_methods <- c("paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
+                              "paired_d", "paired_g")
     pooled_capable_methods <- c(
       "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
       "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval"
@@ -7829,19 +7933,22 @@
       for (i in gsel) {
         if (!info_used[i] %in% per_arm_only_methods) next
         msuf <- .method_suffix(info_used[i])
+        stat_lbl <- if (info_used[i] %in% c("paired_d", "paired_g")) {
+          "a within-group d or g of each arm"
+        } else "a paired t/F statistic"
         f_paired_t_mix[[i]] <- if (has_pooled) {
           paste0(
-            "[INFO] Per-arm standardizer: a paired t/F statistic does not identify ",
+            "[INFO] Per-arm standardizer: ", stat_lbl, " does not identify ",
             "the two arms' SD ratio", msuf, ", so this row standardizes each arm by ",
             "its own SD, while other rows in this pool use an SD pooled across arms ",
             "(you set pool_sd = TRUE). The two constructions coincide only when a ",
             "study's arm SDs are equal", gtxt)
         } else {
           paste0(
-            "[INFO] Per-arm standardizer: a paired t/F statistic does not identify ",
+            "[INFO] Per-arm standardizer: ", stat_lbl, " does not identify ",
             "the two arms' SD ratio", msuf, ", so this row standardizes each arm by ",
             "its own SD although you set pool_sd = TRUE. The pooled construction ",
-            "is not recoverable from a paired t/F statistic", gtxt)
+            "is not recoverable from ", stat_lbl, gtxt)
         }
       }
     }

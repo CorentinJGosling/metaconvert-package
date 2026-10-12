@@ -137,7 +137,21 @@ PKG_ROOT <- .check_package_root()
 ## test-flags-median-conversion.R (20) et test-flags-2x2-cells-sample-size.R (20),
 ## nouveaux ; les 103 autres fichiers a leur compte. archived inchange (7343, 1 skip). sims
 ## inchange (1816 + le meme echec de fraicheur sur les neuf agregats).
-BASELINE <- c(main = 10021L, archived = 7343L, sims = 1817L)
+## 2026-10-12, lot a part (d ou g intra-groupe rapporte par l'etude : colonnes paired_d_*,
+## paired_g_*, paired_d_type et quatre routes). main 10021 -> 11205 (+1184) :
+## test-paired-d-routes.R (958) et test-paired-d-pipeline.R (201, skip_on_cran()), nouveaux ;
+## trois scanners voient les nouvelles colonnes et routes sans etre modifies :
+## test-audit-2026-09-07-remaining-majors.R 358 -> 370 (mots de bras des feuilles),
+## test-method-defaults-consistency.R 105 -> 117 (quatre routes au defaut "cooper"),
+## test-column-type-declarations.R 14 -> 15 (paired_d_type) ; test-audit-2026-09-07-pool-arms.R
+## re-epingle sans changer son compte (paired_d_type parmi les reglages). archived 7343 ->
+## 7355 (+12) : test-guidance.R 374 -> 386 (deux boucles sur la table des routes, quatre
+## routes de plus) ; test-hierarchy-sweep.R re-epingle a 78 et 11 routes (76 et 9), meme
+## compte. sims 1817 -> 1825 (+8) : test-prepost-kernel-coverage.R, un bloc pour les quatre
+## routes (elles passent par les routes du t apparie) et le decompte re-epingle (23 routes
+## prennent pre_post_to_smd, 19 avant) ; d'ici la regeneration des neuf agregats,
+## 1824 + le meme echec de fraicheur.
+BASELINE <- c(main = 11205L, archived = 7355L, sims = 1825L)
 
 
 .report <- function(label, r, key = NULL) {

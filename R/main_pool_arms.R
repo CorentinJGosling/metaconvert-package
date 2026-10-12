@@ -40,7 +40,8 @@
 #'     it cannot be rebuilt without each arm's own SD
 #'   \item Medians, quartiles and ranges: an arm summarised by them alone is first
 #'     converted to a mean and SD (see below), then pooled like the other arms
-#'   \item CIs, paired statistics: set to NA (cannot be pooled)
+#'   \item CIs, paired statistics, and a within-group d or g reported by a study
+#'     (\code{paired_d_*}, \code{paired_g_*}): set to NA (cannot be pooled)
 #'   \item Comparison-level statistics (\code{student_t}, \code{anova_f},
 #'     \code{cohen_d}, \code{md}, \code{or}, \code{rr}, \code{chisq},
 #'     \code{pearson_r}, regression coefficients, ANCOVA statistics, the
@@ -75,6 +76,10 @@
 #' - the arm's paired t, paired F, their p-values and the p-value of its mean
 #'   change are rescaled so that its standardized change is kept
 #'   (`t_new = t_old * sqrt(n_new / n_old)`);
+#' - a within-group Cohen's d of the arm reported by a study (`paired_d_*`) does
+#'   not depend on n and is kept; its Hedges' g (`paired_g_*`) is multiplied by
+#'   `J(n_new - 1) / J(n_old - 1)`, the ratio of the small-sample corrections, so
+#'   that the d behind it is kept;
 #' - its median, quartiles and range cannot be rescaled, because the SD estimated
 #'   from them depends on n: they are set to `NA`, after the arm has been
 #'   converted to a mean and SD at its original n (see below).
@@ -341,6 +346,9 @@ pool_arms <- function(x,
       paste0("min_", s), paste0("max_", s),
       paste0("paired_t_", s), paste0("paired_t_pval_", s),
       paste0("paired_f_", s), paste0("paired_f_pval_", s),
+      # a within-group d or g of an arm, reported by the study: like its paired t, it
+      # cannot be pooled across arms without the arms' mean changes and SDs
+      paste0("paired_d_", s), paste0("paired_g_", s),
       paste0("r_pre_post_", s),
       paste0("mean_change_pval_", s)
     ),
@@ -1012,6 +1020,15 @@ pool_arms <- function(x,
       p[ok] <- 2 * pt(t_old * t_ratio[ok], n_new[ok] - 1, lower.tail = FALSE)
       p[!is.na(p) & (is.na(n_new) | n_new < 2)] <- NA_real_   # no df left to read it on
       grp[[pc]] <- p
+    }
+    # A within-group d of the shared arm reported by the study is a ratio of its mean
+    # change to an SD and does not contain n: it is kept. Its Hedges' g does, through
+    # the correction J(n - 1) that the route divides out again, so it is rescaled to
+    # keep the d behind it: g_new = g_old * J(n_new - 1) / J(n_old - 1).
+    pg_col <- paste0("paired_g_", other_side)
+    if (pg_col %in% colnames(grp)) {
+      j_ratio <- suppressWarnings(.d_j(n_new - 1) / .d_j(n_shared - 1))
+      grp[[pg_col]] <- grp[[pg_col]] * j_ratio
     }
 
     # The shared arm's quantiles themselves cannot be carried past the split: the median
