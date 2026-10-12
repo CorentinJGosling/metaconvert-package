@@ -47,10 +47,25 @@
     # confined to rows the normalised checks already dropped.
     se_outlier_missing_n = FALSE, # D2c
     se_missing_n_ratio = 5, # D2c fold threshold, on the RAW SE scale
+    # F4: the smallest SE a two-group comparison allows for a log OR or a log HR, from the
+    # number of events (2/sqrt(E)) and, for the OR, the non-events, the arms and N (see
+    # .flag_se_sample_size). The margin covers rounded CI bounds, profile-likelihood
+    # intervals and adjusted models; the two minima keep the bounds away from tables too
+    # small for the asymptotic variance to mean anything. Prototyped on 151 analyses of
+    # 47 published meta-analyses (audit 2026-10-09): 4 errors missed by every other
+    # check, 11 of 1226 clean rows flagged (9 of them per-unit HRs of a continuous score).
+    se_event_floor = TRUE, # F4
+    se_event_floor_margin = 0.75, # F4
+    se_event_floor_min_events = 10, # F4
+    se_event_floor_min_n = 20, # F4
     sd_ratio_max = 10, # V12
     sd_ratio_bl_ep_min = 0.7, # V18
     baseline_imbalance_max = 0.30, # V21
     templated_min_match = 3, # V23
+    # V65: two studies sharing an entered effect size and both CI bounds are [UNUSUAL]
+    # when their sample sizes differ by at least this ratio (one interval cannot fit two
+    # precisions), [INFO] otherwise.
+    identical_es_n_ratio = 1.5, # V65
     paired_as_indep_tol = 0.07, # V26
     sd_outlier_ratio = 5, # V27/D3
     sd_outlier_smd = FALSE, # V27/D3, off: smd pools mix instrument scales
@@ -128,7 +143,8 @@
   if (identical(context, "summary")) {
     # read by convert_df() only -- passing them to summary() does nothing
     tier1_only <- c("sd_ratio_max", "sd_ratio_bl_ep_min", "baseline_imbalance_max",
-                    "templated_min_match", "paired_as_indep_tol", "margin_range_min",
+                    "templated_min_match", "identical_es_n_ratio",
+                    "paired_as_indep_tol", "margin_range_min",
                     # V44 and V29 are input-data checks too, and were missing here, so
                     # passing their thresholds to summary() failed silently.
                     "floor_position_severe", "floor_position_mild",
@@ -609,6 +625,7 @@
                                   icc_to_es = "bonett",
                                   omega_to_es = "bonett",
                                   templated_min_match = 3,
+                                  identical_es_n_ratio = 1.5,
                                   measure = NULL,
                                   paired_as_indep_tol = 0.07,
                                   floor_position_severe = 0.20,
@@ -956,6 +973,51 @@
       row_issues[[i]] <- c(row_issues[[i]], sprintf(
         "[INFO] '%s' = 0 is read as a lower bound rounded to zero: the standard error comes from the upper bound alone",
         ucols[2]))
+    }
+  }
+
+  # V66: a CI bound entered through the user columns outside the range of the measure
+  # entered (audit of 47 meta-analyses, 2026-10-09). .bounded_columns cannot hold these:
+  # the range of user_ci_lo_* / user_ci_up_* depends on user_es_original_measure_*. The
+  # user route reads such an interval as it is, with no message: a proportion of 0.882
+  # [0.729, 1.036] is returned with that interval and an SE of its width / 3.92. The
+  # Tier-2 checks saw the r, rd and raw-scale reliability bounds only when the row kept
+  # its measure (B1b, B6b, B7b, B8b, B9b on the output interval), and nothing saw a
+  # proportion. Where one of them names the bound, summary() keeps its message and drops
+  # this one (see the merge in .flag_es_quality()). [UNUSUAL] and data preserved: the
+  # estimate is valid and the interval is
+  # usually an untransformed Wald one, whose SE is the one the pipeline would compute
+  # anyway. Refusing the interval would drop the row (r, rd) or move it to another route
+  # (a proportion with its counts). Upper bound only for the reliability coefficients:
+  # alpha has no lower bound, and an average-measures ICC can sit below -1 before its
+  # step-down.
+  rng66 <- list(prop  = list(lo = 0,    up = 1, lab = "a proportion"),
+                r     = list(lo = -1,   up = 1, lab = "a correlation"),
+                rp    = list(lo = -1,   up = 1, lab = "a partial correlation"),
+                rd    = list(lo = -1,   up = 1, lab = "a risk difference"),
+                alpha = list(lo = -Inf, up = 1, lab = "Cronbach's alpha"),
+                omega = list(lo = -Inf, up = 1, lab = "McDonald's omega"),
+                icc   = list(lo = -Inf, up = 1, lab = "an ICC"))
+  for (sfx in c("crude", "adj")) {
+    mcol <- paste0("user_es_original_measure_", sfx)
+    bcols <- paste0(c("user_ci_lo_", "user_ci_up_"), sfx)
+    if (!mcol %in% colnames(x) || !any(bcols %in% colnames(x))) next
+    m66 <- tolower(trimws(as.character(x[[mcol]])))
+    b66 <- lapply(bcols, function(cc)
+      if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n))
+    for (i in which(m66 %in% names(rng66))) {
+      rg <- rng66[[m66[i]]]
+      out <- vapply(b66, function(v) is.finite(v[i]) && (v[i] < rg$lo || v[i] > rg$up),
+                    logical(1))
+      if (!any(out)) next
+      valid <- if (is.infinite(rg$lo)) sprintf("<= %g", rg$up) else sprintf("[%g, %g]", rg$lo, rg$up)
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[UNUSUAL] Reported CI bound outside the valid range of %s: %s (valid: %s) - likely ",
+        "an untransformed (Wald) interval or a transcription error, and an SE derived from ",
+        "this interval may be biased"), rg$lab,
+        paste(sprintf("'%s' = %g", bcols[out], vapply(b66[out], `[`, numeric(1), i)),
+              collapse = ", "),
+        valid))
     }
   }
 
@@ -2718,6 +2780,110 @@
                    "verify these rows are not templated, cloned, or extracted from the same source"),
             bl_name, paste(.row_ref(others, sid), collapse = ", "),
             paste(sprintf("'%s'=%s", cols, format(vals, scientific = FALSE)), collapse = ", ")))
+        }
+      }
+    }
+  }
+
+  # V65: identical results reported by two different studies (audit of 47 meta-analyses,
+  # 2026-10-09: a row copied from another study, a table reused under a second label).
+  # V23 compares the arms' summary statistics; nothing compared the effect size and
+  # interval a study reports, or its 2x2 table. Same fingerprints, same study_id
+  # exclusion and same dataset-wide scope as V23. Two levels:
+  #  - [UNUSUAL] (a) the four cells of a 2x2 table are identical (total >= 30, at least
+  #    two distinct non-zero counts: a symmetric or near-empty table repeats by chance);
+  #    (b) the entered effect size and both CI bounds are identical while the known
+  #    sample sizes differ by at least identical_es_n_ratio: an interval reflects the
+  #    precision of its study, so one interval cannot belong to two precisions;
+  #  - [INFO] the effect size and interval are identical with close or unknown sample
+  #    sizes, which can be a coincidence at the reported precision (effects near 0, small
+  #    proportions k/n).
+  # The messages lead with a quoted token that routes them (.v_flag_matches_scope()):
+  # the user column for (b) and [INFO], the other study for (a), whose cells are shared
+  # columns but crude inputs.
+  if (isTRUE(enable_cross_row) && n >= 2) {
+    sid65 <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
+    num65 <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+    fmt65 <- function(v) format(v, digits = 15, scientific = FALSE, trim = TRUE)
+    ref65 <- function(idx) paste(vapply(idx, function(j) {
+      if (!is.na(sid65[j]) && nzchar(sid65[j])) sprintf("'%s' (row %d)", .group_label(sid65[j]), j)
+      else sprintf("row %d", j)
+    }, character(1)), collapse = ", ")
+    other65 <- function(i, grp) {
+      o <- setdiff(grp, i)
+      o[is.na(sid65[i]) | is.na(sid65[o]) | sid65[o] != sid65[i]]
+    }
+    # the sample size of a row: n_sample, else both arms
+    n65 <- num65("n_sample")
+    arms65 <- num65("n_exp") + num65("n_nexp")
+    n65[is.na(n65)] <- arms65[is.na(n65)]
+
+    # (a) the 2x2 table, its controls derived from the arm sizes when not entered
+    ce <- num65("n_cases_exp"); cn <- num65("n_cases_nexp")
+    ke <- num65("n_controls_exp"); kn <- num65("n_controls_nexp")
+    ke[is.na(ke)] <- (num65("n_exp") - ce)[is.na(ke)]
+    kn[is.na(kn)] <- (num65("n_nexp") - cn)[is.na(kn)]
+    tab <- cbind(ce, ke, cn, kn)
+    ok_t <- which(rowSums(!is.finite(tab)) == 0)
+    ok_t <- ok_t[vapply(ok_t, function(i)
+      sum(tab[i, ]) >= 30 && length(unique(tab[i, tab[i, ] != 0])) >= 2, logical(1))]
+    if (length(ok_t) >= 2) {
+      fp <- vapply(ok_t, function(i) paste(fmt65(tab[i, ]), collapse = "|"), character(1))
+      for (key in unique(fp[duplicated(fp)])) {
+        grp <- ok_t[fp == key]
+        for (i in grp) {
+          others <- other65(i, grp)
+          if (!length(others)) next
+          row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+            "[UNUSUAL] Identical 2x2 table shared with %s: n_cases_exp = %s, n_controls_exp = %s, ",
+            "n_cases_nexp = %s, n_controls_nexp = %s. Independent studies cannot report the same ",
+            "four counts by chance - verify this row was not copied from another study, or that ",
+            "both reports do not describe the same sample"),
+            ref65(others), fmt65(tab[i, 1]), fmt65(tab[i, 2]), fmt65(tab[i, 3]), fmt65(tab[i, 4])))
+        }
+      }
+    }
+
+    # (b) and [INFO]: the entered effect size and interval, per scope, same measure
+    for (sfx in c("crude", "adj")) {
+      ucols <- paste0(c("user_es_", "user_ci_lo_", "user_ci_up_"), sfx)
+      if (!all(ucols %in% colnames(x))) next
+      ev <- num65(ucols[1]); lv <- num65(ucols[2]); uv <- num65(ucols[3])
+      mcol <- paste0("user_es_original_measure_", sfx)
+      mv <- if (mcol %in% colnames(x)) tolower(trimws(as.character(x[[mcol]]))) else rep(NA_character_, n)
+      ok_u <- which(is.finite(ev) & is.finite(lv) & is.finite(uv))
+      if (length(ok_u) < 2) next
+      fp <- vapply(ok_u, function(i) paste(c(mv[i], fmt65(c(ev[i], lv[i], uv[i]))), collapse = "|"),
+                   character(1))
+      for (key in unique(fp[duplicated(fp)])) {
+        grp <- ok_u[fp == key]
+        for (i in grp) {
+          others <- other65(i, grp)
+          if (!length(others)) next
+          val <- sprintf("%s = %s [%s, %s]",
+                         if (is.na(mv[i]) || !nzchar(mv[i])) "estimate" else mv[i],
+                         fmt65(ev[i]), fmt65(lv[i]), fmt65(uv[i]))
+          n_known <- is.finite(n65[i]) & n65[i] > 0 & is.finite(n65[others]) & n65[others] > 0
+          ratio <- ifelse(n_known, pmax(n65[i], n65[others]) / pmin(n65[i], n65[others]), NA_real_)
+          diff_n <- others[n_known & ratio >= identical_es_n_ratio]
+          if (length(diff_n)) {
+            row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+              "[UNUSUAL] Identical effect size and CI in '%s' shared with %s: %s, despite ",
+              "different sample sizes (%s vs %s). Independent studies cannot share an interval ",
+              "at different precision - verify this row was not copied from another study, or ",
+              "that both reports do not describe the same sample"),
+              ucols[1], ref65(diff_n), val, fmt65(n65[i]), paste(fmt65(n65[diff_n]), collapse = ", ")))
+          } else {
+            why <- if (all(n_known)) {
+              sprintf("with similar sample sizes (%s vs %s)", fmt65(n65[i]),
+                      paste(fmt65(n65[others]), collapse = ", "))
+            } else "with no sample size to compare"
+            row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+              "[INFO] Identical effect size and CI in '%s' shared with %s: %s, %s. At the ",
+              "reported precision this can be a coincidence, but verify this row was not ",
+              "copied from another study"),
+              ucols[1], ref65(others), val, why))
+          }
         }
       }
     }
@@ -5693,13 +5859,18 @@
 #' For standardized metrics the SE has a known relationship with sample size,
 #' which catches variance or SD entered as SE and model-mismatch errors
 #' (per-unit-slope HR pooled with binary HRs). F1: SE below m / sqrt(N), with m
-#' measure-specific. F2: SE above a measure-aware ceiling. F3 (loghr/logirr
-#' only): SE below sqrt(1/n_exp + 1/n_nexp), the minimum of
-#' sqrt(1/d_exp + 1/d_nexp) at d = n events; not applied to logor/logrr, whose
-#' SE depends on event and non-event counts
-#' (SE_logOR = sqrt(1/a + 1/b + 1/c + 1/d)) and approaches 0 as events near N,
-#' so an N-only floor would false-alarm on routine 2x2 data. Skipped for
-#' unstandardized measures (md, nnt, rd, alpha, icc, prop).
+#' measure-specific. F2: SE above a measure-aware ceiling. F3 (loghr only): SE
+#' below sqrt(1/n_exp + 1/n_nexp), the minimum of sqrt(1/d_exp + 1/d_nexp) at
+#' d = n events. F4 (logor and loghr): SE below a margin times the smallest SE a
+#' two-group comparison allows given its events (see below). Neither F3 nor F4
+#' applies to logrr or logirr: Var(logRR) = 1/a - 1/n1 + 1/c - 1/n2 approaches 0
+#' as the events approach the arm sizes, and a recurrent-event IRR has more events
+#' than participants. The log OR has no such limit: Var(logOR) =
+#' 1/a + 1/b + 1/c + 1/d, so its SE is at least 2 sqrt(1/n_exp + 1/n_nexp)
+#' (reached at a = b = n_exp/2, c = d = n_nexp/2), 4/sqrt(N) with the total alone,
+#' 2/sqrt(E) with E events in all (1/a + 1/c >= 4/E) and 2/sqrt(N - E) with the
+#' non-events. The log HR has SE ~ sqrt(1/E1 + 1/E2) >= 2/sqrt(E) >= 2/sqrt(N).
+#' Skipped for unstandardized measures (md, nnt, rd, alpha, icc, prop).
 #'
 #' @param es numeric vector of effect sizes
 #' @param se numeric vector of standard errors
@@ -5708,14 +5879,23 @@
 #' @param info_used character vector of method names (optional, for traceability)
 #' @param n_exp numeric vector of exposed-arm sample sizes (optional; required for F3)
 #' @param n_nexp numeric vector of non-exposed-arm sample sizes (optional; required for F3)
+#' @param n_events numeric vector of the total number of events, n_cases or
+#'   n_cases_exp + n_cases_nexp (optional; F4)
+#' @param zero_cell logical vector, TRUE where the row's 2x2 table has an empty cell
+#'   (optional; F4 skips such rows, whose SE is on continuity-corrected counts)
+#' @param binary_origin logical vector, TRUE where the log OR / log HR comes from binary
+#'   data or a binary user entry (optional; F4 reads only those rows, NULL = all)
+#' @param opts list of flag options (F4's switch, margin and minima)
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_se_sample_size <- function(es, se, measure, n_total, info_used = NULL,
                                   n_exp = NULL, n_nexp = NULL, cov_outcome_r = NULL,
-                                  r_pre_post = NULL) {
+                                  r_pre_post = NULL, n_events = NULL, zero_cell = NULL,
+                                  binary_origin = NULL, opts = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
+  if (is.null(opts)) opts <- .default_flag_options()
 
   # Only apply to standardized metrics where SE scales predictably with N.
   #
@@ -5738,7 +5918,9 @@
   # loghr only. The floor sqrt(1/n_exp + 1/n_nexp) is a bound on EVENT counts, valid
   # where each participant contributes at most one event; in a recurrent-event IRR
   # design the events exceed the participants and a correct SE sits below it
-  # (AUDIT-2026-09-07), the same event-vs-N argument that keeps logor/logrr out.
+  # (AUDIT-2026-09-07). The log RR is kept out because its SE does approach 0 as the
+  # events approach the arm sizes. The log OR is not: its floor is twice this one and
+  # F4 applies it (an earlier comment here gave the log RR's argument for both).
   ratio_event_measures <- c("loghr")
 
   for (i in seq_len(n)) {
@@ -5841,6 +6023,59 @@
           sprintf("[UNUSUAL] SE below theoretical minimum given group sizes: SE=%.4f, floor=%.4f (n_exp=%d, n_nexp=%d) - likely per-unit-slope model, wrong N, or wrong SE%s",
                   se[i], se_floor_f3,
                   as.integer(n_exp[i]), as.integer(n_nexp[i]), msuf))
+      }
+    }
+
+    # F4 (audit of 47 meta-analyses, 2026-10-09): the smallest SE a two-group comparison
+    # allows for a log OR or a log HR (derivation in the header). F1's ratio floor,
+    # 0.1/sqrt(N), is far below it, and F3 needs both arms and covers loghr only, so a
+    # per-unit estimate of a continuous exposure pooled with group contrasts, or an
+    # interval that belongs to another estimate, passed both. Only the candidate floors
+    # whose inputs are known count, each above a minimum of events or participants (the
+    # asymptotic variance means little below), and the largest one binds. A loghr row
+    # with both arms and no usable event count is F3's. Not applied after F1 or F3 (one
+    # small-SE message per row), nor to a 2x2 table with an empty cell, whose SE is that
+    # of +0.5-corrected counts. The margin covers rounded CI bounds, profile-likelihood
+    # intervals and adjusted models. The bound is that of two groups compared on a BINARY
+    # outcome: a log OR converted from an SMD or a correlation has pi/sqrt(3) times the
+    # SMD's SE, below it, and lower still after an ANCOVA adjustment (Shum 2019 in the
+    # supplement's example 6 at measure = "or"), so only binary rows are read.
+    if (isTRUE(opts$se_event_floor) && measure %in% c("logor", "loghr") &&
+        (is.null(binary_origin) || isTRUE(binary_origin[i])) &&
+        !any(grepl("Implausibly small SE|SE below theoretical minimum", flags[[i]])) &&
+        !(length(zero_cell) >= i && isTRUE(zero_cell[i]))) {
+      val4 <- function(v) if (length(v) >= i && is.finite(v[i]) && v[i] > 0) v[i] else NA_real_
+      e4 <- val4(n_events); nt4 <- val4(n_total); n14 <- val4(n_exp); n24 <- val4(n_nexp)
+      min_e <- opts$se_event_floor_min_events; min_n <- opts$se_event_floor_min_n
+      fmt4 <- function(v) format(v, scientific = FALSE, trim = TRUE)
+      e_ok <- !is.na(e4) && e4 >= min_e
+      arms_ok <- !is.na(n14) && !is.na(n24)
+      n_ok <- !is.na(nt4) && nt4 >= min_n
+      # candidate floors and the basis each one is printed with
+      floor4 <- c(
+        events     = if (e_ok) 2 / sqrt(e4) else NA_real_,
+        non_events = if (measure == "logor" && !is.na(e4) && !is.na(nt4) && nt4 - e4 >= min_e)
+                       2 / sqrt(nt4 - e4) else NA_real_,
+        arms       = if (measure == "logor" && arms_ok && n_ok)
+                       2 * sqrt(1 / n14 + 1 / n24) else NA_real_,
+        n_total    = if (n_ok && (measure == "logor" || (!e_ok && !arms_ok)))
+                       (if (measure == "logor") 4 else 2) / sqrt(nt4) else NA_real_)
+      basis4 <- c(
+        events     = sprintf("%s events", fmt4(e4)),
+        non_events = sprintf("%s non-events", fmt4(nt4 - e4)),
+        arms       = sprintf("n_exp = %s, n_nexp = %s", fmt4(n14), fmt4(n24)),
+        n_total    = sprintf("N = %s", fmt4(nt4)))
+      floor4 <- floor4[!is.na(floor4)]
+      if (length(floor4) > 0) {
+        k4 <- names(floor4)[which.max(floor4)]
+        if (se[i] < opts$se_event_floor_margin * floor4[[k4]]) {
+          flags[[i]] <- c(flags[[i]], sprintf(paste0(
+            "[UNUSUAL] SE below the minimum possible for a two-group comparison: SE = %.3f, ",
+            "floor = %.3f (%s). Likely a per-unit (continuous-exposure) estimate pooled with ",
+            "group contrasts, a wrong number of events or participants, or an interval that ",
+            "does not belong to this estimate%s"),
+            se[i], floor4[[k4]], basis4[[k4]], msuf))
+        }
       }
     }
   }
@@ -6479,9 +6714,26 @@
   } else {
     NULL
   }
+  # F4 reads the row's events (n_cases, or both arms' cases, as D2 does), skips a 2x2
+  # table with an empty cell (B5's indicator), and reads only rows of binary origin: the
+  # routes F2 treats as binary, and user entries of a binary measure
+  f4_binary <- if (is.null(info_used)) NULL else {
+    iu4 <- as.character(info_used)
+    um4 <- rep(NA_character_, n)
+    for (sfx4 in c("crude", "adj")) {
+      mcol4 <- paste0("user_es_original_measure_", sfx4)
+      if (!mcol4 %in% colnames(raw_data)) next
+      hit4 <- !is.na(iu4) & iu4 == paste0("user_input_", sfx4)
+      um4[hit4] <- tolower(trimws(as.character(raw_data[[mcol4]][row_idx_map[hit4]])))
+    }
+    (!is.na(iu4) & grepl("^(2x2|phi|chisq|or|rr|rd|logreg|cases_time)", iu4)) |
+      (!is.na(um4) & um4 %in% c("or", "logor", "rr", "logrr", "rd", "nnt", "hr", "loghr"))
+  }
   f_f <- .flag_se_sample_size(es, se, measure, n_total, info_used,
                               n_exp = n_exp_vec, n_nexp = n_nexp_vec,
-                              cov_outcome_r = cov_r_row, r_pre_post = r_pp_row)
+                              cov_outcome_r = cov_r_row, r_pre_post = r_pp_row,
+                              n_events = n_cases_vec, zero_cell = .b5_zero2x2,
+                              binary_origin = f4_binary, opts = opts)
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
   min_es_vec <- if (min_es_col %in% colnames(res)) {
@@ -6971,6 +7223,16 @@
           }, logical(1))]
         }
       }
+    }
+    # V66 names a user interval that escapes its measure's range on the input. On a row
+    # that keeps its measure the output interval is that interval, and its own check (B1b,
+    # B6b, B7b, B8b, B9b) already names it: that message stays as it was (B1b's [INFO] on a
+    # user correlation interval is a pinned disclosure, test-r-ci-out-of-bounds.R) and V66
+    # is not repeated. V66 remains where nothing else sees the bound: a proportion, a
+    # measure converted to another, a reliability coefficient on the Bonett scale.
+    if (any(grepl(paste0("^\\[INFO\\] Correlation CI |^\\[UNUSUAL\\] RD CI bound outside|",
+                         "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
+      v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
     combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     if (length(combined) == 0) return("")
