@@ -1,0 +1,640 @@
+################# WITHIN-GROUP d / g REPORTED BY THE STUDY ##############
+# A within-group Cohen's d or Hedges' g that a study reports as such, with no interval.
+# Between groups such a value goes in `cohen_d` / `hedges_g`; within a group it had no
+# column: those two are not read under dw / gw / mdw, and `user_es_crude` needs a
+# standard error or an interval (and names the value under scrutiny, not a statistic of
+# the study). Four routes, on the model of the paired t ones.
+#
+# No arithmetic of their own: the reported value is expressed as the paired t that would
+# give it and handed to the paired t route, so the standardization, the variances, the
+# n >= 2 guard and the intervals are those of .paired_t_to_smd() by construction.
+#   g reported:        d = g / J(n - 1)
+#   "change_score":    t = d sqrt(n)                   (d_z, the d of the paired t)
+#   "raw_score":       t = d sqrt(n / (2 (1 - r)))     (an SD of the raw scores, or d_rm)
+# The standardizer of the reported value has no default: a d_z of 1.0 is 0.63 on the
+# raw-score metric at r = 0.8, and nothing in the value says which of the two it is.
+#
+# This file holds its own label table and helpers on purpose: internal_labels.R,
+# internal_guards.R and internal_multiple_formulas.R are in the provenance of the
+# simulation aggregates, and an edit there would mark up to 41 of them stale.
+
+#' Synonyms of the standardizer of a reported within-group d or g
+#'
+#' Keyed as by .label_key() (lower case, accents folded, letters only). "change_score":
+#' the SD of the change scores (d_z). "raw_score": an SD of the raw scores (baseline,
+#' follow-up, their average or pooled value) or the change SD rescaled to that metric
+#' (d_rm); all of these are on the raw-score metric, the one distinction the conversion
+#' needs.
+#' @noRd
+.paired_d_type_map <- c(
+  changescore = "change_score", changescores = "change_score", change = "change_score",
+  changesd = "change_score", sdchange = "change_score", sdofchange = "change_score",
+  sdofthechange = "change_score", sdofchangescores = "change_score",
+  sdofthechangescores = "change_score", changescoresd = "change_score",
+  difference = "change_score", differencescore = "change_score",
+  differencescores = "change_score", sddiff = "change_score", sddifference = "change_score",
+  sdofdifferences = "change_score", sdofthedifferences = "change_score",
+  sdofthedifference = "change_score", dz = "change_score", cohensdz = "change_score",
+  cohendz = "change_score", gz = "change_score", morrisdz = "change_score",
+  pairedt = "change_score", pairedttest = "change_score", smcc = "change_score",
+  changement = "change_score", sdduchangement = "change_score",
+  sdchangement = "change_score", scoredechangement = "change_score",
+  rawscore = "raw_score", rawscores = "raw_score", raw = "raw_score", rawsd = "raw_score",
+  sdraw = "raw_score", rawscoresd = "raw_score", sdofrawscores = "raw_score",
+  sdoftherawscores = "raw_score", drm = "raw_score", cohensdrm = "raw_score",
+  morrisdrm = "raw_score", cooper = "raw_score", dav = "raw_score", cohensdav = "raw_score",
+  morrisdav = "raw_score", bonett = "raw_score", becker = "raw_score",
+  baseline = "raw_score", baselinesd = "raw_score", sdbaseline = "raw_score",
+  pre = "raw_score", presd = "raw_score", sdpre = "raw_score", pretest = "raw_score",
+  pretestsd = "raw_score", post = "raw_score", postsd = "raw_score", sdpost = "raw_score",
+  posttest = "raw_score", posttestsd = "raw_score", followup = "raw_score",
+  followupsd = "raw_score", sdfollowup = "raw_score", average = "raw_score",
+  averagesd = "raw_score", avg = "raw_score", avgsd = "raw_score", meansd = "raw_score",
+  pooled = "raw_score", pooledsd = "raw_score", sdpooled = "raw_score",
+  smcr = "raw_score", smcrh = "raw_score", smcrp = "raw_score", smcrph = "raw_score",
+  scoresbruts = "raw_score", scorebrut = "raw_score", brut = "raw_score", bruts = "raw_score",
+  sdbrute = "raw_score", sdbrut = "raw_score", initiale = "raw_score",
+  sdinitiale = "raw_score", finale = "raw_score", sdfinale = "raw_score",
+  moyenne = "raw_score", sdmoyenne = "raw_score", groupee = "raw_score",
+  sdgroupee = "raw_score")
+
+#' Normalise paired_d_type: "change_score", "raw_score", or NA
+#'
+#' NA for an empty cell, for a cell saying the standardizer was not reported and for a
+#' label the table cannot read: the three give no effect size. Idempotent.
+#' @noRd
+.normalise_paired_d_type <- function(x) {
+  .label_resolve(x, .paired_d_type_map)$out
+}
+
+#' Resolve paired_d_type inside a route, and say which rows it leaves without an estimate
+#'
+#' One warning per call, with the same text on the four routes when no label is
+#' unreadable (convert_df() stores the column normalised and shows a repeated warning
+#' once).
+#' @param type the cells, one per row
+#' @param has_value logical, TRUE where the row reports a within-group d or g
+#' @return character vector: "change_score", "raw_score" or NA
+#' @noRd
+.paired_d_type_or_warn <- function(type, has_value) {
+  r <- .label_resolve(type, .paired_d_type_map)
+  no_type <- has_value & is.na(r$out)
+  if (any(no_type)) {
+    unread <- unique(r$raw[r$bad & has_value])
+    warning(
+      if (length(unread)) paste0("Unrecognised 'paired_d_type' value(s) '",
+                                 paste(unread, collapse = "', '"), "', read as missing. "),
+      "No effect size is computed from a within-group d or g ('paired_d_exp', ",
+      "'paired_d_nexp', 'paired_g_exp', 'paired_g_nexp') where 'paired_d_type' is ",
+      "missing: state how the reported value was standardized, 'change_score' (by the ",
+      "SD of the change, d_z) or 'raw_score' (by an SD of the raw scores: baseline, ",
+      "follow-up, average or pooled SD, or d_rm).", call. = FALSE)
+  }
+  r$out
+}
+
+#' The paired t statistic that gives a reported within-group d or g
+#'
+#' @param es the reported d or g
+#' @param n the group size
+#' @param r the pre-post correlation, already guarded (NA outside (-1, 1))
+#' @param type "change_score", "raw_score" or NA
+#' @param hedges TRUE when `es` is a Hedges' g (corrected on n - 1 degrees of freedom)
+#' @return the equivalent paired t, NA where the type is missing, where the raw-score
+#'   conversion has no usable r, or where n < 2
+#' @noRd
+.paired_smd_to_t <- function(es, n, r, type, hedges = FALSE) {
+  n_ok <- ifelse(is.finite(n) & n >= 2, n, NA_real_)
+  # the warning for df <= 1 is raised once, by .paired_t_to_smd()
+  d <- if (isTRUE(hedges)) es / suppressWarnings(.d_j(n_ok - 1)) else es
+  ifelse(type %in% "change_score", d * sqrt(n_ok),
+         ifelse(type %in% "raw_score", d * sqrt(n_ok / (2 * (1 - r))), NA_real_))
+}
+
+#' pre_post_to_smd of a reported within-group d or g: "morris_drm" or "morris_dz"
+#' @noRd
+.validate_paired_d_method <- function(pre_post_to_smd, fn) {
+  tryCatch(
+    .validate_pre_post_to_smd(pre_post_to_smd,
+                              allowed_methods = c("morris_drm", "morris_dz"),
+                              context = "paired_d", func_name = fn),
+    error = function(e) {
+      stop(paste0(
+        sub("\\s+$", "", conditionMessage(e)), "\n\n",
+        "A within-group d or g reported by a study can be returned on two metrics:\n\n",
+        "  - 'morris_drm' (alias: 'cooper'): raw-score metric (default)\n",
+        "  - 'morris_dz': change-score metric\n\n",
+        "Other methods not applicable:\n",
+        "  - 'bonett', 'morris_dav': require the separate pre and post SDs, which a\n",
+        "    reported d or g does not carry.\n\n",
+        "When the requested metric is not that of the reported value ('paired_d_type'),\n",
+        "the value is converted with the pre-post correlation."
+      ), call. = FALSE)
+    })
+}
+
+#' Worker of the two single-group routes
+#' @noRd
+.paired_smd_single_group <- function(es, n_exp, paired_d_type, r_pre_post_exp,
+                                     smd_to_cor, smd_var, pre_post_to_smd, reverse,
+                                     hedges, fn) {
+  es_nm <- if (hedges) "paired_g_exp" else "paired_d_exp"
+  rev_nm <- if (hedges) "reverse_paired_g" else "reverse_paired_d"
+  if (is.null(reverse)) reverse <- FALSE
+  if (is.null(paired_d_type)) paired_d_type <- NA_character_
+  a <- stats::setNames(list(es, n_exp, paired_d_type, r_pre_post_exp, reverse),
+                       c(es_nm, "n_exp", "paired_d_type", "r_pre_post_exp", rev_nm))
+  a <- .recycle_rows(a, .n_rows(es, n_exp, paired_d_type, r_pre_post_exp, reverse), fn)
+  es <- a[[1]]; n_exp <- a[[2]]; r_pre_post_exp <- a[[4]]
+  reverse <- as.logical(a[[5]])
+  reverse[is.na(reverse)] <- FALSE
+  r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
+
+  pre_post_to_smd <- .validate_paired_d_method(pre_post_to_smd, fn)
+  type <- .paired_d_type_or_warn(a[[3]], has_value = !is.na(es))
+
+  t_eq <- .paired_smd_to_t(es, n_exp, .guard_r_pre_post(r_pre_post_exp), type, hedges)
+
+  out <- es_from_paired_t_single_group(
+    paired_t_exp = t_eq, n_exp = n_exp, r_pre_post_exp = r_pre_post_exp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse_paired_t = reverse
+  )
+  out$info_used <- if (hedges) "paired_g_single_group" else "paired_d_single_group"
+  out
+}
+
+#' Worker of the two two-group routes
+#' @noRd
+.paired_smd_two_groups <- function(es_exp, es_nexp, n_exp, n_nexp, paired_d_type,
+                                   r_pre_post_exp, r_pre_post_nexp,
+                                   smd_to_cor, smd_var, pre_post_to_smd, reverse,
+                                   hedges, fn) {
+  es_nm <- if (hedges) c("paired_g_exp", "paired_g_nexp") else c("paired_d_exp", "paired_d_nexp")
+  rev_nm <- if (hedges) "reverse_paired_g" else "reverse_paired_d"
+  if (is.null(reverse)) reverse <- FALSE
+  if (is.null(paired_d_type)) paired_d_type <- NA_character_
+  if (is.null(r_pre_post_exp)) r_pre_post_exp <- 0.8
+  if (is.null(r_pre_post_nexp)) r_pre_post_nexp <- 0.8
+  a <- stats::setNames(
+    list(es_exp, es_nexp, n_exp, n_nexp, paired_d_type, r_pre_post_exp, r_pre_post_nexp, reverse),
+    c(es_nm, "n_exp", "n_nexp", "paired_d_type", "r_pre_post_exp", "r_pre_post_nexp", rev_nm))
+  a <- .recycle_rows(a, .n_rows(es_exp, es_nexp, n_exp, n_nexp, paired_d_type,
+                                r_pre_post_exp, r_pre_post_nexp, reverse), fn)
+  es_exp <- a[[1]]; es_nexp <- a[[2]]; n_exp <- a[[3]]; n_nexp <- a[[4]]
+  r_pre_post_exp <- a[[6]]; r_pre_post_nexp <- a[[7]]
+  reverse <- as.logical(a[[8]])
+  reverse[is.na(reverse)] <- FALSE
+  r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
+  r_pre_post_nexp[is.na(r_pre_post_nexp)] <- 0.8
+
+  pre_post_to_smd <- .validate_paired_d_method(pre_post_to_smd, fn)
+  type <- .paired_d_type_or_warn(a[[5]], has_value = !is.na(es_exp) | !is.na(es_nexp))
+
+  t_exp <- .paired_smd_to_t(es_exp, n_exp, .guard_r_pre_post(r_pre_post_exp), type, hedges)
+  t_nexp <- .paired_smd_to_t(es_nexp, n_nexp, .guard_r_pre_post(r_pre_post_nexp), type, hedges)
+
+  out <- es_from_paired_t(
+    paired_t_exp = t_exp, paired_t_nexp = t_nexp, n_exp = n_exp, n_nexp = n_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse_paired_t = reverse
+  )
+  out$info_used <- if (hedges) "paired_g" else "paired_d"
+  out
+}
+
+
+#' Convert a within-group Cohen's d of a single group into standard effect size measures
+#'
+#' @param paired_d_exp within-group Cohen's d of the group, as reported by the study: its
+#'   mean change from baseline to follow-up divided by a standard deviation (see
+#'   `paired_d_type`).
+#' @param n_exp number of participants in the group.
+#' @param paired_d_type the standard deviation that standardizes the reported value:
+#'   `"change_score"` (the SD of the change scores; this d, often written d_z, is the
+#'   paired t statistic divided by the square root of n) or `"raw_score"` (an SD of the
+#'   raw scores: the baseline SD, the follow-up SD, their average or pooled value, or the
+#'   SD of the change rescaled to the raw-score metric, d_rm). There is no default: a
+#'   value without a type gives no effect size. See Details.
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd standardizer of the effect size returned: `"cooper"` (default,
+#'   an alias of `"morris_drm"`: the raw-score metric) or `"morris_dz"` (the SD of the
+#'   change). When it is not the standardizer of the reported value, the value is
+#'   converted with the pre-post correlation. See Details.
+#' @param reverse_paired_d a logical value indicating whether the direction of generated effect sizes should be flipped.
+#'
+#' @details
+#' This function reads a within-group Cohen's d reported by a study and returns a
+#' within-group Cohen's d (dw) and Hedges' g (gw), with standard errors computed from
+#' the group size. It is meant for studies that give neither the pre/post means and SDs
+#' nor a paired t statistic: these are more direct, and [convert_df()] prefers them when
+#' a row reports several.
+#'
+#' A within-group d is a mean change divided by a standard deviation, and studies use
+#' two kinds of standard deviation:
+#' \deqn{d\_z = \frac{mean\_change}{SD\_change} \qquad d\_raw = \frac{mean\_change}{SD\_raw}}
+#' With equal standard deviations at baseline and follow-up,
+#' \eqn{SD\_change = SD\_raw \sqrt{2 (1 - r)}}, so that
+#' \deqn{d\_z = \frac{d\_raw}{\sqrt{2 (1 - r)}}}
+#' The two are equal only at a pre-post correlation of 0.5. At 0.8, a d_z of 1.0 is 0.63
+#' on the raw-score metric. The value alone does not say which of the two it is, which is
+#' why `paired_d_type` has no default.
+#'
+#' The reported value is first written as the paired t statistic that would give it,
+#' \deqn{t = paired\_d\_exp \times \sqrt{n\_exp}}
+#' for the `"change_score"` type, and
+#' \deqn{t = paired\_d\_exp \times \sqrt{\frac{n\_exp}{2 (1 - r\_pre\_post\_exp)}}}
+#' for the `"raw_score"` type. The calculations of [es_from_paired_t_single_group()] are
+#' then applied to this t. Writing d for the reported value and n for the group size,
+#' the function returns:
+#' - `"change_score"` reported, `pre_post_to_smd = "morris_dz"`: d itself, with variance
+#'   \eqn{1/n + d^2/(2n)};
+#' - `"change_score"` reported, `pre_post_to_smd = "cooper"`:
+#'   \eqn{d\_rm = d \sqrt{2(1 - r)}}, with variance \eqn{2(1 - r)/n + d\_rm^2/(2n)};
+#' - `"raw_score"` reported, `pre_post_to_smd = "cooper"`: d itself, with variance
+#'   \eqn{2(1 - r)/n + d^2/(2n)};
+#' - `"raw_score"` reported, `pre_post_to_smd = "morris_dz"`:
+#'   \eqn{d\_z = d / \sqrt{2(1 - r)}}, with variance \eqn{1/n + d\_z^2/(2n)}.
+#'
+#' These are the variances of d under the default `smd_var = "borenstein"`; the variance
+#' of g is \eqn{J^2} times that of d. See [es_from_paired_t_single_group()] for
+#' `smd_var = "hedges_olkin"`.
+#'
+#' The pre-post correlation enters every case except the first. When
+#' `r_pre_post_exp` is missing, 0.8 is assumed: run sensitivity analyses with other
+#' plausible values. A `"raw_score"` value is treated as d_rm whichever SD of the raw
+#' scores the study used; its conversion to the change-score metric is exact when the
+#' baseline and follow-up SDs are equal.
+#'
+#' A standardized mean difference between two groups computed from their change scores is
+#' not a within-group d: enter it in `cohen_d` (see [es_from_cohen_d()]).
+#'
+#' The within-group Hedges' g is obtained by applying the correction factor J on
+#' \eqn{n\_exp - 1} degrees of freedom to d. The raw mean difference cannot be recovered
+#' from a standardized value and is returned as \code{NA}. The remaining effect size
+#' measures are then derived as in [es_from_cohen_d()].
+#'
+#' @references
+#' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
+#'
+#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#'
+#' @return
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab Dw + Gw\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Paired: within-group Cohen's d or Hedges' g'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @export es_from_paired_d_single_group
+#'
+#' @md
+#'
+#' @examples
+#' # a d_z of 0.45, returned on the change-score metric
+#' es_from_paired_d_single_group(
+#'   paired_d_exp = 0.45, n_exp = 30,
+#'   paired_d_type = "change_score", pre_post_to_smd = "morris_dz"
+#' )
+#' # the same value, converted to the raw-score metric with a pre-post correlation of 0.6
+#' es_from_paired_d_single_group(
+#'   paired_d_exp = 0.45, n_exp = 30,
+#'   paired_d_type = "change_score", r_pre_post_exp = 0.6
+#' )
+es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
+                                          r_pre_post_exp = 0.8,
+                                          smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                                          pre_post_to_smd = "cooper",
+                                          reverse_paired_d) {
+  .paired_smd_single_group(
+    es = paired_d_exp, n_exp = n_exp,
+    paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,
+    r_pre_post_exp = r_pre_post_exp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_paired_d)) NULL else reverse_paired_d,
+    hedges = FALSE, fn = "es_from_paired_d_single_group"
+  )
+}
+
+#' Convert a within-group Hedges' g of a single group into standard effect size measures
+#'
+#' @param paired_g_exp within-group Hedges' g of the group, as reported by the study: its
+#'   mean change from baseline to follow-up divided by a standard deviation (see
+#'   `paired_d_type`), with the small-sample correction on \eqn{n\_exp - 1} degrees of
+#'   freedom.
+#' @param n_exp number of participants in the group.
+#' @param paired_d_type the standard deviation that standardizes the reported value:
+#'   `"change_score"` (the SD of the change scores; g_z) or `"raw_score"` (an SD of the
+#'   raw scores: the baseline SD, the follow-up SD, their average or pooled value, or the
+#'   SD of the change rescaled to the raw-score metric). There is no default: a value
+#'   without a type gives no effect size. See [es_from_paired_d_single_group()].
+#' @param r_pre_post_exp correlation between baseline and follow-up scores within the
+#'   group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd standardizer of the effect size returned: `"cooper"` (default,
+#'   an alias of `"morris_drm"`: the raw-score metric) or `"morris_dz"` (the SD of the
+#'   change). When it is not the standardizer of the reported value, the value is
+#'   converted with the pre-post correlation. See [es_from_paired_d_single_group()].
+#' @param reverse_paired_g a logical value indicating whether the direction of generated effect sizes should be flipped.
+#'
+#' @details
+#' This function reads a within-group Hedges' g reported by a study and returns a
+#' within-group Cohen's d (dw) and Hedges' g (gw), with standard errors computed from
+#' the group size.
+#'
+#' The reported g is first converted to a Cohen's d,
+#' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
+#' and the calculations of [es_from_paired_d_single_group()] are then applied.
+#'
+#' The correction is assumed to be the one of a within-group effect, on
+#' \eqn{n\_exp - 1} degrees of freedom. A g computed by entering the baseline and the
+#' follow-up as two independent groups of n participants was corrected on
+#' \eqn{2 n\_exp - 2} degrees of freedom instead; read with this function, it gives a d
+#' about 5% too large with 10 participants and about 1% too large with 30.
+#'
+#' A standardized mean difference between two groups computed from their change scores is
+#' not a within-group g: enter it in `hedges_g` (see [es_from_hedges_g()]).
+#'
+#' @references
+#' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
+#'
+#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#'
+#' @return
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' The within-group SMDs (Dw, Gw) are returned in the `d` and `g` columns, and the
+#' within-group mean difference, when it can be computed, in the `mdw` columns.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab Dw + Gw\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Paired: within-group Cohen's d or Hedges' g'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @export es_from_paired_g_single_group
+#'
+#' @md
+#'
+#' @examples
+#' es_from_paired_g_single_group(
+#'   paired_g_exp = 0.62, n_exp = 25,
+#'   paired_d_type = "change_score", pre_post_to_smd = "morris_dz"
+#' )
+es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
+                                          r_pre_post_exp = 0.8,
+                                          smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                                          pre_post_to_smd = "cooper",
+                                          reverse_paired_g) {
+  .paired_smd_single_group(
+    es = paired_g_exp, n_exp = n_exp,
+    paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,
+    r_pre_post_exp = r_pre_post_exp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_paired_g)) NULL else reverse_paired_g,
+    hedges = TRUE, fn = "es_from_paired_g_single_group"
+  )
+}
+
+#' Convert the within-group Cohen's d of two independent groups into several effect size measures
+#'
+#' @param paired_d_exp within-group Cohen's d of the experimental/exposed group, as
+#'   reported by the study: its mean change divided by a standard deviation (see
+#'   `paired_d_type`).
+#' @param paired_d_nexp within-group Cohen's d of the non-experimental/non-exposed group.
+#' @param n_exp number of participants in the experimental/exposed group.
+#' @param n_nexp number of participants in the non-experimental/non-exposed group.
+#' @param paired_d_type the standard deviation that standardizes the two reported values:
+#'   `"change_score"` (the SD of the change scores; d_z, the paired t statistic divided by
+#'   the square root of n) or `"raw_score"` (an SD of the raw scores: the baseline SD, the
+#'   follow-up SD, their average or pooled value, or the SD of the change rescaled to the
+#'   raw-score metric, d_rm). There is no default: a row without a type gives no effect
+#'   size. See [es_from_paired_d_single_group()].
+#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
+#'   experimental/exposed group. If missing, 0.8 is assumed.
+#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
+#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd standardizer of the effect size returned: `"cooper"` (default,
+#'   an alias of `"morris_drm"`: the raw-score metric) or `"morris_dz"` (the SD of the
+#'   change). When it is not the standardizer of the reported values, they are converted
+#'   with the pre-post correlations. See [es_from_paired_d_single_group()].
+#' @param reverse_paired_d a logical value indicating whether the direction of generated effect sizes should be flipped.
+#'
+#' @details
+#' This function reads the within-group Cohen's d that a study reports for each of two
+#' independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing the two
+#' groups, with standard errors computed from the group sizes. Odds ratio (OR) and
+#' correlation coefficients (R/Z) are then converted from the Cohen's d.
+#'
+#' Each reported value is first written as the paired t statistic that would give it
+#' (see [es_from_paired_d_single_group()] for the two types of standardizer and for what
+#' is returned from each), and the calculations of [es_from_paired_t()] are then applied:
+#' \deqn{cohen\_d = d\_exp - d\_nexp}
+#' \deqn{d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
+#' where \eqn{d\_exp} and \eqn{d\_nexp} are the within-group values on the standardizer
+#' requested by `pre_post_to_smd`.
+#'
+#' As with a paired t statistic, each group is standardized by its own SD and the two
+#' values are subtracted, because two within-group d values do not give the ratio of the
+#' two groups' SDs: there is no `pool_sd` argument. If the group SDs are reported, prefer
+#' [es_from_means_sd_pre_post()] or [es_from_mean_change_sd()].
+#'
+#' The pre-post correlations enter the result unless the reported values are of the
+#' `"change_score"` type and `pre_post_to_smd = "morris_dz"`. When they are missing, 0.8
+#' is assumed: run sensitivity analyses with other plausible values.
+#'
+#' A standardized mean difference between two groups computed from their change scores is
+#' not a within-group d: enter it in `cohen_d` (see [es_from_cohen_d()]).
+#'
+#' @references
+#' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
+#'
+#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#'
+#' @return
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab D + G\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Paired: within-group Cohen's d or Hedges' g'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @export es_from_paired_d
+#'
+#' @md
+#'
+#' @examples
+#' es_from_paired_d(
+#'   paired_d_exp = 0.80, paired_d_nexp = 0.25, n_exp = 20, n_nexp = 22,
+#'   paired_d_type = "raw_score"
+#' )
+es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_d_type,
+                             r_pre_post_exp, r_pre_post_nexp,
+                             smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                             pre_post_to_smd = "cooper",
+                             reverse_paired_d) {
+  .paired_smd_two_groups(
+    es_exp = paired_d_exp, es_nexp = paired_d_nexp, n_exp = n_exp, n_nexp = n_nexp,
+    paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,
+    r_pre_post_exp = if (missing(r_pre_post_exp)) NULL else r_pre_post_exp,
+    r_pre_post_nexp = if (missing(r_pre_post_nexp)) NULL else r_pre_post_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_paired_d)) NULL else reverse_paired_d,
+    hedges = FALSE, fn = "es_from_paired_d"
+  )
+}
+
+#' Convert the within-group Hedges' g of two independent groups into several effect size measures
+#'
+#' @param paired_g_exp within-group Hedges' g of the experimental/exposed group, as
+#'   reported by the study: its mean change divided by a standard deviation (see
+#'   `paired_d_type`), with the small-sample correction on \eqn{n\_exp - 1} degrees of
+#'   freedom.
+#' @param paired_g_nexp within-group Hedges' g of the non-experimental/non-exposed group,
+#'   corrected on \eqn{n\_nexp - 1} degrees of freedom.
+#' @param n_exp number of participants in the experimental/exposed group.
+#' @param n_nexp number of participants in the non-experimental/non-exposed group.
+#' @param paired_d_type the standard deviation that standardizes the two reported values:
+#'   `"change_score"` (the SD of the change scores) or `"raw_score"` (an SD of the raw
+#'   scores: the baseline SD, the follow-up SD, their average or pooled value, or the SD
+#'   of the change rescaled to the raw-score metric). There is no default: a row without
+#'   a type gives no effect size. See [es_from_paired_d_single_group()].
+#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
+#'   experimental/exposed group. If missing, 0.8 is assumed.
+#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
+#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
+#' @param smd_to_cor formula used to convert the standardized mean difference into a
+#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
+#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
+#'   scale of the returned `z`.
+#' @param smd_var sampling-variance formula for the standardized mean difference:
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
+#'   by the squared small-sample correction factor J^2 (about 10% on the standard
+#'   error with 10 participants, under 2% from 50),
+#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
+#'   effect size is the same.
+#' @param pre_post_to_smd standardizer of the effect size returned: `"cooper"` (default,
+#'   an alias of `"morris_drm"`: the raw-score metric) or `"morris_dz"` (the SD of the
+#'   change). When it is not the standardizer of the reported values, they are converted
+#'   with the pre-post correlations. See [es_from_paired_d_single_group()].
+#' @param reverse_paired_g a logical value indicating whether the direction of generated effect sizes should be flipped.
+#'
+#' @details
+#' This function reads the within-group Hedges' g that a study reports for each of two
+#' independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing the two
+#' groups, with standard errors computed from the group sizes.
+#'
+#' Each reported g is first converted to a Cohen's d,
+#' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
+#' and the calculations of [es_from_paired_d()] are then applied.
+#'
+#' The correction is assumed to be the one of a within-group effect, on
+#' \eqn{n - 1} degrees of freedom in each group. A g computed by entering the baseline
+#' and the follow-up of a group as two independent groups of n participants was corrected
+#' on \eqn{2n - 2} degrees of freedom instead; read with this function, it gives a d
+#' about 5% too large with 10 participants and about 1% too large with 30.
+#'
+#' A standardized mean difference between two groups computed from their change scores is
+#' not a within-group g: enter it in `hedges_g` (see [es_from_hedges_g()]).
+#'
+#' @references
+#' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
+#'
+#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#'
+#' @return
+#' A data frame with one row per input value. Each effect size measure listed below
+#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
+#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
+#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab D + G\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Paired: within-group Cohen's d or Hedges' g'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @export es_from_paired_g
+#'
+#' @md
+#'
+#' @examples
+#' es_from_paired_g(
+#'   paired_g_exp = 0.78, paired_g_nexp = 0.24, n_exp = 20, n_nexp = 22,
+#'   paired_d_type = "raw_score"
+#' )
+es_from_paired_g <- function(paired_g_exp, paired_g_nexp, n_exp, n_nexp, paired_d_type,
+                             r_pre_post_exp, r_pre_post_nexp,
+                             smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                             pre_post_to_smd = "cooper",
+                             reverse_paired_g) {
+  .paired_smd_two_groups(
+    es_exp = paired_g_exp, es_nexp = paired_g_nexp, n_exp = n_exp, n_nexp = n_nexp,
+    paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,
+    r_pre_post_exp = if (missing(r_pre_post_exp)) NULL else r_pre_post_exp,
+    r_pre_post_nexp = if (missing(r_pre_post_nexp)) NULL else r_pre_post_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_paired_g)) NULL else reverse_paired_g,
+    hedges = TRUE, fn = "es_from_paired_g"
+  )
+}

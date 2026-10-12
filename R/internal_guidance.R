@@ -154,6 +154,18 @@
       specific = c("paired_f_pval_exp", "paired_f_pval_nexp"),
       shared   = c("n_exp", "n_nexp")
     ),
+    # A within-group d or g reported by the study. paired_d_type (how the value was
+    # standardized) is required and has no default: listed as "shared", a row that
+    # carries the value and its sample size reads "[complete input]: only add
+    # 'paired_d_type'", which is the one thing it lacks.
+    paired_d = list(
+      specific = c("paired_d_exp", "paired_d_nexp"),
+      shared   = c("n_exp", "n_nexp", "paired_d_type")
+    ),
+    paired_g = list(
+      specific = c("paired_g_exp", "paired_g_nexp"),
+      shared   = c("n_exp", "n_nexp", "paired_d_type")
+    ),
 
     # anova / student t
     student_t = list(
@@ -457,6 +469,16 @@
       shared   = c("n_exp")
     ),
 
+    # single group within-group d or g reported by the study (paired_d_type required)
+    paired_d_single_group = list(
+      specific = c("paired_d_exp"),
+      shared   = c("n_exp", "paired_d_type")
+    ),
+    paired_g_single_group = list(
+      specific = c("paired_g_exp"),
+      shared   = c("n_exp", "paired_d_type")
+    ),
+
     # single group proportions
     prop_single_group = list(
       specific = c("prop"),
@@ -579,6 +601,8 @@
     paired_t_pval          = "Paired t p-values of two groups",
     paired_f               = "Paired F-values of two groups",
     paired_f_pval          = "Paired F p-values of two groups",
+    paired_d               = "Within-group Cohen's d of two groups (with paired_d_type: 'change_score' or 'raw_score')",
+    paired_g               = "Within-group Hedges' g of two groups (with paired_d_type: 'change_score' or 'raw_score')",
 
     student_t              = "Student's t-value",
     student_t_pval         = "Student's t p-value",
@@ -657,6 +681,8 @@
     mean_change_pval_single_group   = "Mean change + p-value (single group)",
 
     paired_t_single_group           = "Paired t-value (single group)",
+    paired_d_single_group           = "Within-group Cohen's d (single group, with paired_d_type: 'change_score' or 'raw_score')",
+    paired_g_single_group           = "Within-group Hedges' g (single group, with paired_d_type: 'change_score' or 'raw_score')",
 
     prop_single_group               = "Proportion (direct input)",
     prop_single_group_counts        = "Cases + total (counts)",
@@ -695,7 +721,7 @@
   smd_paired <- c(
     "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
     "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
-    "paired_t", "paired_t_pval", "paired_f", "paired_f_pval"
+    "paired_t", "paired_d", "paired_g", "paired_t_pval", "paired_f", "paired_f_pval"
   )
 
   smd_adj <- c(
@@ -720,7 +746,7 @@
     "means_ci_pre_post_single_group",
     "mean_change_sd_single_group", "mean_change_se_single_group",
     "mean_change_ci_single_group", "mean_change_pval_single_group",
-    "paired_t_single_group"
+    "paired_t_single_group", "paired_d_single_group", "paired_g_single_group"
   )
 
   prop_sg     <- c("prop_single_group", "prop_single_group_counts")
@@ -736,8 +762,10 @@
   }
 
   if (measure == "mdw") {
-    # a paired t gives a within-group SMD but no raw mean difference
-    return(c(setdiff(within_group, "paired_t_single_group"), "user_input_crude"))
+    # a paired t, and a within-group d or g, give a within-group SMD but no raw mean
+    # difference
+    return(c(setdiff(within_group, c("paired_t_single_group", "paired_d_single_group",
+                                     "paired_g_single_group")), "user_input_crude"))
   } else if (measure %in% c("dw", "gw")) {
     return(c(within_group, "user_input_crude"))
   } else if (measure == "prop") {

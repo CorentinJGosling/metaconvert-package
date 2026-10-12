@@ -134,10 +134,10 @@ another value is requested.}
 
 \item{pre_post_to_smd}{formula used to standardize the pre-post change:
 \code{"bonett"} (default), \code{"morris_drm"} (alias \code{"cooper"}), \code{"morris_dz"} or
-\code{"morris_dav"}. See \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. Mean changes and paired t
-or F statistics carry no separate pre and post SDs: for these rows,
-\code{"bonett"} and \code{"morris_dav"} are replaced by \code{"cooper"}, and a message says
-so.}
+\code{"morris_dav"}. See \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. Mean changes, paired t
+or F statistics and within-group d or g values reported by a study carry no
+separate pre and post SDs: for these rows, \code{"bonett"} and \code{"morris_dav"} are
+replaced by \code{"cooper"}, and a message says so.}
 
 \item{r_pre_post}{pre-post correlation assumed for rows that do not report
 \code{r_pre_post_exp} / \code{r_pre_post_nexp} (default 0.8). With an assumed value, the
@@ -256,7 +256,7 @@ The options and their defaults are listed in \code{\link[=summary.metaConvert]{s
 }
 \value{
 An object of class \code{metaConvert}: a list of data frames, one for each
-calculation method applicable to the requested measure (76 for the SMD, MD,
+calculation method applicable to the requested measure (78 for the SMD, MD,
 correlation, OR and RR families; fewer for measures with a short hierarchy,
 down to two for \code{"hr"}, \code{"alpha"}, \code{"omega"} and \code{"icc"}). Each data frame has
 the columns described in \code{\link{metaConvert-package}}. Pass the object to
@@ -388,7 +388,7 @@ also be given as columns of the dataset, with the same values. A row left
 
 \subsection{Hierarchy}{
 
-Up to 76 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}}
+Up to 78 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}}
 shows the measures that each type of input data can estimate, as do the
 tables at \url{https://metaconvert.org/input.html}.
 
@@ -408,7 +408,7 @@ With \code{es_selected = "auto"}, the methods are ranked as follows.
 \item Quartiles/median/maximum values
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
-\item Paired ANOVA/t-test statistics
+\item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
 \item Mean change values
 \item Odds ratio value
 \item Contingency table
@@ -421,7 +421,7 @@ With \code{es_selected = "auto"}, the methods are ranked as follows.
 \enumerate{
 \item User's input effect size value
 \item Pre-test+post-test means
-\item Paired ANOVA/t-test statistics
+\item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
 \item Mean change values
 \item SMD value
 \item Means at post-test
@@ -505,8 +505,18 @@ standard error. Item 5 carries half that term, items 6 and 7 all of it.
 \item Quartiles/median/maximum values
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
-\item Paired ANOVA/t-test
+\item Paired ANOVA/t-test, and within-group d or g values reported by the study
 \item Mean change values
+}
+}
+
+\subsection{Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})}{
+\enumerate{
+\item User's input effect size value
+\item Pre-test+post-test means of the group
+\item Mean change values of the group
+\item Paired t-test statistic of the group (no mean difference)
+\item Within-group d or g value reported by the study (no mean difference)
 }
 }
 
@@ -608,6 +618,21 @@ one group), \code{means_se} or \code{mean_change_se} when an SE was converted, a
 \code{means_ci_pre_post} (\code{means_ci_pre_post_single_group}), \code{means_ci} or
 \code{mean_change_ci} when a CI was. A row that reports the same kind of dispersion
 everywhere uses the method of that kind.
+}
+
+\subsection{Within-group d or g reported by a study}{
+
+A study may report a within-group Cohen's d or Hedges' g without the means, the
+SDs or a paired t statistic. Enter it in \code{paired_d_exp} or \code{paired_g_exp} (and
+\code{paired_d_nexp} or \code{paired_g_nexp} for the second group of a two-group design),
+with the column \code{paired_d_type} saying how it was standardized: \code{"change_score"}
+(by the SD of the change) or \code{"raw_score"} (by an SD of the raw scores). The two
+readings of the same value differ by 37\% at a pre-post correlation of 0.8, so
+\code{paired_d_type} has no default: without it, the value gives no effect size, and
+a warning and the \code{flags} column of \code{\link[=summary.metaConvert]{summary.metaConvert()}} say so. See
+\code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} and \code{\link[=es_from_paired_d]{es_from_paired_d()}}. The columns
+\code{cohen_d} and \code{hedges_g} hold an effect size between two groups and are not
+read under the within-group measures (\code{"dw"}, \code{"gw"}, \code{"mdw"}).
 }
 }
 \examples{

@@ -56,7 +56,8 @@ recomputed from the pooled arms
 it cannot be rebuilt without each arm's own SD
 \item Medians, quartiles and ranges: an arm summarised by them alone is first
 converted to a mean and SD (see below), then pooled like the other arms
-\item CIs, paired statistics: set to NA (cannot be pooled)
+\item CIs, paired statistics, and a within-group d or g reported by a study
+(\code{paired_d_*}, \code{paired_g_*}): set to NA (cannot be pooled)
 \item Comparison-level statistics (\code{student_t}, \code{anova_f},
 \code{cohen_d}, \code{md}, \code{or}, \code{rr}, \code{chisq},
 \code{pearson_r}, regression coefficients, ANCOVA statistics, the
@@ -92,6 +93,10 @@ quantiles alone;
 \item the arm's paired t, paired F, their p-values and the p-value of its mean
 change are rescaled so that its standardized change is kept
 (\code{t_new = t_old * sqrt(n_new / n_old)});
+\item a within-group Cohen's d of the arm reported by a study (\verb{paired_d_*}) does
+not depend on n and is kept; its Hedges' g (\verb{paired_g_*}) is multiplied by
+\code{J(n_new - 1) / J(n_old - 1)}, the ratio of the small-sample corrections, so
+that the d behind it is kept;
 \item its median, quartiles and range cannot be rescaled, because the SD estimated
 from them depends on n: they are set to \code{NA}, after the arm has been
 converted to a mean and SD at its original n (see below).

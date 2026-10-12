@@ -101,6 +101,10 @@
     "reverse_paired_f_exp", "reverse_paired_f_nexp",
     "paired_f_pval_exp", "paired_f_pval_nexp", "reverse_paired_f_pval",
     "reverse_paired_f_pval_exp", "reverse_paired_f_pval_nexp",
+    # within-group d / g reported by the study, and how it was standardized
+    "paired_d_exp", "paired_d_nexp", "reverse_paired_d",
+    "paired_g_exp", "paired_g_nexp", "reverse_paired_g",
+    "paired_d_type",
     # plot
     "reverse_plot_means",
     "plot_mean_exp", "plot_mean_nexp",
@@ -247,6 +251,9 @@
   expected_cols_type[which(expected_cols == "sem_basis")] <- "char"
   expected_cols_type[which(expected_cols == "alpha_type")] <- "char"
   expected_cols_type[which(expected_cols == "scale_metric")] <- "char"
+  # the standardizer of a within-group d or g reported by the study ("change_score" /
+  # "raw_score"): matched by none of the patterns above
+  expected_cols_type[which(expected_cols == "paired_d_type")] <- "char"
   # numeric already by the fall-through, forced like n_items so a future pattern cannot
   # turn the lot-3 inputs of V62 (scale_sd_n) and the agreement SEM (retest_mean_diff)
   expected_cols_type[which(expected_cols == "scale_sd_n")] <- "numeric"

@@ -204,7 +204,11 @@ groups allows given its number of events or participants;
 \item direction conflict: significantly positive and significantly negative studies
 in the same pool;
 \item duplication: several rows sharing the same \code{study_id}, and two different
-studies reporting the same effect size and CI, or the same 2x2 table.
+studies reporting the same effect size and CI, or the same 2x2 table;
+\item columns that are not read: a within-group d or g reported by a study
+(\code{paired_d_exp}, \code{paired_g_exp}) without \code{paired_d_type}, which says how the
+value was standardized and has no default, and a \code{cohen_d} or \code{hedges_g}
+entered under a within-group measure (dw, gw or mdw).
 }
 
 Every message starts with a severity tag: \verb{[INVALID]} (arithmetically

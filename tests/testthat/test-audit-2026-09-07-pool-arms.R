@@ -122,7 +122,10 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
   settings <- c("user_es_original_measure_crude", "user_es_target_measure_crude",
                 "user_es_original_measure_adj", "user_es_target_measure_adj",
                 "sd_dv", "n_covariates", "sd_iv", "unit_increase_iv", "unit_type",
-                "cov_outcome_r", "n_cov_ancova", "small_margin_prop", "yates_chisq")
+                "cov_outcome_r", "n_cov_ancova", "small_margin_prop", "yates_chisq",
+                # how the within-group d or g of the row was standardized: it describes
+                # the arm-level values (paired_d_*, paired_g_*), which are handled by arm
+                "paired_d_type")
   # single-sample quantities no arm pooling touches
   single_sample <- c("prop", "cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
                      "cronbach_alpha_ci_up", "n_items", "n_response_categories",

@@ -46,10 +46,10 @@
 #'   [es_from_or_se()].
 #' @param pre_post_to_smd formula used to standardize the pre-post change:
 #'   `"bonett"` (default), `"morris_drm"` (alias `"cooper"`), `"morris_dz"` or
-#'   `"morris_dav"`. See [es_from_means_sd_pre_post()]. Mean changes and paired t
-#'   or F statistics carry no separate pre and post SDs: for these rows,
-#'   `"bonett"` and `"morris_dav"` are replaced by `"cooper"`, and a message says
-#'   so.
+#'   `"morris_dav"`. See [es_from_means_sd_pre_post()]. Mean changes, paired t
+#'   or F statistics and within-group d or g values reported by a study carry no
+#'   separate pre and post SDs: for these rows, `"bonett"` and `"morris_dav"` are
+#'   replaced by `"cooper"`, and a message says so.
 #' @param pool_sd logical, used for the pre/post means and the mean changes of two
 #'   groups. If `FALSE` (default), each arm's change is standardized by that arm's
 #'   own SD and the two standardized changes are subtracted. If `TRUE`, the
@@ -286,7 +286,7 @@
 #' `NA` in such a column uses the argument.
 #'
 #' ## Hierarchy
-#' Up to 76 calculation methods can estimate an effect size. [see_input_data()]
+#' Up to 78 calculation methods can estimate an effect size. [see_input_data()]
 #' shows the measures that each type of input data can estimate, as do the
 #' tables at <https://metaconvert.org/input.html>.
 #'
@@ -306,7 +306,7 @@
 #' 7. Quartiles/median/maximum values
 #' 8. Post-test means extracted from a plot
 #' 9. Pre-test+post-test means
-#' 10. Paired ANOVA/t-test statistics
+#' 10. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
 #' 11. Mean change values
 #' 12. Odds ratio value
 #' 13. Contingency table
@@ -316,7 +316,7 @@
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. User's input effect size value
 #' 2. Pre-test+post-test means
-#' 3. Paired ANOVA/t-test statistics
+#' 3. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
 #' 4. Mean change values
 #' 5. SMD value
 #' 6. Means at post-test
@@ -385,8 +385,15 @@
 #' 11. Quartiles/median/maximum values
 #' 12. Post-test means extracted from a plot
 #' 13. Pre-test+post-test means
-#' 14. Paired ANOVA/t-test
+#' 14. Paired ANOVA/t-test, and within-group d or g values reported by the study
 #' 15. Mean change values
+#'
+#' #### Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})
+#' 1. User's input effect size value
+#' 2. Pre-test+post-test means of the group
+#' 3. Mean change values of the group
+#' 4. Paired t-test statistic of the group (no mean difference)
+#' 5. Within-group d or g value reported by the study (no mean difference)
 #'
 #' #### Variability ratios (\code{measure=c("logvr", "logcvr")})
 #' 1.	User's input effect size value
@@ -465,9 +472,22 @@
 #' `mean_change_ci` when a CI was. A row that reports the same kind of dispersion
 #' everywhere uses the method of that kind.
 #'
+#' ## Within-group d or g reported by a study
+#' A study may report a within-group Cohen's d or Hedges' g without the means, the
+#' SDs or a paired t statistic. Enter it in `paired_d_exp` or `paired_g_exp` (and
+#' `paired_d_nexp` or `paired_g_nexp` for the second group of a two-group design),
+#' with the column `paired_d_type` saying how it was standardized: `"change_score"`
+#' (by the SD of the change) or `"raw_score"` (by an SD of the raw scores). The two
+#' readings of the same value differ by 37% at a pre-post correlation of 0.8, so
+#' `paired_d_type` has no default: without it, the value gives no effect size, and
+#' a warning and the `flags` column of [summary.metaConvert()] say so. See
+#' [es_from_paired_d_single_group()] and [es_from_paired_d()]. The columns
+#' `cohen_d` and `hedges_g` hold an effect size between two groups and are not
+#' read under the within-group measures (`"dw"`, `"gw"`, `"mdw"`).
+#'
 #' @return
 #' An object of class `metaConvert`: a list of data frames, one for each
-#' calculation method applicable to the requested measure (76 for the SMD, MD,
+#' calculation method applicable to the requested measure (78 for the SMD, MD,
 #' correlation, OR and RR families; fewer for measures with a short hierarchy,
 #' down to two for `"hr"`, `"alpha"`, `"omega"` and `"icc"`). Each data frame has
 #' the columns described in \code{\link{metaConvert-package}}. Pass the object to
@@ -623,10 +643,24 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # both sites, so the verbose note and flag V6 cannot drift apart.
   .r_consuming_arms <- function(x) {
     cols <- intersect(.r_consuming_columns(), colnames(x))
+    # A within-group d or g reported by the study feeds a route only with its
+    # standardizer (paired_d_type has no default): without it nothing is computed from
+    # the value, so it does not make the row r-consuming, and the row is not told that
+    # an assumed correlation was used beside the note saying its value gives no effect
+    # size. The normaliser is idempotent, so this reads the column as typed (first call)
+    # and as stored (second call) alike.
+    pd_typed <- if ("paired_d_type" %in% colnames(x)) {
+      !is.na(.normalise_paired_d_type(x[, "paired_d_type"]))
+    } else rep(FALSE, nrow(x))
     arm <- function(pattern) {
       cc <- grep(pattern, cols, value = TRUE)
       if (length(cc) == 0) return(rep(FALSE, nrow(x)))
-      rowSums(!is.na(x[, cc, drop = FALSE])) > 0
+      pd <- grepl("^paired_[dg]_", cc)
+      any_of <- function(sel) {
+        if (!any(sel)) return(rep(FALSE, nrow(x)))
+        rowSums(!is.na(x[, cc[sel], drop = FALSE])) > 0
+      }
+      any_of(!pd) | (pd_typed & any_of(pd))
     }
     list(exp = arm("_exp$"), nexp = arm("_nexp$"))
   }
@@ -666,10 +700,19 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                "  mean-change and paired-t/F rows are standardized by the change SD, whose\n",
                "  point estimate does depend on r.")
       }
+      # a within-group d or g reported by the study, among the rows with an assumed r
+      .pd_cols_v <- intersect(c("paired_d_exp", "paired_d_nexp", "paired_g_exp", "paired_g_nexp"),
+                              colnames(x))
+      .pd_imputed <- length(.pd_cols_v) > 0 &&
+        any(!is.na(x[.imputed_rows, .pd_cols_v, drop = FALSE]))
       message(
         "Note: r_pre_post was not reported for ", .n_imputed, " row(s) with pre/post, ",
         "mean-change or paired data;\n  the default r_pre_post = ", r_pre_post,
         " was assumed. ", .impact,
+        if (.pd_imputed) paste0(
+          "\n  A within-group d or g reported by a study is converted with the assumed ",
+          "correlation\n  whenever its standardizer ('paired_d_type') is not the one ",
+          "requested.") else "",
         "\n  Supply r_pre_post_exp/r_pre_post_nexp when available, or run a ",
         "sensitivity analysis\n  over plausible values."
       )
@@ -846,6 +889,17 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # silent). An unreadable label warns once, and only when the SEM is what is analysed.
   if ("sem_basis" %in% colnames(x))
     x$sem_basis <- .normalise_sem_basis(x$sem_basis, warn = identical(measure, "sem"))
+  # paired_d_type: how a within-group d or g reported by the study was standardized
+  # ("change_score" or "raw_score"). Stored normalised like the columns above. A blank, a
+  # cell saying the standardizer was not reported and an unreadable label all become NA,
+  # and the four routes that read the column then give no estimate: it has no default
+  # (a d_z of 1.0 is 0.63 on the raw-score metric at r = 0.8). The raw cells are read
+  # first, so that the unreadable-label flag can quote what was typed.
+  if ("paired_d_type" %in% colnames(x)) {
+    .pd_type <- .label_resolve(x$paired_d_type, .paired_d_type_map)
+    .label_unrec$paired_d_type <- list(flag = .pd_type$bad, raw = .pd_type$raw)
+    x$paired_d_type <- .pd_type$out
+  }
   # icc_type too, for the same reason and one more: V31 keys on this column, and
   # without normalisation here it would compare the raw cell against the literal
   # "agreement", so 8 of the 10 spellings that es_from_icc() resolves to agreement
@@ -1357,9 +1411,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       "paired_t_pval_exp", "paired_t_pval_nexp",
       "paired_f_pval_exp", "paired_f_pval_nexp"
     )
+    # a within-group d or g reported by the study carries no pre/post SDs either
+    .coerced_pd_cols <- intersect(c("paired_d_exp", "paired_d_nexp",
+                                    "paired_g_exp", "paired_g_nexp"), colnames(x))
+    .has_coerced_pd <- length(.coerced_pd_cols) > 0 &&
+      any(!is.na(x[.coerced_row, .coerced_pd_cols, drop = FALSE]))
     .coerced_cols <- intersect(.coerced_cols, colnames(x))
-    .has_coerced_data <- length(.coerced_cols) > 0 &&
-      any(!is.na(x[.coerced_row, .coerced_cols, drop = FALSE]))
+    .has_coerced_data <- .has_coerced_pd || (length(.coerced_cols) > 0 &&
+      any(!is.na(x[.coerced_row, .coerced_cols, drop = FALSE])))
     if (.has_coerced_data) {
       # Name the values actually coerced, not the scalar argument: a sheet may request
       # a different standardizer on every row.
@@ -1367,7 +1426,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                              collapse = "/")
       message(
         "Note: pre_post_to_smd = ", .coerced_lbl, " requires separate pre/post SDs, ",
-        "which mean-change and paired t/F data do not carry.\n",
+        "which mean-change and paired t/F data",
+        if (.has_coerced_pd) ", and a within-group d or g reported by a study," else "",
+        " do not carry.\n",
         "  Those rows use 'cooper' (morris_drm: the change SD, rescaled by sqrt(2(1 - r)) ",
         "onto the\n  raw-score metric) instead. Both standardizers are on the raw-score ",
         "scale, so the rows\n  remain combinable, but 'morris_drm' additionally assumes ",
@@ -1523,6 +1584,22 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     reverse_paired_t = reverse_paired_t
   ))
 
+  # A within-group d or g that the study reports as such, read as the paired t that gives
+  # it (R/es_from_PAIRED_D.R). paired_d_type says how the value was standardized and has
+  # no default: a row without it gets no estimate from these routes.
+  es_paired_d_sg <- with(x, es_from_paired_d_single_group(
+    paired_d_exp = paired_d_exp, n_exp = n_exp, paired_d_type = paired_d_type,
+    r_pre_post_exp = r_pre_post_exp,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var, smd_to_cor = smd_to_cor,
+    reverse_paired_d = reverse_paired_d
+  ))
+  es_paired_g_sg <- with(x, es_from_paired_g_single_group(
+    paired_g_exp = paired_g_exp, n_exp = n_exp, paired_d_type = paired_d_type,
+    r_pre_post_exp = r_pre_post_exp,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var, smd_to_cor = smd_to_cor,
+    reverse_paired_g = reverse_paired_g
+  ))
+
   # SINGLE-GROUP PROPORTIONS --------------
   es_prop_sg <- with(x, es_from_prop_single_group(
     prop = prop,
@@ -1649,6 +1726,24 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     smd_to_cor = smd_to_cor, reverse_paired_f_pval = reverse_paired_f_pval,
     reverse_paired_f_pval_exp = reverse_paired_f_pval_exp,
     reverse_paired_f_pval_nexp = reverse_paired_f_pval_nexp,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+
+  # the within-group d or g of each of two groups, as reported by the study
+  es_paired_d <- with(x, es_from_paired_d(
+    paired_d_exp = paired_d_exp, paired_d_nexp = paired_d_nexp,
+    n_exp = n_exp, n_nexp = n_nexp, paired_d_type = paired_d_type,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_paired_d = reverse_paired_d,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_paired_g <- with(x, es_from_paired_g(
+    paired_g_exp = paired_g_exp, paired_g_nexp = paired_g_nexp,
+    n_exp = n_exp, n_nexp = n_nexp, paired_d_type = paired_d_type,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_paired_g = reverse_paired_g,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
   ))
   # ANOVA, Student t-test  ----------------------------------------------
@@ -2090,7 +2185,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   means_paired_list_L15 = list(es_means_sd_pre_post = es_means_sd_pre_post,
                            es_means_se_pre_post = es_means_se_pre_post,
                            es_means_ci_pre_post = es_means_ci_pre_post)
+  # A within-group d or g reported by the study sits right after the paired t: both are
+  # signed statistics of the paired design, and the t is the more direct of the two (it
+  # needs no statement of the standardizer). The p-value and F routes, which carry no
+  # sign, keep their order after them.
   anova_paired_list_L16 = list(es_paired_t = es_paired_t,
+                           es_paired_d = es_paired_d,
+                           es_paired_g = es_paired_g,
                            es_paired_t_pval = es_paired_t_pval,
                            es_paired_f = es_paired_f,
                            es_paired_f_pval = es_paired_f_pval)
@@ -2148,7 +2249,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                es_mean_change_se_sg = es_mean_change_se_sg,
                                es_mean_change_ci_sg = es_mean_change_ci_sg,
                                es_mean_change_pval_sg = es_mean_change_pval_sg,
-                               es_paired_t_sg = es_paired_t_sg)
+                               es_paired_t_sg = es_paired_t_sg,
+                               es_paired_d_sg = es_paired_d_sg,
+                               es_paired_g_sg = es_paired_g_sg)
 
   prop_list_L26 = list(es_prop_sg = es_prop_sg,
                        es_prop_counts_sg = es_prop_counts_sg)
@@ -2404,7 +2507,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     warning("When you enter input data that cannot be negative (F-test, eta-squared, p-value, or chi-square values), do not forget to properly set up the direction of the generated effect size using the corresponding reverse_* column.")
   }
   expected_length <- if (measure %in% c("dw", "gw", "mdw")) {
-    9
+    11
   } else if (measure == "prop") {
     3
   } else if (measure %in% c("alpha", "omega", "icc", "loghr", "hr")) {
@@ -2414,7 +2517,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    76
+    78
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you trigerred a bug, please contact cgosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))

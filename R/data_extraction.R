@@ -332,7 +332,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              "reverse_paired_f", "paired_f_exp", "paired_f_nexp",
                              "reverse_paired_f_exp", "reverse_paired_f_nexp",
                              "reverse_paired_f_pval",  "paired_f_pval_exp", "paired_f_pval_nexp",
-                             "reverse_paired_f_pval_exp", "reverse_paired_f_pval_nexp")
+                             "reverse_paired_f_pval_exp", "reverse_paired_f_pval_nexp",
+                             # a within-group d or g that the study reports as such, and
+                             # the standardizer it was computed with (no default)
+                             "reverse_paired_d", "paired_d_exp", "paired_d_nexp",
+                             "reverse_paired_g", "paired_g_exp", "paired_g_nexp",
+                             "paired_d_type")
   inf_paired_statistics = c(
   "whether the direction of the effect size generated from the paired t-tests should be flipped - logical",
   "paired t-test value of the experimental/exposed group - numeric",
@@ -354,7 +359,15 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "p-value of the paired ANOVA-F of the experimental/exposed group - numeric",
   "p-value of the paired ANOVA-F of the non-experimental/non-exposed group - numeric",
   "whether the experimental/exposed group moved down, for the paired F p-value route - logical",
-  "whether the non-experimental/non-exposed group moved down, for the paired F p-value route - logical")
+  "whether the non-experimental/non-exposed group moved down, for the paired F p-value route - logical",
+
+  "whether the direction of the effect size generated from the within-group Cohen's d should be flipped - logical",
+  "within-group Cohen's d of the experimental/exposed group reported by the study (its mean change divided by a standard deviation; not a d between two groups, which goes in cohen_d) - numeric",
+  "within-group Cohen's d of the non-experimental/non-exposed group reported by the study - numeric",
+  "whether the direction of the effect size generated from the within-group Hedges' g should be flipped - logical",
+  "within-group Hedges' g of the experimental/exposed group reported by the study (small-sample correction on n - 1 degrees of freedom; not a g between two groups, which goes in hedges_g) - numeric",
+  "within-group Hedges' g of the non-experimental/non-exposed group reported by the study - numeric",
+  "standard deviation that standardizes the within-group d or g: 'change_score' (SD of the change scores, d_z) or 'raw_score' (baseline, follow-up, average or pooled SD of the raw scores, or d_rm); required, a value without it gives no effect size - character")
 
   cols_prop_single = c("reverse_prop", "prop", "n_cases")
   inf_prop_single = c(
@@ -1191,6 +1204,18 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
       2:7] <- c("Paired F-test p-values of two independent groups",
                 "Section 16. https://metaconvert.org/input.html",
                 "es_from_paired_f_pval()",
+                "D+G", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "paired_d",
+      2:7] <- c("Within-group Cohen's d of two independent groups, with the type of its standardizer",
+                "Paired: within-group Cohen's d or Hedges' g. https://metaconvert.org/input.html",
+                "es_from_paired_d()",
+                "D+G", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "paired_g",
+      2:7] <- c("Within-group Hedges' g of two independent groups, with the type of its standardizer",
+                "Paired: within-group Cohen's d or Hedges' g. https://metaconvert.org/input.html",
+                "es_from_paired_g()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
 

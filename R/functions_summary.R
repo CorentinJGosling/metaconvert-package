@@ -564,7 +564,11 @@
 #' - direction conflict: significantly positive and significantly negative studies
 #'   in the same pool;
 #' - duplication: several rows sharing the same `study_id`, and two different
-#'   studies reporting the same effect size and CI, or the same 2x2 table.
+#'   studies reporting the same effect size and CI, or the same 2x2 table;
+#' - columns that are not read: a within-group d or g reported by a study
+#'   (`paired_d_exp`, `paired_g_exp`) without `paired_d_type`, which says how the
+#'   value was standardized and has no default, and a `cohen_d` or `hedges_g`
+#'   entered under a within-group measure (dw, gw or mdw).
 #'
 #' Every message starts with a severity tag: `[INVALID]` (arithmetically
 #' impossible), `[UNUSUAL]` (verify the extraction), `[DISCORDANT]` (calculation
