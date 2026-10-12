@@ -179,7 +179,9 @@ rounding of the values a study printed), a standard error of zero, whether
 entered as such or implied by a CI whose two bounds are equal or by a
 correlation of exactly 1 or -1;
 \item bounds: correlation outside -1 to 1, non-positive OR/RR, NNT between -1 and 1,
-proportion outside 0 to 1, RD outside -1 to 1;
+proportion outside 0 to 1, RD outside -1 to 1, and a reported CI bound outside
+the range of its measure (a proportion, a correlation, a risk difference or a
+reliability coefficient entered with \code{user_es_crude} or \code{user_es_adj});
 \item plausibility: unusually large SMD, zero SE, high correlation, large logOR or
 logRR, small sample size;
 \item outliers: an effect size or SE far from those of the other rows (IQR method);
@@ -188,10 +190,13 @@ min-max difference, opposite directions, and rows that mix standardizers,
 z-transforms or NNT types;
 \item standard error versus sample size: an SE implausibly small or large for the
 sample size (for a within-group effect, the sample size is that of the group,
-and the lower limit allows for the pre-post correlation);
+and the lower limit allows for the pre-post correlation), and, for an odds
+ratio or a hazard ratio, an SE below the smallest value a comparison of two
+groups allows given its number of events or participants;
 \item direction conflict: significantly positive and significantly negative studies
 in the same pool;
-\item duplication: several rows sharing the same \code{study_id}.
+\item duplication: several rows sharing the same \code{study_id}, and two different
+studies reporting the same effect size and CI, or the same 2x2 table.
 }
 
 Every message starts with a severity tag: \verb{[INVALID]} (arithmetically
@@ -254,6 +259,19 @@ only with \code{enable_informational = TRUE}).
 flagged.
 \item \code{alpha_max}, \code{icc_max}, \code{omega_max} (default 0.99 each): reliability
 coefficients above this value are flagged as near-perfect.
+\item \code{se_event_floor} (default TRUE), \code{se_event_floor_margin} (default 0.75),
+\code{se_event_floor_min_events} (default 10) and \code{se_event_floor_min_n} (default
+20): for an odds ratio or a hazard ratio from binary data, the standard error
+of the log ratio is flagged when it is below \code{se_event_floor_margin} times the
+smallest value a comparison of two groups allows. With E events in all, that
+value is \code{2 / sqrt(E)}; for an odds ratio it is also \code{2 / sqrt(N - E)} with the
+N - E non-events, \code{2 * sqrt(1 / n_exp + 1 / n_nexp)} with the group sizes and
+\code{4 / sqrt(N)} with the total N, the largest applying; for a hazard ratio with
+neither the events nor the group sizes, it is \code{2 / sqrt(N)}. Fewer than
+\code{se_event_floor_min_events} events or \code{se_event_floor_min_n} participants are
+not used, nor is a 2x2 table with an empty cell. The usual cause is the
+estimate of a continuous exposure per unit pooled with comparisons of two
+groups.
 }
 
 \strong{Agreement between the methods of one row.}
@@ -294,8 +312,8 @@ which the cross-row checks run (outliers, direction conflict, duplicated
 \code{study_id}, mixed NNT types or standardizers). With \code{NULL}, the whole dataset
 is one pool. Set it for multi-outcome data: a study contributing several
 outcomes is then no longer flagged as a duplicate, and outliers are judged
-against rows of the same group. Checks within a row, and the check for
-byte-identical statistics across studies, are unaffected.
+against rows of the same group. Checks within a row, and the checks for
+identical statistics or results across studies, are unaffected.
 \item \code{iqr_mult} (default 3): IQR multiplier of the outlier checks. The outlier
 checks are not run for \code{nnt}, whose values span orders of magnitude between
 ordinary studies (an RD of 0.35 is an NNT of 3, an RD of 0.02 an NNT of 50).
@@ -341,6 +359,13 @@ row is flagged.
 which a row is flagged.
 \item \code{templated_min_match} (default 3): number of non-integer values that a block
 of statistics identical across studies must share to be flagged.
+\item \code{identical_es_n_ratio} (default 1.5): two different studies reporting the same
+effect size and the same confidence interval (\code{user_es_crude}, \code{user_ci_lo_crude}
+and \code{user_ci_up_crude}, or their adjusted twins) are flagged \verb{[UNUSUAL]} when
+their sample sizes differ by at least this ratio, since an interval reflects the
+precision of its study, and noted \verb{[INFO]} otherwise. Two studies reporting the
+same four counts of a 2x2 table (at least 30 participants and two different
+non-zero counts) are flagged \verb{[UNUSUAL]}.
 \item \code{paired_as_indep_tol} (default 0.07): tolerance on the implied critical value
 when testing whether a within-subject CI was built with the
 independent-groups SE.

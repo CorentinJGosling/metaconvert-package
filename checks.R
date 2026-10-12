@@ -113,7 +113,11 @@ PKG_ROOT <- .check_package_root()
 ## "[V4] skips zero-width CI" re-epingle (2 -> 4 assertions). sims inchange (1817) une fois
 ## regeneres les neuf agregats des etudes 04, 05, 06, 09 et 10 que internal_flags.R perime
 ## (1816 + 1 echec de fraicheur d'ici la).
-BASELINE <- c(main = 9127L, archived = 7343L, sims = 1817L)
+## 2026-10-09, plus tard (trois controles de l'audit des 47 meta-analyses : plancher de SE
+## du log OR / log HR, resultats identiques entre etudes, borne d'IC saisie hors plage).
+## main 9127 -> 9223 (+96) : test-flags-se-event-floor.R (38), test-flags-identical-results.R
+## (25) et test-flags-user-ci-range.R (33), nouveaux. archived et sims inchanges.
+BASELINE <- c(main = 9223L, archived = 7343L, sims = 1817L)
 
 
 .report <- function(label, r, key = NULL) {

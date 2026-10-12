@@ -782,6 +782,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else {
     .default_flag_options()$reliability_se_min_ratio
   }
+  identical_es_n_ratio_val <- if (!is.null(flag_options$identical_es_n_ratio)) {
+    flag_options$identical_es_n_ratio
+  } else {
+    .default_flag_options()$identical_es_n_ratio
+  }
   # Normalise the reliability estimand and provenance columns before validation and
   # before they are stored, so the flags, the route and the data.frame the user
   # meta-regresses on all refer to the same levels. Without this, summary() returned
@@ -846,6 +851,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       baseline_imbalance_max = baseline_imb_max_val,
                                       enable_cross_row = enable_cross_row_val,
                                       templated_min_match = templated_min_match_val,
+                                      identical_es_n_ratio = identical_es_n_ratio_val,
                                       measure = measure,
                                       alpha_to_es = alpha_to_es,
                                       icc_to_es = icc_to_es,
