@@ -246,6 +246,8 @@ test_that("in the pipeline a change-score d is the paired t that gives it", {
   pt <- cbind(base, paired_t_exp = d1 * sqrt(base$n_exp), paired_t_nexp = d2 * sqrt(base$n_nexp))
   as_t <- function(f) {
     f <- gsub("a within-group d or g of each arm", "a paired t/F statistic", f, fixed = TRUE)
+    # the one message a paired t has no counterpart for: the reported value came back rescaled
+    f <- gsub("; \\[INFO\\] Within-group d of the change-score type returned on the raw-score metric[^;]*", "", f)
     gsub("paired_d", "paired_t", f, fixed = TRUE)
   }
   calls <- list(
@@ -322,6 +324,12 @@ test_that("in the pipeline that comparison follows the type and the requested st
   # change-score metric) or where the correlation is known; not where it was assumed
   expect_identical(grepl("Precision disagreement between estimates", s$flags_crude),
                    c(TRUE, FALSE, TRUE))
+  # On the first row the entered effect is the change-score d the study reports: the row
+  # says so, the two estimates are no longer compared, and the comparison of their
+  # standard errors is the one thing left between the two routes.
+  expect_match(s$flags_crude[1], "Within-group SMD reproduced from the row's own change statistic (the within-group d of the change-score type, change-score standardizer, d_z)",
+               fixed = TRUE)
+  expect_false(grepl("CI overlap|High dispersion|Large min-max", s$flags_crude[1]))
 })
 
 test_that("pool_arms() handles the arm-level values as it handles the paired t", {

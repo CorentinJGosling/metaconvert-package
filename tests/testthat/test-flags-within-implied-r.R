@@ -104,10 +104,12 @@ test_that("gw: a row attainable on its own but far from the pool's correlation i
   f5 <- .ir_flags(.ir_summary(.ir_gw(.ir_fig5), "gw"))
   expect_identical(f4[[8]], paste0(
     "[UNUSUAL] Implied pre-post correlation 0.04, against 0.50 for the 4 other rows of this ",
-    "pool - this row was probably not computed from these means and SDs"))
+    "pool - this row was probably not computed from these means and SDs, unless the review ",
+    "used a change SD the study reports"))
   expect_identical(f5[[8]], paste0(
     "[UNUSUAL] Implied pre-post correlation 0.09, against 0.70 for the 4 other rows of this ",
-    "pool - this row was probably not computed from these means and SDs"))
+    "pool - this row was probably not computed from these means and SDs, unless the review ",
+    "used a change SD the study reports"))
   # alone, the row is explained: without its pool it gets the note and nothing else
   alone <- .ir_flags(.ir_summary(.ir_gw(.ir_fig4c, rows = 8), "gw"))[[1]]
   expect_identical(alone, paste0(
@@ -262,7 +264,7 @@ test_that("a pool standardized without a correlation has that standardizer for c
   expect_true(paste0(
     "[UNUSUAL] Within-group SMD of 1.28 where the convention of this pool gives 0.8 (the ",
     "baseline SD and no pre-post correlation, 5 other rows) - this row was probably not ",
-    "computed from these means and SDs") %in% f[[6]])
+    "computed from these means and SDs, unless the review used a change SD the study reports") %in% f[[6]])
   expect_false(.ir_alarm(unlist(f[1:5])))
   expect_true(any(grepl("5 of 6 rows", f[[1]], fixed = TRUE)))
   # 8% away: beyond what counts as following the pool (5%), short of what is reported
@@ -359,7 +361,7 @@ test_that("mdw: an interval no correlation gives, an interval far from the pool'
   expect_match(f[[4]], paste0(
     "^\\[UNUSUAL\\] Implied pre-post correlation -?0\\.0[0-9], against 0\\.70 for the 3 other ",
     "rows of this pool - the interval of this row was probably not computed from these SDs ",
-    "and this sample size$"))
+    "and this sample size, unless the review used a change SD the study reports$"))
   expect_false(any(grepl(.ir_indep, unlist(f))))
   # a change of 0.2 between means printed to one decimal, entered as -0.24: within rounding
   r1 <- data.frame(study_id = "coarse", n_exp = 30, mean_pre_exp = 3.2, mean_pre_sd_exp = 1.1,
@@ -486,8 +488,19 @@ Brighina 2006     | gw      | g_two     | 6   | 36.3  | 41.1  | 36.9  | 41.6  | 
     "(within group 'md_r50b')"))
   expect_identical(md[["Qureshi 2023"]], character(0))
   expect_identical(md[["Kim 2019"]], character(0))
-  # an effect entered without interval or standard error is not an estimate: nothing to compare
-  for (st in grep("Blackford", names(g), value = TRUE)) expect_identical(g[[st]], character(0))
+  # an effect entered without interval or standard error is not an estimate, and the row
+  # says so, but it is still the value the review published: it is read against the means
+  # of its row (0.96, 1.11 and 1.36 are the g of one study at 0.25, 0.50 and 0.75)
+  bl <- grep("Blackford", names(g), value = TRUE)
+  expect_length(bl, 3)
+  for (st in bl) {
+    expect_length(g[[st]], 2)
+    expect_match(g[[st]][1], "^\\[INFO\\] Within-group SMD reproduced from the pre/post means and SDs with a pre-post correlation of 0\\.(26|50|75) \\(change-score standardizer, d_z\\)")
+    expect_identical(g[[st]][2], paste0(
+      "[INFO] Entered effect not used: 'user_es_crude' has neither a standard error nor a ",
+      "confidence interval, so it gives no estimate (it is still read against the pre/post ",
+      "means of its row)"))
+  }
   # the Hedges' g of two groups of n with its standard error, in the five rows of one review
   for (st in c("Cantello 2007", "Carrette 2022", "Joo 2007", "Shon 2019", "Brighina 2006")) {
     expect_true(any(grepl(.ir_indep, g[[st]])), info = st)
@@ -552,17 +565,28 @@ test_that("the check stands down when the correlation and the standardizer are b
 })
 
 test_that("the cross-method checks keep what is theirs: a third route, the direction, the options", {
-  # a mean change and its SD beside the pre/post means: three routes, the entered effect at
-  # one end. E2 / E2b / E3 concern the pair and are handed over; E1 measures a deviation from
-  # the median of the three and stays
+  # A mean change and its SD beside the pre/post means: three routes. The SD of the change
+  # (0.80) is the one a correlation of 0.70 gives from the two SDs, so the row states its
+  # own correlation, the entered effect is the change-score d of that SD, and nothing is
+  # left between the three routes (the deviation from their median used to be reported:
+  # it measured the default correlation, 0.8, against the row's 0.70).
   d <- .ir_gw(.ir_fig5, rows = 1)
   d$mean_change_exp <- -5.33
   d$mean_change_sd_exp <- 0.80
   s <- .ir_summary(d, "gw")
   expect_identical(s$n_estimations_crude, 3)
   f <- .ir_flags(s)[[1]]
+  expect_false(.ir_alarm(f))
+  expect_true(any(grepl("reproduced from the row's own change statistic (the SD of the change, change-score standardizer, d_z), pre-post correlation of the row 0.70",
+                        f, fixed = TRUE)))
+  expect_true(any(grepl("Pre-post correlation of this row from its own data: 0.70", f, fixed = TRUE)))
+  # A third route that the row's own data do not account for stays theirs: an SD of the
+  # change that no correlation gives from these SDs is reported for that, and the entered
+  # effect, which is not the d of that SD, against the means as before.
+  d$mean_change_sd_exp <- 3.9
+  f <- .ir_flags(.ir_summary(d, "gw"))[[1]]
+  expect_true(any(grepl("^\\[DISCORDANT\\] Change statistic not compatible with the pre/post SDs of this row", f)))
   expect_true(any(grepl("pre-post correlation of 0.70", f, fixed = TRUE)))
-  expect_true(any(grepl("High dispersion across estimates", f)))
   # an entered effect of the opposite sign is still a direction disagreement
   d <- .ir_gw(.ir_fig5, rows = 1:4)
   d$user_es_crude <- -d$user_es_crude
@@ -592,10 +616,16 @@ test_that("rows the check cannot read are left to the cross-method checks", {
   d <- .ir_gw(.ir_fig4c, rows = 1)
   d$mean_sd_exp <- NA
   expect_identical(.ir_flags(.ir_summary(d, "gw"))[[1]], character(0))
-  # an entered effect without interval or SE is not an estimate
+  # an entered effect without interval or SE is not an estimate (the row says so); it is
+  # read against the means all the same
   d <- .ir_gw(.ir_fig4c, rows = 1)
   d$user_ci_lo_crude <- d$user_ci_up_crude <- NA
-  expect_false(any(grepl("reproduced|not attainable", .ir_flags(.ir_summary(d, "gw"))[[1]])))
+  s <- .ir_summary(d, "gw")
+  expect_identical(s$info_used_crude, "means_sd_pre_post_single_group")
+  f <- .ir_flags(s)[[1]]
+  expect_true(any(grepl("reproduced from the pre/post means and SDs with a pre-post correlation of 0.50", f, fixed = TRUE)))
+  expect_true(any(grepl("^\\[INFO\\] Entered effect not used: 'user_es_crude' has neither", f)))
+  expect_false(.ir_alarm(f))
   # a between-group SMD is not concerned
   b <- data.frame(study_id = "two groups", n_exp = 40, n_nexp = 40, mean_pre_exp = 20, mean_exp = 14,
                   mean_pre_sd_exp = 5, mean_sd_exp = 6, mean_pre_nexp = 21, mean_nexp = 19,

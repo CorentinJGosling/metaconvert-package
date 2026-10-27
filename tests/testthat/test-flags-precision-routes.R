@@ -54,7 +54,7 @@ test_that("a ratio, a proportion and a correlation", {
   # the table has no non-event: the message says what its standard error rests on
   expect_match(.pr_summary(secolo, "rr")$flags_crude, paste0(
     "[DISCORDANT] Precision disagreement between estimates: SE = 0.213 (user_input_crude) ",
-    "vs 0.044 (2x2) on the log scale, ratio 4.8 (threshold: 2)", .pr_tail,
+    "vs 0.044 (2x2) on the log scale, ratio 4.8 (threshold: 3)", .pr_tail,
     ". The 2x2 table has an empty cell: its standard error is that of the continuity ",
     "correction, 0.5 in every cell here"), fixed = TRUE)
   # Bassetti 2020: a survival computed on 14 patients, not 63
@@ -181,7 +181,9 @@ test_that("an object built before these options existed is summarised with their
   fo <- attr(obj, "flag_options")
   added <- c("smd_within_max", "overlap_min_diff_smd", "overlap_min_diff_r",
              "overlap_min_diff_logor", "overlap_min_diff_prop", "overlap_min_diff_rel",
-             "se_route_ratio_max", "r_implied_range", "r_implied_tolerance")
+             "se_route_ratio_max", "r_implied_range", "r_implied_tolerance",
+             "se_route_ratio_max_empty_cell", "r_implied_share", "r_implied_rel_tolerance",
+             "r_row_range")
   expect_true(all(added %in% names(fo)))
   # the object as an earlier version stored it
   attr(obj, "flag_options") <- fo[setdiff(names(fo), added)]
@@ -212,18 +214,22 @@ test_that("a 2x2 table with an empty cell and a published interval five times wi
                         n_cases_nexp = c(22, 24), n_controls_nexp = 0),
              .pr_user("rr", c(1, 1), c(0.66, 0.67), c(1.52, 1.49)))
   f <- strsplit(.pr_summary(d, "rr")$flags_crude, "; ", fixed = TRUE)
-  expect_true(any(grepl("SE = 0.213 (user_input_crude) vs 0.044 (2x2) on the log scale, ratio 4.8 (threshold: 2)",
+  expect_true(any(grepl("SE = 0.213 (user_input_crude) vs 0.044 (2x2) on the log scale, ratio 4.8 (threshold: 3)",
                         f[[1]], fixed = TRUE)))
-  expect_true(any(grepl("SE = 0.204 (user_input_crude) vs 0.040 (2x2) on the log scale, ratio 5.0 (threshold: 2)",
+  expect_true(any(grepl("SE = 0.204 (user_input_crude) vs 0.040 (2x2) on the log scale, ratio 5.0 (threshold: 3)",
                         f[[2]], fixed = TRUE)))
   for (i in 1:2) {
     expect_true(any(grepl("The 2x2 table has an empty cell: its standard error is that of the continuity correction",
                           f[[i]], fixed = TRUE)))
   }
-  # and would be at a threshold of 3
+  # 3 is the threshold of a table with an empty cell whatever the general one, and an
+  # option of its own
   s3 <- suppressWarnings(suppressMessages(summary(convert_df(d, measure = "rr", verbose = FALSE),
-                                                  flag_options = list(se_route_ratio_max = 3))))
+                                                  flag_options = list(se_route_ratio_max = 4.9))))
   expect_true(all(grepl(.pr_msg, s3$flags_crude, fixed = TRUE)))
+  s6 <- suppressWarnings(suppressMessages(summary(convert_df(d, measure = "rr", verbose = FALSE),
+                                                  flag_options = list(se_route_ratio_max_empty_cell = 6))))
+  expect_false(any(grepl(.pr_msg, s6$flags_crude, fixed = TRUE)))
 })
 
 test_that("a proportion with no event, or with events only, is not compared", {

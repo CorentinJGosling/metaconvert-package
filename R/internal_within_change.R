@@ -1,0 +1,312 @@
+################# THE PRE-POST CORRELATION A WITHIN-GROUP ROW STATES ITSELF ##############
+# On a within-group row, the pre and post SDs and one statistic of the change leave a
+# single unknown, the pre-post correlation:
+#   SD_chg = |change| sqrt(n) / |t| = |change| / |d_z|   (or the SD of the change reported)
+#   r_row  = (s0^2 + s1^2 - SD_chg^2) / (2 s0 s1)
+# The default correlation (0.8) is then no longer an assumption the row needs: its own
+# data say what it is. The routes of such a row (pre/post means, mean change, paired t,
+# within-group d or g) differ only by the correlation each was computed with, so the
+# checks that compare routes have nothing to report between them once r_row is a
+# possible correlation, and something precise to report when it is not.
+#
+# This file reads the change statistics of the exposed arm (the single-group routes read
+# no other) and returns, for each, the SD of the change it implies with the interval the
+# printed precision leaves open. Nothing here changes an estimate. A file of its own:
+# internal_multiple_formulas.R, internal_guards.R and internal_labels.R are in the
+# provenance of the simulation aggregates.
+
+#' Printed decimals of stored numbers
+#'
+#' The decimals R stores, 0 for a whole number, NA for a missing value. A trailing zero
+#' is not stored (0.20 arrives as 0.2), so the precision of a set of values printed
+#' together is the largest of the set: see .printed_dec_max().
+#' @noRd
+.printed_dec <- function(v) {
+  v <- suppressWarnings(as.numeric(v))
+  vapply(v, function(z) {
+    if (!is.finite(z)) return(NA_real_)
+    s <- format(z, scientific = FALSE, drop0trailing = TRUE, digits = 15)
+    if (!grepl(".", s, fixed = TRUE)) 0 else min(nchar(sub(".*\\.", "", s)), 10)
+  }, numeric(1))
+}
+
+#' Row-wise largest number of printed decimals over several vectors (NA when all missing)
+#' @noRd
+.printed_dec_max <- function(...) {
+  m <- do.call(cbind, lapply(list(...), .printed_dec))
+  if (!nrow(m)) return(numeric(0))
+  out <- suppressWarnings(apply(m, 1, max, na.rm = TRUE))
+  out[!is.finite(out)] <- NA_real_
+  out
+}
+
+#' The p-values that are as often a bound as a value ("p < 0.001" entered 0.001)
+#' @noRd
+.pval_is_bound <- function(p) {
+  conv <- c(0.1, 0.05, 0.01, 0.005, 0.001, 0.0005, 0.0001)
+  is.finite(p) & (p <= 0.001 | vapply(p, function(z) any(abs(z - conv) < 1e-12), logical(1)))
+}
+
+#' The change statistics of a within-group row, as SDs of the change
+#'
+#' One column per statistic, in the order they are preferred for the correlation of the
+#' row (the most direct first). `sdc` is the SD of the change the statistic implies,
+#' `sdc_lo` / `sdc_hi` what the printed precision leaves open; `dz`, `dz_lo`, `dz_hi` the
+#' change-score d (|change| / SD_chg) on the same footing. A paired t, F or p-value and a
+#' within-group d or g give `dz` without any mean; their `sdc` needs the mean change, read
+#' from the pre/post means when the row has them, from the reported change otherwise.
+#' A p-value is a bound as often as a value, so those that look like one (0.001 and
+#' below, or a conventional threshold) only cap the SD of the change from above.
+#'
+#' @param x the raw data of the object
+#' @param idx row map from the result rows to the rows of `x`
+#' @param n_arm,mean_pre,mean_post group size and pre/post means, one per result row
+#' @return list of n x K matrices (present, sdc, sdc_lo, sdc_hi, dz, dz_lo, dz_hi,
+#'   chg_ok) and of length-K vectors (stat, route, label, sd_type, bound_ok)
+#' @noRd
+.within_change_stats <- function(x, idx, n_arm, mean_pre, mean_post) {
+  n <- length(idx)
+  num <- function(nm) {
+    if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]])))[idx] else rep(NA_real_, n)
+  }
+  stat <- c("chg_sd", "chg_se", "chg_ci", "paired_t", "paired_d", "paired_g", "paired_f",
+            "chg_p", "paired_t_p", "paired_f_p")
+  route <- c("mean_change_sd_single_group", "mean_change_se_single_group",
+             "mean_change_ci_single_group", "paired_t_single_group",
+             "paired_d_single_group", "paired_g_single_group", NA_character_,
+             "mean_change_pval_single_group", NA_character_, NA_character_)
+  label <- c("the SD of the change", "the standard error of the change",
+             "the confidence interval of the change", "the paired t",
+             "the within-group d of the change-score type", "the within-group g of the change-score type",
+             "the paired F", "the p-value of the change", "the p-value of the paired t",
+             "the p-value of the paired F")
+  K <- length(stat)
+  mk <- function(v = NA_real_) matrix(v, nrow = n, ncol = K, dimnames = list(NULL, stat))
+  present <- mk(FALSE); sdc <- mk(); sdc_lo <- mk(); sdc_hi <- mk()
+  dz <- mk(); dz_lo <- mk(); dz_hi <- mk(); chg_ok <- mk(NA)
+  out <- list(stat = stat, route = route, label = label,
+              sd_type = stat %in% c("chg_sd", "chg_se", "chg_ci", "chg_p"),
+              present = present, sdc = sdc, sdc_lo = sdc_lo, sdc_hi = sdc_hi,
+              dz = dz, dz_lo = dz_lo, dz_hi = dz_hi, chg_ok = chg_ok)
+  if (!n) return(out)
+
+  n_ok <- is.finite(n_arm) & n_arm >= 2
+  sqn <- sqrt(ifelse(n_ok, n_arm, NA_real_))
+  df1 <- ifelse(n_ok, n_arm - 1, NA_real_)
+
+  # the mean change: |post - pre| from the two printed means, and the one the row reports
+  D <- abs(mean_post - mean_pre)
+  D_pad <- 10^(-.printed_dec_max(mean_pre, mean_post))
+  mc <- num("mean_change_exp")
+  mc_sd <- num("mean_change_sd_exp"); mc_se <- num("mean_change_se_exp")
+  mc_lo <- num("mean_change_ci_lo_exp"); mc_up <- num("mean_change_ci_up_exp")
+  chg <- abs(mc)
+  chg_pad <- 0.5 * 10^(-.printed_dec_max(mc, mc_sd, mc_se, mc_lo, mc_up))
+  # the statistics of the change itself are read with the change the row reports (their
+  # routes are), the paired statistics with the difference of the means when there is one
+  cm <- ifelse(is.finite(chg), chg, D); cm_pad <- ifelse(is.finite(chg), chg_pad, D_pad)
+  dm <- ifelse(is.finite(D), D, chg); dm_pad <- ifelse(is.finite(D), D_pad, chg_pad)
+  # a reported change that is not the difference of the two means (another sample, another
+  # time point) is not the change of these SDs: such a statistic says nothing of r
+  same_chg <- ifelse(is.finite(chg) & is.finite(D),
+                     abs(chg - D) <= pmax(0.05 * D, chg_pad + D_pad), NA)
+
+  put <- function(k, ok, s, lo, hi, z, z_lo, z_hi) {
+    ok <- ok %in% TRUE
+    present[, k] <<- ok
+    sdc[ok, k] <<- s[ok]; sdc_lo[ok, k] <<- pmax(lo[ok], 0); sdc_hi[ok, k] <<- hi[ok]
+    dz[ok, k] <<- z[ok]; dz_lo[ok, k] <<- pmax(z_lo[ok], 0); dz_hi[ok, k] <<- z_hi[ok]
+  }
+  # a statistic given as an SD of the change (s, with its interval)
+  from_sd <- function(k, ok, s, lo, hi) {
+    lo <- pmax(lo, 0)
+    put(k, ok & is.finite(s) & s > 0, s, lo, hi, cm / s,
+        pmax(cm - cm_pad, 0) / hi, ifelse(lo > 0, (cm + cm_pad) / lo, Inf))
+    chg_ok[, k] <<- same_chg
+  }
+  # a statistic given as a t (v, with its interval): d_z = t / sqrt(n)
+  from_t <- function(k, ok, v, v_lo, v_hi, delta, delta_pad) {
+    v_lo <- pmax(v_lo, 0)
+    put(k, ok & is.finite(v) & v > 0, delta * sqn / v,
+        ifelse(is.finite(v_hi), pmax(delta - delta_pad, 0) * sqn / v_hi, 0),
+        ifelse(v_lo > 0, (delta + delta_pad) * sqn / v_lo, Inf),
+        v / sqn, v_lo / sqn, v_hi / sqn)
+  }
+
+  # SD, SE and confidence interval of the change (the three mean-change routes)
+  sd_pad <- 0.5 * 10^(-.printed_dec_max(mc_sd, mc))
+  from_sd("chg_sd", n_ok, mc_sd, mc_sd - sd_pad, mc_sd + sd_pad)
+  se_pad <- 0.5 * 10^(-.printed_dec(mc_se))
+  from_sd("chg_se", n_ok, mc_se * sqn, (mc_se - se_pad) * sqn, (mc_se + se_pad) * sqn)
+  w <- abs(mc_up - mc_lo); w_pad <- 10^(-.printed_dec_max(mc_lo, mc_up))
+  crit <- suppressWarnings(stats::qt(0.975, df1))
+  # the route reads the interval on t with n - 1 degrees of freedom; a study that built it
+  # on 1.96 had a larger SD, which the upper end allows for
+  from_sd("chg_ci", n_ok, w / (2 * crit) * sqn, (w - w_pad) / (2 * crit) * sqn,
+          (w + w_pad) / (2 * stats::qnorm(0.975)) * sqn)
+
+  # paired t
+  tt <- abs(num("paired_t_exp")); t_pad <- 0.5 * 10^(-.printed_dec(tt))
+  from_t("paired_t", n_ok, tt, tt - t_pad, tt + t_pad, dm, dm_pad)
+
+  # within-group d or g of the change-score type (d = g / J(n - 1))
+  type <- if ("paired_d_type" %in% colnames(x)) as.character(x[["paired_d_type"]])[idx] else rep(NA_character_, n)
+  is_chg <- type %in% "change_score"
+  pd <- abs(num("paired_d_exp")); pd_pad <- 0.5 * 10^(-pmax(2, .printed_dec(pd), na.rm = TRUE))
+  from_t("paired_d", n_ok & is_chg, pd * sqn, (pd - pd_pad) * sqn, (pd + pd_pad) * sqn, dm, dm_pad)
+  jj <- suppressWarnings(.d_j(df1))
+  pg <- abs(num("paired_g_exp")); pg_pad <- 0.5 * 10^(-pmax(2, .printed_dec(pg), na.rm = TRUE))
+  from_t("paired_g", n_ok & is_chg & is.finite(jj), pg / jj * sqn, (pg - pg_pad) / jj * sqn,
+         (pg + pg_pad) / jj * sqn, dm, dm_pad)
+
+  # paired F (t = sqrt(F))
+  ff <- num("paired_f_exp"); f_pad <- 0.5 * 10^(-.printed_dec(ff))
+  from_t("paired_f", n_ok & is.finite(ff) & ff > 0, sqrt(pmax(ff, 0)),
+         sqrt(pmax(ff - f_pad, 0)), sqrt(pmax(ff + f_pad, 0)), dm, dm_pad)
+
+  # p-values: t = qt(p / 2, n - 1). A p-value that may be a bound gives no lower end.
+  from_p <- function(k, p, delta, delta_pad, is_sd) {
+    ok <- n_ok & is.finite(p) & p > 0 & p <= 1
+    pp <- 0.5 * 10^(-.printed_dec(p))
+    tq <- function(q) suppressWarnings(stats::qt(pmin(pmax(q, 0), 1) / 2, df1, lower.tail = FALSE))
+    v <- tq(p); v_lo <- tq(pmin(p + pp, 1))
+    v_hi <- ifelse(.pval_is_bound(p) | p - pp <= 0, Inf, tq(p - pp))
+    from_t(k, ok, v, v_lo, v_hi, delta, delta_pad)
+    if (is_sd) chg_ok[, k] <<- same_chg
+  }
+  from_p("chg_p", num("mean_change_pval_exp"), cm, cm_pad, TRUE)
+  from_p("paired_t_p", num("paired_t_pval_exp"), dm, dm_pad, FALSE)
+  from_p("paired_f_p", num("paired_f_pval_exp"), dm, dm_pad, FALSE)
+
+  out$present <- present; out$sdc <- sdc; out$sdc_lo <- sdc_lo; out$sdc_hi <- sdc_hi
+  out$dz <- dz; out$dz_lo <- dz_lo; out$dz_hi <- dz_hi; out$chg_ok <- chg_ok
+  # a statistic whose lower end is open (a p-value read as a bound, or an SD smaller than
+  # its own rounding) caps the SD of the change from above and gives no value of r
+  out$open <- present & is.finite(sdc) & !(sdc_lo > 0)
+  out
+}
+
+#' The correlation of each row from its pre/post SDs and its change statistics
+#'
+#' @param cs the result of .within_change_stats()
+#' @param s0,s1 the pre and post SDs of each row (the ones the pre/post route used)
+#' @param s_pad what the printed precision of the two SDs leaves open on each
+#' @return list: n x K matrices `r`, `r_lo`, `r_hi`, `judged` (the statistic can be read
+#'   against these SDs), `coherent` (a correlation in [-1, 1] gives it, within rounding),
+#'   `too_small` / `too_large` (the SD of the change is below |s0 - s1| or above s0 + s1);
+#'   per row, `prim` (the statistic the correlation of the row is read from, the most
+#'   direct coherent one), `r_row`, `r_row_lo`, `r_row_hi`, `sdc_min`, `sdc_max` (the
+#'   SDs of the change the two SDs allow)
+#' @noRd
+.within_row_r <- function(cs, s0, s1, s_pad) {
+  n <- nrow(cs$present); K <- ncol(cs$present)
+  mk <- function(v = NA_real_) matrix(v, nrow = n, ncol = K, dimnames = dimnames(cs$present))
+  r <- mk(); r_lo <- mk(); r_hi <- mk()
+  judged <- mk(FALSE); coherent <- mk(NA); too_small <- mk(FALSE); too_large <- mk(FALSE)
+  prim <- rep(NA_integer_, n)
+  r_row <- r_row_lo <- r_row_hi <- rep(NA_real_, n)
+  sd_ok <- is.finite(s0) & is.finite(s1) & s0 > 0 & s1 > 0
+  s_pad[!is.finite(s_pad)] <- 0
+  A <- s0^2 + s1^2; B <- s0 * s1
+  sdc_min <- pmax(abs(s0 - s1) - 2 * s_pad, 0)
+  sdc_max <- s0 + s1 + 2 * s_pad
+  for (k in seq_len(K)) {
+    # read against these SDs: the statistic gives an SD of the change (a paired t without
+    # any mean change gives none)
+    ok <- cs$present[, k] & sd_ok & is.finite(cs$sdc[, k])
+    # a statistic of the change itself is read against these SDs only when its change is
+    # the difference of these means (unknown counts as the same: no means to compare)
+    if (cs$sd_type[k]) ok <- ok & !(cs$chg_ok[, k] %in% FALSE)
+    judged[, k] <- ok
+    r[ok, k] <- ((A - cs$sdc[, k]^2) / (2 * B))[ok]
+    r_lo[ok, k] <- ((A - cs$sdc_hi[, k]^2) / (2 * B))[ok]
+    r_hi[ok, k] <- ((A - cs$sdc_lo[, k]^2) / (2 * B))[ok]
+    too_small[, k] <- ok & cs$sdc_hi[, k] < sdc_min
+    too_large[, k] <- ok & cs$sdc_lo[, k] > sdc_max
+    coherent[ok, k] <- !(too_small[ok, k] | too_large[ok, k])
+  }
+  for (i in which(rowSums(judged) > 0)) {
+    # the most direct statistic that gives a value of r (not a p-value read as a bound)
+    cand <- which(judged[i, ] & (coherent[i, ] %in% TRUE) & !cs$open[i, ] & is.finite(r[i, ]))
+    if (!length(cand)) next
+    k <- cand[1]
+    prim[i] <- k
+    r_row[i] <- r[i, k]; r_row_lo[i] <- r_lo[i, k]; r_row_hi[i] <- r_hi[i, k]
+  }
+  list(r = r, r_lo = r_lo, r_hi = r_hi, judged = judged, coherent = coherent,
+       too_small = too_small, too_large = too_large, prim = prim,
+       r_row = r_row, r_row_lo = r_row_lo, r_row_hi = r_row_hi,
+       sdc_min = sdc_min, sdc_max = sdc_max, sd_ok = sd_ok)
+}
+
+#' Do two change statistics of one row give the same SD of the change?
+#'
+#' Within what their printed precision leaves open, or 5%. Read on the SD of the change
+#' when both give one, on the change-score d otherwise.
+#' @noRd
+.within_stats_agree <- function(cs, i, k, l) {
+  ov <- function(v1, lo1, hi1, v2, lo2, hi2) {
+    if (!is.finite(v1) || !is.finite(v2) || is.na(lo1) || is.na(lo2) || is.na(hi1) || is.na(hi2)) return(NA)
+    lo1 <- min(lo1, 0.95 * v1); hi1 <- max(hi1, 1.05 * v1)
+    lo2 <- min(lo2, 0.95 * v2); hi2 <- max(hi2, 1.05 * v2)
+    lo1 <= hi2 && lo2 <= hi1
+  }
+  a <- ov(cs$sdc[i, k], cs$sdc_lo[i, k], cs$sdc_hi[i, k], cs$sdc[i, l], cs$sdc_lo[i, l], cs$sdc_hi[i, l])
+  if (!is.na(a)) return(a)
+  b <- ov(cs$dz[i, k], cs$dz_lo[i, k], cs$dz_hi[i, k], cs$dz[i, l], cs$dz_lo[i, l], cs$dz_hi[i, l])
+  isTRUE(b)
+}
+
+#' The cross-method statistics of one row once some pairs of routes are accounted for
+#'
+#' The checks that compare routes read the smallest and the largest estimate of a row and
+#' the deviation of every estimate from their median. When a dedicated check has dealt
+#' with a pair of routes (an entered effect against the pre/post means, two routes that
+#' differ only by the correlation the row itself states), that pair is not theirs any
+#' more, whichever of the routes happens to be the smallest or the largest: the pair
+#' compared is the one with the largest difference among those still open, and the
+#' dispersion that of the routes with a pair still open.
+#'
+#' @param v,se,lo,up estimate, standard error and interval of each route of the row
+#' @param routes route names
+#' @param handled logical matrix, TRUE where the pair of routes is accounted for
+#' @return NULL when no pair is open, else the statistics of .generate_df() on the open
+#'   pairs: n_est, min / max (info, es, se), overlap, diff, dispersion
+#' @noRd
+.within_e_stats <- function(v, se, lo, up, routes, handled) {
+  ok <- which(is.finite(v) & is.finite(se))
+  if (length(ok) < 2L) return(NULL)
+  best <- NULL
+  open_routes <- integer(0)
+  for (ia in seq_len(length(ok) - 1L)) for (ib in (ia + 1L):length(ok)) {
+    a <- ok[ia]; b <- ok[ib]
+    if (isTRUE(handled[a, b])) next
+    open_routes <- c(open_routes, a, b)
+    gap <- abs(v[a] - v[b])
+    # routes that agree on the estimate are separated on the lower bound of their
+    # intervals, as .generate_df() does
+    gap_lo <- if (is.finite(lo[a]) && is.finite(lo[b])) abs(lo[a] - lo[b]) else 0
+    if (is.null(best) || gap > best$gap + 1e-12 ||
+        (abs(gap - best$gap) <= 1e-12 && gap_lo > best$gap_lo)) {
+      best <- list(a = a, b = b, gap = gap, gap_lo = gap_lo)
+    }
+  }
+  if (is.null(best)) return(NULL)
+  a <- best$a; b <- best$b
+  first_min <- if (abs(v[a] - v[b]) > 1e-12) v[a] < v[b] else
+    isTRUE(lo[a] <= lo[b]) || !is.finite(lo[a]) || !is.finite(lo[b])
+  mn <- if (first_min) a else b
+  mx <- if (first_min) b else a
+  known <- all(is.finite(c(lo[mn], up[mn], lo[mx], up[mx])))
+  inter <- max(0, min(up[mn], up[mx]) - max(lo[mn], lo[mx]))
+  union <- max(up[mn], up[mx]) - min(lo[mn], lo[mx])
+  open_routes <- unique(open_routes)
+  full <- open_routes[is.finite(lo[open_routes]) & is.finite(up[open_routes])]
+  list(n_est = length(open_routes),
+       min_info = unname(routes[mn]), max_info = unname(routes[mx]),
+       min_es = unname(v[mn]), max_es = unname(v[mx]),
+       min_se = unname(se[mn]), max_se = unname(se[mx]),
+       overlap = if (!known) NA_real_ else if (union > 0) unname(inter / union) else 1,
+       diff = unname(v[mx] - v[mn]),
+       dispersion = .dispersion_stat(unname(v[full])))
+}

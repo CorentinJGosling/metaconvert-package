@@ -46,6 +46,29 @@
     # beyond which a row is reported.
     r_implied_range = c(0, 0.95), # E11
     r_implied_tolerance = 0.2, # E11
+    # The convention of a pool: the share of its readable rows a candidate has to give
+    # back (three rows at least), and the relative distance from a standardizer without
+    # r beyond which a row is reported (r_implied_tolerance is that distance for a
+    # convention with a correlation).
+    r_implied_share = 0.75, # E11
+    r_implied_rel_tolerance = 0.10, # E11
+    # The pre-post correlation a row states itself (its pre/post SDs and a statistic of
+    # its change) is reported when no correlation between -1 and 1 gives it, and called
+    # unusual when it is possible but outside what a sample of that size gives for a true
+    # correlation in this range (Fisher z, one-sided 0.999). The upper limit is 0.99 and
+    # not the 0.95 of r_implied_range: body weight or height measured twice correlate
+    # above 0.95, and 45% of correct rows at a true correlation of 0.98 were outside a
+    # band built on 0.95 (0.02% on 0.99; simulated, n = 8 to 200).
+    r_row_range = c(0, 0.99), # E12
+    # An entered effect (or interval) is the row's own when it is within this share of
+    # what the change statistic of the row gives, or within the rounding of the printed
+    # values. 5% as for the standardizers without r: it covers Hedges' correction taken
+    # on another number of degrees of freedom down to n = 9.
+    r_row_rel_tolerance = 0.05, # E11
+    # E10 on a row whose 2x2 table has an empty cell: the SE of such a table is that of
+    # its continuity correction (0.5 in every cell here), and the ratio to another
+    # correction reaches 2.8 on correct tables.
+    se_route_ratio_max_empty_cell = 3, # E10
     enable_cross_row = TRUE, # D1/D2
     # One or more raw-data column names to scope the cross-row checks by. It now
     # reaches BOTH tiers: the post-computation ones (D1/D2/D3, G, H, E4/E6/E7/E8) via
@@ -226,7 +249,7 @@
       TRUE
     } else if (is.logical(dflt)) {
       is.logical(v) && length(v) == 1L && !is.na(v)
-    } else if (identical(nm, "r_implied_range")) {
+    } else if (nm %in% c("r_implied_range", "r_row_range")) {
       # the one option that is a pair: the lower and the upper correlation, both inside
       # (-1, 1) since a change SD does not exist at +/-1
       is.numeric(v) && length(v) == 2L && !anyNA(v) && v[1] > -1 && v[2] < 1 && v[1] < v[2]
@@ -241,6 +264,9 @@
       # overlap_min is a proportion: 50, read as a percentage, printed "threshold:
       # 5000%" and flagged every row with two routes (audit 2026-10-07)
       if (ok_num && identical(nm, "overlap_min")) ok_num <- v >= 0 && v <= 1
+      # a share of the rows of a pool, above 0 and at most 1
+      if (ok_num && identical(nm, "r_implied_share")) ok_num <- v > 0 && v <= 1
+      if (ok_num && nm %in% c("r_implied_rel_tolerance", "r_row_rel_tolerance")) ok_num <- v >= 0
       ok_num
     } else if (identical(nm, "flag_group")) {
       # flag_group names one OR MORE grouping columns: c("outcome", "subgroup") is a
@@ -257,6 +283,8 @@
       "'. Each threshold must be a single number, each switch a single TRUE/FALSE",
       if ("r_implied_range" %in% bad)
         " ('r_implied_range' takes two increasing correlations between -1 and 1)",
+      if ("r_row_range" %in% bad)
+        " ('r_row_range' takes two increasing correlations between -1 and 1)",
       ". The default is used instead."), call. = FALSE)
   }
 
@@ -388,7 +416,10 @@
 #' @param is_def logical scalar (TRUE when this row's r_pre_post was defaulted)
 #' @return character scalar (empty string when not r-sensitive)
 #' @noRd
-.r_sensitive_note <- function(is_def) {
+.r_sensitive_note <- function(is_def, note = NULL) {
+  # `note` replaces the text when the correlation is not the package default but the one
+  # the user passed to convert_df(): "the default r_pre_post" would misname it
+  if (isTRUE(is_def) && !is.null(note)) return(note)
   if (isTRUE(is_def)) {
     # no "; " here, the flag merge splits on it
     " (r-sensitive: depends on the default r_pre_post - re-check with the true pre-post correlation)"
@@ -4407,7 +4438,8 @@
                                      prop_to_es = "raw",
                                      smd_denom = NULL,
                                      n_cov_ancova = NULL,
-                                     n_covariates = NULL) {
+                                     n_covariates = NULL,
+                                     r_note = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -4416,7 +4448,7 @@
     msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
     # r-sensitivity note for the SE-driven A6 CI-width check (see .r_sensitive_note)
     rsuf <- if (!is.null(r_defaulted) && length(r_defaulted) >= i) {
-      .r_sensitive_note(r_defaulted[i])
+      .r_sensitive_note(r_defaulted[i], r_note)
     } else {
       ""
     }
@@ -6268,6 +6300,11 @@
 #' @param paired_d_r_free logical vector, TRUE where the routes that read a within-group d
 #'   or g reported by the study do not use the pre-post correlation: the value is of the
 #'   change-score type and the change-SD standardizer is requested (E10)
+#' @param prop_edge_same logical vector, TRUE for a proportion with no event or with events
+#'   only whose entered value is at that bound too: the two intervals then differ by the
+#'   continuity correction alone (E2 / E2b do not read them)
+#' @param r_note NULL, or the text of the r-sensitivity note when the pre-post correlation
+#'   is the one the user passed to convert_df()
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_internal_consistency <- function(n_estimations, dispersion, overlap,
@@ -6285,7 +6322,9 @@
                                         or_table_known = NULL,
                                         prop_edge = NULL,
                                         med_note = NULL,
-                                        paired_d_r_free = NULL) {
+                                        paired_d_r_free = NULL,
+                                        prop_edge_same = NULL,
+                                        r_note = NULL) {
   n <- length(n_estimations)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6428,7 +6467,15 @@
            !(!is.null(or_table_known) && length(or_table_known) >= i && isTRUE(or_table_known[i])))
       empty_cell <- !is.null(zero_cell) && length(zero_cell) >= i && isTRUE(zero_cell[i]) &&
         any(grepl("^2x2", c(mi, ma)))
-      if (!(r_imputed && uses_r) && !pval_bound && se_ratio >= opts$se_route_ratio_max) {
+      # A table with an empty cell carries the SE of its continuity correction: 0.5 in
+      # every cell here, up to 2.8 times that of Sweeting's correction and 3.2 times
+      # Peto's on correct tables. Its threshold is its own (3 by default: simulated,
+      # Sweeting 6.3% -> 0 and Peto 17.3% -> 1.8% of correct tables, the two errors of the
+      # audit set, at 4.8 and 5.1, kept).
+      thr10 <- if (empty_cell && !is.null(opts$se_route_ratio_max_empty_cell)) {
+        opts$se_route_ratio_max_empty_cell
+      } else opts$se_route_ratio_max
+      if (!(r_imputed && uses_r) && !pval_bound && se_ratio >= thr10) {
         flags[[i]] <- c(flags[[i]], paste0(sprintf(paste0(
           "[DISCORDANT] Precision disagreement between estimates: SE = %s (%s) vs %s (%s)%s, ",
           "ratio %.1f (threshold: %s) - one interval is far too narrow or too wide for the ",
@@ -6438,7 +6485,7 @@
           fmt_se(min_se[i]), mi, fmt_se(max_se[i]), ma,
           if (isTRUE(exp) && measure %in% c("logor", "logrr", "logirr", "loghr"))
             " on the log scale" else "",
-          se_ratio, format(opts$se_route_ratio_max, trim = TRUE),
+          se_ratio, format(thr10, trim = TRUE),
           if (empty_cell) paste0(". The 2x2 table has an empty cell: its standard error is ",
                                  "that of the continuity correction, 0.5 in every cell here")
           else ""), mnote(i)))
@@ -6454,7 +6501,7 @@
     # r-sensitivity note for the SE/CI-driven checks (E2/E2b only; E1/E3 are
     # r-invariant point-estimate checks under the default Bonett pre-post SMD)
     rsuf <- if (!is.null(r_defaulted) && length(r_defaulted) >= i) {
-      .r_sensitive_note(r_defaulted[i])
+      .r_sensitive_note(r_defaulted[i], r_note)
     } else {
       ""
     }
@@ -6519,6 +6566,13 @@
     # difference between the two designs at a few hundred participants. E1/E3 keep the
     # gross cases (an SDC entered as an SEM is 2.77x off); C11/E9 name the estimands.
     no_overlap_check <- identical_est || identical(measure, "sem") || handled("overlap", i)
+    # A proportion with no event (or events only) that was also entered as 0 (or 1): the
+    # counts route applies the continuity correction, (0 + 0.5) / (30 + 1) = 0.016, and
+    # the two intervals differ by that alone (52% overlap against a Clopper-Pearson
+    # interval at 0 of 30). An entered proportion that is not events / n is still read.
+    if (!is.null(prop_edge_same) && length(prop_edge_same) >= i && isTRUE(prop_edge_same[i])) {
+      no_overlap_check <- TRUE
+    }
 
     # E2/E2b: the smallest difference worth reporting (see .default_flag_options()). With
     # a few hundred participants two intervals can fail to overlap, or overlap little,
@@ -6694,12 +6748,29 @@
 #'   as two independent groups has fired (the row is not named a second time)
 #' @param r_explicit TRUE when the user passed the pre-post correlation to convert_df():
 #'   the pool note does not advise passing it
-#' @return list(flags = list of character vectors, done = logical vector, r_dz)
+#' @param own NULL, or what the row's own change statistic says (a list of vectors, one
+#'   value per row): `dz`, `dz_lo`, `dz_hi` the change-score d it gives, `sdc`, `sdc_lo`,
+#'   `sdc_hi` the SD of the change, `r` the correlation of the row, `label` the statistic.
+#'   A careful review takes the SD of the change where the study gives one and imputes a
+#'   correlation for the other studies only: an entered effect (or interval) that this
+#'   statistic gives back is explained by the row's own data. It is neither unattainable
+#'   nor off the convention of its pool, and does not count among the rows a convention
+#'   has to gather (unless it follows it). The reading has to be of the kind of the
+#'   pool: the change-score d of the row where a convention on d_z fits the pool, its
+#'   rescaling to the raw-score metric at the row's own correlation where one on d_rm or
+#'   on the pooled SD does, either where the pool has no convention. A pool
+#'   standardized without correlation admits none (simulated: 65 of 2247 erroneous
+#'   effects fell on their row's own d_z or d_rm, 37 once the reading has to be of the
+#'   kind of the pool, for no correct row reported in mixed pools).
+#' @return list(flags = list of character vectors, done = logical vector, r_dz,
+#'   explained = the entered effect is given back by a usual convention or by the row's
+#'   own data, own = by the row's own data, own_dz = as the change-score d of the row's
+#'   own statistic)
 #' @noRd
 .flag_within_implied_r <- function(measure, eligible, u, u_se, u_pad, u_se_pad, pp_val,
                                    mean_pre, mean_post, sd_pre, sd_post, n_arm, mean_pad,
                                    group_key, cmp_rep, cmp_key, opts, abs_only = FALSE,
-                                   indep_flagged = NULL, r_explicit = FALSE) {
+                                   indep_flagged = NULL, r_explicit = FALSE, own = NULL) {
   n <- length(eligible)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6707,6 +6778,24 @@
   discordant <- rep(FALSE, n)
   # no usual convention gives the row back (a row whose mean alone differs is readable)
   unatt <- rep(FALSE, n)
+  # the entered effect (or interval) is the one the row's own change statistic gives:
+  # as the change-score d of that statistic (own_dz), as its rescaling to the raw-score
+  # metric at the row's own correlation (own_rm), or, for a mean change, as its interval
+  own_row <- own_dz <- own_rm <- rep(FALSE, n)
+  own_info <- "^\\[INFO\\] .* reproduced from the row's own change statistic"
+  # what the row says when it is read like any other (kept for the rows whose own-data
+  # reading does not hold in their pool)
+  ord_flags <- vector("list", n)
+  for (i in seq_len(n)) ord_flags[[i]] <- character(0)
+  ord_disc <- rep(FALSE, n)
+  own_num <- function(nm, i) {
+    v <- if (is.null(own)) NULL else own[[nm]]
+    if (is.null(v) || length(v) < i) NA_real_ else v[i]
+  }
+  own_lab <- function(i) {
+    v <- if (is.null(own)) NULL else own$label
+    if (is.null(v) || length(v) < i || is.na(v[i])) "the change statistic" else v[i]
+  }
   # the implied correlation, and the interval the rounding of the entered value leaves
   r_dz <- r_dz_lo <- r_dz_hi <- rep(NA_real_, n)
   # dw / gw: the relative gap between the entered effect and each of the standardizers
@@ -6723,11 +6812,14 @@
   # whether the row holds what that reading needs
   indep_row <- indep_eval <- indep_amb <- rep(FALSE, n)
   if (is.null(indep_flagged)) indep_flagged <- rep(FALSE, n)
-  out <- function() list(flags = flags, done = done, r_dz = r_dz)
+  out <- function() list(flags = flags, done = done, r_dz = r_dz,
+                         explained = done & !discordant, own = own_row,
+                         own_dz = own_row & own_dz)
   if (!any(eligible %in% TRUE)) return(out())
 
   r_lo <- opts$r_implied_range[1]
   r_hi <- opts$r_implied_range[2]
+  own_tol <- if (is.null(opts$r_row_rel_tolerance)) 0.05 else opts$r_row_rel_tolerance
   smd <- measure %in% c("dw", "gw")
   sig3 <- function(v) format(signif(v, 3), trim = TRUE, scientific = FALSE)
   num <- function(v) format(round(v, 3), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
@@ -6801,12 +6893,43 @@
       cd_v[i] <- cd; A_v[i] <- A; B_v[i] <- B; uu_v[i] <- uu; pad_v[i] <- pad
       if (in_rm && is.finite(r_rm)) r_rm_v[i] <- clamp(r_rm)
 
+      # The row's own change statistic (the SD of its change, its paired t, a d_z the
+      # study reports). A review that used it, and imputed a correlation for its other
+      # rows only, computed this row with the correlation of the study itself: the
+      # entered effect is then the change-score d of the row (a review on d_z), or its
+      # rescaling to the raw-score metric at the row's own correlation (a review on
+      # d_rm), within 5% or the rounding. Whether that reading holds is decided with the
+      # pool (below): an erroneous effect falls on the row's own d_z or d_rm by chance
+      # often enough (3% of the errors simulated, 6% of the SEs taken for SDs) for the
+      # reading to be accepted only where the pool is read with the same formula.
+      odz <- cj * own_num("dz", i)
+      own_msg <- NULL
+      if (is.finite(odz) && odz > 0 && cd > 0) {
+        o_lo <- cj * own_num("dz_lo", i); o_hi <- cj * own_num("dz_hi", i)
+        near_own <- function(f) {
+          uu + pad >= min(f * o_lo, (1 - own_tol) * f * odz, na.rm = TRUE) &&
+            uu - pad <= max(f * o_hi, (1 + own_tol) * f * odz, na.rm = TRUE)
+        }
+        o_r <- own_num("r", i)
+        hit_dz <- near_own(1)
+        hit_rm <- is.finite(o_r) && o_r < 1 && near_own(sqrt(2 * (1 - o_r)))
+        if (hit_dz || hit_rm) {
+          own_row[i] <- TRUE
+          own_dz[i] <- hit_dz
+          own_rm[i] <- hit_rm
+          own_msg <- function(as_dz) paste0(
+            "[INFO] Within-group SMD reproduced from the row's own change statistic (",
+            own_lab(i), if (as_dz) ", change-score standardizer, d_z" else
+              ", change-score standardizer rescaled to the raw-score metric, d_rm",
+            ")", if (is.finite(o_r)) paste0(", pre-post correlation of the row ", cor2(o_r)) else "")
+        }
+      }
+
       if (in_dz || any(ok_plain) || in_rm) {
-        # no change and no effect: nothing to name
-        if (cd == 0) next
         k <- if (any(ok_plain)) which(ok_plain)[which.min(gap[ok_plain])] else NA_integer_
         pct <- if (!is.na(k)) max(1, ceiling(100 * gap[k] / plain[k])) else NA_real_
-        flags[[i]] <- if (in_dz) {
+        # no change and no effect: nothing to name
+        ord_flags[[i]] <- if (cd == 0) character(0) else if (in_dz) {
           paste0(
             "[INFO] Within-group SMD reproduced from the pre/post means and SDs with a ",
             "pre-post correlation of ", cor2(clamp(r_dz[i])),
@@ -6823,18 +6946,27 @@
             " (change-score standardizer rescaled to the raw-score metric, d_rm)")
         }
       } else {
-        discordant[i] <- TRUE
-        unatt[i] <- TRUE
-        indep_row[i] <- FALSE
+        ord_disc[i] <- TRUE
         att <- c(plain[!is.na(plain)], d_z(r_lo), d_z(r_hi),
                  if (!same_sd) c(d_rm(r_lo), d_rm(r_hi)))
-        flags[[i]] <- paste0(
+        ord_flags[[i]] <- paste0(
           "[DISCORDANT] Within-group SMD not attainable from the pre/post means and SDs: |",
           measure, "| = ", num(uu), ", attainable range ", sig3(min(att)), " to ",
           sig3(max(att)), " for any pre-post correlation in ", rng_txt,
           " and the usual standardizers",
           if (is.finite(r_dz[i])) paste0(" (implied correlation ", cor2(r_dz[i]), ")") else "",
           " - check the outcome, the time point, and whether an SE was entered as an SD")
+      }
+      if (own_row[i]) {
+        # the own-data reading stands until the pool says otherwise
+        flags[[i]] <- own_msg(own_dz[i])
+      } else {
+        flags[[i]] <- ord_flags[[i]]
+        if (ord_disc[i]) {
+          discordant[i] <- TRUE
+          unatt[i] <- TRUE
+          indep_row[i] <- FALSE
+        }
       }
     } else {
       if (!(is.finite(u[i]) && is.finite(pp_val[i]))) next
@@ -6856,6 +6988,26 @@
       r_dz_hi[i] <- if (sdc - e > 0) r_of(sdc - e) else r_of(0)
       A_v[i] <- A; B_v[i] <- B; sdc_v[i] <- sdc; sdc_pad_v[i] <- e
       indep_eval[i] <- TRUE
+      # The SD of the change the row itself reports: an entered interval that it gives
+      # back (within 5% or the rounding) was computed from it, with no correlation to
+      # impute. The entered interval is read on 1.96, as the package reads it, and on t
+      # with n - 1 degrees of freedom, which a review may have used.
+      o_sdc <- own_num("sdc", i)
+      if (is.finite(o_sdc) && o_sdc > 0) {
+        o_lo <- own_num("sdc_lo", i); o_hi <- own_num("sdc_hi", i)
+        near_own <- function(x) {
+          x + e >= min(o_lo, (1 - own_tol) * o_sdc, na.rm = TRUE) &&
+            x - e <= max(o_hi, (1 + own_tol) * o_sdc, na.rm = TRUE)
+        }
+        sdc_t <- sdc * stats::qnorm(0.975) / stats::qt(0.975, nn - 1)
+        if (near_own(sdc) || near_own(sdc_t)) {
+          own_row[i] <- TRUE
+          flags[[i]] <- paste0(
+            "[INFO] Interval of the within-group mean change reproduced from the row's own ",
+            "change statistic (", own_lab(i), ")")
+          next
+        }
+      }
       if (sdc - e <= sd_chg(r_lo) && sdc + e >= sd_chg(r_hi)) {
         # two independent groups: r = 0 is among the correlations the printed interval
         # allows (the standard error is then sqrt((s0^2 + s1^2) / n))
@@ -6885,7 +7037,7 @@
   # (a row no convention reproduces is reported for that, and says nothing of the pool's)
   readable <- done & !unatt & (if (smd) is.finite(uu_v) else is.finite(sdc_v))
   # the share of the readable rows a convention needs, three rows at least
-  share <- 0.75
+  share <- if (is.null(opts$r_implied_share)) 0.75 else opts$r_implied_share
 
   # ---- pre and post treated as two independent groups ----
   # Paired measurements analysed as two independent groups carry the wrong variance, hence
@@ -6904,6 +7056,8 @@
   indep_n <- list()
   for (g in unique(group_key[cmp_rep & indep_eval & readable])) {
     ev <- which(cmp_rep & indep_eval & readable & group_key == g)
+    # a row its own change statistic explains is not one the pool is read from
+    ev <- ev[!(own_row[ev] & !indep_row[ev])]
     ind <- ev[indep_row[ev]]
     whole <- if (length(ev) >= 3L) {
       length(ind) >= 3L && length(ind) >= share * length(ev)
@@ -6949,7 +7103,7 @@
   # opts$r_implied_tolerance in correlation or, for a standardizer without r, than 10% in
   # effect (and the rounding). In between, it keeps its own note.
   tol <- opts$r_implied_tolerance
-  rel_flag <- 0.10
+  rel_flag <- if (is.null(opts$r_implied_rel_tolerance)) 0.10 else opts$r_implied_rel_tolerance
   unusual <- rep(FALSE, n)
   rcl <- function(r) pmin(pmax(r, -0.99), 0.99)
   inside <- function(x, a, b, e) x >= pmin(a, b) - e & x <= pmax(a, b) + e
@@ -7020,8 +7174,43 @@
       }
     }
     n_supp <- lengths(supp)
-    if (max(n_supp) < 3L || max(n_supp) < share * length(rd)) next
-    conv <- cands[n_supp == max(n_supp)]
+    # A row its own change statistic explains is not asked to follow the convention: it
+    # counts among the rows a candidate has to gather only when that candidate gives it
+    # back as well. The reading must be of the candidate's kind: the change-score d of
+    # the row for a pool on d_z, its raw-score rescaling for a pool on d_rm or on the
+    # pooled SD (which d_rm is, when pre and post SDs are alike), the interval for a mean
+    # change. A standardizer without r has no use for the correlation of a study: for
+    # such a candidate the row counts like any other.
+    admits <- function(h, ix) {
+      if (h == "dz") own_dz[ix] else if (h %in% c("drm", "plain4")) own_rm[ix] else
+        if (h == "ci") own_row[ix] else rep(FALSE, length(ix))
+    }
+    den <- vapply(cands, function(h) {
+      adm <- own_row[rd] & admits(h, rd)
+      sum(!own_row[rd]) + sum(adm & rd %in% supp[[h]]) + sum(own_row[rd] & !adm & !ord_disc[rd])
+    }, numeric(1))
+    qual <- n_supp >= 3L & n_supp >= share * den
+    if (!any(qual)) next
+    conv <- cands[qual & n_supp == max(n_supp[qual])]
+    # An own-data reading holds where a convention that fits the pool is of its kind
+    # (not only the one most rows support: d_z at 0.5 and the pooled SD are one number
+    # when pre and post SDs are alike, and which of the two gathers one row more is an
+    # accident). Elsewhere the row is read like any other: what it says of itself, then
+    # the convention of its pool.
+    for (i in which(readable & group_key == g & own_row)) {
+      if (any(vapply(cands[qual], function(h) isTRUE(admits(h, i)), logical(1)))) next
+      own_row[i] <- own_dz[i] <- own_rm[i] <- FALSE
+      kept <- flags[[i]][!grepl(own_info, flags[[i]])]
+      ordf <- ord_flags[[i]]
+      if (any(grepl("treated as two independent groups", kept, fixed = TRUE))) {
+        ordf <- ordf[!grepl(row_info, ordf)]
+      }
+      flags[[i]] <- c(ordf, kept)
+      if (ord_disc[i]) {
+        discordant[i] <- TRUE
+        unatt[i] <- TRUE
+      }
+    }
     gtxt <- grp_txt(g)
     # the one the notes name: the closest to its rows, a standardizer without r first
     fit <- vapply(conv, function(h) {
@@ -7043,9 +7232,11 @@
       }, logical(1))
       if (any(follows)) {
         # the pool note states the convention once: a row that follows it does not repeat it
-        flags[[i]] <- flags[[i]][!grepl(row_info, flags[[i]])]
+        flags[[i]] <- flags[[i]][!grepl(row_info, flags[[i]]) & !grepl(own_info, flags[[i]])]
         next
       }
+      # explained by its own change statistic: not a row to hold against the convention
+      if (own_row[i]) next
       far <- vapply(conv, function(h) {
         if (h %in% c("dz", "drm", "ci")) !isTRUE(gives(h, i, r_c[h], tol, rel_flag)) else
           !isTRUE(gives(h, i, NA_real_, 0, rel_flag))
@@ -7054,8 +7245,12 @@
       unusual[i] <- TRUE
       # one message for the row: "reproduced with r = 0.04" beside "probably not computed
       # from these means and SDs" would say two things about one number
-      what <- if (smd) "this row was probably not computed from these means and SDs" else
-        "the interval of this row was probably not computed from these SDs and this sample size"
+      # the legitimate way to be off the convention: the review took the SD of the change
+      # where the study gives one, and imputed a correlation for its other rows only
+      what <- paste0(
+        if (smd) "this row was probably not computed from these means and SDs" else
+          "the interval of this row was probably not computed from these SDs and this sample size",
+        ", unless the review used a change SD the study reports")
       flags[[i]] <- c(flags[[i]][!grepl(row_info, flags[[i]])], if (lead %in% c("dz", "ci")) {
         paste0("[UNUSUAL] Implied pre-post correlation ", cor2(r_dz[i]), ", against ",
                cor2(r_c[lead]), " for the ", n_lead, " other rows of this pool - ", what, gtxt)
@@ -7175,12 +7370,21 @@
                              sem_to_es = "log",
                              route_es = NULL,
                              r_defaulted_exp = NULL,
-                             pre_post_explicit = NULL) {
+                             pre_post_explicit = NULL,
+                             r_pre_post_value = NULL) {
   n <- nrow(res)
   flag_col <- paste0("flags", suffix)
   if (is.null(pre_post_explicit)) {
     pre_post_explicit <- c(r_pre_post = FALSE, pre_post_to_smd = FALSE)
   }
+  # The r-sensitivity note of A6 / E2 / E2b says "the default r_pre_post". When the user
+  # passed the correlation to convert_df() it is not a default any more: the note gives it.
+  r_note_txt <- if (isTRUE(pre_post_explicit[["r_pre_post"]]) && !is.null(r_pre_post_value) &&
+                    length(r_pre_post_value) == 1L && is.finite(r_pre_post_value)) {
+    paste0(" (r-sensitive: computed at the r_pre_post passed to convert_df() (",
+           format(round(r_pre_post_value, 4), nsmall = 2, trim = TRUE, scientific = FALSE),
+           ") - re-check with the true pre-post correlation)")
+  } else NULL
 
   es <- suppressWarnings(as.numeric(as.character(res[[paste0("es", suffix)]])))
   se <- suppressWarnings(as.numeric(as.character(res[[paste0("se", suffix)]])))
@@ -7402,7 +7606,8 @@
                                   prop_to_es = prop_to_es,
                                   smd_denom = smd_denom_row,
                                   n_cov_ancova = n_cov_row,
-                                  n_covariates = n_covariates_row)
+                                  n_covariates = n_covariates_row,
+                                  r_note = r_note_txt)
   f_b <- .flag_bounds_violations(es, se, ci_lo, ci_up, measure, exp, info_used,
                                  omega_to_es = omega_to_es,
                                   baseline_risk = baseline_risk_vec,
@@ -7589,7 +7794,7 @@
   # A proportion with no event, or with events only (E10 does not compare the standard
   # errors of its routes: they are those of the continuity correction or of the interval
   # method, and of nothing else)
-  prop_edge <- rep(FALSE, n)
+  prop_edge <- prop_edge_same <- rep(FALSE, n)
   if (identical(measure, "prop")) {
     raw_col <- function(nm) {
       if (nm %in% colnames(raw_data)) {
@@ -7598,6 +7803,18 @@
     }
     p_e <- raw_col("prop"); k_e <- raw_col("n_cases"); n_e <- raw_col("n_sample")
     prop_edge <- (p_e %in% c(0, 1)) | (k_e %in% 0) | (is.finite(k_e) & is.finite(n_e) & k_e == n_e)
+    # ... and every proportion ENTERED on the row (the `prop` column, an effect entered as
+    # a proportion) is at that bound too, within its printed precision: the routes then
+    # differ by the continuity correction of the counts alone (E2 / E2b)
+    bound_e <- ifelse((k_e %in% 0) | (p_e %in% 0), 0,
+                      ifelse((is.finite(k_e) & is.finite(n_e) & k_e == n_e) | (p_e %in% 1), 1, NA_real_))
+    at_bound <- function(v) is.na(v) | abs(v - bound_e) <= 0.5 * 10^(-.printed_dec(v))
+    u_e <- raw_col("user_es_crude")
+    u_is_prop <- if ("user_es_original_measure_crude" %in% colnames(raw_data)) {
+      tolower(trimws(as.character(raw_data$user_es_original_measure_crude[row_idx_map]))) %in% "prop"
+    } else rep(FALSE, n)
+    u_e[!u_is_prop] <- NA_real_
+    prop_edge_same <- prop_edge & !is.na(bound_e) & at_bound(p_e) & at_bound(u_e)
   }
 
   # One of the two estimates of a cross-method message is converted from a median with
@@ -7645,16 +7862,33 @@
     }
   }
 
-  # E11: a within-group effect entered by the user, read against the pre/post means and
-  # SDs of its row (.flag_within_implied_r()). Needs the per-route estimates
-  # (`route_es`, built by summary() from the object: one frame per route, rows aligned
-  # with raw_data), since min / max alone do not say which value is the entered one once
-  # a row has three routes. Crude scope only: the within-group measures have no adjusted
-  # route. The pre/post SDs are the ones the routes used, an SE or a CI at one time point
-  # included (.pre_post_mixed_dispersion()).
+  # E11 and the correlation of the row. A within-group effect entered by the user is read
+  # against the pre/post means and SDs of its row (.flag_within_implied_r()), and the
+  # change statistics of the row (the SD, the SE or the interval of its change, a paired
+  # t, a within-group d or g of the change-score type) against its pre/post SDs
+  # (.within_change_stats(), .within_row_r()). Needs the per-route estimates (`route_es`,
+  # built by summary() from the object: one frame per route, rows aligned with raw_data),
+  # since min / max alone do not say which value is the entered one once a row has three
+  # routes. Crude scope only: the within-group measures have no adjusted route. The
+  # pre/post SDs are the ones the routes used, an SE or a CI at one time point included
+  # (.pre_post_mixed_dispersion()).
   f_within <- vector("list", n)
-  for (i in seq_len(n)) f_within[[i]] <- character(0)
+  f_rowr <- vector("list", n)
+  for (i in seq_len(n)) f_within[[i]] <- f_rowr[[i]] <- character(0)
   within_handled <- NULL
+  # The cross-method statistics the checks of .flag_internal_consistency() read. They are
+  # replaced on the rows where pairs of routes are dealt with one by one, so that what is
+  # left to those checks does not depend on which route happens to be the smallest or the
+  # largest (.within_e_stats()).
+  e_n <- n_estimations; e_disp <- dispersion; e_overlap <- overlap; e_diff <- diff_mm
+  e_min_info <- min_info_vec; e_max_info <- max_info_vec
+  e_min_es <- min_es_vec; e_max_es <- max_es_vec
+  e_min_se <- min_se_vec; e_max_se <- max_se_vec
+  # the pair of routes on which the standard errors alone are still compared (an entered
+  # effect and the route whose change-score d it is, see below)
+  p_n <- rep(NA_real_, n)
+  p_min_info <- p_max_info <- rep(NA_character_, n)
+  p_min_es <- p_max_es <- p_min_se <- p_max_se <- rep(NA_real_, n)
   pp_sg_routes <- c("means_sd_pre_post_single_group", "means_se_pre_post_single_group",
                     "means_ci_pre_post_single_group")
   # A user who passed both the pre-post correlation and the standardizer to convert_df()
@@ -7663,7 +7897,8 @@
   pp_stated <- isTRUE(pre_post_explicit[["r_pre_post"]]) &&
     isTRUE(pre_post_explicit[["pre_post_to_smd"]])
   if (measure %in% c("dw", "gw", "mdw") && !identical(suffix, "_adjusted") &&
-      !is.null(route_es) && n > 0L && !pp_stated) {
+      !is.null(route_es) && n > 0L) {
+    smd11 <- measure %in% c("dw", "gw")
     rv <- function(route, what) {
       fr <- route_es[[route]]
       if (is.null(fr) || is.null(fr[[what]])) return(rep(NA_real_, n))
@@ -7674,6 +7909,9 @@
         suppressWarnings(as.numeric(as.character(raw_data[[nm]])))[row_idx_map]
       } else rep(NA_real_, n)
     }
+    cor2 <- function(v) sprintf("%.2f", round(v, 2) + 0)   # + 0: never "-0.00"
+    sig3 <- function(v) format(signif(v, 3), trim = TRUE, scientific = FALSE)
+    num3 <- function(v) format(round(v, 3), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
     u11 <- rv("user_input_crude", "value")
     u11_se <- rv("user_input_crude", "se_value")
     pp11 <- rep(NA_real_, n)
@@ -7686,48 +7924,295 @@
       as.logical(r_defaulted_exp[row_idx_map])
     } else r_def_row
     crude_row <- if ("adjusted_input" %in% colnames(res)) !(res$adjusted_input %in% TRUE) else rep(TRUE, n)
-    eligible11 <- crude_row & is.finite(u11) & is.finite(u11_se) & is.finite(pp11) &
-      (r_def_exp_row %in% TRUE) & !is.na(n_estimations) & n_estimations >= 2
-    if (any(eligible11)) {
+    n_arm11 <- raw_num("n_exp")
+    mean_pre11 <- raw_num("mean_pre_exp"); mean_post11 <- raw_num("mean_exp")
+    r_lo11 <- opts$r_implied_range[1]; r_hi11 <- opts$r_implied_range[2]
+    rng11 <- paste0("[", format(r_lo11, trim = TRUE), ", ", format(r_hi11, trim = TRUE), "]")
+    # the correlations a study's own data are admitted to show
+    rr_range11 <- if (is.null(opts$r_row_range)) opts$r_implied_range else opts$r_row_range
+    rr_lo11 <- max(rr_range11[1], 0); rr_hi11 <- min(rr_range11[2], 0.9999)
+    own_tol11 <- if (is.null(opts$r_row_rel_tolerance)) 0.05 else opts$r_row_rel_tolerance
+    rng_row11 <- paste0("[", format(rr_lo11, trim = TRUE), ", ", format(rr_hi11, trim = TRUE), "]")
+
+    # An effect entered without a standard error or an interval gives no estimate (its
+    # route is dropped). It is still the value a review published: it is read against the
+    # pre/post means of its row like any other, without the checks that need its SE.
+    no_se11 <- crude_row & is.finite(u11) & !is.finite(u11_se)
+    eligible11 <- crude_row & is.finite(u11) & is.finite(pp11) & (r_def_exp_row %in% TRUE) &
+      !pp_stated & !is.na(n_estimations) &
+      ((is.finite(u11_se) & n_estimations >= 2) | (no_se11 & n_estimations >= 1))
+
+    # the change statistics a row may carry beside its pre/post means
+    chg_cols <- intersect(c("mean_change_sd_exp", "mean_change_se_exp",
+                            "mean_change_ci_lo_exp", "mean_change_ci_up_exp",
+                            "mean_change_pval_exp", "paired_t_exp", "paired_t_pval_exp",
+                            "paired_f_exp", "paired_f_pval_exp", "paired_d_exp", "paired_g_exp"),
+                          colnames(raw_data))
+    has_chg <- length(chg_cols) > 0L &&
+      any(!is.na(raw_data[row_idx_map, chg_cols, drop = FALSE]))
+
+    sd0 <- sd1 <- rep(NA_real_, n)
+    if (any(eligible11) || has_chg) {
       sd11 <- .pre_post_mixed_dispersion(raw_data, arms = "exp", all_rows = TRUE)$sd
-      # printed precision: the decimals R stores, 0 for a whole number. The largest of a
-      # set of values is the precision of the set (a trailing zero is not stored).
-      dec <- function(v) {
-        vapply(v, function(z) {
-          if (!is.finite(z)) return(NA_real_)
-          s <- format(z, scientific = FALSE, drop0trailing = TRUE, digits = 15)
-          if (!grepl(".", s, fixed = TRUE)) 0 else min(nchar(sub(".*\\.", "", s)), 10)
-        }, numeric(1))
+      sd0 <- sd11$pre_exp[row_idx_map]; sd1 <- sd11$post_exp[row_idx_map]
+    }
+    ue <- raw_num("user_es_crude"); ul <- raw_num("user_ci_lo_crude")
+    uh <- raw_num("user_ci_up_crude"); us <- raw_num("user_se_crude")
+    # printed precision: the decimals R stores, 0 for a whole number. The largest of a
+    # set of values is the precision of the set (a trailing zero is not stored).
+    dp_es <- .printed_dec_max(ue, ul, uh)
+    # an SMD is printed to two decimals at least; a mean difference to those of its scale
+    u_pad11 <- if (smd11) 0.5 * 10^(-pmax(2, dp_es, na.rm = TRUE)) else 0.5 * 10^(-dp_es)
+
+    # ---- the change statistics of the row, and the correlation they give ----
+    cs <- rr <- own11 <- NULL
+    pd_type11 <- if ("paired_d_type" %in% colnames(raw_data)) {
+      as.character(raw_data$paired_d_type)[row_idx_map]
+    } else rep(NA_character_, n)
+    # the entered effect is judged against the change statistic alone (no pre/post means)
+    u6_judged <- u6_expl <- u6_dz <- rep(FALSE, n)
+    k_own11 <- rep(NA_integer_, n)
+    # a within-group d or g of the raw-score type, judged against the pre/post means
+    raw_judged <- raw_expl <- matrix(FALSE, nrow = n, ncol = 2,
+                                     dimnames = list(NULL, c("paired_d_single_group", "paired_g_single_group")))
+    pd_val11 <- list(paired_d_exp = raw_num("paired_d_exp"), paired_g_exp = raw_num("paired_g_exp"))
+    if (has_chg) {
+      cs <- .within_change_stats(raw_data, row_idx_map, n_arm11, mean_pre11, mean_post11)
+      s_pad11 <- 0.5 * 10^(-.printed_dec_max(raw_num("mean_pre_sd_exp"), raw_num("mean_sd_exp")))
+      rr <- .within_row_r(cs, sd0, sd1, s_pad11)
+      # The statistic the row's own data are read from: the one its correlation comes
+      # from, else the most direct that gives a value (not a p-value read as a bound).
+      k_own <- rr$prim
+      val_own <- if (smd11) cs$dz else cs$sdc
+      lo_own <- if (smd11) cs$dz_lo else cs$sdc_lo
+      hi_own <- if (smd11) cs$dz_hi else cs$sdc_hi
+      for (i in which(crude_row & is.na(k_own) & rowSums(cs$present) > 0)) {
+        cand <- which(cs$present[i, ] & is.finite(val_own[i, ]) & is.finite(hi_own[i, ]) &
+                        (lo_own[i, ] > 0) %in% TRUE)
+        if (length(cand)) k_own[i] <- cand[1]
       }
-      dec_max <- function(...) {
-        m <- do.call(cbind, lapply(list(...), dec))
-        out <- suppressWarnings(apply(m, 1, max, na.rm = TRUE))
-        out[!is.finite(out)] <- NA_real_
-        out
+      k_own11 <- k_own
+      pick <- function(m) vapply(seq_len(n), function(i) {
+        if (is.na(k_own[i])) NA_real_ else m[i, k_own[i]]
+      }, numeric(1))
+      own11 <- list(dz = pick(cs$dz), dz_lo = pick(cs$dz_lo), dz_hi = pick(cs$dz_hi),
+                    sdc = pick(cs$sdc), sdc_lo = pick(cs$sdc_lo), sdc_hi = pick(cs$sdc_hi),
+                    r = rr$r_row,
+                    label = ifelse(is.na(k_own), NA_character_, cs$label[k_own]))
+      # a statistic whose interval is open on one side explains nothing by itself
+      open_own <- !(is.finite(pick(hi_own)) & (pick(lo_own) > 0) %in% TRUE)
+      for (nm in c("dz", "dz_lo", "dz_hi", "sdc", "sdc_lo", "sdc_hi")) own11[[nm]][open_own] <- NA_real_
+
+      # The row against itself. A change statistic that no correlation between -1 and 1
+      # can give from these pre/post SDs (the SD of the change is outside |s0 - s1| to
+      # s0 + s1, rounding included) is a discordance of the row's own data. One that some
+      # correlation gives states that correlation, which the default no longer has to
+      # stand for: the note gives it with the argument that passes it.
+      r_used11 <- raw_num("r_pre_post_exp")
+      fmt_r <- function(v) format(round(v, 4), nsmall = 2, trim = TRUE, scientific = FALSE)
+      for (i in which(crude_row & rowSums(rr$judged) > 0)) {
+        bad <- which(rr$judged[i, ] & (rr$too_small[i, ] | rr$too_large[i, ]))
+        if (length(bad)) {
+          k <- bad[1]
+          val <- cs$sdc[i, k]
+          sdc_txt <- if (rr$too_small[i, k]) {
+            if (cs$open[i, k] %in% TRUE || cs$sdc_hi[i, k] > 1.05 * val) {
+              paste0("at most ", sig3(cs$sdc_hi[i, k]))
+            } else sig3(val)
+          } else if (cs$sdc_lo[i, k] < 0.95 * val) {
+            paste0("at least ", sig3(cs$sdc_lo[i, k]))
+          } else sig3(val)
+          f_rowr[[i]] <- c(f_rowr[[i]], paste0(
+            "[DISCORDANT] Change statistic not compatible with the pre/post SDs of this row: ",
+            cs$label[k],
+            if (identical(cs$stat[k], "chg_sd")) " is " else " gives an SD of the change of ", sdc_txt,
+            ", where pre and post SDs of ", sig3(sd0[i]), " and ", sig3(sd1[i]), " allow ",
+            sig3(abs(sd0[i] - sd1[i])), " to ", sig3(sd0[i] + sd1[i]),
+            " for any pre-post correlation",
+            if (is.finite(rr$r[i, k])) paste0(" (implied correlation ", cor2(rr$r[i, k]), ")") else "",
+            " - check whether an SE was entered as an SD, whether the statistic or the SDs ",
+            "belong to another outcome or time point, and the sample size"))
+          next
+        }
+        k <- rr$prim[i]
+        if (is.na(k)) next
+        r_i <- min(max(rr$r_row[i], -1), 1)
+        src <- paste0(" (pre/post SDs and ", cs$label[k], ")")
+        # Possible, but not plausible: outside what a sample of this size gives for a true
+        # correlation of the range (the SD of a change that is in fact its SE sits just
+        # under 1, the statistic of another outcome anywhere).
+        nn_i <- n_arm11[i]
+        if (is.finite(nn_i) && nn_i > 3 && !is.null(opts$r_row_range)) {
+          zq <- stats::qnorm(0.999) / sqrt(nn_i - 3)
+          b_lo <- tanh(atanh(opts$r_row_range[1]) - zq)
+          b_hi <- tanh(atanh(opts$r_row_range[2]) + zq)
+          below <- rr$r_row_hi[i] < b_lo
+          if (below || rr$r_row_lo[i] > b_hi) {
+            f_rowr[[i]] <- c(f_rowr[[i]], paste0(
+              "[UNUSUAL] Pre-post correlation of ", cor2(r_i), " from this row's own data", src,
+              ": possible, but ", if (below) "below" else "above", " what a sample of ", num3(nn_i),
+              " gives for a true correlation of ",
+              if (below) paste0(format(opts$r_row_range[1], trim = TRUE), " or more") else
+                paste0(format(opts$r_row_range[2], trim = TRUE), " or less"),
+              if (below) paste0(" - check whether the statistic or the SDs belong to another ",
+                                "outcome or time point, and whether an SE was entered as an SD") else
+                paste0(" - check whether the SE of the change was entered as its SD, and ",
+                       "whether the statistic belongs to another outcome or time point")))
+            next
+          }
+        }
+        if (r_def_exp_row[i] %in% TRUE) {
+          f_rowr[[i]] <- c(f_rowr[[i]], paste0(
+            "[INFO] Pre-post correlation of this row from its own data: ", cor2(r_i), src,
+            " - r_pre_post_exp = ", cor2(r_i), " passes it to the calculation",
+            if (is.finite(r_used11[i])) paste0(", which uses ", fmt_r(r_used11[i]), " here") else ""))
+        } else if (is.finite(r_used11[i]) &&
+                   !(r_used11[i] >= rr$r_row_lo[i] - 0.03 && r_used11[i] <= rr$r_row_hi[i] + 0.03)) {
+          f_rowr[[i]] <- c(f_rowr[[i]], paste0(
+            "[INFO] Pre-post correlation of this row from its own data: ", cor2(r_i), src,
+            ", where 'r_pre_post_exp' gives ", fmt_r(r_used11[i])))
+        }
       }
-      ue <- raw_num("user_es_crude"); ul <- raw_num("user_ci_lo_crude")
-      uh <- raw_num("user_ci_up_crude"); us <- raw_num("user_se_crude")
-      dp_es <- dec_max(ue, ul, uh)
-      # an SMD is printed to two decimals at least; a mean difference to those of its scale
-      u_pad11 <- if (measure %in% c("dw", "gw")) 0.5 * 10^(-pmax(2, dp_es, na.rm = TRUE)) else
-        0.5 * 10^(-dp_es)
+
+      # A within-group d or g of the raw-score type is the mean change over an SD of the
+      # raw scores, or d_rm: the row's pre/post means and SDs give it back, or it is not
+      # a value of this row. Same test as for an effect entered by the review, without the
+      # change-score reading that the type excludes.
+      if (smd11) {
+        plain_lab11 <- c("the baseline SD", "the follow-up SD",
+                         "the mean of the baseline and follow-up SDs",
+                         "the pooled baseline and follow-up SD (d_av)")
+        for (i in which(crude_row & pd_type11 %in% "raw_score")) {
+          s0 <- sd0[i]; s1 <- sd1[i]; nn <- n_arm11[i]
+          if (!(is.finite(s0) && is.finite(s1) && s0 > 0 && s1 > 0 && is.finite(nn) && nn >= 2 &&
+                is.finite(mean_pre11[i]) && is.finite(mean_post11[i]))) next
+          D <- abs(mean_post11[i] - mean_pre11[i])
+          if (!(D > 0)) next
+          A <- s0^2 + s1^2; B <- s0 * s1
+          # The study computed its d from its data, the sheet holds its printed means and
+          # SDs: what their rounding leaves open is part of the comparison (an SD of 0.6
+          # printed to one decimal is known to 8%, a change of 0.1 between two means
+          # printed to one decimal to 100%).
+          sp <- if (is.finite(s_pad11[i])) s_pad11[i] else 0
+          dpad <- 10^(-.printed_dec_max(mean_pre11[i], mean_post11[i]))
+          if (!is.finite(dpad)) dpad <- 0
+          D_lo <- max(D - dpad, 0); D_hi <- D + dpad
+          s0_lo <- max(s0 - sp, 0); s0_hi <- s0 + sp
+          s1_lo <- max(s1 - sp, 0); s1_hi <- s1 + sp
+          for (col in c("paired_d_exp", "paired_g_exp")) {
+            v <- abs(pd_val11[[col]][i])
+            if (!is.finite(v)) next
+            is_g <- identical(col, "paired_g_exp")
+            cj <- if (is_g) suppressWarnings(.d_j(nn - 1)) else 1
+            if (!is.finite(cj)) next
+            what <- if (is_g) "g" else "d"
+            rt <- if (is_g) "paired_g_single_group" else "paired_d_single_group"
+            pad <- 0.5 * 10^(-max(2, .printed_dec(v), na.rm = TRUE))
+            cd <- cj * D
+            plain <- c(cd / s0, cd / s1, 2 * cd / (s0 + s1), cd / sqrt(A / 2))
+            plain_lo <- cj * D_lo * c(1 / s0_hi, 1 / s1_hi, 2 / (s0_hi + s1_hi),
+                                      1 / sqrt((s0_hi^2 + s1_hi^2) / 2))
+            plain_hi <- cj * D_hi * c(1 / s0_lo, 1 / s1_lo, 2 / (s0_lo + s1_lo),
+                                      1 / sqrt((s0_lo^2 + s1_lo^2) / 2))
+            gap <- abs(v - plain)
+            okp <- v + pad >= pmin(plain_lo, 0.95 * plain) & v - pad <= pmax(plain_hi, 1.05 * plain)
+            # d_rm falls as the correlation rises (it is the pooled SD at r = 0). The
+            # correlation is the one of the study's own data, read over the range such a
+            # correlation is admitted in (r_row_range), not the one a review would impute.
+            d_rm <- function(r, a = s0, b = s1, dd = cd) {
+              dd * sqrt(2 * (1 - r)) / sqrt(pmax(a^2 + b^2 - 2 * r * a * b, 0))
+            }
+            same_sd <- isTRUE(all.equal(s0, s1))
+            corners <- expand.grid(a = c(s0_lo, s0_hi), b = c(s1_lo, s1_hi))
+            rm_lo <- suppressWarnings(min(d_rm(rr_hi11, corners$a, corners$b, cj * D_lo), na.rm = TRUE))
+            rm_hi <- suppressWarnings(max(d_rm(rr_lo11, corners$a, corners$b, cj * D_hi), na.rm = TRUE))
+            in_rm <- !same_sd && is.finite(rm_lo) && is.finite(rm_hi) &&
+              v + pad >= min(rm_lo, 0.95 * d_rm(rr_hi11)) && v - pad <= max(rm_hi, 1.05 * d_rm(rr_lo11))
+            raw_judged[i, rt] <- TRUE
+            if (any(okp) || in_rm) {
+              raw_expl[i, rt] <- TRUE
+              f_rowr[[i]] <- c(f_rowr[[i]], if (any(okp)) {
+                k <- which(okp)[which.min(gap[okp])]
+                if (gap[k] <= max(0.05 * plain[k], pad)) {
+                  sprintf(paste0("[INFO] Within-group %s reported by the study reproduced from the ",
+                                 "pre/post means and SDs within %d%% with %s as standardizer"),
+                          what, as.integer(max(1, ceiling(100 * gap[k] / plain[k]))), plain_lab11[k])
+                } else {
+                  sprintf(paste0("[INFO] Within-group %s reported by the study reproduced from the ",
+                                 "pre/post means and SDs with %s as standardizer, within the ",
+                                 "rounding of the printed means and SDs"), what, plain_lab11[k])
+                }
+              } else {
+                r_rm <- (2 * cd^2 - v^2 * A) / (2 * cd^2 - 2 * v^2 * B)
+                paste0("[INFO] Within-group ", what, " reported by the study reproduced from the ",
+                       "pre/post means and SDs with a pre-post correlation of ",
+                       cor2(min(max(r_rm, rr_lo11), rr_hi11)),
+                       " (change-score standardizer rescaled to the raw-score metric, d_rm)")
+              })
+            } else {
+              att <- c(plain, if (!same_sd) c(d_rm(rr_lo11), d_rm(rr_hi11)))
+              f_rowr[[i]] <- c(f_rowr[[i]], paste0(
+                "[DISCORDANT] Within-group ", what, " reported by the study not attainable from ",
+                "the pre/post means and SDs: |", what, "| = ", num3(v), ", attainable range ",
+                sig3(min(att)), " to ", sig3(max(att)), " for the standardizers of the raw-score ",
+                "type and any pre-post correlation in ", rng_row11,
+                " - check the outcome, the time point, the type given in 'paired_d_type', and ",
+                "whether an SE was entered as an SD"))
+            }
+          }
+        }
+      }
+
+      # A within-group d or g of the change-score type that is the only statistic of its
+      # row is returned on the raw-score metric unless the change-score one is requested,
+      # that is, multiplied by sqrt(2 (1 - r)): 0.63 at the default correlation.
+      if (smd11 && !is.null(info_used)) {
+        for (i in which(crude_row & pd_type11 %in% "change_score" & n_estimations %in% 1 &
+                        info_used %in% c("paired_d_single_group", "paired_g_single_group") &
+                        !(eff_method %in% "morris_dz") & is.finite(es))) {
+          is_g <- identical(info_used[i], "paired_g_single_group")
+          v <- pd_val11[[if (is_g) "paired_g_exp" else "paired_d_exp"]][i]
+          # nothing to say when the value comes back as it was (a correlation of 0.5)
+          if (!is.finite(v) || abs(abs(es[i]) - abs(v)) <= 0.005) next
+          f_rowr[[i]] <- c(f_rowr[[i]], paste0(
+            "[INFO] Within-group ", if (is_g) "g" else "d", " of the change-score type returned ",
+            "on the raw-score metric: ", num3(v), " reported, ", num3(es[i]), " returned",
+            if (is.finite(r_used11[i])) paste0(
+              " with a pre-post correlation of ", fmt_r(r_used11[i]),
+              if (!(r_def_exp_row[i] %in% TRUE)) "" else
+                if (isTRUE(pre_post_explicit[["r_pre_post"]])) " (the r_pre_post passed to convert_df())" else
+                  " (assumed)") else "",
+            " - pre_post_to_smd = 'morris_dz' returns the value as reported"))
+        }
+      }
+    }
+
+    # An entered effect left out for want of a standard error or an interval
+    for (i in which(no_se11)) {
+      f_rowr[[i]] <- c(f_rowr[[i]], paste0(
+        "[INFO] Entered effect not used: 'user_es_crude' has neither a standard error nor a ",
+        "confidence interval, so it gives no estimate",
+        if (eligible11[i]) " (it is still read against the pre/post means of its row)" else ""))
+    }
+
+    w11 <- NULL
+    if (any(eligible11)) {
       # An interval leaves on its SE the rounding of its two bounds and the critical value
       # it was built with: 1.96 by hand, 1.959964 here, 0.002% that alone put an interval
       # printed to three decimals outside "any correlation from 0" when the review had
       # used a correlation of exactly 0 (7% of such rows in simulation).
-      se_pad11 <- ifelse(is.finite(us), 0.5 * 10^(-dec(us)),
-                         10^(-dec_max(ul, uh)) / (2 * stats::qnorm(0.975)) +
+      se_pad11 <- ifelse(is.finite(us), 0.5 * 10^(-.printed_dec(us)),
+                         10^(-.printed_dec_max(ul, uh)) / (2 * stats::qnorm(0.975)) +
                            abs(u11_se) * (1.96 / stats::qnorm(0.975) - 1))
-      mean_pre11 <- raw_num("mean_pre_exp"); mean_post11 <- raw_num("mean_exp")
-      mean_pad11 <- 10^(-dec_max(mean_pre11, mean_post11))
+      mean_pad11 <- 10^(-.printed_dec_max(mean_pre11, mean_post11))
       rev11 <- isTRUE(opts$ignore_sign_reversal) &&
         .rows_all_reversed(n_estimations, min_es_vec, max_es_vec, FALSE)
       w11 <- .flag_within_implied_r(
         measure = measure, eligible = eligible11, u = u11, u_se = u11_se,
         u_pad = u_pad11, u_se_pad = se_pad11, pp_val = pp11,
         mean_pre = mean_pre11, mean_post = mean_post11,
-        sd_pre = sd11$pre_exp[row_idx_map], sd_post = sd11$post_exp[row_idx_map],
-        n_arm = raw_num("n_exp"), mean_pad = mean_pad11,
+        sd_pre = sd0, sd_post = sd1,
+        n_arm = n_arm11, mean_pad = mean_pad11,
         group_key = group_key, cmp_rep = cmp_rep, cmp_key = cmp_key, opts = opts,
         abs_only = rev11,
         # the input check on paired data analysed as two independent groups has already
@@ -7735,36 +8220,214 @@
         indep_flagged = if (is.null(input_validation)) NULL else
           grepl("'user_ci_lo_crude' matches an independent-groups SE",
                 input_validation[row_idx_map], fixed = TRUE),
-        r_explicit = isTRUE(pre_post_explicit[["r_pre_post"]]))
+        r_explicit = isTRUE(pre_post_explicit[["r_pre_post"]]),
+        own = own11)
       f_within <- w11$flags
-      # E1 / E2 / E2b / E3 give way where they were about that pair: E2, E2b and E3 when
-      # the smallest and the largest estimate are the entered effect and a pre/post means
-      # route, E1 (a deviation from the median of ALL routes) when the row has no other
-      # route besides. Two computed routes that disagree are still theirs to report.
-      mi11 <- if (is.null(min_info_vec)) rep(NA_character_, n) else min_info_vec
-      ma11 <- if (is.null(max_info_vec)) rep(NA_character_, n) else max_info_vec
-      pair11 <- (mi11 %in% "user_input_crude" & ma11 %in% pp_sg_routes) |
-        (ma11 %in% "user_input_crude" & mi11 %in% pp_sg_routes)
-      im_col <- paste0("info_measure", suffix)
-      only11 <- if (im_col %in% colnames(res)) {
-        vapply(strsplit(as.character(res[[im_col]]), " + ", fixed = TRUE), function(r) {
-          length(r) > 0 && all(r %in% c("user_input_crude", pp_sg_routes))
+    }
+
+    # An entered effect beside a change statistic and no pre/post means: the statistic
+    # gives the change-score d of the row, and the entered effect is explained when it is
+    # that d, or its rescaling to the raw-score metric for a correlation of the usual
+    # range. For a mean change, when the entered interval is the one the SD of the change
+    # of the row gives.
+    if (!is.null(own11)) {
+      chg_val11 <- rep(NA_real_, n)
+      for (rt in c("mean_change_sd_single_group", "mean_change_se_single_group",
+                   "mean_change_ci_single_group", "mean_change_pval_single_group")) {
+        v <- rv(rt, "value")
+        fill <- is.na(chg_val11) & is.finite(v)
+        chg_val11[fill] <- v[fill]
+      }
+      for (i in which(crude_row & is.finite(u11) & !is.finite(pp11) & (r_def_exp_row %in% TRUE) &
+                      !pp_stated)) {
+        nn <- n_arm11[i]
+        if (!(is.finite(nn) && nn >= 2)) next
+        pad <- if (is.finite(u_pad11[i])) u_pad11[i] else 0
+        if (smd11) {
+          cj <- if (identical(measure, "gw")) suppressWarnings(.d_j(nn - 1)) else 1
+          odz <- cj * own11$dz[i]
+          if (!(is.finite(cj) && is.finite(odz) && odz > 0)) next
+          o_lo <- cj * own11$dz_lo[i]; o_hi <- cj * own11$dz_hi[i]
+          uu <- abs(u11[i])
+          hit_dz <- uu + pad >= min(o_lo, (1 - own_tol11) * odz) &&
+            uu - pad <= max(o_hi, (1 + own_tol11) * odz)
+          f_lo <- sqrt(2 * (1 - r_hi11)); f_hi <- sqrt(2 * (1 - r_lo11))
+          hit_rm <- uu + pad >= f_lo * o_lo && uu - pad <= f_hi * o_hi
+          u6_judged[i] <- TRUE
+          u6_dz[i] <- hit_dz
+          if (hit_dz || hit_rm) {
+            u6_expl[i] <- TRUE
+            f_within[[i]] <- c(f_within[[i]], if (hit_dz) {
+              paste0("[INFO] Within-group SMD reproduced from the row's own change statistic (",
+                     own11$label[i], ", change-score standardizer, d_z)")
+            } else {
+              paste0("[INFO] Within-group SMD reproduced from the row's own change statistic (",
+                     own11$label[i], ", change-score standardizer rescaled to the raw-score ",
+                     "metric, d_rm) with a pre-post correlation of ",
+                     cor2(min(max(1 - (uu / odz)^2 / 2, r_lo11), r_hi11)))
+            })
+          } else {
+            f_within[[i]] <- c(f_within[[i]], paste0(
+              "[DISCORDANT] Within-group SMD not attainable from the change statistic of this ",
+              "row: |", measure, "| = ", num3(uu), ", where ", own11$label[i], " gives ",
+              sig3(odz), " on the change-score metric and ", sig3(f_lo * odz), " to ",
+              sig3(f_hi * odz), " on the raw-score metric for any pre-post correlation in ",
+              rng11, " - check the outcome, the time point and the statistic entered"))
+          }
+        } else {
+          o_sdc <- own11$sdc[i]
+          if (!(is.finite(o_sdc) && o_sdc > 0 && is.finite(u11_se[i]) && u11_se[i] > 0 &&
+                is.finite(chg_val11[i]))) next
+          same_chg <- abs(u11[i] - chg_val11[i]) <= max(own_tol11 * abs(chg_val11[i]), 2 * pad)
+          sdc <- u11_se[i] * sqrt(nn)
+          e <- (if (is.finite(us[i])) 0.5 * 10^(-.printed_dec(us[i])) else
+            10^(-.printed_dec_max(ul[i], uh[i])) / (2 * stats::qnorm(0.975))) * sqrt(nn)
+          if (!is.finite(e)) e <- 0
+          near <- function(x) {
+            x + e >= min(own11$sdc_lo[i], (1 - own_tol11) * o_sdc) &&
+              x - e <= max(own11$sdc_hi[i], (1 + own_tol11) * o_sdc)
+          }
+          if (same_chg && (near(sdc) || near(sdc * stats::qnorm(0.975) / stats::qt(0.975, nn - 1)))) {
+            u6_judged[i] <- u6_expl[i] <- TRUE
+            f_within[[i]] <- c(f_within[[i]], paste0(
+              "[INFO] Interval of the within-group mean change reproduced from the row's own ",
+              "change statistic (", own11$label[i], ")"))
+          }
+        }
+      }
+    }
+
+    # ---- what is left to the cross-method checks ----
+    # E1 / E2 / E2b / E3 give way where they were about a pair the checks above have dealt
+    # with. On a row whose only routes are the entered effect and the pre/post means this
+    # is as it was: E2, E2b and E3 when the smallest and the largest estimate are the
+    # entered effect and a pre/post means route, E1 (a deviation from the median of ALL
+    # routes) when the row has no other route besides.
+    mi11 <- if (is.null(min_info_vec)) rep(NA_character_, n) else min_info_vec
+    ma11 <- if (is.null(max_info_vec)) rep(NA_character_, n) else max_info_vec
+    done11 <- if (is.null(w11)) rep(FALSE, n) else w11$done
+    expl11 <- if (is.null(w11)) rep(FALSE, n) else w11$explained
+    own_dz11 <- if (is.null(w11) || is.null(w11$own_dz)) rep(FALSE, n) else w11$own_dz
+    pair11 <- (mi11 %in% "user_input_crude" & ma11 %in% pp_sg_routes) |
+      (ma11 %in% "user_input_crude" & mi11 %in% pp_sg_routes)
+    im_col <- paste0("info_measure", suffix)
+    only11 <- if (im_col %in% colnames(res)) {
+      vapply(strsplit(as.character(res[[im_col]]), " + ", fixed = TRUE), function(r) {
+        length(r) > 0 && all(r %in% c("user_input_crude", pp_sg_routes))
+      }, logical(1))
+    } else rep(FALSE, n)
+    # A row with a change statistic, or a within-group d or g, has more than that pair:
+    # its pairs of routes are taken one by one. Dealt with: a pre/post means route and a
+    # change route read against the same SDs (whether the correlation they give is
+    # possible or reported as impossible), two change routes that give the same SD of the
+    # change, a raw-score d or g judged against the means, the entered effect and the
+    # pre/post means once E11 has read it, and the entered effect and any other route
+    # once it is explained.
+    new11 <- rep(FALSE, n)
+    if (!is.null(cs)) {
+      new11 <- crude_row & (rowSums(rr$judged) > 0 | rowSums(raw_judged) > 0 | u6_judged)
+      routes11 <- intersect(if (is.null(es_order)) names(route_es) else as.character(es_order),
+                            names(route_es))
+      R11 <- length(routes11)
+      stat_of <- match(routes11, cs$route)   # the statistic behind each change route
+      is_m <- routes11 %in% pp_sg_routes
+      is_u <- routes11 %in% "user_input_crude"
+      rows11 <- which(new11 & !is.na(n_estimations) & n_estimations >= 2)
+      # one column per route (read once: a lookup per row made the loop quadratic)
+      rmat <- function(what) {
+        matrix(vapply(routes11, function(rt) rv(rt, what), numeric(n)), nrow = n,
+               dimnames = list(NULL, routes11))
+      }
+      if (length(rows11)) {
+        V11 <- rmat("value"); S11 <- rmat("se_value")
+        L11 <- rmat("value_ci_lo"); U11 <- rmat("value_ci_up")
+      }
+      for (i in rows11) {
+        v <- V11[i, ]; se_i <- S11[i, ]; lo_i <- L11[i, ]; up_i <- U11[i, ]
+        # per route: a change statistic read against the SDs, a raw-score value judged
+        judged_c <- !is.na(stat_of) & vapply(stat_of, function(k) {
+          !is.na(k) && isTRUE(rr$judged[i, k])
         }, logical(1))
-      } else rep(FALSE, n)
-      within_handled <- list(overlap = w11$done & pair11, diff = w11$done & pair11,
-                             disp = w11$done & pair11 & only11)
+        raw_rt <- routes11 %in% colnames(raw_judged) &
+          vapply(routes11, function(rt) rt %in% colnames(raw_judged) && raw_judged[i, rt], logical(1))
+        raw_ok <- vapply(routes11, function(rt) rt %in% colnames(raw_expl) && raw_expl[i, rt], logical(1))
+        coh_c <- !is.na(stat_of) & vapply(stat_of, function(k) {
+          !is.na(k) && isTRUE(rr$coherent[i, k])
+        }, logical(1))
+        u_other <- (done11[i] && expl11[i]) || u6_judged[i]
+        H <- matrix(FALSE, R11, R11)
+        for (a in seq_len(R11 - 1L)) for (b in (a + 1L):R11) {
+          h <- if ((is_u[a] && is_m[b]) || (is_m[a] && is_u[b])) {
+            done11[i]
+          } else if (is_u[a] || is_u[b]) {
+            u_other
+          } else if ((is_m[a] && (judged_c[b] || raw_rt[b])) || (is_m[b] && (judged_c[a] || raw_rt[a]))) {
+            TRUE
+          } else if (judged_c[a] && judged_c[b]) {
+            .within_stats_agree(cs, i, stat_of[a], stat_of[b])
+          } else if ((raw_rt[a] && judged_c[b]) || (raw_rt[b] && judged_c[a])) {
+            (if (raw_rt[a]) raw_ok[a] && coh_c[b] else raw_ok[b] && coh_c[a])
+          } else if (!is.na(stat_of[a]) && !is.na(stat_of[b])) {
+            # two change routes of a row without pre/post SDs
+            .within_stats_agree(cs, i, stat_of[a], stat_of[b])
+          } else FALSE
+          H[a, b] <- H[b, a] <- isTRUE(h)
+        }
+        st <- .within_e_stats(v, se_i, lo_i, up_i, routes11, H)
+        if (is.null(st)) {
+          e_n[i] <- 1
+        } else {
+          e_n[i] <- st$n_est; e_disp[i] <- st$dispersion
+          e_overlap[i] <- st$overlap; e_diff[i] <- st$diff
+          if (!is.null(e_min_info)) e_min_info[i] <- st$min_info
+          if (!is.null(e_max_info)) e_max_info[i] <- st$max_info
+          if (!is.null(e_min_es)) e_min_es[i] <- st$min_es
+          if (!is.null(e_max_es)) e_max_es[i] <- st$max_es
+          if (!is.null(e_min_se)) e_min_se[i] <- st$min_se
+          if (!is.null(e_max_se)) e_max_se[i] <- st$max_se
+        }
+        # An entered effect that is the change-score d of the row's own statistic is the
+        # same quantity as the route of that statistic: nothing is left to compare
+        # between the two estimates, but an interval far narrower or wider than that d
+        # allows is explained by no correlation. The comparison of the two standard
+        # errors stays for that pair (it reads them only where the route does not use an
+        # assumed correlation).
+        if (smd11 && (own_dz11[i] || u6_dz[i]) && !is.na(k_own11[i]) && any(is_u)) {
+          a <- which(is_u)[1]
+          same_stat <- !is.na(stat_of) & is.finite(v) & is.finite(se_i) &
+            vapply(stat_of, function(k) {
+              !is.na(k) && (k == k_own11[i] || isTRUE(.within_stats_agree(cs, i, k, k_own11[i])))
+            }, logical(1))
+          if (any(same_stat) && is.finite(v[a]) && is.finite(se_i[a])) {
+            b <- which(same_stat)[1]
+            Hp <- matrix(TRUE, R11, R11)
+            Hp[a, b] <- Hp[b, a] <- FALSE
+            stp <- .within_e_stats(v, se_i, lo_i, up_i, routes11, Hp)
+            if (!is.null(stp)) {
+              p_n[i] <- 2
+              p_min_info[i] <- stp$min_info; p_max_info[i] <- stp$max_info
+              p_min_es[i] <- stp$min_es; p_max_es[i] <- stp$max_es
+              p_min_se[i] <- stp$min_se; p_max_se[i] <- stp$max_se
+            }
+          }
+        }
+      }
+    }
+    if (!is.null(w11)) {
+      within_handled <- list(overlap = done11 & pair11 & !new11, diff = done11 & pair11 & !new11,
+                             disp = done11 & pair11 & only11 & !new11)
     }
   }
 
-  f_e <- .flag_internal_consistency(n_estimations, dispersion, overlap,
-                                     diff_mm, opts, measure,
-                                     min_info_vec, max_info_vec,
-                                     min_es = min_es_vec, max_es = max_es_vec,
+  f_e <- .flag_internal_consistency(e_n, e_disp, e_overlap,
+                                     e_diff, opts, measure,
+                                     e_min_info, e_max_info,
+                                     min_es = e_min_es, max_es = e_max_es,
                                      exp = exp, es = es,
                                      r_defaulted = r_def_row,
                                      dispersion_log = dispersion_log,
                                      sem_to_es = sem_to_es,
-                                     min_se = min_se_vec, max_se = max_se_vec,
+                                     min_se = e_min_se, max_se = e_max_se,
                                      prop_to_es = prop_to_es,
                                      change_r_free = eff_method %in% "morris_dz",
                                      # a within-group d or g reported by the study: free
@@ -7778,7 +8441,28 @@
                                      zero_cell = .b5_zero2x2,
                                      or_table_known = is.finite(n_exp_vec) & is.finite(n_nexp_vec) &
                                        (is.finite(n_cases_vec) | is.finite(n_controls_vec)),
-                                     prop_edge = prop_edge, med_note = med_note)
+                                     prop_edge = prop_edge, med_note = med_note,
+                                     prop_edge_same = prop_edge_same,
+                                     r_note = r_note_txt)
+  # the standard errors of an entered effect and of the route whose change-score d it is
+  if (any(p_n %in% 2)) {
+    f_p <- .flag_internal_consistency(
+      p_n, rep(0, n), rep(NA_real_, n), rep(0, n), opts, measure, p_min_info, p_max_info,
+      min_es = p_min_es, max_es = p_max_es, exp = exp, es = es, r_defaulted = r_def_row,
+      sem_to_es = sem_to_es, min_se = p_min_se, max_se = p_max_se, prop_to_es = prop_to_es,
+      change_r_free = eff_method %in% "morris_dz",
+      paired_d_r_free = eff_method %in% "morris_dz" &
+        (if ("paired_d_type" %in% colnames(raw_data)) {
+          as.character(raw_data$paired_d_type[row_idx_map])
+        } else rep(NA_character_, n)) %in% "change_score",
+      r_note = r_note_txt)
+    for (i in which(p_n %in% 2)) {
+      add <- f_p[[i]][grepl("^\\[DISCORDANT\\] Precision disagreement between estimates", f_p[[i]])]
+      if (length(add) && !any(grepl("Precision disagreement between estimates", f_e[[i]], fixed = TRUE))) {
+        f_e[[i]] <- c(add, f_e[[i]])
+      }
+    }
+  }
 
   # E4: Cross-row NNT type mixing (risk-based vs rate-based), scoped WITHIN group_key
   # (only rows that would actually be pooled together can be "mixed").
@@ -8255,7 +8939,7 @@
                          "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
       v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_within[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")
   }, character(1))
