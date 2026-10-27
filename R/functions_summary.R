@@ -249,7 +249,12 @@
 #'   effect) and are not two different estimators of the same data (two of the
 #'   conversions of a median with its quartiles, its range or both, or a Pearson
 #'   and a converted Spearman correlation). Intervals that do not overlap at all
-#'   are reported whatever these conditions.
+#'   are reported whatever these conditions. The intervals of a proportion with no
+#'   event, or with events only, are not compared when the proportion entered is
+#'   itself 0 or 1 (within its printed precision): the method computed from the
+#'   counts applies a continuity correction, and the two intervals differ for that
+#'   reason alone. An entered proportion that is not the one the counts give is
+#'   still compared.
 #' - `overlap_min_diff_smd` / `overlap_min_diff_r` / `overlap_min_diff_logor` /
 #'   `overlap_min_diff_prop` / `overlap_min_diff_rel` (defaults 0.1 / 0.03 / 0.05 /
 #'   0.01 / 0.05): smallest difference between the smallest and the largest
@@ -275,6 +280,11 @@
 #'   clustering beside the unadjusted summary data (in simulations, almost always
 #'   once the design effect reaches 4), and a 2x2 table with an empty cell analysed
 #'   with a continuity correction other than 0.5 in every cell.
+#' - `se_route_ratio_max_empty_cell` (default 3): the ratio used in place of
+#'   `se_route_ratio_max` when the 2x2 table of the row has an empty cell. The
+#'   standard error of such a table is that of its continuity correction, and the
+#'   usual corrections give standard errors up to about 3 times apart on correct
+#'   tables.
 #' - `r_implied_range` (default `c(0, 0.95)`) and `r_implied_tolerance` (default
 #'   0.2): for a within-group effect (dw, gw or mdw) entered with `user_es_crude`
 #'   on a row that also reports the pre/post means and SDs of the group, without a
@@ -289,14 +299,18 @@
 #'   `r_implied_range`. If it can, an `[INFO]` note gives the standardizer and the
 #'   correlation it implies; if it cannot, the row is flagged with the range of
 #'   values the means and SDs allow. A meta-analysis usually applies one formula
-#'   to all its rows: when at least three rows of a pool, and at least three
-#'   quarters of those the means and SDs can reproduce, follow the same convention
-#'   (the same standardizer, or the same correlation within 0.03), a note on the
-#'   first of them states it, with the arguments of [convert_df()] that reproduce
-#'   the entered effects. The rows that follow the convention then carry no note
-#'   of their own, and a row that is more than `r_implied_tolerance` away from it
-#'   in correlation (10% in effect for a standardizer without correlation) is
-#'   flagged. For mdw, the entered mean change is compared with the difference
+#'   to all its rows: when at least three rows of a pool, and at least a share
+#'   `r_implied_share` (default 0.75) of those the means and SDs can reproduce,
+#'   follow the same convention (the same standardizer, or the same correlation
+#'   within 0.03), a note on the first of them states it, with the arguments of
+#'   [convert_df()] that reproduce the entered effects. The rows that follow the
+#'   convention then carry no note of their own, and a row that is more than
+#'   `r_implied_tolerance` away from it in correlation, or more than
+#'   `r_implied_rel_tolerance` (default 0.10, that is 10%) in effect for a
+#'   standardizer without correlation, is flagged. An effect entered without a
+#'   standard error or a confidence interval gives no estimate, and a note says
+#'   so; it is still compared with the means and SDs of its row and with the
+#'   convention of its pool. For mdw, the entered mean change is compared with the difference
 #'   between the two means, and the correlation is the one implied by the entered
 #'   confidence interval. An interval that implies a correlation of 0, or a
 #'   within-group SMD computed as the SMD of two groups, means that the two time
@@ -306,6 +320,39 @@
 #'   Rows that report `r_pre_post_exp` are compared with the effect computed at
 #'   that correlation instead, and so are all rows when both `r_pre_post` and
 #'   `pre_post_to_smd` were passed to [convert_df()].
+#' - `r_row_range` (default `c(0, 0.99)`) and `r_row_rel_tolerance` (default
+#'   0.05): for a within-group row (dw, gw or mdw) that reports the pre and post
+#'   SDs of the group together with a statistic of its change: the SD, the
+#'   standard error or the confidence interval of the mean change, a paired t, F
+#'   or p-value, or a within-group d or g of the change-score type. These data
+#'   determine the pre-post correlation of the row (the SD of the change is the
+#'   mean change times the square root of n divided by t, and the correlation
+#'   follows from that SD and the two SDs). The methods of such a row differ
+#'   only by the correlation each was computed with, so their estimates and
+#'   intervals are not compared with one another. A statistic that no correlation
+#'   between -1 and 1 can produce from the two SDs, rounding included, is
+#'   flagged: the usual causes are a standard error entered as an SD, a statistic
+#'   or SDs that belong to another outcome or time point, and a wrong sample
+#'   size. A correlation that is possible but outside what a sample of that size
+#'   gives for a true correlation within `r_row_range` is flagged as unusual.
+#'   Otherwise an `[INFO]` note gives the correlation of the row, which can be
+#'   entered in `r_pre_post_exp` for the row to be computed with it; the
+#'   estimates are not changed. A p-value of 0.001 or less, or equal to a usual
+#'   threshold (0.05, 0.01), may be a bound and gives no correlation. Two change
+#'   statistics of one row are still compared when they do not give the same SD
+#'   of the change, and a within-group d or g of the raw-score type is compared
+#'   with what the means and SDs give for the usual standardizers. When the row
+#'   also holds an effect entered with `user_es_crude`, an entered effect (for
+#'   mdw, an entered interval) within `r_row_rel_tolerance` of what the change
+#'   statistic of the row gives, or within the rounding of the printed values,
+#'   is explained by the data of the row itself: a review may use the SD of the
+#'   change where a study reports one and assume a correlation for its other
+#'   studies only. Such a row is not held against the convention of its pool
+#'   when that convention uses a correlation in the same way; it is when the
+#'   pool is standardized without any correlation. In simulations, about 2
+#'   erroneous effects in 100 matched the change statistic of their row by
+#'   chance and were explained in this way; a smaller `r_row_rel_tolerance`
+#'   makes the match stricter.
 #' - `direction_disagreement_min` (default 0.1): the smallest and the largest
 #'   estimate are reported as pointing in opposite directions only when both are
 #'   at least this far from the null (analysis scale).
@@ -864,6 +911,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     names(route_es) <- list_order
     r_def_exp <- attr(object, "r_defaulted_exp")
     pp_explicit <- attr(object, "pre_post_explicit")
+    # the pre-post correlation convert_df() ran with (its argument, 0.8 when not passed)
+    r_pp_value <- attr(object, "conversion_args")$r_pre_post
 
     # info_used values ranked by the hierarchy actually in force -- the same
     # ordering_crude / ordering_adj this function already uses to select the reported
@@ -881,7 +930,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               z_transform = z_transform_used,
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
-                              pre_post_explicit = pp_explicit)
+                              pre_post_explicit = pp_explicit,
+                              r_pre_post_value = r_pp_value)
       res <- .flag_es_quality(res, measure, exp, "_adjusted", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
                               prop_to_es = prop_method, pre_post_to_smd = pp_method,
@@ -890,7 +940,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               z_transform = z_transform_used,
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
-                              pre_post_explicit = pp_explicit)
+                              pre_post_explicit = pp_explicit,
+                              r_pre_post_value = r_pp_value)
     } else {
       res <- .flag_es_quality(res, measure, exp, "", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
@@ -900,7 +951,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               z_transform = z_transform_used,
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
-                              pre_post_explicit = pp_explicit)
+                              pre_post_explicit = pp_explicit,
+                              r_pre_post_value = r_pp_value)
     }
   }
 

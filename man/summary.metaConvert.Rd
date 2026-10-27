@@ -311,7 +311,12 @@ endpoint statistics, or two pre-post change statistics, for a between-group
 effect) and are not two different estimators of the same data (two of the
 conversions of a median with its quartiles, its range or both, or a Pearson
 and a converted Spearman correlation). Intervals that do not overlap at all
-are reported whatever these conditions.
+are reported whatever these conditions. The intervals of a proportion with no
+event, or with events only, are not compared when the proportion entered is
+itself 0 or 1 (within its printed precision): the method computed from the
+counts applies a continuity correction, and the two intervals differ for that
+reason alone. An entered proportion that is not the one the counts give is
+still compared.
 \item \code{overlap_min_diff_smd} / \code{overlap_min_diff_r} / \code{overlap_min_diff_logor} /
 \code{overlap_min_diff_prop} / \code{overlap_min_diff_rel} (defaults 0.1 / 0.03 / 0.05 /
 0.01 / 0.05): smallest difference between the smallest and the largest
@@ -337,6 +342,11 @@ can produce such a ratio on correct data: a confidence interval adjusted for
 clustering beside the unadjusted summary data (in simulations, almost always
 once the design effect reaches 4), and a 2x2 table with an empty cell analysed
 with a continuity correction other than 0.5 in every cell.
+\item \code{se_route_ratio_max_empty_cell} (default 3): the ratio used in place of
+\code{se_route_ratio_max} when the 2x2 table of the row has an empty cell. The
+standard error of such a table is that of its continuity correction, and the
+usual corrections give standard errors up to about 3 times apart on correct
+tables.
 \item \code{r_implied_range} (default \code{c(0, 0.95)}) and \code{r_implied_tolerance} (default
 0.2): for a within-group effect (dw, gw or mdw) entered with \code{user_es_crude}
 on a row that also reports the pre/post means and SDs of the group, without a
@@ -351,14 +361,18 @@ rescaling to the raw-score metric) and a pre-post correlation within
 \code{r_implied_range}. If it can, an \verb{[INFO]} note gives the standardizer and the
 correlation it implies; if it cannot, the row is flagged with the range of
 values the means and SDs allow. A meta-analysis usually applies one formula
-to all its rows: when at least three rows of a pool, and at least three
-quarters of those the means and SDs can reproduce, follow the same convention
-(the same standardizer, or the same correlation within 0.03), a note on the
-first of them states it, with the arguments of \code{\link[=convert_df]{convert_df()}} that reproduce
-the entered effects. The rows that follow the convention then carry no note
-of their own, and a row that is more than \code{r_implied_tolerance} away from it
-in correlation (10\% in effect for a standardizer without correlation) is
-flagged. For mdw, the entered mean change is compared with the difference
+to all its rows: when at least three rows of a pool, and at least a share
+\code{r_implied_share} (default 0.75) of those the means and SDs can reproduce,
+follow the same convention (the same standardizer, or the same correlation
+within 0.03), a note on the first of them states it, with the arguments of
+\code{\link[=convert_df]{convert_df()}} that reproduce the entered effects. The rows that follow the
+convention then carry no note of their own, and a row that is more than
+\code{r_implied_tolerance} away from it in correlation, or more than
+\code{r_implied_rel_tolerance} (default 0.10, that is 10\%) in effect for a
+standardizer without correlation, is flagged. An effect entered without a
+standard error or a confidence interval gives no estimate, and a note says
+so; it is still compared with the means and SDs of its row and with the
+convention of its pool. For mdw, the entered mean change is compared with the difference
 between the two means, and the correlation is the one implied by the entered
 confidence interval. An interval that implies a correlation of 0, or a
 within-group SMD computed as the SMD of two groups, means that the two time
@@ -368,6 +382,39 @@ three quarters of its rows, or all of them in a pool of one or two rows).
 Rows that report \code{r_pre_post_exp} are compared with the effect computed at
 that correlation instead, and so are all rows when both \code{r_pre_post} and
 \code{pre_post_to_smd} were passed to \code{\link[=convert_df]{convert_df()}}.
+\item \code{r_row_range} (default \code{c(0, 0.99)}) and \code{r_row_rel_tolerance} (default
+0.05): for a within-group row (dw, gw or mdw) that reports the pre and post
+SDs of the group together with a statistic of its change: the SD, the
+standard error or the confidence interval of the mean change, a paired t, F
+or p-value, or a within-group d or g of the change-score type. These data
+determine the pre-post correlation of the row (the SD of the change is the
+mean change times the square root of n divided by t, and the correlation
+follows from that SD and the two SDs). The methods of such a row differ
+only by the correlation each was computed with, so their estimates and
+intervals are not compared with one another. A statistic that no correlation
+between -1 and 1 can produce from the two SDs, rounding included, is
+flagged: the usual causes are a standard error entered as an SD, a statistic
+or SDs that belong to another outcome or time point, and a wrong sample
+size. A correlation that is possible but outside what a sample of that size
+gives for a true correlation within \code{r_row_range} is flagged as unusual.
+Otherwise an \verb{[INFO]} note gives the correlation of the row, which can be
+entered in \code{r_pre_post_exp} for the row to be computed with it; the
+estimates are not changed. A p-value of 0.001 or less, or equal to a usual
+threshold (0.05, 0.01), may be a bound and gives no correlation. Two change
+statistics of one row are still compared when they do not give the same SD
+of the change, and a within-group d or g of the raw-score type is compared
+with what the means and SDs give for the usual standardizers. When the row
+also holds an effect entered with \code{user_es_crude}, an entered effect (for
+mdw, an entered interval) within \code{r_row_rel_tolerance} of what the change
+statistic of the row gives, or within the rounding of the printed values,
+is explained by the data of the row itself: a review may use the SD of the
+change where a study reports one and assume a correlation for its other
+studies only. Such a row is not held against the convention of its pool
+when that convention uses a correlation in the same way; it is when the
+pool is standardized without any correlation. In simulations, about 2
+erroneous effects in 100 matched the change statistic of their row by
+chance and were explained in this way; a smaller \code{r_row_rel_tolerance}
+makes the match stricter.
 \item \code{direction_disagreement_min} (default 0.1): the smallest and the largest
 estimate are reported as pointing in opposite directions only when both are
 at least this far from the null (analysis scale).
