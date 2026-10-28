@@ -151,7 +151,16 @@ PKG_ROOT <- .check_package_root()
 ## routes (elles passent par les routes du t apparie) et le decompte re-epingle (23 routes
 ## prennent pre_post_to_smd, 19 avant) ; d'ici la regeneration des neuf agregats,
 ## 1824 + le meme echec de fraicheur.
-BASELINE <- c(main = 11205L, archived = 7355L, sims = 1825L)
+## 2026-10-27 (lot 5, commit 5 = tag eval-set2 : la correlation pre-post qu'une ligne
+## intra-groupe donne elle-meme, par ses SD pre/post et une statistique de son changement).
+## main 11205 -> 11594 (+389) : test-fixture-prepost-reviews.R (191),
+## test-flags-within-row-correlation.R (88), test-flags-within-own-data.R (86) et
+## test-flags-proportion-at-bound.R (8), nouveaux ; test-flags-within-implied-r.R 343 -> 356,
+## test-paired-d-pipeline.R 201 -> 203, test-flags-precision-routes.R 48 -> 49 ; les 107
+## autres fichiers a leur compte. archived inchange (7355, 1 skip, fichier par fichier). sims
+## 1825 apres la regeneration des neuf agregats des etudes 04, 05, 06, 09 et 10 le meme jour
+## (avant elle, 1824 + l'echec de fraicheur, internal_flags.R seul).
+BASELINE <- c(main = 11594L, archived = 7355L, sims = 1825L)
 
 
 .report <- function(label, r, key = NULL) {
