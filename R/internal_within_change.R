@@ -186,19 +186,116 @@
   out
 }
 
+#' What the printed precision leaves open on the pre and post SDs of a within-group row
+#'
+#' Each SD is read as .time_point_sd() reads it: the SD when the time point reports one,
+#' else its SE times sqrt(n), else its 95% CI (width over 2 qt(.975, n - 1), times
+#' sqrt(n)). The pad is half a unit of the printed decimals of what was read, carried
+#' through the same conversion: an SE printed to one decimal at n = 100 leaves +-0.5 on
+#' the SD, the two bounds of an interval a full unit on its width. Values of one kind
+#' printed together share their precision (the largest of the set: a trailing zero is not
+#' stored).
+#'
+#' @param x the raw data of the object
+#' @param idx row map from the result rows to the rows of `x`
+#' @param n_arm group size, one per result row
+#' @return list(pre, post): the pad of each SD, NA where the time point has no dispersion
+#' @noRd
+.within_sd_pad <- function(x, idx, n_arm) {
+  n <- length(idx)
+  num <- function(nm) {
+    if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]])))[idx] else rep(NA_real_, n)
+  }
+  cells <- lapply(c(pre = "mean_pre", post = "mean"), function(s) {
+    list(sd = num(paste0(s, "_sd_exp")), se = num(paste0(s, "_se_exp")),
+         lo = num(paste0(s, "_ci_lo_exp")), up = num(paste0(s, "_ci_up_exp")))
+  })
+  if (!n) return(list(pre = numeric(0), post = numeric(0)))
+  n_ok <- is.finite(n_arm) & n_arm >= 2
+  sqn <- sqrt(ifelse(n_ok, n_arm, NA_real_))
+  q <- suppressWarnings(stats::qt(0.975, ifelse(n_ok, n_arm - 1, NA_real_)))
+  pad_sd <- 0.5 * 10^(-.printed_dec_max(cells$pre$sd, cells$post$sd))
+  pad_se <- 0.5 * 10^(-.printed_dec_max(cells$pre$se, cells$post$se)) * sqn
+  pad_ci <- 10^(-.printed_dec_max(cells$pre$lo, cells$pre$up, cells$post$lo, cells$post$up)) /
+    (2 * q) * sqn
+  lapply(cells, function(cc) {
+    # the precedence of .time_point_sd(): an SD, else a positive SE, else a positive width
+    is_sd <- !is.na(cc$sd)
+    is_se <- !is_sd & !is.na(.positive_or_na(cc$se))
+    is_ci <- !is_sd & !is_se & !is.na(.positive_or_na(.ci_width(cc$lo, cc$up)))
+    ifelse(is_sd, pad_sd, ifelse(is_se, pad_se, ifelse(is_ci, pad_ci, NA_real_)))
+  })
+}
+
+#' The smallest or the largest correlation the rounding of a row allows
+#'
+#' r = (a^2 + b^2 - c^2) / (2 a b) over the box a in s0 +- p0, b in s1 +- p1, at one SD of
+#' the change c = `sdc` (r falls as c rises, so the smallest r is read at the upper end of
+#' c and the largest at the lower end). Along a with b fixed, r is convex (b > c) or
+#' increasing (b <= c), and the same along b: the largest value is at a corner, the
+#' smallest at a corner or where an edge has its minimum, a = sqrt(b^2 - c^2) (r = a / b
+#' there), or the same with a and b exchanged.
+#' @param end "min" or "max"
+#' @noRd
+.r_box <- function(s0, s1, p0, p1, sdc, end = c("min", "max")) {
+  end <- match.arg(end)
+  rf <- function(a, b) (a^2 + b^2 - sdc^2) / (2 * a * b)
+  a_lo <- pmax(s0 - p0, s0 * 1e-6); a_hi <- s0 + p0
+  b_lo <- pmax(s1 - p1, s1 * 1e-6); b_hi <- s1 + p1
+  v <- list(rf(a_lo, b_lo), rf(a_lo, b_hi), rf(a_hi, b_lo), rf(a_hi, b_hi))
+  if (end == "max") return(Reduce(pmax, v))
+  edge <- function(fixed, lo, hi) {
+    other <- sqrt(pmax(fixed^2 - sdc^2, 0))
+    ifelse(fixed > sdc & other >= lo & other <= hi, other / fixed, Inf)
+  }
+  Reduce(pmin, c(v, list(edge(b_lo, a_lo, a_hi), edge(b_hi, a_lo, a_hi),
+                         edge(a_lo, b_lo, b_hi), edge(a_hi, b_lo, b_hi))))
+}
+
+#' The correlation of a row as it is advised for r_pre_post_exp
+#'
+#' Two decimals when that value is below 1 and within `tol` of the correlations the
+#' rounding of the row's own values allows ([lo, hi]): the distance at which the check of
+#' a supplied correlation stays silent. Otherwise as many decimals as keep it below 1 in
+#' absolute value and inside [lo, hi] (0.996, not 1.00), so that passing it reproduces the
+#' row. NA for a correlation of 1 or more in absolute value: no such value can be passed
+#' (the paired variance is 0 there and the routes give no estimate).
+#' @noRd
+.r_advice_txt <- function(r, lo, hi, tol = 0.03) {
+  if (!is.finite(r) || abs(r) >= 1) return(NA_character_)
+  inside <- function(x, e) {
+    (!is.finite(lo) || x >= lo - e) && (!is.finite(hi) || x <= hi + e)
+  }
+  fmt <- function(x, d) formatC(x + 0, format = "f", digits = d)
+  x <- round(r, 2)
+  if (abs(x) < 1 && inside(x, tol)) return(fmt(x, 2))
+  for (d in 3:6) {
+    x <- round(r, d)
+    if (abs(x) < 1 && inside(x, 1e-12)) return(fmt(x, d))
+  }
+  for (d in 3:6) {
+    x <- round(r, d)
+    if (abs(x) < 1) return(fmt(x, d))
+  }
+  NA_character_
+}
+
 #' The correlation of each row from its pre/post SDs and its change statistics
 #'
 #' @param cs the result of .within_change_stats()
 #' @param s0,s1 the pre and post SDs of each row (the ones the pre/post route used)
-#' @param s_pad what the printed precision of the two SDs leaves open on each
+#' @param s_pad,s_pad1 what the printed precision leaves open on the pre SD and on the
+#'   post SD (.within_sd_pad()); `s_pad1` defaults to `s_pad`
 #' @return list: n x K matrices `r`, `r_lo`, `r_hi`, `judged` (the statistic can be read
 #'   against these SDs), `coherent` (a correlation in [-1, 1] gives it, within rounding),
 #'   `too_small` / `too_large` (the SD of the change is below |s0 - s1| or above s0 + s1);
 #'   per row, `prim` (the statistic the correlation of the row is read from, the most
 #'   direct coherent one), `r_row`, `r_row_lo`, `r_row_hi`, `sdc_min`, `sdc_max` (the
-#'   SDs of the change the two SDs allow)
+#'   SDs of the change the two SDs allow). `r_lo` / `r_hi` carry the rounding of the
+#'   statistic and of the two SDs (.r_box()).
 #' @noRd
-.within_row_r <- function(cs, s0, s1, s_pad) {
+.within_row_r <- function(cs, s0, s1, s_pad, s_pad1 = s_pad) {
+  force(s_pad1)
   n <- nrow(cs$present); K <- ncol(cs$present)
   mk <- function(v = NA_real_) matrix(v, nrow = n, ncol = K, dimnames = dimnames(cs$present))
   r <- mk(); r_lo <- mk(); r_hi <- mk()
@@ -207,9 +304,10 @@
   r_row <- r_row_lo <- r_row_hi <- rep(NA_real_, n)
   sd_ok <- is.finite(s0) & is.finite(s1) & s0 > 0 & s1 > 0
   s_pad[!is.finite(s_pad)] <- 0
+  s_pad1[!is.finite(s_pad1)] <- 0
   A <- s0^2 + s1^2; B <- s0 * s1
-  sdc_min <- pmax(abs(s0 - s1) - 2 * s_pad, 0)
-  sdc_max <- s0 + s1 + 2 * s_pad
+  sdc_min <- pmax(abs(s0 - s1) - s_pad - s_pad1, 0)
+  sdc_max <- s0 + s1 + s_pad + s_pad1
   for (k in seq_len(K)) {
     # read against these SDs: the statistic gives an SD of the change (a paired t without
     # any mean change gives none)
@@ -219,8 +317,11 @@
     if (cs$sd_type[k]) ok <- ok & !(cs$chg_ok[, k] %in% FALSE)
     judged[, k] <- ok
     r[ok, k] <- ((A - cs$sdc[, k]^2) / (2 * B))[ok]
-    r_lo[ok, k] <- ((A - cs$sdc_hi[, k]^2) / (2 * B))[ok]
-    r_hi[ok, k] <- ((A - cs$sdc_lo[, k]^2) / (2 * B))[ok]
+    # the rounding of the two SDs as well as that of the statistic
+    if (any(ok)) {
+      r_lo[ok, k] <- .r_box(s0[ok], s1[ok], s_pad[ok], s_pad1[ok], cs$sdc_hi[ok, k], "min")
+      r_hi[ok, k] <- .r_box(s0[ok], s1[ok], s_pad[ok], s_pad1[ok], cs$sdc_lo[ok, k], "max")
+    }
     too_small[, k] <- ok & cs$sdc_hi[, k] < sdc_min
     too_large[, k] <- ok & cs$sdc_lo[, k] > sdc_max
     coherent[ok, k] <- !(too_small[ok, k] | too_large[ok, k])

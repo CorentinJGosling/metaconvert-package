@@ -35,11 +35,15 @@ test_that("B1: the closed form of omega does not 'diverge at k = 3'", {
   }
 })
 
-test_that("B2: V46 gives study 11's reason, not tau-equivalence", {
+test_that("B2: V46 names the published practice, not tau-equivalence", {
   d <- data.frame(study_id = "a", omega = 0.85, n_sample = 200, n_items = 10)
   f <- as.data.frame(.q(summary(.q(convert_df(d, measure = "omega", verbose = FALSE,
                                               split_adjusted = FALSE)), flags = TRUE)))$flags
-  expect_match(f, "no worse calibrated for omega than for alpha from 8 items on", fixed = TRUE)
+  # Re-pinned on 2026-11-02: the maintainer ruled that user-visible text quotes no
+  # simulation figures (a separate paper will), so the message keeps its reason in
+  # words and the figures are recorded in CLAUDE.md only.
+  expect_match(f, "as the published omega reliability generalisations do", fixed = TRUE)
+  expect_false(grepl("from 8 items on", f, fixed = TRUE))
   expect_false(grepl("tau-equivalence", f, fixed = TRUE))
 })
 
@@ -53,40 +57,34 @@ test_that("B4: every Tier-2 C code is used once", {
   expect_true(any(grepl("# C13: Extreme transformed proportion", src, fixed = TRUE)))
 })
 
-test_that("B5: V31 quotes the shipped aggregate of study 10a", {
+test_that("B5: V31 keeps its opening and quotes no simulation figures", {
   f <- as.data.frame(.q(summary(.q(convert_df(data.frame(icc = 0.8, n_sample = 50, n_measurements = 2),
                                               measure = "icc", verbose = FALSE)),
                                 flags = TRUE)))$flags_crude
   expect_match(f, "[INFO] ICC agreement-type SE", fixed = TRUE)          # pinned opening
-  expect_match(f, "0.825 / 0.654 / 0.295 / 0.142 at n = 20 / 50 / 200 / 1000", fixed = TRUE)
-  expect_match(f, "0.929 / 0.898 / 0.780 / 0.419", fixed = TRUE)
+  # Re-pinned on 2026-11-02: the maintainer ruled that user-visible text quotes no
+  # simulation figures (a separate paper will), so the message keeps its reason in
+  # words and the figures are recorded in CLAUDE.md only.
+  expect_match(f, "increasingly so at larger n", fixed = TRUE)
+  expect_false(grepl("0.825", f, fixed = TRUE))
+  expect_false(grepl("coverage", f, fixed = TRUE))
   expect_false(grepl("0.32 at n = 200", f, fixed = TRUE))
-  # and those numbers ARE the aggregate, where the simulations are beside the package
-  root <- .src_root()
-  skip_if(is.na(root), "package sources not available")
-  agg <- file.path(root, "simulations", "data", "aggregated", "10a_icc_agreement_coverage_nrep1000.csv")
-  skip_if_not(file.exists(agg), "simulation aggregates not available")
-  a <- utils::read.csv(agg)
-  a <- a[a$method == "agreement" & a$target == "population" & a$k == 2 & a$icc == 0.8, ]
-  for (s in c(0.5, 0.2)) {
-    z <- a[a$rater_share == s, ]
-    z <- z[order(z$n), ]
-    expect_match(f, paste(sprintf("%.3f", z$coverage), collapse = " / "), fixed = TRUE,
-                 label = paste("share", s))
-  }
 })
 
-test_that("B6: ?compute_sem says at which agreement ICC its coverage figures were measured", {
+test_that("B6: ?compute_sem gives no simulation figures and names no audit script", {
   root <- .src_root()
   skip_if(is.na(root), "package sources not available")
   # the help text only (the #' lines): re-pinned on 2026-09-29, when the maintainer ruled
-  # that public text names no audit script; the source of the figures is the audit's
-  # script 63, cited in the code comments and in CLAUDE.md, not in ?compute_sem
+  # that public text names no audit script, and again on 2026-11-02, when he ruled that
+  # the help pages give no figures from simulations (a separate paper will): the
+  # coverage figures measured at an agreement ICC of 0.85 left ?compute_sem, whose
+  # caveat on agreement ICCs is now qualitative
   lines <- readLines(file.path(root, "R", "psychometric_utils.R"), warn = FALSE)
   src <- paste(lines[grepl("^\\s*#'", lines)], collapse = " ")
   src <- gsub("#'", " ", src, fixed = TRUE)
   src <- gsub("[[:space:]]+", " ", src)
-  expect_match(src, "an agreement ICC of 0.85", fixed = TRUE)
+  expect_false(grepl("an agreement ICC of 0.85", src, fixed = TRUE))
+  expect_match(src, "best read as a lower bound on the uncertainty", fixed = TRUE)
   expect_false(grepl("script 63", src, fixed = TRUE))
   # the old unsourced figures are gone
   expect_false(grepl("0.61 times the empirical sampling SD", src, fixed = TRUE))

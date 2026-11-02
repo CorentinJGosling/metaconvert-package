@@ -121,5 +121,5 @@ Sedgwick, P. (2013). What is number needed to treat (NNT)? Bmj, 347.
 
 Altman, D. G. (1998). Confidence intervals for the number needed to treat. BMJ, 317(7168), 1309-1312.
 
-Wen, S., Zhang, L., & Yang, B. (2005). Two approaches to incorporate clinical data uncertainty into number needed to treat. Journal of Clinical Pharmacy and Therapeutics, 30(2), 105-109.
+Wen, L., Badgett, R., & Cornell, J. (2005). Number needed to treat: a descriptor for weighing therapeutic options. American Journal of Health-System Pharmacy, 62, 2031-2036.
 }

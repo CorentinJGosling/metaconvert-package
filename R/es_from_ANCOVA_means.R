@@ -93,6 +93,12 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
                                     ancova_mean_sd_exp, ancova_mean_sd_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # A scalar argument beside vector siblings is recycled before anything is sized from
+  # it: a scalar ancova_mean_exp gave every row row 1's md and md interval (2026-11-02).
+  .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp",
+                        "ancova_mean_sd_exp", "ancova_mean_sd_nexp", "cov_outcome_r",
+                        "n_cov_ancova", "reverse_ancova_means"),
+                        environment(), "es_from_ancova_means_sd")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
@@ -209,6 +215,10 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
                                     ancova_mean_se_exp, ancova_mean_se_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp",
+                        "ancova_mean_se_exp", "ancova_mean_se_nexp", "cov_outcome_r",
+                        "n_cov_ancova", "reverse_ancova_means"),
+                        environment(), "es_from_ancova_means_se")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
@@ -314,6 +324,11 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
                                     ancova_mean_nexp, ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_ci_lo_exp",
+                        "ancova_mean_ci_up_exp", "ancova_mean_nexp", "ancova_mean_ci_lo_nexp",
+                        "ancova_mean_ci_up_nexp", "cov_outcome_r", "n_cov_ancova",
+                        "reverse_ancova_means"),
+                        environment(), "es_from_ancova_means_ci")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))

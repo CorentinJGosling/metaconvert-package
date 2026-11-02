@@ -105,12 +105,16 @@ test_that("a near-degenerate SE pool now survives metafor::rma()", {
 # alpha rows near -2.12, carrying ~19x the correct inverse-variance weight
 # ((0.08635463 / 0.02)^2 = 18.64 on this fixture).
 # ---------------------------------------------------------------------------
+# The user row is typed "alpha" since 2026-11-02: it was typed "omega", and a value typed
+# as another measure of the package than the one analysed is no longer passed through
+# at all (an omega is not an alpha, whatever the scale). The scale refusal pinned below
+# is unchanged for a value of the measure analysed.
 mk_user_dat <- function() {
   data.frame(
     study_id = c("native", "via_user"),
     cronbach_alpha = c(0.88, NA), n_sample = c(300, 300), n_items = c(10, 10),
     user_es_crude = c(NA, 0.91), user_se_crude = c(NA, 0.02),
-    user_es_original_measure_crude = c(NA, "omega"),
+    user_es_original_measure_crude = c(NA, "alpha"),
     user_es_target_measure_crude = c(NA, "alpha")
   )
 }

@@ -89,11 +89,7 @@ margins determine the 2x2 table, and the standard error is the Woolf SE of that 
 Otherwise the standard error is imputed, and it is too wide. The function averages the
 log-OR variance over every table compatible with the OR and the case/control margins,
 and near-empty tables, whose variance is very large, count as much as plausible ones.
-In simulated studies the median ratio of imputed to true SE was about 1.3, rising from
-1.1 to 1.35 in studies of 50 participants to 1.45 to 1.65 in studies of 1000, at fixed
-exposure prevalence. Such a study gets little more than half its correct
-inverse-variance weight, and because the inflation grows with study size it also
-shifts the pooled estimate.
+Such a study gets too little weight in the pool.
 
 Prefer \code{\link[=es_from_or_se]{es_from_or_se()}}, \code{\link[=es_from_or_ci]{es_from_or_ci()}} or \code{\link[=es_from_or_pval]{es_from_or_pval()}} whenever the source
 reports a standard error, a confidence interval or a p-value. \code{\link[=convert_df]{convert_df()}} does this

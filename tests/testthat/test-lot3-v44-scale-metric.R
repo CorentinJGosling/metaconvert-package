@@ -54,22 +54,24 @@ test_that("the default metric is unchanged: a sum score as before", {
   expect_match(.v44(d), "nearer endpoint of 0.12", fixed = TRUE)
 })
 
-test_that("V44 states the I-squared overstatement, with the coefficient's own c range", {
+test_that("V44 states the consequence for I-squared, without simulation figures", {
   f <- .v44(.base(scale_mean = 12 * 1.5))
-  expect_match(f, "(c - 1)(1 - I-squared)", fixed = TRUE)
-  expect_match(f, "1 - 1/c at zero true heterogeneity", fixed = TRUE)
-  expect_match(f, "c (true variance / reported variance) = 1.5-3.8", fixed = TRUE)
-  expect_match(f, "5 to 28 points at a reported 90%", fixed = TRUE)
+  # Re-pinned on 2026-11-02: the maintainer ruled that user-visible text quotes no
+  # simulation figures (a separate paper will), so the message keeps its reason in
+  # words and the figures are recorded in CLAUDE.md only.
+  expect_match(f, "standard error is too small here, which overstates I-squared, ", fixed = TRUE)
+  expect_match(f, "tau-squared and the prediction interval of the pool", fixed = TRUE)
+  expect_false(grepl("1.5-3.8", f, fixed = TRUE))
+  expect_false(grepl("points at a reported", f, fixed = TRUE))
   expect_false(grepl("negligible", f, fixed = TRUE))
   o <- data.frame(study_id = "s", omega = 0.85, n_sample = 300, n_items = 12,
                   n_response_categories = 5, scale_min = 1, scale_mean = 12 * 1.5)
   fo <- .v44(o, measure = "omega", omega_se_source = "closed_form")
   expect_match(fo, "closed-form (n, k) omega standard error", fixed = TRUE)
-  expect_match(fo, "= 1.6-4.3", fixed = TRUE)
   # the mild band
   fm <- .v44(.base(scale_mean = 12 * 1.96))                     # (1.96 - 1)/4 = 0.24
   expect_match(fm, "[INFO] Floor effect", fixed = TRUE)
-  expect_match(fm, "= 1.06-1.42", fixed = TRUE)
+  expect_false(grepl("1.06-1.42", fm, fixed = TRUE))
 })
 
 test_that("the identity behind the message: 1 - I2_true = c (1 - I2_reported) at equal v", {

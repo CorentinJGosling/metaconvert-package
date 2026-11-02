@@ -63,52 +63,33 @@ confidence interval when there is one, otherwise from the degrees of freedom set
 by \code{sem_df}.
 }
 \details{
-\strong{Which scale.} An SEM is a standard deviation, so it is pooled as one: on the
-log scale, where the sampling variance does not depend on the SEM itself. On the raw
-scale the standard error is proportional to the SEM, so an inverse-variance pool
-leans towards the studies with the smallest SEMs. Back-transform a pooled log-SEM,
-and derive the smallest detectable change from it, with \code{\link{sem_backtransform}}:
+An SEM is a standard deviation, so it is pooled on the log scale, where its sampling
+variance does not depend on the SEM itself (Nakagawa et al., 2015). On the raw scale
+the standard error is proportional to the SEM, and an inverse-variance pool leans
+towards the studies with the smallest SEMs. \code{\link{sem_backtransform}} returns a
+pooled log SEM to score units and gives the smallest detectable change at any level:
 SDC95, SDC90 and SDC67 are the same pooled SEM times 1.96 sqrt(2), 1.645 sqrt(2) and
-sqrt(2), so there is nothing to gain from three separate meta-analyses.
+sqrt(2), so one meta-analysis is enough.
 
-\strong{Which degrees of freedom.} For a test-retest SEM on two occasions both
-options give \eqn{df = n - 1}. They differ for an SEM derived from more occasions or
-raters, and above all for an SEM derived from Cronbach's alpha or omega. There the
-strict parallel-items normal model gives \eqn{df = (n - 1)(k - 1)}, with k the
-number of items, and that model is optimistic on real Likert items. In simulations
-(congeneric items, k = 5 or 10, n = 30 to 1000), the reported standard error was
-this many times the empirical one:\tabular{lll}{
-   items \tab \code{sem_df = "nk"} \tab \code{sem_df = "n"} \cr
-   normal or symmetric, 5-point \tab 0.92 to 1.01 \tab 1.9 to 3.0 \cr
-   skewed, 5-point \tab 0.71 to 0.83 \tab 1.6 to 2.2 \cr
-   severe floor \tab 0.48 to 0.59 \tab 1.1 to 1.5 \cr
-   binary \tab 0.34 to 0.46 \tab 0.86 to 1.12 \cr
-}
-
-
-In a pooled SDC (nine 4-point items), both choices gave the same SDC and a
-confidence interval that covered. Under a floor, \code{"nk"} put an I-squared of 71
-to 78\% on a pool with no heterogeneity, while \code{"n"} let the prediction interval
-cover 0.90 to 0.92 when the SEMs did vary. \code{sem_df = "n"} is the conservative
-default. \code{"nk"} reproduces the strict model, as does
+For a test-retest SEM on two occasions, both \code{sem_df} options give
+\eqn{df = n - 1}. They differ for an SEM from more occasions or raters, and above all
+for one from alpha or omega, where the strict parallel-items model gives
+\eqn{df = (n - 1)(k - 1)} with k the number of items. That model is optimistic for
+skewed or binary items, where \code{"nk"} gives too small a standard error and can
+inflate the heterogeneity of a pool. The default \code{"n"} is conservative.
+\code{"nk"} reproduces the strict model, as does
 \code{\link{compute_sem}(n_measurements = n_items)}.
 
-\strong{Where the standard error comes from.} A reported \code{sem_se}, then a
-reported confidence interval (read at its bounds and returned at them), then the
-variance from the degrees of freedom. The returned \code{sem_se_source} says which.
-\code{sem_natural} keeps the SEM in score units, whatever the analysis scale.
+The standard error comes from a reported \code{sem_se}, then from a reported
+interval (returned at its bounds), and otherwise from the degrees of freedom;
+\code{sem_se_source} says which, and \code{sem_natural} keeps the SEM in score
+units. On the log scale, the bounds of a reported interval take the same
+\eqn{1/(2\,df)} correction as the SEM, so the estimate stays inside the interval and
+the weight is unchanged.
 
-\strong{A reported interval on the log scale.} Its bounds go through the same map as
-the SEM and come back at \eqn{\ln(bound) + 1/(2\,df)}, so the bias-corrected estimate
-stays inside the interval that the study reported around its SEM. The width, hence
-the standard error and the weight, is unchanged. For an exact chi-square interval
-this costs a little coverage (0.935 at n = 10, 0.949 at n = 100); leaving the
-estimate uncorrected instead would bias the pooled log SEM by \eqn{-1/(2\,df)} on
-every row that reports an interval.
-
-\strong{Units.} An SEM is in the instrument's raw units, so a pool must hold one
-instrument version and one scoring (raw scores and T-scores cannot be pooled).
-Nothing in the data can check this; split the analysis by version and scoring.
+An SEM is in the units of the instrument, so a pool must hold one version and one
+scoring of it (raw scores and T-scores cannot be pooled). The package cannot check
+this: split the analysis by version and scoring.
 }
 \examples{
 es_from_sem(sem = 2.1, n_sample = 120)

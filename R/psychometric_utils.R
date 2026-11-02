@@ -130,83 +130,43 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'
 #' \deqn{SEM = SD \times \sqrt{1 - ICC}}
 #'
-#' The sampling variance of the SEM is computed in one of two ways:
+#' Its sampling variance is computed in one of two ways:
 #'
-#' 1. **When \code{icc_se} is supplied**, the ICC is treated as an external
-#' estimate, independent of the within-sample SD, and the bivariate delta method
-#' (with zero covariance) is used:
+#' 1. When \code{icc_se} is supplied, the ICC is treated as an estimate independent of
+#' the SD, and the delta method is used:
 #' \deqn{Var(SEM) = \frac{SD^2}{4(1 - ICC)} \times Var(ICC) + (1 - ICC) \times Var(SD)}
-#' with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}.
+#' with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}. The
+#' interval is then the Wald interval \eqn{SEM \pm 1.96 \times SE}, truncated at 0.
 #'
-#' 2. **When \code{icc_se} is not supplied**, the ICC and SD are assumed to come
-#' from the same reliability sample, where they are strongly positively
-#' correlated. The SEM, \eqn{SD\sqrt{1 - ICC}}, then equals the within-subject
-#' residual root mean square \eqn{\sqrt{MSE}}, and \eqn{MSE / \sigma_e^2} follows a
-#' scaled chi-square with \eqn{(n-1)(k-1)} degrees of freedom. The leading-order
-#' sampling variance implied by that chi-square is
+#' 2. When \code{icc_se} is not supplied, the ICC and the SD are taken to come from the
+#' same sample. The SEM is then the residual root mean square of that sample, on
+#' \eqn{df = (n - 1)(k - 1)} degrees of freedom with k = \code{n_measurements}:
 #' \deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}
-#' where \eqn{k} is the number of measurement occasions or raters
-#' (\code{n_measurements}, default 2 for test-retest). Treating the same-sample SD
-#' and ICC as independent (the delta method of case 1) would overestimate this
-#' variance by roughly 2-6x, so the same-sample form is used instead. At small
-#' degrees of freedom the reported standard error runs slightly below the true
-#' sampling SD of the SEM (0.974 of it at \eqn{df = 4}, 0.987 at \eqn{df = 9}, 0.995
-#' at \eqn{df = 24}), so it is at most about 2.6% too small. The interval below does
-#' not depend on this variance.
-#'
-#' The 95% interval also depends on the case. In the same-sample case the degrees of
-#' freedom \eqn{df = (n - 1)(k - 1)} are known, so the exact chi-square interval
+#' and the interval is the exact chi-square interval
 #' \deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}
-#' is returned; a symmetric Wald interval would cover less at small df (89.7%
-#' instead of 95% at n = 10, k = 2). When \code{icc_se} is supplied, the degrees of
-#' freedom behind the external estimate are unknown, so the Wald interval
-#' \eqn{SEM \pm 1.96 \times SE}, truncated at 0, is kept.
+#' Treating a same-sample SD and ICC as independent, as in case 1, would overstate the
+#' variance.
 #'
-#' **The scale warning.** \code{compute_sem()} warns of a possible scale mix-up
-#' when a supplied \code{icc_se} exceeds \eqn{1 - \rho} or, when \code{n_sample} is
-#' known, \eqn{3 (1 - \rho) / \sqrt{n - 2}}. A coefficient-scale standard error from
-#' a sample of that size cannot be larger (for alpha and for a k-measurement ICC
-#' alike, \eqn{se_{raw} \le 2 (1 - \rho) / \sqrt{n - 2}}). The second test matters in
-#' large samples, where a standard error on the \eqn{\ln(1 - \rho)} scale shrinks like
-#' \eqn{1/\sqrt{n}} and falls below \eqn{1 - \rho}: at \eqn{\rho = 0.944} and
-#' n = 1500 it is 0.050 against 0.056, although it is 17.9 times
-#' (\eqn{1/(1 - \rho)}) the coefficient-scale value. The warning can misfire when the
-#' reliability comes from a much smaller sample than \code{sd}. The value is always
-#' used as given.
+#' The second case is exact for a consistency ICC(3,1). For an absolute-agreement
+#' ICC(2,1), the default of \code{\link{es_from_icc}}, \eqn{SD^2 (1 - ICC)} also
+#' contains the systematic variance between raters or occasions, which rests on only
+#' \eqn{k - 1} degrees of freedom. The standard error and the interval are then too
+#' small, more so as n grows, and are best read as a lower bound on the uncertainty.
 #'
-#' **ICC type.** The same-sample variance and interval are calibrated for a
-#' consistency ICC(3,1), where \eqn{SD^2 (1 - ICC) = MSE} exactly. For an
-#' absolute-agreement ICC(2,1), the default of \code{\link{es_from_icc}},
-#' \eqn{SD^2 (1 - ICC)} also contains the systematic rater or occasion variance,
-#' whose sampling error rests on only \eqn{k - 1} degrees of freedom. The standard
-#' error is then too small, and more so as n grows, as for the ICC itself (see
-#' \code{\link{es_from_icc}}). In simulations with two occasions, an occasion effect
-#' worth 5% of the total variance and an agreement ICC of 0.85, the reported standard
-#' error was 0.66 times the empirical one at n = 30 and 0.40 times at n = 100 (95%
-#' coverage 0.803 and 0.515). The larger the occasion's share of the error, the worse
-#' the coverage: 0.870 and 0.678 at an agreement ICC of 0.80, 0.623 and 0.298 at 0.90.
-#' Summary data hold no rater-variance component to widen it with, so the formula is
-#' still applied. With an agreement ICC and a plausible systematic occasion or rater
-#' effect, read the standard error and interval as a lower bound on the uncertainty. A
-#' consistency ICC is unaffected (coverage 0.927 to 0.956 in the same simulations).
+#' For an alpha or an omega taken from the same table as the SD, do not pass
+#' \code{icc_se}, although \code{es_from_cronbach_alpha()} and \code{es_from_omega()}
+#' return one: set \code{n_measurements = n_items} instead. The strict model behind it
+#' is optimistic for skewed items (see \code{\link{es_from_sem}}).
 #'
-#' **Alpha or omega from the same table as the SD.** In a reliability generalisation,
-#' the coefficient and the SD usually come from the same table of the same study. The
-#' coefficient is then not an external estimate: do not pass \code{icc_se}, even though
-#' \code{es_from_cronbach_alpha()} and \code{es_from_omega()} return one. Passing it
-#' switches to the delta method of case 1, which treats the two as independent and
-#' overstates the SEM standard error (by 42% on a real 47-item row, even against the
-#' same-sample form with the default \code{n_measurements = 2}). Set
-#' \code{n_measurements = n_items} instead. The strict model behind it is accurate for
-#' symmetric items but optimistic for skewed or floor-affected Likert items, while
-#' \eqn{df = n - 1} is too conservative on Likert items; for binary items even
-#' \eqn{df = n - 1} can be too small (see \code{\link{es_from_sem}} for the simulated
-#' ratios). \code{convert_df(measure = "sem")} pools with \eqn{df = n - 1} unless
-#' \code{sem_df = "nk"}.
+#' \code{compute_sem()} warns when a supplied \code{icc_se} looks like a standard error
+#' on a transformed scale: above \eqn{1 - \rho} or, with \code{n_sample} known, above
+#' \eqn{3 (1 - \rho) / \sqrt{n - 2}}, which no coefficient-scale standard error from a
+#' sample of that size can exceed. The warning can misfire when the reliability comes
+#' from a much smaller sample than \code{sd}. The value is always used as given.
 #'
-#' Degenerate inputs: \code{n_measurements} = 1 makes the same-sample df zero,
-#' so the SE and CI are returned as \code{NA} with a warning; an ICC > 1 is
-#' impossible and yields \code{NA} for the SEM, its SE and CI (with a warning).
+#' With \code{n_measurements = 1} the degrees of freedom are zero, and the SE and the
+#' interval are \code{NA}, with a warning. An ICC above 1 gives \code{NA} for the SEM,
+#' its SE and its interval, with a warning.
 #'
 #' @export compute_sem
 #'
@@ -580,15 +540,6 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' returned as computed, since a clamped bound would look informative when it is not.
 #' When k is that small, report the observed range of the coefficients instead.
 #'
-#' In simulations, the Knapp-Hartung fit with this t(k - 2) interval contained a new
-#' population's alpha 0.92 of the time with 5 studies, 0.93 with 10 and 0.95 to 0.96
-#' from 20, against 0.84, 0.90 and 0.94 to 0.95 for a z-based interval. These figures
-#' average over designs where the variance computed from n and k was right and designs
-#' where it was half the true one, which widens the interval. With the right variance
-#' alone, the t(k - 2) interval covered 0.90 with 5 studies, 0.91 with 10 and 0.93 to
-#' 0.94 from 20 (z-based: 0.82, 0.88 and 0.92 to 0.93). Neither the shape of the
-#' distribution of true alphas nor the spread of the study sizes moved this much.
-#'
 #' @export reliability_backtransform
 #'
 #' @references
@@ -874,18 +825,10 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #'   \code{MetaUtility::prop_stronger()} re-estimates it (DerSimonian-Laird by default):
 #'   fit with \code{method = "DL"} to reproduce its point estimate.
 #' }
-#' In a real pool of twelve Cronbach's alphas with one study at 0.46, \code{p_above}
-#' was 0.62 and \code{p_above_calibrated} 0.83: the extreme study widened tau under the
-#' normal model, while 10 of the 12 calibrated estimates were above 0.70.
-#'
-#' None of the three is precise in a small pool. In simulations (true shares 0.78 to
-#' 0.95), their root mean square error was 0.16 to 0.18 with 5 studies and 0.06 to 0.07
-#' with 40. \code{p_above} and \code{p_above_calibrated} were biased low by about 0.02
-#' on average, and \code{p_above_new} by 0.03 to 0.07, since adding the uncertainty of
-#' the mean pulls it towards 0.5 by design. When the variance computed from n and k was
-#' half the true one and the true share near 0.95, the excess went into tau:
-#' \code{p_above} and \code{p_above_calibrated} were then biased low by 0.04 to 0.09,
-#' and \code{p_above_new} by 0.05 to 0.13.
+#' One study far from the others widens tau under the normal model and pulls
+#' \code{p_above} down, while \code{p_above_calibrated} is less affected. None of the
+#' three is precise in a small pool, and \code{p_above_new} is pulled towards 0.5 by
+#' the uncertainty of the pooled mean.
 #'
 #' \code{tau} is the between-study SD on the analysis scale. \code{tau_reliability} is
 #' that SD carried to the coefficient scale by the delta method at the pooled value:
@@ -1129,37 +1072,30 @@ alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NUL
 #'   as unreliable.
 #'
 #' @details
-#' \strong{The null.} Without selection the share of values in \eqn{[c, c + w)} among
-#' those in \eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off,
-#' as it does for reliability coefficients around 0.70 (most sit above). It is read here
-#' off two flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}, whose counts
+#' Without selection, the share of values in \eqn{[c, c + w)} among those in
+#' \eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off, as it
+#' does for reliability coefficients around 0.70 (most sit above). It is read off two
+#' flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}, whose counts
 #' \eqn{n_-} and \eqn{n_+} give a locally log-linear density, hence
 #' \deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}
-#' (exact for an exponential density; on five smooth test densities, each at two window
-#' widths, it was within 0.006
-#' of the realised share, where assuming a linear density was up to 0.11 off in the
-#' tails). \code{excess} is the observed share minus \eqn{p_0}.
+#' (exact for an exponential density). \code{excess} is the observed share minus
+#' \eqn{p_0}.
 #'
-#' \strong{Uncertainty.} \code{p_value} is the one-sided exact binomial test of the share
-#' against \eqn{p_0}, treating the values as independent and \eqn{p_0} as known. The
-#' bootstrap re-estimates both in every replicate, resampling \code{cluster}s when given:
+#' \code{p_value} is the one-sided exact binomial test of the share against \eqn{p_0},
+#' treating the values as independent and \eqn{p_0} as known. The bootstrap
+#' re-estimates both in every replicate, resampling \code{cluster}s when given:
 #' \code{excess_ci_lo} / \code{excess_ci_up} are its percentile interval and
 #' \code{p_boot} the share of replicates with no excess.
 #'
-#' \strong{What it cannot tell you.}
+#' The test cannot tell:
 #' \itemize{
 #'   \item Why values bunch above a cut-off. Selective reporting, rounding up, a
 #'   manual's value copied (induction), and a population of instruments revised until they
 #'   pass all produce the same count.
-#'   \item Anything with few values. The test needs tens of values in the
-#'   windows. In simulations from a density fitted to real alphas, an excess that doubles
-#'   the odds of a value above the cut-off was detected (one-sided p < 0.05) about one
-#'   time in four with 15 values in the two windows, the size of a single-instrument
-#'   review, half the time with 30, 0.76 to 0.80 of the time with 60 and 0.97 with 120.
-#'   The false-positive rate stayed at or below 0.05. The independent alphas of one
-#'   instrument's review put 12 values in the windows around 0.70. A window with fewer
-#'   than \code{min_count} values is flagged in \code{note}, with a warning, and should
-#'   not be read.
+#'   \item Anything with few values. The test needs tens of values in the windows, so
+#'   it has little power in a single-instrument review. A window with fewer than
+#'   \code{min_count} values is flagged in \code{note}, with a warning, and should not
+#'   be read.
 #'   \item A bias in the pooled estimate. The count is about the reported values,
 #'   not about the weight they get or the pooled mean.
 #'   \item Anything, when the flanking windows are empty: the density slope cannot then be

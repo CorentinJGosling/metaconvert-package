@@ -120,10 +120,7 @@ or \code{n_cases == n_controls}). Rotating the table by 180 degrees then leaves 
 standard error unchanged but gives a different RR, so the search cannot choose between
 the two tables. The RR is then returned as \code{NA}, with a warning naming the column that
 would settle it. Equal arm sizes are the usual design of randomized trials, so
-\code{"metaumbrella_exp"} on 1:1 trials needs this extra column. In simulations with unequal
-margins, the search recovered the true table for about 98\% of tables when the standard
-error was reported exactly, and for 95 to 98\% when the OR was rounded to two decimals.
-Only the RR is withheld: the OR, D, G, R, Z, RD and NNT do not use the reconstruction.
+\code{"metaumbrella_exp"} on 1:1 trials needs this extra column. Only the RR is withheld: the OR, D, G, R, Z, RD and NNT do not use the reconstruction.
 
 \strong{C.} \code{or_to_rr = "transpose"} needs \code{or} and \code{logor_se}. The OR approximates the RR
 when the baseline risk is small, so the OR and its standard error can simply be

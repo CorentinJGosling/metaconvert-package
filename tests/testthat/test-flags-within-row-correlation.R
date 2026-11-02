@@ -140,8 +140,11 @@ test_that("a statistic that no correlation gives from these SDs is a discordance
 test_that("a correlation that is possible but not plausible for the sample size is unusual", {
   big <- .rc_base
   big$n_exp <- 200
-  # SD of the change 1.05 where 0.9 is the smallest possible: r = 0.998
-  f <- .rc_flags(.rc_summary(cbind(big, mean_change_exp = -4.1, mean_change_sd_exp = 1.05), "dw"))[[1]]
+  # SD of the change 0.95 where 0.8 is the smallest the printed SDs allow (5.25 and 6.05):
+  # r = 0.9985, 0.9957 at least. (1.05 was used here before the rounding of the two SDs
+  # entered the correlation of the row: it reaches 0.9926 then, inside what a sample of
+  # 200 gives for a true 0.99, and the row gets the note with r = 0.995.)
+  f <- .rc_flags(.rc_summary(cbind(big, mean_change_exp = -4.1, mean_change_sd_exp = 0.95), "dw"))[[1]]
   expect_identical(f, paste0(
     "[UNUSUAL] Pre-post correlation of 1.00 from this row's own data (pre/post SDs and the ",
     "SD of the change): possible, but above what a sample of 200 gives for a true ",

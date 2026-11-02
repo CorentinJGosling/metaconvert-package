@@ -53,37 +53,30 @@ selection mechanism of a reliability generalisation (Edelsbrunner, Simonsmeier &
 Schneider 2025), and one a funnel plot cannot see.
 }
 \details{
-\strong{The null.} Without selection the share of values in \eqn{[c, c + w)} among
-those in \eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off,
-as it does for reliability coefficients around 0.70 (most sit above). It is read here
-off two flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}, whose counts
+Without selection, the share of values in \eqn{[c, c + w)} among those in
+\eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off, as it
+does for reliability coefficients around 0.70 (most sit above). It is read off two
+flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}, whose counts
 \eqn{n_-} and \eqn{n_+} give a locally log-linear density, hence
 \deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}
-(exact for an exponential density; on five smooth test densities, each at two window
-widths, it was within 0.006
-of the realised share, where assuming a linear density was up to 0.11 off in the
-tails). \code{excess} is the observed share minus \eqn{p_0}.
+(exact for an exponential density). \code{excess} is the observed share minus
+\eqn{p_0}.
 
-\strong{Uncertainty.} \code{p_value} is the one-sided exact binomial test of the share
-against \eqn{p_0}, treating the values as independent and \eqn{p_0} as known. The
-bootstrap re-estimates both in every replicate, resampling \code{cluster}s when given:
+\code{p_value} is the one-sided exact binomial test of the share against \eqn{p_0},
+treating the values as independent and \eqn{p_0} as known. The bootstrap
+re-estimates both in every replicate, resampling \code{cluster}s when given:
 \code{excess_ci_lo} / \code{excess_ci_up} are its percentile interval and
 \code{p_boot} the share of replicates with no excess.
 
-\strong{What it cannot tell you.}
+The test cannot tell:
 \itemize{
   \item Why values bunch above a cut-off. Selective reporting, rounding up, a
   manual's value copied (induction), and a population of instruments revised until they
   pass all produce the same count.
-  \item Anything with few values. The test needs tens of values in the
-  windows. In simulations from a density fitted to real alphas, an excess that doubles
-  the odds of a value above the cut-off was detected (one-sided p < 0.05) about one
-  time in four with 15 values in the two windows, the size of a single-instrument
-  review, half the time with 30, 0.76 to 0.80 of the time with 60 and 0.97 with 120.
-  The false-positive rate stayed at or below 0.05. The independent alphas of one
-  instrument's review put 12 values in the windows around 0.70. A window with fewer
-  than \code{min_count} values is flagged in \code{note}, with a warning, and should
-  not be read.
+  \item Anything with few values. The test needs tens of values in the windows, so
+  it has little power in a single-instrument review. A window with fewer than
+  \code{min_count} values is flagged in \code{note}, with a warning, and should not
+  be read.
   \item A bias in the pooled estimate. The count is about the reported values,
   not about the weight they get or the pooled mean.
   \item Anything, when the flanking windows are empty: the density slope cannot then be

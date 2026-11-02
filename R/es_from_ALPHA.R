@@ -25,109 +25,53 @@
 #'   Must be one of \code{"bonett"} (default), \code{"raw"} or \code{"hakstian_whalen"}.
 #'
 #' @details
-#' 1. When \code{alpha_to_es = "bonett"} (default), the Bonett (2002) transformation
-#' is applied:
-#' \deqn{T(\alpha) = \ln(1 - \alpha)}
-#' \deqn{T\_se = \sqrt{\frac{2k}{(k - 1)(n - 2)}}}
-#'
-#' 2. When \code{alpha_to_es = "raw"}, the raw alpha is used. Its standard error is
-#' the delta-method back-transform of the Bonett (2002) transformed variance
-#' (equivalently the van Zyl, Neudecker & Nel, 2000, asymptotic variance; this is
-#' the form implemented by \code{metafor}'s \code{measure = "ARAW"}):
-#' \deqn{\alpha\_se = (1 - \alpha) \sqrt{\frac{2k}{(k - 1)(n - 2)}}}
-#' The classical asymptotic variance of Feldt et al. (1987) uses an \eqn{(n - 1)}
-#' denominator instead. The \eqn{(n - 2)} form above follows Bonett (2002), for
-#' consistency with method 1.
-#'
-#' 3. When \code{alpha_to_es = "hakstian_whalen"}, the Hakstian & Whalen (1976)
-#' cube-root normalising transformation is applied. Rodriguez & Maeda (2006) recommend
-#' it for the meta-analysis of coefficient alpha, and most published
-#' reliability-generalization syntheses use it:
-#' \deqn{T(\alpha) = 1 - (1 - \alpha)^{1/3}}
-#' \deqn{T\_var = \frac{18 k (n - 1) (1 - \alpha)^{2/3}}{(k - 1)(9n - 11)^2}}
-#' It derives from Paulson's (1942) normalising transformation of the \eqn{F}
-#' distribution, applied to the Feldt (1965) / Kristof (1963) result that
-#' \eqn{(1 - r)/(1 - \alpha)} is distributed as \eqn{F}.
-#'
-#' \strong{Orientation.} Rodriguez & Maeda write \eqn{T = (1 - \alpha)^{1/3}}, which
-#' decreases in alpha. This function stores \eqn{1 - (1 - \alpha)^{1/3}}, which
-#' increases in alpha, and matches \code{metafor}'s \code{measure = "AHW"} bit for bit
-#' (both \code{yi} and \code{vi}). The two differ by a constant, so the sampling
-#' variance is identical. With the increasing orientation,
-#' \code{metafor::transf.iahw()} back-transforms this output correctly, and moderator
-#' coefficients read in the same direction as alpha. On the Bonett scale, by contrast,
-#' metaConvert and metafor differ in sign on purpose (see
-#' \code{\link{reliability_backtransform}}).
-#'
-#' \strong{Choosing between them.} The Bonett and Hakstian-Whalen transformations both
-#' stabilise the variance and suit meta-analysis; the raw scale is not recommended.
-#' The Bonett standard error does not involve alpha at all, so two studies with the
-#' same \eqn{n} and \eqn{k} receive identical weight whether their alpha is .85 or
-#' .98. The Hakstian-Whalen variance does involve alpha and separates them (a 3.8:1
-#' weight ratio at \eqn{n = 200}, \eqn{k = 10}). Use \code{"hakstian_whalen"} to
-#' reproduce or audit the reliability-generalization literature, and \code{"bonett"}
-#' (the default) otherwise.
-#'
-#' \strong{Where the standard error comes from.} Three sources, in this order (the
-#' same order as in \code{\link{es_from_omega}} and \code{\link{es_from_icc}}):
-#' \enumerate{
-#'   \item \code{cronbach_alpha_se}, read on the natural scale and mapped onto the
-#'     analysis scale by the delta method;
-#'   \item otherwise \code{cronbach_alpha_ci_lo} / \code{cronbach_alpha_ci_up},
-#'     transformed at the bounds, so that an asymmetric interval maps correctly;
-#'   \item otherwise the \eqn{(n, k)} formula above.
+#' Three analysis scales are available through \code{alpha_to_es}:
+#' \itemize{
+#'   \item \code{"bonett"} (default): \eqn{T = \ln(1 - \alpha)}, with
+#'     \eqn{T\_se = \sqrt{2k / ((k - 1)(n - 2))}} (Bonett, 2002).
+#'   \item \code{"hakstian_whalen"}: \eqn{T = 1 - (1 - \alpha)^{1/3}}, with
+#'     \eqn{T\_var = 18k(n - 1)(1 - \alpha)^{2/3} / ((k - 1)(9n - 11)^2)}
+#'     (Hakstian & Whalen, 1976). Rodriguez & Maeda (2006) recommend it, and most
+#'     published reliability generalizations use it. It matches
+#'     \code{metafor::escalc(measure = "AHW")}, so \code{metafor::transf.iahw()}
+#'     back-transforms it.
+#'   \item \code{"raw"}: alpha itself, with
+#'     \eqn{\alpha\_se = (1 - \alpha)\sqrt{2k / ((k - 1)(n - 2))}}, as \code{metafor}'s
+#'     \code{measure = "ARAW"}. Its sampling distribution is skewed near 1, so it is
+#'     not recommended for pooling.
 #' }
-#' \code{n_sample} and \code{n_items} are needed only for the third source, not for
-#' the point estimate. A study reporting \emph{"alpha = .88, 95% CI .85 to .91"}
-#' without an item count is therefore usable. A row with none of the three keeps its
-#' effect size and gets \code{alpha_se = NA}, so it stays visible and countable, but
-#' \code{summary()} leaves it out of the pool. Unlike omega, alpha has an \eqn{(n, k)}
-#' formula, so the third source is the usual one. The first two matter because a
-#' reported interval is sometimes all a study gives, and because they are the only way
-#' to enter an alpha whose item count was never reported.
+#' The Bonett standard error does not depend on alpha: two studies with the same n and
+#' k get the same weight whether their alpha is .85 or .98. The Hakstian-Whalen
+#' variance does depend on alpha. Choose \code{"hakstian_whalen"} to reproduce a
+#' published reliability generalization, and keep the default otherwise.
+#' \code{\link{reliability_backtransform}} returns a pooled estimate to the alpha scale
+#' on all three.
 #'
-#' \strong{When the \eqn{(n, k)} formula can be trusted.} It assumes multivariate
-#' normal items (Bonett, 2002). In simulations, it was well calibrated on ordinary
-#' Likert items (standard-error ratio 0.95 to 1.04, 95% coverage .94 to .96). It was
-#' about 22% too small under a severe floor effect (coverage .89), and about 37% too
-#' small on dichotomous items (coverage .78, not improving with n, as in
-#' Maydeu-Olivares et al., 2007, Table 5). With \code{scale_mean},
+#' The standard error comes from \code{cronbach_alpha_se} if given, then from the
+#' confidence interval (transformed bound by bound, so an asymmetric interval keeps its
+#' shape), and otherwise from the formula above. \code{n_sample} and \code{n_items} are
+#' needed only for the formula, so an alpha reported with its interval but no item count
+#' can still be pooled. A row with none of the three keeps its estimate with
+#' \code{alpha_se = NA}, and \code{summary()} leaves it out of the pool.
+#'
+#' The formula assumes normally distributed items, and it is too small for skewed or
+#' dichotomous items (Maydeu-Olivares et al., 2007). With \code{scale_mean},
 #' \code{n_response_categories} and \code{scale_min} in the data,
-#' \code{summary(flags = TRUE)} flags the rows at risk
-#' (\code{Floor effect in the response distribution}, or the matching ceiling effect,
-#' judged by the distance to the nearer end of the scale), and only where the standard
-#' error comes from the formula.
+#' \code{summary(flags = TRUE)} flags the rows at risk.
 #'
-#' \strong{Raw, standardised or ordinal alpha: the \code{alpha_type} column.} This
-#' function does not read it, but \code{\link{convert_df}} does. Raw alpha is computed
-#' from the item covariances and standardised alpha from the item correlations. They
-#' coincide only when the item variances are equal, and diverge as those variances
-#' spread; \code{psych::alpha()} prints both (\code{raw_alpha}, \code{std.alpha}).
-#' Ordinal alpha is computed from polychoric (tetrachoric, for binary items)
-#' correlations (Zumbo, Gadermann & Zeisser, 2007). It is the reliability of the
-#' continuous latent responses assumed to underlie the categories, not of the observed
-#' sum score, and it is systematically larger, the more so with few categories and
-#' skewed items (Chalmers, 2018). Its sampling variance is not the \eqn{(n, k)} formula
-#' either: that formula treats the correlations as computed on observed normal items,
-#' whereas polychoric correlations are estimated from coarsened data and carry more
-#' error. Prefer a reported standard error or interval for such a row.
+#' The \code{alpha_type} column, read by \code{\link{convert_df}}, records which alpha
+#' the study reported: \code{"covariance"} (raw alpha, \code{raw_alpha} in
+#' \code{psych::alpha()}), \code{"correlation"} (standardized alpha, \code{std.alpha}),
+#' \code{"polychoric"} (ordinal alpha; Zumbo, Gadermann & Zeisser, 2007) or
+#' \code{"observed"} (raw or standardized, not stated). Raw and standardized alpha
+#' differ when the item variances differ. Ordinal alpha is the reliability of the latent
+#' responses, not of the observed score, and it is higher (Chalmers, 2018); its standard
+#' error is not the formula above, so enter the one the study reports. The type changes
+#' no estimate, but \code{summary(flags = TRUE)} notes a pool that mixes types, and the
+#' column can serve as a moderator.
 #'
-#' Record the type as \code{"covariance"} (raw alpha), \code{"correlation"}
-#' (standardised alpha) or \code{"polychoric"} (ordinal alpha). Use \code{"observed"}
-#' for an observed-score alpha when the paper does not say whether it is raw or
-#' standardised. The printed labels (\code{"raw_alpha"}, \code{"std.alpha"},
-#' \code{"ordinal"}, ...) are accepted as synonyms. The column changes no number, so
-#' no number can reveal a mix. \code{summary(flags = TRUE)} uses it to note a pool that
-#' holds two different quantities, raw beside standardised alpha, or ordinal beside
-#' any observed-score alpha (\code{[INFO] Pool mixes alpha types}).
-#' \code{\link{convert_df}} stores the normalised type, so it can also serve as a
-#' moderator. A blank cell, or one saying that the type was not reported, counts as no
-#' type and never triggers the note. A label the package cannot read is flagged
-#' (\code{[UNUSUAL] Unrecognised 'alpha_type' value}).
-#'
-#' A confidence limit of 1 is finite on the raw and Hakstian-Whalen scales and is kept
-#' there. It cannot give a standard error on the Bonett scale, where \eqn{\ln(1 - 1)}
-#' is infinite. An alpha estimate of exactly 1 is not pooled on a transformed scale.
+#' An alpha of exactly 1 is not pooled on a transformed scale, and a confidence limit
+#' of 1 gives no standard error on the Bonett scale.
 #'
 #' @export es_from_cronbach_alpha
 #'
@@ -138,28 +82,12 @@
 #' Hakstian, A. R., & Whalen, T. E. (1976). A k-sample significance test for independent
 #' alpha coefficients. Psychometrika, 41(2), 219-231.
 #'
-#' Feldt, L. S. (1965). The approximate sampling distribution of Kuder-Richardson
-#' reliability coefficient twenty. Psychometrika, 30(3), 357-370.
-#'
-#' Kristof, W. (1963). The statistical theory of stepped-up reliability coefficients
-#' when a test has been divided into several equivalent parts. Psychometrika, 28(3),
-#' 221-238.
-#'
 #' Maydeu-Olivares, A., Coffman, D. L., & Hartmann, W. M. (2007). Asymptotically
 #' distribution-free (ADF) interval estimation of coefficient alpha. Psychological
 #' Methods, 12(2), 157-176.
 #'
-#' Paulson, E. (1942). An approximate normalization of the analysis of variance
-#' distribution. The Annals of Mathematical Statistics, 13(2), 233-235.
-#'
 #' Rodriguez, M. C., & Maeda, Y. (2006). Meta-analysis of coefficient alpha.
 #' Psychological Methods, 11(3), 306-322.
-#'
-#' Feldt, L. S., Woodruff, D. J., & Salih, F. A. (1987). Statistical inference for coefficient alpha.
-#' Applied Psychological Measurement, 11(1), 93-103.
-#'
-#' van Zyl, J. M., Neudecker, H., & Nel, D. G. (2000). On the distribution of the maximum likelihood
-#' estimator of Cronbach's alpha. Psychometrika, 65(3), 271-280.
 #'
 #' Zumbo, B. D., Gadermann, A. M., & Zeisser, C. (2007). Ordinal versions of coefficients
 #' alpha and theta for Likert rating scales. Journal of Modern Applied Statistical Methods,
@@ -186,8 +114,7 @@
 #' The \code{alpha_se_source} column says where the standard error came from:
 #' \code{"reported_se"}, \code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when
 #' there is none. A reported confidence interval is returned at its own bounds on the
-#' analysis scale (swapped on the Bonett scale). It is not rebuilt symmetrically from
-#' the standard error read off its width.
+#' analysis scale (in reverse order on the Bonett scale).
 #'
 #' @examples
 #' es_from_cronbach_alpha(

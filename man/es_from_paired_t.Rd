@@ -73,7 +73,9 @@ Convert the paired t statistics of two independent groups into several effect si
 This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate the Cohen's d,} the following formulas are used (Cooper et al., 2019):
+\strong{To estimate the Cohen's d,} the following formulas are used (Cooper et al., 2019,
+for the estimates; Morris & DeShon, 2002, for the variances, which differ from those of
+table 12.2 in Cooper except at a pre-post correlation of 0.5):
 \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 \deqn{cohen\_d\_se\_exp = \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_exp^2}{2 * n\_exp}}}

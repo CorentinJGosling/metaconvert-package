@@ -91,10 +91,7 @@
 #' standard error unchanged but gives a different RR, so the search cannot choose between
 #' the two tables. The RR is then returned as `NA`, with a warning naming the column that
 #' would settle it. Equal arm sizes are the usual design of randomized trials, so
-#' `"metaumbrella_exp"` on 1:1 trials needs this extra column. In simulations with unequal
-#' margins, the search recovered the true table for about 98% of tables when the standard
-#' error was reported exactly, and for 95 to 98% when the OR was rounded to two decimals.
-#' Only the RR is withheld: the OR, D, G, R, Z, RD and NNT do not use the reconstruction.
+#' `"metaumbrella_exp"` on 1:1 trials needs this extra column. Only the RR is withheld: the OR, D, G, R, Z, RD and NNT do not use the reconstruction.
 #'
 #' **C.** `or_to_rr = "transpose"` needs `or` and `logor_se`. The OR approximates the RR
 #' when the baseline risk is small, so the OR and its standard error can simply be
@@ -691,11 +688,7 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' Otherwise the standard error is imputed, and it is too wide. The function averages the
 #' log-OR variance over every table compatible with the OR and the case/control margins,
 #' and near-empty tables, whose variance is very large, count as much as plausible ones.
-#' In simulated studies the median ratio of imputed to true SE was about 1.3, rising from
-#' 1.1 to 1.35 in studies of 50 participants to 1.45 to 1.65 in studies of 1000, at fixed
-#' exposure prevalence. Such a study gets little more than half its correct
-#' inverse-variance weight, and because the inflation grows with study size it also
-#' shifts the pooled estimate.
+#' Such a study gets too little weight in the pool.
 #'
 #' Prefer [es_from_or_se()], [es_from_or_ci()] or [es_from_or_pval()] whenever the source
 #' reports a standard error, a confidence interval or a p-value. [convert_df()] does this

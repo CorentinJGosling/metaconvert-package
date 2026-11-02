@@ -4,6 +4,30 @@
     "irr", "logirr", "nnt", "dw", "gw", "mdw", "hr", "loghr")
 }
 
+# The measures of convert_df() that the dispatcher does not convert. A value typed as
+# one of them is passed through only under that same measure: typed 'prop' under
+# measure = "r", a proportion of 0.88 entered the pool as r = 0.88 with no flag, and
+# 'alpha' under measure = "omega" pooled the two coefficients (2026-11-02). A label
+# that names no measure keeps the documented passthrough with a warning.
+.user_other_measures <- function() {
+  c("rp", "zp", "logvr", "logcvr", "prop", "alpha", "omega", "icc", "sem")
+}
+
+# Rows of `idx` typed as another measure of the package than `target`, refused with
+# one warning. `suffix` is "crude" or "adj".
+.user_refuse_other_measure <- function(idx, orig_type, target, suffix) {
+  bad <- idx[orig_type[idx] %in% .user_other_measures() & orig_type[idx] != target]
+  if (length(bad) > 0) {
+    warning(paste0(
+      length(bad), " user_es_", suffix, " row(s) typed as ",
+      paste0("'", unique(orig_type[bad]), "'", collapse = ", "),
+      " in user_es_original_measure_", suffix, " were not passed through: no conversion ",
+      "to '", target, "' exists, and the value is not a '", target, "'."),
+      call. = FALSE)
+  }
+  setdiff(idx, bad)
+}
+
 # Is the target measure's analysis scale set by a package argument rather than by
 # the measure name?
 #
@@ -588,8 +612,10 @@
 #' or 95% CI. When \code{user_es_original_measure_crude} is one of d, g, md, mdw, dw,
 #' gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or nnt, the value is
 #' converted into other measures; which ones depends on the measure entered (see
-#' Note). Any other measure is passed through unchanged, with a warning. The sample
-#' sizes and the baseline risk are used only for the conversions.
+#' Note). A value entered as prop, alpha, omega, icc, sem, rp, zp, logvr or logcvr is
+#' passed through unchanged only when it is the measure requested, and returned as NA
+#' with a warning otherwise. Any other label is passed through unchanged, with a
+#' warning. The sample sizes and the baseline risk are used only for the conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
 #' enter the 95% CI bounds instead, they are log-transformed automatically.
@@ -958,6 +984,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       call. = FALSE)
     passthrough_idx <- integer(0)
   }
+  passthrough_idx <- .user_refuse_other_measure(passthrough_idx, orig_type, target, "crude")
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.
   if (length(passthrough_idx) > 0 &&
@@ -1080,9 +1107,11 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' standard error or 95% CI. When \code{user_es_original_measure_adj} is one of d,
 #' g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or
 #' nnt, the value is converted into other measures; which ones depends on the
-#' measure entered (see Note). Any other measure is passed through unchanged, with
-#' a warning. The sample sizes and the baseline risk are used only for the
-#' conversions.
+#' measure entered (see Note). A value entered as prop, alpha, omega, icc, sem, rp, zp,
+#' logvr or logcvr is passed through unchanged only when it is the measure requested,
+#' and returned as NA with a warning otherwise. Any other label is passed through
+#' unchanged, with a warning. The sample sizes and the baseline risk are used only for
+#' the conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
 #' enter the 95% CI bounds instead, they are log-transformed automatically.
@@ -1431,6 +1460,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       call. = FALSE)
     passthrough_idx <- integer(0)
   }
+  passthrough_idx <- .user_refuse_other_measure(passthrough_idx, orig_type, target, "adj")
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.
   if (length(passthrough_idx) > 0 &&
