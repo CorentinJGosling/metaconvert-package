@@ -100,7 +100,7 @@
 #'
 #' Altman, D. G. (1998). Confidence intervals for the number needed to treat. BMJ, 317(7168), 1309-1312.
 #'
-#' Wen, S., Zhang, L., & Yang, B. (2005). Two approaches to incorporate clinical data uncertainty into number needed to treat. Journal of Clinical Pharmacy and Therapeutics, 30(2), 105-109.
+#' Wen, L., Badgett, R., & Cornell, J. (2005). Number needed to treat: a descriptor for weighing therapeutic options. American Journal of Health-System Pharmacy, 62, 2031-2036.
 #'
 #' @examples
 #' es_from_2x2(n_cases_exp = 467, n_cases_nexp = 22087, n_controls_exp = 261, n_controls_nexp = 8761)

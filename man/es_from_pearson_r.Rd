@@ -90,9 +90,18 @@ The standard error is evaluated in an algebraically equivalent form that remains
 finite at \eqn{r = 0}. At zero correlation its continuous limit is
 \eqn{abs(increase/sd\_iv)/\sqrt{n\_sample - 3}}, so precision still depends on
 the chosen exposure contrast.
+The second term is the sampling variance of \code{sd_iv}. With \code{unit_type = "sd"},
+\code{sd_iv} cancels from d, which no longer depends on it, and the term is omitted, as
+Mathur & VanderWeele (2020) state for a standard deviation of X that is not estimated.
 The resulting Cohen's d is the average increase in the dependent variable associated with an increase of x units in the independent variable (with x = \code{unit_increase_iv}).
 
-\strong{B.} Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"})
+\strong{B.} Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"}).
+The correlation is read as a biserial correlation: the d returned is the standardized
+difference between the two groups formed by splitting the independent variable at the
+proportion \code{n_exp / (n_exp + n_nexp)} (at its median when only \code{n_sample} is
+known). A point-biserial correlation, computed with a variable that is itself binary,
+should be entered in \code{pt_bis_r} instead: read as a biserial correlation it gives a d
+that is too small, the more so as the two groups differ in size.
 
 \strong{C.} Cooper converts a point-biserial correlation to Cohen's d with the fixed
 per-2-SD transformation (Formula 12.38 & 12.39 in Cooper, \code{cor_to_smd = "cooper"}).

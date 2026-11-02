@@ -69,9 +69,18 @@
 #' finite at \eqn{r = 0}. At zero correlation its continuous limit is
 #' \eqn{abs(increase/sd\_iv)/\sqrt{n\_sample - 3}}, so precision still depends on
 #' the chosen exposure contrast.
+#' The second term is the sampling variance of \code{sd_iv}. With \code{unit_type = "sd"},
+#' \code{sd_iv} cancels from d, which no longer depends on it, and the term is omitted, as
+#' Mathur & VanderWeele (2020) state for a standard deviation of X that is not estimated.
 #' The resulting Cohen's d is the average increase in the dependent variable associated with an increase of x units in the independent variable (with x = \code{unit_increase_iv}).
 #'
-#' **B.** Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"})
+#' **B.** Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"}).
+#' The correlation is read as a biserial correlation: the d returned is the standardized
+#' difference between the two groups formed by splitting the independent variable at the
+#' proportion \code{n_exp / (n_exp + n_nexp)} (at its median when only \code{n_sample} is
+#' known). A point-biserial correlation, computed with a variable that is itself binary,
+#' should be entered in \code{pt_bis_r} instead: read as a biserial correlation it gives a d
+#' that is too small, the more so as the two groups differ in size.
 #'
 #' **C.** Cooper converts a point-biserial correlation to Cohen's d with the fixed
 #' per-2-SD transformation (Formula 12.38 & 12.39 in Cooper, \code{cor_to_smd = "cooper"}).
@@ -123,6 +132,11 @@
 es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
                               n_exp, n_nexp, cor_to_smd = "viechtbauer",
                               unit_increase_iv, unit_type = "raw_scale", reverse_pearson_r) {
+  # A scalar r beside vector arm sizes gave every row row 1's n_sample through the
+  # length-1 ifelse() below, hence row 1's SE (2026-11-02).
+  .recycle_present_args(c("pearson_r", "sd_iv", "n_sample", "n_exp", "n_nexp",
+                        "unit_increase_iv", "unit_type", "reverse_pearson_r"),
+                        environment(), "es_from_pearson_r")
   if (missing(reverse_pearson_r)) {
     reverse_pearson_r <- rep(FALSE, length(pearson_r))
   }
@@ -306,6 +320,9 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 es_from_fisher_z <- function(fisher_z, n_sample, unit_type = "raw_scale",
                              n_exp, n_nexp, cor_to_smd = "viechtbauer",
                              sd_iv, unit_increase_iv, reverse_fisher_z) {
+  .recycle_present_args(c("fisher_z", "n_sample", "unit_type", "n_exp", "n_nexp",
+                        "sd_iv", "unit_increase_iv", "reverse_fisher_z"),
+                        environment(), "es_from_fisher_z")
   if (missing(reverse_fisher_z)) {
     reverse_fisher_z <- rep(FALSE, length(fisher_z))
   }

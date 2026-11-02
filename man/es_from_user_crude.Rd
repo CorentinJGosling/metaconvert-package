@@ -123,8 +123,10 @@ This function takes an effect size reported by a study, with its standard error
 or 95\% CI. When \code{user_es_original_measure_crude} is one of d, g, md, mdw, dw,
 gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or nnt, the value is
 converted into other measures; which ones depends on the measure entered (see
-Note). Any other measure is passed through unchanged, with a warning. The sample
-sizes and the baseline risk are used only for the conversions.
+Note). A value entered as prop, alpha, omega, icc, sem, rp, zp, logvr or logcvr is
+passed through unchanged only when it is the measure requested, and returned as NA
+with a warning otherwise. Any other label is passed through unchanged, with a
+warning. The sample sizes and the baseline risk are used only for the conversions.
 
 For or, rr, irr and hr, the standard error must be on the log scale. If you
 enter the 95\% CI bounds instead, they are log-transformed automatically.

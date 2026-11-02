@@ -52,16 +52,15 @@ known multiple of the SEM, so its intervals are the SEM intervals rescaled: SDC9
 SDC90 and SDC67 need one meta-analysis, not three.
 }
 \details{
-\strong{Reproducing a published raw-scale MDC pool.} A meta-analysis of the MDC95
-itself on the raw scale, with Wald intervals and a normal prediction interval (for
-example Wang et al., BMJ 2026, on the PHQ-9), is reproduced by entering each study's
-SDC and its confidence interval (\code{sdc}, \code{sdc_level}, \code{sdc_ci_lo},
-\code{sdc_ci_up}) in \code{convert_df(measure = "sem", sem_to_es = "raw")}, fitting
-\code{metafor::rma(method = "REML", test = "z")}, and back-transforming with
-\code{sem_to_es = "raw", pi_type = "default"}, and \code{z = 1.64} for an MDC90 that
-was computed with 1.64. What cannot be reproduced from summary data is a standard
-error that the study bootstrapped from individual data: without the study's own
-interval, the SE comes from the degrees of freedom (see \code{\link{es_from_sem}}).
+To reproduce a published meta-analysis of the MDC95 on the raw scale, with Wald
+intervals and a normal prediction interval (for example Wang et al., BMJ 2026, on the
+PHQ-9), enter each study's SDC and interval (\code{sdc}, \code{sdc_level},
+\code{sdc_ci_lo}, \code{sdc_ci_up}) in
+\code{convert_df(measure = "sem", sem_to_es = "raw")}, fit
+\code{metafor::rma(method = "REML", test = "z")}, and call this function with
+\code{sem_to_es = "raw"} and \code{pi_type = "default"} (and \code{z = 1.64} for an
+MDC90 computed with 1.64). A standard error that a study bootstrapped from its own
+data cannot be reproduced without that study's interval.
 }
 \examples{
 sem_backtransform(log(2.1), log(1.9), log(2.3))

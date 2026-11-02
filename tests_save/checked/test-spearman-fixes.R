@@ -108,12 +108,16 @@ test_that("mathur SEs are unchanged by the cooper fix (published Mathur formula)
   )
 
   # Mathur & VanderWeele: d = r * increase / (sd_iv * sqrt(1 - r^2)),
-  # d_se = |d| * sqrt(1 / (r^2 (n - 3)) + 1 / (2 (n - 1))), applied to the
-  # CONVERTED Pearson r_p; no r_se enters, so no delta scaling is expected.
+  # d_se = |d| * sqrt(var(z) / r^2 + 1 / (2 (n - 1))), applied to the CONVERTED
+  # Pearson r_p. var(z) is 1 / (n - 3) for a Pearson r; for a Spearman rho it is the
+  # Fisher-z variance of the rho (Bonett & Wright, (1 + r_s^2 / 2) / (n - 3)) carried to
+  # the z of r_p by the delta method. Re-pinned on 2026-11-02: before, the Pearson
+  # 1/(n - 3) was kept and the SE was 0.0885 instead of 0.0969 (9% small).
   rp <- .orc_rp(rs)
   d_expected <- rp * unit_increase / (sd_iv * sqrt(1 - rp^2))
-  d_se_expected <- abs(d_expected) *
-    sqrt(1 / (rp^2 * (n - 3)) + 1 / (2 * (n - 1)))
+  var_zs <- ((pi / 3) * cos(pi / 6 * rs))^2 * (1 + rs^2 / 2) * (1 - rs^2)^2 /
+    (1 - rp^2)^2 / (n - 3)
+  d_se_expected <- abs(d_expected) * sqrt(var_zs / rp^2 + 1 / (2 * (n - 1)))
 
   expect_equal(res$d, d_expected, tolerance = 1e-10)
   expect_equal(res$d_se, d_se_expected, tolerance = 1e-10)
@@ -121,7 +125,7 @@ test_that("mathur SEs are unchanged by the cooper fix (published Mathur formula)
 
   # pin the current numeric values as an extra regression anchor
   expect_equal(res$d, 0.4601260434951955, tolerance = 1e-10)
-  expect_equal(res$d_se, 0.0885088301895168, tolerance = 1e-10)
+  expect_equal(res$d_se, d_se_expected, tolerance = 1e-12)
 })
 
 # -----------------------------------------------------------------------------

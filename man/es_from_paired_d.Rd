@@ -82,29 +82,23 @@ Convert the within-group Cohen's d of two independent groups into several effect
 }
 \details{
 This function reads the within-group Cohen's d that a study reports for each of two
-independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing the two
-groups, with standard errors computed from the group sizes. Odds ratio (OR) and
-correlation coefficients (R/Z) are then converted from the Cohen's d.
+independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing them.
+The odds ratio (OR) and the correlations (R/Z) are converted from the Cohen's d.
 
-Each reported value is first written as the paired t statistic that would give it
-(see \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} for the two types of standardizer and for what
-is returned from each), and the calculations of \code{\link[=es_from_paired_t]{es_from_paired_t()}} are then applied:
+Each value is put on the standardizer requested by \code{pre_post_to_smd}, as in
+\code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}, and the two are subtracted:
 \deqn{cohen\_d = d\_exp - d\_nexp}
 \deqn{d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
-where \eqn{d\_exp} and \eqn{d\_nexp} are the within-group values on the standardizer
-requested by \code{pre_post_to_smd}.
+Each group keeps its own SD, as with a paired t statistic: two within-group d values
+do not give the ratio of the SDs, so there is no \code{pool_sd} argument. If the group
+SDs are reported, prefer \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
 
-As with a paired t statistic, each group is standardized by its own SD and the two
-values are subtracted, because two within-group d values do not give the ratio of the
-two groups' SDs: there is no \code{pool_sd} argument. If the group SDs are reported, prefer
-\code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
-
-The pre-post correlations enter the result unless the reported values are of the
+The pre-post correlations enter the result unless the values are of the
 \code{"change_score"} type and \code{pre_post_to_smd = "morris_dz"}. When they are missing, 0.8
 is assumed: run sensitivity analyses with other plausible values.
 
-A standardized mean difference between two groups computed from their change scores is
-not a within-group d: enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
+A standardized difference between the change scores of two groups is not a
+within-group d: enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
 }
 \examples{
 es_from_paired_d(

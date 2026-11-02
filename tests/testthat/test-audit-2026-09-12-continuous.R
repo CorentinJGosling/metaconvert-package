@@ -66,7 +66,11 @@ test_that("Mathur null correlations retain the continuous SE limit and contrast 
         list(es_from_linreg_b_se, list(linreg_b = 0, linreg_b_se = 1, n_covariates = 0)))) {
         x <- do.call(entry[[1]], c(entry[[2]], args))
         expect_equal(x$d, 0)
-        expect_equal(x$d_se, expected_se, tolerance = 1e-12)
+        # Since 2026-11-02 a Spearman rho carries its own z variance under Mathur: at
+        # r_s = 0 that is (pi/3)^2 / (n - 3), the Pearson 1/(n - 3) divided by the
+        # efficiency 9/pi^2 of the rho under normality.
+        mult <- if (identical(entry[[1]], es_from_spearman_rho)) pi / 3 else 1
+        expect_equal(x$d_se, expected_se * mult, tolerance = 1e-12)
       }
       scalar <- metaConvert:::.cor_to_smd(
         r = 0, r_se = 1 / sqrt(99), unit_increase_iv = contrast, sd_iv = sx,

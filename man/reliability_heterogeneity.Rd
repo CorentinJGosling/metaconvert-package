@@ -67,18 +67,10 @@ different questions and can disagree:
   \code{MetaUtility::prop_stronger()} re-estimates it (DerSimonian-Laird by default):
   fit with \code{method = "DL"} to reproduce its point estimate.
 }
-In a real pool of twelve Cronbach's alphas with one study at 0.46, \code{p_above}
-was 0.62 and \code{p_above_calibrated} 0.83: the extreme study widened tau under the
-normal model, while 10 of the 12 calibrated estimates were above 0.70.
-
-None of the three is precise in a small pool. In simulations (true shares 0.78 to
-0.95), their root mean square error was 0.16 to 0.18 with 5 studies and 0.06 to 0.07
-with 40. \code{p_above} and \code{p_above_calibrated} were biased low by about 0.02
-on average, and \code{p_above_new} by 0.03 to 0.07, since adding the uncertainty of
-the mean pulls it towards 0.5 by design. When the variance computed from n and k was
-half the true one and the true share near 0.95, the excess went into tau:
-\code{p_above} and \code{p_above_calibrated} were then biased low by 0.04 to 0.09,
-and \code{p_above_new} by 0.05 to 0.13.
+One study far from the others widens tau under the normal model and pulls
+\code{p_above} down, while \code{p_above_calibrated} is less affected. None of the
+three is precise in a small pool, and \code{p_above_new} is pulled towards 0.5 by
+the uncertainty of the pooled mean.
 
 \code{tau} is the between-study SD on the analysis scale. \code{tau_reliability} is
 that SD carried to the coefficient scale by the delta method at the pooled value:

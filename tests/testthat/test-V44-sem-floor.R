@@ -55,9 +55,11 @@ test_that("a row whose SEM is reported, or an omega row, is read through the rou
 test_that("measure = 'alpha' keeps its own V44 message, unchanged", {
   f <- .q(summary(.q(convert_df(.floor_df(), measure = "alpha", verbose = FALSE,
                                 split_adjusted = FALSE)), flags = TRUE))$flags
-  # re-pinned in lot 3 (2026-09-28, B3): the message names the coefficient whose c range
-  # it quotes (aggregate 11e gives alpha and omega their own), no longer "reliability"
-  expect_match(f[1], "The closed-form (n, k) alpha standard error is anti-conservative",
+  # re-pinned in lot 3 (2026-09-28, B3): the message names the coefficient, no longer
+  # "reliability"; re-pinned on 2026-11-02, when the maintainer ruled that user-visible
+  # text quotes no simulation figures: "anti-conservative" with the c range became "too
+  # small" with its consequence for I-squared
+  expect_match(f[1], "The closed-form (n, k) alpha standard error is too small here",
                fixed = TRUE)
   expect_false(grepl("SEM's standard error", f[1]))
 })

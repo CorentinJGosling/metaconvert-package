@@ -237,52 +237,33 @@
 #'   (default) \eqn{df = n - 1}; \code{"nk"} \eqn{df = (n - 1)(k - 1)}. See Details.
 #'
 #' @details
-#' \strong{Which scale.} An SEM is a standard deviation, so it is pooled as one: on the
-#' log scale, where the sampling variance does not depend on the SEM itself. On the raw
-#' scale the standard error is proportional to the SEM, so an inverse-variance pool
-#' leans towards the studies with the smallest SEMs. Back-transform a pooled log-SEM,
-#' and derive the smallest detectable change from it, with \code{\link{sem_backtransform}}:
+#' An SEM is a standard deviation, so it is pooled on the log scale, where its sampling
+#' variance does not depend on the SEM itself (Nakagawa et al., 2015). On the raw scale
+#' the standard error is proportional to the SEM, and an inverse-variance pool leans
+#' towards the studies with the smallest SEMs. \code{\link{sem_backtransform}} returns a
+#' pooled log SEM to score units and gives the smallest detectable change at any level:
 #' SDC95, SDC90 and SDC67 are the same pooled SEM times 1.96 sqrt(2), 1.645 sqrt(2) and
-#' sqrt(2), so there is nothing to gain from three separate meta-analyses.
+#' sqrt(2), so one meta-analysis is enough.
 #'
-#' \strong{Which degrees of freedom.} For a test-retest SEM on two occasions both
-#' options give \eqn{df = n - 1}. They differ for an SEM derived from more occasions or
-#' raters, and above all for an SEM derived from Cronbach's alpha or omega. There the
-#' strict parallel-items normal model gives \eqn{df = (n - 1)(k - 1)}, with k the
-#' number of items, and that model is optimistic on real Likert items. In simulations
-#' (congeneric items, k = 5 or 10, n = 30 to 1000), the reported standard error was
-#' this many times the empirical one:
-#'
-#' | items | `sem_df = "nk"` | `sem_df = "n"` |
-#' |:------|:----------------|:---------------|
-#' | normal or symmetric, 5-point | 0.92 to 1.01 | 1.9 to 3.0 |
-#' | skewed, 5-point | 0.71 to 0.83 | 1.6 to 2.2 |
-#' | severe floor | 0.48 to 0.59 | 1.1 to 1.5 |
-#' | binary | 0.34 to 0.46 | 0.86 to 1.12 |
-#'
-#' In a pooled SDC (nine 4-point items), both choices gave the same SDC and a
-#' confidence interval that covered. Under a floor, \code{"nk"} put an I-squared of 71
-#' to 78% on a pool with no heterogeneity, while \code{"n"} let the prediction interval
-#' cover 0.90 to 0.92 when the SEMs did vary. \code{sem_df = "n"} is the conservative
-#' default. \code{"nk"} reproduces the strict model, as does
+#' For a test-retest SEM on two occasions, both \code{sem_df} options give
+#' \eqn{df = n - 1}. They differ for an SEM from more occasions or raters, and above all
+#' for one from alpha or omega, where the strict parallel-items model gives
+#' \eqn{df = (n - 1)(k - 1)} with k the number of items. That model is optimistic for
+#' skewed or binary items, where \code{"nk"} gives too small a standard error and can
+#' inflate the heterogeneity of a pool. The default \code{"n"} is conservative.
+#' \code{"nk"} reproduces the strict model, as does
 #' \code{\link{compute_sem}(n_measurements = n_items)}.
 #'
-#' \strong{Where the standard error comes from.} A reported \code{sem_se}, then a
-#' reported confidence interval (read at its bounds and returned at them), then the
-#' variance from the degrees of freedom. The returned \code{sem_se_source} says which.
-#' \code{sem_natural} keeps the SEM in score units, whatever the analysis scale.
+#' The standard error comes from a reported \code{sem_se}, then from a reported
+#' interval (returned at its bounds), and otherwise from the degrees of freedom;
+#' \code{sem_se_source} says which, and \code{sem_natural} keeps the SEM in score
+#' units. On the log scale, the bounds of a reported interval take the same
+#' \eqn{1/(2\,df)} correction as the SEM, so the estimate stays inside the interval and
+#' the weight is unchanged.
 #'
-#' \strong{A reported interval on the log scale.} Its bounds go through the same map as
-#' the SEM and come back at \eqn{\ln(bound) + 1/(2\,df)}, so the bias-corrected estimate
-#' stays inside the interval that the study reported around its SEM. The width, hence
-#' the standard error and the weight, is unchanged. For an exact chi-square interval
-#' this costs a little coverage (0.935 at n = 10, 0.949 at n = 100); leaving the
-#' estimate uncorrected instead would bias the pooled log SEM by \eqn{-1/(2\,df)} on
-#' every row that reports an interval.
-#'
-#' \strong{Units.} An SEM is in the instrument's raw units, so a pool must hold one
-#' instrument version and one scoring (raw scores and T-scores cannot be pooled).
-#' Nothing in the data can check this; split the analysis by version and scoring.
+#' An SEM is in the units of the instrument, so a pool must hold one version and one
+#' scoring of it (raw scores and T-scores cannot be pooled). The package cannot check
+#' this: split the analysis by version and scoring.
 #'
 #' @references
 #' de Vet, H. C. W., Terwee, C. B., Knol, D. L., & Bouter, L. M. (2006). When to use
@@ -432,52 +413,33 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #'   ICC, for more than two occasions and for alpha and omega.
 #'
 #' @details
-#' \strong{Two kinds of SEM.} An ICC-based SEM measures error across occasions or
-#' raters. An alpha- or omega-based SEM uses one occasion, with the items as the
-#' replications: it counts item-specific variance as error and ignores transient
-#' (day-to-day) error, whereas a test-retest SEM does the reverse (Schmidt, Le & Ilies
-#' 2003). Neither bounds the other: across 27 subscale and total scores from four
-#' studies of one questionnaire, SEM(alpha)/SEM(ICC) ranged from 0.48 to 1.68 (median
-#' 0.97), above 1 on about half of the subscales and below 1 on every long total score.
-#' Every version of the COSMIN Risk of Bias checklist rates the internal-consistency SEM
-#' "inadequate" as an estimate of measurement error. Both kinds are returned, with
-#' \code{sem_basis} saying which. \code{summary(flags = TRUE)} notes every
-#' internal-consistency SEM (\code{[INFO] Internal-consistency SEM}) and flags a pool
-#' that mixes the two kinds (\code{[INFO] Pool mixes SEM bases}). With an agreement ICC
-#' and the pooled SD, \eqn{SD \sqrt{1 - ICC}} only approximates \eqn{SEM_{agreement}}
-#' (7.93 against 8.15 in the example of de Vet et al. 2006; the formula of the COSMIN
-#' manual, Mokkink et al. 2024, Table 6.16), because the pooled SD omits the systematic
-#' occasion variance.
+#' An ICC-based SEM measures error across occasions or raters. An alpha- or
+#' omega-based SEM uses a single occasion, with the items as replications: it counts
+#' item-specific variance as error and ignores day-to-day error, while a test-retest
+#' SEM does the reverse (Schmidt, Le & Ilies, 2003), so neither is systematically
+#' smaller. The COSMIN
+#' Risk of Bias checklist rates the internal-consistency SEM as inadequate for
+#' measurement error. Both kinds are returned, \code{sem_basis} says which, and
+#' \code{summary(flags = TRUE)} notes internal-consistency SEMs and pools that mix the
+#' two kinds.
 #'
-#' \strong{The agreement SEM and the mean retest difference.} For two occasions the
-#' missing part is \eqn{\bar d^2 / 2}, with \eqn{\bar d} the mean difference between
-#' them. Supply it as \code{retest_mean_diff}. With the SD pooled over both occasions
-#' and McGraw and Wong's ICC(A,1), \eqn{(SD^2 + \bar d^2/2 - MSE/n)(1 - ICC_A)} equals
-#' the variance-component agreement SEM \eqn{\hat\sigma^2_{occasion} + \hat\sigma^2_{error}}
-#' exactly. This function leaves out only the \eqn{MSE/n} term, an \eqn{O(1/n)}
-#' difference (0.5% at n = 30). In simulations with a fixed shift between occasions of 5
-#' or 10% of the total variance, the corrected SEM was within 1% of the agreement SEM,
-#' where \eqn{SD \sqrt{1 - ICC}} sat 2 to 5% below it, and its standard error was
-#' calibrated (95% coverage 0.94 to 0.98). With the SD of one occasion instead of the
-#' pooled one, it is an approximation (within 1% in the same design). The mean
-#' difference cannot repair the standard error when the occasions are a random facet (a
-#' two-way random model). The occasion variance then rests on k - 1 = 1 degree of
-#' freedom, which no summary statistic carries, and the standard error based on the
-#' degrees of freedom is too small, more so as n grows (at 5% occasion variance,
-#' coverage 0.66 at n = 100 and 0.19 at n = 1000). \code{summary(flags = TRUE)} notes
-#' this on every agreement row (\code{[INFO] SEM from an absolute-agreement ICC}).
+#' With an absolute-agreement ICC, \eqn{SD \sqrt{1 - ICC}} falls short of the
+#' agreement SEM, because the SD leaves out the systematic difference between occasions
+#' (7.93 against 8.15 in the example of de Vet et al., 2006; see also Mokkink et al.,
+#' 2024). For two occasions, give the mean difference between them in
+#' \code{retest_mean_diff}: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}.
+#' Neither form repairs the standard error when the occasions are a random facet: the
+#' occasion variance then rests on a single degree of freedom, and the standard error
+#' is too small, more so as n grows. \code{summary(flags = TRUE)} notes this on
+#' agreement rows.
 #'
-#' \strong{Only the observed score's reliability gives its SEM.} \eqn{SD \sqrt{1 - \rho}}
-#' is the SEM of the score whose SD is \code{scale_sd} only when \eqn{\rho} is that
-#' score's reliability. No SEM is returned from an ordinal (polychoric) alpha or omega,
-#' which are reliabilities of latent item responses rather than of the observed score
-#' (Chalmers 2018), nor from omega_hierarchical and omega_hierarchical_subscale, which
-#' count the group factors as error, nor from the asymptotic omega of an infinitely long
-#' test. \code{summary(flags = TRUE)} adds an \code{[INFO]} note to each refused row. A
-#' categorical omega (Green & Yang 2009) is on the observed-score metric and is used.
-#'
-#' A coefficient outside \eqn{[0, 1)} gives no SEM (an SEM above the SD would imply a
-#' negative reliability).
+#' \eqn{SD \sqrt{1 - \rho}} is the SEM of a score only when \eqn{\rho} is the
+#' reliability of that score. No SEM is returned from an ordinal (polychoric) alpha or
+#' omega, which are reliabilities of latent responses (Chalmers, 2018), from
+#' omega_hierarchical or omega_hierarchical_subscale, which count the group factors as
+#' error, or from the asymptotic omega; \code{summary(flags = TRUE)} names each such
+#' row. A categorical omega (Green & Yang, 2009) is on the observed-score metric and is
+#' used. A coefficient outside \eqn{[0, 1)} gives no SEM.
 #'
 #' @references
 #' Chalmers, R. P. (2018). On misconceptions and the limited usefulness of ordinal alpha.
@@ -602,16 +564,15 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 #'   \code{sdc_ci_lo}, \code{sdc_ci_up}, and, when \code{x} carries them, the prediction
 #'   bounds \code{sem_pi_lo}, \code{sem_pi_up}, \code{sdc_pi_lo}, \code{sdc_pi_up}.
 #' @details
-#' \strong{Reproducing a published raw-scale MDC pool.} A meta-analysis of the MDC95
-#' itself on the raw scale, with Wald intervals and a normal prediction interval (for
-#' example Wang et al., BMJ 2026, on the PHQ-9), is reproduced by entering each study's
-#' SDC and its confidence interval (\code{sdc}, \code{sdc_level}, \code{sdc_ci_lo},
-#' \code{sdc_ci_up}) in \code{convert_df(measure = "sem", sem_to_es = "raw")}, fitting
-#' \code{metafor::rma(method = "REML", test = "z")}, and back-transforming with
-#' \code{sem_to_es = "raw", pi_type = "default"}, and \code{z = 1.64} for an MDC90 that
-#' was computed with 1.64. What cannot be reproduced from summary data is a standard
-#' error that the study bootstrapped from individual data: without the study's own
-#' interval, the SE comes from the degrees of freedom (see \code{\link{es_from_sem}}).
+#' To reproduce a published meta-analysis of the MDC95 on the raw scale, with Wald
+#' intervals and a normal prediction interval (for example Wang et al., BMJ 2026, on the
+#' PHQ-9), enter each study's SDC and interval (\code{sdc}, \code{sdc_level},
+#' \code{sdc_ci_lo}, \code{sdc_ci_up}) in
+#' \code{convert_df(measure = "sem", sem_to_es = "raw")}, fit
+#' \code{metafor::rma(method = "REML", test = "z")}, and call this function with
+#' \code{sem_to_es = "raw"} and \code{pi_type = "default"} (and \code{z = 1.64} for an
+#' MDC90 computed with 1.64). A standard error that a study bootstrapped from its own
+#' data cannot be reproduced without that study's interval.
 #' @export sem_backtransform
 #' @md
 #' @examples

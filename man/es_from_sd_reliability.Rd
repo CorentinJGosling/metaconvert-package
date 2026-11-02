@@ -65,52 +65,33 @@ As \code{\link{es_from_sem}}, with \code{info_used} \code{"sd_icc"},
 Cronbach's alpha or McDonald's omega.
 }
 \details{
-\strong{Two kinds of SEM.} An ICC-based SEM measures error across occasions or
-raters. An alpha- or omega-based SEM uses one occasion, with the items as the
-replications: it counts item-specific variance as error and ignores transient
-(day-to-day) error, whereas a test-retest SEM does the reverse (Schmidt, Le & Ilies
-2003). Neither bounds the other: across 27 subscale and total scores from four
-studies of one questionnaire, SEM(alpha)/SEM(ICC) ranged from 0.48 to 1.68 (median
-0.97), above 1 on about half of the subscales and below 1 on every long total score.
-Every version of the COSMIN Risk of Bias checklist rates the internal-consistency SEM
-"inadequate" as an estimate of measurement error. Both kinds are returned, with
-\code{sem_basis} saying which. \code{summary(flags = TRUE)} notes every
-internal-consistency SEM (\code{[INFO] Internal-consistency SEM}) and flags a pool
-that mixes the two kinds (\code{[INFO] Pool mixes SEM bases}). With an agreement ICC
-and the pooled SD, \eqn{SD \sqrt{1 - ICC}} only approximates \eqn{SEM_{agreement}}
-(7.93 against 8.15 in the example of de Vet et al. 2006; the formula of the COSMIN
-manual, Mokkink et al. 2024, Table 6.16), because the pooled SD omits the systematic
-occasion variance.
+An ICC-based SEM measures error across occasions or raters. An alpha- or
+omega-based SEM uses a single occasion, with the items as replications: it counts
+item-specific variance as error and ignores day-to-day error, while a test-retest
+SEM does the reverse (Schmidt, Le & Ilies, 2003), so neither is systematically
+smaller. The COSMIN
+Risk of Bias checklist rates the internal-consistency SEM as inadequate for
+measurement error. Both kinds are returned, \code{sem_basis} says which, and
+\code{summary(flags = TRUE)} notes internal-consistency SEMs and pools that mix the
+two kinds.
 
-\strong{The agreement SEM and the mean retest difference.} For two occasions the
-missing part is \eqn{\bar d^2 / 2}, with \eqn{\bar d} the mean difference between
-them. Supply it as \code{retest_mean_diff}. With the SD pooled over both occasions
-and McGraw and Wong's ICC(A,1), \eqn{(SD^2 + \bar d^2/2 - MSE/n)(1 - ICC_A)} equals
-the variance-component agreement SEM \eqn{\hat\sigma^2_{occasion} + \hat\sigma^2_{error}}
-exactly. This function leaves out only the \eqn{MSE/n} term, an \eqn{O(1/n)}
-difference (0.5\% at n = 30). In simulations with a fixed shift between occasions of 5
-or 10\% of the total variance, the corrected SEM was within 1\% of the agreement SEM,
-where \eqn{SD \sqrt{1 - ICC}} sat 2 to 5\% below it, and its standard error was
-calibrated (95\% coverage 0.94 to 0.98). With the SD of one occasion instead of the
-pooled one, it is an approximation (within 1\% in the same design). The mean
-difference cannot repair the standard error when the occasions are a random facet (a
-two-way random model). The occasion variance then rests on k - 1 = 1 degree of
-freedom, which no summary statistic carries, and the standard error based on the
-degrees of freedom is too small, more so as n grows (at 5\% occasion variance,
-coverage 0.66 at n = 100 and 0.19 at n = 1000). \code{summary(flags = TRUE)} notes
-this on every agreement row (\code{[INFO] SEM from an absolute-agreement ICC}).
+With an absolute-agreement ICC, \eqn{SD \sqrt{1 - ICC}} falls short of the
+agreement SEM, because the SD leaves out the systematic difference between occasions
+(7.93 against 8.15 in the example of de Vet et al., 2006; see also Mokkink et al.,
+2024). For two occasions, give the mean difference between them in
+\code{retest_mean_diff}: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}.
+Neither form repairs the standard error when the occasions are a random facet: the
+occasion variance then rests on a single degree of freedom, and the standard error
+is too small, more so as n grows. \code{summary(flags = TRUE)} notes this on
+agreement rows.
 
-\strong{Only the observed score's reliability gives its SEM.} \eqn{SD \sqrt{1 - \rho}}
-is the SEM of the score whose SD is \code{scale_sd} only when \eqn{\rho} is that
-score's reliability. No SEM is returned from an ordinal (polychoric) alpha or omega,
-which are reliabilities of latent item responses rather than of the observed score
-(Chalmers 2018), nor from omega_hierarchical and omega_hierarchical_subscale, which
-count the group factors as error, nor from the asymptotic omega of an infinitely long
-test. \code{summary(flags = TRUE)} adds an \code{[INFO]} note to each refused row. A
-categorical omega (Green & Yang 2009) is on the observed-score metric and is used.
-
-A coefficient outside \eqn{[0, 1)} gives no SEM (an SEM above the SD would imply a
-negative reliability).
+\eqn{SD \sqrt{1 - \rho}} is the SEM of a score only when \eqn{\rho} is the
+reliability of that score. No SEM is returned from an ordinal (polychoric) alpha or
+omega, which are reliabilities of latent responses (Chalmers, 2018), from
+omega_hierarchical or omega_hierarchical_subscale, which count the group factors as
+error, or from the asymptotic omega; \code{summary(flags = TRUE)} names each such
+row. A categorical omega (Green & Yang, 2009) is on the observed-score metric and is
+used. A coefficient outside \eqn{[0, 1)} gives no SEM.
 }
 \examples{
 es_from_sd_reliability(scale_sd = 5.4, reliability = 0.86, n_sample = 214, k = 2,

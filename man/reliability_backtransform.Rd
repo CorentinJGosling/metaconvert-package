@@ -104,15 +104,6 @@ k = 5 (t_1 = 12.7, t_2 = 4.3). On the Bonett scale its lower bound can also map
 below the range of the coefficient (an ICC below -1/(k - 1)). The values are
 returned as computed, since a clamped bound would look informative when it is not.
 When k is that small, report the observed range of the coefficients instead.
-
-In simulations, the Knapp-Hartung fit with this t(k - 2) interval contained a new
-population's alpha 0.92 of the time with 5 studies, 0.93 with 10 and 0.95 to 0.96
-from 20, against 0.84, 0.90 and 0.94 to 0.95 for a z-based interval. These figures
-average over designs where the variance computed from n and k was right and designs
-where it was half the true one, which widens the interval. With the right variance
-alone, the t(k - 2) interval covered 0.90 with 5 studies, 0.91 with 10 and 0.93 to
-0.94 from 20 (z-based: 0.82, 0.88 and 0.92 to 0.93). Neither the shape of the
-distribution of true alphas nor the spread of the study sizes moved this much.
 }
 \examples{
 # A per-study summary() column on the Bonett scale

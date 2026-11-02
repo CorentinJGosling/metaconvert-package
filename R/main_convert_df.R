@@ -64,24 +64,18 @@
 #'   values.
 #' @param smd_to_cor formula used to convert the standardized mean difference into
 #'   a correlation: `"viechtbauer"` (default; biserial correlation) or
-#'   `"lipsey_cooper"` (point-biserial correlation). The choice also sets what the
-#'   `z` column holds under `measure = "z"`: Fisher's z, `atanh(r)`, with
-#'   `"lipsey_cooper"`, and a variance-stabilizing transform of the biserial
-#'   correlation with `"viechtbauer"`. All other methods (from `pearson_r`,
-#'   `fisher_z`, odds ratios or 2x2 tables) report Fisher's z. Under the default,
-#'   a `measure = "z"` analysis that mixes standardized mean differences and
-#'   correlations therefore pools two transforms; the `flags` column of
-#'   [summary.metaConvert()] notes it, and `"lipsey_cooper"` puts every row on
-#'   Fisher's z. See [es_from_cohen_d()].
+#'   `"lipsey_cooper"` (point-biserial correlation). Under `measure = "z"`,
+#'   `"lipsey_cooper"` gives Fisher's z, `atanh(r)`, like the methods based on
+#'   correlations, odds ratios and 2x2 tables, while `"viechtbauer"` gives a
+#'   variance-stabilizing transform of the biserial correlation; the `flags` column
+#'   of [summary.metaConvert()] notes a pool that mixes the two. See
+#'   [es_from_cohen_d()].
 #' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two
-#'   differ by the squared small-sample correction factor \eqn{J^2} (about 10% on
-#'   the standard error with 10 participants, under 2% from 50), `"hedges_olkin"` giving the larger value. Only the standard error
-#'   changes; the effect size is the same. The choice applies to the two-group
-#'   methods and to every pre/post and paired method (all four `pre_post_to_smd`
-#'   formulas, in single-group, two-group and pooled designs). `"borenstein"`
-#'   applies \eqn{J^2} to the d-scale variance throughout (Borenstein et al. 2009).
-#'   The standardizer, which does change the effect size, is set by `smd_denom`.
+#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). It
+#'   applies to the two-group, pre/post and paired methods and changes only the
+#'   standard error: `"hedges_olkin"` gives one about 10% larger with 10
+#'   participants, and under 2% larger from 50. The standardizer, which changes the
+#'   effect size, is set by `smd_denom`.
 #' @param smd_denom standardizer of the standardized mean difference: `"pooled"`
 #'   (default; pooled endpoint SD, giving Cohen's d or Hedges' g), `"glass"`
 #'   (alias `"control"`; endpoint SD of the control group, giving Glass's delta)
@@ -97,39 +91,25 @@
 #' @param prop_to_es scale on which proportions are analysed: `"raw"` (default),
 #'   `"logit"` or `"freeman_tukey"`. See [es_from_prop_single_group()].
 #' @param alpha_to_es scale on which Cronbach's alpha is analysed: `"bonett"`
-#'   (default; the transformed scale of Bonett (2002), ln(1 - alpha)), `"raw"`
-#'   (alpha itself) or `"hakstian_whalen"` (the cube-root transform that
-#'   Rodriguez & Maeda (2006) recommend and most published reliability
-#'   generalization studies use; stored in metafor's increasing orientation, as
-#'   `measure = "AHW"`). See [es_from_cronbach_alpha()].
+#'   (default; ln(1 - alpha), Bonett 2002), `"raw"` (alpha itself) or
+#'   `"hakstian_whalen"` (the cube-root transform used by most published reliability
+#'   generalizations, as metafor's `measure = "AHW"`). See [es_from_cronbach_alpha()].
 #' @param omega_to_es scale on which McDonald's omega is analysed: `"bonett"`
 #'   (default; ln(1 - omega)), `"raw"` or `"hakstian_whalen"`. See
-#'   [es_from_omega()]. The standard error of alpha can be computed from the
-#'   sample size n and the number of items k (the (n, k) formula). Omega has no
-#'   published formula of this kind, so by default its standard error is taken
-#'   from the reported `omega_se` or confidence interval. See `omega_se_source` to
-#'   use alpha's (n, k) formula instead.
-#' @param alpha_se_source source of the standard error of Cronbach's alpha when
-#'   the study reports neither an SE nor a confidence interval. `"closed_form"`
-#'   (default) computes it with the (n, k) formula of the selected `alpha_to_es`
-#'   scale; `"reported"` leaves `alpha_se = NA`, so the row stays visible but is
-#'   not pooled. Like Bonett's derivation, the (n, k) formula assumes
-#'   multivariate normality. In simulations, it was well calibrated on ordinary
-#'   Likert items, but about 22% too small under a severe floor effect and about
-#'   37% too small on dichotomous items, where the gap did not narrow as n grew. The
-#'   `flags` column of [summary.metaConvert()] identifies the affected rows from
-#'   `scale_mean`, `n_response_categories` and `scale_min`. See
-#'   [es_from_cronbach_alpha()].
-#' @param omega_se_source source of the standard error of McDonald's omega when
-#'   the study reports neither an SE nor a confidence interval. `"reported"`
-#'   (default) leaves `omega_se = NA`, so the row stays visible but is not pooled.
-#'   `"closed_form"` uses alpha's (n, k) formula on the selected `omega_to_es`
-#'   scale. Every published omega reliability generalization computes the
-#'   variance this way, as does metafor's `measure = "ABT"`, so this option is
-#'   needed to reproduce that literature. It is opt-in because it brings into the
-#'   pool rows that would otherwise stay out. Simulations show only that this
-#'   formula is no more wrong for omega than for alpha; they do not show that it
-#'   is safe for reliability generalization. See [es_from_omega()].
+#'   [es_from_omega()].
+#' @param alpha_se_source source of the standard error of Cronbach's alpha when the
+#'   study reports neither an SE nor a confidence interval: `"closed_form"` (default)
+#'   computes it from the sample size and the number of items; `"reported"` leaves
+#'   `alpha_se = NA`, so the row is not pooled. The formula assumes normally
+#'   distributed items and is too small under a floor effect or on dichotomous items
+#'   (see [es_from_cronbach_alpha()]). The `flags` column of [summary.metaConvert()]
+#'   identifies these rows from `scale_mean`, `n_response_categories` and
+#'   `scale_min`.
+#' @param omega_se_source source of the standard error of McDonald's omega when the
+#'   study reports neither an SE nor a confidence interval: `"reported"` (default)
+#'   leaves `omega_se = NA`, so the row is not pooled; `"closed_form"` uses the
+#'   formula of alpha, as published omega reliability generalizations and metafor's
+#'   `measure = "ABT"` do. See [es_from_omega()].
 #' @param icc_to_es scale on which ICCs are analysed: `"bonett"` (default;
 #'   ln(1 - ICC)), `"raw"` or `"fisher_tf"` (Fisher's normalising
 #'   transformation, whose variance does not depend on the ICC and which Bhat and
@@ -145,24 +125,13 @@
 #'   model, it gives too small a standard error on Likert items with a floor
 #'   effect). See [es_from_sem()].
 #' @param icc_agreement_se what to do with the standard error computed from the
-#'   sample size n and the number of measurements k for an absolute-agreement ICC,
-#'   ICC(2,1), which is the default `icc_type` (a missing `icc_type` is read as
-#'   agreement). One of:
-#' \itemize{
-#'  \item \code{"compute"} (default): return it. It is accurate when the raters are
-#'    exchangeable (negligible rater variance).
-#'  \item \code{"drop"}: return \code{NA}, so that \code{summary()} leaves the row out
-#'    of the pool rather than giving it too much weight, for example in a
-#'    sensitivity analysis. A standard error or confidence interval reported by the
-#'    study (\code{icc_se}, or \code{icc_ci_lo}/\code{icc_ci_up}) is kept either way.
-#' }
-#' With real rater variance, this standard error is too small, and the error grows
-#' with the sample size: in simulations, 95% CI coverage fell to 0.142 at n = 1000
-#' when the rater (occasion) variance was half the non-subject variance. No scale
-#' and no (n, k) variance corrects it, `icc_to_es = "fisher_tf"` included; see
-#' [es_from_icc()]. The `flags` column of [summary.metaConvert()] notes agreement
-#' rows under either option. Consistency ICCs, ICC(3,1), are not affected: for
-#' them the formula is exact to a first approximation.
+#'   sample size and the number of measurements for an absolute-agreement ICC, the
+#'   default `icc_type`: `"compute"` (default) returns it; `"drop"` returns `NA`, so
+#'   that [summary.metaConvert()] leaves the row out of the pool, for example in a
+#'   sensitivity analysis. A standard error or interval reported by the study is kept
+#'   either way. The computed standard error is accurate when the raters are
+#'   exchangeable, and too small, more so as n grows, when they differ systematically
+#'   (see [es_from_icc()]). Consistency ICCs are not affected.
 #' @param yates_chisq whether the chi-square statistics of the dataset were
 #'   computed with Yates' continuity correction (default `FALSE`). It can also be
 #'   given as a column of the dataset when studies differ; rows left `NA` use
@@ -201,16 +170,13 @@
 #'
 #' ## Input validation
 #' Before the calculations, the input data are checked for impossible values
-#' (negative sample sizes, SDs, SEs or p-values, inverted CI bounds, values
-#' outside their CI), for values that would give a study a standard error of zero
-#' (an SD or SE of zero, a CI whose two bounds are equal, a correlation of exactly
-#' 1 or -1) and for asymmetric CIs. By default (`correct_inputs = TRUE`),
-#' invalid values are set to `NA`. Every issue is reported in the `flags` column
-#' of [summary.metaConvert()]. A 2x2 table in which a group size is not the sum of
-#' its two cells is invalid, with one exception: when the four cells are reported
-#' and the difference is at most 2 participants or 2% of the group, the row is
-#' kept, the table is read from its cells and the difference is flagged for
-#' verification.
+#' (negative sample sizes, SDs, SEs or p-values, inverted CI bounds, values outside
+#' their CI), for values that would give a study a standard error of zero (an SD or
+#' SE of zero, a CI with equal bounds, a correlation of 1 or -1) and for asymmetric
+#' CIs. By default (`correct_inputs = TRUE`), invalid values are set to `NA`. Every
+#' issue is reported in the `flags` column of [summary.metaConvert()]. A 2x2 table
+#' whose group size differs from the sum of its four cells by at most 2 participants
+#' or 2% of the group is kept, read from its cells and flagged.
 #'
 #' ## Effect size measures
 #' The 23 effect size measures are:
@@ -245,27 +211,15 @@
 #' individual time-to-event data that a wide-format dataset cannot store.
 #'
 #' ## Correlations from a 2x2 table
-#' A correlation is obtained from a 2x2 table with the tetrachoric correlation,
-#' which treats both binary variables as dichotomised continuous variables and
-#' estimates the correlation between the two underlying variables. It is the only
-#' such coefficient that does not depend on the margins of the table, which is
-#' what makes it poolable. The phi coefficient does depend on them: with balanced
-#' exposure, the largest attainable \eqn{|\phi|} is 1.00 at a 50% event rate,
-#' 0.33 at 10% and 0.10 at 1%. Studies of the same association with different
-#' event rates therefore report different phi values, and pooling phi creates
-#' heterogeneity that comes from the margins alone. At a fixed latent correlation,
-#' \eqn{I^2} for pooled phi grows as the primary studies get larger, because the
-#' between-study spread is fixed by the margins while the within-study variance
-#' falls as \eqn{1/n} (Jacobs & Viechtbauer, 2017, make the same point).
-#'
-#' No option selects phi instead, because the data cannot justify that choice. A
-#' 2x2 table with fixed n has three free parameters, and so has the latent
-#' bivariate normal model, so the model fits every table exactly and cannot be
-#' tested: nothing in the data shows whether a variable is dichotomised or
-#' genuinely dichotomous. If your variables are genuinely dichotomous
-#' (allocation, genotype, sex) rather than thresholded severity, a correlation is
-#' the wrong effect size: use a binary measure instead (`measure = "logor"`,
-#' `"rr"` or `"rd"`), all of which metaConvert estimates from the same table.
+#' A correlation is obtained from a 2x2 table with the tetrachoric correlation: the
+#' correlation between the two continuous variables assumed to underlie the binary
+#' ones. Unlike phi, it does not depend on the margins of the table. With balanced
+#' exposure, the largest attainable \eqn{|\phi|} is 1.00 at a 50% event rate, 0.33 at
+#' 10% and 0.10 at 1%, so phi values from studies with different event rates differ
+#' for that reason alone (Jacobs & Viechtbauer, 2017). If the variables are genuinely
+#' dichotomous (allocation, genotype, sex) rather than thresholded scores, a
+#' correlation is the wrong effect size: use `measure = "logor"`, `"rr"` or `"rd"`,
+#' which metaConvert estimates from the same table.
 #'
 #' ## One or several effect sizes per row
 #' A row may report several types of input data for the same comparison, for
@@ -341,13 +295,11 @@
 #' 7. Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 #' 8. Estimated marginal means from ANCOVA extracted from a plot
 #'
-#' Items 3 to 7 are ordered by how much covariate imbalance between the groups
-#' attenuates their estimate (Lai & Kelley 2012). Items 3 and 4 receive the
-#' standardizing SD directly and are unaffected. The others must recover it from a
-#' reported standard error, confidence interval or test statistic; in doing so,
-#' they set to zero the term of the ANCOVA variance that reflects covariate
-#' imbalance (the leverage term), which shrinks both the effect size and its
-#' standard error. Item 5 carries half that term, items 6 and 7 all of it.
+#' Items 3 and 4 receive the standardizing SD directly. The others recover it from a
+#' standard error, a confidence interval or a test statistic, and in doing so leave
+#' out the part of the ANCOVA variance due to covariate imbalance between the groups,
+#' which shrinks both the effect size and its standard error (Lai & Kelley, 2012).
+#' Item 5 leaves out half of that part, items 6 and 7 all of it.
 #'
 #' #### Odds Ratio (\code{measure=c("or")})
 #' 1.	User's input effect size value
@@ -447,43 +399,34 @@
 #' format (`format_adjusted = "long"`: separate rows).
 #'
 #' ## Pooling the standardizing SD
-#' For the pre/post means and the mean changes of two groups, both values of
-#' `pool_sd` estimate the same quantity when the arms' true SDs are equal, as
-#' randomization implies at baseline, and differ otherwise; the literature does
-#' not agree on which to prefer. `pool_sd = FALSE` is Morris's (2008)
-#' \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the arms' SDs,
-#' and Viechtbauer (see the metafor-project page on Morris, 2008) describes it as
-#' the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
-#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#' assumes that the two arms' true standardizing SDs are equal.
+#' For the pre/post means and the mean changes of two groups, `pool_sd = FALSE` is
+#' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): each arm is standardized by its
+#' own SD, with no assumption about the two SDs. `pool_sd = TRUE` is his
+#' \eqn{d_{ppc2}} (eq. 8-9), which he recommends: it is more efficient, but assumes
+#' equal true SDs in the two arms. The two estimate the same quantity when the SDs are
+#' equal, as randomization implies at baseline.
 #'
 #' ## Means reported with different kinds of dispersion
-#' A study may report a standard deviation at baseline and a standard error or a
-#' 95% CI of the mean at follow-up, or one kind of dispersion in one group and
-#' another in the other group. For the pre/post means of one or two groups, the
-#' endpoint means of two groups and the mean changes of two groups, each mean is
-#' then read with what it reports: its SD, otherwise its SE multiplied by the
-#' square root of the group size, otherwise its 95% CI (converted to an SE with
-#' the t distribution, then to an SD). In the `info_used` column of
-#' [summary.metaConvert()], such a row appears under the method of the least
-#' direct kind it used: `means_se_pre_post` (`means_se_pre_post_single_group` for
-#' one group), `means_se` or `mean_change_se` when an SE was converted, and
-#' `means_ci_pre_post` (`means_ci_pre_post_single_group`), `means_ci` or
-#' `mean_change_ci` when a CI was. A row that reports the same kind of dispersion
-#' everywhere uses the method of that kind.
+#' When a study reports an SD for some means and an SE or a 95% CI for others (for
+#' example an SD at baseline and an SE at follow-up), each mean is read with what it
+#' reports: its SD, otherwise its SE times the square root of the group size,
+#' otherwise its CI, converted with the t distribution. This applies to the pre/post
+#' means of one or two groups, the endpoint means of two groups and the mean changes
+#' of two groups. The `info_used` column then names the method of the least direct
+#' kind used: for example `means_se_pre_post` when an SE was converted and
+#' `means_ci_pre_post` when a CI was.
 #'
 #' ## Within-group d or g reported by a study
-#' A study may report a within-group Cohen's d or Hedges' g without the means, the
-#' SDs or a paired t statistic. Enter it in `paired_d_exp` or `paired_g_exp` (and
-#' `paired_d_nexp` or `paired_g_nexp` for the second group of a two-group design),
-#' with the column `paired_d_type` saying how it was standardized: `"change_score"`
-#' (by the SD of the change) or `"raw_score"` (by an SD of the raw scores). The two
-#' readings of the same value differ by 37% at a pre-post correlation of 0.8, so
-#' `paired_d_type` has no default: without it, the value gives no effect size, and
-#' a warning and the `flags` column of [summary.metaConvert()] say so. See
-#' [es_from_paired_d_single_group()] and [es_from_paired_d()]. The columns
-#' `cohen_d` and `hedges_g` hold an effect size between two groups and are not
-#' read under the within-group measures (`"dw"`, `"gw"`, `"mdw"`).
+#' Enter a within-group Cohen's d or Hedges' g reported without means, SDs or a
+#' paired t statistic in `paired_d_exp` or `paired_g_exp` (and `paired_d_nexp` or
+#' `paired_g_nexp` for a second group), with `paired_d_type` saying how it was
+#' standardized: `"change_score"` (by the SD of the change) or `"raw_score"` (by an
+#' SD of the raw scores). The two readings of a value differ by 37% at a pre-post
+#' correlation of 0.8, so the type has no default: without it the value gives no
+#' effect size, and the `flags` column of [summary.metaConvert()] says so. See
+#' [es_from_paired_d_single_group()] and [es_from_paired_d()]. The `cohen_d` and
+#' `hedges_g` columns hold effect sizes between two groups and are not read under
+#' `"dw"`, `"gw"` and `"mdw"`.
 #'
 #' @return
 #' An object of class `metaConvert`: a list of data frames, one for each

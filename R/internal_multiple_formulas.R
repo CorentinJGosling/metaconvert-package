@@ -2348,12 +2348,16 @@
 }
 
 ################# R/Z to SMD ###################
-.mathur_smd_se <- function(r, increase_sd, n_sample) {
+.mathur_smd_se <- function(r, increase_sd, n_sample, sx_estimated = TRUE) {
   # Mathur & VanderWeele (2020), eq. 1.2, with r cancelled before evaluation.
   # abs(d)*sqrt(1/(r^2*(N-3)) + ...) is 0*Inf at r=0. This equivalent expression
   # retains its finite continuous limit and the requested contrast's scale.
-  abs(increase_sd) / sqrt(1 - r^2) *
-    sqrt(1 / (n_sample - 3) + r^2 / (2 * (n_sample - 1)))
+  # The 1/(2(N - 1)) term is the sampling variance of s_x, which the paper says to
+  # omit when s_x is not estimated. A contrast given in SDs of X (unit_type = "sd")
+  # is that case: d = c r / sqrt(1 - r^2) does not contain s_x at all, and keeping the
+  # term made its SE 9% too large at r = 0.6, 19% at 0.9 (2026-11-02).
+  sx_term <- ifelse(sx_estimated, r^2 / (2 * (n_sample - 1)), 0)
+  abs(increase_sd) / sqrt(1 - r^2) * sqrt(1 / (n_sample - 3) + sx_term)
 }
 
 # Vectorised front end for .cor_to_smd().
@@ -2414,7 +2418,8 @@
       increase <- ifelse(unit_type[i] == "sd",
                          unit_increase_iv[i] * sd_ok, unit_increase_iv[i])
       d <- r[i] * increase / (sd_ok * sqrt(1 - r[i]^2))
-      cbind(d, .mathur_smd_se(r[i], increase / sd_ok, n_sample[i]))
+      cbind(d, .mathur_smd_se(r[i], increase / sd_ok, n_sample[i],
+                              sx_estimated = !(unit_type[i] %in% "sd")))
     } else {
       matrix(NA_real_, nrow = length(i), ncol = 2)
     }
@@ -2464,7 +2469,7 @@
                        unit_increase_iv)
 
     d <- r * increase / (sd_iv * sqrt((1 - r^2)))
-    d_se <- .mathur_smd_se(r, increase / sd_iv, n_sample)
+    d_se <- .mathur_smd_se(r, increase / sd_iv, n_sample, sx_estimated = !(unit_type %in% "sd"))
     res <- cbind(d, d_se)
     return(res)
   } else if (cor_to_smd == "viechtbauer") {

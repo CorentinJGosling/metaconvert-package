@@ -237,28 +237,21 @@
 #'
 #' @details
 #' This function reads a within-group Cohen's d reported by a study and returns a
-#' within-group Cohen's d (dw) and Hedges' g (gw), with standard errors computed from
-#' the group size. It is meant for studies that give neither the pre/post means and SDs
-#' nor a paired t statistic: these are more direct, and [convert_df()] prefers them when
-#' a row reports several.
+#' within-group Cohen's d (dw) and Hedges' g (gw). Use it when the study gives neither
+#' the pre/post means and SDs nor a paired t statistic; [convert_df()] prefers those
+#' when a row has them.
 #'
-#' A within-group d is a mean change divided by a standard deviation, and studies use
-#' two kinds of standard deviation:
+#' Studies divide the mean change by one of two kinds of standard deviation:
 #' \deqn{d\_z = \frac{mean\_change}{SD\_change} \qquad d\_raw = \frac{mean\_change}{SD\_raw}}
-#' With equal standard deviations at baseline and follow-up,
-#' \eqn{SD\_change = SD\_raw \sqrt{2 (1 - r)}}, so that
+#' With equal SDs at baseline and follow-up,
 #' \deqn{d\_z = \frac{d\_raw}{\sqrt{2 (1 - r)}}}
-#' The two are equal only at a pre-post correlation of 0.5. At 0.8, a d_z of 1.0 is 0.63
-#' on the raw-score metric. The value alone does not say which of the two it is, which is
-#' why `paired_d_type` has no default.
+#' The two agree only at a pre-post correlation of 0.5. At 0.8, a d_z of 1.0 is 0.63 on
+#' the raw-score metric. Nothing in the value tells which one a study used, so
+#' `paired_d_type` has no default.
 #'
-#' The reported value is first written as the paired t statistic that would give it,
-#' \deqn{t = paired\_d\_exp \times \sqrt{n\_exp}}
-#' for the `"change_score"` type, and
-#' \deqn{t = paired\_d\_exp \times \sqrt{\frac{n\_exp}{2 (1 - r\_pre\_post\_exp)}}}
-#' for the `"raw_score"` type. The calculations of [es_from_paired_t_single_group()] are
-#' then applied to this t. Writing d for the reported value and n for the group size,
-#' the function returns:
+#' The reported value is converted to the paired t statistic it implies, and the
+#' calculations of [es_from_paired_t_single_group()] are applied to that t. Writing d
+#' for the reported value and n for the group size, the function returns:
 #' - `"change_score"` reported, `pre_post_to_smd = "morris_dz"`: d itself, with variance
 #'   \eqn{1/n + d^2/(2n)};
 #' - `"change_score"` reported, `pre_post_to_smd = "cooper"`:
@@ -274,17 +267,16 @@
 #'
 #' The pre-post correlation enters every case except the first. When
 #' `r_pre_post_exp` is missing, 0.8 is assumed: run sensitivity analyses with other
-#' plausible values. A `"raw_score"` value is treated as d_rm whichever SD of the raw
-#' scores the study used; its conversion to the change-score metric is exact when the
-#' baseline and follow-up SDs are equal.
+#' plausible values. A `"raw_score"` value is treated as d_rm, whichever SD of the raw
+#' scores the study used, so its conversion to the change-score metric and its
+#' standard error are exact only when the baseline and follow-up SDs are equal.
 #'
-#' A standardized mean difference between two groups computed from their change scores is
-#' not a within-group d: enter it in `cohen_d` (see [es_from_cohen_d()]).
+#' Hedges' g applies the correction factor J on \eqn{n\_exp - 1} degrees of freedom.
+#' The raw mean difference cannot be recovered from a standardized value and is
+#' returned as \code{NA}. The other measures are derived as in [es_from_cohen_d()].
 #'
-#' The within-group Hedges' g is obtained by applying the correction factor J on
-#' \eqn{n\_exp - 1} degrees of freedom to d. The raw mean difference cannot be recovered
-#' from a standardized value and is returned as \code{NA}. The remaining effect size
-#' measures are then derived as in [es_from_cohen_d()].
+#' A standardized difference between the change scores of two groups is not a
+#' within-group d: enter it in `cohen_d` (see [es_from_cohen_d()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -374,18 +366,17 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #' within-group Cohen's d (dw) and Hedges' g (gw), with standard errors computed from
 #' the group size.
 #'
-#' The reported g is first converted to a Cohen's d,
+#' The reported g is converted to a Cohen's d,
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
-#' and the calculations of [es_from_paired_d_single_group()] are then applied.
+#' and the calculations of [es_from_paired_d_single_group()] are applied.
 #'
-#' The correction is assumed to be the one of a within-group effect, on
-#' \eqn{n\_exp - 1} degrees of freedom. A g computed by entering the baseline and the
-#' follow-up as two independent groups of n participants was corrected on
-#' \eqn{2 n\_exp - 2} degrees of freedom instead; read with this function, it gives a d
-#' about 5% too large with 10 participants and about 1% too large with 30.
+#' The function assumes the correction of a within-group effect, on \eqn{n\_exp - 1}
+#' degrees of freedom. A study that entered the baseline and the follow-up as two
+#' independent groups corrected its g on \eqn{2 n\_exp - 2} degrees of freedom; read
+#' here, such a g gives a d about 5% too large with 10 participants and 1% with 30.
 #'
-#' A standardized mean difference between two groups computed from their change scores is
-#' not a within-group g: enter it in `hedges_g` (see [es_from_hedges_g()]).
+#' A standardized difference between the change scores of two groups is not a
+#' within-group g: enter it in `hedges_g` (see [es_from_hedges_g()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -470,29 +461,23 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #'
 #' @details
 #' This function reads the within-group Cohen's d that a study reports for each of two
-#' independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing the two
-#' groups, with standard errors computed from the group sizes. Odds ratio (OR) and
-#' correlation coefficients (R/Z) are then converted from the Cohen's d.
+#' independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing them.
+#' The odds ratio (OR) and the correlations (R/Z) are converted from the Cohen's d.
 #'
-#' Each reported value is first written as the paired t statistic that would give it
-#' (see [es_from_paired_d_single_group()] for the two types of standardizer and for what
-#' is returned from each), and the calculations of [es_from_paired_t()] are then applied:
+#' Each value is put on the standardizer requested by `pre_post_to_smd`, as in
+#' [es_from_paired_d_single_group()], and the two are subtracted:
 #' \deqn{cohen\_d = d\_exp - d\_nexp}
 #' \deqn{d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
-#' where \eqn{d\_exp} and \eqn{d\_nexp} are the within-group values on the standardizer
-#' requested by `pre_post_to_smd`.
+#' Each group keeps its own SD, as with a paired t statistic: two within-group d values
+#' do not give the ratio of the SDs, so there is no `pool_sd` argument. If the group
+#' SDs are reported, prefer [es_from_means_sd_pre_post()] or [es_from_mean_change_sd()].
 #'
-#' As with a paired t statistic, each group is standardized by its own SD and the two
-#' values are subtracted, because two within-group d values do not give the ratio of the
-#' two groups' SDs: there is no `pool_sd` argument. If the group SDs are reported, prefer
-#' [es_from_means_sd_pre_post()] or [es_from_mean_change_sd()].
-#'
-#' The pre-post correlations enter the result unless the reported values are of the
+#' The pre-post correlations enter the result unless the values are of the
 #' `"change_score"` type and `pre_post_to_smd = "morris_dz"`. When they are missing, 0.8
 #' is assumed: run sensitivity analyses with other plausible values.
 #'
-#' A standardized mean difference between two groups computed from their change scores is
-#' not a within-group d: enter it in `cohen_d` (see [es_from_cohen_d()]).
+#' A standardized difference between the change scores of two groups is not a
+#' within-group d: enter it in `cohen_d` (see [es_from_cohen_d()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -580,18 +565,18 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #' independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing the two
 #' groups, with standard errors computed from the group sizes.
 #'
-#' Each reported g is first converted to a Cohen's d,
+#' Each reported g is converted to a Cohen's d,
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
-#' and the calculations of [es_from_paired_d()] are then applied.
+#' and the calculations of [es_from_paired_d()] are applied.
 #'
-#' The correction is assumed to be the one of a within-group effect, on
-#' \eqn{n - 1} degrees of freedom in each group. A g computed by entering the baseline
-#' and the follow-up of a group as two independent groups of n participants was corrected
-#' on \eqn{2n - 2} degrees of freedom instead; read with this function, it gives a d
-#' about 5% too large with 10 participants and about 1% too large with 30.
+#' The function assumes the correction of a within-group effect, on \eqn{n - 1}
+#' degrees of freedom in each group. A study that entered the baseline and the
+#' follow-up of a group as two independent groups corrected its g on \eqn{2n - 2}
+#' degrees of freedom; read here, such a g gives a d about 5% too large with 10
+#' participants and 1% with 30.
 #'
-#' A standardized mean difference between two groups computed from their change scores is
-#' not a within-group g: enter it in `hedges_g` (see [es_from_hedges_g()]).
+#' A standardized difference between the change scores of two groups is not a
+#' within-group g: enter it in `hedges_g` (see [es_from_hedges_g()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105

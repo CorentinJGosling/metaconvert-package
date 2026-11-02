@@ -86,9 +86,9 @@ The converted Pearson's r is then converted to Cohen's d, Hedges' g and the odds
 ratio with the formulas of \code{\link{es_from_pearson_r}()}. Under
 \code{cor_to_smd = "viechtbauer"} or \code{"cooper"} (whose SMD standard errors
 are proportional to the standard error of r), the delta-method standard error of r
-is carried to d, g and the odds ratio. Under \code{cor_to_smd = "mathur"}, whose
-SMD variance has no term in the standard error of r, the d, g and odds-ratio
-standard errors are those of \code{\link{es_from_pearson_r}()}.
+is carried to d, g and the odds ratio. Under \code{cor_to_smd = "mathur"}, the
+variance of Fisher's z that the formula contains, \eqn{1 / (n - 3)} for a Pearson's r,
+is replaced by the variance of the Fisher z of the Spearman rho given above.
 }
 \examples{
 es_from_spearman_rho(

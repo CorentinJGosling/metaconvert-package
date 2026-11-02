@@ -1224,7 +1224,7 @@ equations *are* two of the shipped routes:
 | paper | code |
 |---|---|
 | Eq (1.1) `d = 2r/√(1−r²)` | `cor_to_smd = "cooper"` |
-| Eq (1.2) `d = rΔ/(s_x√(1−r²))`, `SE = abs(d)·√(1/(r²(N−3)) + 1/(2(N−1)))` | `cor_to_smd = "mathur"` — term for term, SE included |
+| Eq (1.2) `d = rΔ/(s_x√(1−r²))`, `SE = abs(d)·√(1/(r²(N−3)) + 1/(2(N−1)))` | `cor_to_smd = "mathur"` — term for term, SE included; at `unit_type = "sd"` the `1/(2(N−1))` term is left out, as the paper says to do when s_x is not estimated (s_x cancels from d there; since 2026-11-02, which moved only `mathur_2sd`'s SE columns in `02a`/`02b`: median SE ratio 1.038 -> 1.022 and 1.038 -> 1.001) |
 
 The paper states plainly that Eq (1.1) "was derived for a Pearson correlation
 computed between a **binary** exposure X and a continuous outcome Y, also called a
@@ -1636,8 +1636,8 @@ The final column is "yes" when the two sets of best methods overlap, including t
 <!-- pinned: rank-disagreement -->
 | study | scale | methods | common conditions | full grid | Spearman rho | best on bias = best on coverage? |
 | --- | --- | --- | --- | --- | --- | --- |
-| `02a_cor_to_smd_GROUPS` | reported | 9 |  60 |  60 | 0.64 | no |
-| `02b_cor_to_smd_CONT` | reported | 9 |  60 |  60 | 0.09 | no |
+| `02a_cor_to_smd_GROUPS` | reported | 9 |  60 |  60 | 0.60 | no |
+| `02b_cor_to_smd_CONT` | reported | 9 |  60 |  60 | 0.06 | no |
 | `07a_ancova_to_smd_d` | reported | 4 | 480 | 480 | 0.60 | no |
 | `07b_ancova_to_smd_g` | reported | 4 | 480 | 480 | 0.80 | yes |
 | `08a_pre_post_to_smd_d` | reported | 6 | 432 | 432 | -0.40 | no |

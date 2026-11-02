@@ -995,9 +995,11 @@ test_that('V31 is [UNUSUAL] and names the two ways out', {
   # (test-flags.R V25), but now carries the MEASURED coverage and names both ways
   # out. Escalating it to [UNUSUAL] broke that pin, so the wording is load-bearing.
   expect_true(grepl('[INFO] ICC agreement-type SE', f[1], fixed = TRUE))
-  # re-pinned in lot 3 (2026-09-28, B5): the numbers of the SHIPPED aggregate 10a
-  expect_true(grepl('0.825 / 0.654 / 0.295 / 0.142 at n = 20 / 50 / 200 / 1000', f[1],
-                    fixed = TRUE))
+  # re-pinned in lot 3 (2026-09-28, B5) on the numbers of the shipped aggregate 10a,
+  # and again on 2026-11-02, when the maintainer ruled that user-visible text quotes
+  # no simulation figures: the message keeps the reason in words
+  expect_true(grepl('increasingly so at larger n', f[1], fixed = TRUE))
+  expect_false(grepl('0.825', f[1], fixed = TRUE))
   expect_true(grepl('icc_se', f[1], fixed = TRUE))
   expect_true(grepl("icc_agreement_se = 'drop'", f[1], fixed = TRUE))
   # a consistency row gets no such note
@@ -1011,26 +1013,27 @@ test_that('the documented coverage claim is the measured one, not 0.74-0.76', {
   f <- '../../man/es_from_icc.Rd'
   skip_if_not(file.exists(f), 'not a source checkout')
   rd <- readLines(f, warn = FALSE)
-  # the measured numbers are present, and they are the STUDY's, not a one-off run's
-  expect_true(any(grepl('0.825', rd, fixed = TRUE)))
-  expect_true(any(grepl('0.142', rd, fixed = TRUE)))
+  # Re-pinned on 2026-11-02: the maintainer ruled that the help pages give no figures
+  # from simulations (they belong to a separate paper), so the measured coverages
+  # (0.825 / 0.142, and 0.939 without rater variance) left ?es_from_icc. The page keeps
+  # the qualitative claim, and the old figure must not come back.
+  expect_false(any(grepl('0.825', rd, fixed = TRUE)))
   expect_true(any(grepl('degrades as n grows', rd, fixed = TRUE)))
   # ...and, since 2026-09-29, they do not point to the simulation files: the package
   # does not ship them, and the maintainer ruled that public text names no internal
   # file (re-pinned on purpose; the source is recorded in CLAUDE.md)
   expect_false(any(grepl('10_reliability.R', rd, fixed = TRUE)))
   expect_false(any(grepl('10a_icc_agreement_coverage', rd, fixed = TRUE)))
-  # the rater_share = 0 control belongs in the docs too: it is what makes the
-  # degradation attributable to rater variance rather than to a coding error
-  expect_true(any(grepl('0.939', rd, fixed = TRUE)))
   # ...and the old figure survives ONLY as a retraction, never as the claim
   expect_false(any(grepl('coverage around 0.74-0.76', rd, fixed = TRUE)))
   hit <- grep('0.74-0.76', rd, fixed = TRUE, value = TRUE)
   expect_true(all(grepl('Earlier versions', hit, fixed = TRUE)))
   # the \details block must exist at all: roxygen drops it silently on a brace or
-  # quote error and check_man() still reports 'No issues detected'
-  expect_true(any(grepl('Where the standard error comes from', rd, fixed = TRUE)))
-  expect_true(any(grepl('Scale note', rd, fixed = TRUE)))
+  # quote error and check_man() still reports 'No issues detected'. Re-pinned on
+  # 2026-11-02: the page lost its bold lead-in labels ('Where the standard error comes
+  # from', 'Scale note') in the rewrite for CRAN; these two strings open and close it.
+  expect_true(any(grepl('Three analysis scales are available', rd, fixed = TRUE)))
+  expect_true(any(grepl('icc_se_scale = "bonett"', rd, fixed = TRUE)))
 })
 
 

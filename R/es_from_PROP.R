@@ -97,7 +97,10 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
     prop[out_of_range] <- NA_real_
   }
 
-  nn_miss <- which(!is.na(prop) & !is.na(n_sample))
+  # A sample of no participant has no proportion: n_sample = 0 was continuity-corrected
+  # into a poolable row (raw 0.5, SE 0.5), a negative one gave NaN (2026-11-02).
+  # convert_df() refuses both at Tier-1 (V52, negative input); a direct call did not.
+  nn_miss <- which(!is.na(prop) & !is.na(n_sample) & n_sample > 0)
 
   n <- length(prop)
   prop_es <- rep(NA_real_, n)

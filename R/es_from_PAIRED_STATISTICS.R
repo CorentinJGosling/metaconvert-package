@@ -27,7 +27,9 @@
 #' This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate the Cohen's d,** the following formulas are used (Cooper et al., 2019):
+#' **To estimate the Cohen's d,** the following formulas are used (Cooper et al., 2019,
+#' for the estimates; Morris & DeShon, 2002, for the variances, which differ from those of
+#' table 12.2 in Cooper except at a pre-post correlation of 0.5):
 #' \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 #' \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 #' \deqn{cohen\_d\_se\_exp = \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_exp^2}{2 * n\_exp}}}
@@ -87,11 +89,21 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
                              pre_post_to_smd = "cooper",
                              reverse_paired_t) {
   # per-row arguments are recycled to the row count (see .recycle_rows()): a scalar
-  # paired_t_exp beside a vector n used to truncate g to row 1 through ifelse()
+  # paired_t_exp beside a vector n used to truncate g to row 1 through ifelse(). The two
+  # correlations and the reverse flag are per-row too: a vector r beside a scalar t gave
+  # every row row 1's g and g interval (and a length-2 r was recycled over 3 rows); the
+  # paired t_pval / F / F_pval routes delegate here, so they are covered as well.
   .a <- .recycle_rows(list(paired_t_exp = paired_t_exp, paired_t_nexp = paired_t_nexp,
-                           n_exp = n_exp, n_nexp = n_nexp),
-                      .n_rows(paired_t_exp, paired_t_nexp, n_exp, n_nexp), "es_from_paired_t")
-  list2env(.a, environment())
+                           n_exp = n_exp, n_nexp = n_nexp,
+                           r_pre_post_exp = if (!missing(r_pre_post_exp)) r_pre_post_exp,
+                           r_pre_post_nexp = if (!missing(r_pre_post_nexp)) r_pre_post_nexp,
+                           reverse_paired_t = if (!missing(reverse_paired_t)) reverse_paired_t),
+                      .n_rows(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
+                              if (!missing(r_pre_post_exp)) r_pre_post_exp,
+                              if (!missing(r_pre_post_nexp)) r_pre_post_nexp,
+                              if (!missing(reverse_paired_t)) reverse_paired_t),
+                      "es_from_paired_t")
+  list2env(.a[!vapply(.a, is.null, logical(1))], environment())
   if (missing(reverse_paired_t)) reverse_paired_t <- rep(FALSE, length(paired_t_exp))
   reverse_paired_t[is.na(reverse_paired_t)] <- FALSE
   if (length(reverse_paired_t) == 1) reverse_paired_t = c(rep(reverse_paired_t, length(paired_t_exp)))

@@ -44,9 +44,9 @@
 #' ratio with the formulas of \code{\link{es_from_pearson_r}()}. Under
 #' \code{cor_to_smd = "viechtbauer"} or \code{"cooper"} (whose SMD standard errors
 #' are proportional to the standard error of r), the delta-method standard error of r
-#' is carried to d, g and the odds ratio. Under \code{cor_to_smd = "mathur"}, whose
-#' SMD variance has no term in the standard error of r, the d, g and odds-ratio
-#' standard errors are those of \code{\link{es_from_pearson_r}()}.
+#' is carried to d, g and the odds ratio. Under \code{cor_to_smd = "mathur"}, the
+#' variance of Fisher's z that the formula contains, \eqn{1 / (n - 3)} for a Pearson's r,
+#' is replaced by the variance of the Fisher z of the Spearman rho given above.
 #'
 #' @export es_from_spearman_rho
 #'
@@ -83,6 +83,11 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
                                  n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                  sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                  reverse_spearman_r) {
+  # A scalar rho beside vector arm sizes gave every row row 1's n_sample through the
+  # length-1 ifelse() below, hence row 1's SE (2026-11-02).
+  .recycle_present_args(c("spearman_r", "n_sample", "n_exp", "n_nexp", "sd_iv",
+                        "unit_increase_iv", "unit_type", "reverse_spearman_r"),
+                        environment(), "es_from_spearman_rho")
   if (missing(reverse_spearman_r)) {
     reverse_spearman_r <- rep(FALSE, length(spearman_r))
   }
@@ -150,14 +155,21 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   # linear in r_se (d_se = sqrt(4 * r_se^2 / (1 - r^2)^3)), so scaling d_se by
   # r_se_delta / r_se_pearson yields delta-consistent d/g/OR SEs on both paths;
   # g, OR and all CIs are then rebuilt by .es_from_d exactly as elsewhere in the
-  # package. Only the mathur SMD variance genuinely does not route through r_se
-  # (d_se = |d| * sqrt(1/(r^2 (n-3)) + 1/(2 (n-1))) has no r_se term), so those
-  # rows are left unchanged (scale = 1).
+  # package. The mathur variance, |c| / sqrt(1 - r^2) * sqrt(var(z) + r^2 / (2 (n - 1))),
+  # carries the Fisher z variance of r, 1/(n - 3) for a Pearson r: for a Spearman rho
+  # that term is the Spearman z variance (Bonett & Wright), so the bracket is rescaled
+  # rather than left at the Pearson value, which made the SE 4.5% to 10.5% too small at
+  # r_s = 0 to 0.7 (2026-11-02). The s_x term is absent under unit_type = "sd".
   r_se_pearson <- es$r_se
   scale <- ifelse(cor_to_smd %in% c("viechtbauer", "cooper") &
                     !is.na(r_se_pearson) &
                     r_se_pearson > 0 & is.finite(r_se_delta),
                   r_se_delta / r_se_pearson, 1)
+  r_p_m <- es$r
+  var_z_spearman <- (r_se_delta / (1 - r_p_m^2))^2 * (n_sample - 1) / (n_sample - 3)
+  sx_term <- ifelse(unit_type %in% "sd", 0, r_p_m^2 / (2 * (n_sample - 1)))
+  scale_m <- sqrt((var_z_spearman + sx_term) / (1 / (n_sample - 3) + sx_term))
+  scale <- ifelse(cor_to_smd %in% "mathur" & is.finite(scale_m), scale_m, scale)
   es <- .es_from_d(d = es$d, d_se = es$d_se * scale,
                    n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample)
 

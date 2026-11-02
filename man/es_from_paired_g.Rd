@@ -86,18 +86,18 @@ This function reads the within-group Hedges' g that a study reports for each of 
 independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing the two
 groups, with standard errors computed from the group sizes.
 
-Each reported g is first converted to a Cohen's d,
+Each reported g is converted to a Cohen's d,
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
-and the calculations of \code{\link[=es_from_paired_d]{es_from_paired_d()}} are then applied.
+and the calculations of \code{\link[=es_from_paired_d]{es_from_paired_d()}} are applied.
 
-The correction is assumed to be the one of a within-group effect, on
-\eqn{n - 1} degrees of freedom in each group. A g computed by entering the baseline
-and the follow-up of a group as two independent groups of n participants was corrected
-on \eqn{2n - 2} degrees of freedom instead; read with this function, it gives a d
-about 5\% too large with 10 participants and about 1\% too large with 30.
+The function assumes the correction of a within-group effect, on \eqn{n - 1}
+degrees of freedom in each group. A study that entered the baseline and the
+follow-up of a group as two independent groups corrected its g on \eqn{2n - 2}
+degrees of freedom; read here, such a g gives a d about 5\% too large with 10
+participants and 1\% with 30.
 
-A standardized mean difference between two groups computed from their change scores is
-not a within-group g: enter it in \code{hedges_g} (see \code{\link[=es_from_hedges_g]{es_from_hedges_g()}}).
+A standardized difference between the change scores of two groups is not a
+within-group g: enter it in \code{hedges_g} (see \code{\link[=es_from_hedges_g]{es_from_hedges_g()}}).
 }
 \examples{
 es_from_paired_g(

@@ -160,7 +160,17 @@ PKG_ROOT <- .check_package_root()
 ## autres fichiers a leur compte. archived inchange (7355, 1 skip, fichier par fichier). sims
 ## 1825 apres la regeneration des neuf agregats des etudes 04, 05, 06, 09 et 10 le meme jour
 ## (avant elle, 1824 + l'echec de fraicheur, internal_flags.R seul).
-BASELINE <- c(main = 11594L, archived = 7355L, sims = 1825L)
+## 2026-11-02 (revue statistique et correction des bugs nets, AUDIT-2026-11-02-findings.md ;
+## reecriture des pages d'aide pour CRAN dans l'autre session). main 11594 -> 11736 (+142) :
+## test-audit-2026-11-02-routes.R (55), -within.R (41, skip_on_cran()) et -flags.R (49),
+## nouveaux ; les re-epinglages (test-audit-2026-09-12-continuous.R, Spearman sous mathur ;
+## test-flags-within-row-correlation.R ; les tests de documentation et de messages de
+## l'autre session) font -3 au total. archived inchange (7355, 1 skip ;
+## test-spearman-fixes.R re-epingle a compte egal). sims inchange (1825) apres la
+## regeneration des 41 agregats : 39 identiques a l'octet, 02a/02b bougent sur les seules
+## colonnes de SE de mathur_2sd ; le tableau "rank-disagreement" du README re-epingle
+## (rho 0.64 -> 0.60, 0.09 -> 0.06).
+BASELINE <- c(main = 11736L, archived = 7355L, sims = 1825L)
 
 
 .report <- function(label, r, key = NULL) {
