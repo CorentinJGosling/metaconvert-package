@@ -11,15 +11,15 @@
 #' @param reverse_prop a logical value; if \code{TRUE}, the complement \code{1 - prop} (the proportion of non-cases) is analysed.
 #'
 #' @details
-#' 1. **When \code{prop_to_es = "raw"}** (default), the proportion is used as the effect size
+#' 1. When \code{prop_to_es = "raw"} (default), the proportion is used as the effect size
 #' and its standard error is:
 #' \deqn{prop\_se = \sqrt{\frac{prop \times (1 - prop)}{n}}}
 #'
-#' 2. **When \code{prop_to_es = "logit"}**, the proportion is converted to a log odds:
+#' 2. When \code{prop_to_es = "logit"}, the proportion is converted to a log odds:
 #' \deqn{logit = \log\left(\frac{prop}{1 - prop}\right)}{logit = log(prop/(1 - prop))}
 #' \deqn{logit\_se = \sqrt{\frac{1}{n \times prop \times (1 - prop)}}}
 #'
-#' 3. **When \code{prop_to_es = "freeman_tukey"}**, the Freeman-Tukey double arcsine
+#' 3. When \code{prop_to_es = "freeman_tukey"}, the Freeman-Tukey double arcsine
 #' transformation is applied (Barendregt et al., 2013):
 #' \deqn{FT = \frac{1}{2}\left[\arcsin\left(\sqrt{\frac{x}{n+1}}\right) + \arcsin\left(\sqrt{\frac{x+1}{n+1}}\right)\right]}
 #' with \eqn{x = n \times prop}, and:
@@ -68,18 +68,23 @@
 #' @examples
 #' es_from_prop_single_group(prop = 0.30, n_sample = 100)
 es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", reverse_prop) {
-  # a length-1 n_sample used to be subset by row index, blanking the SE from row 2 on
-  .a <- .recycle_rows(list(prop = prop, n_sample = n_sample), .n_rows(prop, n_sample),
-                      "es_from_prop_single_group")
+  # a length-1 n_sample used to be subset by row index, blanking the SE from row 2 on;
+  # the reverse flag is recycled with them (a vector flag beside a scalar prop was
+  # refused, audit 2026-11-02b, MAIN-02)
+  if (missing(reverse_prop)) reverse_prop <- FALSE
+  .a <- .recycle_rows(list(prop = prop, n_sample = n_sample, reverse_prop = reverse_prop),
+                      .n_rows(prop, n_sample, reverse_prop), "es_from_prop_single_group")
   list2env(.a, environment())
-  if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(prop))
   reverse_prop[is.na(reverse_prop)] <- FALSE
   if (length(reverse_prop) == 1) reverse_prop <- rep(reverse_prop, length(prop))
   if (length(reverse_prop) != length(prop)) {
     stop("The length of the 'reverse_prop' argument is incorrectly specified.")
   }
 
-  if (!prop_to_es %in% c("raw", "logit", "freeman_tukey")) {
+  # case and spaces folded before the check (audit 2026-11-02b, C-11)
+  prop_to_es <- .fold_option(prop_to_es)
+  if (length(prop_to_es) != 1 || is.na(prop_to_es) ||
+      !prop_to_es %in% c("raw", "logit", "freeman_tukey")) {
     stop(paste0("'", prop_to_es, "' not in tolerated values for the 'prop_to_es' argument. ",
                 "Possible inputs are: 'raw', 'logit', 'freeman_tukey'"))
   }
@@ -198,10 +203,12 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #' @examples
 #' es_from_prop_single_group_counts(n_cases = 25, n_sample = 100)
 es_from_prop_single_group_counts <- function(n_cases, n_sample, prop_to_es = "raw", reverse_prop) {
-  .a <- .recycle_rows(list(n_cases = n_cases, n_sample = n_sample), .n_rows(n_cases, n_sample),
+  if (missing(reverse_prop)) reverse_prop <- FALSE
+  # the reverse flag is recycled with the other per-row arguments (MAIN-02)
+  .a <- .recycle_rows(list(n_cases = n_cases, n_sample = n_sample, reverse_prop = reverse_prop),
+                      .n_rows(n_cases, n_sample, reverse_prop),
                       "es_from_prop_single_group_counts")
   list2env(.a, environment())
-  if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(n_cases))
   reverse_prop[is.na(reverse_prop)] <- FALSE
 
   # P9: per-row NA + warning instead of a hard stop (see

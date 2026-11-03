@@ -4,7 +4,14 @@
 \alias{pool_arms}
 \title{Pool or split arms in multi-arm trials}
 \usage{
-pool_arms(x, study_id, pool_side, method = c("pool", "split"), verbose = TRUE)
+pool_arms(
+  x,
+  study_id,
+  pool_side,
+  method = c("pool", "split"),
+  verbose = TRUE,
+  med_to_mean = "luo"
+)
 }
 \arguments{
 \item{x}{a data frame in the wide format used by \code{\link[=convert_df]{convert_df()}}.}
@@ -27,6 +34,10 @@ arm's sample size across the comparisons). See Details.}
 
 \item{verbose}{logical: whether to print warnings about columns set to NA
 and non-identical shared-side values. Default is \code{TRUE}.}
+
+\item{med_to_mean}{estimator of the mean of an arm summarised by its median with
+quartiles and/or range: \code{"luo"} (default) or \code{"wan"}, as in \code{\link[=convert_df]{convert_df()}}. See
+Details.}
 }
 \value{
 A data.frame suitable for \code{\link{convert_df}}. The
@@ -58,6 +69,9 @@ it cannot be rebuilt without each arm's own SD
 converted to a mean and SD (see below), then pooled like the other arms
 \item CIs, paired statistics, and a within-group d or g reported by a study
 (\code{paired_d_*}, \code{paired_g_*}): set to NA (cannot be pooled)
+\item Pre-post correlation (\code{r_pre_post_*}): computed exactly for the
+composite arm from each arm's sample size, pre and post means and SDs and
+correlation, when every arm reports them; otherwise set to NA
 \item Comparison-level statistics (\code{student_t}, \code{anova_f},
 \code{cohen_d}, \code{md}, \code{or}, \code{rr}, \code{chisq},
 \code{pearson_r}, regression coefficients, ANCOVA statistics, the
@@ -96,7 +110,9 @@ change are rescaled so that its standardized change is kept
 \item a within-group Cohen's d of the arm reported by a study (\verb{paired_d_*}) does
 not depend on n and is kept; its Hedges' g (\verb{paired_g_*}) is multiplied by
 \code{J(n_new - 1) / J(n_old - 1)}, the ratio of the small-sample corrections, so
-that the d behind it is kept;
+that the d behind it is kept; a Hedges' g between the two groups (\code{hedges_g})
+is multiplied in the same way by \code{J(N_new - 2) / J(N_old - 2)}, N being the
+total of the two groups;
 \item its median, quartiles and range cannot be rescaled, because the SD estimated
 from them depends on n: they are set to \code{NA}, after the arm has been
 converted to a mean and SD at its original n (see below).
@@ -108,14 +124,20 @@ statistics, p-values, and the SEs and confidence limits of a contrast, such as
 warning. So are the point estimates whose conversion reads the group sizes:
 \code{pt_bis_r}, \code{etasq}, \code{etasq_adj}, \code{phi}, \code{beta_std} and \code{beta_unstd}. The other
 point estimates (\code{cohen_d}, \code{md}, \code{or}, \code{pearson_r}, ...) are kept, and
-\code{\link[=convert_df]{convert_df()}} rebuilds their uncertainty from the divided n.
+\code{\link[=convert_df]{convert_df()}} rebuilds their uncertainty from the divided group sizes when their
+method needs nothing else. The overall numbers of cases and controls (\code{n_cases},
+\code{n_controls}) are recomputed from the divided 2x2 cells; without the cells they are
+set to \code{NA} and listed in the warning, so an odds ratio reported without its cells
+or a baseline risk then has no effect size.
 Splitting is simpler than pooling but slightly conservative.
 
 With either method, an arm summarised by its median with quartiles and/or range, and
 reporting neither a mean nor an SD, is first converted to a mean and SD at its own
-sample size, with the estimators of the median methods (Wan et al. 2014: quartiles
-first, then the range, then the five-number summary, the order in which the default
-hierarchy tries them). The conversion has to come before the split or the pooling,
+sample size, with the estimators of the median methods: the mean of Luo et al. (2018)
+by default, or with \code{med_to_mean = "wan"} that of Hozo et al. (2005) from the range
+and of Wan et al. (2014) otherwise, and the SD of Wan et al. (2014) either way. The
+quartiles are tried first, then the range, then the five-number summary, the order in
+which the default hierarchy tries them. The conversion has to come before the split or the pooling,
 because these estimates depend on n. Both sides are converted, so that every output
 row carries means and SDs, and \code{\link{convert_df}} computes these rows with the
 means + SD method (\code{info_used = "means_sd"}). Like the median methods, the
@@ -148,6 +170,14 @@ Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA
 (editors). Cochrane Handbook for Systematic Reviews of Interventions.
 Section 6.5.2.10 and Table 6.5.a (combining groups); section 23.3.4 (studies with
 more than two intervention groups).
+
+Hozo, S. P., Djulbegovic, B., & Hozo, I. Estimating the mean and variance from the
+median, range, and the size of a sample. BMC Med Res Methodol 5, 13 (2005).
+https://doi.org/10.1186/1471-2288-5-13
+
+Luo, D., Wan, X., Liu, J., & Tong, T. (2018). Optimally estimating the sample mean from the
+sample size, median, mid-range, and/or mid-quartile range. Statistical Methods in Medical
+Research, 27(6), 1785-1805. https://doi.org/10.1177/0962280216669183
 
 Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation
 from the sample size, median, range and/or interquartile range. BMC Med Res Methodol

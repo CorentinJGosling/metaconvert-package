@@ -101,17 +101,21 @@ test_that("01b no longer opens on a target neither route estimates", {
   expect_equal(d(tg, NULL), "fisherz_biserial")
 })
 
-test_that("fisherz_biserial is genuinely nobody's estimand, and gets labelled", {
+test_that("each z route attains its own Fisher-z target (since the 2026-11-03 fix C-10)", {
+  # Before C-10 the viechtbauer z was Jacobs & Viechtbauer's transform, so fisherz_biserial
+  # was nobody's estimand. It is now Fisher's z of the biserial r (metafor ZBIS): viechtbauer
+  # attains fisherz_biserial and lipsey_cooper fisherz_pointbiserial.
   a <- .agg("01b_smd_to_cor_z")
   u <- .get("unattained_targets")(a)
-  expect_true("fisherz_biserial" %in% u)
+  expect_false("fisherz_biserial" %in% u)
   expect_false("fisherz_pointbiserial" %in% u)
 
   # the numbers behind the item, so a regeneration that changed them would show up
-  cov_at <- function(t) mean(a$coverage[a$target == t], na.rm = TRUE)
-  expect_lt(cov_at("fisherz_biserial"), 0.80)
-  expect_gt(cov_at("fisherz_pointbiserial"), 0.93)
-  expect_gt(cov_at("own"), 0.93)
+  cov_at <- function(m, t) median(a$coverage[a$method == m & a$target == t], na.rm = TRUE)
+  expect_gt(cov_at("viechtbauer", "fisherz_biserial"), 0.93)
+  expect_gt(cov_at("lipsey_cooper", "fisherz_pointbiserial"), 0.93)
+  expect_gt(cov_at("viechtbauer", "own"), 0.93)
+  expect_gt(cov_at("lipsey_cooper", "own"), 0.93)
 })
 
 test_that("every STUDY_RANK_ON entry names a target the study actually records", {

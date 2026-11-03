@@ -66,6 +66,17 @@ compare_df <- function(df_extractor_1, df_extractor_2,
 
   df_extractor_1 = data.frame(df_extractor_1)
   df_extractor_2 = data.frame(df_extractor_2)
+  # Factor columns are compared by their values (labels): the row alignment below
+  # copies each row into a frame of logical NAs, where a factor became its integer
+  # code, so two sheets with different level sets were compared code by code: a real
+  # 'depression' / 'sleep' difference was reported as identical, and two equal values
+  # as different (audit 2026-11-02, G-10).
+  .unfactor <- function(df) {
+    df[] <- lapply(df, function(v) if (is.factor(v)) as.character(v) else v)
+    df
+  }
+  df_extractor_1 <- .unfactor(df_extractor_1)
+  df_extractor_2 <- .unfactor(df_extractor_2)
 
 
   cols_available = unique(append(names(df_extractor_1), names(df_extractor_2)))

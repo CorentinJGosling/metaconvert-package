@@ -37,24 +37,75 @@
   1.339, 1.339, 1.339, 1.339, 1.340
 )
 
-# One arm's mean and SD recreated from its quantiles (Wan et al. 2014): the estimators of
-# the three median methods below, one arm at a time. pool_arms() calls them too, at each
-# arm's own sample size, before it pools or splits an arm summarised by quantiles: the SD
-# (and, from a range, the mean) depends on n, so the conversion has to come first.
-.mean_sd_from_quarts <- function(q1, med, q3, n) {
+# The estimator of the recreated MEAN (audit 2026-11-02b, Q1 / A-08, the maintainer's
+# decision): "luo" (default) = Luo, Wan, Liu & Tong (2018), weights optimised in n, the
+# default of meta::metacont(method.mean = "Luo"); "wan" = the formulas used before, Wan et
+# al. (2014) Table 3: (q1 + m + q3)/3, (a + 2 q1 + 2 m + 2 q3 + b)/8 and Hozo et al.'s
+# (2005) (a + 2m + b)/4 + (a - 2m + b)/(4n). The SDs (Wan 2014) do not depend on it.
+# Case and spaces are folded; anything else is a one-line error naming the argument as
+# the caller typed it (convert_df() and pool_arms() call this too, with their own name).
+.med_to_mean_values <- function() c("luo", "wan")
+.validate_med_to_mean <- function(x, arg_name = "med_to_mean") {
+  key <- tolower(gsub("[[:space:]]+", "", as.character(x)))
+  bad <- is.na(key) | !key %in% .med_to_mean_values()
+  if (length(x) == 0L || any(bad)) {
+    shown <- if (length(x) == 0L) "an empty value" else
+      paste0("'", paste(unique(as.character(x)[bad]), collapse = "', '"), "'")
+    stop(sprintf("'%s' must be \"luo\" or \"wan\", not %s.", arg_name, shown), call. = FALSE)
+  }
+  key
+}
+
+# One arm's mean and SD recreated from its quantiles: the estimators of the three median
+# methods below, one arm at a time (SD: Wan et al. 2014; mean: see .validate_med_to_mean()).
+# pool_arms() calls them too, at each arm's own sample size, before it pools or splits an
+# arm summarised by quantiles: the SD (and the mean) depends on n, so the conversion has to
+# come first. `method` may be one value or one per row.
+# A spread that enters the SD with the wrong sign (q3 < q1, or max < min: a transposed
+# summary) gives SD = NA rather than relying on the sign of the recreated SD. On the
+# five-number route the two spreads are averaged, so a transposed q1/q3 beside a positive
+# range left a small positive SD about half the time and an inflated d (audit 2026-11-02b
+# A-06).
+# Row-wise choice between the two mean estimators, and the SD blanked where a spread is
+# negative, both sized to the longest input (ifelse() would size them to `method` or to
+# the test, which can be length 1 beside vector quantiles).
+.pick_med_mean <- function(method, wan, luo) {
+  k <- max(length(method), length(wan), length(luo))
+  ifelse(rep_len(method == "wan", k), rep_len(wan, k), rep_len(luo, k))
+}
+.blank_negative_spread <- function(sd, ...) {
+  bad <- Reduce(`|`, lapply(list(...), function(s) !is.na(s) & s < 0))
+  sd[rep_len(bad, length(sd))] <- NA_real_
+  sd
+}
+.mean_sd_from_quarts <- function(q1, med, q3, n, method = "luo") {
+  method <- .validate_med_to_mean(method, "method")
   Q <- (n - 1) / 4
   cor <- ifelse(Q <= 50,
     .wan_table_lookup(.wan_iqr_table, ceiling(Q)),
     (2 * qnorm((0.75 * n - 0.125) / (n + 0.25)))
   )
-  list(mean = (q1 + med + q3) / 3, sd = (q3 - q1) / cor)
+  w <- 0.7 + 0.39 / n
+  mean <- .pick_med_mean(method,
+    wan = (q1 + med + q3) / 3,
+    luo = w * (q1 + q3) / 2 + (1 - w) * med
+  )
+  sd <- .blank_negative_spread((q3 - q1) / cor, q3 - q1)
+  list(mean = mean, sd = sd)
 }
-.mean_sd_from_range <- function(min, med, max, n) {
+.mean_sd_from_range <- function(min, med, max, n, method = "luo") {
+  method <- .validate_med_to_mean(method, "method")
   cor <- ifelse(n <= 50, .wan_table_lookup(.wan_range_table, n), 2 * qnorm((n - 0.375) / (n + 0.25)))
-  list(mean = (min + 2 * med + max) / 4 + (min - 2 * med + max) / (4 * n),
-       sd = (max - min) / cor)
+  w <- 4 / (4 + n^0.75)
+  mean <- .pick_med_mean(method,
+    wan = (min + 2 * med + max) / 4 + (min - 2 * med + max) / (4 * n),
+    luo = w * (min + max) / 2 + (1 - w) * med
+  )
+  sd <- .blank_negative_spread((max - min) / cor, max - min)
+  list(mean = mean, sd = sd)
 }
-.mean_sd_from_five <- function(min, q1, med, q3, max, n) {
+.mean_sd_from_five <- function(min, q1, med, q3, max, n, method = "luo") {
+  method <- .validate_med_to_mean(method, "method")
   cor_m <- ifelse(n <= 50,
     .wan_table_lookup(.wan_range_table, n),
     2 * qnorm((n - 0.375) / (n + 0.25))
@@ -64,19 +115,27 @@
     .wan_table_lookup(.wan_iqr_table, ceiling(Q)),
     (2 * qnorm((0.75 * n - 0.125) / (n + 0.25)))
   )
-  list(mean = (min + 2 * q1 + 2 * med + 2 * q3 + max) / 8,
-       sd = ((max - min) / cor_m + (q3 - q1) / cor_q) / 2)
+  w1 <- 2.2 / (2.2 + n^0.75)
+  w2 <- 0.7 - 0.72 / n^0.55
+  mean <- .pick_med_mean(method,
+    wan = (min + 2 * q1 + 2 * med + 2 * q3 + max) / 8,
+    luo = w1 * (min + max) / 2 + w2 * (q1 + q3) / 2 + (1 - w1 - w2) * med
+  )
+  sd <- .blank_negative_spread(((max - min) / cor_m + (q3 - q1) / cor_q) / 2,
+                               q3 - q1, max - min)
+  list(mean = mean, sd = sd)
 }
 
 # The mean and SD of one arm from whatever quantiles it carries, trying the estimators in
 # the order the default hierarchy tries the median methods (quartiles, then range, then
 # the five-number summary) and keeping the first with a finite mean and a positive SD; a
 # zero SD is kept only when no estimator gives a positive one (a zero SD in one arm is
-# kept by es_from_means_sd(), as by metafor). `method` names the estimator used.
-.mean_sd_from_quantiles <- function(min, q1, med, q3, max, n) {
-  est <- list(med_quarts = .mean_sd_from_quarts(q1, med, q3, n),
-              med_min_max = .mean_sd_from_range(min, med, max, n),
-              med_min_max_quarts = .mean_sd_from_five(min, q1, med, q3, max, n))
+# kept by es_from_means_sd(), as by metafor). The returned `method` names the estimator
+# used; the argument `method` is the estimator of the mean ("luo" or "wan").
+.mean_sd_from_quantiles <- function(min, q1, med, q3, max, n, method = "luo") {
+  est <- list(med_quarts = .mean_sd_from_quarts(q1, med, q3, n, method = method),
+              med_min_max = .mean_sd_from_range(min, med, max, n, method = method),
+              med_min_max_quarts = .mean_sd_from_five(min, q1, med, q3, max, n, method = method))
   k <- max(length(min), length(q1), length(med), length(q3), length(max), length(n))
   mean <- sd <- rep(NA_real_, k)
   method <- rep(NA_character_, k)
@@ -115,15 +174,25 @@
 #'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
 #'   effect size is the same.
 #' @param reverse_med a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param med_to_mean estimator of the means recreated from the medians and quartiles:
+#'   `"luo"` (default; Luo et al., 2018) or `"wan"` (Wan et al., 2014). The standard
+#'   deviations do not depend on this choice.
 #'
 #' @details
 #' This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
 #' from the medians and interquartile ranges of two independent groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **This function recreates means+SD of the two groups**  (Wan et al., 2014):
+#' This function first recreates the means and SDs of the two groups. By default
+#' (`med_to_mean = "luo"`), the means are those of Luo et al. (2018), whose weight depends
+#' on the group size:
+#' \deqn{mean\_exp = w\_exp * \frac{q1\_exp + q3\_exp}{2} + (1 - w\_exp) * med\_exp}
+#' \deqn{w\_exp = 0.7 + \frac{0.39}{n\_exp}}
+#' and likewise for the non-experimental group. With `med_to_mean = "wan"`, the means are
+#' those of Wan et al. (2014):
 #' \deqn{mean\_exp = \frac{q1\_exp + med\_exp + q3\_exp}{3}}
 #' \deqn{mean\_nexp = \frac{q1\_nexp + med\_nexp + q3\_nexp}{3}}
+#' The standard deviations are those of Wan et al. (2014) in both cases:
 #' \deqn{mean\_sd\_exp = \frac{q3\_exp - q1\_exp}{2*qnorm(\frac{0.75*n\_exp - 0.125}{n\_exp+0.25})}}
 #' \deqn{mean\_sd\_nexp = \frac{q3\_nexp - q1\_nexp}{2*qnorm(\frac{0.75*n\_nexp - 0.125}{n\_nexp+0.25})}}
 #'
@@ -137,12 +206,14 @@
 #' smaller at such \eqn{n}: by 8% at \eqn{n = 6}, 3.6% at \eqn{n = 10} and 0.5% at
 #' \eqn{n = 20}.
 #'
-#' **From these means+SD, the function computes MD, D and G** using formulas
+#' From these means and SDs, the function computes MD, D and G with the formulas
 #' described in \code{\link{es_from_means_sd}()}.
 #'
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @references
+#' Luo, D., Wan, X., Liu, J., & Tong, T. (2018). Optimally estimating the sample mean from the sample size, median, mid-range, and/or mid-quartile range. Statistical Methods in Medical Research, 27(6), 1785-1805. https://doi.org/10.1177/0962280216669183
+#'
 #' Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation from the sample size, median, range and/or interquartile range. BMC Med Res Methodol 14, 135 (2014). https://doi.org/10.1186/1471-2288-14-135
 #'
 #' @return
@@ -164,12 +235,21 @@
 #' )
 es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
                                q1_nexp, med_nexp, q3_nexp, n_nexp,
-                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med) {
+                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
+                               med_to_mean = "luo") {
+  # Every per-row argument is recycled first (length 1 to the row count, any other
+  # mismatch an error naming it): a length-2 median beside length-3 quartiles used to be
+  # recycled by R with only its generic warning (audit 2026-11-02b MAIN-02).
+  .recycle_present_args(c("q1_exp", "med_exp", "q3_exp", "n_exp", "q1_nexp", "med_nexp",
+                          "q3_nexp", "n_nexp", "smd_to_cor", "smd_var", "reverse_med",
+                          "med_to_mean"),
+                        environment(), "es_from_med_quarts")
+  med_to_mean <- .validate_med_to_mean(med_to_mean)
   if (missing(reverse_med)) reverse_med <- rep(FALSE, length(q1_exp))
   reverse_med[is.na(reverse_med)] <- FALSE
 
-  a_exp <- .mean_sd_from_quarts(q1_exp, med_exp, q3_exp, n_exp)
-  a_nexp <- .mean_sd_from_quarts(q1_nexp, med_nexp, q3_nexp, n_nexp)
+  a_exp <- .mean_sd_from_quarts(q1_exp, med_exp, q3_exp, n_exp, method = med_to_mean)
+  a_nexp <- .mean_sd_from_quarts(q1_nexp, med_nexp, q3_nexp, n_nexp, method = med_to_mean)
 
   es <- es_from_means_sd(
     mean_exp = a_exp$mean, mean_nexp = a_nexp$mean,
@@ -208,15 +288,25 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
 #'   effect size is the same.
 #' @param reverse_med a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param med_to_mean estimator of the means recreated from the five-number summaries:
+#'   `"luo"` (default; Luo et al., 2018) or `"wan"` (Wan et al., 2014). The standard
+#'   deviations do not depend on this choice.
 #'
 #' @details
 #' This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
 #' from the medians, ranges, and interquartile ranges of two independent groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **This function recreates means+SD of the two groups**  (Wan et al., 2014):
+#' This function first recreates the means and SDs of the two groups. By default
+#' (`med_to_mean = "luo"`), the means are those of Luo et al. (2018), whose weights depend
+#' on the group size:
+#' \deqn{mean\_exp = w_1 * \frac{min\_exp + max\_exp}{2} + w_2 * \frac{q1\_exp + q3\_exp}{2} + (1 - w_1 - w_2) * med\_exp}
+#' \deqn{w_1 = \frac{2.2}{2.2 + n\_exp^{0.75}}, \quad w_2 = 0.7 - \frac{0.72}{n\_exp^{0.55}}}
+#' and likewise for the non-experimental group. With `med_to_mean = "wan"`, the means are
+#' those of Wan et al. (2014):
 #' \deqn{mean\_exp = \frac{min\_exp + 2*q1\_exp + 2*med\_exp + 2*q3\_exp + max\_exp}{8}}
 #' \deqn{mean\_nexp = \frac{min\_nexp + 2*q1\_nexp + 2*med\_nexp + 2*q3\_nexp + max\_nexp}{8}}
+#' The standard deviations are those of Wan et al. (2014) in both cases:
 #' \deqn{mean\_sd\_exp = \frac{max\_exp - min\_exp}{4*qnorm(\frac{n\_exp-0.375}{n\_exp+0.25})} + \frac{q3\_exp-q1\_exp}{4*qnorm(\frac{0.75*n\_exp-0.125}{n\_exp+0.25})}}
 #' \deqn{mean\_sd\_nexp = \frac{max\_nexp - min\_nexp}{4*qnorm(\frac{n\_nexp-0.375}{n\_nexp+0.25})} + \frac{q3\_nexp-q1\_nexp}{4*qnorm(\frac{0.75*n\_nexp-0.125}{n\_nexp+0.25})}}
 #'
@@ -226,10 +316,11 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #' \eqn{Q = (n - 1)/4} is no greater than 50, that is, for group sample sizes up to 201.
 #' The interquartile table assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the entry at
 #' \eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
-#' \code{\link{es_from_med_quarts}}. A summary whose recreated SD is not positive
-#' (a transposed q1/q3, or a zero range and interquartile range) returns \code{NA}.
+#' \code{\link{es_from_med_quarts}}. A summary with a transposed q1/q3 or min/max, or
+#' whose recreated SD is not positive (a zero range and interquartile range), returns
+#' \code{NA}.
 #'
-#' **From these means+SD, the function computes MD, D and G** using formulas
+#' From these means and SDs, the function computes MD, D and G with the formulas
 #' described in \code{\link{es_from_means_sd}()}.
 #'
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
@@ -245,12 +336,14 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab MD + D + G\cr
 #'  \tab OR + R + Z \cr
-#'  \code{required input data} \tab See 'Section 12. Median, range and/or interquartile range'\cr
+#'  \code{required input data} \tab See 'Median, range and/or IQR'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
+#' Luo, D., Wan, X., Liu, J., & Tong, T. (2018). Optimally estimating the sample mean from the sample size, median, mid-range, and/or mid-quartile range. Statistical Methods in Medical Research, 27(6), 1785-1805. https://doi.org/10.1177/0962280216669183
+#'
 #' Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation from the sample size, median, range and/or interquartile range. BMC Med Res Methodol 14, 135 (2014). https://doi.org/10.1186/1471-2288-14-135
 #'
 #' @export es_from_med_min_max_quarts
@@ -270,12 +363,19 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
                                        min_exp, max_exp, n_exp,
                                        q1_nexp, med_nexp, q3_nexp,
                                        min_nexp, max_nexp, n_nexp,
-                                       smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med) {
+                                       smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
+                                       med_to_mean = "luo") {
+  # per-row arguments recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("q1_exp", "med_exp", "q3_exp", "min_exp", "max_exp", "n_exp",
+                          "q1_nexp", "med_nexp", "q3_nexp", "min_nexp", "max_nexp", "n_nexp",
+                          "smd_to_cor", "smd_var", "reverse_med", "med_to_mean"),
+                        environment(), "es_from_med_min_max_quarts")
+  med_to_mean <- .validate_med_to_mean(med_to_mean)
   if (missing(reverse_med)) reverse_med <- rep(FALSE, length(min_exp))
   reverse_med[is.na(reverse_med)] <- FALSE
 
-  a_exp <- .mean_sd_from_five(min_exp, q1_exp, med_exp, q3_exp, max_exp, n_exp)
-  a_nexp <- .mean_sd_from_five(min_nexp, q1_nexp, med_nexp, q3_nexp, max_nexp, n_nexp)
+  a_exp <- .mean_sd_from_five(min_exp, q1_exp, med_exp, q3_exp, max_exp, n_exp, method = med_to_mean)
+  a_nexp <- .mean_sd_from_five(min_nexp, q1_nexp, med_nexp, q3_nexp, max_nexp, n_nexp, method = med_to_mean)
 
   es <- es_from_means_sd(
     mean_exp = a_exp$mean, mean_nexp = a_nexp$mean,
@@ -310,23 +410,32 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
 #'   effect size is the same.
 #' @param reverse_med a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param med_to_mean estimator of the means recreated from the medians and ranges:
+#'   `"luo"` (default; Luo et al., 2018) or `"wan"` (the formula of Hozo et al., 2005,
+#'   recommended by Wan et al., 2014). The standard deviations do not depend on this choice.
 #'
 #' @details
 #' This function first computes a Cohen's d (D), Hedges' g (G)
 #' and mean difference (MD) from the medians and ranges of two independent groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **This function recreates means+SD of the two groups** (the means of Hozo et al., 2005,
-#' the SDs of Wan et al., 2014):
+#' This function first recreates the means and SDs of the two groups. By default
+#' (`med_to_mean = "luo"`), the means are those of Luo et al. (2018), whose weight depends
+#' on the group size:
+#' \deqn{mean\_exp = w\_exp * \frac{min\_exp + max\_exp}{2} + (1 - w\_exp) * med\_exp}
+#' \deqn{w\_exp = \frac{4}{4 + n\_exp^{0.75}}}
+#' and likewise for the non-experimental group. With `med_to_mean = "wan"`, the means are
+#' those of Hozo et al. (2005):
 #' \deqn{mean\_exp = \frac{min\_exp + 2*med\_exp + max\_exp}{4} + \frac{min\_exp - 2*med\_exp + max\_exp}{4*n\_exp}}
 #' \deqn{mean\_nexp = \frac{min\_nexp + 2*med\_nexp + max\_nexp}{4} + \frac{min\_nexp - 2*med\_nexp + max\_nexp}{4*n\_nexp}}
+#' The standard deviations are those of Wan et al. (2014) in both cases:
 #' \deqn{mean\_sd\_exp = \frac{max\_exp - min\_exp}{2*qnorm((n\_exp-0.375) / (n\_exp+0.25))}}
 #' \deqn{mean\_sd\_nexp = \frac{max\_nexp - min\_nexp}{2*qnorm((n\_nexp-0.375) / (n\_nexp+0.25))}}
 #'
 #' The denominator shown above is a large-sample approximation. For group sample sizes
 #' no greater than 50, the tabulated constant of Wan et al. (2014) is used in its place.
 #'
-#' **From these means+SD, the function computes MD, D and G** using formulas
+#' From these means and SDs, the function computes MD, D and G with the formulas
 #' described in \code{\link{es_from_means_sd}()}.
 #'
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
@@ -348,12 +457,14 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab MD + D + G\cr
 #'  \tab OR + R + Z \cr
-#'  \code{required input data} \tab See 'Section 12. Median, range and/or interquartile range'\cr
+#'  \code{required input data} \tab See 'Median, range and/or IQR'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
+#' Luo, D., Wan, X., Liu, J., & Tong, T. (2018). Optimally estimating the sample mean from the sample size, median, mid-range, and/or mid-quartile range. Statistical Methods in Medical Research, 27(6), 1785-1805. https://doi.org/10.1177/0962280216669183
+#'
 #' Hozo, S. P., Djulbegovic, B., & Hozo, I. (2005). Estimating the mean and variance from the median, range, and the size of a sample. BMC Medical Research Methodology, 5, 13. https://doi.org/10.1186/1471-2288-5-13
 #'
 #' Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation from the sample size, median, range and/or interquartile range. BMC Med Res Methodol 14, 135 (2014). https://doi.org/10.1186/1471-2288-14-135
@@ -373,12 +484,19 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #' )
 es_from_med_min_max <- function(min_exp, med_exp, max_exp, n_exp,
                                 min_nexp, med_nexp, max_nexp, n_nexp,
-                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med) {
+                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
+                                med_to_mean = "luo") {
+  # per-row arguments recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("min_exp", "med_exp", "max_exp", "n_exp", "min_nexp", "med_nexp",
+                          "max_nexp", "n_nexp", "smd_to_cor", "smd_var", "reverse_med",
+                          "med_to_mean"),
+                        environment(), "es_from_med_min_max")
+  med_to_mean <- .validate_med_to_mean(med_to_mean)
   if (missing(reverse_med)) reverse_med <- rep(FALSE, length(min_exp))
   reverse_med[is.na(reverse_med)] <- FALSE
 
-  a_exp <- .mean_sd_from_range(min_exp, med_exp, max_exp, n_exp)
-  a_nexp <- .mean_sd_from_range(min_nexp, med_nexp, max_nexp, n_nexp)
+  a_exp <- .mean_sd_from_range(min_exp, med_exp, max_exp, n_exp, method = med_to_mean)
+  a_nexp <- .mean_sd_from_range(min_nexp, med_nexp, max_nexp, n_nexp, method = med_to_mean)
 
   es <- es_from_means_sd(
     mean_exp = a_exp$mean, mean_nexp = a_nexp$mean,

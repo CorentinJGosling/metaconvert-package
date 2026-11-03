@@ -145,8 +145,10 @@ test_that("a correlation that is possible but not plausible for the sample size 
   # entered the correlation of the row: it reaches 0.9926 then, inside what a sample of
   # 200 gives for a true 0.99, and the row gets the note with r = 0.995.)
   f <- .rc_flags(.rc_summary(cbind(big, mean_change_exp = -4.1, mean_change_sd_exp = 0.95), "dw"))[[1]]
+  # printed with the decimals the rounding of the row allows (0.999), not 1.00, a
+  # correlation the row cannot have (audit 2026-11-02b, F-16)
   expect_identical(f, paste0(
-    "[UNUSUAL] Pre-post correlation of 1.00 from this row's own data (pre/post SDs and the ",
+    "[UNUSUAL] Pre-post correlation of 0.999 from this row's own data (pre/post SDs and the ",
     "SD of the change): possible, but above what a sample of 200 gives for a true ",
     "correlation of 0.99 or less - check whether the SE of the change was entered as its SD, ",
     "and whether the statistic belongs to another outcome or time point"))

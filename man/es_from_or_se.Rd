@@ -62,7 +62,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \code{converted effect size measure} \tab RR + NNT + RD\cr
 \code{} \tab D + G + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 2. Odds Ratio'\cr
+\code{required input data} \tab See 'Odds Ratio'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -74,14 +74,13 @@ Convert an odds ratio value and its standard error into several effect size meas
 This function converts the log odds ratio into a risk ratio (RR), Cohen's d (D), Hedges' g (G)
 and correlation coefficients (R/Z).
 
-\strong{To estimate the Cohen's d value and its standard error}, the following formulas are
-used (Cooper et al., 2019):
+Cohen's d and its standard error are (Cooper et al., 2019):
 \deqn{d = \log(or) * \frac{\sqrt{3}}{\pi}}
 \deqn{d\_se = \sqrt{\frac{logor\_se^2 * 3}{\pi^2}}}
 
-\strong{To estimate the risk ratio and its standard error, various formulas can be used.}
+Several formulas can be used to estimate the risk ratio and its standard error.
 
-\strong{A.} \code{or_to_rr = "grant"} applies the formula of Zhang and Yu (1998), restated by
+A. \code{or_to_rr = "grant"} applies the formula of Zhang and Yu (1998), restated by
 Grant (2014), after whom the option is named. This option needs \code{or} and
 \code{baseline_risk}; the 95\% CI of the OR is obtained internally from \code{or} and \code{logor_se}.
 Neither paper gives a variance, so the formula is applied to the bounds of the 95\% CI
@@ -92,7 +91,7 @@ of the OR, and the standard error is recovered from the converted bounds
 \deqn{rr\_ci\_up = \frac{or\_ci\_up}{1 - br + br*or\_ci\_up}}
 \deqn{logrr\_se = \frac{log(rr\_ci\_up) - log(rr\_ci\_lo)}{2 * qnorm(.975)}}
 
-\strong{B.} \code{or_to_rr = "metaumbrella_cases"} (the default) and \code{"metaumbrella_exp"}
+B. \code{or_to_rr = "metaumbrella_cases"} (the default) and \code{"metaumbrella_exp"}
 reconstruct the 2x2 table the OR came from, as in the metaumbrella package. They need
 \code{or} and \code{logor_se}, plus the numbers of cases and controls (\code{"metaumbrella_cases"})
 or the sizes of the two groups (\code{"metaumbrella_exp"}). The function enumerates every
@@ -122,28 +121,34 @@ the two tables. The RR is then returned as \code{NA}, with a warning naming the 
 would settle it. Equal arm sizes are the usual design of randomized trials, so
 \code{"metaumbrella_exp"} on 1:1 trials needs this extra column. Only the RR is withheld: the OR, D, G, R, Z, RD and NNT do not use the reconstruction.
 
-\strong{C.} \code{or_to_rr = "transpose"} needs \code{or} and \code{logor_se}. The OR approximates the RR
+The reconstructed table gives a risk ratio only when its margins were observed, as in
+a cohort study, a trial or a cross-sectional sample. In a case-control study the
+numbers of cases and controls are fixed by the design, the proportions of the table
+are not risks, and only the OR is estimable: use \code{or_to_rr = "transpose"} for a rare
+outcome, or \code{"grant"} with the risk of the outcome in the source population.
+
+C. \code{or_to_rr = "transpose"} needs \code{or} and \code{logor_se}. The OR approximates the RR
 when the baseline risk is small, so the OR and its standard error can simply be
 carried over as the RR:
 \deqn{rr = or}
 \deqn{logrr\_se = logor\_se}
 
-\strong{D.} \code{or_to_rr = "dipietrantonj"} rebuilds the 2x2 table with the formulas of
+D. \code{or_to_rr = "dipietrantonj"} rebuilds the 2x2 table with the formulas of
 Di Pietrantonj (2006). This option needs \code{or}, \code{logor_se}, \code{n_exp} and \code{n_nexp}. The
 95\% CI of the OR, from which the 2x2 table is rebuilt, is obtained internally from
 \code{or} and \code{logor_se}.
 
-\strong{To estimate the NNT}, the formulas used are:
+The NNT is estimated with the following formulas, which need \code{baseline_risk} (br):
 \deqn{treatment\_risk = \frac{or \times br}{1 - br + or \times br}}
 \deqn{rd = br - treatment\_risk}
 \deqn{nnt = \frac{1}{rd} = \frac{1 - br \times (1 - or)}{br \times (1 - br) \times (1 - or)}}
 
-\strong{To estimate a correlation coefficient, various formulas can be used.}
+Several formulas can be used to estimate a correlation coefficient.
 The \code{"pearson"}, \code{"digby"} and \code{"bonett"} formulas assume that 1/2 was added to each
 cell of the 2x2 table before the OR and its standard error were computed. Otherwise
 their results are slightly less accurate.
 
-\strong{A.} First, the approach described in Pearson (1900) can be used (\code{or_to_cor = "pearson"}).
+A. First, the approach described in Pearson (1900) can be used (\code{or_to_cor = "pearson"}).
 This option needs \code{or} and \code{logor_se}.
 It converts the OR value and its standard error to a tetrachoric correlation.
 
@@ -159,7 +164,7 @@ It converts the OR value and its standard error to a tetrachoric correlation.
 \deqn{z\_ci\_lo = atanh(r\_ci\_lo)}
 \deqn{z\_ci\_up = atanh(r\_ci\_up)}
 
-\strong{B.} Second, the approach described in Digby (1983) can be used (\code{or_to_cor = "digby"}).
+B. Second, the approach described in Digby (1983) can be used (\code{or_to_cor = "digby"}).
 This option needs \code{or} and \code{logor_se}.
 It converts the OR value and its standard error to a tetrachoric correlation.
 
@@ -173,7 +178,7 @@ It converts the OR value and its standard error to a tetrachoric correlation.
 \deqn{r\_ci\_lo = tanh(z\_ci\_lo)}
 \deqn{r\_ci\_up = tanh(z\_ci\_up)}
 
-\strong{C.} Third, the approach described in Bonett (2005) can be used (\code{or_to_cor = "bonett"}).
+C. Third, the approach described in Bonett and Price (2005) can be used (\code{or_to_cor = "bonett"}).
 This option needs \code{or}, \code{logor_se}, \code{n_sample} and the 2x2 margins.
 
 \code{small_margin_prop} is Bonett and Price's \eqn{p_{min}}, the smallest of the four
@@ -199,13 +204,19 @@ formula falls back to the
 \deqn{z\_ci\_lo = atanh(r\_ci\_lo)}
 \deqn{z\_ci\_up = atanh(r\_ci\_up)}
 
-\strong{D.} Last, the approach described in Cooper et al. (2019) can be used (\code{or_to_cor = "lipsey_cooper"}).
+D. Last, the approach described in Cooper et al. (2019) can be used (\code{or_to_cor = "lipsey_cooper"}).
 This option needs \code{or}, \code{logor_se}, \code{n_exp} and \code{n_nexp}.
 As shown above, the function first estimates a SMD from the OR. It then converts this
 Cohen's d into a correlation with the \code{"lipsey_cooper"} formulas of \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
-es_from_or_se(or = 2.12, logor_se = 0.242, n_exp = 120, n_nexp = 44)
+# n_cases beside the two arm sizes gives the four margins of the table: the risk
+# ratio is solved exactly and the correlation uses the default or_to_cor = "bonett"
+es_from_or_se(or = 2.12, logor_se = 0.242, n_exp = 120, n_nexp = 44, n_cases = 60)
+
+# the risk difference and the NNT also need the risk in the non-exposed group
+es_from_or_se(or = 2.12, logor_se = 0.242, n_exp = 120, n_nexp = 44, n_cases = 60,
+              baseline_risk = 0.25)
 }
 \references{
 Bonett, Douglas G. and Robert M. Price. (2005). Inferential Methods for the Tetrachoric Correlation Coefficient. Journal of Educational and Behavioral Statistics 30:213-25.
@@ -222,7 +233,7 @@ Gosling, C. J., Solanes, A., Fusar-Poli, P., & Radua, J. (2023). metaumbrella: t
 
 Grant R. L. (2014). Converting an odds ratio to a range of plausible relative risks for better communication of research findings. BMJ (Clinical research ed.), 348, f7450. https://doi.org/10.1136/bmj.f7450
 
-Pearson, K. (1900). Mathematical Contributions to the Theory of Evolution. VII: On the Correlation of Characters Not Quantitatively Measurable. Philosophical Transactions of the Royal Statistical Society of London, Series A 19:1-47
+Pearson, K. (1900). Mathematical Contributions to the Theory of Evolution. VII: On the Correlation of Characters Not Quantitatively Measurable. Philosophical Transactions of the Royal Society of London, Series A, 195, 1-47. https://doi.org/10.1098/rsta.1900.0022
 
 Veroniki, A. A., Pavlides, M., Patsopoulos, N. A., & Salanti, G. (2013). Reconstructing 2x2 contingency tables from odds ratios using the Di Pietrantonj method: difficulties, constraints and impact in meta-analysis results. Research synthesis methods, 4(1), 78-94. https://doi.org/10.1002/jrsm.1061
 

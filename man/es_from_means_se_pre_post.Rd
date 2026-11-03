@@ -85,7 +85,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+\code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -102,7 +102,7 @@ This function converts the pre/post standard errors of two independent groups in
 
 Then, calculations of the \code{\link{es_from_means_sd_pre_post}()} are applied.
 
-\strong{Pooling the standardizing SD (\code{pool_sd}).} Both options estimate the same quantity
+The two settings of \code{pool_sd} estimate the same quantity
 when the arms' true SDs are equal, as randomization implies at baseline, and differ
 otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
 Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -131,4 +131,6 @@ es_from_means_se_pre_post(
 Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
 
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
+
+Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
 }

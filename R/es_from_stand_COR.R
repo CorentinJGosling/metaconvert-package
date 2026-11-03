@@ -16,9 +16,18 @@
 # Belongs beside .validate_unit_type() in R/internal_guards.R.
 .unit_type_or_raw <- function(unit_type, n) {
   unit_type <- rep(unit_type, length.out = n)
+  # Case and spaces folded first (maintainer, 2026-11-02, Q3): 'SD' or ' sd' was an
+  # unreadable value read as raw units, a Mathur d divided by sd_iv (audit 2026-11-02b,
+  # C-11).
+  unit_type <- tolower(trimws(as.character(unit_type)))
   .validate_unit_type(unit_type)
   ifelse(is.na(unit_type), "raw_scale", unit_type)
 }
+
+# A conversion-method argument is read case- and space-blind (audit 2026-11-02b, C-11):
+# 'Cooper' or ' mathur' stopped the route, and a whole convert_df() run with it. The
+# routes of this file and of the binary family fold their method arguments with
+# .fold_option() (R/internal_guards.R) before validating them.
 
 #' Convert a Pearson's correlation coefficient to several effect size measures
 #'
@@ -45,7 +54,7 @@
 #' Cohen's d (D), Hedges' g (G) are converted from the Pearson's r, and odds ratio (OR)
 #' are converted from the Cohen's d.
 #'
-#' 1. **Standard error and 95% CI of Pearson's r** (formula 12.27 in Cooper):
+#' 1. Standard error and 95% CI of Pearson's r (Borenstein, 2009, formula 12.27):
 #' \deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
 #' \deqn{R\_lo = tanh(Z\_ci\_lo)}
 #' \deqn{R\_up = tanh(Z\_ci\_up)}
@@ -53,7 +62,7 @@
 #' construction used by \code{cor.test()} and by 'metafor'), so it always lies within
 #' \eqn{[-1, 1]}; a symmetric \eqn{r \pm t \times R\_se} interval does not at small n.
 #'
-#' 2. **Fisher's z** (formulas 12.28 and 12.29 in Cooper):
+#' 2. Fisher's z (Borenstein, 2009, formulas 12.28 and 12.29):
 #' \deqn{Z = atanh(r)}
 #' \deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
 #' \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
@@ -61,7 +70,7 @@
 #'
 #' 3. Several approaches can be used to convert a correlation coefficient to a SMD.
 #'
-#' **A.** Mathur proposes to use this formula (Formula 1.2 in Mathur, \code{cor_to_smd = "mathur"}):
+#' A. Mathur proposes to use this formula (Formula 1.2 in Mathur, \code{cor_to_smd = "mathur"}):
 #' \deqn{increase = ifelse(unit\_type == "sd", unit\_increase\_iv * sd\_iv, unit\_increase\_iv)}
 #' \deqn{d = \frac{r * increase}{sd\_iv * \sqrt{1 - r^2}}}
 #' \deqn{d\_se = abs(d) * \sqrt{\frac{1}{r^2 * (n\_sample - 3)} + \frac{1}{2*(n\_sample - 1)}}}
@@ -74,7 +83,7 @@
 #' Mathur & VanderWeele (2020) state for a standard deviation of X that is not estimated.
 #' The resulting Cohen's d is the average increase in the dependent variable associated with an increase of x units in the independent variable (with x = \code{unit_increase_iv}).
 #'
-#' **B.** Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"}).
+#' B. Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"}).
 #' The correlation is read as a biserial correlation: the d returned is the standardized
 #' difference between the two groups formed by splitting the independent variable at the
 #' proportion \code{n_exp / (n_exp + n_nexp)} (at its median when only \code{n_sample} is
@@ -82,8 +91,8 @@
 #' should be entered in \code{pt_bis_r} instead: read as a biserial correlation it gives a d
 #' that is too small, the more so as the two groups differ in size.
 #'
-#' **C.** Cooper converts a point-biserial correlation to Cohen's d with the fixed
-#' per-2-SD transformation (Formula 12.38 & 12.39 in Cooper, \code{cor_to_smd = "cooper"}).
+#' C. Borenstein (2009, formulas 12.38 and 12.39) converts a point-biserial correlation
+#' to Cohen's d with the fixed per-2-SD transformation (\code{cor_to_smd = "cooper"}).
 #' Unlike the \code{"mathur"} option, this branch does not use \code{unit_increase_iv},
 #' \code{unit_type} or \code{sd_iv}; it always returns the standardized mean difference
 #' between two groups lying two predictor standard deviations apart:
@@ -98,7 +107,7 @@
 #' @export es_from_pearson_r
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Mathur, M. B., & VanderWeele, T. J. (2020). A Simple, Interpretable Conversion from Pearson's Correlation to Cohen's d for Continuous Exposures. Epidemiology (Cambridge, Mass.), 31(2), e16-e18. https://doi.org/10.1097/EDE.0000000000001105
 #'
@@ -117,7 +126,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab D + G + OR\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 4. Pearson's r or Fisher's z'\cr
+#'  \code{required input data} \tab See 'Pearson's r or Fisher's z'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -160,6 +169,7 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
     unit_increase_iv <- rep(NA, length(pearson_r))
   }
   unit_type <- .unit_type_or_raw(unit_type, length(pearson_r))
+  cor_to_smd <- .fold_option(cor_to_smd)
 
   if (!all(cor_to_smd %in% c("cooper", "mathur", "viechtbauer"))) {
     stop(paste0("'",
@@ -211,8 +221,10 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
     cor_to_smd = cor_to_smd
   )
 
+  # Under unit_type = "sd" sd_iv cancels from d and its SE, so it is not required there
+  # (audit 2026-11-02b, C-09): a row with r, n and a contrast in SDs of X gave no d.
   nn_miss <- with(dat_cor, which(
-    (cor_to_smd == "mathur" & !is.na(r) & !is.na(sd_iv) &
+    (cor_to_smd == "mathur" & !is.na(r) & (!is.na(sd_iv) | unit_type %in% "sd") &
       !is.na(n_sample) & !is.na(unit_increase_iv) & !is.na(unit_type)) |
       (cor_to_smd == "cooper" & !is.na(r) & !is.na(r_se)) |
       (cor_to_smd == "viechtbauer" & !is.na(r) & !is.na(r_se) & !is.na(n_sample))
@@ -310,7 +322,7 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab D + G + OR\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 4. Pearson's r or Fisher's z'\cr
+#'  \code{required input data} \tab See 'Pearson's r or Fisher's z'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }

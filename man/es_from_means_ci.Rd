@@ -67,7 +67,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 9. Means and dispersion (crude)'\cr
+\code{required input data} \tab See 'Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -79,7 +79,8 @@ Convert means and 95\% CI of two independent groups into several effect size mea
 This function converts the 95\% CI of two independent groups into a standard error,
 and then relies on the calculations of the \code{\link{es_from_means_se}()} function.
 
-\strong{To convert the 95\% CIs into standard errors,} the following formula is used (table 12.3 in Cooper):
+The 95\% CIs are converted into standard errors with the t distribution on n - 1
+degrees of freedom in each group (Cochrane Handbook, section 6.5.2.2):
 \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
 \deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
 Calculations of the \code{\link{es_from_means_se}()} are then applied.

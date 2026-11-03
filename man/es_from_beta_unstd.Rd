@@ -48,7 +48,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 13. (Un-)Standardized regression coefficient'\cr
+\code{required input data} \tab See '(Un-)Standardized regression coefficient'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -61,7 +61,7 @@ This function estimates a Cohen's d (D) and Hedges' g (G) from an unstandardized
 and the standard deviation of the dependent variable.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{The formula used to obtain the Cohen's d is}:
+Cohen's d is obtained with:
 \deqn{N = n\_exp + n\_nexp}
 \deqn{sd\_pooled = \sqrt{\frac{sd\_dv^2 * (N - 1) - unstd\_beta^2 * \frac{n\_exp * n\_nexp}{N}}{N - 2}}}
 \deqn{cohen\_d = \frac{unstd\_beta}{sd\_pooled}}

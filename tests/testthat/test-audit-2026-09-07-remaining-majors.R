@@ -36,9 +36,13 @@ test_that("pool_arms(method = 'pool') keeps a mean + SE study, and 'split' divid
 # ---- extraction sheet ------------------------------------------------------------------------
 test_that("every extraction-sheet column carries its own description, and the IRR sheet can produce an IRR", {
   sh <- data_extraction_sheet(measure = "dw", extension = "data.frame")
-  expect_match(sh[["mean_pre_nexp"]], "^mean of the non-experimental")
-  expect_match(sh[["mean_pre_sd_nexp"]], "^standard deviation of the non-experimental")
-  expect_match(sh[["mean_pre_se_nexp"]], "^standard error of the non-experimental")
+  # Re-pinned on 2026-11-02 (FX5, audit G-11): the within-group sheets offer the exposed
+  # group's columns only, so the second group's baseline columns are checked on the d sheet
+  shd <- data_extraction_sheet(measure = "d", extension = "data.frame")
+  expect_match(shd[["mean_pre_nexp"]], "^mean of the non-experimental")
+  expect_match(shd[["mean_pre_sd_nexp"]], "^standard deviation of the non-experimental")
+  expect_match(shd[["mean_pre_se_nexp"]], "^standard error of the non-experimental")
+  expect_false("mean_pre_nexp" %in% names(sh))
   expect_match(sh[["mean_pre_ci_lo_exp"]], "^lower bound .* experimental/exposed")
   expect_match(sh[["mean_pre_ci_up_exp"]], "^upper bound .* experimental/exposed")
   expect_match(sh[["mean_exp"]], "^mean of participants in the experimental")   # the natural dw sheet now carries the endpoint means

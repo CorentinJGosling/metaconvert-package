@@ -34,3 +34,8 @@ Two occasions, so \eqn{df = n - 1} whatever \code{sem_df} says.
 es_from_sd_diff(sd_diff = 3.0, n_sample = 80)
 es_from_sd_diff(loa_lo = -6.3, loa_up = 5.5, n_sample = 80)
 }
+\references{
+de Vet, H. C. W., Terwee, C. B., Knol, D. L., & Bouter, L. M. (2006). When to use
+agreement versus reliability measures. Journal of Clinical Epidemiology, 59(10),
+1033-1039.
+}

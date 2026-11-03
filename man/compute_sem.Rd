@@ -12,7 +12,8 @@ compute_sem(
   n_measurements = 2,
   reliability,
   reliability_se,
-  icc_se_scale = "raw"
+  icc_se_scale = "raw",
+  icc_type
 )
 }
 \arguments{
@@ -55,6 +56,11 @@ coefficient scale) or \code{"bonett"}, the \eqn{\ln(1 - \rho)} scale that
 \code{*_to_es = "bonett"}. Under \code{"bonett"} the standard error is converted
 here (\code{raw_se = bonett_se * (1 - rho)}), so the \code{*_se} columns of
 those functions can be passed straight through.}
+
+\item{icc_type}{for an ICC, its type, as in \code{\link{es_from_icc}}:
+\code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It only
+decides how the check on \code{icc_se} described in Details reads the standard
+error. Leave it out for an alpha or an omega passed as \code{reliability}.}
 }
 \value{
 A data.frame with the SEM, its standard error and 95\% CI.
@@ -99,10 +105,14 @@ return one: set \code{n_measurements = n_items} instead. The strict model behind
 is optimistic for skewed items (see \code{\link{es_from_sem}}).
 
 \code{compute_sem()} warns when a supplied \code{icc_se} looks like a standard error
-on a transformed scale: above \eqn{1 - \rho} or, with \code{n_sample} known, above
-\eqn{3 (1 - \rho) / \sqrt{n - 2}}, which no coefficient-scale standard error from a
-sample of that size can exceed. The warning can misfire when the reliability comes
-from a much smaller sample than \code{sd}. The value is always used as given.
+on a transformed scale: when it is above \eqn{1 - \rho}, or, for an alpha, an omega or
+a consistency ICC with \code{n_sample} known, above \eqn{3 (1 - \rho) / \sqrt{n - 2}},
+more than their usual standard error formulas give in a sample of that size. An
+absolute-agreement ICC, the default \code{icc_type}, is checked against
+\eqn{1 - \rho} only: when raters or occasions differ systematically its standard
+error stays large however big the sample. The warning can misfire when the
+reliability comes from a much smaller sample than \code{sd}. The value is always used
+as given.
 
 With \code{n_measurements = 1} the degrees of freedom are zero, and the SE and the
 interval are \code{NA}, with a warning. An ICC above 1 gives \code{NA} for the SEM,

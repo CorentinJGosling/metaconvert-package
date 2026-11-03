@@ -53,7 +53,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab D + G + OR\cr
 \tab \cr
-\code{required input data} \tab See 'Section 4. Pearson's r or Fisher's z'\cr
+\code{required input data} \tab See 'Pearson's r or Fisher's z'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -67,14 +67,14 @@ transformation.
 Cohen's d (D), Hedges' g (G) are converted from the Pearson's r, and odds ratio (OR)
 are converted from the Cohen's d.
 \enumerate{
-\item \strong{Standard error and 95\% CI of Pearson's r} (formula 12.27 in Cooper):
+\item Standard error and 95\% CI of Pearson's r (Borenstein, 2009, formula 12.27):
 \deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
 \deqn{R\_lo = tanh(Z\_ci\_lo)}
 \deqn{R\_up = tanh(Z\_ci\_up)}
 The confidence interval of r is the back-transformed Fisher's z interval (the
 construction used by \code{cor.test()} and by 'metafor'), so it always lies within
 \eqn{[-1, 1]}; a symmetric \eqn{r \pm t \times R\_se} interval does not at small n.
-\item \strong{Fisher's z} (formulas 12.28 and 12.29 in Cooper):
+\item Fisher's z (Borenstein, 2009, formulas 12.28 and 12.29):
 \deqn{Z = atanh(r)}
 \deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
 \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
@@ -82,7 +82,7 @@ construction used by \code{cor.test()} and by 'metafor'), so it always lies with
 \item Several approaches can be used to convert a correlation coefficient to a SMD.
 }
 
-\strong{A.} Mathur proposes to use this formula (Formula 1.2 in Mathur, \code{cor_to_smd = "mathur"}):
+A. Mathur proposes to use this formula (Formula 1.2 in Mathur, \code{cor_to_smd = "mathur"}):
 \deqn{increase = ifelse(unit\_type == "sd", unit\_increase\_iv * sd\_iv, unit\_increase\_iv)}
 \deqn{d = \frac{r * increase}{sd\_iv * \sqrt{1 - r^2}}}
 \deqn{d\_se = abs(d) * \sqrt{\frac{1}{r^2 * (n\_sample - 3)} + \frac{1}{2*(n\_sample - 1)}}}
@@ -95,7 +95,7 @@ The second term is the sampling variance of \code{sd_iv}. With \code{unit_type =
 Mathur & VanderWeele (2020) state for a standard deviation of X that is not estimated.
 The resulting Cohen's d is the average increase in the dependent variable associated with an increase of x units in the independent variable (with x = \code{unit_increase_iv}).
 
-\strong{B.} Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"}).
+B. Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"}).
 The correlation is read as a biserial correlation: the d returned is the standardized
 difference between the two groups formed by splitting the independent variable at the
 proportion \code{n_exp / (n_exp + n_nexp)} (at its median when only \code{n_sample} is
@@ -103,8 +103,8 @@ known). A point-biserial correlation, computed with a variable that is itself bi
 should be entered in \code{pt_bis_r} instead: read as a biserial correlation it gives a d
 that is too small, the more so as the two groups differ in size.
 
-\strong{C.} Cooper converts a point-biserial correlation to Cohen's d with the fixed
-per-2-SD transformation (Formula 12.38 & 12.39 in Cooper, \code{cor_to_smd = "cooper"}).
+C. Borenstein (2009, formulas 12.38 and 12.39) converts a point-biserial correlation
+to Cohen's d with the fixed per-2-SD transformation (\code{cor_to_smd = "cooper"}).
 Unlike the \code{"mathur"} option, this branch does not use \code{unit_increase_iv},
 \code{unit_type} or \code{sd_iv}; it always returns the standardized mean difference
 between two groups lying two predictor standard deviations apart:
@@ -123,7 +123,7 @@ es_from_pearson_r(
 )
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 
 Mathur, M. B., & VanderWeele, T. J. (2020). A Simple, Interpretable Conversion from Pearson's Correlation to Cohen's d for Continuous Exposures. Epidemiology (Cambridge, Mass.), 31(2), e16-e18. https://doi.org/10.1097/EDE.0000000000001105
 

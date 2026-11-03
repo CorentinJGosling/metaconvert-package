@@ -27,7 +27,9 @@
 ##   faithfully -- checked term by term against internal_multiple_formulas.R:
 ##
 ##     Eq [17]  z = (a/2)*ln((1 + a*r_b)/(1 - a*r_b)),  a = sqrt(f(z_p))/(p*q)^(1/4)
-##              -> a_viechtbauer <- sqrt(fzp)/(p*(1-p))^(1/4); same z
+##              -> a_viechtbauer <- sqrt(fzp)/(p*(1-p))^(1/4); same z, which since
+##              2026-11-03 (C-10) builds the r interval only: the reported z column is
+##              Fisher's z of the biserial r, atanh(r_b), SE r_se/(1 - r_b^2) (metafor ZBIS)
 ##     Var(z) = 1/(n-1)          -> vz_viechtbauer <- 1/(n_exp + n_nexp - 1)
 ##              (since NEWS.md 2.0.1 this is rescaled by vd/vd_crude, which is
 ##               exactly 1 for the crude two-group rows this study generates)
@@ -118,10 +120,13 @@ estimate_smd_scale <- function(measure) {
       pc$scale <- measure
 
       ## theta_own = the estimand THIS route actually targets, on THIS scale.
+      ## On the z scale both routes report Fisher's z of their own correlation (since the
+      ## 2026-11-03 fix C-10 the viechtbauer z is atanh() of the biserial r, as metafor ZBIS;
+      ## the Jacobs & Viechtbauer transform, vs_transform(), now only builds its r interval).
       pc$theta_own <- if (measure == "r") {
         if (m == "viechtbauer") dat$theta_pop else dat$theta_pb_pop
       } else {
-        if (m == "viechtbauer") vs_transform(rho, p) else dat$theta_pb_pop_z
+        if (m == "viechtbauer") dat$theta_pop_z else dat$theta_pb_pop_z
       }
       pieces[[m]] <- pc
     }

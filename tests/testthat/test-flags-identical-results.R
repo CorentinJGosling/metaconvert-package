@@ -37,11 +37,12 @@ test_that("an identical 2x2 table is [UNUSUAL], a different one never", {
                   n_cases_exp = c(14, 14, 49, 19), n_controls_exp = c(4, 4, 22, 11),
                   n_cases_nexp = c(3, 3, 2, 2), n_controls_nexp = c(14, 14, 11, 11))
   iv <- .ir_issues(d, "or")
+  # re-pinned 2026-11-02 (audit FX4a, Q10): "unlikely to report" rather than "cannot report"
   expect_identical(iv[1], paste0(
     "[UNUSUAL] Identical 2x2 table shared with 'Xu 2021' (row 2): n_cases_exp = 14, ",
-    "n_controls_exp = 4, n_cases_nexp = 3, n_controls_nexp = 14. Independent studies cannot ",
-    "report the same four counts by chance - verify this row was not copied from another ",
-    "study, or that both reports do not describe the same sample"))
+    "n_controls_exp = 4, n_cases_nexp = 3, n_controls_nexp = 14. Independent studies are ",
+    "unlikely to report the same four counts by chance - verify this row was not copied ",
+    "from another study, or that both reports do not describe the same sample"))
   expect_match(iv[2], "Identical 2x2 table shared with 'Xue 2021' (row 1)", fixed = TRUE)
   expect_false(any(grepl("Identical", iv[3:4])))
   # entered as cases and arm sizes, the same table is recognised

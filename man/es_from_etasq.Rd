@@ -46,7 +46,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+\code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -66,9 +66,9 @@ degrees of freedom than \eqn{n\_exp + n\_nexp - 2} and is defined on that model'
 residual SD, so it would be overstated here. Use the group means and SDs instead. For
 an ANCOVA, use \code{\link[=es_from_etasq_adj]{es_from_etasq_adj()}}, which requires the partial form.
 
-\strong{To estimate a Cohen's d}, the exact one-way, two-group identity
+To estimate Cohen's d, the exact one-way, two-group identity
 \eqn{\eta^2 = F / (F + df_{err})} is inverted (with \eqn{df_{err} = n\_exp + n\_nexp - 2})
-and the result fed to Cohen's d from F (table 12.1 in Cooper):
+and the result fed to Cohen's d from F (Borenstein, 2009, table 12.1):
 \deqn{d = \sqrt{\frac{etasq}{1 - etasq} * (n\_exp + n\_nexp - 2) * (\frac{1}{n\_exp} + \frac{1}{n\_nexp})}}
 
 Because this expression carries both arm sizes it is exact for unequal groups, and
@@ -81,5 +81,7 @@ The remaining effect size measures are then derived as in \code{\link[=es_from_c
 es_from_etasq(etasq = 0.28, n_exp = 20, n_nexp = 22)
 }
 \references{
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
+
 Cohen, J. (1988). Statistical power analysis for the behavioral sciences. Routledge.
 }

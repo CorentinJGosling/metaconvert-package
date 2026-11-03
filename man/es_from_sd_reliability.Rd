@@ -75,10 +75,13 @@ measurement error. Both kinds are returned, \code{sem_basis} says which, and
 \code{summary(flags = TRUE)} notes internal-consistency SEMs and pools that mix the
 two kinds.
 
-With an absolute-agreement ICC, \eqn{SD \sqrt{1 - ICC}} falls short of the
-agreement SEM, because the SD leaves out the systematic difference between occasions
-(7.93 against 8.15 in the example of de Vet et al., 2006; see also Mokkink et al.,
-2024). For two occasions, give the mean difference between them in
+The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}, computed with an
+absolute-agreement ICC and the SD pooled over the test and retest scores, as the
+agreement SEM (Mokkink et al., 2024). An SD that does not contain the systematic
+difference between the occasions, such as the SD of one occasion or the two
+occasions' SDs pooled, makes the product fall short of the agreement SEM (7.93
+against 8.15 in the example of de Vet et al., 2006). For two occasions, give the mean
+difference between them in
 \code{retest_mean_diff}: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}.
 Neither form repairs the standard error when the occasions are a random facet: the
 occasion variance then rests on a single degree of freedom, and the standard error
@@ -115,8 +118,9 @@ Green, S. B., & Yang, Y. (2009). Reliability of summed item scores using structu
 equation modeling: An alternative to coefficient alpha. Psychometrika, 74(1), 155-167.
 
 Mokkink, L. B., Elsman, E. B. M., & Terwee, C. B. (2024). COSMIN guideline for
-systematic reviews of outcome measurement instruments: user manual, version 2.0.
-Available from www.cosmin.nl.
+systematic reviews of patient-reported outcome measures version 2.0. Quality of Life
+Research, 33(11), 2929-2939. doi:10.1007/s11136-024-03761-6. The user manual of the
+same version is available from www.cosmin.nl.
 
 Schmidt, F. L., Le, H., & Ilies, R. (2003). Beyond alpha: An empirical examination of
 the effects of different sources of measurement error on reliability estimates for

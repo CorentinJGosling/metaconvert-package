@@ -27,20 +27,20 @@
 #' baseline risk. To obtain them from a risk difference, convert it to an OR first
 #' (supplying the baseline risk), then use [es_from_or_se()].
 #'
-#' **NNT is always computed from RD:**
+#' The NNT is always computed from the RD:
 #' \deqn{nnt = \frac{1}{rd}}
 #' \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
 #'
-#' **When \code{baseline_risk} is available, the following conversions are performed.**
+#' When \code{baseline_risk} is available, the RD is also converted into an odds ratio
+#' and a risk ratio.
 #'
-#' **To estimate the odds ratio:**
-#' Let \eqn{pt = baseline\_risk - rd} (treatment group risk). Then:
+#' The odds ratio is obtained as follows. Let \eqn{pt = baseline\_risk - rd} (treatment group risk). Then:
 #' \deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}
 #' \deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}
 #' where the SE is derived via the delta method from \eqn{\frac{d(\log OR)}{d(RD)} = \frac{-1}{pt \times (1 - pt)}}.
 #'
-#' **To estimate the risk ratio:**
-#' \deqn{rr = 1 - \frac{rd}{baseline\_risk}}
+#' The risk ratio is:
+#' \deqn{rr =1 - \frac{rd}{baseline\_risk}}
 #' \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
 #' where the SE is derived via the delta method from \eqn{\frac{d(\log RR)}{d(RD)} = \frac{-1}{baseline\_risk - rd}}.
 #'
@@ -98,6 +98,13 @@ es_from_rd_se <- function(rd, rd_se,
   .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_se")
   list2env(.a, environment())
   reverse_rd[is.na(reverse_rd)] <- FALSE
+  # A risk difference is a difference of two probabilities, inside [-1, 1]: 15 (a
+  # percentage typed for 0.15) gave an NNT of 0.067 that took 99.99% of the weight of a
+  # measure = "nnt" pool (audit 2026-11-02b, B-03). es_from_rd_ci() and
+  # es_from_rd_pval() delegate here.
+  rd_out <- !is.na(rd) & (!is.finite(rd) | abs(rd) > 1)
+  rd[rd_out] <- NA_real_
+  rd_se[rd_out] <- NA_real_
 
   # OR -------
   # A risk difference converts to the ratio family (OR + RR + NNT) only. It is not
@@ -190,7 +197,7 @@ es_from_rd_se <- function(rd, rd_se,
 #'
 #' @details
 #' This function computes the standard error of the risk difference from its 95% CI
-#' (Section 6.5.2.2 in the Cochrane Handbook):
+#' (Section 6.3.1 in the Cochrane Handbook):
 #' \deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}
 #'
 #' Then, calculations of \code{\link{es_from_rd_se}()} are applied.
@@ -280,7 +287,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #'
 #' @details
 #' This function uses the p-value of the risk difference to obtain the standard error
-#' (Section 6.3.2 in the Cochrane Handbook):
+#' (Section 6.3.1 in the Cochrane Handbook):
 #' \deqn{z = qnorm(rd\_pval / 2, lower.tail = FALSE)}
 #' \deqn{rd\_se = |\frac{rd}{z}|}
 #'

@@ -70,7 +70,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab D + G + OR\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 4. Pearson's r or Fisher's z'\cr
+#'  \code{required input data} \tab See 'Pearson's r or Fisher's z'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -111,6 +111,8 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
     unit_increase_iv <- rep(NA, length(spearman_r))
   }
   unit_type <- .unit_type_or_raw(unit_type, length(spearman_r))
+  # folded here too: the SE rescaling below reads cor_to_smd itself (C-11)
+  cor_to_smd <- .fold_option(cor_to_smd)
 
   # Mirror the sample-size fallback es_from_pearson_r applies internally, so a
   # direct call supplying only n_exp/n_nexp gets the same delta-method r/z SEs

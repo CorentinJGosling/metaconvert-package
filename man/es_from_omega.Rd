@@ -98,10 +98,11 @@ estimate but is not pooled, unless you set \code{omega_se_source = "closed_form"
 (see Details).
 }
 \details{
-The \eqn{(n, k)} formula that gives alpha its standard error assumes equal
-loadings, which is the assumption omega drops. Where omega is preferred to alpha the
-formula is too small, and the variance of a bifactor \eqn{\omega_h} depends on the
-number of group factors rather than on k. The recommended
+The \eqn{(n, k)} formula that gives alpha its standard error was derived for items
+with equal loadings, the assumption omega drops, so it has no theoretical basis for
+omega, although no direction of its error is established. The variance of a
+bifactor \eqn{\omega_h} also depends on the number of group factors rather than on
+k. The recommended
 interval is a bootstrap interval computed from the raw data (Kelley &
 Pornprasertmanit, 2016), so the standard error is taken from the study, in this
 order:
@@ -165,9 +166,12 @@ study reports both, estimate their difference within the study.
 
 Two extraction errors are easy to make. With \code{lavaan}'s \code{std.lv = TRUE},
 the "Estimate" column is not standardized, so recomputing omega from it with
-\eqn{\theta_j = 1 - \lambda_j^2} gives 0.77 for Flora's (2020) worked example, whose
-omega is 0.60. On a bifactor model, the row labelled "omega" in \code{semTools} is
-the total (0.97 in the same example), not \eqn{\omega_h} (0.91).
+\eqn{\theta_j = 1 - \lambda_j^2} gives 0.77 for the one-factor example of Flora
+(2020), whose omega is 0.61. On a bifactor model, the row labelled "omega" in
+\code{semTools} for the general factor (0.97 in Flora's bifactor example) leaves the
+specific factors out of its denominator, so it is neither a reliability of the total
+score nor \eqn{\omega_h}; \eqn{\omega_h} is in the rows "omega2" and "omega3" (0.91).
+Do not enter that "omega" row.
 
 Omega cannot be negative, and a value of 1 or more comes from an improper solution,
 such as a negative error variance. \code{\link{convert_df}} sets an omega outside

@@ -50,7 +50,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + NNT + RD\cr
 \tab \cr
-\code{required input data} \tab See 'Section 3. Risk Ratio'\cr
+\code{required input data} \tab See 'Risk Ratio'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -62,9 +62,9 @@ Convert a risk ratio value and standard error to various effect size measures
 This function converts the (log) risk ratio (RR) value and its standard error
 to odds ratio (OR) and number needed to treat.
 
-\strong{To estimate the odds ratio and its standard error}, various formulas can be used.
+Several formulas can be used to estimate the odds ratio and its standard error.
 
-\strong{A.} \code{rr_to_or = "grant"} applies the inverse of the OR-to-RR formula of Zhang and Yu
+A. \code{rr_to_or = "grant"} applies the inverse of the OR-to-RR formula of Zhang and Yu
 (1998), restated by Grant (2014), after whom the option is named. Neither paper gives
 a variance, so the formula is applied to the bounds of the 95\% CI of the RR, and the
 standard error is recovered from the converted bounds.
@@ -77,7 +77,7 @@ The following formulas are used (br = baseline_risk):
 \deqn{or\_ci\_up = \frac{rr\_ci\_up * (1 - br)}{1 - rr\_ci\_up * br}}
 \deqn{logor\_se = \frac{log(or\_ci\_up) - log(or\_ci\_lo)}{2 * qnorm(.975)}}
 
-\strong{B.} \code{rr_to_or = "metaumbrella"} (the default) reconstructs the 2x2 table, as in the
+B. \code{rr_to_or = "metaumbrella"} (the default) reconstructs the 2x2 table, as in the
 metaumbrella package. It needs \code{rr} and \code{logrr_se}, plus either \code{n_cases} and
 \code{n_controls}, or \code{n_exp}, \code{n_nexp} and one of \code{n_cases}/\code{n_controls}. With the group
 sizes and \code{n_cases} (or \code{n_controls}), the table is solved exactly, without using the
@@ -88,16 +88,16 @@ standard error is the reported \code{logrr_se} multiplied by the table's ratio o
 (log OR) to the Katz (log RR) standard error, so it stays proportional to the reported
 precision; it equals the table's Woolf SE when \code{logrr_se} is the table's own Katz SE.
 
-\strong{C.} \code{rr_to_or = "transpose"} needs \code{rr} and \code{logrr_se}. The RR approximates the OR
+C. \code{rr_to_or = "transpose"} needs \code{rr} and \code{logrr_se}. The RR approximates the OR
 when the baseline risk is small, so the RR and its standard error can simply be
 carried over as the OR:
 \deqn{or = rr}
 \deqn{logor\_se = logrr\_se}
 
-\strong{D.} \code{rr_to_or = "dipietrantonj"} rebuilds the 2x2 table with the formulas of
+D. \code{rr_to_or = "dipietrantonj"} rebuilds the 2x2 table with the formulas of
 Di Pietrantonj (2006). This option needs \code{rr}, \code{logrr_se}, \code{n_exp} and \code{n_nexp}.
 
-\strong{To estimate the NNT}, the formula used is:
+The NNT is estimated with the following formula, which needs \code{baseline_risk} (br):
 \deqn{nnt = \frac{1}{br * (1 - rr)}}
 }
 \examples{

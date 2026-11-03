@@ -483,6 +483,37 @@
 }
 
 
+#' Print a value beside the threshold it was compared with
+#'
+#' A value just below a threshold printed at the threshold's two decimals read as
+#' "0.20, below 0.20" (V44, V21; audit 2026-11-02b, E-18). The value gets the fewest
+#' decimals, two at least, that keep it on its side of the threshold.
+#'
+#' @param v numeric scalar, the value compared
+#' @param thr numeric scalar, the threshold
+#' @param below logical, TRUE when v was found below thr, FALSE when above
+#' @return character scalar
+#' @noRd
+.fmt_beside <- function(v, thr, below = TRUE) {
+  for (d in 2:8) {
+    r <- round(v, d)
+    if ((below && r < thr) || (!below && r > thr)) return(formatC(v, digits = d, format = "f"))
+  }
+  format(v, digits = 15)
+}
+
+
+#' Number of significant digits of a stored value (V30)
+#' @param v numeric scalar
+#' @return integer
+#' @noRd
+.sig_digits <- function(v) {
+  if (!is.finite(v)) return(0L)
+  s <- format(abs(v), scientific = FALSE, digits = 15, drop0trailing = TRUE)
+  nchar(sub("^0+", "", gsub("[^0-9]", "", s)))
+}
+
+
 #' Input columns whose presence means a row feeds an r_pre_post-consuming route
 #'
 #' A row is "r-consuming" when it carries pre/post, mean-change or paired data, that
@@ -717,11 +748,28 @@
                                   flag_group = NULL,
                                   sem_to_es = "log",
                                   sem_df = "n",
+                                  icc_agreement_se = "compute",
                                   correct_inputs = TRUE) {
   n <- nrow(x)
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
   .cov_r_raw <- if ("cov_outcome_r" %in% colnames(x)) x$cov_outcome_r else NULL   # V22
+  # V52 (audit 2026-11-02b, MAIN-03): .check_data() fills a blank n_sample with
+  # n_exp + n_nexp, so an n_sample of 0 can be the sum of an invalid arm (-50 + 50) or of
+  # two empty arms, which are named themselves. Read on the arms as entered, before the
+  # checks below set an invalid one to missing.
+  .ns_from_bad_arm <- if (all(c("n_exp", "n_nexp", "n_sample") %in% colnames(x))) {
+    ne0 <- suppressWarnings(as.numeric(x$n_exp)); nn0 <- suppressWarnings(as.numeric(x$n_nexp))
+    ns0 <- suppressWarnings(as.numeric(x$n_sample))
+    is.finite(ne0) & is.finite(nn0) & is.finite(ns0) & ns0 == ne0 + nn0 & (ne0 <= 0 | nn0 <= 0)
+  } else rep(FALSE, n)
+  # The canonical type of an entered user measure, read as the user routes read it
+  # (case, spaces, punctuation and synonyms folded; NA for a blank or unread label), so
+  # that a check and the route agree on what 'OR ' or 'odds ratio' is (FX2 handoff, C-02).
+  .utype <- function(col) {
+    if (!col %in% colnames(x)) return(rep(NA_character_, n))
+    .user_normalise_type(x[[col]])$type
+  }
 
   # Comparison sets for the Tier-1 CROSS-ROW checks (V35, V36, V37, V38, V39, V42,
   # V43, V45, V54), scoped by flag_group exactly as the Tier-2 ones are by .by_group(). Every
@@ -789,9 +837,25 @@
     if (!col %in% colnames(x)) next
     bad <- which(!is.na(x[[col]]) & x[[col]] == 0)
     if (length(bad) == 0) next
-    for (i in bad) {
+    # an n_sample that is only the sum of an arm already named (negative, or zero) is not
+    # named again: the user did not enter it (MAIN-03). It is still set to missing.
+    named <- if (identical(col, "n_sample")) bad[!.ns_from_bad_arm[bad]] else bad
+    for (i in named) {
       row_issues[[i]] <- c(row_issues[[i]],
         sprintf("[INVALID] Zero sample size: '%s' = 0%s", col,
+                if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs) x[[col]][bad] <- NA_real_
+  }
+  # V52, person-time (audit 2026-11-02b, E-12): a follow-up time of 0 has no rate, and
+  # es_from_cases_time() refuses it, so the row left the pool with an empty flag string.
+  for (col in c("time_exp", "time_nexp")) {
+    if (!col %in% colnames(x)) next
+    bad <- which(!is.na(x[[col]]) & x[[col]] == 0)
+    if (length(bad) == 0) next
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]],
+        sprintf("[INVALID] Zero person-time: '%s' = 0%s", col,
                 if (correct_inputs) ", set to missing" else ""))
     }
     if (correct_inputs) x[[col]][bad] <- NA_real_
@@ -861,9 +925,10 @@
       type_label <- if (col %in% .sd_columns) "SD" else "SE"
       if (correct_inputs) {
         x[[col]][zeros] <- NA_real_
+        # the message says what was done with the value (Q4, audit 2026-11-02b)
         for (i in zeros) {
           row_issues[[i]] <- c(row_issues[[i]],
-            sprintf("[INVALID] Zero %s: '%s' = 0 (the effect size or its precision cannot be validly computed)",
+            sprintf("[INVALID] Zero %s: '%s' = 0 (the effect size or its precision cannot be validly computed), set to missing",
                     type_label, col))
         }
       } else {
@@ -969,7 +1034,17 @@
     list(col = "cronbach_alpha_ci_lo", lo = -Inf, up = 1, label = "alpha CI bound"),
     list(col = "cronbach_alpha_ci_up", lo = -Inf, up = 1, label = "alpha CI bound"),
     list(col = "omega_ci_lo",          lo = 0,    up = 1, label = "omega CI bound"),
-    list(col = "omega_ci_up",          lo = 0,    up = 1, label = "omega CI bound")
+    list(col = "omega_ci_up",          lo = 0,    up = 1, label = "omega CI bound"),
+    # A risk difference is a difference of two proportions (audit 2026-11-02b, B-03): an
+    # RD of 15 entered as a percentage took 99.99% of the weight of an NNT pool.
+    list(col = "rd",       lo = -1, up = 1, label = "risk difference"),
+    list(col = "rd_ci_lo", lo = -1, up = 1, label = "risk difference CI bound"),
+    list(col = "rd_ci_up", lo = -1, up = 1, label = "risk difference CI bound"),
+    # The contrast of Mathur's conversion is an increase in the predictor (audit
+    # 2026-11-02b, C-12): 0 gave d = 0 with a zero standard error, a negative value
+    # reversed the sign of d with no flag.
+    list(col = "unit_increase_iv", lo = 0, up = Inf, open_lo = TRUE,
+         label = "predictor contrast")
   )
   # A ratio's lower CI bound printed as 0 (0.00 in a table) is a small positive bound
   # rounded to zero, not an impossible value: with the estimate and an upper bound
@@ -1047,7 +1122,7 @@
     use <- paste0("user_se_", sfx)
     u_se <- if (use %in% colnames(x)) x[[use]] else rep(NA_real_, nrow(x))
     u_es <- x[[ucols[1]]]; u_lo <- x[[ucols[2]]]; u_up <- x[[ucols[3]]]
-    is_ratio <- tolower(as.character(x[[mcol]])) %in% c("or", "rr", "irr", "hr")
+    is_ratio <- .utype(mcol) %in% c("or", "rr", "irr", "hr")
     for (i in which(is_ratio & is.na(u_se) & !is.na(u_es) & u_es > 0 &
                     !is.na(u_lo) & u_lo == 0 & !is.na(u_up) & u_up > u_es)) {
       row_issues[[i]] <- c(row_issues[[i]], sprintf(
@@ -1075,8 +1150,10 @@
                 r     = list(lo = -1,   up = 1, lab = "a correlation"),
                 rp    = list(lo = -1,   up = 1, lab = "a partial correlation"),
                 rd    = list(lo = -1,   up = 1, lab = "a risk difference"),
-                alpha = list(lo = -Inf, up = 1, lab = "Cronbach's alpha"),
-                omega = list(lo = -Inf, up = 1, lab = "McDonald's omega"),
+                # no apostrophe in a label: .v_flag_matches_scope() routes on the first
+                # quoted token, which "Cronbach's" opened before the column (E-03)
+                alpha = list(lo = -Inf, up = 1, lab = "an alpha coefficient"),
+                omega = list(lo = -Inf, up = 1, lab = "an omega coefficient"),
                 icc   = list(lo = -Inf, up = 1, lab = "an ICC"))
   # Scoped to the measure analysed, as V46 / V47 are: only rows whose entered measure
   # the user route converts to the requested one (measured on the route, 2026-11-02),
@@ -1090,11 +1167,16 @@
     is.null(measure) || !length(measure) || is.na(measure[1]) || !nzchar(measure[1]) ||
       measure[1] %in% reach66[[m]]
   }
+  # The measures whose hierarchy has no adjusted user entry: their 'user_*_adj' columns
+  # are not read, so V66 does not describe them (E-03, the verifier's reading).
+  no_adj66 <- c("dw", "gw", "mdw", "prop", "alpha", "omega", "icc", "rp", "zp", "sem")
   for (sfx in c("crude", "adj")) {
     mcol <- paste0("user_es_original_measure_", sfx)
     bcols <- paste0(c("user_ci_lo_", "user_ci_up_"), sfx)
     if (!mcol %in% colnames(x) || !any(bcols %in% colnames(x))) next
-    m66 <- tolower(trimws(as.character(x[[mcol]])))
+    if (identical(sfx, "adj") && !is.null(measure) && length(measure) &&
+        isTRUE(measure[1] %in% no_adj66)) next
+    m66 <- .utype(mcol)
     b66 <- lapply(bcols, function(cc)
       if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n))
     for (i in which(m66 %in% names(rng66))) {
@@ -1164,6 +1246,83 @@
     }
     if (correct_inputs && length(bad) > 0) x[[pc]][bad] <- NA_real_
   }
+  # V64 for a correlation entered through the user columns (FX2 handoff, C-05): the user
+  # route keeps r = +-1 (or a Fisher z whose tanh is +-1) without a standard error, so the
+  # row left the pool as a 'pearson_r' of 1 did before V64.
+  for (sfx in c("crude", "adj")) {
+    ucol <- paste0("user_es_", sfx)
+    if (!ucol %in% colnames(x)) next
+    ut <- .utype(paste0("user_es_original_measure_", sfx))
+    uv <- suppressWarnings(as.numeric(x[[ucol]]))
+    ur <- ifelse(ut %in% "z", tanh(uv), uv)
+    bad <- which(ut %in% c("r", "z") & is.finite(uv) & abs(ur) == 1)
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] Perfect correlation: '%s' = %g (entered as '%s') implies SE = 0 (infinite ",
+        "precision)%s"), ucol, uv[i], ut[i], if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs && length(bad) > 0) x[[ucol]][bad] <- NA_real_
+  }
+
+  # V64 for the pre-post correlation (audit 2026-11-02b, E-10). At |r| = 1 the pre/post,
+  # change and paired routes return d without a standard error (the kernel's variance
+  # carries 1 - r), so the row left the pool with an empty flag string, while the same
+  # value passed as convert_df(r_pre_post = 1) is an error. Set to missing, convert_df()
+  # then gives the row the r_pre_post it was called with, as for any voided value.
+  for (pc in c("r_pre_post_exp", "r_pre_post_nexp")) {
+    if (!pc %in% colnames(x)) next
+    vals <- suppressWarnings(as.numeric(x[[pc]]))
+    bad <- which(is.finite(vals) & abs(vals) == 1)
+    for (i in bad) {
+      sgn <- if (vals[i] < 0) "-" else ""
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] Perfect correlation: '%s' = %g leaves the pre/post and paired routes ",
+        "without a standard error%s. Verify the value - a reported %s1.00 is usually a ",
+        "rounded %s0.99x"), pc, vals[i],
+        if (correct_inputs) ", set to missing, so the row uses the r_pre_post of convert_df()" else "",
+        sgn, sgn))
+    }
+    if (correct_inputs && length(bad) > 0) x[[pc]][bad] <- NA_real_
+  }
+
+  # A p-value no route can invert (audit 2026-11-02b, E-11). V11 accepts [0, 1], and
+  # every p-value route refuses p = 0 (an infinite test statistic, .pval_or_na()), so the
+  # row left the pool with an empty flag string. A p of 1 is refused too where the
+  # standard error is |estimate| / z, since z is then 0; the routes that invert p into a
+  # test statistic keep it (t = 0). Set to missing, which is what the route does.
+  for (bc in .bounded_columns) {
+    if (!identical(bc$label, "p-value") || !bc$col %in% colnames(x)) next
+    pv <- suppressWarnings(as.numeric(x[[bc$col]]))
+    bad <- which(!is.na(pv) & pv == 0)
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] '%s' = 0: a p-value of 0 inverts to an infinite test statistic, so no ",
+        "effect size can be computed from it%s. A printed 0.000 means p < 0.0005: enter the ",
+        "test statistic or another result of the study instead"), bc$col,
+        if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs && length(bad) > 0) x[[bc$col]][bad] <- NA_real_
+  }
+  ratio_p <- list(md_pval = "md", ancova_md_pval = "ancova_md", rd_pval = "rd",
+                  or_pval = c("or", "logor"), rr_pval = c("rr", "logrr"),
+                  linreg_b_pval = "linreg_b", mean_change_pval_exp = "mean_change_exp",
+                  mean_change_pval_nexp = "mean_change_nexp")
+  for (pc in names(ratio_p)) {
+    if (!pc %in% colnames(x)) next
+    est_cols <- intersect(ratio_p[[pc]], colnames(x))
+    if (!length(est_cols)) next
+    has_est <- Reduce(`|`, lapply(est_cols, function(cc) is.finite(suppressWarnings(as.numeric(x[[cc]])))))
+    pv <- suppressWarnings(as.numeric(x[[pc]]))
+    bad <- which(!is.na(pv) & pv == 1 & has_est)
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] '%s' = 1: the standard error is read as |estimate| / z, and a p-value of ",
+        "1 gives z = 0, so no standard error can be computed from it%s. A printed 1.00 is ",
+        "a rounded p of 0.995 or more: enter the interval or the standard error instead"),
+        pc, if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs && length(bad) > 0) x[[pc]][bad] <- NA_real_
+  }
 
   # V32: eta-squared must lie in [0, 1). A value >= 1 makes the Cohen's d conversion
   # diverge, whether through d = 2*sqrt(eta2 / (1 - eta2)) for a raw eta-squared or
@@ -1205,10 +1364,18 @@
   # per property) would otherwise carry ICC pooling advice into every run. A NULL or
   # empty measure leaves direct callers unaffected.
   icc_measure_ok <- is.null(measure) || !nzchar(measure) || identical(measure, "icc")
+  # icc_read_ok: the runs whose routes READ the ICC and its type. measure = "sem" does
+  # (sd_icc: SD x sqrt(1 - ICC), with the Spearman-Brown step-down of an average-measures
+  # ICC), so the checks about the value and its label (V40, V49, the average-measures
+  # block) run there too; the pool-of-ICC checks (V31, V42, V43) keep icc_measure_ok
+  # (audit 2026-11-02b, E-20 / D-12).
+  icc_read_ok <- is.null(measure) || !nzchar(measure) || measure %in% c("icc", "sem")
   # .normalise_icc_type() rather than bare string equality: es_from_icc() resolves ten
-  # spellings to "agreement" ("Agreement", "ICC(2,1)", "absolute agreement", "two-way
-  # random", ...), and comparing the raw cell against the literal "agreement" matches
-  # only two of them. convert_df() normalises the column as well, but this call is kept
+  # spellings to "agreement" ("Agreement", "ICC(2,1)", "absolute agreement", "ICC(A,1)",
+  # ...), and comparing the raw cell against the literal "agreement" matches
+  # only two of them. A two-way model name alone ('two-way random') no longer resolves
+  # (D-02): it does not say which definition was computed, and V49 names it. convert_df()
+  # normalises the column as well, but this call is kept
   # so that direct callers of .validate_input_data() get the same answer from one
   # definition across three call sites. warn = FALSE because es_from_icc() owns the
   # user-facing warning.
@@ -1239,6 +1406,40 @@
   # for the closed form is [UNUSUAL], since a study-reported SE or CI rescues it and
   # rows carrying one are left alone. Scoped to the measure analysed, like V46/V47;
   # omega only under omega_se_source = "closed_form", where the gates apply at all.
+  #
+  # Whether a row carries its own SE is read from the route itself, on the columns the
+  # CI checks below have cleaned, as V40 is (audit 2026-11-02b, E-02 / E-07): an
+  # interval V2, V63 or V3 refuses, or one the route does not read, rescues nothing, and
+  # a count below its minimum does not stop a reported SE from being used, so the
+  # message says which of the two happens. V50 therefore runs after the CI checks.
+  #
+  # .rel_src(m): the estimate and the se_source the reliability route gives each row
+  # (NULL when the route cannot be called), so a Tier-1 message about the row's
+  # standard error cannot disagree with the weight it gets.
+  .rel_src <- function(m) {
+    num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+    chr <- function(nm) if (nm %in% colnames(x)) as.character(x[[nm]]) else rep(NA_character_, n)
+    if (!n) return(NULL)
+    out <- tryCatch(suppressWarnings(switch(m,
+      alpha = es_from_cronbach_alpha(
+        cronbach_alpha = num("cronbach_alpha"), n_sample = num("n_sample"),
+        n_items = num("n_items"), cronbach_alpha_se = num("cronbach_alpha_se"),
+        cronbach_alpha_ci_lo = num("cronbach_alpha_ci_lo"),
+        cronbach_alpha_ci_up = num("cronbach_alpha_ci_up"),
+        alpha_to_es = alpha_to_es, alpha_se_source = alpha_se_source),
+      omega = es_from_omega(
+        omega = num("omega"), omega_se = num("omega_se"), omega_ci_lo = num("omega_ci_lo"),
+        omega_ci_up = num("omega_ci_up"), n_sample = num("n_sample"), n_items = num("n_items"),
+        omega_to_es = omega_to_es, omega_se_source = omega_se_source),
+      icc = es_from_icc(
+        icc = num("icc"), n_sample = num("n_sample"), n_measurements = num("n_measurements"),
+        icc_type = chr("icc_type"), icc_se = num("icc_se"), icc_ci_lo = num("icc_ci_lo"),
+        icc_ci_up = num("icc_ci_up"), icc_to_es = icc_to_es, agreement_se = "compute"))),
+      error = function(e) NULL)
+    if (is.null(out) || nrow(out) != n) return(NULL)
+    list(es = out[[m]], src = as.character(out[[paste0(m, "_se_source")]]))
+  }
+  .v50_check <- function(row_issues) {
   for (rl in list(
     list(coef = "cronbach_alpha", k = "n_items", kmin = 2, nmin = 3, m = "alpha",
          lab = "alpha", se = "cronbach_alpha_se",
@@ -1256,14 +1457,23 @@
     if (identical(rl$m, "icc") && !icc_measure_ok) next
     rho <- suppressWarnings(as.numeric(x[[rl$coef]]))
     has <- !is.na(rho)
-    own_se <- rep(FALSE, n)
-    for (cc in c(rl$se, rl$cis)) {
-      if (cc %in% colnames(x)) own_se <- own_se | !is.na(suppressWarnings(as.numeric(x[[cc]])))
+    rs <- .rel_src(rl$m)
+    own_se <- if (!is.null(rs)) {
+      !is.na(rs$es) & rs$src %in% c("reported_se", "reported_ci")
+    } else {
+      # the route could not be called: fall back on the cleaned columns
+      o <- rep(FALSE, n)
+      for (cc in c(rl$se, rl$cis)) {
+        if (cc %in% colnames(x)) o <- o | !is.na(suppressWarnings(as.numeric(x[[cc]])))
+      }
+      o
     }
     if (rl$k %in% colnames(x)) {
       kv <- suppressWarnings(as.numeric(x[[rl$k]]))
       for (i in which(has & !is.na(kv) & kv < rl$kmin)) {
-        row_issues[[i]] <- c(row_issues[[i]], sprintf(
+        row_issues[[i]] <- c(row_issues[[i]], if (own_se[i]) sprintf(
+          "[INVALID] '%s' = %g: %s. The row is pooled with the standard error the study reports, so verify the count",
+          rl$k, kv[i], rl$what) else sprintf(
           "[INVALID] '%s' = %g: %s, so no standard error can be computed for this row and it drops out of the pool",
           rl$k, kv[i], rl$what))
       }
@@ -1276,6 +1486,8 @@
           nn[i], rl$lab, rl$nmin, rl$se))
       }
     }
+  }
+  row_issues
   }
 
   # V40 (a reliability coefficient of exactly 1) runs after the CI checks below, since
@@ -1324,12 +1536,40 @@
   # does, and V40 fires everywhere with no scale to recommend.
   #
   # If either route changes its boundary convention, this table has to change with it.
+  #
+  # Scoped to the runs that read the coefficient (audit 2026-11-02b, E-01 / E-20): its own
+  # measure, or "sem", whose SD x sqrt(1 - rho) routes read it, as V46 / V47 / V50 are.
+  # Under measure = "icc" a row with cronbach_alpha = 1 was told it "drops out of the
+  # pool" while its ICC was pooled. Under "sem" the coefficient enters SD x sqrt(1 - rho),
+  # which is 0 at 1 and is refused by es_from_sd_reliability(): the message says so, on
+  # the rows that give that route a scale SD.
+  sem40 <- identical(measure, "sem")
+  sd40 <- if ("scale_sd" %in% colnames(x)) suppressWarnings(as.numeric(x[["scale_sd"]])) else rep(NA_real_, n)
+  sel40 <- NULL
   for (rel1 in list(c("cronbach_alpha", "alpha", "alpha"),
                     c("omega", "omega", "omega"),
                     c("icc", "ICC", "icc"))) {
     cl <- rel1[1]; lab <- rel1[2]; which_scale <- rel1[3]
     if (!cl %in% colnames(x)) next
-    if (identical(which_scale, "icc") && !icc_measure_ok) next
+    if (identical(which_scale, "icc") && !icc_read_ok) next
+    if (!identical(which_scale, "icc") &&
+        !(is.null(measure) || !nzchar(measure) || measure %in% c(which_scale, "sem"))) next
+    if (sem40) {
+      v1s <- suppressWarnings(as.numeric(x[[cl]]))
+      hit40 <- which(!is.na(v1s) & v1s == 1 & is.finite(sd40) & sd40 > 0)
+      if (length(hit40) && is.null(sel40)) {
+        sel40 <- tryCatch(.sem_selected_route(x, sem_to_es = sem_to_es, sem_df = sem_df)$route,
+                          error = function(e) rep("unknown", n))
+      }
+      for (i in hit40) {
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+          "[UNUSUAL] '%s' = 1 exactly. SD x sqrt(1 - %s) is then 0, which the SEM routes ",
+          "refuse, so the sd_%s route gives no SEM for this row%s. Verify the value - a ",
+          "reported 1.00 is usually a rounded 0.99x"), cl, lab, which_scale,
+          if (is.na(sel40[i])) " and it drops out of the pool" else ""))
+      }
+      next
+    }
     sc <- as.character(switch(which_scale, "alpha" = alpha_to_es,
                               "omega" = omega_to_es, icc_to_es))
     fn <- switch(which_scale, "alpha" = "es_from_cronbach_alpha()",
@@ -1440,14 +1680,34 @@
     }
   }
 
-  # V25: negative alpha/icc kept, warn only
+  # An ICC exactly at -1/(k - 1) (audit 2026-11-02b, E-09): inside every bound V41 reads
+  # (strict, the bound being attainable), but 1 + (k - 1) ICC is 0 there, so the
+  # closed-form standard error is 0, which es_from_icc() refuses, and Fisher's
+  # transformation is undefined. The row left the pool with V25's "mathematically
+  # possible" alone. It is named after the CI checks (.v_icc_floor_check() below), with
+  # what the route does with the row; V25 does not describe it.
+  icc_at_floor <- rep(FALSE, n)
+  if ("icc" %in% colnames(x) && "n_measurements" %in% colnames(x)) {
+    iv_f <- suppressWarnings(as.numeric(x[["icc"]]))
+    icc_at_floor <- is.finite(iv_f) & is.finite(icc_k_col) & icc_k_col >= 2 &
+      !icc_is_avg_col & abs(iv_f + 1 / (icc_k_col - 1)) <= 1e-12
+    icc_at_floor[is.na(icc_at_floor)] <- FALSE
+  }
+  if (!icc_measure_ok) icc_at_floor <- rep(FALSE, n)
+
+  # V25: negative alpha/icc kept, warn only. Scoped to the runs that read the coefficient
+  # (E-01): alpha under "alpha" (and "sem", whose sd_alpha route reads it), the ICC under
+  # an ICC run, like V31.
   for (rel in list(c("cronbach_alpha", "alpha"), c("icc", "ICC"))) {
     if (!rel[1] %in% colnames(x)) next
+    if (identical(rel[1], "icc") && !icc_measure_ok) next
+    if (identical(rel[1], "cronbach_alpha") &&
+        !(is.null(measure) || !nzchar(measure) || measure %in% c("alpha", "sem"))) next
     neg <- which(!is.na(x[[rel[1]]]) & x[[rel[1]]] < 0)
     # An ICC below -1/(k-1) is not mathematically possible, so V25 must not describe
     # it as such; emitting both would put two contradictory flags on one row. V41 has
-    # already reported it.
-    if (identical(rel[1], "icc")) neg <- neg[!icc_below_floor[neg]]
+    # already reported it. An ICC at the bound has its own message.
+    if (identical(rel[1], "icc")) neg <- neg[!icc_below_floor[neg] & !icc_at_floor[neg]]
     for (i in neg) {
       row_issues[[i]] <- c(row_issues[[i]],
         sprintf("[UNUSUAL] Negative %s: '%s' = %g. Mathematically possible but indicates serious measurement problems or an extraction error - verify against the primary report",
@@ -1468,21 +1728,32 @@
   # two variances coincide) but gives it the agreement note V31 and hides it from V43,
   # when the r is a different estimand that ignores systematic change between the two
   # occasions and belongs in its own pool.
-  if (!is.null(icc_type_unrecognised) && "icc" %in% colnames(x) && icc_measure_ok) {
+  #
+  # Scoped by icc_read_ok (E-20 / D-12): the sd_icc route of measure = "sem" reads the
+  # type too, and an unread average-measures label there gave an SEM 37% too small with
+  # no signal. The raw cell goes through .group_label(), as V61's does, so a '; ' inside
+  # it cannot split the message (E-03). A label naming the two-way model and not the
+  # definition (D-02) is told what is missing rather than called unrecognised alone.
+  if (!is.null(icc_type_unrecognised) && "icc" %in% colnames(x) && icc_read_ok) {
     for (i in which(icc_type_unrecognised$flag & !is.na(x[["icc"]]))) {
       raw49 <- icc_type_unrecognised$raw[i]
       # accents folded first, so the French 'correlation' (accented) is read too
       raw49_f <- chartr(.icc_accented, "aaaaeeeeiiiooouuuucn", tolower(raw49))
       is_cor <- grepl("pearson|spearman|kendall|correlation|\\br\\b|\\brho\\b", raw49_f,
                       perl = TRUE)
+      is_model <- !is_cor && isTRUE(.icc_type_model_only(raw49))
       row_issues[[i]] <- c(row_issues[[i]], paste0(
-        "[UNUSUAL] Unrecognised 'icc_type' value '", raw49,
+        "[UNUSUAL] Unrecognised 'icc_type' value '", .group_label(raw49),
         "' - it is treated as the default single-measures agreement ICC. ",
         if (is_cor) paste0(
           "It names a correlation, not an ICC type: a test-retest correlation does not ",
           "count systematic change between occasions as error, so it is a different ",
           "estimand. Enter it as 'pearson_r' (or 'spearman_r') and analyse it with ",
-          "measure = 'r' or 'z', in a pool of its own") else paste0(
+          "measure = 'r' or 'z', in a pool of its own") else if (is_model) paste0(
+          "It names the model (two-way random or two-way mixed effects) but not the ",
+          "definition, and both definitions can be computed under both models: add ",
+          "'absolute agreement' or 'consistency' (for example 'two-way mixed effects, ",
+          "consistency'), so that a consistency ICC is not given the agreement SE note") else paste0(
           "Use 'agreement' / 'consistency', ICC(2,1) / ICC(3,1), ICC(2,k) / ICC(3,k), ",
           "ICC(A,1) / ICC(C,1) / ICC(A,k) / ICC(C,k), or psych::ICC()'s row labels, so ",
           "that an average-measures ICC is stepped down and a consistency ICC is not ",
@@ -1636,7 +1907,12 @@
   # which columns exist rather than on the requested measure, so the measure test has
   # to be explicit here, as it already is for V26. A NULL or empty measure leaves
   # direct callers unaffected.
-  if ("icc" %in% colnames(x) && icc_measure_ok) {
+  #
+  # The average-measures messages run under icc_read_ok, since the sd_icc route of
+  # measure = "sem" steps the ICC down too (E-20); V31 itself, an ICC-pool note, keeps
+  # icc_measure_ok and runs after the CI checks (.v31_check() below).
+  dropped_avg <- rep(FALSE, n)
+  if ("icc" %in% colnames(x) && icc_read_ok) {
     # icc_measure_ok, icc_type_eff, icc_k_col and icc_is_avg_col are computed once
     # above V40, which needs them too. Average-measures ICC is resolved first: whether
     # such a row survives at all decides whether the V31 SE note below is worth
@@ -1647,6 +1923,7 @@
     can_step <- is_avg & is.finite(k_col) & k_col >= 2 &
       is.finite(icc_v) & icc_v <= 1
     dropped  <- is_avg & !can_step        # es_from_icc() sets these to NA
+    dropped_avg <- dropped
 
     for (i in which(can_step)) {
       rho1 <- .icc_step_down(icc_v[i], k_col[i])
@@ -1665,7 +1942,12 @@
         "to a single-measurement ICC (Spearman-Brown) - set to NA rather than pooled ",
         "as if it were single-measures"))
     }
+  }
 
+  .v31_check <- function(row_issues) {
+    if (!("icc" %in% colnames(x) && icc_measure_ok)) return(row_issues)
+    icc_v <- suppressWarnings(as.numeric(x[["icc"]]))
+    dropped <- dropped_avg
     # V31. Use .icc_is_agreement() rather than == "agreement": an ICC(2,k) row is
     # stepped down to single-measures and then computed with the same one-way
     # agreement SE, so it needs the same note. Rows dropped just above are excluded,
@@ -1682,11 +1964,53 @@
     # the note used to quote 0.82 / 0.32 / 0.14, from a run that is not in the aggregates.
     # No transformation fixes it: the Bonett, Fisher and COSMIN z variances lose coverage
     # alike on agreement data (audit 2026-09-27, script 24; simulation study 10c).
-    agr <- which(!is.na(icc_v) & .icc_is_agreement(icc_type_eff) & !dropped)
+    #
+    # Only on the rows whose standard error comes from that closed form (audit
+    # 2026-11-02b, E-19), read from the route on the cleaned columns as V44 reads alpha:
+    # a row weighted by the study's own SE or interval told to "supply the study's own
+    # 'icc_se'" was being told to do what it had done. Under icc_agreement_se = 'drop'
+    # the row has no standard error at all and is left out of the pool, which the note
+    # says rather than advising 'drop'.
+    rs <- .rel_src("icc")
+    closed <- if (!is.null(rs)) rs$src %in% "closed_form" else rep(TRUE, n)
+    agr <- which(!is.na(icc_v) & .icc_is_agreement(icc_type_eff) & !dropped & closed)
+    drop31 <- identical(as.character(icc_agreement_se), "drop")
     for (i in agr) {
-      row_issues[[i]] <- c(row_issues[[i]],
-        "[INFO] ICC agreement-type SE assumes negligible between-rater variance and can be anti-conservative when raters differ systematically, increasingly so at larger n. No scale and no (n, k) variance corrects this, the Fisher transformation included. Supply the study's own 'icc_se' or 'icc_ci_lo'/'icc_ci_up', or set icc_agreement_se = 'drop' to leave such rows out of the pool (see ?es_from_icc)")
+      row_issues[[i]] <- c(row_issues[[i]], if (drop31) {
+        "[INFO] ICC agreement-type SE assumes negligible between-rater variance and can be anti-conservative when raters differ systematically, increasingly so at larger n. As icc_agreement_se = 'drop' asks, this row is given no standard error and is left out of the pool: supply the study's own 'icc_se' or 'icc_ci_lo'/'icc_ci_up' to keep it (see ?es_from_icc)"
+      } else {
+        "[INFO] ICC agreement-type SE assumes negligible between-rater variance and can be anti-conservative when raters differ systematically, increasingly so at larger n. No scale and no (n, k) variance corrects this, the Fisher transformation included. Supply the study's own 'icc_se' or 'icc_ci_lo'/'icc_ci_up', or set icc_agreement_se = 'drop' to leave such rows out of the pool (see ?es_from_icc)"
+      })
     }
+    row_issues
+  }
+
+  # The ICC at -1/(k - 1) (E-09, flagged above): what the route does with the row, read
+  # from es_from_icc() on the cleaned columns. A study-reported SE or interval keeps it in
+  # the pool on the Bonett and raw scales.
+  .v_icc_floor_check <- function(row_issues) {
+    if (!any(icc_at_floor)) return(row_issues)
+    rs <- .rel_src("icc")
+    iv <- suppressWarnings(as.numeric(x[["icc"]]))
+    fisher_f <- identical(as.character(icc_to_es), "fisher_tf")
+    for (i in which(icc_at_floor & !is.na(iv))) {
+      kept <- !is.null(rs) && !is.na(rs$es[i]) && rs$src[i] %in% c("reported_se", "reported_ci")
+      head <- sprintf(paste0("[UNUSUAL] 'icc' = %g is at the lower bound -1/(k-1) = %g for %g ",
+                             "measurements, where 1 + (k - 1) ICC is 0. "),
+                      iv[i], -1 / (icc_k_col[i] - 1), icc_k_col[i])
+      row_issues[[i]] <- c(row_issues[[i]], paste0(head, if (fisher_f) {
+        paste0("Fisher's transformation is undefined there, so this row yields no effect ",
+               "size and drops out of the pool. Verify the value against the primary report")
+      } else if (kept) {
+        paste0("The closed-form standard error is zero there, and the row is pooled with ",
+               "the standard error the study reports. Verify the value against the primary report")
+      } else {
+        paste0("The closed-form standard error is zero there, so this row has no weight and ",
+               "drops out of the pool unless the study reports 'icc_se' or a confidence ",
+               "interval. Verify the value against the primary report")
+      }))
+    }
+    row_issues
   }
 
   # Check CI consistency
@@ -1772,7 +2096,7 @@
       mcol <- if (grepl("crude$", tri$val)) "user_es_original_measure_crude" else
         "user_es_original_measure_adj"
       if (mcol %in% colnames(x)) {
-        is_nnt3 <- tolower(as.character(x[[mcol]])) %in% "nnt"
+        is_nnt3 <- .utype(mcol) %in% "nnt"
         dis_ok <- vapply(cand, function(i) {
           is_nnt3[i] && lo[i] < 0 && up[i] > 0 && val[i] != 0 &&
             1 / val[i] >= min(1 / lo[i], 1 / up[i]) && 1 / val[i] <= max(1 / lo[i], 1 / up[i])
@@ -1815,8 +2139,12 @@
     }
   }
 
-  # V40, on the intervals V2, V63 and V3 have just cleaned (defined above)
+  # V40, V50, the ICC at its lower bound and V31, on the intervals V2, V63 and V3 have
+  # just cleaned (defined above)
   row_issues <- .v40_check(row_issues)
+  row_issues <- .v50_check(row_issues)
+  row_issues <- .v_icc_floor_check(row_issues)
+  row_issues <- .v31_check(row_issues)
 
   # V63, continued: the other intervals a route reads a dispersion from, refused just as
   # silently. A plotted error bar is read as the mean of its two half-widths
@@ -1887,10 +2215,10 @@
       }
       if (!measure_col %in% colnames(x)) next
       ratio_types <- c("or", "rr", "hr", "irr")
-      is_ratio <- tolower(as.character(x[[measure_col]])) %in% ratio_types
+      is_ratio <- .utype(measure_col) %in% ratio_types
       # an NNT interval is the inverse of an RD interval (Altman 1998): symmetric on the
       # RD scale, asymmetric by construction on the NNT scale, so it is checked as 1/x
-      is_nnt <- tolower(as.character(x[[measure_col]])) %in% "nnt"
+      is_nnt <- .utype(measure_col) %in% "nnt"
 
       ratio_idx <- has_all[is_ratio[has_all]]
       nnt_idx <- has_all[is_nnt[has_all]]
@@ -1935,14 +2263,16 @@
       check_lo <- check_lo[keep]
       check_up <- check_up[keep]
       if (length(has_all) == 0) next
-      # Track which rows were log-transformed (for rounding computation)
+      # Track which rows were log-transformed or inverted (for rounding computation)
       log_transformed <- has_all %in% ratio_idx
+      inv_transformed <- has_all %in% nnt_idx
     } else {
       check_val <- val[has_all]
       check_lo <- lo[has_all]
       check_up <- up[has_all]
       log_transformed <- rep(FALSE, length(has_all))
     }
+    if (!identical(tri$scale, "user")) inv_transformed <- rep(FALSE, length(has_all))
 
     lower_dist <- check_val - check_lo
     upper_dist <- check_up - check_val
@@ -1954,6 +2284,7 @@
 
     checkable <- has_all[pos]
     is_log <- log_transformed[pos]
+    is_inv <- inv_transformed[pos]
     asym_pct <- (abs(upper_dist[pos] - lower_dist[pos]) / avg_dist[pos]) * 100
 
     # per-row threshold: max asymmetry explainable by rounding at the reported precision
@@ -1963,12 +2294,12 @@
     orig_lo  <- lo[checkable]
     orig_up  <- up[checkable]
     for (j in seq_along(checkable)) {
-      dp_val <- .count_decimals(orig_val[j])
-      dp_lo  <- .count_decimals(orig_lo[j])
-      dp_up  <- .count_decimals(orig_up[j])
-      re_val <- 0.5 * 10^(-dp_val)
-      re_lo  <- 0.5 * 10^(-dp_lo)
-      re_up  <- 0.5 * 10^(-dp_up)
+      # One precision for the triplet, at least 2 decimals (audit 2026-11-02b, E-05), the
+      # rule of V2 / V3, A6 and V47: a stored 0.10 arrives as 0.1, and a pad read off each
+      # stored value (0.05 for it) hid an RD of 0.10 [0.02, 0.30] that 0.11 [0.03, 0.31]
+      # did not.
+      dp <- max(2L, .triplet_precision(orig_val[j], orig_lo[j], orig_up[j]))
+      re_val <- re_lo <- re_up <- 0.5 * 10^(-dp)
       if (identical(tri$scale, "exp") || is_log[j]) {
         # On log scale, rounding error ~ re / value (first-order)
         if (orig_val[j] > 0 && orig_lo[j] > 0 && orig_up[j] > 0) {
@@ -1976,6 +2307,12 @@
           re_lo  <- re_lo  / orig_lo[j]
           re_up  <- re_up  / orig_up[j]
         }
+      } else if (is_inv[j]) {
+        # An NNT is checked as 1/x, where a rounding error dx is dx / x^2 (first order):
+        # the pad left on the NNT scale had raised the threshold by a factor of order NNT^2
+        re_val <- re_val / orig_val[j]^2
+        re_lo  <- re_lo  / orig_lo[j]^2
+        re_up  <- re_up  / orig_up[j]^2
       }
       max_rounding_asym <- (re_val + re_lo + re_up) / avg_dist[pos][j] * 100
       rounding_threshold[j] <- max(max_asymmetry, max_rounding_asym * 2)
@@ -2055,31 +2392,80 @@
   # margins (shared with the other routes) are left alone. Rounding-aware: a value that
   # rounds to the bound is attainable. A Yates-corrected chi-square is smaller than the
   # uncorrected one, so the bound holds for both.
+  #
+  # The bound depends on the SIGN of the association (audit 2026-11-02b, B-01). The bound
+  # above is the largest POSITIVE phi. The most negative one puts the empty cell on the
+  # other diagonal: -min(sqrt(p1 p2 / ((1 - p1)(1 - p2))), sqrt((1 - p1)(1 - p2) / (p1 p2))).
+  # Read against the positive bound, a valid phi of -0.6 at 30 / 60 out of 100 (attainable
+  # down to -0.802) was set to missing, and an impossible -0.6 at 30 / 40 (bounded at
+  # -0.535) passed in silence and left the row NA. A negative phi, a chi-square with
+  # reverse_chisq = TRUE and a chi-square p-value with reverse_chisq_pval = TRUE (both
+  # signed before the table is rebuilt, decided on 2026-09-24) take the negative bound.
+  # A chi-square p-value is read as the route reads it, qchisq(p, 1, lower.tail = FALSE),
+  # at the largest p its rounding allows, so the implied chi-square is the smallest one.
   if (all(c("n_exp", "n_cases", "n_sample") %in% colnames(x)) &&
-      any(c("phi", "chisq") %in% colnames(x))) {
+      any(c("phi", "chisq", "chisq_pval") %in% colnames(x))) {
     p1 <- x[["n_exp"]] / x[["n_sample"]]
     p2 <- x[["n_cases"]] / x[["n_sample"]]
     ok_m <- !is.na(p1) & !is.na(p2) & p1 > 0 & p1 < 1 & p2 > 0 & p2 < 1
     p_min <- pmin(p1, p2); p_max <- pmax(p1, p2)
-    phi_max <- suppressWarnings(sqrt(p_min * (1 - p_max) / ((1 - p_min) * p_max)))
-    for (stat in intersect(c("phi", "chisq"), colnames(x))) {
-      v <- x[[stat]]
+    phi_pos <- suppressWarnings(sqrt(p_min * (1 - p_max) / ((1 - p_min) * p_max)))
+    phi_neg <- suppressWarnings(pmin(sqrt(p1 * p2 / ((1 - p1) * (1 - p2))),
+                                     sqrt((1 - p1) * (1 - p2) / (p1 * p2))))
+    rev48 <- function(nm) {
+      if (!nm %in% colnames(x)) return(rep(FALSE, n))
+      r <- suppressWarnings(as.logical(x[[nm]]))
+      r[is.na(r)] <- FALSE
+      r
+    }
+    margins_txt <- function(i) sprintf("n_exp = %g, n_cases = %g, n_sample = %g",
+                                       x[["n_exp"]][i], x[["n_cases"]][i], x[["n_sample"]][i])
+    for (stat in intersect(c("phi", "chisq", "chisq_pval"), colnames(x))) {
+      v <- suppressWarnings(as.numeric(x[[stat]]))
       pad <- vapply(v, function(z) 0.5 * 10^(-.count_decimals(z)), numeric(1))
       if (stat == "phi") {
-        bad <- which(ok_m & !is.na(v) & abs(v) <= 1 & abs(v) > phi_max + pad)
-        bound_txt <- function(i) sprintf("max |phi| = %.3f", phi_max[i])
+        neg <- !is.na(v) & v < 0
+        bound <- ifelse(neg, phi_neg, phi_pos)
+        bad <- which(ok_m & !is.na(v) & abs(v) <= 1 & abs(v) > bound + pad)
+        msg_i <- function(i, set_txt) {
+          paste0(if (neg[i]) sprintf(paste0(
+            "[INVALID] 'phi' = %g is below the most negative value a 2x2 table with these ",
+            "margins admits (min phi = %.3f at %s)"), v[i], -phi_neg[i], margins_txt(i))
+          else sprintf(paste0(
+            "[INVALID] 'phi' = %g exceeds the largest value a 2x2 table with these margins ",
+            "admits (max phi = %.3f at %s)"), v[i], phi_pos[i], margins_txt(i)), set_txt)
+        }
       } else {
-        chisq_max <- x[["n_sample"]] * phi_max^2
-        bad <- which(ok_m & !is.na(v) & v >= 0 & v > chisq_max + pad)
-        bound_txt <- function(i) sprintf("max chisq = %.3f (|phi| = %.3f)",
-                                         chisq_max[i], phi_max[i])
+        neg <- rev48(if (stat == "chisq") "reverse_chisq" else "reverse_chisq_pval")
+        bound <- ifelse(neg, phi_neg, phi_pos)
+        other <- ifelse(neg, phi_pos, phi_neg)
+        chisq_max <- x[["n_sample"]] * bound^2
+        chisq_oth <- x[["n_sample"]] * other^2
+        chi <- if (stat == "chisq") {
+          ifelse(!is.na(v) & v >= 0, v - pad, NA_real_)
+        } else {
+          ifelse(!is.na(v) & v > 0 & v <= 1,
+                 stats::qchisq(pmin(1, v + pad), df = 1, lower.tail = FALSE), NA_real_)
+        }
+        bad <- which(ok_m & !is.na(chi) & chi > chisq_max * (1 + 1e-12) + 1e-12)
+        msg_i <- function(i, set_txt) {
+          rev_col <- if (stat == "chisq") "reverse_chisq" else "reverse_chisq_pval"
+          sign_txt <- if (neg[i]) sprintf(" for a negative association, as '%s' = TRUE", rev_col)
+                      else " for a positive association"
+          head <- if (stat == "chisq") sprintf("[INVALID] 'chisq' = %g exceeds", v[i]) else
+            sprintf("[INVALID] 'chisq_pval' = %g implies a chi-square of at least %.3f, above", v[i], chi[i])
+          paste0(head, sprintf(
+            " the largest value a 2x2 table with these margins admits%s (max chisq = %.3f, phi = %s%.3f, at %s)",
+            sign_txt, chisq_max[i], if (neg[i]) "-" else "", bound[i], margins_txt(i)),
+            set_txt,
+            if (is.finite(chisq_oth[i]) && chi[i] <= chisq_oth[i] * (1 + 1e-12) + 1e-12)
+              paste0(". The opposite direction admits it: check '", rev_col, "'")
+            else "")
+        }
       }
       for (i in bad) {
         row_issues[[i]] <- c(row_issues[[i]],
-          sprintf("[INVALID] '%s' = %g exceeds the largest value any 2x2 table with these margins admits (%s at n_exp = %g, n_cases = %g, n_sample = %g)%s",
-                  stat, v[i], bound_txt(i), x[["n_exp"]][i], x[["n_cases"]][i],
-                  x[["n_sample"]][i],
-                  if (correct_inputs) ", set to missing" else ""))
+                             msg_i(i, if (correct_inputs) ", set to missing" else ""))
       }
       if (correct_inputs && length(bad) > 0) x[[stat]][bad] <- NA_real_
     }
@@ -2149,10 +2535,12 @@
         x[[triple$a]][mismatch] <- NA_real_
         x[[triple$b]][mismatch] <- NA_real_
         x[[triple$total]][mismatch] <- NA_real_
+        # the message says what is set to missing (Q4, audit 2026-11-02b: the three
+        # values stay set to missing, as decided)
         for (i in mismatch) {
           row_issues[[i]] <- c(row_issues[[i]],
-            sprintf("[INVALID] 2x2 inconsistency: %s + %s != %s",
-                    triple$a, triple$b, triple$total))
+            sprintf("[INVALID] 2x2 inconsistency: %s + %s != %s (sum=%g, total=%g), all three set to missing",
+                    triple$a, triple$b, triple$total, a[i] + b[i], total[i]))
         }
       } else {
         for (i in mismatch) {
@@ -2255,14 +2643,17 @@
     }
   }
 
-  # V16: n = 1 per arm (SMD undefined - pooled SD has df = 0)
+  # V16: n = 1 in an arm, whose SD is undefined (df = 0). "SMD cannot be estimated" was
+  # false on the endpoint routes, where d is standardized by the other arm's SD alone
+  # (audit 2026-11-02b, A-02); the pre/post and change routes give no SMD and no standard
+  # error for such an arm.
   for (ncol in c("n_exp", "n_nexp")) {
     if (!ncol %in% colnames(x)) next
     one_rows <- which(!is.na(x[[ncol]]) & x[[ncol]] == 1)
     if (length(one_rows) > 0) {
       for (i in one_rows) {
         row_issues[[i]] <- c(row_issues[[i]],
-          sprintf("[INVALID] %s = 1: within-group variance is undefined (df = 0), SMD cannot be estimated",
+          sprintf("[INVALID] %s = 1: the SD of a single participant is undefined (df = 0), so no pre/post or change-score estimate with a standard error uses this arm (an endpoint SMD is standardized by the other arm's SD alone) - verify the arm size",
                   ncol))
       }
     }
@@ -2660,6 +3051,23 @@
     lone_val <- if (has_e && !has_n) sd_e else if (has_n && !has_e) sd_n else NA_real_
     fire <- both_sd || (!is.na(lone_val) && .count_decimals(lone_val) >= 2)
     if (!isTRUE(fire)) next
+    # A tie on one arm of an SD printed with fewer than 3 significant digits is [INFO]
+    # (decided by the maintainer, Q9, audit 2026-11-02b, E-08): two correlated timepoints
+    # repeat such an SD by chance (5 to 16% of correct rows at an SD near 1 printed to two
+    # decimals). The strong signatures stay [UNUSUAL]: both arms, or the same arm's mean
+    # repeated too (a mean moves between two timepoints).
+    lone_mean_tie <- (has_e && !has_n && !is.na(v30_mn_e[i])) ||
+      (has_n && !has_e && !is.na(v30_mn_n[i]))
+    weak30 <- !both_sd && .sig_digits(lone_val) < 3 && !lone_mean_tie
+    if (weak30) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INFO] Baseline SD repeated in the endpoint slot (%s). An SD printed with fewer ",
+        "than 3 significant digits can repeat by chance between two correlated timepoints, ",
+        "but verify the endpoint (post-treatment) SD was not overwritten with the baseline SD"),
+        if (has_e) sprintf("'mean_sd_exp' = 'mean_pre_sd_exp' = %s", format(sd_e, scientific = FALSE))
+        else sprintf("'mean_sd_nexp' = 'mean_pre_sd_nexp' = %s", format(sd_n, scientific = FALSE))))
+      next
+    }
     # NB: no "; " anywhere in this message - the flag merge in .flag_es_quality
     # splits on "; ", so an internal one would shatter and mis-route the flag
     parts <- character(0)
@@ -2816,11 +3224,15 @@
         position <- (item_mean - smin[i]) / (ncg[i] - 1)
       }
       fp <- min(position, 1 - position)
-      if (!is.finite(fp) || fp >= floor_position_mild) next
+      # The comparisons carry the 1e-12 slack of V2 / V3 / V28 (audit 2026-11-02b, E-18): a
+      # position of exactly 0.2 is 0.19999999999999998 down one path (6 points over 10 items
+      # on 0-3) and 0.20000000000000001 down another (20 on 0-100), and was banded by that
+      # bit, printed "0.20, below 0.20". A position on a threshold is not below it.
+      if (!is.finite(fp) || fp >= floor_position_mild - 1e-12) next
       # The out-of-range check above is arithmetic and applies whatever the SE comes
       # from; the band below is a statement about the closed-form variance only.
       if (!uses_closed_form[i] && !sem_ic_df[i]) next
-      severe <- fp < floor_position_severe
+      severe <- fp < floor_position_severe - 1e-12
       if (sem_ic_df[i]) {
         sem_nk <- identical(as.character(sem_df), "nk")
         # df = n - 1 is conservative except at a severe floor: it is reported only below
@@ -2828,12 +3240,13 @@
         # was too small sat. On the COLIVE RCADS sheet a 0.20 gate put the note on 111 of
         # 303 SEM rows, most of them rows whose SE is conservative.
         sem_cut <- if (sem_nk) floor_position_mild else floor_position_severe / 2
-        if (fp < sem_cut) {
+        if (fp < sem_cut - 1e-12) {
+          thr44 <- if (!sem_nk) sem_cut else if (severe) floor_position_severe else floor_position_mild
           row_issues[[i]] <- c(row_issues[[i]], sprintf(
-            "%s %s effect in the response distribution ('scale_mean' implies a standardised distance to the nearer endpoint of %.2f, below %.2f). %s",
+            "%s %s effect in the response distribution ('scale_mean' implies a standardised distance to the nearer endpoint of %s, below %.2f). %s",
             if (sem_nk && severe) "[UNUSUAL]" else "[INFO]",
             if (position <= .5) "Floor" else "Ceiling",
-            fp, if (!sem_nk) sem_cut else if (severe) floor_position_severe else floor_position_mild,
+            .fmt_beside(fp, thr44), thr44,
             if (sem_nk) paste0(
               "The SEM's standard error with sem_df = 'nk' ((n - 1)(k - 1) degrees of ",
               "freedom) assumes parallel, normally distributed items and is ",
@@ -2855,11 +3268,12 @@
       # 2026-11-02: the maintainer ruled that user-visible text quotes no simulation
       # figures (a separate paper will). They are recorded in CLAUDE.md.
       is_omega <- identical(cf_row[i], "omega")
+      thr44 <- if (severe) floor_position_severe else floor_position_mild
       row_issues[[i]] <- c(row_issues[[i]], sprintf(
-        "%s %s effect in the response distribution ('scale_mean' implies a standardised distance to the nearer endpoint of %.2f, below %.2f). The closed-form (n, k) %s standard error is too small here, which overstates I-squared, tau-squared and the prediction interval of the pool",
+        "%s %s effect in the response distribution ('scale_mean' implies a standardised distance to the nearer endpoint of %s, below %.2f). The closed-form (n, k) %s standard error is too small here, which overstates I-squared, tau-squared and the prediction interval of the pool",
         if (severe) "[UNUSUAL]" else "[INFO]",
         if (position <= .5) "Floor" else "Ceiling",
-        fp, if (severe) floor_position_severe else floor_position_mild,
+        .fmt_beside(fp, thr44), thr44,
         if (is_omega) "omega" else "alpha"))
     }
   }
@@ -2879,14 +3293,17 @@
                      (x$n_exp[i] + x$n_nexp[i] - 2))
       if (is.finite(sp_pre) && sp_pre > 0) {
         imb <- abs(x$mean_pre_exp[i] - x$mean_pre_nexp[i]) / sp_pre
-        if (is.finite(imb) && imb > baseline_imbalance_max) {
+        # 1e-12 slack as in V44 (E-18): 10.3 against 10.0 with an SD of 1 is
+        # 0.30000000000000071 and 10.6 against 10.3 is 0.29999999999999893, the same
+        # imbalance on either side of the threshold by one bit
+        if (is.finite(imb) && imb > baseline_imbalance_max + 1e-12) {
           row_issues[[i]] <- c(row_issues[[i]],
             # Leading quoted column for the reason given at V18: this is computed
             # from the baseline arm means, a crude-scope property, and its own advice
             # is to prefer the ANCOVA statistics -- so duplicating it into
             # flags_adjusted told the reader to switch to the estimate in front of them.
-            sprintf("[INFO] 'mean_pre_exp' vs 'mean_pre_nexp': |standardised baseline imbalance| = %.2f (above %.2f). Endpoint-only SMD formulas inherit ANCOVA omitted-variable bias of magnitude r * imb_std - ANCOVA-adjusted statistics recommended at this imbalance level",
-                    imb, baseline_imbalance_max))
+            sprintf("[INFO] 'mean_pre_exp' vs 'mean_pre_nexp': |standardised baseline imbalance| = %s (above %.2f). Endpoint-only SMD formulas inherit ANCOVA omitted-variable bias of magnitude r * imb_std - ANCOVA-adjusted statistics recommended at this imbalance level",
+                    .fmt_beside(imb, baseline_imbalance_max, below = FALSE), baseline_imbalance_max))
         }
       }
     }
@@ -2917,6 +3334,13 @@
   # value to NA under correct_inputs = TRUE and made this branch unreachable there
   cov_r_supplied <- if (!is.null(.cov_r_raw)) !is.na(.cov_r_raw) else rep(FALSE, n)
   flagged_v22 <- which(any_ancova_sd & !cov_r_present)
+  # Not under a raw mean difference (audit 2026-11-02b, E-14): its standard error is the
+  # residual SD x sqrt(1/n_exp + 1/n_nexp), in which R cancels, so the three residual-SD
+  # routes pool such a row without cov_outcome_r. The back-transformation concerns the
+  # standardized measures only.
+  if (!is.null(measure) && length(measure) && isTRUE(measure[1] %in% c("md", "mdw"))) {
+    flagged_v22 <- integer(0)
+  }
   for (i in flagged_v22) {
     why <- if (isTRUE(cov_r_supplied[i])) {
       "cov_outcome_r is outside (-1, 1) and cannot be used"
@@ -2938,8 +3362,10 @@
       ". Residual SD is conditional on the covariate(s) - without a usable cov_outcome_r the",
       " marginal-scale back-transformation 1/sqrt(1 - R^2) cannot be applied and the",
       " standardized effect size is returned as NA. Supply the pooled within-group",
-      " correlation between the outcome and the covariate(s)",
-      " (Cochrane Handbook section 6.5.2.5 does not flag this step)"))
+      " correlation between the outcome and the covariate(s)"))
+    # The message ended "(Cochrane Handbook section 6.5.2.5 does not flag this step)":
+    # 6.5.2.5 is about interquartile ranges and no section of 6.5.2 discusses ANCOVA, so
+    # the reference informed nothing (audit 2026-11-02b, H-03).
   }
 
   # V23: identical stat block across different study_id (templated data);
@@ -2994,10 +3420,11 @@
   #    precision of its study, so one interval cannot belong to two precisions;
   #  - [INFO] the effect size and interval are identical with close or unknown sample
   #    sizes, which can be a coincidence at the reported precision (effects near 0, small
-  #    proportions k/n).
+  #    proportions k/n); and (a) when the shared table has a cell of 0 or 1 (Q10, audit
+  #    2026-11-02b: rare-event trials of equal sizes repeat such tables by chance).
   # The messages lead with a quoted token that routes them (.v_flag_matches_scope()):
   # the user column for (b) and [INFO], the other study for (a), whose cells are shared
-  # columns but crude inputs.
+  # columns but crude inputs ('study_id' when no row has one).
   if (isTRUE(enable_cross_row) && n >= 2) {
     sid65 <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
     num65 <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
@@ -3026,17 +3453,30 @@
       sum(tab[i, ]) >= 30 && length(unique(tab[i, tab[i, ] != 0])) >= 2, logical(1))]
     if (length(ok_t) >= 2) {
       fp <- vapply(ok_t, function(i) paste(fmt65(tab[i, ]), collapse = "|"), character(1))
+      # The quoted token that routes (a) to the crude scope is the other study's id; with
+      # no study_id the message quoted nothing and was copied into flags_adjusted too
+      # (audit 2026-11-02b, E-03), so it names the missing column instead.
+      ref65a <- function(idx) {
+        s <- ref65(idx)
+        if (any(!is.na(sid65[idx]) & nzchar(sid65[idx]))) s else paste0(s, " (no 'study_id')")
+      }
       for (key in unique(fp[duplicated(fp)])) {
         grp <- ok_t[fp == key]
         for (i in grp) {
           others <- other65(i, grp)
           if (!length(others)) next
+          # A table with a cell of 0 or 1 repeats by chance in pools of rare events and
+          # equal arm sizes: [INFO] there, [UNUSUAL] otherwise (decided by the maintainer,
+          # Q10, audit 2026-11-02b, E-13), and "unlikely" rather than "cannot".
+          sparse <- any(tab[i, ] %in% c(0, 1))
           row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
-            "[UNUSUAL] Identical 2x2 table shared with %s: n_cases_exp = %s, n_controls_exp = %s, ",
-            "n_cases_nexp = %s, n_controls_nexp = %s. Independent studies cannot report the same ",
-            "four counts by chance - verify this row was not copied from another study, or that ",
-            "both reports do not describe the same sample"),
-            ref65(others), fmt65(tab[i, 1]), fmt65(tab[i, 2]), fmt65(tab[i, 3]), fmt65(tab[i, 4])))
+            "%s Identical 2x2 table shared with %s: n_cases_exp = %s, n_controls_exp = %s, ",
+            "n_cases_nexp = %s, n_controls_nexp = %s. %s - verify this row was not copied from ",
+            "another study, or that both reports do not describe the same sample"),
+            if (sparse) "[INFO]" else "[UNUSUAL]",
+            ref65a(others), fmt65(tab[i, 1]), fmt65(tab[i, 2]), fmt65(tab[i, 3]), fmt65(tab[i, 4]),
+            if (sparse) "A table with a cell of 0 or 1 can repeat by chance (rare events, equal arm sizes)"
+            else "Independent studies are unlikely to report the same four counts by chance"))
         }
       }
     }
@@ -3047,7 +3487,14 @@
       if (!all(ucols %in% colnames(x))) next
       ev <- num65(ucols[1]); lv <- num65(ucols[2]); uv <- num65(ucols[3])
       mcol <- paste0("user_es_original_measure_", sfx)
-      mv <- if (mcol %in% colnames(x)) tolower(trimws(as.character(x[[mcol]]))) else rep(NA_character_, n)
+      # the entered measure as the user route reads it ('OR ', 'odds ratio' are 'or'), an
+      # unread label kept as typed so that two different ones do not match
+      mv <- .utype(mcol)
+      if (mcol %in% colnames(x)) {
+        mraw <- tolower(trimws(as.character(x[[mcol]])))
+        fill <- is.na(mv) & !is.na(mraw) & nzchar(mraw)
+        mv[fill] <- mraw[fill]
+      }
       ok_u <- which(is.finite(ev) & is.finite(lv) & is.finite(uv))
       if (length(ok_u) < 2) next
       fp <- vapply(ok_u, function(i) paste(c(mv[i], fmt65(c(ev[i], lv[i], uv[i]))), collapse = "|"),
@@ -3149,8 +3596,13 @@
       icc   = c(coef = "icc",            n = "n_sample")
     )
     # only the coefficient being analysed: a COSMIN sheet holding alpha, omega and
-    # ICC side by side must not collect the other properties' induction prompts
-    if (!is.null(measure) && measure %in% names(rel_blocks)) rel_blocks <- rel_blocks[measure]
+    # ICC side by side must not collect the other properties' induction prompts. Under
+    # any other measure no block runs (audit 2026-11-02b, E-16: an alpha column beside
+    # correlations collected prompts in a pool of r), except "sem", whose SD x sqrt(1 -
+    # rho) routes read all three coefficients.
+    if (!is.null(measure) && length(measure) && nzchar(measure[1]) && !identical(measure[1], "sem")) {
+      rel_blocks <- rel_blocks[intersect(measure[1], names(rel_blocks))]
+    }
     sid_r <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
     for (bl in names(rel_blocks)) {
       cc <- unname(rel_blocks[[bl]]["coef"])
@@ -3184,16 +3636,19 @@
             # this to the crude scope only, following the rule V23 documents.
             # Unquoted, the router cannot identify the column and copies the flag into
             # flags_adjusted, a scope with no estimates at all for these measures.
+            # "in a pool of %d studies coincidental repeats are common" was false in small
+            # pools (2 or 3 studies) once the figures that went with it were removed
+            # (audit 2026-11-02b, E-21): the sentence now holds at any pool size.
             paste0("[INFO] Same '%s' (%s) reported by %s, %s. This is a prompt to check ",
                    "the primary sources, not evidence of anything: plausible coefficients ",
-                   "occupy a narrow band, so in a pool of %d studies coincidental repeats are ",
-                   "common. What it is worth checking for is ",
+                   "occupy a narrow band, so values repeat by chance, the more often the ",
+                   "larger the pool. What it is worth checking for is ",
                    "reliability induction - a study quoting a test manual or an earlier ",
                    "validation paper instead of computing the coefficient in its own sample. ",
                    "Induced values are not independent estimates and should not be pooled. ",
                    "Never report the number of these flags as a count of induced values"),
             cc, format(key, scientific = FALSE),
-            paste(.row_ref(hit, sid_r), collapse = ", "), why, length(ok)),
+            paste(.row_ref(hit, sid_r), collapse = ", "), why),
             v_grp_note(gk)))
         }
       }
@@ -3240,9 +3695,12 @@
         if (length(papers) > 1) {
           for (i in r) {
             other_p <- setdiff(papers, sid58[i])
+            # no "'n_sample' = NA" when the row has no sample size (audit 2026-11-02b, E-06)
             row_issues[[i]] <- c(row_issues[[i]], paste0(
-              "[UNUSUAL] Same sample in two papers: the participants behind 'n_sample' = ",
-              format(n58[i], scientific = FALSE), " belong to cohort '", .group_label(co),
+              "[UNUSUAL] Same sample in two papers: the participants behind ",
+              if (is.finite(n58[i])) paste0("'n_sample' = ", format(n58[i], scientific = FALSE))
+              else "this row ('n_sample' not reported)",
+              " belong to cohort '", .group_label(co),
               "', which this pool also holds from ", paste(.group_label(other_p), collapse = " and "),
               " - they would be counted twice. Keep one estimate per cohort, or cluster on ",
               "the cohort", v_grp_note(gk)))
@@ -3386,10 +3844,12 @@
   # V43: a pool mixing absolute-agreement and consistency ICCs.
   #
   # The ICC analogue of V38, and the strongest member of that family, because here the
-  # arithmetic is byte-identical: icc_type has no computational effect on the estimate
-  # or the standard error (asserted to 1e-15 in tests_save/checked/test-icc.R), so no
-  # numeric check anywhere in the package can reveal the mix. Without this flag such a
-  # pool is completely silent.
+  # arithmetic is byte-identical on the Bonett and raw scales: icc_type has no
+  # computational effect on the estimate or the standard error there (asserted to 1e-15 in
+  # tests_save/checked/test-icc.R), so no numeric check anywhere in the package can reveal
+  # the mix. Without this flag such a pool is completely silent. Under icc_to_es =
+  # "fisher_tf" a consistency ICC without its own SE takes the exact variance of ln(F)/2
+  # and an agreement ICC Bhat & Beretvas's (D-08), so only the estimate is shared there.
   #
   # ICC(2,1) and ICC(3,1) are different estimands. Absolute agreement charges
   # systematic rater differences against the reliability and consistency does not, so a
@@ -3432,9 +3892,10 @@
                  "also contains '%s'. Consistency ignores systematic rater differences and ",
                  "absolute agreement charges them against the reliability, so a consistency ",
                  "ICC is the larger of the two on the same data and their average estimates ",
-                 "neither. Note the arithmetic is identical for both, so nothing else in the ",
-                 "output reveals this - split the analysis by icc_type, or enter it as a ",
-                 "moderator and report the contrast"),
+                 "neither. Note the estimate is the same for both, and on the Bonett and raw ",
+                 "scales so is the standard error, so nothing else in the output reveals ",
+                 "this: split the analysis by icc_type, or enter it as a moderator and report ",
+                 "the contrast"),
           it[i], unname(lbl[it[i]]),
           paste(setdiff(present, it[i]), collapse = "', '")), v_grp_note(gk)))
       }
@@ -4305,18 +4766,18 @@
 #' Which transform each route put in the `z` column
 #'
 #' `measure = "z"` is meant to hold one quantity, Fisher's z, so that the column can
-#' be pooled. It does not. The correlation and binary families report
-#' \eqn{z = atanh(r)}, while the SMD family under \code{smd_to_cor = "viechtbauer"}
-#' (the default) reports a variance-stabilising transform, which is a different
-#' function of the correlation. Measured on the same data at a point-biserial
-#' \eqn{\rho = 0.75}, that route reports z = 1.0925 while \code{atanh()} of its own r
-#' is 1.7468.
+#' be pooled. Until the second audit of 2026-11-02 it did not: the SMD family under
+#' \code{smd_to_cor = "viechtbauer"} (the default) reported the variance-stabilising
+#' transform of Jacobs & Viechtbauer (2017), which depends on the split of the groups.
+#' Since C-10 every route writes \eqn{z = atanh(r)} of its own r (metafor ZBIS for the
+#' biserial), so on the routes of the package every entry is "fisher" and E8 has
+#' nothing to report; this classification is kept as the guard that would name a route
+#' writing anything else (C-15: a per-row classification has no object while every
+#' route is Fisher's z).
 #'
 #' This is not the estimand difference between \code{viechtbauer} (the biserial) and
-#' \code{lipsey_cooper} (the point-biserial), which is a documented choice and is what
-#' study 01 of the simulation programme measures. It is the separate fact that the z
-#' column is not \code{atanh()} of the r column on every route, so a pool mixing
-#' families mixes two transforms.
+#' \code{lipsey_cooper} (the point-biserial), which is a documented choice. It is the
+#' separate fact of whether the z column is \code{atanh()} of the r column.
 #'
 #' The classification is derived from the output rather than from a list of route
 #' names. Every method frame carries both \code{r} and \code{z}, so each route is
@@ -4373,9 +4834,12 @@
 #'
 #' @param idx integer vector of row indices to reference
 #' @param study_id character vector of per-row study IDs (or NULL), indexed by idx
+#' @param row_num NULL, or the number printed for each index (indexed by idx): the
+#'   row_id of the input row, where idx is a position in a frame that is not one row
+#'   per input row (Category H in the long layout, audit 2026-11-02b F-06)
 #' @return character vector of formatted references, same length as idx
 #' @noRd
-.row_ref <- function(idx, study_id = NULL) {
+.row_ref <- function(idx, study_id = NULL, row_num = NULL) {
   vapply(idx, function(i) {
     sid_i <- if (!is.null(study_id) && !is.na(i) &&
                  i >= 1 && i <= length(study_id)) {
@@ -4383,17 +4847,84 @@
     } else {
       NA_character_
     }
+    k <- if (!is.null(row_num) && !is.na(i) && i >= 1 && i <= length(row_num)) {
+      as.integer(row_num[i])
+    } else as.integer(i)
     if (!is.na(sid_i) && nzchar(sid_i)) {
       # Use .group_label() here rather than the raw study_id: a study_id containing
       # "; ", such as "Huang; 2017", is split by the flag merge, which truncates the
       # message and mis-routes the leading fragment. That fragment carries no quoted
       # column name, so it matches every scope and lands in both crude and adjusted.
       # This covers V23 (:1379), V36 (:1455) and Category H (:2767) in one place.
-      sprintf("%s (row %d)", .group_label(sid_i), as.integer(i))
+      sprintf("%s (row %d)", .group_label(sid_i), k)
     } else {
-      sprintf("row %d", as.integer(i))
+      sprintf("row %d", k)
     }
   }, character(1))
+}
+
+#' .by_group() with the label of each pool read from another key
+#'
+#' Under format_adjusted = "long" the cross-row checks are scoped by estimation scope,
+#' which .flag_es_quality() folds into the pool key; the folded key is not a group the
+#' user defined, and printing it gave "(within group 'crude')" on data without any
+#' flag_group (audit 2026-11-02b, F-15). Pools are formed on `group_key`, the label and
+#' whether to print one at all are read on `label_key` (the user's flag_group key). With
+#' `label_key = group_key` this is .by_group().
+#' @noRd
+.by_group_lab <- function(group_key, label_key, n, fn) {
+  flags <- vector("list", n)
+  for (i in seq_len(n)) flags[[i]] <- character(0)
+  groups <- split(seq_len(n), group_key)
+  multi <- length(unique(label_key)) > 1L
+  for (k in seq_along(groups)) {
+    idx <- groups[[k]]
+    sub <- fn(idx)
+    for (j in seq_along(idx)) {
+      msgs <- sub[[j]]
+      if (length(msgs) && multi) {
+        msgs <- paste0(msgs, " (within group '", .group_label(label_key[idx[1]]), "')")
+      }
+      flags[[idx[j]]] <- msgs
+    }
+  }
+  flags
+}
+
+#' Whether the route of each row reversed the direction of its estimate
+#'
+#' The binary routes compute their estimate (and an NNT, from the baseline risk the user
+#' gave for the non-exposed group as entered) in the labelling of the input, then change
+#' its sign when the route's reverse_* column is TRUE. A check that reads the output
+#' estimate against inputs entered in that labelling (B5's side of the NNT bound, D2's
+#' reconstruction of the 2x2 table from the OR / RR and the margins) has to undo the
+#' reversal first (audit 2026-11-02b, B-02 / B-06). The chi-square routes are not
+#' listed: their sign is given to the statistic before the table is rebuilt, so the
+#' table and its estimate are already in the labelling of the input.
+#' @param info_used character vector, the route of each row
+#' @param raw_data the input data (reverse_* columns logical after .check_data())
+#' @param idx the row of raw_data for each element of info_used
+#' @return logical vector, TRUE where the route's reverse_* column is TRUE
+#' @noRd
+.route_reversed <- function(info_used, raw_data, idx) {
+  n <- length(info_used)
+  out <- rep(FALSE, n)
+  if (!n || is.null(raw_data)) return(out)
+  rev_col <- c("2x2" = "reverse_2x2", "2x2_sum" = "reverse_2x2", "2x2_prop" = "reverse_prop",
+               "or" = "reverse_or", "or_se" = "reverse_or", "or_ci" = "reverse_or",
+               "or_pval" = "reverse_or_pval", "logreg_t" = "reverse_logreg_t",
+               "rr_se" = "reverse_rr", "rr_ci" = "reverse_rr", "rr_pval" = "reverse_rr_pval",
+               "rd_se" = "reverse_rd", "rd_ci" = "reverse_rd", "rd_pval" = "reverse_rd_pval",
+               "phi" = "reverse_phi", "cases_time" = "reverse_irr")
+  iu <- as.character(info_used)
+  for (rt in intersect(unique(iu[!is.na(iu)]), names(rev_col))) {
+    col <- rev_col[[rt]]
+    if (!col %in% colnames(raw_data)) next
+    on <- which(iu %in% rt & !is.na(idx))
+    v <- raw_data[[col]][idx[on]]
+    out[on] <- as.logical(v) %in% TRUE
+  }
+  out
 }
 
 #' TRUE when every multi-method row has min ~ -max (sign-reversal convention,
@@ -4808,6 +5339,9 @@
 #' @param measure character, the effect size measure
 #' @param exp logical, whether OR/RR/IRR are on the exp (natural) scale
 #' @param info_used character vector of method names (optional, for traceability)
+#' @param reversed logical vector (optional), TRUE where the row's route reversed the
+#'   direction of its estimate (.route_reversed()): B5 reads the side of its bound on the
+#'   NNT before that reversal, the one the baseline risk was entered for
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_bounds_violations <- function(es, se, ci_lo, ci_up, measure, exp,
@@ -4817,7 +5351,8 @@
                                      alpha_to_es = "bonett",
                                      icc_to_es = "bonett",
                                      prop_to_es = "raw",
-                                     omega_to_es = "bonett") {
+                                     omega_to_es = "bonett",
+                                     reversed = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -4973,21 +5508,28 @@
       # ("Minimum possible person-time NNT = 7.1 - reported |NNT| = 7.143"). A relative
       # tolerance keeps [INVALID] for values that are genuinely below.
       b5_tol <- 1 - 1e-8
+      # The side is that of the NNT BEFORE the route's reverse_* column changed its sign:
+      # the baseline risk (or rate) is the one of the non-exposed group as entered, and
+      # RD = BR - p_t is computed in that labelling. Read on the output sign, a valid
+      # reversed NNH was declared [INVALID] against the benefit floor, and an impossible
+      # reversed NNT was read against the looser harm floor (audit 2026-11-02b, B-02).
+      rev_i <- !is.null(reversed) && length(reversed) >= i && isTRUE(reversed[i])
+      benefit <- if (rev_i) es[i] < 0 else es[i] > 0
       if (!rate_row[i] && !is.na(br) && br > 0 && br < 1) {
-        min_nnt <- if (es[i] > 0) 1 / br else 1 / (1 - br)
-        side_txt <- if (es[i] > 0) "baseline_risk" else "1 - baseline_risk"
+        min_nnt <- if (benefit) 1 / br else 1 / (1 - br)
+        side_txt <- if (benefit) "baseline_risk" else "1 - baseline_risk"
         if (abs(es[i]) < min_nnt * b5_tol) {
           flags[[i]] <- c(flags[[i]],
             paste0("[INVALID] Minimum possible NNT = ", round(min_nnt, 1),
                    " (", side_txt, " = ",
-                   round(if (es[i] > 0) br * 100 else (1 - br) * 100, 1), "%)",
+                   round(if (benefit) br * 100 else (1 - br) * 100, 1), "%)",
                    " - reported |NNT| = ", round(abs(es[i]), 3), msuf))
         }
       }
       # Benefit side only. On the harm side the incidence rate ratio is unbounded
       # above, so |IRD| is unbounded and a rate-based NNH has no positive lower bound
       # at all.
-      if (rate_row[i] && !is.na(brate) && brate > 0 && es[i] > 0) {
+      if (rate_row[i] && !is.na(brate) && brate > 0 && benefit) {
         min_nnt_pt <- 1 / brate
         if (abs(es[i]) < min_nnt_pt * b5_tol) {
           flags[[i]] <- c(flags[[i]],
@@ -5252,8 +5794,11 @@
       }
     }
 
-    # C10: Extreme group size imbalance (two-group measures only)
-    if (measure %in% c("d", "g", "dw", "gw", "logor", "logrr", "nnt", "rd") &&
+    # C10: Extreme group size imbalance (two-group measures only). Not dw / gw: a
+    # within-group SMD is the change of ONE group, read from n_exp alone (P7), so the
+    # ratio of the two arms of the row says nothing of it; mdw was already left out
+    # (audit 2026-11-02b, F-11).
+    if (measure %in% c("d", "g", "logor", "logrr", "nnt", "rd") &&
         !is.null(n_exp) && !is.null(n_nexp) &&
         length(n_exp) >= i && length(n_nexp) >= i &&
         !is.na(n_exp[i]) && !is.na(n_nexp[i]) &&
@@ -5280,6 +5825,11 @@
 #' @param opts list of flag options (thresholds)
 #' @param info_used character vector of method names (optional, for traceability)
 #' @param measure character, the effect size measure (optional, for value labels)
+#' @param rel_scale the analysis scale of a reliability coefficient, an SEM or (measure
+#'   "prop") a proportion ("raw", "logit", "freeman_tukey")
+#' @param reversed logical vector (optional), TRUE where the row's route reversed the
+#'   direction of its estimate (.route_reversed()): D2 rebuilds the 2x2 table of a log OR
+#'   or log RR from the estimate as entered, the labelling of its margins
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_cross_row_outliers <- function(es, se, opts, info_used = NULL,
@@ -5289,7 +5839,8 @@
                                       n_cases = NULL, n_controls = NULL,
                                       baseline_risk = NULL,
                                       suffix = "", exp = FALSE,
-                                      rel_scale = "bonett") {
+                                      rel_scale = "bonett",
+                                      reversed = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -5449,6 +6000,10 @@
       # the 3% row while the identical data at measure = "or" stayed clean.
       for (j in which(has_data)) {
         rr_j <- if (on_exp_scale) es[j] else exp(es[j])
+        # the margins are those of the input, so the RR is the one entered: undo the
+        # route's reversal (an unequal-arm table rebuilt from 1/RR is neither the study's
+        # nor its mirror, audit 2026-11-02b B-06)
+        if (!is.null(reversed) && length(reversed) >= j && isTRUE(reversed[j])) rr_j <- 1 / rr_j
         nm_j <- if (!is.null(n_cases) && length(n_cases) >= j) n_cases[j] else NA_real_
         exp_se <- NA_real_
         if (!is.na(nm_j) && is.finite(nm_j) && nm_j > 0 &&
@@ -5474,6 +6029,8 @@
       for (j in which(has_data)) {
         # es is already the natural-scale OR when exp=TRUE
         or_j <- if (on_exp_scale) es[j] else exp(es[j])
+        # the OR as entered, the labelling of the margins (see the RR branch above)
+        if (!is.null(reversed) && length(reversed) >= j && isTRUE(reversed[j])) or_j <- 1 / or_j
         var_j <- se[j]^2
         n_exp_j <- as.integer(round(n_exp[j]))
         n_nexp_j <- as.integer(round(n_nexp[j]))
@@ -5555,6 +6112,28 @@
           !is.na(es) & is.finite(es) & abs(es) < 1 & !is.na(se) & is.finite(se)
     se_for_iqr[ok] <- se[ok] / ((1 - es[ok]^2) / sqrt(n_total[ok] - 1))
     se_for_iqr[!ok] <- NA_real_
+  } else if (identical(measure, "prop") && !is.null(n_total) &&
+             rel_scale %in% c("raw", "logit", "freeman_tukey")) {
+    # The SE of a proportion is a function of the estimate: sqrt(p (1 - p) / n) on the
+    # raw scale, 1 / sqrt(n p (1 - p)) on the logit one (metafor PR / PLO). Normalising
+    # by sqrt(N) alone left that factor in the pool, as it did for r: on exact data a
+    # prevalence of 1% sits 4 times above one of 20% on the logit scale, and the lowest
+    # (or highest) prevalences of an ordinary pool were SE outliers. Each SE is divided
+    # by the one its own estimate implies (p read from the estimate itself, as the
+    # correlation branch reads r); the Freeman-Tukey SE, 1 / sqrt(4n + 2), depends on n
+    # alone (audit 2026-11-02b, F-10).
+    p_hat <- switch(rel_scale, raw = es, logit = stats::plogis(es), rep(NA_real_, n))
+    exp_se <- suppressWarnings(switch(rel_scale,
+      raw = sqrt(p_hat * (1 - p_hat) / n_total),
+      logit = 1 / sqrt(n_total * p_hat * (1 - p_hat)),
+      freeman_tukey = 1 / sqrt(4 * n_total + 2)))
+    ok <- !is.na(n_total) & is.finite(n_total) & n_total > 0 &
+          !is.na(es) & is.finite(es) & !is.na(se) & is.finite(se) &
+          is.finite(exp_se) & exp_se > 0
+    if (any(ok)) {
+      se_for_iqr[ok] <- se[ok] / exp_se[ok]
+      se_for_iqr[!ok] <- NA_real_
+    }
   } else if (!is.null(n_total)) {
     has_n <- !is.na(n_total) & is.finite(n_total) & n_total > 0
     if (any(has_n)) {
@@ -5950,10 +6529,17 @@
 #' @param opts flag options list (uses enable_cross_row)
 #' @param info_used character vector of method names for traceability (optional)
 #' @param n_sample per-row sample sizes (optional), read to tell the cases apart
+#' @param group_label NULL, or the key the pool's label is read from (the user's
+#'   flag_group key where `group_key` also folds the estimation scope, format_adjusted =
+#'   "long"); NULL = `group_key`
+#' @param row_num NULL, or the row number cited for each row (its row_id): in the long
+#'   layout a row is a scope of a comparison, and its position is not the input row the
+#'   other messages cite (audit 2026-11-02b, F-06); NULL = the position
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_cross_row_duplicates <- function(study_id, opts, info_used = NULL,
-                                       group_key = NULL, n_sample = NULL) {
+                                       group_key = NULL, n_sample = NULL,
+                                       group_label = NULL, row_num = NULL) {
   n <- length(study_id)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -5971,7 +6557,10 @@
   # alone would flag it wholesale; keying on (group, study_id) does not. A NULL
   # group_key collapses to a single group -> the previous whole-dataset behaviour.
   grp <- if (is.null(group_key)) rep("__all__", n) else as.character(group_key)
-  multi_grp <- length(unique(grp[valid])) > 1L
+  # the label is the user's group, not the estimation scope folded into the pool key
+  # under format_adjusted = "long" ("within group 'crude'", audit 2026-11-02b F-15)
+  grp_lab <- if (is.null(group_label) || length(group_label) != n) grp else as.character(group_label)
+  multi_grp <- length(unique(grp_lab[valid])) > 1L
   dup_key <- paste(grp, sid, sep = "\r")
 
   tab      <- table(dup_key[valid])
@@ -5985,7 +6574,7 @@
   for (dk in dup_keys) {
     rows   <- which(dup_key == dk & valid)
     dup_id <- .group_label(sid[rows[1]])   # see .row_ref(): "; " in a study_id
-    grp_txt <- if (multi_grp) paste0(" within group '", .group_label(grp[rows[1]]), "'") else ""
+    grp_txt <- if (multi_grp) paste0(" within group '", .group_label(grp_lab[rows[1]]), "'") else ""
     rn <- nn[rows]
     known_n <- all(is.finite(rn) & rn > 0)
     # The advice is per ROW, and conditional, because a study_id is not a sample id: in
@@ -6042,7 +6631,7 @@
       flags[[i]] <- c(flags[[i]],
         paste0("[INFO] Duplicate study_id '", dup_id, "'", grp_txt,
                ": row shares study_id with ",
-               paste(.row_ref(others, sid), collapse = ", "),
+               paste(.row_ref(others, sid, row_num), collapse = ", "),
                " - ", advice))
     }
   }
@@ -6087,12 +6676,19 @@
 #' @param within_lead numeric vector (dw / gw), the leading term of the variance of the
 #'   standardizer the row's pre/post means route used, as a multiple of 1/n (1 for the
 #'   change SD; NA where the route is another one); F2's ceiling never falls below it
+#' @param two_lead numeric vector (d / g), the same for the two-group pre/post means
+#'   routes: the leading term of their variance as a multiple of 1/n_exp + 1/n_nexp
+#'   (NA on other routes); F2's ceiling never falls below it
+#' @param r_floor numeric vector (d / g), the pre-post correlation of a row whose route
+#'   builds its SE with it (two-group pre/post, mean-change and paired routes; NA
+#'   elsewhere): F1's floor is scaled by sqrt(2 (1 - r)) there, as for dw / gw
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_se_sample_size <- function(es, se, measure, n_total, info_used = NULL,
                                   n_exp = NULL, n_nexp = NULL, cov_outcome_r = NULL,
                                   r_pre_post = NULL, n_events = NULL, zero_cell = NULL,
-                                  binary_origin = NULL, opts = NULL, within_lead = NULL) {
+                                  binary_origin = NULL, opts = NULL, within_lead = NULL,
+                                  two_lead = NULL, r_floor = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6164,6 +6760,15 @@
           !is.na(r_pre_post[i]) && is.finite(r_pre_post[i]) && abs(r_pre_post[i]) < 1) {
         se_floor <- se_floor * min(1, sqrt(2 * (1 - r_pre_post[i])))
       }
+      # d / g from two groups' pre/post means, mean changes or paired statistics: the
+      # variance of that SMD has the same sqrt(2 (1 - r)) factor at equal SDs
+      # (2 (1 - r) (1/n1 + 1/n2) + d^2 / 2N), and a correct SE fell below the fixed
+      # floor once r passed about 0.97 (audit 2026-11-02b, F-03; P6 had scaled the floor
+      # for dw / gw only). r_floor is the correlation of the row on those routes only.
+      if (measure %in% c("d", "g") && !is.null(r_floor) && length(r_floor) >= i &&
+          !is.na(r_floor[i]) && is.finite(r_floor[i]) && abs(r_floor[i]) < 1) {
+        se_floor <- se_floor * min(1, sqrt(2 * (1 - r_floor[i])))
+      }
       if (se[i] < se_floor) {
         flags[[i]] <- c(flags[[i]],
           sprintf("[UNUSUAL] Implausibly small SE for N=%d: SE=%.4f (floor ~%.4f)",
@@ -6206,7 +6811,15 @@
           } else if (!bin_route &&
               !is.na(n1) && !is.na(n2) && is.finite(n1) && is.finite(n2) && n1 > 1 && n2 > 1 &&
               !is.na(es[i]) && is.finite(es[i]) && !measure %in% c("dw", "gw")) {
-            2.5 * sqrt(1 / n1 + 1 / n2 + es[i]^2 / (2 * (n1 + n2)))
+            # The two-group pre/post means routes standardize by a baseline (bonett) or
+            # an average (morris_dav) SD, whose variance has the leading term
+            # (sd_chg_exp^2 / n_exp + sd_chg_nexp^2 / n_nexp) / S^2 in place of
+            # 1/n1 + 1/n2: it replaces it when larger, as within_lead does for dw / gw
+            # (audit 2026-11-02b, F-02: a correct SE was reported once the SD of the
+            # change passed 2.5 times the baseline SD).
+            lead2 <- if (!is.null(two_lead) && length(two_lead) >= i &&
+                         is.finite(two_lead[i])) max(1, two_lead[i]) else 1
+            2.5 * sqrt(lead2 * (1 / n1 + 1 / n2) + es[i]^2 / (2 * (n1 + n2)))
           } else if (bin_route) {
             # a d derived from a 2x2 keeps the former flat ceiling: its variance is the
             # tetrachoric / Cox one, legitimately large under unbalanced margins
@@ -6336,10 +6949,19 @@
 #' @param r_note NULL, or the text of the r-sensitivity note when the pre-post correlation
 #'   is the one the user passed to convert_df()
 #' @param user_measure NULL, or list(crude, adj) of character vectors: the measure entered
-#'   in user_es_original_measure_crude / _adj, lower case (E10 reads whether a user route
+#'   in user_es_original_measure_crude / _adj, read by .user_normalise_type() as the user
+#'   route reads it (E10 reads whether a user route
 #'   is of binary origin, or a conversion at a fixed baseline risk)
-#' @param welch_pooled numeric vector (md), the ratio of the Welch SE to the pooled-SD SE
-#'   of the row's two arms (NA where an arm's SD or size is unknown; E10)
+#' @param welch_pooled (md) the ratio of the Welch SE to the pooled-SD SE of the row's
+#'   two arms, from the SDs each route reads: a named list of numeric vectors, one per
+#'   route that builds a Welch mean difference (NA where an arm's SD or size is unknown),
+#'   or one numeric vector for means_sd / means_se / means_ci (E10)
+#' @param cov_r numeric vector (optional), the row's cov_outcome_r: E10 divides the SE of
+#'   an adjusted route by sqrt(1 - R^2) before comparing it with a crude one, and does not
+#'   compare the two without it (split_adjusted = FALSE)
+#' @param ratio_conv NULL, or list(or_to_rr, rr_to_or) of character vectors, the row's
+#'   conversion between odds and risk ratios (E10 reads whether it is at a fixed baseline
+#'   risk, "grant")
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_internal_consistency <- function(n_estimations, dispersion, overlap,
@@ -6361,7 +6983,9 @@
                                         prop_edge_same = NULL,
                                         r_note = NULL,
                                         user_measure = NULL,
-                                        welch_pooled = NULL) {
+                                        welch_pooled = NULL,
+                                        cov_r = NULL,
+                                        ratio_conv = NULL) {
   n <- length(n_estimations)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6538,23 +7162,67 @@
           um %in% c("or", "logor", "rr", "logrr", "rd", "nnt", "hr", "loghr", "irr", "logirr")
         } else grepl("^(2x2|phi|chisq|or|rr|rd|logreg|cases_time)", rt)
       }
+      # the row's conversion between odds and risk ratios (per row column, else argument)
+      conv10 <- function(nm) {
+        v <- if (is.null(ratio_conv)) NULL else ratio_conv[[nm]]
+        if (is.null(v) || length(v) < i) NA_character_ else as.character(v[i])
+      }
       fixed_br10 <- function(rt) {
         um <- um10(rt)
         if (identical(measure, "rd")) {
           if (!is.na(um)) um %in% c("or", "logor", "rr", "logrr") else grepl("^(or|logreg|rr)", rt)
         } else if (measure %in% c("logor", "logrr")) {
-          if (!is.na(um)) um %in% c("rd", "nnt") else grepl("^rd_", rt)
+          # an RD converted at a fixed baseline risk, and (audit 2026-11-02b, B-07) an OR
+          # and an RR converted into each other by Zhang & Yu's method (or_to_rr /
+          # rr_to_or = "grant"), whose interval holds the baseline risk fixed too: its SE
+          # is (1 - p1) times the Woolf SE, against the table's Katz SE (2.4 times apart
+          # on a correct 50/50 against 95/5 table). "transpose" is not such a
+          # conversion and stays compared.
+          from_other <- if (identical(measure, "logrr")) {
+            identical(conv10("or_to_rr"), "grant") &&
+              (if (!is.na(um)) um %in% c("or", "logor") else grepl("^(or|logreg)", rt))
+          } else {
+            identical(conv10("rr_to_or"), "grant") &&
+              (if (!is.na(um)) um %in% c("rr", "logrr") else grepl("^rr_", rt))
+          }
+          (if (!is.na(um)) um %in% c("rd", "nnt") else grepl("^rd_", rt)) || from_other
         } else FALSE
       }
       not_same_kind <- (binary10(mi) != binary10(ma)) || (fixed_br10(mi) != fixed_br10(ma))
       se_ratio_eff <- se_ratio
-      welch10 <- c("means_sd", "means_se", "means_ci")
-      if (identical(measure, "md") && xor(mi %in% welch10, ma %in% welch10) &&
-          !is.null(welch_pooled) && length(welch_pooled) >= i &&
-          is.finite(welch_pooled[i]) && welch_pooled[i] > 0) {
-        se_mi <- min_se[i] / if (mi %in% welch10) welch_pooled[i] else 1
-        se_ma <- max_se[i] / if (ma %in% welch10) welch_pooled[i] else 1
-        se_ratio_eff <- min(se_ratio, max(se_mi, se_ma) / min(se_mi, se_ma))
+      # md: a route that adds the two arm variances (Welch) beside one built on the pooled
+      # SD differs from it by the ratio of the two SEs on the same SDs, which is divided
+      # out (the pair is reported only past the threshold under both readings). The
+      # ratio is the one of the SDs each Welch route reads (audit 2026-11-02b, F-01: the
+      # plot and median routes, and the ANCOVA means routes in the adjusted scope, were
+      # left out of the 2026-11-02 correction).
+      # A crude and an adjusted route of one row (they meet only under split_adjusted =
+      # FALSE): the ANCOVA routes multiply the sampling variance by 1 - R^2 (Cooper eq.
+      # 12.26), so the two SEs differ by 1 / sqrt(1 - R^2) on correct data, 2.2 at R = 0.9
+      # (audit 2026-11-02b, F-14). The adjusted SE is divided by sqrt(1 - R^2) first, as
+      # F1 scales its floor; without the row's cov_outcome_r the two are not compared.
+      adj10 <- function(rt) grepl("adj|ancova", rt)
+      f_mi <- f_ma <- 1
+      if (adj10(mi) != adj10(ma)) {
+        R10 <- if (!is.null(cov_r) && length(cov_r) >= i) cov_r[i] else NA_real_
+        if (is.finite(R10) && abs(R10) < 1) {
+          if (adj10(mi)) f_mi <- sqrt(1 - R10^2) else f_ma <- sqrt(1 - R10^2)
+        } else {
+          not_same_kind <- TRUE
+        }
+      }
+      ratio10 <- function(a, b) max(a, b) / min(a, b)
+      se_ratio_eff <- ratio10(min_se[i] / f_mi, max_se[i] / f_ma)
+      welch10 <- if (is.list(welch_pooled)) names(welch_pooled) else c("means_sd", "means_se", "means_ci")
+      if (identical(measure, "md") && !is.null(welch_pooled) && xor(mi %in% welch10, ma %in% welch10)) {
+        w_rt <- if (mi %in% welch10) mi else ma
+        w_v <- if (is.list(welch_pooled)) welch_pooled[[w_rt]] else welch_pooled
+        w_i <- if (is.null(w_v) || length(w_v) < i) NA_real_ else w_v[i]
+        if (is.finite(w_i) && w_i > 0) {
+          se_mi <- min_se[i] / f_mi / if (mi %in% welch10) w_i else 1
+          se_ma <- max_se[i] / f_ma / if (ma %in% welch10) w_i else 1
+          se_ratio_eff <- min(se_ratio_eff, ratio10(se_mi, se_ma))
+        }
       }
       if (!(r_imputed && uses_r) && !pval_bound && !not_same_kind && se_ratio_eff >= thr10) {
         flags[[i]] <- c(flags[[i]], paste0(sprintf(paste0(
@@ -7462,8 +8130,8 @@
 #' Determine if a V-flag is relevant to a given suffix ("_crude" or "_adjusted").
 #'
 #' Extracts the column name from the flag string: adjusted columns (ancova_*,
-#' *_adj, cov_outcome_*, n_cov_*) go to _adjusted only, sample sizes to both,
-#' everything else to _crude only.
+#' *_adj, cov_outcome_*, n_cov_ancova) go to _adjusted only, sample sizes and
+#' mean_sd_pooled to both, everything else to _crude only.
 #'
 #' @param flag_str single V-flag string, e.g. "Asymmetric CI for 'md' ..."
 #' @param suffix "_crude" or "_adjusted"
@@ -7475,14 +8143,18 @@
   if (length(m) == 0) return(TRUE)  # Can't determine -> show everywhere
   col <- gsub("'", "", m)
 
-  # Adjusted-only columns
-  if (grepl("ancova|_adj$|^cov_outcome|^n_cov", col)) {
+  # Adjusted-only columns. n_cov_ancova, not every n_cov*: n_covariates is the
+  # covariate count of the regression routes, which are crude (rp / zp have no adjusted
+  # scope), and its message landed beside an empty es_adjusted (audit 2026-11-02b, F-09).
+  if (grepl("ancova|_adj$|^cov_outcome|^n_cov_ancova$", col)) {
     return(suffix == "_adjusted")
   }
 
-  # Shared columns (sample sizes): appear in both
+  # Shared columns (sample sizes, and the pooled SD, which the crude means_sd_pooled
+  # and the adjusted ancova_means_sd_pooled both read): appear in both
   shared <- c("n_exp", "n_nexp", "n_sample", "n_cases", "n_controls",
-              "n_cases_exp", "n_cases_nexp", "n_controls_exp", "n_controls_nexp")
+              "n_cases_exp", "n_cases_nexp", "n_controls_exp", "n_controls_nexp",
+              "mean_sd_pooled")
   if (col %in% shared) return(TRUE)
 
   # Everything else is crude-only
@@ -7542,6 +8214,10 @@
   # Per-row grouping key for the cross-row checks (D1/D2/D3, G, H, E4/E6/E7).
   # NULL flag_group -> a single "__all__" pool (unchanged whole-dataset behaviour).
   group_key <- .build_group_key(raw_data, opts$flag_group, idx = row_idx_map, n = n)
+  # The key the user defined (flag_group), kept for the labels of the pools: the scope
+  # folded into group_key below is not a group of the user's ("within group 'crude'",
+  # audit 2026-11-02b F-15). Identical to group_key in the wide layout.
+  group_key_user <- group_key
   # Under format_adjusted = "long" (and main_es = FALSE with split_adjusted = TRUE)
   # this function runs ONCE, with suffix = "", on a frame that stacks each
   # comparison's crude and its adjusted row. Those are two estimands from one study:
@@ -7558,6 +8234,13 @@
       group_key <- ifelse(group_key == "__all__", scope_lab,
                           paste(group_key, scope_lab, sep = "\r"))
     }
+  }
+  # " (within group '<label>')" for a pool of group_key, the label being the user's
+  # group, and only when the user's key defines several pools
+  multi_grp_user <- length(unique(group_key_user)) > 1L
+  .gtxt <- function(g) {
+    if (!multi_grp_user) return("")
+    paste0(" (within group '", .group_label(group_key_user[match(g, group_key)]), "')")
   }
 
   # ---- Comparison representatives (route view) --------------------------------
@@ -7755,13 +8438,17 @@
                                   n_cov_ancova = n_cov_row,
                                   n_covariates = n_covariates_row,
                                   r_note = r_note_txt)
+  # where the row's route reversed its estimate (B5's side, D2's table: B-02 / B-06)
+  reversed_vec <- if (is.null(info_used)) rep(FALSE, n) else
+    .route_reversed(info_used, raw_data, row_idx_map)
   f_b <- .flag_bounds_violations(es, se, ci_lo, ci_up, measure, exp, info_used,
                                  omega_to_es = omega_to_es,
                                   baseline_risk = baseline_risk_vec,
                                   baseline_rate = baseline_rate_vec,
                                   alpha_to_es = alpha_to_es,
                                   icc_to_es = icc_to_es,
-                                  prop_to_es = prop_to_es)
+                                  prop_to_es = prop_to_es,
+                                  reversed = reversed_vec)
   icc_k_vec <- if ("n_measurements" %in% colnames(raw_data)) {
     suppressWarnings(as.numeric(raw_data$n_measurements[row_idx_map]))
   } else NULL
@@ -7838,10 +8525,12 @@
   n_controlsR <- n_controls_vec[cmp_rep_i]
   baseline_riskR <- baseline_risk_vec[cmp_rep_i]
   group_keyR <- group_key[cmp_rep_i]
+  group_key_userR <- group_key_user[cmp_rep_i]
+  reversedR <- reversed_vec[cmp_rep_i]
 
   f_d <- if (!any(!is.na(es) & is.finite(es))) {
     out <- vector("list", n); for (i in seq_len(n)) out[[i]] <- character(0); out
-  } else .cmp_broadcast(.by_group(group_keyR, nR, function(idx)
+  } else .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
     .flag_cross_row_outliers(esR[idx], seR[idx], opts, info_usedR[idx], measure,
                              n_total = n_totalR[idx],
                              n_exp = n_expR[idx], n_nexp = n_nexpR[idx],
@@ -7852,8 +8541,10 @@
                              rel_scale = switch(measure, "alpha" = alpha_to_es,
                                                "icc" = icc_to_es,
                                                "omega" = omega_to_es,
-                                               "sem" = sem_to_es, "bonett"))))
-  f_g <- .cmp_broadcast(.by_group(group_keyR, nR, function(idx)
+                                               "sem" = sem_to_es,
+                                               "prop" = prop_to_es, "bonett"),
+                             reversed = reversedR[idx])))
+  f_g <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
     .flag_cross_row_direction_conflict(esR[idx], ci_loR[idx], ci_upR[idx], opts,
                                        info_usedR[idx], measure, exp)))
 
@@ -7875,7 +8566,11 @@
   scope_has_es <- any(!is.na(es) & is.finite(es))
   f_dup <- if (scope_has_es) .cmp_broadcast(
     .flag_cross_row_duplicates(study_id_vec[cmp_rep_i], opts, info_usedR,
-                               group_key = group_keyR, n_sample = n_totalR)) else {
+                               group_key = group_keyR, n_sample = n_totalR,
+                               group_label = group_key_userR,
+                               # the input row of each comparison, the number V23 and
+                               # the other messages cite (F-06)
+                               row_num = res$row_id[cmp_rep_i])) else {
     out <- vector("list", n); for (i in seq_len(n)) out[[i]] <- character(0); out
   }
 
@@ -7900,7 +8595,8 @@
       mcol4 <- paste0("user_es_original_measure_", sfx4)
       if (!mcol4 %in% colnames(raw_data)) next
       hit4 <- !is.na(iu4) & iu4 == paste0("user_input_", sfx4)
-      um4[hit4] <- tolower(trimws(as.character(raw_data[[mcol4]][row_idx_map[hit4]])))
+      # read as the user route reads it ('OR ', 'odds ratio'; audit 2026-11-02b, C-02)
+      um4[hit4] <- .user_normalise_type(raw_data[[mcol4]][row_idx_map[hit4]])$type
     }
     (!is.na(iu4) & grepl("^(2x2|phi|chisq|or|rr|rd|logreg|cases_time)", iu4)) |
       (!is.na(um4) & um4 %in% c("or", "logor", "rr", "logrr", "rd", "nnt", "hr", "loghr"))
@@ -7940,12 +8636,53 @@
       within_lead[on_pp] <- lead_l[on_pp]
     }
   }
+  # The same for a d or g from two groups (audit 2026-11-02b, F-02 / F-03): F2's ceiling
+  # on the pre/post means routes takes the leading term of the standardizer they used,
+  # (sd_chg_exp^2 / n_exp + sd_chg_nexp^2 / n_nexp) / S^2 as a multiple of 1/n_exp +
+  # 1/n_nexp, S^2 the pooled baseline variance (bonett) or the df-weighted mean of the
+  # baseline and follow-up variances (morris_dav); F1's floor is scaled by the
+  # correlation of the row on every route that builds its SE with it (the larger of the
+  # two arms' correlations, the one that lowers the floor most).
+  two_lead <- r_floor <- NULL
+  if (measure %in% c("d", "g") && !is.null(info_used) && n > 0L) {
+    iu_f <- as.character(info_used)
+    pp2_routes <- c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post")
+    chg2_routes <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
+                     "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
+                     "paired_d", "paired_g")
+    r_n_row <- if ("r_pre_post_nexp" %in% colnames(raw_data)) {
+      suppressWarnings(as.numeric(raw_data$r_pre_post_nexp[row_idx_map]))
+    } else rep(NA_real_, n)
+    r_e_row <- if (is.null(r_pp_row)) rep(NA_real_, n) else r_pp_row
+    r_hi_row <- suppressWarnings(pmax(r_e_row, r_n_row, na.rm = TRUE))
+    on_r <- iu_f %in% pp2_routes | (iu_f %in% chg2_routes & !(eff_method %in% "morris_dz"))
+    r_floor <- ifelse(on_r, r_hi_row, NA_real_)
+    on_pp2 <- which(iu_f %in% pp2_routes)
+    if (length(on_pp2)) {
+      sd2 <- .pre_post_mixed_dispersion(raw_data, arms = c("exp", "nexp"), all_rows = TRUE)$sd
+      s0e <- sd2$pre_exp[row_idx_map]; s1e <- sd2$post_exp[row_idx_map]
+      s0n <- sd2$pre_nexp[row_idx_map]; s1n <- sd2$post_nexp[row_idx_map]
+      ne <- suppressWarnings(as.numeric(n_exp_vec)); nn2 <- suppressWarnings(as.numeric(n_nexp_vec))
+      v_e <- s0e^2 + s1e^2 - 2 * r_e_row * s0e * s1e
+      v_n <- s0n^2 + s1n^2 - 2 * r_n_row * s0n * s1n
+      df_e <- ne - 1; df_n <- nn2 - 1
+      S2_pre <- (df_e * s0e^2 + df_n * s0n^2) / (df_e + df_n)
+      S2_av <- (df_e * (s0e^2 + s1e^2) / 2 + df_n * (s0n^2 + s1n^2) / 2) / (df_e + df_n)
+      meth2 <- ifelse(eff_method %in% "cooper", "morris_drm", eff_method)
+      lead_num <- (v_e / ne + v_n / nn2) / (1 / ne + 1 / nn2)
+      lead2 <- ifelse(meth2 %in% "bonett", lead_num / S2_pre,
+               ifelse(meth2 %in% "morris_dav", lead_num / S2_av, NA_real_))
+      two_lead <- rep(NA_real_, n)
+      two_lead[on_pp2] <- lead2[on_pp2]
+    }
+  }
   f_f <- .flag_se_sample_size(es, se, measure, n_total, info_used,
                               n_exp = n_exp_vec, n_nexp = n_nexp_vec,
                               cov_outcome_r = cov_r_row, r_pre_post = r_pp_row,
                               n_events = n_cases_vec, zero_cell = .b5_zero2x2,
                               binary_origin = f4_binary, opts = opts,
-                              within_lead = within_lead)
+                              within_lead = within_lead,
+                              two_lead = two_lead, r_floor = r_floor)
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
   min_es_vec <- if (min_es_col %in% colnames(res)) {
@@ -7972,20 +8709,78 @@
   user_measure_e10 <- lapply(c(crude = "crude", adj = "adj"), function(sfx) {
     mcol <- paste0("user_es_original_measure_", sfx)
     if (!is.null(raw_data) && mcol %in% colnames(raw_data)) {
-      tolower(trimws(as.character(raw_data[[mcol]][row_idx_map])))
+      # read as the user route reads it (audit 2026-11-02b, C-02)
+      .user_normalise_type(raw_data[[mcol]][row_idx_map])$type
     } else rep(NA_character_, n)
   })
+  # md: per Welch route, the ratio of its SE to the pooled-SD SE on the SDs it reads
+  # (audit 2026-11-02b, F-01). means_sd / _se / _ci read the endpoint SDs (an SE or a CI
+  # converted as they convert it), means_plot the error bars, the median routes the SDs
+  # of Wan et al., the ANCOVA means routes the adjusted SDs (their CIs on the model df).
   welch_pooled_e10 <- NULL
   if (identical(measure, "md") && !is.null(raw_data) && n > 0L) {
+    n_e <- suppressWarnings(as.numeric(n_exp_vec)); n_n <- suppressWarnings(as.numeric(n_nexp_vec))
+    wp10 <- function(s_e, s_n) {
+      ok_w <- is.finite(s_e) & is.finite(s_n) & s_e > 0 & s_n > 0 &
+        is.finite(n_e) & is.finite(n_n) & n_e >= 2 & n_n >= 2
+      sp2 <- ((n_e - 1) * s_e^2 + (n_n - 1) * s_n^2) / (n_e + n_n - 2)
+      suppressWarnings(ifelse(ok_w, sqrt((s_e^2 / n_e + s_n^2 / n_n) / (sp2 * (1 / n_e + 1 / n_n))),
+                              NA_real_))
+    }
+    rc10 <- function(nm) {
+      if (nm %in% colnames(raw_data)) {
+        suppressWarnings(as.numeric(as.character(raw_data[[nm]])))[row_idx_map]
+      } else rep(NA_real_, n)
+    }
+    pos10 <- function(v) ifelse(is.finite(v) & v > 0, v, NA_real_)
+    # an arm's SD from a plot: the SD bar, else the SE bar times sqrt(n), else the CI bar
+    # (es_from_plot_means() / es_from_plot_ancova_means())
+    plot_sd10 <- function(stem, arm, nn, df_ci) {
+      m <- rc10(paste0(stem, "_", arm))
+      half <- function(kind) {
+        lo <- m - rc10(paste0(stem, "_", kind, "_lo_", arm))
+        up <- rc10(paste0(stem, "_", kind, "_up_", arm)) - m
+        ifelse(is.na(lo) & is.na(up), NA_real_, rowMeans(cbind(lo, up), na.rm = TRUE))
+      }
+      ci_se <- abs(rc10(paste0(stem, "_ci_up_", arm)) - rc10(paste0(stem, "_ci_lo_", arm))) /
+        (2 * suppressWarnings(stats::qt(0.975, df_ci)))
+      sd_b <- pos10(half("sd")); se_b <- pos10(half("se"))
+      ifelse(!is.na(sd_b), sd_b, ifelse(!is.na(se_b), se_b * sqrt(nn), pos10(ci_se) * sqrt(nn)))
+    }
     sd_ep <- .mixed_dispersion(raw_data, stems = c(end = "mean"), arms = c("exp", "nexp"),
                                all_rows = TRUE)$sd
-    s_e <- sd_ep$end_exp[row_idx_map]; s_n <- sd_ep$end_nexp[row_idx_map]
-    n_e <- suppressWarnings(as.numeric(n_exp_vec)); n_n <- suppressWarnings(as.numeric(n_nexp_vec))
-    ok_w <- is.finite(s_e) & is.finite(s_n) & s_e > 0 & s_n > 0 &
-      is.finite(n_e) & is.finite(n_n) & n_e >= 2 & n_n >= 2
-    sp2 <- ((n_e - 1) * s_e^2 + (n_n - 1) * s_n^2) / (n_e + n_n - 2)
-    welch_pooled_e10 <- ifelse(ok_w, sqrt((s_e^2 / n_e + s_n^2 / n_n) / (sp2 * (1 / n_e + 1 / n_n))),
-                               NA_real_)
+    w_end <- wp10(sd_ep$end_exp[row_idx_map], sd_ep$end_nexp[row_idx_map])
+    q10 <- rc10("n_cov_ancova"); q10[!is.finite(q10)] <- 0
+    df_mod <- n_e + n_n - 2 - q10
+    med_sd10 <- function(fun, arm) {
+      nn <- if (arm == "exp") n_e else n_n
+      tryCatch(suppressWarnings(switch(fun,
+        quarts = .mean_sd_from_quarts(rc10(paste0("q1_", arm)), rc10(paste0("med_", arm)),
+                                      rc10(paste0("q3_", arm)), nn)$sd,
+        range = .mean_sd_from_range(rc10(paste0("min_", arm)), rc10(paste0("med_", arm)),
+                                    rc10(paste0("max_", arm)), nn)$sd,
+        five = .mean_sd_from_five(rc10(paste0("min_", arm)), rc10(paste0("q1_", arm)),
+                                  rc10(paste0("med_", arm)), rc10(paste0("q3_", arm)),
+                                  rc10(paste0("max_", arm)), nn)$sd)),
+        error = function(e) rep(NA_real_, n))
+    }
+    anc_ci_sd10 <- function(arm, nn) {
+      pos10(abs(rc10(paste0("ancova_mean_ci_up_", arm)) - rc10(paste0("ancova_mean_ci_lo_", arm))) /
+              (2 * suppressWarnings(stats::qt(0.975, df_mod)))) * sqrt(nn)
+    }
+    welch_pooled_e10 <- list(
+      means_sd = w_end, means_se = w_end, means_ci = w_end,
+      means_plot = wp10(plot_sd10("plot_mean", "exp", n_e, n_e - 1),
+                        plot_sd10("plot_mean", "nexp", n_n, n_n - 1)),
+      med_quarts = wp10(med_sd10("quarts", "exp"), med_sd10("quarts", "nexp")),
+      med_min_max = wp10(med_sd10("range", "exp"), med_sd10("range", "nexp")),
+      med_min_max_quarts = wp10(med_sd10("five", "exp"), med_sd10("five", "nexp")),
+      ancova_means_sd = wp10(pos10(rc10("ancova_mean_sd_exp")), pos10(rc10("ancova_mean_sd_nexp"))),
+      ancova_means_se = wp10(pos10(rc10("ancova_mean_se_exp")) * sqrt(n_e),
+                             pos10(rc10("ancova_mean_se_nexp")) * sqrt(n_n)),
+      ancova_means_ci = wp10(anc_ci_sd10("exp", n_e), anc_ci_sd10("nexp", n_n)),
+      ancova_means_plot = wp10(plot_sd10("plot_ancova_mean", "exp", n_e, df_mod),
+                               plot_sd10("plot_ancova_mean", "nexp", n_n, df_mod)))
   }
 
   # A proportion with no event, or with events only (E10 does not compare the standard
@@ -8008,7 +8803,7 @@
     at_bound <- function(v) is.na(v) | abs(v - bound_e) <= 0.5 * 10^(-.printed_dec(v))
     u_e <- raw_col("user_es_crude")
     u_is_prop <- if ("user_es_original_measure_crude" %in% colnames(raw_data)) {
-      tolower(trimws(as.character(raw_data$user_es_original_measure_crude[row_idx_map]))) %in% "prop"
+      .user_normalise_type(raw_data$user_es_original_measure_crude[row_idx_map])$type %in% "prop"
     } else rep(FALSE, n)
     u_e[!u_is_prop] <- NA_real_
     prop_edge_same <- prop_edge & !is.na(bound_e) & at_bound(p_e) & at_bound(u_e)
@@ -8247,8 +9042,16 @@
           b_hi <- tanh(atanh(opts$r_row_range[2]) + zq)
           below <- rr$r_row_hi[i] < b_lo
           if (below || rr$r_row_lo[i] > b_hi) {
+            # the decimals that keep the correlation among those the row allows, as in the
+            # [INFO] below: two decimals printed 1.00 for 0.996, a correlation the row
+            # cannot have beside "possible" (audit 2026-11-02b, F-16)
+            r_unu <- .r_advice_txt(rr$r_row[i], rr$r_row_lo[i], rr$r_row_hi[i])
+            if (is.na(r_unu)) {
+              r_unu <- paste0(if (r_i > 0) "1" else "-1",
+                              " (reached only within the rounding of the printed values)")
+            }
             f_rowr[[i]] <- c(f_rowr[[i]], paste0(
-              "[UNUSUAL] Pre-post correlation of ", cor2(r_i), " from this row's own data", src,
+              "[UNUSUAL] Pre-post correlation of ", r_unu, " from this row's own data", src,
               ": possible, but ", if (below) "below" else "above", " what a sample of ", num3(nn_i),
               " gives for a true correlation of ",
               if (below) paste0(format(opts$r_row_range[1], trim = TRUE), " or more") else
@@ -8672,7 +9475,16 @@
                                      prop_edge_same = prop_edge_same,
                                      r_note = r_note_txt,
                                      user_measure = user_measure_e10,
-                                     welch_pooled = welch_pooled_e10)
+                                     welch_pooled = welch_pooled_e10,
+                                     cov_r = cov_r_row,
+                                     # the row's OR <-> RR conversion (per-row column,
+                                     # filled with the argument by convert_df())
+                                     ratio_conv = lapply(c(or_to_rr = "or_to_rr", rr_to_or = "rr_to_or"),
+                                                         function(nm) {
+                                       if (!is.null(raw_data) && nm %in% colnames(raw_data)) {
+                                         tolower(trimws(as.character(raw_data[[nm]][row_idx_map])))
+                                       } else rep(NA_character_, n)
+                                     }))
   # the standard errors of an entered effect and of the route whose change-score d it is
   if (any(p_n %in% 2)) {
     f_p <- .flag_internal_consistency(
@@ -8718,7 +9530,7 @@
       if (length(gi_rep) < 2) next
       vg <- info_used[gi_rep]
       if (any(vg %in% rate_methods) && any(!vg %in% rate_methods)) {
-        gtxt <- if (multi_grp) paste0(" (within group '", .group_label(g), "')") else ""
+        gtxt <- .gtxt(g)
         for (i in gi) {
           is_rate <- info_used[i] %in% rate_methods
           this_type  <- if (is_rate) rate_sing else risk_sing
@@ -8789,7 +9601,7 @@
       # not the cross-row standardizer mixing this check is about.
       ic <- row_is_change_all[gsel[cmp_rep[gsel]]]
       if (!(any(ic) && any(!ic))) next
-      gtxt <- if (multi_grp) paste0(" (within group '", .group_label(g), "')") else ""
+      gtxt <- .gtxt(g)
       for (i in gsel) {
         row_is_change <- row_is_change_all[i]
         this_metric <- if (row_is_change) "the change-SD metric (d_z)" else "a raw-score-SD metric"
@@ -8842,7 +9654,7 @@
       has_per_arm <- any(info_used[gsel_rep] %in% per_arm_only_methods)
       has_pooled  <- any(info_used[gsel_rep] %in% pooled_capable_methods)
       if (!has_per_arm) next
-      gtxt <- if (multi_grp) paste0(" (within group '", .group_label(g), "')") else ""
+      gtxt <- .gtxt(g)
       for (i in gsel) {
         if (!info_used[i] %in% per_arm_only_methods) next
         msuf <- .method_suffix(info_used[i])
@@ -8873,14 +9685,12 @@
   # reasoning as E6 above: every row may be individually correct, and this is a
   # property of the pool. E6 is the direct precedent and this check mirrors it.
   #
-  # measure = "z" is supposed to hold one quantity so the column can be pooled. It
-  # does not. The correlation and binary families report z = atanh(r), while the SMD
-  # family under smd_to_cor = "viechtbauer", the default, reports a
-  # variance-stabilising transform, a different function of the correlation. Measured
-  # on identical data at a point-biserial rho = 0.75, that route reports z = 1.0925
-  # while atanh() of its own r is 1.7468. A review holding both SMD studies and
-  # correlation studies, which is the ordinary case for a z meta-analysis, mixes the
-  # two by default with no user choice involved.
+  # measure = "z" is supposed to hold one quantity so the column can be pooled. It did
+  # not before the second audit of 2026-11-02: the SMD family under smd_to_cor =
+  # "viechtbauer", the default, reported a variance-stabilising transform. Since C-10
+  # every route writes Fisher's z of its own r, so this check finds no mix on the
+  # routes of the package and stays as a guard (a route writing another z would be
+  # named). The per-row classification asked for in C-15 has no object while that holds.
   #
   # This is not the estimand difference between viechtbauer (biserial) and
   # lipsey_cooper (point-biserial), which is a documented choice about which
@@ -8905,7 +9715,7 @@
       # within-comparison difference (E1/E3), not cross-row mixing.
       tr <- row_trans[gsel[cmp_rep[gsel]]]
       if (length(unique(tr[!is.na(tr)])) < 2L) next
-      gtxt <- if (multi_grp) paste0(" (within group '", .group_label(g), "')") else ""
+      gtxt <- .gtxt(g)
       for (i in gsel) {
         this_t <- row_trans[i]
         if (is.na(this_t)) next
@@ -8920,8 +9730,7 @@
           "[INFO] Mixed z transforms: this row is on ", this_lab, msuf,
           ", but other rows are on ", other_lab,
           " - these are different functions of the correlation and should not be ",
-          "pooled. Convert through a single family, or set smd_to_cor = ",
-          "'lipsey_cooper' to put the SMD rows on Fisher's z", gtxt)
+          "pooled: put every row on Fisher's z of its correlation", gtxt)
       }
     }
   }
@@ -8987,7 +9796,7 @@
         gsel <- known[group_key[known] == g]
         present <- unique(sem_basis_row[gsel[cmp_rep[gsel]]])
         if (length(present) < 2L) next
-        gtxt <- if (multi_grp) paste0(" (within group '", .group_label(g), "')") else ""
+        gtxt <- .gtxt(g)
         for (i in gsel) {
           other <- setdiff(present, sem_basis_row[i])
           f_sem_mix[[i]] <- paste0(
@@ -9020,7 +9829,7 @@
       gsel <- src_known[group_key[src_known] == g]
       present <- unique(info_used[gsel[cmp_rep[gsel]]])
       if (length(present) < 2L) next
-      gtxt <- if (multi_grp) paste0(" (within group '", .group_label(g), "')") else ""
+      gtxt <- .gtxt(g)
       for (i in gsel) {
         this <- sub("^sd_", "", info_used[i])
         other <- setdiff(c("alpha", "omega"), this)
@@ -9140,6 +9949,18 @@
   }
 
   # Merge all flags per row (V-flags first, then A-F)
+  # Under format_adjusted = "long" a row is one scope of its comparison (adjusted_input),
+  # and the messages of the input checks are routed to it as the wide layout routes them
+  # to flags_crude / flags_adjusted: each row keeps those of its own scope, plus those of
+  # the other scope when the comparison has no row for it, so that nothing is dropped.
+  # Without this every input message was printed on both rows of a comparison (audit
+  # 2026-11-02b, F-12).
+  long_scope <- identical(suffix, "") && "adjusted_input" %in% colnames(res)
+  if (long_scope) {
+    row_adj <- res$adjusted_input %in% TRUE
+    has_adj_row <- res$row_id %in% res$row_id[row_adj]
+    has_crude_row <- res$row_id %in% res$row_id[!row_adj]
+  }
   res[[flag_col]] <- vapply(seq_len(n), function(i) {
     # Prepend input validation flags (V1-V4) if available
     v_flags <- character(0)
@@ -9151,6 +9972,13 @@
         if (suffix %in% c("_crude", "_adjusted")) {
           v_flags <- v_flags[vapply(v_flags, function(f) {
             .v_flag_matches_scope(f, suffix)
+          }, logical(1))]
+        } else if (long_scope) {
+          own <- if (row_adj[i]) "_adjusted" else "_crude"
+          other <- if (row_adj[i]) "_crude" else "_adjusted"
+          other_here <- if (row_adj[i]) has_crude_row[i] else has_adj_row[i]
+          v_flags <- v_flags[vapply(v_flags, function(f) {
+            .v_flag_matches_scope(f, own) || (!other_here && .v_flag_matches_scope(f, other))
           }, logical(1))]
         }
       }

@@ -65,7 +65,8 @@ test_that("the correlation of a row carries the rounding of its two SDs", {
   # an SE of the change taken for its SD is still above the band
   d$mean_pre_sd_exp <- 1.4; d$mean_sd_exp <- 1.4; d$n_exp <- 30; d$mean_change_sd_exp <- 0.01
   f <- .w_flags(d, "mdw")[[1]]
-  expect_true(.w_has(f, "^\\[UNUSUAL\\] Pre-post correlation of 1.00 .* above what a sample of 30"))
+  # printed with the decimals the row allows, 0.99997, not 1.00 (audit 2026-11-02b, F-16)
+  expect_true(.w_has(f, "^\\[UNUSUAL\\] Pre-post correlation of 0.99997 .* above what a sample of 30"))
 })
 
 test_that("a raw-score g of two groups of n is a standardizer of the raw-score type", {

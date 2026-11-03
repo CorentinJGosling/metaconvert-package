@@ -19,7 +19,8 @@ es_from_med_min_max_quarts(
   n_nexp,
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
-  reverse_med
+  reverse_med,
+  med_to_mean = "luo"
 )
 }
 \arguments{
@@ -60,6 +61,10 @@ error with 10 participants, under 2\% from 50),
 effect size is the same.}
 
 \item{reverse_med}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+
+\item{med_to_mean}{estimator of the means recreated from the five-number summaries:
+\code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (Wan et al., 2014). The standard
+deviations do not depend on this choice.}
 }
 \value{
 A data frame with one row per input value. Each effect size measure listed below
@@ -72,7 +77,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab MD + D + G\cr
 \tab OR + R + Z \cr
-\code{required input data} \tab See 'Section 12. Median, range and/or interquartile range'\cr
+\code{required input data} \tab See 'Median, range and/or IQR'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -85,9 +90,16 @@ This function first computes a Cohen's d (D), Hedges' g (G) and mean difference 
 from the medians, ranges, and interquartile ranges of two independent groups.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{This function recreates means+SD of the two groups}  (Wan et al., 2014):
+This function first recreates the means and SDs of the two groups. By default
+(\code{med_to_mean = "luo"}), the means are those of Luo et al. (2018), whose weights depend
+on the group size:
+\deqn{mean\_exp = w_1 * \frac{min\_exp + max\_exp}{2} + w_2 * \frac{q1\_exp + q3\_exp}{2} + (1 - w_1 - w_2) * med\_exp}
+\deqn{w_1 = \frac{2.2}{2.2 + n\_exp^{0.75}}, \quad w_2 = 0.7 - \frac{0.72}{n\_exp^{0.55}}}
+and likewise for the non-experimental group. With \code{med_to_mean = "wan"}, the means are
+those of Wan et al. (2014):
 \deqn{mean\_exp = \frac{min\_exp + 2*q1\_exp + 2*med\_exp + 2*q3\_exp + max\_exp}{8}}
 \deqn{mean\_nexp = \frac{min\_nexp + 2*q1\_nexp + 2*med\_nexp + 2*q3\_nexp + max\_nexp}{8}}
+The standard deviations are those of Wan et al. (2014) in both cases:
 \deqn{mean\_sd\_exp = \frac{max\_exp - min\_exp}{4*qnorm(\frac{n\_exp-0.375}{n\_exp+0.25})} + \frac{q3\_exp-q1\_exp}{4*qnorm(\frac{0.75*n\_exp-0.125}{n\_exp+0.25})}}
 \deqn{mean\_sd\_nexp = \frac{max\_nexp - min\_nexp}{4*qnorm(\frac{n\_nexp-0.375}{n\_nexp+0.25})} + \frac{q3\_nexp-q1\_nexp}{4*qnorm(\frac{0.75*n\_nexp-0.125}{n\_nexp+0.25})}}
 
@@ -97,10 +109,11 @@ factor for group sample sizes no greater than 50, and the interquartile factor w
 \eqn{Q = (n - 1)/4} is no greater than 50, that is, for group sample sizes up to 201.
 The interquartile table assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the entry at
 \eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
-\code{\link{es_from_med_quarts}}. A summary whose recreated SD is not positive
-(a transposed q1/q3, or a zero range and interquartile range) returns \code{NA}.
+\code{\link{es_from_med_quarts}}. A summary with a transposed q1/q3 or min/max, or
+whose recreated SD is not positive (a zero range and interquartile range), returns
+\code{NA}.
 
-\strong{From these means+SD, the function computes MD, D and G} using formulas
+From these means and SDs, the function computes MD, D and G with the formulas
 described in \code{\link{es_from_means_sd}()}.
 
 The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
@@ -116,5 +129,7 @@ es_from_med_min_max_quarts(
 )
 }
 \references{
+Luo, D., Wan, X., Liu, J., & Tong, T. (2018). Optimally estimating the sample mean from the sample size, median, mid-range, and/or mid-quartile range. Statistical Methods in Medical Research, 27(6), 1785-1805. https://doi.org/10.1177/0962280216669183
+
 Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation from the sample size, median, range and/or interquartile range. BMC Med Res Methodol 14, 135 (2014). https://doi.org/10.1186/1471-2288-14-135
 }

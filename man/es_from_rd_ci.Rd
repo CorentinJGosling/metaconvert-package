@@ -58,7 +58,7 @@ Convert a risk difference value and its 95\% confidence interval to several effe
 }
 \details{
 This function computes the standard error of the risk difference from its 95\% CI
-(Section 6.5.2.2 in the Cochrane Handbook):
+(Section 6.3.1 in the Cochrane Handbook):
 \deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}
 
 Then, calculations of \code{\link{es_from_rd_se}()} are applied.

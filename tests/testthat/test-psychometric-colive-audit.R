@@ -23,12 +23,18 @@ test_that("M1: compute_sem() detects a Bonett-scale SE that is smaller than 1 - 
     expect_lt(bon, 1 - rho)                          # the old gate is blind here
     expect_equal(bon / raw, 1 / (1 - rho), tolerance = 1e-10)
     expect_equal(round(1 / (1 - rho), 1), cs[["ratio"]], tolerance = 0.06)
+    # icc_type = "consistency" re-pinned on 2026-11-02 (audit D-07): the sample-size
+    # ceiling holds for a consistency ICC, an alpha or an omega, not for an agreement ICC
+    # (the default icc_type), whose correct SE can exceed it (V47's rule)
     expect_warning(compute_sem(sd = 10, icc = rho, n_sample = n, icc_se = bon,
-                               n_measurements = k),
+                               n_measurements = k, icc_type = "consistency"),
                    "transformed-scale")
     # ... while the genuine raw SE from the same sample passes silently
     expect_silent(compute_sem(sd = 10, icc = rho, n_sample = n, icc_se = raw,
-                              n_measurements = k))
+                              n_measurements = k, icc_type = "consistency"))
+    # the same alpha-sized cases given as an alpha keep the ceiling
+    expect_warning(compute_sem(sd = 10, reliability = rho, n_sample = n, reliability_se = bon,
+                               n_measurements = k), "transformed-scale")
   }
   # the original absolute gate still holds when n is unknown
   expect_warning(compute_sem(sd = 10, icc = 0.9, icc_se = 0.2), "transformed-scale")

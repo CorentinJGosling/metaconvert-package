@@ -170,7 +170,10 @@ PKG_ROOT <- .check_package_root()
 ## regeneration des 41 agregats : 39 identiques a l'octet, 02a/02b bougent sur les seules
 ## colonnes de SE de mathur_2sd ; le tableau "rank-disagreement" du README re-epingle
 ## (rho 0.64 -> 0.60, 0.09 -> 0.06).
-BASELINE <- c(main = 11736L, archived = 7355L, sims = 1825L)
+## 2026-11-03 (audit de d2d8d14 et ses corrections) : main 13634 (+1898, les sept fichiers
+## test-audit-2026-11-02b-*.R et les re-epinglages), archived 7354 (-1, un bloc re-epingle),
+## sims 1826 (+1, test-app-default-target.R apres C-10) ; 41 agregats regeneres, 37 identiques.
+BASELINE <- c(main = 13634L, archived = 7354L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

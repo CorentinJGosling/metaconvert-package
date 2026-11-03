@@ -59,8 +59,12 @@
   # When df <= 1, the correction (and hence Hedges' g) is returned as NA.
   bad <- which(!is.na(x) & x <= 1)
   if (length(bad) > 0) {
+    # The callers pass different df (n_exp + n_nexp - 2 for two pooled groups, n - 1 for
+    # one group or a paired statistic, n_nexp - 1 for Glass's delta, 2(n - 1)/(1 + r^2)
+    # for d_av), so the message names the df by what it is, not by the two-group formula
+    # it used to quote for every caller (audit 2026-11-02b A-07).
     warning(sprintf(
-      "Hedges' J correction is undefined for df <= 1; %d row(s) had df <= 1 and will produce NA for Hedges' g. This usually reflects extremely small samples (n_exp + n_nexp - 2 <= 1).",
+      "Hedges' J correction is undefined for df <= 1; %d row(s) had df <= 1 and will produce NA for Hedges' g. The df is that of the standard deviation used to standardize: n_exp + n_nexp - 2 for two pooled groups, n - 1 for a single group or for the control group of Glass's delta.",
       length(bad)
     ), call. = FALSE)
   }
@@ -159,6 +163,23 @@
   es
 }
 
+# The md columns of the ANCOVA routes follow the rule .es_from_d() applies to d on an
+# adjusted row (its `bad_adj`): a model with no residual df (q >= N - 2) or a refused,
+# negative covariate count has no estimable residual SD, so md, md_se and the md
+# interval are blanked as d is. They used to ride out with a finite SE and a NaN interval
+# and were pooled under measure = "md" (audit 2026-11-02b A-01). `n_cov_ancova` is the
+# count as the caller received it, before .q_or_na().
+.blank_ancova_md_no_df <- function(es, n_exp, n_nexp, n_cov_ancova) {
+  df <- n_exp + n_nexp - 2 - n_cov_ancova
+  bad <- (!is.na(n_cov_ancova) & n_cov_ancova < 0) | (!is.na(df) & df <= 0)
+  bad <- rep_len(bad %in% TRUE, nrow(es))
+  if (!any(bad)) return(es)
+  for (v in c("md", "md_se", "md_ci_lo", "md_ci_up")) {
+    if (!is.null(es[[v]])) es[[v]][bad] <- NA_real_
+  }
+  es
+}
+
 # Complete the arm sizes from whatever the caller supplied, in the one order every
 # d/g route must agree on: n_sample with ONE known arm determines the other
 # (n_nexp = n_sample - n_exp), n_sample ALONE is split 50/50, and n_sample is completed
@@ -240,10 +261,14 @@
   if (length(adjusted) != length(d)) stop("The length of the 'adjusted' argument is incorrectly specified.")
 
 
+  # Case and surrounding spaces are folded, as for the other method options (audit
+  # 2026-11-02b C-11): "Viechtbauer" stopped every route that goes through here.
+  smd_to_cor_raw <- smd_to_cor
+  smd_to_cor <- .fold_option(smd_to_cor)
   if (!all(smd_to_cor %in% c("viechtbauer", "lipsey_cooper"))) {
     stop(paste0(
       "'",
-      unique(smd_to_cor[!smd_to_cor %in% c("viechtbauer", "lipsey_cooper")]),
+      unique(smd_to_cor_raw[!smd_to_cor %in% c("viechtbauer", "lipsey_cooper")]),
       "' not in tolerated values for the 'smd_to_cor' argument.",
       " Possible inputs are: 'viechtbauer', 'lipsey_cooper'"
     ))

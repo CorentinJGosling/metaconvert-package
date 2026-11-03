@@ -41,7 +41,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab No conversion performed\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 6. Variability indices'\cr
+#'  \code{required input data} \tab See 'Variability indices'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -70,6 +70,12 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
   # log() of a non-positive SD is NaN / -Inf beside a finite SE (R/internal_guards.R)
   mean_sd_exp <- .positive_or_na(mean_sd_exp)
   mean_sd_nexp <- .positive_or_na(mean_sd_nexp)
+  # Var(ln s) exists only for n >= 2. At n = 0 the term n/(n - 1)^2 vanishes, so an arm
+  # with no participant added no uncertainty and the row got the smallest SE of the pool
+  # (n = 1 gave Inf, n < 0 NaN); metafor's VR / CVR refuse such arms (audit 2026-11-02b
+  # A-03). The route contains it whatever Tier-1 does (correct_inputs = FALSE keeps it).
+  n_exp <- ifelse(is.finite(n_exp) & n_exp >= 2, n_exp, NA_real_)
+  n_nexp <- ifelse(is.finite(n_nexp) & n_nexp >= 2, n_nexp, NA_real_)
 
   es <- data.frame(logcvr = rep(NA, length(mean_sd_exp)))
   # es$logcvr = log(mean_sd_exp/mean_exp) + 1/(2 * (n_exp - 1)) - log(mean_sd_nexp/mean_nexp) - 1/(2 * (n_nexp - 1))
@@ -154,7 +160,7 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab No conversion performed\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 6. Variability indices'\cr
+#'  \code{required input data} \tab See 'Variability indices'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -181,6 +187,9 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
                         environment(), "es_variab_from_means_se")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_se_exp))
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
+  # n >= 2 per arm, as in es_variab_from_means_sd() (and no sqrt() of a negative n)
+  n_exp <- ifelse(is.finite(n_exp) & n_exp >= 2, n_exp, NA_real_)
+  n_nexp <- ifelse(is.finite(n_nexp) & n_nexp >= 2, n_nexp, NA_real_)
 
   sd_exp <- .positive_or_na(mean_se_exp) * sqrt(n_exp)
   sd_nexp <- .positive_or_na(mean_se_nexp) * sqrt(n_nexp)
@@ -230,7 +239,7 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab No conversion performed\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 6. Variability indices'\cr
+#'  \code{required input data} \tab See 'Variability indices'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -254,6 +263,9 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
                         environment(), "es_variab_from_means_ci")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_ci_up_exp))
   reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
+  # n >= 2 per arm, as in es_variab_from_means_sd() (and no qt() at df <= 0)
+  n_exp <- ifelse(is.finite(n_exp) & n_exp >= 2, n_exp, NA_real_)
+  n_nexp <- ifelse(is.finite(n_nexp) & n_nexp >= 2, n_nexp, NA_real_)
 
   # .ci_width(): a transposed interval is the same interval
   se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(0.975, n_exp - 1))

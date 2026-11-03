@@ -66,7 +66,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -79,17 +79,17 @@ This function first computes an "adjusted" mean difference (MD),
 Cohen's d (D) and Hedges' g (G) from the adjusted means and standard deviations.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-This function starts by estimating the non-adjusted standard deviation of the two groups (formula 12.24 in Cooper):
+This function starts by estimating the non-adjusted standard deviation of the two groups (Borenstein, 2009, eq. 12.24):
 \deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
 \deqn{mean\_sd\_nexp = \frac{ancova\_mean\_sd\_nexp}{\sqrt{1 - cov\_outcome\_r^2}}}
 
-\strong{To obtain the mean difference}, the following formulas are used (authors' calculations):
+The mean difference and its standard error are (authors' calculations):
 \deqn{md = ancova\_mean\_exp - ancova\_mean\_nexp}
 \deqn{md\_se = \sqrt{\frac{ancova\_mean\_sd\_exp^2}{n\_exp} + \frac{ancova\_mean\_sd\_nexp^2}{n\_nexp}}}
 \deqn{md\_ci\_lo = md - md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
 \deqn{md\_ci\_up = md + md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
 
-\strong{To obtain the Cohen's d}, the following formulas are used (table 12.3 in Cooper):
+Cohen's d and its standard error are (Borenstein, 2009, table 12.3):
 \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * mean\_sd\_exp^2 + (n\_nexp - 1) * mean\_sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 \deqn{cohen\_d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
 \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)*(1-cov\_outcome\_r^2)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
@@ -113,7 +113,7 @@ es_from_ancova_means_sd(
 
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 
 Lai, K., & Kelley, K. (2012). Accuracy in parameter estimation for ANCOVA and ANOVA contrasts: Sample size planning via narrow confidence intervals. British Journal of Mathematical and Statistical Psychology, 65(2), 350-370.
 }

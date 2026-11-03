@@ -62,7 +62,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + NNT + RD\cr
 \tab \cr
-\code{required input data} \tab See 'Section 3. Risk Ratio'\cr
+\code{required input data} \tab See 'Risk Ratio'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -71,7 +71,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 Convert a risk ratio value and 95\% confidence interval to various effect size measures
 }
 \details{
-This function uses the 95\% CI of the (log) risk ratio to obtain the standard error (Section 6.5.2.2 in the Cochrane Handbook).
+This function uses the 95\% CI of the (log) risk ratio to obtain the standard error (Section 6.3.2 in the Cochrane Handbook).
 \deqn{logrr\_se = \frac{\log{rr\_ci\_up} - \log{rr\_ci\_lo}}{2 * qnorm(.975)}}
 
 A lower bound of exactly 0 is read as a small positive bound rounded to zero (a table

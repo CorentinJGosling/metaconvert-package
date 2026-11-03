@@ -12,8 +12,15 @@ test_that("the Fisher scale: estimate, closed-form SE, and k = 2 is atanh", {
   e <- es_from_icc(icc = c(0.8, 0.8, 0.6), n_sample = c(100, 100, 55),
                    n_measurements = c(2, 3, 2), icc_type = "consistency", icc_to_es = "fisher_tf")
   expect_equal(e$icc, c(atanh(0.8), 0.5 * log((1 + 2 * 0.8) / 0.2), atanh(0.6)), tolerance = 1e-14)
-  expect_equal(e$icc_se, c(sqrt(0.5 * (1 / 99 + 1 / 100)), sqrt(0.5 * (1 / 99 + 1 / 200)),
-                           sqrt(0.5 * (1 / 54 + 1 / 55))), tolerance = 1e-14)
+  # Re-pinned on 2026-11-02 (audit D-08, the maintainer's Q5): a consistency ICC takes the
+  # exact variance of ln(F)/2, (trigamma((n - 1)/2) + trigamma((n - 1)(k - 1)/2))/4; an
+  # agreement ICC keeps eq. 2.10 (the values this block pinned before, for consistency)
+  vx <- function(n, k) (trigamma((n - 1) / 2) + trigamma((n - 1) * (k - 1) / 2)) / 4
+  expect_equal(e$icc_se, sqrt(c(vx(100, 2), vx(100, 3), vx(55, 2))), tolerance = 1e-14)
+  ea <- es_from_icc(icc = c(0.8, 0.8, 0.6), n_sample = c(100, 100, 55),
+                    n_measurements = c(2, 3, 2), icc_type = "agreement", icc_to_es = "fisher_tf")
+  expect_equal(ea$icc_se, c(sqrt(0.5 * (1 / 99 + 1 / 100)), sqrt(0.5 * (1 / 99 + 1 / 200)),
+                            sqrt(0.5 * (1 / 54 + 1 / 55))), tolerance = 1e-14)
   expect_equal(e$icc_se_source, rep("closed_form", 3))
   # the variance does not depend on the ICC
   e2 <- es_from_icc(icc = c(0.3, 0.9), n_sample = 100, n_measurements = 2,

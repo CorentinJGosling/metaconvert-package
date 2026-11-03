@@ -1,7 +1,8 @@
-#' Convert a standardized regression coefficient and the standard deviation of the dependent variable into several effect size measures
+#' Convert a standardized regression coefficient into several effect size measures
 #'
 #' @param beta_std a standardized regression coefficient value (binary predictor, no other covariates in the model)
-#' @param sd_dv standard deviation of the dependent variable
+#' @param sd_dv standard deviation of the dependent variable (optional: it cancels from
+#'   the Cohen's d, so any positive value gives the same result; see Details)
 #' @param n_exp number of participants in the experimental/exposed group.
 #' @param n_nexp number of participants in the non-experimental/non-exposed group.
 #' @param smd_to_cor formula used to convert the standardized mean difference into a
@@ -25,6 +26,10 @@
 #' \deqn{unstd\_beta = beta\_std * \frac{sd\_dv}{sd\_dummy}}
 #'
 #' Calculations of the \code{\link{es_from_beta_unstd}} functions are then used.
+#' The standard deviation of the dependent variable cancels in these calculations
+#' (with \eqn{N = n\_exp + n\_nexp}):
+#' \deqn{d = \frac{beta\_std}{sd\_dummy \sqrt{(N - 1)(1 - beta\_std^2)/(N - 2)}}}
+#' so \code{sd_dv} is not needed. A coefficient outside (-1, 1) returns NA.
 #'
 #' @return
 #' A data frame with one row per input value. Each effect size measure listed below
@@ -37,7 +42,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 13. (Un-)Standardized regression coefficient'\cr
+#'  \code{required input data} \tab See '(Un-)Standardized regression coefficient'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -53,19 +58,35 @@
 #' es_from_beta_std(beta_std = 0.35, sd_dv = 0.98, n_exp = 20, n_nexp = 22)
 es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_beta_std) {
+  # Every per-row argument recycled first, the reverse flag included (audit 2026-11-02b,
+  # MAIN-02: a scalar beta_std beside a vector reverse flag was refused, and a length-2
+  # sd_dv over three rows was recycled with R's own warning only).
+  .recycle_present_args(c("beta_std", "sd_dv", "n_exp", "n_nexp", "reverse_beta_std"),
+                        environment(), "es_from_beta_std")
+  if (missing(sd_dv)) sd_dv <- rep(NA_real_, length(beta_std))
   if (missing(reverse_beta_std)) reverse_beta_std <- rep(FALSE, length(beta_std))
   reverse_beta_std[is.na(reverse_beta_std)] <- FALSE
   if (length(reverse_beta_std) == 1) reverse_beta_std = c(rep(reverse_beta_std, length(beta_std)))
   if (length(reverse_beta_std) != length(beta_std)) stop("The length of the 'reverse_beta_std' argument is incorrectly specified.")
 
   beta_std <- ifelse(reverse_beta_std, -beta_std, beta_std)
-
+  # With one binary predictor the standardized coefficient is the point-biserial
+  # correlation, inside (-1, 1); es_from_pt_bis_r() refuses the same bound.
+  beta_std[!is.na(beta_std) & abs(beta_std) >= 1] <- NA_real_
 
   # unstd_beta = beta_std * sd_dv / sd_dummy, so a non-positive SD of the dependent
   # variable negates the coefficient while es_from_beta_unstd() reads sd_dv squared:
   # the pooled SD stays positive and d/g come back exactly sign-reversed with a
   # healthy positive d_se and a correctly ordered CI. See R/internal_guards.R.
+  # A supplied sd_dv that is not positive is still refused.
+  sd_dv_given <- !is.na(sd_dv)
   sd_dv <- .positive_or_na(sd_dv)
+  # sd_dv cancels from d: with b = beta_std sd_dv / sd_dummy, the pooled SD is
+  # sd_dv sqrt((N - 1)(1 - beta_std^2)/(N - 2)), so
+  # d = beta_std / (sd_dummy sqrt((N - 1)(1 - beta_std^2)/(N - 2))) whatever sd_dv is.
+  # A row without it was dropped and the guidance asked for it (audit 2026-11-02b, G-04);
+  # any positive value gives the same d, 1 is used.
+  sd_dv[!sd_dv_given] <- 1
 
   sd_dummy <- sqrt((n_exp - (n_exp^2 / (n_exp + n_nexp))) / (n_exp + n_nexp - 1))
 
@@ -104,7 +125,7 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #' and the standard deviation of the dependent variable.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **The formula used to obtain the Cohen's d is**:
+#' Cohen's d is obtained with:
 #' \deqn{N = n\_exp + n\_nexp}
 #' \deqn{sd\_pooled = \sqrt{\frac{sd\_dv^2 * (N - 1) - unstd\_beta^2 * \frac{n\_exp * n\_nexp}{N}}{N - 2}}}
 #' \deqn{cohen\_d = \frac{unstd\_beta}{sd\_pooled}}
@@ -122,7 +143,7 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 13. (Un-)Standardized regression coefficient'\cr
+#'  \code{required input data} \tab See '(Un-)Standardized regression coefficient'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -138,6 +159,9 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #' es_from_beta_unstd(beta_unstd = 0.7, sd_dv = 0.98, n_exp = 20, n_nexp = 22)
 es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_beta_unstd) {
+  # every per-row argument recycled first (audit 2026-11-02b, MAIN-02)
+  .recycle_present_args(c("beta_unstd", "sd_dv", "n_exp", "n_nexp", "reverse_beta_unstd"),
+                        environment(), "es_from_beta_unstd")
   if (missing(reverse_beta_unstd)) reverse_beta_unstd <- rep(FALSE, length(beta_unstd))
   reverse_beta_unstd[is.na(reverse_beta_unstd)] <- FALSE
 
@@ -282,15 +306,22 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 
   if (missing(n_exp)) n_exp <- rep(NA, length(linreg_t))
   if (missing(n_nexp)) n_nexp <- rep(NA, length(linreg_t))
+  if (missing(n_sample)) n_sample <- rep(NA, length(linreg_t))
   if (missing(sd_iv)) sd_iv <- rep(NA, length(linreg_t))
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_t))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_t))
+  cor_to_smd <- .fold_option(cor_to_smd)
 
   if (!all(cor_to_smd %in% c("cooper", "mathur", "viechtbauer"))) {
     stop(paste0("'",
                 unique(cor_to_smd[!cor_to_smd %in% c("cooper", "mathur", "viechtbauer")]),
                 "' not in tolerated values for the 'cor_to_smd' argument. Possible inputs are: 'cooper', 'mathur', 'viechtbauer'"))
   }
+
+  # The total from the two arms when only they are given, as es_from_pearson_r() does:
+  # df was computed from n_sample alone, so a direct call with n_exp and n_nexp gave no
+  # partial correlation (audit 2026-11-02b, C-13).
+  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
 
   df <- n_sample - n_covariates - 2
 
@@ -357,8 +388,9 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
     cor_to_smd = cor_to_smd
   )
 
+  # sd_iv is not required under unit_type = "sd", where it cancels (C-09).
   nn_miss <- with(dat_cor, which(
-    (cor_to_smd == "mathur" & !is.na(r) & !is.na(sd_iv) &
+    (cor_to_smd == "mathur" & !is.na(r) & (!is.na(sd_iv) | unit_type %in% "sd") &
       !is.na(n_sample) & !is.na(unit_increase_iv) & !is.na(unit_type)) |
       (cor_to_smd == "cooper" & !is.na(r) & !is.na(r_se)) |
       (cor_to_smd == "viechtbauer" & !is.na(r) & !is.na(r_se) & !is.na(n_sample))
@@ -378,7 +410,12 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
       unit_increase_iv = dat_cor$unit_increase_iv[nn_miss],
       unit_type = dat_cor$unit_type[nn_miss],
       cor_to_smd = dat_cor$cor_to_smd[nn_miss],
-      n_exp = dat_cor$n_exp[nn_miss], n_nexp = dat_cor$n_nexp[nn_miss]
+      n_exp = dat_cor$n_exp[nn_miss], n_nexp = dat_cor$n_nexp[nn_miss],
+      # The Fisher term of the mathur variance is the variance of the z of THIS
+      # correlation, 1/(N - q - 3) for a partial r (van Aert & Goos 2023), not the
+      # 1/(N - 3) of a Pearson r: the SE was 0.64x the right one at N = 20, q = 10
+      # (audit 2026-11-02b, C-01). The s_x term keeps N - 1.
+      var_z = zp_se[nn_miss]^2
     )
 
     es$d[nn_miss] <- unlist(res_d[, 1])
@@ -577,10 +614,13 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 
   if (missing(n_exp)) n_exp <- rep(NA, length(linreg_b))
   if (missing(n_nexp)) n_nexp <- rep(NA, length(linreg_b))
+  if (missing(n_sample)) n_sample <- rep(NA, length(linreg_b))
   if (missing(sd_iv)) sd_iv <- rep(NA, length(linreg_b))
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_b))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
 
+  # the total from the arms when only they are given (C-13, see es_from_linreg_t())
+  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
   df <- n_sample - n_covariates - 2
   df[!is.na(n_covariates) & n_covariates < 0] <- NA_real_   # see .q_or_na()
   linreg_b_se <- .ci_width(linreg_b_ci_lo, linreg_b_ci_up) / (2 * qt(.975, df))
@@ -674,10 +714,13 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
 
   if (missing(n_exp)) n_exp <- rep(NA, length(linreg_b))
   if (missing(n_nexp)) n_nexp <- rep(NA, length(linreg_b))
+  if (missing(n_sample)) n_sample <- rep(NA, length(linreg_b))
   if (missing(sd_iv)) sd_iv <- rep(NA, length(linreg_b))
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_b))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
 
+  # the total from the arms when only they are given (C-13, see es_from_linreg_t())
+  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
   df <- n_sample - n_covariates - 2
   linreg_b_pval <- .pval_or_na(linreg_b_pval)  # se = |b / t|: p <= 0 or p >= 1 is degenerate
   # The upper tail directly, as every sibling p-value route does: qt(1 - p / 2, df) rounds

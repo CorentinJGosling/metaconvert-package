@@ -132,9 +132,10 @@ test_that("a raw coefficient is refused rather than written into a Bonett pool",
 })
 
 test_that("the refusal explains the scale rather than blaming the extraction", {
-  # two warnings fire: the pre-existing unknown-type notice, and the new scale
-  # refusal. Capture both so neither escapes the test, and pin the wording of
-  # the one that carries the diagnosis.
+  # The scale refusal fires alone: the "Unknown user_es_original_measure_crude" notice
+  # that used to precede it called 'alpha' an unknown type under measure = "alpha"
+  # (audit 2026-11-02b, MAIN-03). Capture every warning so none escapes the test, and
+  # pin the wording of the one that carries the diagnosis.
   w <- capture_warnings(
     convert_df(mk_user_dat(), measure = "alpha", verbose = FALSE,
                split_adjusted = FALSE))
@@ -142,7 +143,7 @@ test_that("the refusal explains the scale rather than blaming the extraction", {
   expect_true(any(grepl("set to NA instead of being written onto the", w, fixed = TRUE)))
   # the escape hatch must be described as the dataset-wide switch it is
   expect_true(any(grepl("dataset-wide change of analysis scale", w, fixed = TRUE)))
-  expect_true(any(grepl("Unknown user_es_original_measure_crude", w, fixed = TRUE)))
+  expect_false(any(grepl("Unknown user_es_original_measure_crude", w, fixed = TRUE)))
 })
 
 test_that("under alpha_to_es = 'raw' the passthrough is legitimate and allowed", {
@@ -154,10 +155,13 @@ test_that("under alpha_to_es = 'raw' the passthrough is legitimate and allowed",
 })
 
 test_that("measures whose scale is fixed by the measure name still pass through", {
+  # An empty type: a label that names no measure ('unknown_thing' here before) is
+  # refused since audit 2026-11-02b (C-03, maintainer's decision Q2 = A); an empty one
+  # keeps the passthrough this block is about.
   d <- data.frame(
     study_id = c("a", "b"), n_exp = 50, n_nexp = 50,
     user_es_crude = c(0.4, 0.5), user_se_crude = c(0.1, 0.1),
-    user_es_original_measure_crude = c("unknown_thing", "unknown_thing"),
+    user_es_original_measure_crude = c(NA_character_, NA_character_),
     user_es_target_measure_crude = c("g", "g")
   )
   s <- suppressWarnings(summary(

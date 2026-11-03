@@ -28,6 +28,9 @@ es_from_user_adj(
   prop_to_es = "raw",
   omega_to_es = "bonett",
   smd_var = "borenstein",
+  sd_iv,
+  unit_increase_iv,
+  unit_type,
   measure,
   user_es_measure_adj
 )
@@ -94,6 +97,15 @@ standard error or confidence interval is converted into a standardized mean
 difference: \code{"borenstein"} (default) or \code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}).
 A d or g entered by the user keeps its own standard error.}
 
+\item{sd_iv}{standard deviation of the independent variable, for an entered r or z
+converted with \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
+
+\item{unit_increase_iv}{size of the increase in the independent variable that the
+Cohen's d describes, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
+
+\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default) or
+\code{"sd"}, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
+
 \item{measure}{deprecated alias for \code{user_es_target_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.}
 
 \item{user_es_measure_adj}{deprecated alias for \code{user_es_original_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.}
@@ -109,7 +121,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab Depends on the entered measure (see details)\cr
 \tab \cr
-\code{required input data} \tab See 'Section 24. User's input (adjusted)'\cr
+\code{required input data} \tab See 'Adjusted: User's input'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -119,17 +131,27 @@ Enter a reported adjusted effect size, with optional conversion
 }
 \details{
 This function takes an adjusted effect size reported by a study, with its
-standard error or 95\% CI. When \code{user_es_original_measure_adj} is one of d,
-g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or
-nnt, the value is converted into other measures; which ones depends on the
-measure entered (see Note). A value entered as prop, alpha, omega, icc, sem, rp, zp,
-logvr or logcvr is passed through unchanged only when it is the measure requested,
-and returned as NA with a warning otherwise. Any other label is passed through
-unchanged, with a warning. The sample sizes and the baseline risk are used only for
-the conversions.
+standard error or 95\% CI. The type entered in \code{user_es_original_measure_adj} is
+read without regard to case, spaces or punctuation, and common names are recognised
+("odds ratio", "Hedges' g", "risk ratio", "mean difference", "correlation", ...).
+When it is one of d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr,
+loghr, r, z, rd or nnt, the value is converted into other measures; which ones depends
+on the measure entered (see Note). A partial correlation (rp) and its Fisher's z (zp)
+are converted into each other only. A value entered as prop, alpha, omega, icc, sem,
+logvr or logcvr is passed through unchanged only when it is the measure requested.
+Under any other measure these values are returned as NA with a warning, and so is a
+value whose type names no measure ("smd" among them, since it does not say whether
+the value is a d or a g). A value with an empty type is passed through unchanged, as
+a value of the measure requested. The sample sizes and the baseline risk are used
+only for the conversions.
 
 For or, rr, irr and hr, the standard error must be on the log scale. If you
 enter the 95\% CI bounds instead, they are log-transformed automatically.
+
+A correlation of 1 or -1 is kept without a standard error, so it is not pooled, and
+a value beyond 1 or -1 is returned as NA, as by \code{\link{es_from_pearson_r}}. With
+\code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
+\code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}.
 }
 \note{
 The entered measure decides which targets are reachable, and no entered measure
@@ -139,39 +161,46 @@ line of \code{summary()} instead of pooling it (\code{guidance = TRUE} names the
 columns that would allow it to be estimated). The combinations that return NA are:
 
 \itemize{
-\item \strong{d, g, md, r, z} reach the SMD and correlation families and
+\item \code{d}, \code{g}, \code{md}, \code{r} and \code{z} reach the SMD and correlation families and
 \code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
 \code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
 \code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
 entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
 gives neither.
-\item \strong{dw, gw} (within-subject SMD) reach the SMD family only:
+\item \code{dw} and \code{gw} (within-subject SMD) reach the SMD family only:
 \code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
 \emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
 \eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
 \code{z}, \code{logor}, \code{logrr}, \code{nnt} and \code{rd} return NA: the
 point-biserial and Cox maps both assume two independent groups of size
 \code{n_exp} and \code{n_nexp}, so neither is defined for a paired SMD.
-\item \strong{mdw} (within-subject raw mean difference) reaches \code{mdw} and
+\item \code{mdw} (within-subject raw mean difference) reaches \code{mdw} and
 \code{md} only. Standardizing it needs the within-subject standardizer, which is
 not an input here; enter the value as \code{md} with \code{n_exp} and
 \code{n_nexp} if the between-group standardization is what is wanted.
-\item \strong{rr, logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
+\item \code{rr} and \code{logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
 only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
-\item \strong{rd, nnt} likewise stay inside the binary family (\code{nnt},
+\item \code{rd} and \code{nnt} likewise stay inside the binary family (\code{nnt},
 \code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
-\item \strong{irr, logirr, hr, loghr} are carried through unconverted: no other
+\item \code{irr}, \code{logirr}, \code{hr} and \code{loghr} are carried through unconverted: no other
 measure is identified from a rate or a hazard ratio without the underlying
 time-to-event data.
-\item Any \code{user_es_original_measure_adj} outside the list above is exported
-unchanged, value and variance, with a warning, except for \code{measure = "alpha"},
-\code{"omega"}, \code{"icc"} or \code{"prop"} under a non-identity transform, where
-the value is refused (see \code{alpha_to_es} above).
+\item \code{rp} and \code{zp} reach each other only.
+\item A \code{user_es_original_measure_adj} that names no measure returns NA with a
+warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
+with a warning unless it is the measure requested. Otherwise such a value, and a
+value with an empty type, is passed through unchanged, value and variance. An
+empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"} or
+\code{"hr"}, whose analysis scale is the log scale, and every passthrough is
+refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
+\code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
 }
 }
 \examples{
 dat = data.frame(user_es_original_measure_adj = "or", user_es_adj = 2.5,
                  user_ci_lo_adj = 1.2, user_ci_up_adj = 5.2,
                  n_exp = 120, n_nexp = 44)
+# the message on or_to_cor concerns the correlations computed beside g: without
+# n_cases or n_controls they fall back on "digby"
 summary(convert_df(dat, measure = "g"))
 }

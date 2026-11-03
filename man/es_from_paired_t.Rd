@@ -61,7 +61,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 16. Paired: Paired F- or t-test'\cr
+\code{required input data} \tab See 'Paired: Paired F- or t-test'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -70,12 +70,12 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 Convert the paired t statistics of two independent groups into several effect size measures
 }
 \details{
-This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate the Cohen's d,} the following formulas are used (Cooper et al., 2019,
+Cohen's d is obtained with the following formulas (Borenstein, 2009, table 12.2,
 for the estimates; Morris & DeShon, 2002, for the variances, which differ from those of
-table 12.2 in Cooper except at a pre-post correlation of 0.5):
+that table except at a pre-post correlation of 0.5):
 \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 \deqn{cohen\_d\_se\_exp = \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_exp^2}{2 * n\_exp}}}
@@ -92,7 +92,7 @@ The Cohen's d obtained from a paired t-test strongly depends on the pre-post cor
 When \code{r_pre_post_exp} / \code{r_pre_post_nexp} are missing, 0.8 is assumed; run
 sensitivity analyses with other plausible values.
 
-\strong{No \code{pool_sd} argument.} A paired t statistic gives each arm's ratio of mean change
+There is no \code{pool_sd} argument: a paired t statistic gives each arm's ratio of mean change
 to SD of change, but not the ratio of the two arms' SDs, so an SD pooled across arms
 cannot be recovered. Each arm is standardized by its own SD and the two values are
 subtracted; this matches the pooled version only when the arms' SDs are equal.
@@ -106,7 +106,7 @@ The remaining effect size measures are then derived as in \code{\link[=es_from_c
 es_from_paired_t(paired_t_exp = 2.1, paired_t_nexp = 4.2, n_exp = 20, n_nexp = 22)
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

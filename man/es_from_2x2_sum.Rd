@@ -37,7 +37,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab D + G + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 7. Contingency (2x2) table or proportions'\cr
+\code{required input data} \tab See 'Contingency (2x2) table or proportions'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }

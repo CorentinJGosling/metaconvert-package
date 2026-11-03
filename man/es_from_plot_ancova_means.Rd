@@ -96,7 +96,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 22. From plot: adjusted means and dispersion (adjusted)'\cr
+\code{required input data} \tab See 'Adjusted: From plot: adjusted means'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -109,7 +109,7 @@ This function converts the bounds of the error bars read from a plot into standa
 Then, a mean difference (MD), Cohen's d (D), and Hedges' g (G) are estimated.
 Odds ratio (OR) and correlation coefficients (R/Z) are converted from the Cohen's d value.
 
-\strong{To convert the bound of an error bar into a standard deviation,}
+To convert the bound of an error bar into a standard deviation,
 this function always prioritizes information from the \code{plot_ancova_mean_sd_*} arguments,
 then those from the \code{plot_ancova_mean_se_*} arguments,
 then those from the \code{plot_ancova_mean_ci_*} arguments. The priority is applied

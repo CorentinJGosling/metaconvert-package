@@ -22,6 +22,8 @@ Convenience wrapper around \code{summary.metaConvert(x, ...)}.
 }
 \examples{
 ### get the full output as a dataframe
+# (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+# and two rows that the input checks flag as invalid: see ?df.haza)
 as.data.frame(convert_df(df.haza, measure = "g"))
 }
 \seealso{

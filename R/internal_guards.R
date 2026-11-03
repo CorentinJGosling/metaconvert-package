@@ -222,23 +222,167 @@
 # argument can go wrong unnoticed.
 .unit_type_values <- function() c("sd", "raw_scale", "value", "raw_data")
 
+# Case and surrounding spaces are folded first (audit 2026-11-02, Q3): "SD" and " sd"
+# are the most common spellings of "sd", and they used to be read as raw units, i.e. the
+# Mathur d divided by sd_iv with no error. The folded value is RETURNED, so a caller must
+# use the return value (unit_type <- .validate_unit_type(unit_type)); a caller that only
+# validates would accept "SD" and still compare the unfolded string against "sd".
+# A value that is still unreadable after folding is an error for the argument. For a
+# column (column = TRUE), convert_df() reads the cells through .read_method_column()
+# below, which leaves the row without an estimate; this branch only warns and blanks the
+# cell, for a caller that hands the column on cell by cell.
 .validate_unit_type <- function(x, arg_name = "unit_type", column = FALSE) {
   if (is.null(x) || length(x) == 0) return(invisible(x))
+  raw <- x
+  x <- .fold_option(x)
   bad_i <- !is.na(x) & !(x %in% .unit_type_values())
   if (!any(bad_i)) return(invisible(x))
-  bad <- unique(x[bad_i])
+  bad <- unique(as.character(raw[bad_i]))
   msg <- paste0("'", paste(bad, collapse = "', '"), "' not in tolerated values for the '",
                 arg_name, "' argument. Possible inputs are: ",
                 paste0("'", .unit_type_values(), "'", collapse = ", "),
                 " ('value', 'raw_data' and 'raw_scale' are synonyms).")
   if (column) {
-    warning(msg, " Those rows are treated as raw units, which is what every ",
-            "non-'sd' value does; supply 'sd' if the increase is in SD units.",
-            call. = FALSE)
+    warning(msg, " Those cells are set to missing.", call. = FALSE)
     x[bad_i] <- NA
     return(invisible(x))
   }
   stop(msg, call. = FALSE)
+}
+
+# ---- Per-row method columns and the matching arguments (audit 2026-11-02, Q3) ----------
+#
+# convert_df() reads nine formula options from a column of the dataset when one is
+# present (?convert_df, "Choosing a conversion formula study by study"). A cell is read
+# like the argument: case and surrounding spaces folded, the synonyms the routes accept
+# kept. Before, a cell such as 'Cooper' or 'Viechtbauer' stopped the whole run inside a
+# route, a factor column could not take the argument in its blank cells, and
+# pre_post_to_smd as a factor reached the routes as its integer codes.
+#
+# The accepted spellings are the ones each route's own check accepts (aliases included);
+# tests/testthat/test-audit-2026-11-02b-fx5.R calls every listed value through
+# convert_df(), so a value a route refuses would show there.
+.method_option_values <- function() {
+  list(
+    rr_to_or        = c("metaumbrella", "transpose", "grant", "dipietrantonj"),
+    or_to_rr        = c("metaumbrella_cases", "metaumbrella_exp", "transpose", "grant",
+                        "dipietrantonj"),
+    or_to_cor       = c("bonett", "pearson", "digby", "lipsey_cooper"),
+    smd_to_cor      = c("viechtbauer", "lipsey_cooper"),
+    smd_var         = c("borenstein", "hedges_olkin", "hedges-olkin", "viechtbauer"),
+    smd_denom       = c("pooled", "glass", "control", "glass_robust", "control_robust"),
+    pre_post_to_smd = c("bonett", "morris_drm", "cooper", "morris_dz", "morris_dav"),
+    cor_to_smd      = c("viechtbauer", "cooper", "mathur"),
+    unit_type       = .unit_type_values()
+  )
+}
+
+# What the messages list for each option, aliases in parentheses. (The unit_type entry is
+# assigned apart: tests/testthat/test-method-defaults-consistency.R reads every quoted
+# string assigned to unit_type in the sources as a spelling of the option.)
+.method_option_labels <- function() {
+  labs <- c(
+    rr_to_or        = "'metaumbrella', 'transpose', 'grant', 'dipietrantonj'",
+    or_to_rr        = "'metaumbrella_cases', 'metaumbrella_exp', 'transpose', 'grant', 'dipietrantonj'",
+    or_to_cor       = "'bonett', 'pearson', 'digby', 'lipsey_cooper'",
+    smd_to_cor      = "'viechtbauer', 'lipsey_cooper'",
+    smd_var         = "'borenstein', 'hedges_olkin' (alias 'viechtbauer')",
+    smd_denom       = "'pooled', 'glass' (alias 'control'), 'glass_robust' (alias 'control_robust')",
+    pre_post_to_smd = "'bonett', 'morris_drm' (alias 'cooper'), 'morris_dz', 'morris_dav'",
+    cor_to_smd      = "'viechtbauer', 'cooper', 'mathur'"
+  )
+  labs[["unit_type"]] <- "'sd', 'raw_scale' (aliases 'value', 'raw_data')"
+  labs
+}
+
+# Fold a formula option: a factor becomes its labels, case and surrounding spaces are
+# folded, and an empty cell is missing.
+.fold_option <- function(x) {
+  out <- tolower(trimws(as.character(x)))
+  out[!is.na(out) & !nzchar(out)] <- NA_character_
+  out
+}
+
+# A formula option given as an argument of convert_df(): one readable value, returned
+# folded. Anything else stops on one line that names the argument.
+.validate_method_argument <- function(value, arg_name) {
+  allowed <- .method_option_values()[[arg_name]]
+  if (length(value) != 1L) {
+    stop("The '", arg_name, "' argument must be a single value (a different value per ",
+         "row goes in a column of the dataset named '", arg_name, "').", call. = FALSE)
+  }
+  folded <- .fold_option(value)
+  if (is.na(folded) || !folded %in% allowed) {
+    stop("'", as.character(value), "' not in tolerated values for the '", arg_name,
+         "' argument. Possible inputs are: ", .method_option_labels()[[arg_name]], ".",
+         call. = FALSE)
+  }
+  folded
+}
+
+# A formula option given as a column of the dataset: each cell folded, a blank cell
+# filled with the (validated) argument. A cell still unreadable is replaced by the
+# argument so that no route stops on it, and is returned in `bad`: convert_df() then
+# gives the row no effect size and says so (maintainer's decision Q3: an unreadable
+# cell must not be read as some other formula, raw units of unit_type included).
+.read_method_column <- function(cells, arg_name, default) {
+  allowed <- .method_option_values()[[arg_name]]
+  raw <- as.character(cells)
+  out <- .fold_option(cells)
+  out[is.na(out)] <- default
+  bad <- !out %in% allowed
+  out[bad] <- default
+  list(values = out, bad = bad, raw = raw)
+}
+
+# The arguments of convert_df() that apply to the whole dataset and are read inside its
+# with(x, ...) route calls. A column of the dataset with one of these names would take
+# the argument's place there (audit 2026-11-02, G-03), so convert_df() sets such a column
+# aside during the route calls. tests/testthat/test-audit-2026-11-02b-fx5.R walks the
+# body of convert_df() and fails if a with() call reads a formal missing from this list.
+.convert_df_with_arguments <- function() {
+  c("max_asymmetry", "pool_sd", "prop_to_es", "alpha_to_es", "omega_to_es",
+    "alpha_se_source", "omega_se_source", "icc_to_es", "icc_agreement_se",
+    "sem_to_es", "sem_df", "med_to_mean")
+}
+
+# A logical argument of convert_df(): a single TRUE or FALSE, else one line naming it.
+.validate_flag_argument <- function(value, arg_name) {
+  if (length(value) != 1L) {
+    stop("The '", arg_name, "' argument must be a single TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.logical(value) || is.na(value)) {
+    stop("'", paste(as.character(value), collapse = "', '"), "' not in tolerated values ",
+         "for the '", arg_name, "' argument. It must be TRUE or FALSE.", call. = FALSE)
+  }
+  value
+}
+
+# yates_chisq is also a column of the dataset, whose cells .check_data() reads as
+# TRUE / FALSE from TRUE/FALSE, 1/0, yes/no, y/n and t/f in any case: the argument
+# accepts the same spellings, so one value means one thing in both places (audit
+# 2026-11-02, G-13: 'yes' was read as NA, then as no correction).
+.validate_yates_argument <- function(value) {
+  key <- if (length(value) == 1L) tolower(trimws(as.character(value))) else NA_character_
+  if (!is.na(key) && key %in% c("1", "true", "t", "yes", "y")) return(TRUE)
+  if (!is.na(key) && key %in% c("0", "false", "f", "no", "n")) return(FALSE)
+  stop("'", paste(as.character(value), collapse = "', '"), "' not in tolerated values ",
+       "for the 'yates_chisq' argument. It must be TRUE or FALSE (1/0 and yes/no are ",
+       "also read, as in the column of the same name).", call. = FALSE)
+}
+
+# A single value among the options of an argument, else one line naming it.
+.validate_choice_argument <- function(value, arg_name, choices) {
+  if (length(value) != 1L) {
+    stop("The '", arg_name, "' argument must be a single value. Possible inputs are: ",
+         paste0("'", choices, "'", collapse = ", "), ".", call. = FALSE)
+  }
+  if (is.na(value) || !as.character(value) %in% choices) {
+    stop("'", paste(as.character(value), collapse = "', '"), "' not in tolerated values ",
+         "for the '", arg_name, "' argument. Possible inputs are: ",
+         paste0("'", choices, "'", collapse = ", "), ".", call. = FALSE)
+  }
+  as.character(value)
 }
 
 

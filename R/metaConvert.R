@@ -19,9 +19,9 @@
 #'   measure can be estimated. It covers the measures of the \code{measure = "d"}
 #'   hierarchy; for the others, use \code{data_extraction_sheet(measure = "all")}.
 #' - \code{\link{pool_arms}()} pools or splits the arms of multi-arm trials.
-#' - \code{\link{aggregate_df}()} aggregates dependent effect sizes with
-#'   Borenstein's formulas, whether they come from several subgroups or from the
-#'   same participants.
+#' - \code{\link{aggregate_df}()} aggregates dependent effect sizes: several subgroups
+#'   or outcomes with Borenstein's formulas, several time points by generalized least
+#'   squares under a first-order autoregressive correlation.
 #' - \code{\link{es_formulas}()} shows how much each effect size depends on the
 #'   choice of conversion formula.
 #' - \code{\link{compare_df}()} flags the differences between two datasets

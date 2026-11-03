@@ -24,6 +24,9 @@
 ## symmetric items and 0.50 x under an RCADS-like floor. df = n - 1 (the default,
 ## sem_df = "n") is conservative there (1.5 - 3 x) and exact for the test-retest
 ## designs the SEM exists for (k = 2 occasions gives (n - 1)(k - 1) = n - 1 anyway).
+## Not on binary items that few respondents endorse: 0.54 - 0.77 x at 2 - 5% endorsement
+## (D-11 of the audit of 2026-11-02), so the help pages no longer call it conservative
+## without that condition.
 ## The truth for alpha-based SEMs on ordinal items lies between the two. Simulation
 ## study 13 (lot 3, 2026-09-28) measures it over formats, k and n (13b: "nk" 0.92-1.01 x
 ## for normal or symmetric items, 0.71-0.83 skewed, 0.48-0.59 severe floor, 0.34-0.46
@@ -250,7 +253,9 @@
 #' for one from alpha or omega, where the strict parallel-items model gives
 #' \eqn{df = (n - 1)(k - 1)} with k the number of items. That model is optimistic for
 #' skewed or binary items, where \code{"nk"} gives too small a standard error and can
-#' inflate the heterogeneity of a pool. The default \code{"n"} is conservative.
+#' inflate the heterogeneity of a pool. The default \code{"n"} is conservative for
+#' Likert-type items, but it too can give too small a standard error for binary items
+#' that few respondents endorse, whose score distribution is strongly skewed.
 #' \code{"nk"} reproduces the strict model, as does
 #' \code{\link{compute_sem}(n_measurements = n_items)}.
 #'
@@ -357,6 +362,11 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
 #' (the width of the limits does not depend on it).
 #' Two occasions, so \eqn{df = n - 1} whatever \code{sem_df} says.
 #'
+#' @references
+#' de Vet, H. C. W., Terwee, C. B., Knol, D. L., & Bouter, L. M. (2006). When to use
+#' agreement versus reliability measures. Journal of Clinical Epidemiology, 59(10),
+#' 1033-1039.
+#'
 #' @inheritParams es_from_sem
 #' @param sd_diff standard deviation of the test-retest differences
 #' @param loa_lo,loa_up 95% Bland-Altman limits of agreement of the differences
@@ -423,10 +433,13 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #' \code{summary(flags = TRUE)} notes internal-consistency SEMs and pools that mix the
 #' two kinds.
 #'
-#' With an absolute-agreement ICC, \eqn{SD \sqrt{1 - ICC}} falls short of the
-#' agreement SEM, because the SD leaves out the systematic difference between occasions
-#' (7.93 against 8.15 in the example of de Vet et al., 2006; see also Mokkink et al.,
-#' 2024). For two occasions, give the mean difference between them in
+#' The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}, computed with an
+#' absolute-agreement ICC and the SD pooled over the test and retest scores, as the
+#' agreement SEM (Mokkink et al., 2024). An SD that does not contain the systematic
+#' difference between the occasions, such as the SD of one occasion or the two
+#' occasions' SDs pooled, makes the product fall short of the agreement SEM (7.93
+#' against 8.15 in the example of de Vet et al., 2006). For two occasions, give the mean
+#' difference between them in
 #' \code{retest_mean_diff}: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}.
 #' Neither form repairs the standard error when the occasions are a random facet: the
 #' occasion variance then rests on a single degree of freedom, and the standard error
@@ -453,8 +466,9 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #' equation modeling: An alternative to coefficient alpha. Psychometrika, 74(1), 155-167.
 #'
 #' Mokkink, L. B., Elsman, E. B. M., & Terwee, C. B. (2024). COSMIN guideline for
-#' systematic reviews of outcome measurement instruments: user manual, version 2.0.
-#' Available from www.cosmin.nl.
+#' systematic reviews of patient-reported outcome measures version 2.0. Quality of Life
+#' Research, 33(11), 2929-2939. doi:10.1007/s11136-024-03761-6. The user manual of the
+#' same version is available from www.cosmin.nl.
 #'
 #' Schmidt, F. L., Le, H., & Ilies, R. (2003). Beyond alpha: An empirical examination of
 #' the effects of different sources of measurement error on reliability estimates for
@@ -497,7 +511,11 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
   kk <- suppressWarnings(as.numeric(a$k))
   type <- rep(NA_character_, len)
   if (identical(reliability_type, "icc")) {
-    it <- .normalise_icc_type(a$icc_type, warn = FALSE)
+    # An unreadable label warns on a direct call (D-12, audit 2026-11-02): it decides
+    # the Spearman-Brown step-down, so read as the default single-measures agreement it
+    # gave a 37% too small SEM in silence. convert_df() stores the column normalised (an
+    # unreadable cell as a blank, which V49 names), so its runs do not see the warning.
+    it <- .normalise_icc_type(a$icc_type, warn = TRUE)
     avg <- .icc_is_average(it) & is.finite(kk) & kk >= 2 & is.finite(rho)
     rho[avg] <- .icc_step_down(rho[avg], kk[avg])
     rho[.icc_is_average(it) & !avg] <- NA_real_         # an average ICC needs its k
@@ -565,7 +583,7 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 #'   bounds \code{sem_pi_lo}, \code{sem_pi_up}, \code{sdc_pi_lo}, \code{sdc_pi_up}.
 #' @details
 #' To reproduce a published meta-analysis of the MDC95 on the raw scale, with Wald
-#' intervals and a normal prediction interval (for example Wang et al., BMJ 2026, on the
+#' intervals and a normal prediction interval (for example Wang et al., 2026, on the
 #' PHQ-9), enter each study's SDC and interval (\code{sdc}, \code{sdc_level},
 #' \code{sdc_ci_lo}, \code{sdc_ci_up}) in
 #' \code{convert_df(measure = "sem", sem_to_es = "raw")}, fit
@@ -573,6 +591,17 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 #' \code{sem_to_es = "raw"} and \code{pi_type = "default"} (and \code{z = 1.64} for an
 #' MDC90 computed with 1.64). A standard error that a study bootstrapped from its own
 #' data cannot be reproduced without that study's interval.
+#' @references
+#' Higgins, J. P. T., Thompson, S. G., & Spiegelhalter, D. J. (2009). A re-evaluation of
+#' random-effects meta-analysis. Journal of the Royal Statistical Society: Series A,
+#' 172(1), 137-159.
+#'
+#' Riley, R. D., Higgins, J. P. T., & Deeks, J. J. (2011). Interpretation of random
+#' effects meta-analyses. BMJ, 342, d549.
+#'
+#' Wang, Y., Wu, Y., Gonzalez-Dominguez, N. P., et al. (2026). Minimal detectable change
+#' of the Patient Health Questionnaire-9, Patient Health Questionnaire-8, and Patient
+#' Health Questionnaire-2: individual patient data meta-analysis. BMJ, 394, e100119.
 #' @export sem_backtransform
 #' @md
 #' @examples
@@ -633,7 +662,9 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 #' and returns, for each MIC, the share of populations whose true SDC is below it.
 #'
 #' @param x an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of SEM
-#'   estimates from \code{convert_df(measure = "sem")}.
+#'   estimates from \code{convert_df(measure = "sem")}. As in
+#'   \code{\link{reliability_heterogeneity}}, the variances of nested random effects are
+#'   added, and a fit with one between-study variance per level of a factor is refused.
 #' @param mic one or more minimal important changes, in score units (the metric of the
 #'   SEM: raw score, not a T-score, unless the SEMs are).
 #' @param level,z the confidence level of the SDC and its critical value, as in

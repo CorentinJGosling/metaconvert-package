@@ -16,8 +16,9 @@
 #' @param es name of the column of effect sizes (default `"es"`).
 #' @param se name of the column of standard errors (default `"se"`).
 #' @param cor_unit correlation between effect sizes from the same cluster (default
-#'   0.8). Used when `dependence = "outcomes"`; with `dependence = "times"` it is a
-#'   fallback when the data have no `cor_unit` column (see Details); ignored when
+#'   0.8): between any two outcomes when `dependence = "outcomes"`; between two time
+#'   points one unit of `time_agg` apart when `dependence = "times"`, where a
+#'   `cor_unit` column of the data takes precedence (see Details); ignored when
 #'   `dependence = "subgroups"`.
 #' @param col_mean names of the columns to summarise by their mean within each
 #'   cluster.
@@ -40,8 +41,9 @@
 #'   the `col_mean`, `col_weighted_mean`, `col_sum`, `col_min` and `col_max`
 #'   summaries (default `TRUE`). It does not govern the effect sizes: in every
 #'   dependence mode, a row whose `es` or `se` is missing, or whose `se` is not a
-#'   finite positive number, is dropped from its cluster with a warning (a cluster
-#'   with no usable row returns `NA`).
+#'   finite positive number, is dropped from its cluster, from the effect size and
+#'   from these summaries alike, with a warning (a cluster with no usable row returns
+#'   `NA`).
 #'
 #' @details
 #' `aggregate_df()` combines the effect sizes of each cluster (all rows sharing the
@@ -51,17 +53,21 @@
 #'   time point (e.g. several outcome measures), combined with the correlation
 #'   `cor_unit`;
 #' - `"times"`: effect sizes from the same participants at different time points
-#'   (e.g. an RCT with several follow-up waves). This requires a `time_agg` column
-#'   (the time point of each effect size) and a `cor_unit` column giving the
-#'   within-cluster correlation (constant within each cluster; the `cor_unit`
-#'   argument is used if the column is absent);
+#'   (e.g. an RCT with several follow-up waves), given in a `time_agg` column. They
+#'   are combined by generalized least squares under a first-order autoregressive
+#'   correlation, as metafor's `aggregate()` does with `struct = "CAR"`: two time
+#'   points t units of `time_agg` apart are correlated `cor_unit^t`, and some weights
+#'   can be negative, so the combined value can fall outside the range of the
+#'   cluster's estimates. A `cor_unit` column, constant within each cluster, takes
+#'   precedence over the argument;
 #' - `"subgroups"`: effect sizes from independent subgroups (e.g. one for boys and
 #'   one for girls); `cor_unit` is ignored.
 #'
 #' If you are working with ratio measures, the column passed to `es` must hold the
 #' effect sizes on the log scale.
 #'
-#' **Which columns survive.** `aggregate_df()` returns the aggregating factor, the
+#' ## Which columns survive
+#' `aggregate_df()` returns the aggregating factor, the
 #' aggregated effect size and its standard error, and nothing else. Every other
 #' column of the input, including the moderators a meta-regression will need, is
 #' dropped without warning: a 40-column `summary()` frame comes back with four
@@ -77,8 +83,8 @@
 #' A row whose standard error is missing, non-positive or non-finite is dropped
 #' from its cluster with a warning. A cluster whose correlation structure is
 #' invalid gets an `NA` estimate and SE, with a warning. For `"outcomes"`, the
-#' common correlation must lie between -1/(k-1) and 1, k being the number of
-#' outcomes retained (the lower bound itself is allowed). For `"times"`, the
+#' common correlation must be greater than -1/(k-1) and at most 1, k being the
+#' number of outcomes retained. For `"times"`, the
 #' correlation matrix must be finite and positive definite: negative correlations
 #' require integer time differences, and repeated time points or a correlation of
 #' 1 make the matrix singular.
@@ -109,6 +115,8 @@
 #' @md
 #'
 #' @examples
+#' # rows of df.haza without a crude effect size are left out of their cluster, and a
+#' # warning counts them; ?df.haza describes the two rows the input checks flag
 #' res <- summary(convert_df(df.haza, measure = "d"))
 #' aggregate_df(res, dependence = "outcomes", cor_unit = 0.8,
 #'              agg_fact = "study_id", es = "es_crude", se = "se_crude",
@@ -254,6 +262,62 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   ans
 }
 
+# The rows a cluster's combination keeps: an effect size and a finite positive SE, the
+# rule of .unique_es_subgroups() / _outcomes() / _times(). The moderators are summarised
+# over the same rows (audit 2026-11-02, G-09): they were summarised over the whole
+# cluster, so a subgroup left out of the combination for its missing es still added its
+# 400 participants and its mean age to the cluster's moderators, while
+# metafor::aggregate.escalc() drops such a row from every variable.
+.agg_usable <- function(x) {
+  !is.na(x$es) & !is.na(x$se) & is.finite(x$se) & x$se > 0
+}
+
+# The moderator summaries of the aggregated clusters, over the rows `x` passed in (the
+# usable rows of the clusters with more than one row). A cluster with no usable row is
+# absent from these frames; the merge with the combined estimates keeps it (all.x),
+# with NA moderators, as its estimate is NA.
+.agg_moderator_frames <- function(x, agg_fact, col_mean, col_weighted_mean, weights,
+                                  col_sum, col_min, col_max, col_fact, na.rm) {
+  out <- list()
+  if (nrow(x) == 0) return(out)
+  by_agg <- list(agg = x[, agg_fact])
+  if (any(!is.na(col_mean))) {
+    df_mean <- aggregate.data.frame(x[, col_mean], by = by_agg, FUN = .mean_na, na.rm = na.rm)
+    colnames(df_mean) <- c("agg", col_mean)
+    out$mean <- df_mean
+  }
+  if (any(!is.na(col_weighted_mean))) {
+    out$w_mean <- .agg_weighted_means(x, agg_fact, col_weighted_mean, weights, na.rm)
+  }
+  if (any(!is.na(col_sum))) {
+    df_sum <- aggregate.data.frame(x[, col_sum], by = by_agg, FUN = .sum_na, na.rm = na.rm)
+    colnames(df_sum) <- c("agg", col_sum)
+    out$sum <- df_sum
+  }
+  if (any(!is.na(col_min))) {
+    df_min <- aggregate.data.frame(x[, col_min], by = by_agg, FUN = .min_na, na.rm = na.rm)
+    colnames(df_min) <- c("agg", col_min)
+    out$min <- df_min
+  }
+  if (any(!is.na(col_max))) {
+    df_max <- aggregate.data.frame(x[, col_max], by = by_agg, FUN = .max_na, na.rm = na.rm)
+    colnames(df_max) <- c("agg", col_max)
+    out$max <- df_max
+  }
+  if (any(!is.na(col_fact))) {
+    df_fact <- aggregate.data.frame(x[, col_fact], by = by_agg, FUN = .agg.fact, na.rm = na.rm)
+    colnames(df_fact) <- c("agg", col_fact)
+    out$fact <- df_fact
+  }
+  out
+}
+
+# Combined estimates first, so that merge(all.x = TRUE) keeps every cluster.
+.agg_merge_parts <- function(agg_bor, mods) {
+  parts <- Filter(is.data.frame, c(list(agg_bor), unname(mods)))
+  Reduce(function(a, b) merge(a, b, by = "agg", all.x = TRUE), parts)
+}
+
 .agg_weighted_means <- function(x, agg_fact, columns, weights, na.rm) {
   groups <- split(seq_len(nrow(x)), as.character(x[[agg_fact]]))
   ans <- data.frame(agg = names(groups), stringsAsFactors = FALSE)
@@ -319,47 +383,13 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   agg_bor$agg <- row.names(agg_bor)
   # agg_bor$agg <- unique(x[, agg_fact])
 
-  if (any(!is.na(col_mean))) {
-    df_mean <- aggregate.data.frame(x[, col_mean],
-                                    by = list(agg = x[, agg_fact]),
-                                    FUN = .mean_na, na.rm = na.rm)
-    colnames(df_mean) <- c("agg", col_mean)
-  }
-  if (any(!is.na(col_weighted_mean))) {
-    df_w_mean <- .agg_weighted_means(x, agg_fact, col_weighted_mean, weights, na.rm)
-  }
-
-  if (any(!is.na(col_sum))) {
-    df_sum <- aggregate.data.frame(x[, col_sum], by = list(agg = x[, agg_fact]),
-                                   FUN = .sum_na, na.rm = na.rm)
-    colnames(df_sum) <- c("agg", col_sum)
-  }
-
-  if (any(!is.na(col_min))) {
-    df_min <- aggregate.data.frame(x[, col_min], by = list(agg = x[, agg_fact]),
-                                   FUN = .min_na, na.rm = na.rm)
-    colnames(df_min) <- c("agg", col_min)
-  }
-
-  if (any(!is.na(col_max))) {
-    df_max <- aggregate.data.frame(x[, col_max], by = list(agg = x[, agg_fact]),
-                                   FUN = .max_na, na.rm = na.rm)
-    colnames(df_max) <- c("agg", col_max)
-  }
-
-  if (any(!is.na(col_fact))) {
-    df_fact <- aggregate.data.frame(x[, col_fact], by = list(agg = x[, agg_fact]),
-                                    FUN = .agg.fact, na.rm = na.rm)
-    colnames(df_fact) <- c("agg", col_fact)
-  }
-
-  # Merge only the frames that were actually built. The unused col_* placeholders
-  # default to scalar NA; merging against them used to append an artifact column
-  # named 'y' (later stripped with subset(-c(y))) - a landmine that collided with
-  # and destroyed any real user column named 'y'.
-  parts <- Filter(is.data.frame, list(agg_bor, df_mean, df_w_mean,
-                                      df_sum, df_min, df_max, df_fact))
-  df_add <- Reduce(function(a, b) merge(a, b), parts)
+  # The moderators over the rows the combination keeps (see .agg_usable()). Only the
+  # frames actually built are merged: the unused col_* placeholders default to scalar
+  # NA, and merging against them used to append an artifact column named 'y'.
+  mods <- .agg_moderator_frames(x[.agg_usable(x), , drop = FALSE], agg_fact,
+                                col_mean, col_weighted_mean, weights,
+                                col_sum, col_min, col_max, col_fact, na.rm)
+  df_add <- .agg_merge_parts(agg_bor, mods)
 
   first <- c(
     which(colnames(df_add) == "row_index"),
@@ -452,47 +482,11 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
 
   agg_bor$agg <- row.names(agg_bor)
 
-  if (any(!is.na(col_mean))) {
-    df_mean <- aggregate.data.frame(x[, col_mean], by = list(agg = x[, agg_fact]), FUN = .mean_na, na.rm = na.rm)
-    colnames(df_mean) <- c("agg", col_mean)
-  }
-
-  if (any(!is.na(col_weighted_mean))) {
-    df_w_mean <- .agg_weighted_means(x, agg_fact, col_weighted_mean, weights, na.rm)
-  }
-
-  if (any(!is.na(col_sum))) {
-    df_sum <- aggregate.data.frame(x[, col_sum], by = list(agg = x[, agg_fact]),
-                                   FUN = .sum_na, na.rm = na.rm)
-    colnames(df_sum) <- c("agg", col_sum)
-  }
-
-  if (any(!is.na(col_min))) {
-    df_min <- aggregate.data.frame(x[, col_min],
-                                   by = list(agg = x[, agg_fact]),
-                                   FUN = .min_na, na.rm = na.rm)
-    colnames(df_min) <- c("agg", col_min)
-  }
-
-  if (any(!is.na(col_max))) {
-    df_max <- aggregate.data.frame(x[, col_max],
-                                   by = list(agg = x[, agg_fact]),
-                                   FUN = .max_na, na.rm = na.rm)
-    colnames(df_max) <- c("agg", col_max)
-  }
-
-  if (any(!is.na(col_fact))) {
-    df_fact <- aggregate.data.frame(x[, col_fact],
-                                    by = list(agg = x[, agg_fact]),
-                                    FUN = .agg.fact, na.rm = na.rm)
-    colnames(df_fact) <- c("agg", col_fact)
-  }
-
-  # Merge only the frames that were actually built (see .agg.subgroups for the
-  # rationale - avoids the 'y' artifact-column collision).
-  parts <- Filter(is.data.frame, list(agg_bor, df_mean, df_w_mean,
-                                      df_sum, df_min, df_max, df_fact))
-  df_add <- Reduce(function(a, b) merge(a, b), parts)
+  # the moderators over the rows the combination keeps (see .agg.subgroups)
+  mods <- .agg_moderator_frames(x[.agg_usable(x), , drop = FALSE], agg_fact,
+                                col_mean, col_weighted_mean, weights,
+                                col_sum, col_min, col_max, col_fact, na.rm)
+  df_add <- .agg_merge_parts(agg_bor, mods)
 
   first <- c(
     which(colnames(df_add) == "row_index"),
@@ -564,47 +558,11 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
 
   agg_bor$agg <- row.names(agg_bor)
 
-  if (any(!is.na(col_mean))) {
-    df_mean <- aggregate.data.frame(x[, col_mean], by = list(agg = x[, agg_fact]), FUN = .mean_na, na.rm = na.rm)
-    colnames(df_mean) <- c("agg", col_mean)
-  }
-
-  if (any(!is.na(col_weighted_mean))) {
-    df_w_mean <- .agg_weighted_means(x, agg_fact, col_weighted_mean, weights, na.rm)
-  }
-
-  if (any(!is.na(col_sum))) {
-    df_sum <- aggregate.data.frame(x[, col_sum], by = list(agg = x[, agg_fact]),
-                                   FUN = .sum_na, na.rm = na.rm)
-    colnames(df_sum) <- c("agg", col_sum)
-  }
-
-  if (any(!is.na(col_min))) {
-    df_min <- aggregate.data.frame(x[, col_min],
-                                   by = list(agg = x[, agg_fact]),
-                                   FUN = .min_na, na.rm = na.rm)
-    colnames(df_min) <- c("agg", col_min)
-  }
-
-  if (any(!is.na(col_max))) {
-    df_max <- aggregate.data.frame(x[, col_max],
-                                   by = list(agg = x[, agg_fact]),
-                                   FUN = .max_na, na.rm = na.rm)
-    colnames(df_max) <- c("agg", col_max)
-  }
-
-  if (any(!is.na(col_fact))) {
-    df_fact <- aggregate.data.frame(x[, col_fact],
-                                    by = list(agg = x[, agg_fact]),
-                                    FUN = .agg.fact, na.rm = na.rm)
-    colnames(df_fact) <- c("agg", col_fact)
-  }
-
-  # Merge only the frames that were actually built (see .agg.subgroups for the
-  # rationale - avoids the 'y' artifact-column collision).
-  parts <- Filter(is.data.frame, list(agg_bor, df_mean, df_w_mean,
-                                      df_sum, df_min, df_max, df_fact))
-  df_add <- Reduce(function(a, b) merge(a, b), parts)
+  # the moderators over the rows the combination keeps (see .agg.subgroups)
+  mods <- .agg_moderator_frames(x[.agg_usable(x), , drop = FALSE], agg_fact,
+                                col_mean, col_weighted_mean, weights,
+                                col_sum, col_min, col_max, col_fact, na.rm)
+  df_add <- .agg_merge_parts(agg_bor, mods)
 
   first <- c(
     which(colnames(df_add) == "row_index"),
@@ -665,10 +623,14 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
     return(data.frame(es = NA_real_, se = NA_real_, row_index = row_index))
   }
 
+  # The lower bound itself is refused (maintainer's decision Q8, audit 2026-11-02 H-11):
+  # at r = -1/(k - 1) the composite variance of k outcomes with equal SEs is exactly 0,
+  # an infinite weight in the meta-analysis (metafor::aggregate() refuses that matrix
+  # too). A single retained outcome does not use the correlation.
   lower <- if (nrow(x) > 1L) -1 / (nrow(x) - 1L) else -1
   if (!is.numeric(cor_unit) || length(cor_unit) != 1L || !is.finite(cor_unit) ||
-      cor_unit < lower || cor_unit > 1) {
-    warning(sprintf("aggregate_df: the outcome correlation must be finite and between %g and 1 for %d retained outcomes; that cluster is returned as NA.",
+      cor_unit > 1 || (if (nrow(x) > 1L) cor_unit <= lower else cor_unit < lower)) {
+    warning(sprintf("aggregate_df: the outcome correlation must be finite, greater than %g and at most 1 for %d retained outcomes; that cluster is returned as NA.",
                     lower, nrow(x)), call. = FALSE)
     return(data.frame(es = NA_real_, se = NA_real_, row_index = row_index))
   }

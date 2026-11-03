@@ -1,3 +1,7 @@
+# The median routes recreate the means of Luo et al. (2018) by default since the audit of
+# 2026-11-02 (med_to_mean = "luo"), so the reference is meta's method.mean = "Luo" (it was
+# "Wan"); the SDs stay those of Wan et al. (2014), hence method.sd = "Wan" on the
+# five-number blocks, where meta's own default is Shi's.
 ### Cohen's d ==============
 test_that("min-med-max", {
   df.haza$min_exp <- round(runif(nrow(df.haza), 0, 10))
@@ -11,11 +15,11 @@ test_that("min-med-max", {
 
   res_exp <- with(dat, meta:::mean_sd_range(
     n = n_exp, median = med_exp, min = min_exp,
-    max = max_exp, method.mean = "Wan"
+    max = max_exp, method.mean = "Luo"
   ))
   res_nexp <- with(dat, meta:::mean_sd_range(
     n = n_nexp, median = med_nexp, min = min_nexp,
-    max = max_nexp, method.mean = "Wan"
+    max = max_nexp, method.mean = "Luo"
   ))
 
   es <- es_from_means_sd(
@@ -46,11 +50,11 @@ test_that("q1-med-q3", {
 
   res_exp <- with(dat, meta:::mean_sd_iqr(
     n = n_exp, median = med_exp,
-    q1 = q1_exp, q3 = q3_exp, method.mean = "Wan"
+    q1 = q1_exp, q3 = q3_exp, method.mean = "Luo"
   ))
   res_nexp <- with(dat, meta:::mean_sd_iqr(
     n = n_nexp, median = med_nexp,
-    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Wan"
+    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Luo"
   ))
 
   es <- es_from_means_sd(
@@ -81,13 +85,13 @@ test_that("min-q1-med-q3-max ", {
     n = n_exp, min = min_exp, max = max_exp,
     median = med_exp,
     q1 = q1_exp, q3 = q3_exp,
-    method.mean = "Wan",
+    method.mean = "Luo",
     method.sd = "Wan"
   ))
   res_nexp <- with(dat, meta:::mean_sd_iqr_range(
     n = n_nexp, min = min_nexp, max = max_nexp,
     median = med_nexp,
-    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Wan",
+    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Luo",
     method.sd = "Wan"
   ))
   es <- es_from_means_sd(
@@ -115,11 +119,11 @@ test_that("min-med-max", {
 
   res_exp <- with(dat, meta:::mean_sd_range(
     n = n_exp, median = med_exp, min = min_exp,
-    max = max_exp, method.mean = "Wan"
+    max = max_exp, method.mean = "Luo"
   ))
   res_nexp <- with(dat, meta:::mean_sd_range(
     n = n_nexp, median = med_nexp, min = min_nexp,
-    max = max_nexp, method.mean = "Wan"
+    max = max_nexp, method.mean = "Luo"
   ))
 
   es <- es_from_means_sd(
@@ -150,11 +154,11 @@ test_that("q1-med-q3", {
 
   res_exp <- with(dat, meta:::mean_sd_iqr(
     n = n_exp, median = med_exp,
-    q1 = q1_exp, q3 = q3_exp, method.mean = "Wan"
+    q1 = q1_exp, q3 = q3_exp, method.mean = "Luo"
   ))
   res_nexp <- with(dat, meta:::mean_sd_iqr(
     n = n_nexp, median = med_nexp,
-    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Wan"
+    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Luo"
   ))
 
   es <- es_from_means_sd(
@@ -185,13 +189,13 @@ test_that("min-q1-med-q3-max ", {
     n = n_exp, min = min_exp, max = max_exp,
     median = med_exp,
     q1 = q1_exp, q3 = q3_exp,
-    method.mean = "Wan",
+    method.mean = "Luo",
     method.sd = "Wan"
   ))
   res_nexp <- with(dat, meta:::mean_sd_iqr_range(
     n = n_nexp, min = min_nexp, max = max_nexp,
     median = med_nexp,
-    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Wan",
+    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Luo",
     method.sd = "Wan"
   ))
   es <- es_from_means_sd(
@@ -219,11 +223,11 @@ test_that("min-med-max", {
 
   res_exp <- with(dat, meta:::mean_sd_range(
     n = n_exp, median = med_exp, min = min_exp,
-    max = max_exp, method.mean = "Wan"
+    max = max_exp, method.mean = "Luo"
   ))
   res_nexp <- with(dat, meta:::mean_sd_range(
     n = n_nexp, median = med_nexp, min = min_nexp,
-    max = max_nexp, method.mean = "Wan"
+    max = max_nexp, method.mean = "Luo"
   ))
 
   es <- es_from_means_sd(
@@ -254,11 +258,11 @@ test_that("q1-med-q3", {
 
   res_exp <- with(dat, meta:::mean_sd_iqr(
     n = n_exp, median = med_exp,
-    q1 = q1_exp, q3 = q3_exp, method.mean = "Wan"
+    q1 = q1_exp, q3 = q3_exp, method.mean = "Luo"
   ))
   res_nexp <- with(dat, meta:::mean_sd_iqr(
     n = n_nexp, median = med_nexp,
-    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Wan"
+    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Luo"
   ))
 
   es <- es_from_means_sd(
@@ -290,13 +294,13 @@ test_that("min-q1-med-q3-max ", {
     n = n_exp, min = min_exp, max = max_exp,
     median = med_exp,
     q1 = q1_exp, q3 = q3_exp,
-    method.mean = "Wan",
+    method.mean = "Luo",
     method.sd = "Wan"
   ))
   res_nexp <- with(dat, meta:::mean_sd_iqr_range(
     n = n_nexp, min = min_nexp, max = max_nexp,
     median = med_nexp,
-    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Wan",
+    q1 = q1_nexp, q3 = q3_nexp, method.mean = "Luo",
     method.sd = "Wan"
   ))
   es <- es_from_means_sd(

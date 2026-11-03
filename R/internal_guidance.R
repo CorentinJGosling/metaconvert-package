@@ -3,9 +3,12 @@
 #' mapping of methods to their required input columns
 #' @param omega_se_source the active `omega_se_source`. Only the omega entry depends on
 #'   it: the closed form needs `n_sample` and `n_items`, the reported route cannot use them.
+#' @param alpha_se_source the active `alpha_se_source`: under "reported" the closed form is
+#'   refused, so a bare alpha needs its own SE or interval (audit 2026-11-02b, G-15)
 #' @return named list of lists with $specific and $shared
 #' @noRd
-.method_required_columns <- function(omega_se_source = "reported") {
+.method_required_columns <- function(omega_se_source = "reported",
+                                     alpha_se_source = "closed_form") {
   list(
     # smd
     cohen_d = list(
@@ -237,8 +240,10 @@
     ),
 
     # regression
+    # sd_dv cancels from a standardized coefficient (the route sets a missing one to 1),
+    # so it is not asked for (audit 2026-11-02b, G-04)
     beta_std = list(
-      specific = c("beta_std", "sd_dv"),
+      specific = c("beta_std"),
       shared   = c("n_exp", "n_nexp")
     ),
     beta_unstd = list(
@@ -512,11 +517,17 @@
     # An alpha row needs a variance from somewhere: the study's own SE or CI, or
     # n_sample + n_items for the closed-form (n, k) SE. Listing all four as "shared"
     # makes a bare-alpha row a near miss that names every route out of it.
+    # Under alpha_se_source = "reported" the closed form is refused, so n_sample +
+    # n_items are not a way out (the omega entry's rule).
     cronbach_alpha = list(
       specific = c("cronbach_alpha"),
       shared   = character(0),
-      shared_any = list(c("n_sample", "n_items"), "cronbach_alpha_se",
-                        c("cronbach_alpha_ci_lo", "cronbach_alpha_ci_up"))
+      shared_any = if (identical(alpha_se_source, "reported")) {
+        list("cronbach_alpha_se", c("cronbach_alpha_ci_lo", "cronbach_alpha_ci_up"))
+      } else {
+        list(c("n_sample", "n_items"), "cronbach_alpha_se",
+             c("cronbach_alpha_ci_lo", "cronbach_alpha_ci_up"))
+      }
     ),
     # An ICC row needs a variance from somewhere: the study's own icc_se or CI,
     # or n_sample + n_measurements for the closed-form (n, k) SE. Listing all four
@@ -809,8 +820,10 @@
     "md" = md_crude,
     "d" =, "g" =
       c(smd_post, smd_paired, or_cat, cont_cat, cor_cat, phi_cat),
+    # the pre/post, mean-change and paired routes give an OR from their d (audit
+    # 2026-11-02b, G-01: the hierarchy runs them, the maintainer's decision Q11 A)
     "logor" =, "or" =
-      c(or_cat, cont_cat, rr_cat, rd_cat, phi_cat, cor_cat, smd_post),
+      c(or_cat, cont_cat, rr_cat, rd_cat, phi_cat, cor_cat, smd_post, smd_paired),
     "logrr" =, "rr" =
       c(rr_cat, cont_cat, or_cat, rd_cat, phi_cat),
     "logirr" =, "irr" =
@@ -833,7 +846,9 @@
     measure,
     "md" = md_adj,
     "d" =, "g" = smd_adj,
-    # ancova methods not used for other measures
+    # the ANCOVA routes give an adjusted OR, r and z from their d (G-01, Q11 A); other
+    # measures do not use them
+    "logor" =, "or" =, "r" =, "z" = smd_adj,
     character(0)
   )
 
@@ -1011,19 +1026,43 @@
   guidance_col <- paste0("es_guidance", suffix)
   es_col <- paste0("es", suffix)
 
+  # an option of the object (the argument convert_df() ran with), or its default
+  obj_opt <- function(nm, default) {
+    v <- if (is.null(object)) NULL else attr(object, nm)
+    if (is.null(v) || !length(v)) default else v
+  }
+  alpha_src <- obj_opt("alpha_se_source", "closed_form")
+  # icc_agreement_se = "drop" refuses the closed form of an agreement ICC (G-15)
+  icc_drop <- identical(as.character(obj_opt("icc_agreement_se", "compute")), "drop")
   method_cols  <- .method_required_columns(
-    omega_se_source = if (is.null(attr(object, "omega_se_source"))) "reported"
-                      else attr(object, "omega_se_source")
+    omega_se_source = obj_opt("omega_se_source", "reported"),
+    alpha_se_source = alpha_src
   )
   descriptions <- .method_descriptions()
+  # Under alpha_se_source = "reported" or icc_agreement_se = "drop", n_sample and the
+  # count do not give a standard error: the description says what does (audit
+  # 2026-11-02b, G-15; omega's under omega_se_source = "reported" already said it).
+  if (identical(alpha_src, "reported")) {
+    descriptions[["cronbach_alpha"]] <- paste0(
+      "Cronbach's alpha (needs a reported cronbach_alpha_se or cronbach_alpha_ci_lo + ",
+      "cronbach_alpha_ci_up; or set alpha_se_source = 'closed_form' to compute it from ",
+      "n_sample and n_items)")
+  }
+  if (icc_drop) {
+    descriptions[["icc"]] <- paste0(
+      "ICC (an absolute-agreement ICC needs a reported icc_se or icc_ci_lo + icc_ci_up under ",
+      "icc_agreement_se = 'drop', or set icc_agreement_se = 'compute'; a consistency ICC ",
+      "needs n_sample + n_measurements)")
+  }
 
   # An NNT or an RD from a ratio needs the CONTROL-ARM RISK on top of that ratio's own
   # inputs: es_from_or_se()/es_from_rr_se() return nnt/rd only when baseline_risk is
   # supplied, and .baseline_risk_or_na() never derives it. Guidance that omitted it
   # named a set of columns which, added exactly as instructed, still left es = NA.
+  # The logistic-regression route is in the same case (audit 2026-11-02b, F-08).
   if (measure %in% c("nnt", "rd")) {
     ratio_routes <- intersect(
-      c("or", "or_se", "or_ci", "or_pval", "rr", "rr_se", "rr_ci", "rr_pval"),
+      c("or", "or_se", "or_ci", "or_pval", "rr", "rr_se", "rr_ci", "rr_pval", "logreg_t"),
       names(method_cols))
     for (m in ratio_routes) {
       method_cols[[m]]$shared <- union(method_cols[[m]]$shared, "baseline_risk")
@@ -1048,18 +1087,27 @@
   # identity (see .user_passthrough_blocked() in R/es_from_USER.R), so telling a
   # user to complete their user_es_* columns would send them to a dead end --
   # the row would come back NA with a warning either way.
+  blocked <- FALSE
+  scale_val <- NA_character_
   if (!is.null(object) && measure %in% c("alpha", "omega", "icc", "prop")) {
+    scales <- c(alpha = obj_opt("alpha_to_es", "bonett"), icc = obj_opt("icc_to_es", "bonett"),
+                prop = obj_opt("prop_to_es", "raw"), omega = obj_opt("omega_to_es", "bonett"))
     blocked <- .user_passthrough_blocked(
       measure,
-      alpha_to_es = if (is.null(attr(object, "alpha_to_es"))) "bonett" else attr(object, "alpha_to_es"),
-      icc_to_es   = if (is.null(attr(object, "icc_to_es")))   "bonett" else attr(object, "icc_to_es"),
-      prop_to_es  = if (is.null(attr(object, "prop_to_es")))  "raw"    else attr(object, "prop_to_es"),
+      alpha_to_es = scales[["alpha"]], icc_to_es = scales[["icc"]],
+      prop_to_es = scales[["prop"]],
       # omega_to_es was not passed, so an omega row under omega_to_es = "raw" was
       # never pointed to its user-input columns (audit 2026-10-07)
-      omega_to_es = if (is.null(attr(object, "omega_to_es"))) "bonett" else attr(object, "omega_to_es"))
+      omega_to_es = scales[["omega"]])
+    scale_val <- as.character(scales[[measure]])
     if (isTRUE(blocked))
       methods_to_check <- setdiff(methods_to_check, c("user_input_crude", "user_input_adj"))
   }
+
+  # The formula-option cells convert_df() could not read (decision Q3): such a row gives
+  # no effect size whatever its inputs, and the guidance says so first.
+  cell_bad <- if (is.null(object)) NULL else attr(object, "method_cell_unreadable")
+  opt_labels <- tryCatch(.method_option_labels(), error = function(e) NULL)
 
   res[[guidance_col]] <- rep("", n)
 
@@ -1072,23 +1120,41 @@
 
       if (length(raw_row_idx) == 1) {
         row_data <- as.list(raw_data[raw_row_idx, ])
-        res[[guidance_col]][i] <- .diagnose_missing_data(
-          row_data, methods_to_check, method_cols, descriptions
-        )
-        # A complete user-input row that still gives no estimate entered a measure that
-        # cannot be converted to the requested one: say so rather than "No partial input
-        # data found" (audit 2026-10-07).
         sfx <- if (identical(suffix, "_adjusted")) "adj" else "crude"
+        u_typ <- .user_normalise_type(row_data[[paste0("user_es_original_measure_", sfx)]])
+        cols_i <- .row_required_columns(method_cols, row_data, measure, u_typ$type,
+                                        icc_drop = icc_drop)
+        res[[guidance_col]][i] <- .diagnose_missing_data(
+          row_data, methods_to_check, cols_i, descriptions
+        )
+        # A complete user-input row that still gives no estimate: say why rather than
+        # "No partial input data found" (audit 2026-10-07). The value entered was refused
+        # by the analysis scale (F-07), its label names no measure (C-02 / C-03), or it is
+        # a measure that cannot be converted to the requested one. A correlation entered
+        # under cor_to_smd = "mathur" is not in that case: the guidance above names the
+        # columns its conversion needs (C-14).
         u <- function(nm) {
           v <- row_data[[paste0(nm, sfx)]]
           !is.null(v) && length(v) == 1 && !is.na(v) && nzchar(as.character(v))
         }
         if (u("user_es_") && u("user_es_original_measure_") &&
             (u("user_se_") || (u("user_ci_lo_") && u("user_ci_up_")))) {
-          res[[guidance_col]][i] <- paste0(
-            "The value entered as '", row_data[[paste0("user_es_original_measure_", sfx)]],
-            "' cannot be converted to '", measure, "' (see ?es_from_user_",
-            sfx, " for the conversions available)")
+          raw_lab <- as.character(row_data[[paste0("user_es_original_measure_", sfx)]])
+          mathur_need <- isTRUE(attr(cols_i, "mathur_user"))
+          res[[guidance_col]][i] <- if (isTRUE(blocked) && identical(u_typ$type, measure)) {
+            .guidance_scale_blocked(measure, scale_val, raw_lab)
+          } else if (isTRUE(u_typ$unknown)) {
+            .guidance_unread_label(raw_lab, u_typ$refused_kind, sfx)
+          } else if (mathur_need) {
+            res[[guidance_col]][i]
+          } else {
+            paste0("The value entered as '", raw_lab, "' cannot be converted to '", measure,
+                   "' (see ?es_from_user_", sfx, " for the conversions available)")
+          }
+        }
+        if (!is.null(cell_bad) && length(cell_bad) >= raw_row_idx &&
+            !is.na(cell_bad[raw_row_idx]) && nzchar(cell_bad[raw_row_idx])) {
+          res[[guidance_col]][i] <- .guidance_unread_option(cell_bad[raw_row_idx], opt_labels)
         }
         # A column named here may have been entered and then set to missing by the input
         # checks (a negative SD, an inverted interval): say so rather than ask for it as if
@@ -1113,4 +1179,151 @@
   }
 
   return(res)
+}
+
+
+#' The columns each method needs on ONE row, where that depends on the row
+#'
+#' .method_required_columns() is the same for every row; what a route needs beyond it
+#' can depend on the conversion the row is read with (audit 2026-11-02b):
+#' - B-05 / F-08: a ratio of another binary family. Under measure = "or" an RR route
+#'   needs the margins (rr_to_or = "metaumbrella"), the arm sizes ("dipietrantonj") or
+#'   baseline_risk ("grant"), and an RD route baseline_risk; under "rr" an OR route needs
+#'   the margins (or_to_rr = "metaumbrella_cases" / "_exp", "dipietrantonj") or
+#'   baseline_risk ("grant"), and an RD route baseline_risk. The logistic-regression
+#'   route follows the ratio it carries. "transpose" needs nothing more.
+#' - C-14: under cor_to_smd = "mathur" (measures d, g, or), a correlation needs
+#'   unit_increase_iv and, unless unit_type = "sd", sd_iv: the correlation routes, and a
+#'   user value entered as r or z.
+#' - G-15: under icc_agreement_se = "drop", an agreement ICC (a blank type is agreement)
+#'   needs its own SE or interval.
+#' The per-row columns or_to_rr, rr_to_or, cor_to_smd and unit_type hold the argument of
+#' convert_df() where the cell was blank.
+#' @param user_type the type of the row's user value (.user_normalise_type())
+#' @return method_cols, with attr "mathur_user" TRUE when the row's user value is a
+#'   correlation that still lacks a column of the Mathur conversion
+#' @noRd
+.row_required_columns <- function(method_cols, row_data, measure,
+                                  user_type = NA_character_, icc_drop = FALSE) {
+  cell <- function(nm) {
+    v <- row_data[[nm]]
+    if (is.null(v) || !length(v)) NA else v[[1]]
+  }
+  txt <- function(nm) {
+    v <- cell(nm)
+    if (length(v) != 1 || is.na(v)) NA_character_ else tolower(trimws(as.character(v)))
+  }
+  has <- function(nm) {
+    v <- cell(nm)
+    length(v) == 1 && !is.na(v) && nzchar(as.character(v))
+  }
+  add_shared <- function(m, cols) {
+    if (m %in% names(method_cols)) method_cols[[m]]$shared <<- union(method_cols[[m]]$shared, cols)
+  }
+  set_any <- function(m, sets) {
+    if (m %in% names(method_cols)) method_cols[[m]]$shared_any <<- sets
+  }
+  # one complete set of margins identifies the table (any three determine the fourth)
+  cases_sets <- list(c("n_cases", "n_controls"), c("n_exp", "n_nexp", "n_cases"),
+                     c("n_exp", "n_nexp", "n_controls"))
+  arms_sets <- list(c("n_exp", "n_nexp"), c("n_cases", "n_controls", "n_exp"),
+                    c("n_cases", "n_controls", "n_nexp"))
+  need_conv <- function(m, conv, sets) {
+    if (identical(conv, "grant")) {
+      add_shared(m, "baseline_risk")
+    } else if (!is.null(sets)) {
+      set_any(m, sets)
+    }
+  }
+  has_or <- has("or") || has("logor")
+  has_rr <- has("rr") || has("logrr")
+  if (measure %in% c("or", "logor")) {
+    conv <- txt("rr_to_or")
+    if (is.na(conv)) conv <- "metaumbrella"
+    sets <- switch(conv, metaumbrella = cases_sets, dipietrantonj = NULL, NULL)
+    rr_routes <- c("rr_se", "rr_ci", "rr_pval", if (has_rr && !has_or) "logreg_t")
+    for (m in rr_routes) {
+      need_conv(m, conv, sets)
+      if (identical(conv, "dipietrantonj")) add_shared(m, c("n_exp", "n_nexp"))
+    }
+    for (m in c("rd_se", "rd_ci", "rd_pval")) add_shared(m, "baseline_risk")
+  } else if (measure %in% c("rr", "logrr")) {
+    conv <- txt("or_to_rr")
+    if (is.na(conv)) conv <- "metaumbrella_cases"
+    sets <- switch(conv, metaumbrella_cases = cases_sets, metaumbrella_exp = arms_sets,
+                   dipietrantonj = arms_sets, NULL)
+    or_routes <- c("or", "or_se", "or_ci", "or_pval", if (has_or && !has_rr) "logreg_t")
+    for (m in or_routes) need_conv(m, conv, sets)
+    for (m in c("rd_se", "rd_ci", "rd_pval")) add_shared(m, "baseline_risk")
+  }
+  mathur_user <- FALSE
+  if (measure %in% c("d", "g", "or", "logor") && identical(txt("cor_to_smd"), "mathur")) {
+    need <- c("unit_increase_iv", if (!identical(txt("unit_type"), "sd")) "sd_iv")
+    for (m in c("pearson_r", "fisher_z", "spearman_r")) add_shared(m, need)
+    if (!is.na(user_type) && user_type %in% c("r", "z")) {
+      add_shared("user_input_crude", need)
+      add_shared("user_input_adj", need)
+      mathur_user <- !all(vapply(need, has, logical(1)))
+    }
+  }
+  if (isTRUE(icc_drop) && "icc" %in% names(method_cols)) {
+    ty <- suppressWarnings(.normalise_icc_type(cell("icc_type"), warn = FALSE))
+    if (is.na(ty) || .icc_is_agreement(ty)) {
+      set_any("icc", list("icc_se", c("icc_ci_lo", "icc_ci_up")))
+    }
+  }
+  attr(method_cols, "mathur_user") <- mathur_user
+  method_cols
+}
+
+#' Guidance for a complete user row refused by the analysis scale (audit 2026-11-02b,
+#' F-07): the value is read on the coefficient scale and not re-scaled, so it is not
+#' used; the two ways out, as the route's warning gives them.
+#' @noRd
+.guidance_scale_blocked <- function(measure, scale_val, raw_lab) {
+  native <- switch(measure,
+    alpha = "'cronbach_alpha' with 'n_sample' + 'n_items' (or its reported 'cronbach_alpha_se' or interval)",
+    omega = "'omega' with 'omega_se' (or 'omega_ci_lo' + 'omega_ci_up')",
+    icc   = "'icc' with 'n_sample' + 'n_measurements' (or its reported 'icc_se' or interval)",
+    "'prop' (or 'n_cases') with 'n_sample'")
+  arg <- paste0(measure, "_to_es")
+  paste0("The value entered as '", raw_lab, "' is not used: measure = '", measure,
+         "' is analysed on the '", scale_val, "' scale (", arg, " = '", scale_val,
+         "'), and an entered value is read on the scale of the coefficient. Enter the ",
+         "coefficient in ", native, ", or set ", arg, " = 'raw', which changes the scale ",
+         "of every row")
+}
+
+#' Guidance for a complete user row whose label names no measure (audit 2026-11-02b,
+#' C-02 / C-03: the route refuses it with a warning, the guidance names it)
+#' @noRd
+.guidance_unread_label <- function(raw_lab, kind, sfx) {
+  col <- paste0("'user_es_original_measure_", sfx, "'")
+  if (identical(kind, "smd")) {
+    paste0("The label '", raw_lab, "' in ", col, " does not say whether the value is a ",
+           "Cohen's d or a Hedges' g: type 'd' or 'g'")
+  } else if (identical(kind, "vr")) {
+    paste0("The label '", raw_lab, "' in ", col, " is a ratio of standard deviations on its ",
+           "natural scale, which no route converts: enter its logarithm, typed 'logvr' (or ",
+           "'logcvr' for a ratio of coefficients of variation)")
+  } else {
+    paste0("The label '", raw_lab, "' in ", col, " names no effect size measure the package ",
+           "reads: type one of ",
+           paste(c(.known_es_types(), .user_other_measures()), collapse = ", "))
+  }
+}
+
+#' Guidance for a row whose formula-option cell could not be read (decision Q3: the row
+#' gives no effect size; `txt` is "'cor_to_smd' = 'Cooperr'", from convert_df())
+#' @noRd
+.guidance_unread_option <- function(txt, labels = NULL) {
+  cols <- gsub("' = $|^'", "", regmatches(txt, gregexpr("'[A-Za-z0-9_]+' = ", txt))[[1]])
+  poss <- vapply(unique(cols), function(cl) {
+    if (!is.null(labels) && cl %in% names(labels)) {
+      paste0(" (possible values of '", cl, "': ", labels[[cl]], ")")
+    } else ""
+  }, character(1))
+  paste0("No effect size for this row: the formula option ", txt, " cannot be read",
+         paste(poss, collapse = ""),
+         ". Correct the cell, or leave it empty to use the argument of convert_df()")
 }

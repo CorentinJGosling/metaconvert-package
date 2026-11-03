@@ -46,7 +46,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab No conversion performed\cr
 \tab \cr
-\code{required input data} \tab See 'Section 6. Variability indices'\cr
+\code{required input data} \tab See 'Variability indices'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }

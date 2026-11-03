@@ -1038,9 +1038,12 @@ test_that(".ci_triplets returns a list of triplets with val/lo/up/scale", {
 # ==============================================================================
 
 test_that("convert_df does not crash when user provides negative SE", {
+  # An empty type: 'my_es', a label that names no measure, is refused since audit
+  # 2026-11-02b (C-03, maintainer's decision Q2 = A); the empty one keeps the
+  # passthrough this block relies on.
   dat <- data.frame(
     measure = c("g", "g"),
-    user_es_measure_crude = c("my_es", "my_es"),
+    user_es_measure_crude = c(NA_character_, NA_character_),
     user_es_crude = c(0.5, 0.8),
     user_se_crude = c(-0.1, 0.2)
   )
@@ -1156,9 +1159,10 @@ test_that("V-flags for shared columns (n_exp) appear in both crude and adjusted"
 })
 
 test_that("V4 asymmetry flags flow through to summary()", {
+  # empty type: 'my_es' names no measure and is refused since C-03 (Q2 = A)
   dat <- data.frame(
     measure = c("g", "g"),
-    user_es_measure_crude = c("my_es", "my_es"),
+    user_es_measure_crude = c(NA_character_, NA_character_),
     user_es_crude = c(0.5, 0.8),
     user_ci_lo_crude = c(0.1, 0.6),
     user_ci_up_crude = c(1.5, 1.0)  # Row 1: asym=66.7% (lo_dist=0.4, up_dist=1.0)

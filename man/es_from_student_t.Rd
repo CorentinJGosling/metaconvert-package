@@ -45,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+\code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -57,13 +57,13 @@ Convert a Student's t-test value to several effect size measures
 This function converts the Student's t-test value into a Cohen's d (D) and Hedges' g (G),
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate a Cohen's d} the formula used is (table 12.1 in Cooper):
+Cohen's d is (Borenstein, 2009, table 12.1):
 \deqn{cohen\_d = student\_t * \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}}
 
 The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-\strong{Student's t, not Welch's t.} This formula inverts the pooled-variance (Student)
-t-test, so \code{student_t} must be the equal-variance t. Do not use it with a Welch
+This formula inverts the pooled-variance (Student)
+t-test, so \code{student_t} must be the equal-variance t, not Welch's t. Do not use it with a Welch
 (unequal-variance) t, the default of R's \code{t.test()}. A Welch t uses
 \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} instead of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so
 when both the group sizes and the variances differ, it gives a biased Cohen's d. The
@@ -77,5 +77,5 @@ two variances are equal. A Welch t cannot be converted from
 es_from_student_t(student_t = 2.1, n_exp = 20, n_nexp = 22)
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

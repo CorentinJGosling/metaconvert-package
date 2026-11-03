@@ -243,6 +243,11 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   #    maps correctly rather than being symmetrised first. At a bound of exactly 1,
   #    the HW cube root is finite; only the Bonett logarithm is undefined.
   ci_usable <- if (identical(alpha_to_es, "bonett")) (ci_lo < 1 & ci_up < 1) else rep(TRUE, n)
+  # An interval that gives no standard error (zero width, or an infinite bound, which
+  # alpha alone accepted) must leave the place to the closed form rather than take it,
+  # as a zero reported SE does, as es_from_sem() and V63 inside convert_df() do (D-01,
+  # audit 2026-11-02).
+  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo
   ci_usable[is.na(ci_usable)] <- FALSE
   # An interval that does not bracket its own point estimate is self-contradictory, and
   # its width is not that estimate's precision. es_from_icc() already refuses it; the

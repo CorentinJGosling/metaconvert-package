@@ -44,7 +44,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab D + G + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 8. Phi or chi-square'\cr
+\code{required input data} \tab See 'Phi or chi-square'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -66,7 +66,7 @@ If \code{yates_chisq = TRUE}, the chi-square value is read as Yates-corrected wh
 As in \code{\link[=es_from_phi]{es_from_phi()}}, the tetrachoric correlation of the rebuilt table requires the
 suggested package 'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
 
-\strong{Direction of the association.} A chi-square has no sign, so with the margins it
+A chi-square has no sign, so with the margins it
 matches two tables: one with a positive association (more events among the exposed
 than their share of the sample) and one with a negative association. By default the
 positive one is rebuilt. \code{reverse_chisq = TRUE} gives the chi-square a negative sign

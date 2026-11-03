@@ -6,9 +6,12 @@
 ## ("cannot be pooled") and `method = "split"` refused the shared arm's quantiles, so
 ## these comparisons had no effect size. The expected values below are computed by hand
 ## from Wan's tables: eta = 1.206 at n = 10 (Q = 2.25, read at 3), 1.260 at n = 21 (Q = 5);
-## xi = 3.078 at n = 10, 2.326 at n = 5.
+## xi = 3.078 at n = 10, 2.326 at n = 5. The means are those of Luo et al. (2018), the
+## default of the median methods since the audit of 2026-11-02 (`.luo_q()` below; the
+## former (q1 + m + q3) / 3 is med_to_mean = "wan").
 
 .q <- function(expr) suppressMessages(suppressWarnings(expr))
+.luo_q <- function(q1, m, q3, n) { w <- 0.7 + 0.39 / n; w * (q1 + q3) / 2 + (1 - w) * m }
 .summ_q <- function(dat, measure) {
   .q(summary(convert_df(dat, measure = measure, verbose = FALSE)))
 }
@@ -21,8 +24,8 @@ test_that("pool: two arms summarised by quartiles are converted at their own n, 
   res <- withCallingHandlers(
     pool_arms(dat, study_id = "study_id", pool_side = "pool_side", method = "pool"),
     warning = function(cnd) { w <<- c(w, conditionMessage(cnd)); invokeRestart("muffleWarning") })
-  m1 <- (8 + 10 + 13) / 3; s1 <- 5 / 1.206
-  m2 <- (9 + 12 + 15) / 3; s2 <- 6 / 1.260
+  m1 <- .luo_q(8, 10, 13, 10); s1 <- 5 / 1.206
+  m2 <- .luo_q(9, 12, 15, 21); s2 <- 6 / 1.260
   m <- (10 * m1 + 21 * m2) / 31
   s <- sqrt((9 * s1^2 + 20 * s2^2 + 10 * 21 / 31 * (m1 - m2)^2) / 30)
   expect_equal(res$n_exp, 31)
@@ -65,6 +68,6 @@ test_that("split: each side is converted with the estimator its quantiles allow,
   expect_equal(res$mean_sd_nexp, rep(16 / 3.078, 2), tolerance = 1e-12)   # xi(10), not xi(5)
   expect_equal(res$n_nexp, c(5, 5))
   sm <- .summ_q(res, "md")
-  expect_equal(sm$es_crude, c((8 + 10 + 13) / 3, 12) - 10, tolerance = 1e-12)
+  expect_equal(sm$es_crude, c(.luo_q(8, 10, 13, 10), 12) - 10, tolerance = 1e-12)
   expect_equal(sm$info_used_crude, c("means_sd", "means_sd"))
 })

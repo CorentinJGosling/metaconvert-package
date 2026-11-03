@@ -44,7 +44,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 1. Cohen's d or Hedges' g'\cr
+\code{required input data} \tab See 'Cohen's d or Hedges' g'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -56,13 +56,13 @@ Convert a Hedges' g value to several effect size measures
 This function estimates the standard error of the Hedges' g and the Cohen's d (D).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate the standard error of Hedges' g}, the following formula is used (Hedges, 1981):
+The standard error of Hedges' g is (Hedges, 1981):
 \deqn{df = n\_exp + n\_nexp - 2}
 \deqn{hedges\_g\_se = \sqrt{cohen\_d\_se^2 * J^2}}
 \deqn{hedges\_g\_ci\_lo = hedges\_g - hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
 \deqn{hedges\_g\_ci\_up = hedges\_g + hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
 
-\strong{To estimate the Cohen's d value}, the following formula is used (Hedges, 1981):
+Cohen's d is recovered with (Hedges, 1981):
 \deqn{J = exp(lgamma(\frac{df}{2}) - 0.5 * \log(\frac{df}{2}) - lgamma(\frac{df - 1}{2}))}
 \deqn{cohen\_d = \frac{hedges\_g}{J}}
 \deqn{cohen\_d\_se = \sqrt{(\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2*(n\_exp+n\_nexp)})}}

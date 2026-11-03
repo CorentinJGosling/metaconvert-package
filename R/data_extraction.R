@@ -152,8 +152,17 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "plot_mean_se_lo_exp", "plot_mean_se_lo_nexp",
     "plot_mean_se_up_exp", "plot_mean_se_up_nexp",
     "plot_mean_ci_lo_exp", "plot_mean_ci_lo_nexp",
-    "plot_mean_ci_up_exp", "plot_mean_ci_up_nexp",
-    "reverse_means_variability")
+    "plot_mean_ci_up_exp", "plot_mean_ci_up_nexp")
+
+  # The flag read by the variability-ratio routes only (logvr, logcvr): offered on their
+  # sheets and on "all", no longer on every sheet that has endpoint means, where no
+  # route read it (audit 2026-11-02, G-11).
+  cols_variability = "reverse_means_variability"
+  inf_variability = "whether the direction of the variability ratio generated from the means and their dispersion should be flipped - logical"
+
+  # rows to leave out of the analysis (read by convert_df(), not by a method)
+  cols_discard = "discard"
+  inf_discard = "whether the row should be left out of the analysis: TRUE (or 1, 'yes') removes it before the calculations, with a warning naming it - logical"
 
   # md
   cols_med = c(    # quarts
@@ -203,9 +212,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "lower bound of an error bar depicting the 95% CI of the mean of the experimental/exposed group (extracted from a plot) - numeric",
     "lower bound of an error bar depicting the 95% CI of the mean of the non-experimental/non-exposed group (extracted from a plot) - numeric",
     "upper bound of an error bar depicting the 95% CI of the mean of the experimental/exposed group (extracted from a plot) - numeric",
-    "upper bound of an error bar depicting the 95% CI of the mean of the non-experimental/non-exposed group (extracted from a plot) - numeric",
-
-    "whether the direction of the effect size generated from the means variability should be flipped - logical")
+    "upper bound of an error bar depicting the 95% CI of the mean of the non-experimental/non-exposed group (extracted from a plot) - numeric")
 
   cols_md =  c(
     "reverse_md", "md", "md_sd", "md_se", "md_ci_lo", "md_ci_up",
@@ -730,10 +737,26 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       # a within-group effect, and these measures have no adjusted scope, so the
       # converted sheet is the natural one and neither offers the user_*_adj columns
       # (audit 2026-10-07).
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means, inf_means_post, inf_paired_statistics,
-                           inf_input_crude)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means, cols_means_post, cols_paired_statistics,
-                         cols_input_crude)
+      # The within-group routes read one group, the exposed one (`_exp`), and there is no
+      # within-group route for a paired t p-value, a paired F, figure means or a pooled
+      # SD: the two-group blocks offered 53 columns no route of these measures reads
+      # (audit 2026-11-02, G-11). Selected by position, as on the logvr sheet, so each
+      # name keeps its description.
+      wg_pre <- cols_pre_means %in% c(
+        "reverse_means_pre_post", "mean_pre_exp", "mean_pre_sd_exp", "mean_pre_se_exp",
+        "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
+        "reverse_mean_change", "mean_change_exp", "mean_change_sd_exp", "mean_change_se_exp",
+        "mean_change_ci_lo_exp", "mean_change_ci_up_exp", "mean_change_pval_exp",
+        "r_pre_post_exp")
+      wg_post <- cols_means_post %in% c("mean_exp", "mean_sd_exp", "mean_se_exp",
+                                        "mean_ci_lo_exp", "mean_ci_up_exp")
+      wg_paired <- cols_paired_statistics %in% c(
+        "reverse_paired_t", "paired_t_exp", "reverse_paired_d", "paired_d_exp",
+        "reverse_paired_g", "paired_g_exp", "paired_d_type")
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means[wg_pre], inf_means_post[wg_post],
+                           inf_paired_statistics[wg_paired], inf_input_crude)))
+      colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means[wg_pre], cols_means_post[wg_post],
+                         cols_paired_statistics[wg_paired], cols_input_crude)
     } else if (measure %in% c("or")) {
       if (type_of_measure == "natural") {
       dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
@@ -762,19 +785,24 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 
       }
     } else if (measure %in% c("rr", "nnt", "rd")) {
+      # The person-time columns serve the NNT and the risk difference (a rate
+      # difference); no route turns an incidence rate ratio into a risk ratio, so the rr
+      # sheet does not offer them (audit 2026-11-02, G-11).
+      irr_cols <- if (measure == "rr") character(0) else cols_irr
+      irr_inf <- if (measure == "rr") character(0) else inf_irr
       if (type_of_measure == "natural") {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
-                             inf_rr, inf_logreg, inf_rd, inf_irr,
+                             inf_rr, inf_logreg, inf_rd, irr_inf,
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
-                           cols_rr, cols_logreg, cols_rd, cols_irr,
+                           cols_rr, cols_logreg, cols_rd, irr_cols,
                            cols_input_crude, cols_input_adjusted)
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
-                             inf_or, inf_rr, inf_rd, inf_irr,
+                             inf_or, inf_rr, inf_rd, irr_inf,
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
-                           cols_or, cols_rr, cols_rd, cols_irr,
+                           cols_or, cols_rr, cols_rd, irr_cols,
                            cols_input_crude, cols_input_adjusted)
 
       }
@@ -817,11 +845,10 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       # description.
       vr_keep <- cols_means_post %in% c(
         "mean_exp", "mean_sd_exp", "mean_se_exp", "mean_ci_lo_exp", "mean_ci_up_exp",
-        "mean_nexp", "mean_sd_nexp", "mean_se_nexp", "mean_ci_lo_nexp", "mean_ci_up_nexp",
-        "reverse_means_variability")
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post[vr_keep],
+        "mean_nexp", "mean_sd_nexp", "mean_se_nexp", "mean_ci_lo_nexp", "mean_ci_up_nexp")
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post[vr_keep], inf_variability,
                            inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_means_post[vr_keep],
+      colnames(dat) <- c(cols_req, cols_exposed, cols_means_post[vr_keep], cols_variability,
                          cols_input_crude, cols_input_adjusted)
     } else if (measure %in% c("irr")) {
 
@@ -876,7 +903,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            inf_irr,
                            inf_prop_single,
                            inf_alpha, inf_omega, inf_icc, inf_sem,
-                           inf_input_crude, inf_input_adjusted)))
+                           inf_input_crude, inf_input_adjusted,
+                           inf_variability, inf_discard)))
       colnames(dat) <- c(cols_req, cols_exposed, cols_means_post,
                          cols_md, cols_anova, cols_regression,
                          cols_linreg, cols_linreg_b,
@@ -889,7 +917,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                          cols_irr,
                          cols_prop_single,
                          cols_alpha, cols_omega, cols_icc, cols_sem,
-                         cols_input_crude, cols_input_adjusted)
+                         cols_input_crude, cols_input_adjusted,
+                         cols_variability, cols_discard)
 
     } else {
       # The chain had no terminal `else`, so an unmatched value left `dat` unassigned
@@ -973,7 +1002,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 #' With `extension = "data.frame"`, a data frame with one row per type of input
 #' data, giving its name in the hierarchy (`hierarch_name`, the name to use in the
 #' `hierarchy` argument of [convert_df()]), a description (`name_input_data`), the
-#' section of <https://metaconvert.org/input.html> that lists it
+#' card of <https://metaconvert.org/input.html> that lists it
 #' (`list_input_data`), the R function that uses it (`corresponding_R_function`),
 #' the measures it estimates directly or by conversion
 #' (`natural_effect_size_measure`, `converted_effect_size_measure`) and whether it
@@ -1033,106 +1062,106 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
   dat[dat$hierarch_name == "user_input_crude",
       2:7] <- c("Crude effect size measure indicated by the user",
-                "Section 23. https://metaconvert.org/input.html",
+                "User's input. https://metaconvert.org/input.html",
                 "es_from_user_crude()",
                 "Any effect size measure",
                 "N/A",
                 "Non-adjusted")
   dat[dat$hierarch_name == "user_input_adj",
       2:7] <- c("Adjusted effect size measure indicated by the user",
-                "Section 24. https://metaconvert.org/input.html",
+                "Adjusted: User's input. https://metaconvert.org/input.html",
                 "es_from_user_adj()",
                 "Any adjusted effect size measure", "N/A",
                 "Adjusted")
   dat[dat$hierarch_name == "cohen_d",
       2:7] <- c("Cohen's d value",
-                "Section 1. https://metaconvert.org/input.html",
+                "Cohen's d or Hedges' g. https://metaconvert.org/input.html",
                 "es_from_cohen_d()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "cohen_d_adj",
       2:7] <- c("Adjusted Cohen's d value",
-                "Section 17. https://metaconvert.org/input.html",
+                "Adjusted: Cohen's d. https://metaconvert.org/input.html",
                 "es_from_cohen_d_adj()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "hedges_g",
       2:7] <- c("Hedges' g value",
-                "Section 1. https://metaconvert.org/input.html",
+                "Cohen's d or Hedges' g. https://metaconvert.org/input.html",
                 "es_from_hedges_g()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "or",
       2:7] <- c("Odds ratio value",
-                "Section 2. https://metaconvert.org/input.html",
+                "Odds Ratio. https://metaconvert.org/input.html",
                 "es_from_or()",
                 "N/A", "OR+RR+NNT+D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "or_se",
       2:7] <- c("Odds ratio value + standard error",
-                "Section 2. https://metaconvert.org/input.html",
+                "Odds Ratio. https://metaconvert.org/input.html",
                 "es_from_or_se()",
                 "OR", "RR+NNT+D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "or_ci",
       2:7] <- c("Odds ratio value + 95% confidence interval",
-                "Section 2. https://metaconvert.org/input.html",
+                "Odds Ratio. https://metaconvert.org/input.html",
                 "es_from_or_ci()",
                 "OR", "RR+NNT+D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "or_pval",
       2:7] <- c("Odds ratio value + p-value",
-                "Section 2. https://metaconvert.org/input.html",
+                "Odds Ratio. https://metaconvert.org/input.html",
                 "es_from_or_pval()",
                 "OR", "RR+NNT+D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "logreg_t",
       2:7] <- c("OR or RR + Wald t-statistic from logistic/log-binomial regression",
-                "Section 2. https://metaconvert.org/input.html",
+                "Odds Ratio. https://metaconvert.org/input.html",
                 "es_from_logreg_t()",
                 "OR+RR", "NNT+D+G+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "pearson_r",
       2:7] <- c("Pearson's correlation coefficient",
-                "Section 4. https://metaconvert.org/input.html",
+                "Pearson's r or Fisher's z. https://metaconvert.org/input.html",
                 "es_from_pearson_r()",
                 "R+Z", "D+G+OR",
                 "Non-adjusted")
   dat[dat$hierarch_name == "fisher_z",
       2:7] <- c("Fisher's r-to-z correlation coefficient",
-                "Section 4. https://metaconvert.org/input.html",
+                "Pearson's r or Fisher's z. https://metaconvert.org/input.html",
                 "es_from_fisher_z()",
                 "R+Z", "D+G+OR",
                 "Non-adjusted")
   dat[dat$hierarch_name == "spearman_r",
       2:7] <- c("Spearman's rank correlation coefficient",
-                "Section 4. https://metaconvert.org/input.html",
+                "Pearson's r or Fisher's z. https://metaconvert.org/input.html",
                 "es_from_spearman_rho()",
                 "R+Z", "D+G+OR",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "means_sd",
       2:7] <- c("Means and standard deviations of two independent groups",
-                "Section 9. https://metaconvert.org/input.html",
+                "Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_means_sd()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "means_sd_pooled",
       2:7] <- c("Means and pooled standard deviation of two independent groups",
-                "Section 9. https://metaconvert.org/input.html",
+                "Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_means_sd_pooled()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "means_se",
       2:7] <- c("Means and standard errors of two independent groups",
-                "Section 9. https://metaconvert.org/input.html",
+                "Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_means_se()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "means_ci",
       2:7] <- c("Means and 95% confidence intervals of two independent groups",
-                "Section 9. https://metaconvert.org/input.html",
+                "Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_means_ci()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
@@ -1140,69 +1169,69 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
   dat[dat$hierarch_name == "mean_change_sd",
       2:7] <- c("Mean changes from pre- to post-test and standard deviations of two independent groups",
-                "Section 15. https://metaconvert.org/input.html",
+                "Paired: Mean change and dispersion. https://metaconvert.org/input.html",
                 "es_from_mean_change_sd()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "mean_change_se",
       2:7] <- c("Mean changes from pre- to post-test and standard errors of two independent groups",
-                "Section 15. https://metaconvert.org/input.html",
+                "Paired: Mean change and dispersion. https://metaconvert.org/input.html",
                 "es_from_mean_change_se()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "mean_change_ci",
       2:7] <- c("Mean changes from pre- to post-test and 95% confidence intervals of two independent groups",
-                "Section 15. https://metaconvert.org/input.html",
+                "Paired: Mean change and dispersion. https://metaconvert.org/input.html",
                 "es_from_mean_change_ci()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "mean_change_pval",
       2:7] <- c("Mean changes from pre- to post-test and p-values of two independent groups",
-                "Section 15. https://metaconvert.org/input.html",
+                "Paired: Mean change and dispersion. https://metaconvert.org/input.html",
                 "es_from_mean_change_pval()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "means_sd_pre_post",
       2:7] <- c("Means and standard deviations at pre- and post-test of two independent groups",
-                "Section 14. https://metaconvert.org/input.html",
+                "Paired: pre-post means and dispersion. https://metaconvert.org/input.html",
                 "es_from_means_sd_pre_post()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "means_se_pre_post",
       2:7] <- c("Means and standard errors at pre- and post-test of two independent groups",
-                "Section 14. https://metaconvert.org/input.html",
+                "Paired: pre-post means and dispersion. https://metaconvert.org/input.html",
                 "es_from_means_se_pre_post()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "means_ci_pre_post",
       2:7] <- c("Means and 95% confidence intervals at pre- and post-test of two independent groups",
-                "Section 14. https://metaconvert.org/input.html",
+                "Paired: pre-post means and dispersion. https://metaconvert.org/input.html",
                 "es_from_means_ci_pre_post()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "paired_t",
       2:7] <- c("Paired t-tests of two independent groups",
-                "Section 16. https://metaconvert.org/input.html",
+                "Paired: Paired F- or t-test. https://metaconvert.org/input.html",
                 "es_from_paired_t()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "paired_t_pval",
       2:7] <- c("Paired t-test p-values of two independent groups",
-                "Section 16. https://metaconvert.org/input.html",
+                "Paired: Paired F- or t-test. https://metaconvert.org/input.html",
                 "es_from_paired_t_pval()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "paired_f",
       2:7] <- c("Paired F-tests of two independent groups",
-                "Section 16. https://metaconvert.org/input.html",
+                "Paired: Paired F- or t-test. https://metaconvert.org/input.html",
                 "es_from_paired_f()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "paired_f_pval",
       2:7] <- c("Paired F-test p-values of two independent groups",
-                "Section 16. https://metaconvert.org/input.html",
+                "Paired: Paired F- or t-test. https://metaconvert.org/input.html",
                 "es_from_paired_f_pval()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
@@ -1221,101 +1250,101 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
   dat[dat$hierarch_name == "student_t",
       2:7] <- c("Student t-test value",
-                "Section 11. https://metaconvert.org/input.html",
+                "ANOVA, t-test, or point-bis correlation. https://metaconvert.org/input.html",
                 "es_from_student_t()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "student_t_pval",
       2:7] <- c("Student t-test p-values of two independent groups",
-                "Section 11. https://metaconvert.org/input.html",
+                "ANOVA, t-test, or point-bis correlation. https://metaconvert.org/input.html",
                 "es_from_student_t_pval()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "anova_f",
       2:7] <- c("F-value from a one-way ANOVA",
-                "Section 11. https://metaconvert.org/input.html",
+                "ANOVA, t-test, or point-bis correlation. https://metaconvert.org/input.html",
                 "es_from_anova_f()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "anova_f_pval",
       2:7] <- c("p-value from a one-way ANOVA",
-                "Section 11. https://metaconvert.org/input.html",
+                "ANOVA, t-test, or point-bis correlation. https://metaconvert.org/input.html",
                 "es_from_anova_pval()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "etasq",
       2:7] <- c("Eta-squared value from an ANOVA model",
-                "Section 11. https://metaconvert.org/input.html",
+                "ANOVA, t-test, or point-bis correlation. https://metaconvert.org/input.html",
                 "es_from_etasq()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "pt_bis_r",
       2:7] <- c("Point-biserial correlation coefficient value",
-                "Section 11. https://metaconvert.org/input.html",
+                "ANOVA, t-test, or point-bis correlation. https://metaconvert.org/input.html",
                 "es_from_pt_bis_r()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "pt_bis_r_pval",
       2:7] <- c("P-value of a point-biserial correlation",
-                "Section 11. https://metaconvert.org/input.html",
+                "ANOVA, t-test, or point-bis correlation. https://metaconvert.org/input.html",
                 "es_from_pt_bis_r_pval()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "md_sd",
       2:7] <- c("Mean difference value between two independent groups and standard deviation",
-                "Section 10. https://metaconvert.org/input.html",
+                "Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_md_sd()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "md_se",
       2:7] <- c("Mean difference value between two independent groups and standard error",
-                "Section 10. https://metaconvert.org/input.html",
+                "Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_md_se()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "md_ci",
       2:7] <- c("Mean difference value between two independent groups and 95% confidence interval",
-                "Section 10. https://metaconvert.org/input.html",
+                "Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_md_ci()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "md_pval",
       2:7] <- c("Mean difference value between two independent groups and p-value",
-                "Section 10. https://metaconvert.org/input.html",
+                "Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_md_pval()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "med_quarts",
       2:7] <- c("Medians and quartiles of two independent groups",
-                "Section 12. https://metaconvert.org/input.html",
+                "Median, range and/or IQR. https://metaconvert.org/input.html",
                 "es_from_med_quarts()",
                 "N/A", "D+G+MD+OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "med_min_max",
       2:7] <- c("Medians and minimum+maximum values of two independent groups",
-                "Section 12. https://metaconvert.org/input.html",
+                "Median, range and/or IQR. https://metaconvert.org/input.html",
                 "es_from_med_min_max()",
                 "N/A", "D+G+MD+OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "med_min_max_quarts",
       2:7] <- c("Medians, quartiles and minimum+maximum values of two independent groups",
-                "Section 12. https://metaconvert.org/input.html",
+                "Median, range and/or IQR. https://metaconvert.org/input.html",
                 "es_from_med_min_max_quarts()",
                 "N/A", "D+G+MD+OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "means_plot",
       2:7] <- c("Means and bounds of standard deviations, standard errors, and/or 95% CIs of two independent groups extracted from a plot",
-                "Section 21. https://metaconvert.org/input.html",
+                "From a plot: Raw means. https://metaconvert.org/input.html",
                 "es_from_plot_means()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "ancova_means_plot",
       2:7] <- c("Adjusted means and bounds of standard deviations, standard errors, and/or 95% CIs of two independent groups extracted from a plot",
-                "Section 22. https://metaconvert.org/input.html",
+                "Adjusted: From plot: adjusted means. https://metaconvert.org/input.html",
                 "es_from_plot_ancova_means()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
@@ -1323,106 +1352,106 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
   dat[dat$hierarch_name == "ancova_means_sd",
       2:7] <- c("Adjusted means and standard deviations (from an ANCOVA) of two independent groups",
-                "Section 19. https://metaconvert.org/input.html",
+                "Adjusted: Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_means_sd()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_means_se",
       2:7] <- c("Adjusted means and standard errors (from an ANCOVA) of two independent groups",
-                "Section 19. https://metaconvert.org/input.html",
+                "Adjusted: Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_means_se()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_means_ci",
       2:7] <- c("Adjusted means and 95% confidence intervals (from an ANCOVA) of two independent groups",
-                "Section 19. https://metaconvert.org/input.html",
+                "Adjusted: Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_means_ci()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_means_sd_pooled",
       2:7] <- c("Adjusted means (from an ANCOVA) and crude pooled standard deviation of two independent groups",
-                "Section 19. https://metaconvert.org/input.html",
+                "Adjusted: Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_means_sd_pooled_crude()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_means_sd_pooled_adj",
       2:7] <- c("Adjusted means and pooled standard deviation (from an ANCOVA) of two independent groups",
-                "Section 19. https://metaconvert.org/input.html",
+                "Adjusted: Means and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_means_sd_pooled_adj()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
 
   dat[dat$hierarch_name == "ancova_t",
       2:7] <- c("T-test value from an ANCOVA model",
-                "Section 18. https://metaconvert.org/input.html",
+                "Adjusted: ANCOVA statistics, eta-squared. https://metaconvert.org/input.html",
                 "es_from_ancova_t()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_f",
       2:7] <- c("F-value from an ANCOVA model",
-                "Section 18. https://metaconvert.org/input.html",
+                "Adjusted: ANCOVA statistics, eta-squared. https://metaconvert.org/input.html",
                 "es_from_ancova_f()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_t_pval",
       2:7] <- c("p-value of a t-test from an ANCOVA model",
-                "Section 18. https://metaconvert.org/input.html",
+                "Adjusted: ANCOVA statistics, eta-squared. https://metaconvert.org/input.html",
                 "es_from_ancova_t_pval()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_f_pval",
       2:7] <- c("p-value of an F-test from an ANCOVA model",
-                "Section 18. https://metaconvert.org/input.html",
+                "Adjusted: ANCOVA statistics, eta-squared. https://metaconvert.org/input.html",
                 "es_from_ancova_f_pval()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "etasq_adj",
       2:7] <- c("Partial eta-squared from an ANCOVA model",
-                "Section 18. https://metaconvert.org/input.html",
+                "Adjusted: ANCOVA statistics, eta-squared. https://metaconvert.org/input.html",
                 "es_from_etasq_adj()",
                 "D+G", "OR+R+Z",
                 "Adjusted")
 
   dat[dat$hierarch_name == "ancova_md_sd",
       2:7] <- c("Adjusted mean difference value between two independent groups and standard deviation (from an ANCOVA model)",
-                "Section 20. https://metaconvert.org/input.html",
+                "Adjusted: Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_md_sd()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_md_se",
       2:7] <- c("Adjusted mean difference value between two independent groups and standard error (from an ANCOVA model)",
-                "Section 20. https://metaconvert.org/input.html",
+                "Adjusted: Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_md_se()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_md_ci",
       2:7] <- c("Adjusted mean difference value between two independent groups and 95% confidence interval (from an ANCOVA model)",
-                "Section 20. https://metaconvert.org/input.html",
+                "Adjusted: Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_md_ci()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
   dat[dat$hierarch_name == "ancova_md_pval",
       2:7] <- c("Adjusted mean difference value between two independent groups and p-value (from an ANCOVA model)",
-                "Section 20. https://metaconvert.org/input.html",
+                "Adjusted: Mean difference and dispersion. https://metaconvert.org/input.html",
                 "es_from_ancova_md_pval()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
 
   dat[dat$hierarch_name == "chisq",
       2:7] <- c("Chi-square value (obtained from a 2x2 table)",
-                "Section 8. https://metaconvert.org/input.html",
+                "Phi or chi-square. https://metaconvert.org/input.html",
                 "es_from_chisq()",
                 "OR+RR+RD+NNT+R+Z", "D+G",
                 "Non-adjusted")
   dat[dat$hierarch_name == "chisq_pval",
       2:7] <- c("P-value of a Chi-square (obtained from a 2x2 table)",
-                "Section 8. https://metaconvert.org/input.html",
+                "Phi or chi-square. https://metaconvert.org/input.html",
                 "es_from_chisq_pval()",
                 "OR+RR+RD+NNT+R+Z", "D+G",
                 "Non-adjusted")
   dat[dat$hierarch_name == "phi",
       2:7] <- c("Phi coefficient",
-                "Section 8. https://metaconvert.org/input.html",
+                "Phi or chi-square. https://metaconvert.org/input.html",
                 "es_from_phi()",
                 "OR+RR+RD+NNT+R+Z", "D+G",
                 "Non-adjusted")
@@ -1430,19 +1459,19 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
   dat[dat$hierarch_name == "2x2",
       2:7] <- c("Number of participants in each cell of a 2x2 table",
-                "Section 7. https://metaconvert.org/input.html",
+                "Contingency (2x2) table or proportions. https://metaconvert.org/input.html",
                 "es_from_2x2()",
                 "OR+RR+NNT", "D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "2x2_sum",
       2:7] <- c("Number of participants 'developing the disease' and row marginal sums",
-                "Section 7. https://metaconvert.org/input.html",
+                "Contingency (2x2) table or proportions. https://metaconvert.org/input.html",
                 "es_from_2x2_sum()",
                 "OR+RR+NNT", "D+G+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "2x2_prop",
       2:7] <- c("Proportion of participants 'developing the disease' and row marginal proportions",
-                "Section 7. https://metaconvert.org/input.html",
+                "Contingency (2x2) table or proportions. https://metaconvert.org/input.html",
                 "es_from_2x2_prop()",
                 "OR+RR+NNT", "D+G+R+Z",
                 "Non-adjusted")
@@ -1450,58 +1479,58 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
 
   dat[dat$hierarch_name == "rr_se",
       2:7] <- c("Risk ratio value + standard error",
-                "Section 3. https://metaconvert.org/input.html",
+                "Risk Ratio. https://metaconvert.org/input.html",
                 "es_from_rr_se()",
                 "RR", "OR+NNT",
                 "Non-adjusted")
   dat[dat$hierarch_name == "rr_ci",
       2:7] <- c("Risk ratio value + 95% confidence interval",
-                "Section 3. https://metaconvert.org/input.html",
+                "Risk Ratio. https://metaconvert.org/input.html",
                 "es_from_rr_ci()",
                 "RR", "OR+NNT",
                 "Non-adjusted")
   dat[dat$hierarch_name == "rr_pval",
       2:7] <- c("Risk ratio value + p-value",
-                "Section 3. https://metaconvert.org/input.html",
+                "Risk Ratio. https://metaconvert.org/input.html",
                 "es_from_rr_pval()",
                 "RR", "OR+NNT",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "beta_std",
       2:7] <- c("Standardized regression estimate (with a dichotomous predictor)",
-                "Section 13. https://metaconvert.org/input.html",
+                "(Un-)Standardized regression coefficient. https://metaconvert.org/input.html",
                 "es_from_beta_std()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
   dat[dat$hierarch_name == "beta_unstd",
       2:7] <- c("Unstandardized regression estimate (with a dichotomous predictor)",
-                "Section 13. https://metaconvert.org/input.html",
+                "(Un-)Standardized regression coefficient. https://metaconvert.org/input.html",
                 "es_from_beta_unstd()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "cases_time",
       2:7] <- c("Number of cases and disease-free observation time in two independent groups",
-                "Section 5. https://metaconvert.org/input.html",
+                "Incidence Rate Ratio. https://metaconvert.org/input.html",
                 "es_from_cases_time()",
                 "IRR", "RD+NNT",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "variability_means_sd",
       2:7] <- c("Standard deviations (and means) of two independent groups",
-                "Section 6. https://metaconvert.org/input.html",
+                "Variability indices. https://metaconvert.org/input.html",
                 "es_variab_from_means_sd()",
                 "VR+CVR", "N/A",
                 "Non-adjusted")
   dat[dat$hierarch_name == "variability_means_ci",
       2:7] <- c("95% CIs around means (and means) of two independent groups",
-                "Section 6. https://metaconvert.org/input.html",
+                "Variability indices. https://metaconvert.org/input.html",
                 "es_variab_from_means_ci()",
                 "VR+CVR", "N/A",
                 "Non-adjusted")
   dat[dat$hierarch_name == "variability_means_se",
       2:7] <- c("Standard errors (and means) of two independent groups",
-                "Section 6. https://metaconvert.org/input.html",
+                "Variability indices. https://metaconvert.org/input.html",
                 "es_variab_from_means_se()",
                 "VR+CVR", "N/A",
                 "Non-adjusted")
@@ -1567,6 +1596,10 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
     stop(paste0("Incorrect type_of_measure: ", type_of_measure))
   }
 
+  # list_input_data names the card of the web page that lists the input (audit 2026-11-02,
+  # H-06: it pointed to numbered sections the page no longer has, and the number of the
+  # mean changes and of the pre/post means were swapped), so the rows sort by card name,
+  # which keeps the methods of one card together
   dat = dat[order(dat$list_input_data), ]
   dat = dat[order(dat$adjusted_input_data, decreasing=TRUE), ]
 

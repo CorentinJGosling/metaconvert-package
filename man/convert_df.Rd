@@ -39,6 +39,7 @@ convert_df(
   icc_agreement_se = "compute",
   sem_to_es = "log",
   sem_df = "n",
+  med_to_mean = "luo",
   correct_inputs = TRUE,
   flag_options = list()
 )
@@ -94,7 +95,11 @@ See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
 
 \item{or_to_rr}{formula used to convert an odds ratio into a risk ratio:
 \code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"transpose"},
-\code{"grant"} or \code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
+\code{"grant"} or \code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}. The default rebuilds the
+2x2 table from the numbers of cases and controls, which gives a risk ratio only
+for a cohort, a trial or a cross-sectional study: in a case-control study the
+ratio of controls to cases is set by the design, so use \code{"transpose"} for a rare
+outcome, or \code{"grant"} with the risk in the population.}
 
 \item{or_to_cor}{formula used to convert an odds ratio into a correlation:
 \code{"bonett"} (default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See
@@ -102,12 +107,9 @@ See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
 
 \item{smd_to_cor}{formula used to convert the standardized mean difference into
 a correlation: \code{"viechtbauer"} (default; biserial correlation) or
-\code{"lipsey_cooper"} (point-biserial correlation). Under \code{measure = "z"},
-\code{"lipsey_cooper"} gives Fisher's z, \code{atanh(r)}, like the methods based on
-correlations, odds ratios and 2x2 tables, while \code{"viechtbauer"} gives a
-variance-stabilizing transform of the biserial correlation; the \code{flags} column
-of \code{\link[=summary.metaConvert]{summary.metaConvert()}} notes a pool that mixes the two. See
-\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.}
+\code{"lipsey_cooper"} (point-biserial correlation). Under \code{measure = "z"}, both give
+Fisher's z, \code{atanh(r)}, of their own correlation: the point-biserial one for
+\code{"lipsey_cooper"}, the biserial one for \code{"viechtbauer"}. See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.}
 
 \item{smd_var}{sampling-variance formula for the standardized mean difference:
 \code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). It
@@ -148,12 +150,13 @@ mean difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathu
 \item{unit_type}{unit of the \code{unit_increase_iv} column, read only when
 \code{cor_to_smd = "mathur"}: \code{"raw_scale"} (default; raw units of the independent
 variable, with synonyms \code{"value"} and \code{"raw_data"}) or \code{"sd"} (standard
-deviations of the independent variable). Any other value is rejected.}
+deviations of the independent variable). Case is ignored; any other value is
+rejected.}
 
 \item{yates_chisq}{whether the chi-square statistics of the dataset were
-computed with Yates' continuity correction (default \code{FALSE}). It can also be
-given as a column of the dataset when studies differ; rows left \code{NA} use
-this argument.}
+computed with Yates' continuity correction (default \code{FALSE}; 1/0 and yes/no are
+read too, as in the column). It can also be given as a column of the dataset
+when studies differ; rows left \code{NA} use this argument.}
 
 \item{pool_sd}{logical, used for the pre/post means and the mean changes of two
 groups. If \code{FALSE} (default), each arm's change is standardized by that arm's
@@ -165,7 +168,7 @@ See "Pooling the standardizing SD" in Details.}
 \code{"logit"} or \code{"freeman_tukey"}. See \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}}.}
 
 \item{alpha_to_es}{scale on which Cronbach's alpha is analysed: \code{"bonett"}
-(default; ln(1 - alpha), Bonett 2002), \code{"raw"} (alpha itself) or
+(default; ln(1 - alpha), Bonett, 2002), \code{"raw"} (alpha itself) or
 \code{"hakstian_whalen"} (the cube-root transform used by most published reliability
 generalizations, as metafor's \code{measure = "AHW"}). See \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}}.}
 
@@ -209,10 +212,17 @@ df = n - 1) or \code{"raw"} (the SEM itself, to reproduce pools computed on the
 raw scale). See \code{\link[=es_from_sem]{es_from_sem()}}.}
 
 \item{sem_df}{degrees of freedom behind the SEM's sampling variance for
-\code{measure = "sem"}: \code{"n"} (default, df = n - 1, conservative) or \code{"nk"}
-(df = (n - 1)(k - 1); exact only under the strict parallel-items normal
-model, it gives too small a standard error on Likert items with a floor
-effect). See \code{\link[=es_from_sem]{es_from_sem()}}.}
+\code{measure = "sem"}: \code{"n"} (default, df = n - 1) or \code{"nk"} (df = (n - 1)(k - 1)).
+\code{"n"} gives a conservative standard error on Likert-type items, but too small a
+one on binary items that few respondents endorse; \code{"nk"} is exact only under the
+strict parallel-items normal model, and gives too small a standard error on
+Likert items with a floor effect. See \code{\link[=es_from_sem]{es_from_sem()}}.}
+
+\item{med_to_mean}{estimator of the means recreated from medians with quartiles
+and/or ranges: \code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (Wan et al., 2014,
+from the quartiles or the five-number summary, and Hozo et al., 2005, from the
+range). The SDs are those of Wan et al. (2014) either way. See
+\code{\link[=es_from_med_quarts]{es_from_med_quarts()}}.}
 
 \item{correct_inputs}{whether invalid input values (negative SDs, inverted CI
 bounds, etc.) are set to \code{NA} before the calculations (default \code{TRUE}). With
@@ -263,8 +273,12 @@ their CI), for values that would give a study a standard error of zero (an SD or
 SE of zero, a CI with equal bounds, a correlation of 1 or -1) and for asymmetric
 CIs. By default (\code{correct_inputs = TRUE}), invalid values are set to \code{NA}. Every
 issue is reported in the \code{flags} column of \code{\link[=summary.metaConvert]{summary.metaConvert()}}. A 2x2 table
-whose group size differs from the sum of its four cells by at most 2 participants
-or 2\% of the group is kept, read from its cells and flagged.
+in which a group size is not the sum of its two cells is invalid, except when the
+four cells are reported and the difference is at most 2 participants or 2\% of the
+group: the row is then kept, read from its cells and flagged.
+
+A row whose \code{discard} column is \code{TRUE} (or 1, or "yes") is removed before the
+calculations, with a warning naming it.
 }
 
 \subsection{Effect size measures}{
@@ -336,8 +350,11 @@ When \code{main_es = TRUE}, \code{es_selected} decides which estimate is kept:
 
 The formula options \code{rr_to_or}, \code{or_to_rr}, \code{or_to_cor}, \code{smd_to_cor},
 \code{smd_var}, \code{smd_denom}, \code{pre_post_to_smd}, \code{cor_to_smd} and \code{unit_type} can
-also be given as columns of the dataset, with the same values. A row left
-\code{NA} in such a column uses the argument.
+also be given as columns of the dataset, with the same values (case is
+ignored). A row left \code{NA} in such a column uses the argument; a row whose value
+cannot be read gives no effect size, and a warning names it. The other arguments,
+except \code{yates_chisq}, apply to every row: a column with the name of one of them is
+not read.
 }
 
 \subsection{Hierarchy}{
@@ -350,7 +367,10 @@ The hierarchy is either built in (\code{es_selected = "auto"}) or given by you
 (\code{es_selected = "hierarchy"}).
 \subsection{Built-in hierarchies}{
 
-With \code{es_selected = "auto"}, the methods are ranked as follows.
+With \code{es_selected = "auto"}, the methods are ranked as follows. With
+\code{split_adjusted = TRUE} (default), the adjusted inputs of a list (ANCOVA
+estimates and the user's adjusted effect size value) give the adjusted effect
+size, in the order in which they appear, and the other inputs the crude one.
 \subsection{Crude SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="crude"})}{
 \enumerate{
 \item User's input effect size value
@@ -368,6 +388,8 @@ With \code{es_selected = "auto"}, the methods are ranked as follows.
 \item Contingency table
 \item Correlation coefficients
 \item Phi/chi-square value
+\item Adjusted (ANCOVA) estimates
+\item User's input adjusted effect size value
 }
 }
 
@@ -402,6 +424,7 @@ With \code{es_selected = "auto"}, the methods are ranked as follows.
 \item F- or t-test value (or partial eta-squared) from ANCOVA
 \item Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 \item Estimated marginal means from ANCOVA extracted from a plot
+\item Then the crude inputs, in the order of the crude hierarchy (its items 1 to 15)
 }
 
 Items 3 and 4 receive the standardizing SD directly. The others recover it from a
@@ -421,7 +444,15 @@ Item 5 leaves out half of that part, items 6 and 7 all of it.
 \item Phi/chi-square value
 \item Correlation coefficients
 \item Post-test inputs of the crude SMD hierarchy (its items 2 to 8)
+\item User's input adjusted effect size value
+\item Pre-test+post-test means, paired statistics and within-group d or g values
+reported by the study, and mean changes (items 9 to 11 of the crude SMD
+hierarchy)
+\item Adjusted (ANCOVA) estimates
 }
+
+The inputs of items 8, 10 and 11 give an odds ratio through their standardized
+mean difference.
 }
 
 \subsection{Risk Ratio (\code{measure=c("rr")})}{
@@ -432,6 +463,7 @@ Item 5 leaves out half of that part, items 6 and 7 all of it.
 \item Odds ratio values
 \item Risk difference values (with the baseline risk)
 \item Phi/chi-square value
+\item User's input adjusted effect size value
 }
 }
 
@@ -439,6 +471,7 @@ Item 5 leaves out half of that part, items 6 and 7 all of it.
 \enumerate{
 \item User's input effect size value
 \item Number of cases and time of disease free observation time
+\item User's input adjusted effect size value
 }
 }
 
@@ -459,6 +492,8 @@ Item 5 leaves out half of that part, items 6 and 7 all of it.
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test, and within-group d or g values reported by the study
 \item Mean change values
+\item User's input adjusted effect size value
+\item Adjusted (ANCOVA) estimates
 }
 }
 
@@ -476,6 +511,7 @@ Item 5 leaves out half of that part, items 6 and 7 all of it.
 \enumerate{
 \item User's input effect size value
 \item means/variability indices (SD, SE or 95\% CI of each arm's mean) at post-test
+\item User's input adjusted effect size value
 }
 
 No other input (a pooled SD, figure error bars, medians) is read by these
@@ -489,8 +525,10 @@ methods.
 \item Contingency table
 \item Odds ratio values
 \item Risk ratio values
-\item Incidence rate ratio (person-time NNT, requires baseline_rate)
+\item Incidence rate ratio (a person-time NNT; the control rate is taken from the
+sample when \code{baseline_rate} is not given)
 \item Phi/chi-square value
+\item User's input adjusted effect size value
 }
 
 NNT values should not be pooled directly (the NNT confidence interval is
@@ -506,8 +544,10 @@ Handbook, Chapter 15).
 \item Contingency table
 \item Odds ratio values
 \item Risk ratio values
-\item Incidence rate ratio (requires baseline_rate)
+\item Incidence rate ratio (an incidence rate difference, in events per person-time;
+the control rate is taken from the sample when \code{baseline_rate} is not given)
 \item Phi/chi-square value
+\item User's input adjusted effect size value
 }
 }
 
@@ -579,6 +619,8 @@ effect size, and the \code{flags} column of \code{\link[=summary.metaConvert]{su
 }
 }
 \examples{
+# df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+# and two rows that the input checks flag as invalid (see ?df.haza)
 res <- convert_df(df.haza,
   measure = "g",
   split_adjusted = TRUE,
@@ -586,4 +628,27 @@ res <- convert_df(df.haza,
   format_adjusted = "long"
 )
 summary(res)
+}
+\references{
+Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41(2), 257-278. https://doi.org/10.1111/j.2044-8317.1988.tb00901.x
+
+Bhat, B. H., & Beretvas, S. N. (2026). Meta-analytic pooling of intraclass correlation coefficient estimates. Research Synthesis Methods, 17(5), 850-883. https://doi.org/10.1017/rsm.2026.10077
+
+Bonett, D. G. (2002). Sample size requirements for testing and estimating coefficient alpha. Journal of Educational and Behavioral Statistics, 27(4), 335-340. https://doi.org/10.3102/10769986027004335
+
+Deeks, J. J. (2002). Issues in the selection of a summary statistic for meta-analysis of clinical trials with binary outcomes. Statistics in Medicine, 21(11), 1575-1600. https://doi.org/10.1002/sim.1188
+
+Hozo, S. P., Djulbegovic, B., & Hozo, I. (2005). Estimating the mean and variance from the median, range, and the size of a sample. BMC Medical Research Methodology, 5, 13. https://doi.org/10.1186/1471-2288-5-13
+
+Jacobs, P., & Viechtbauer, W. (2017). Estimation of the biserial correlation and its sampling variance for use in meta-analysis. Research Synthesis Methods, 8(2), 161-180. https://doi.org/10.1002/jrsm.1218
+
+Lai, K., & Kelley, K. (2012). Accuracy in parameter estimation for ANCOVA and ANOVA contrasts: Sample size planning via narrow confidence intervals. British Journal of Mathematical and Statistical Psychology, 65(2), 350-370. https://doi.org/10.1111/j.2044-8317.2011.02029.x
+
+Luo, D., Wan, X., Liu, J., & Tong, T. (2018). Optimally estimating the sample mean from the sample size, median, mid-range, and/or mid-quartile range. Statistical Methods in Medical Research, 27(6), 1785-1805. https://doi.org/10.1177/0962280216669183
+
+Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
+
+Schunemann, H. J., Vist, G. E., Higgins, J. P. T., Santesso, N., Deeks, J. J., Glasziou, P., Akl, E. A., & Guyatt, G. H. Chapter 15: Interpreting results and drawing conclusions. In: Higgins, J. P. T., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
+
+Wan, X., Wang, W., Liu, J., & Tong, T. (2014). Estimating the sample mean and standard deviation from the sample size, median, range and/or interquartile range. BMC Medical Research Methodology, 14, 135. https://doi.org/10.1186/1471-2288-14-135
 }

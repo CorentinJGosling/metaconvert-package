@@ -2,7 +2,10 @@
 # PASSTHROUGH TESTS
 # =============================================================================
 
-test_that("USER passthrough: unknown type produces passthrough with warning", {
+test_that("USER passthrough: unknown type is refused with a warning", {
+  # Re-pinned (audit 2026-11-02b, C-03, maintainer's decision Q2 = A): a label that
+  # names no measure is refused (NA with a warning naming it); it was passed through
+  # unchanged as a 'g'. An empty label keeps the passthrough (next block).
   dat <- data.frame(
     user_es_original_measure_crude = "custom_metric",
     user_es_crude = 0.5,
@@ -10,12 +13,11 @@ test_that("USER passthrough: unknown type produces passthrough with warning", {
   )
   expect_warning(
     res <- convert_df(dat, measure = "g"),
-    "Unknown user_es_original_measure_crude"
+    "'custom_metric' names no effect size measure"
   )
   s <- summary(res, digits = 11)
-  expect_equal(s$es_crude, 0.5, tolerance = 1e-10)
-  expect_equal(s$se_crude, 0.1, tolerance = 1e-10)
-  expect_equal(s$info_used_crude, "user_input_crude")
+  expect_true(is.na(s$es_crude))
+  expect_true(is.na(s$se_crude))
 })
 
 test_that("USER passthrough: NA type (no original measure) produces passthrough", {
@@ -600,7 +602,7 @@ test_that("USER conversion: mixed types per row", {
   )
   expect_warning(
     res <- convert_df(dat, measure = "g"),
-    "Unknown user_es_original_measure_crude"
+    "'custom_metric' names no effect size measure"
   )
   s <- summary(res, digits = 11)
 
@@ -608,12 +610,12 @@ test_that("USER conversion: mixed types per row", {
   expect_false(is.na(s$es_crude[1]))
   # Row 2: d converted to g
   expect_false(is.na(s$es_crude[2]))
-  # Row 3: passthrough, raw value as g
-  expect_equal(s$es_crude[3], 0.8, tolerance = 1e-10)
+  # Row 3: a label that names no measure is refused (audit 2026-11-02b, C-03, Q2 = A);
+  # it was passed through as g = 0.8
+  expect_true(is.na(s$es_crude[3]))
 
   expect_equal(s$info_used_crude[1], "user_input_crude")
   expect_equal(s$info_used_crude[2], "user_input_crude")
-  expect_equal(s$info_used_crude[3], "user_input_crude")
 })
 
 test_that("USER conversion: standalone function defaults target to g", {

@@ -43,7 +43,7 @@ Use it to check a reported total alpha, or, marked as derived, in place of a tot
 alpha a study did not report.
 }
 \details{
-\strong{What the three numbers imply.} The total's variance is the sum of the
+The total's variance is the sum of the
 subscale variances plus twice the sum of their covariances, so \code{sd_total} fixes
 the between-subscale covariances: \code{mean_between_r} is the mean correlation
 between subscales it implies,
@@ -52,10 +52,9 @@ sum of the subscale SDs would need a correlation above 1 and is impossible: the
 function then returns \code{NA} with a warning (an SD from another sample or table, or
 a transcription error). The subscale covariances need not be reported.
 
-\strong{Reading the comparison.} Stratified alpha treats the subscales as the strata of
+Stratified alpha treats the subscales as the strata of
 a multidimensional score, so on a scale whose subscales are distinct it is expected to
-sit a little above the alpha of all the items taken together: in one review of a
-questionnaire's reliability, it did so in 26 of 28 samples, by 0.007 in median. A large
+sit a little above the alpha of all the items taken together. A large
 gap either way, or an impossible \code{sd_total}, points to the inputs rather than to
 the scale:
 the SD of one table beside the alphas of another, a subgroup's SD, a transcription
@@ -64,18 +63,18 @@ input moves by half a unit in its last printed decimal, the band within which a
 reported total alpha cannot be told apart from it. R does not keep trailing zeros, so
 a value printed 0.90 counts as one decimal and widens the band a little.
 
-\strong{Which SD matters.} The result is sensitive to the SDs, and a source can print
-two sets for one sample: in the same review, one paper's first and seventh tables gave
-stratified alphas of 0.952 and 0.945 for the same children.
+The result is sensitive to the SDs, and a source can print
+two sets for one sample (two tables of one paper can give two stratified alphas for the
+same participants).
 
-\strong{No standard error} is returned (\code{alpha_stratified_se = NA}). Its sampling
+No standard error is returned (\code{alpha_stratified_se = NA}). Its sampling
 variance depends on the covariances between the subscale alphas and SDs, which are
 estimated on the same data and are not reported, and treating them as independent
 would be wrong. To pool a stratified alpha in place of a missing total alpha, give it
 the standard error that \code{\link{es_from_cronbach_alpha}} computes from the n and
 the item count of the total, mark the row as derived, and check the pool without it.
 
-\strong{The means.} With \code{mean} and \code{mean_total}, \code{mean_gap} is the
+With \code{mean} and \code{mean_total}, \code{mean_gap} is the
 reported total mean minus the sum of the subscale means, and \code{mean_gap_rel} that
 gap over the sum. Pro-rating of missing items allows a small gap; a large one is a
 transcription error or a total from another group, and it contaminates every

@@ -13,13 +13,18 @@
 #' @param icc intraclass correlation coefficient value
 #' @param n_sample total sample size (number of subjects)
 #' @param n_measurements number of measurements or raters
-#' @param icc_type ICC type: \code{"agreement"} (default) for ICC(2,1), two-way random
-#'   effects, absolute agreement; \code{"consistency"} for ICC(3,1), two-way mixed
-#'   effects, consistency. Matching ignores case and punctuation, so
-#'   \code{"ICC(2,1)"}, \code{"absolute agreement"} and \code{"two-way random"} are
-#'   read as the first, and \code{"ICC(3,1)"} and \code{"two-way mixed"} as the second.
-#'   Average-measures types (\code{"average"}, \code{"ICC(2,k)"}, \code{"ICC(3,k)"})
-#'   are also accepted, and are converted to a single-measurement ICC (see Details).
+#' @param icc_type ICC type: \code{"agreement"} (default) for an absolute-agreement ICC
+#'   such as ICC(2,1); \code{"consistency"} for a consistency ICC such as ICC(3,1).
+#'   Matching ignores case and punctuation, so \code{"ICC(2,1)"} and
+#'   \code{"absolute agreement"} are read as the first and \code{"ICC(3,1)"} as the
+#'   second. The model (one-way, two-way random or two-way mixed effects) and the
+#'   definition (absolute agreement or consistency) are separate choices (McGraw &
+#'   Wong, 1996), so a label such as \code{"two-way mixed effects, absolute agreement,
+#'   single rater"} is read by its definition. A one-way model has absolute agreement
+#'   only; a two-way model named without its definition is flagged and read as the
+#'   default. Average-measures types (\code{"average"}, \code{"ICC(2,k)"},
+#'   \code{"ICC(3,k)"}, or \code{"multiple raters"} as in Koo & Li, 2016) are also
+#'   accepted, and are converted to a single-measurement ICC (see Details).
 #' @param icc_se standard error of the ICC, on the natural (raw ICC) scale. Optional.
 #'   When supplied, it takes precedence over the \eqn{(n, k)} formula.
 #' @param icc_ci_lo lower bound of the 95% confidence interval of the ICC (natural scale)
@@ -46,9 +51,14 @@
 #'     per subject (Bhat & Beretvas, 2026),
 #'     \deqn{Z_F = \frac{1}{2} \ln\frac{1 + (k - 1) ICC}{1 - ICC}}
 #'     \deqn{Z\_se = \sqrt{\frac{1}{2}\left(\frac{1}{n - 1} + \frac{1}{n (k - 1)}\right)}}{Z_se = sqrt((1/(n - 1) + 1/(n (k - 1)))/2)}
-#'     At k = 2 it is \eqn{atanh(ICC)}, the z of the COSMIN manual, with a slightly
-#'     different variance. The variance does not depend on the ICC, and Bhat and
-#'     Beretvas found it the most accurate weight for pooling ICCs. The estimate
+#'     At k = 2 it is \eqn{atanh(ICC)}, the transformation that version 1.0 of the
+#'     COSMIN user manual suggests for pooling ICCs (Mokkink et al., 2018), with a
+#'     slightly different variance. The variance does not depend on the ICC, and Bhat
+#'     and Beretvas found it the most accurate weight for pooling ICCs. For a
+#'     consistency ICC, \eqn{Z_F} is half the logarithm of the ANOVA F ratio, and its
+#'     exact variance, \eqn{(\psi'((n - 1)/2) + \psi'((n - 1)(k - 1)/2))/4} with
+#'     \eqn{\psi'} the trigamma function, is used in place of the large-sample formula
+#'     above, which an agreement ICC keeps. The estimate
 #'     itself needs \code{n_measurements}, and a pool on this scale should hold one k,
 #'     which \code{\link{reliability_backtransform}} and
 #'     \code{\link{reliability_heterogeneity}} take to map a pooled value back.
@@ -93,14 +103,17 @@
 #' Under the default \code{icc_to_es = "bonett"}, the returned \code{icc} and
 #' \code{icc_se} are on the \eqn{\ln(1 - ICC)} scale: the example below returns
 #' \code{icc = -1.609} for an ICC of 0.80. To pass this \code{icc_se} to
-#' \code{\link{compute_sem}}, set \code{icc_se_scale = "bonett"} there, or multiply it
-#' by \eqn{1 - ICC} using the ICC you entered.
+#' \code{\link{compute_sem}}, set \code{icc_se_scale = "bonett"} there and give it the
+#' single-measurement ICC returned here, \eqn{1 - \exp(icc)}, or multiply \code{icc_se}
+#' by \eqn{\exp(icc)}, which is 1 minus that ICC. For an average-measures ICC this is
+#' not the value you entered, since the returned ICC and its standard error are those of
+#' a single measurement.
 #'
 #' @export es_from_icc
 #'
 #' @references
 #' Bhat, B. H., & Beretvas, S. N. (2026). Meta-analytic pooling of intraclass correlation
-#' coefficient estimates. Research Synthesis Methods, advance online publication.
+#' coefficient estimates. Research Synthesis Methods, 17(5), 850-883.
 #' doi:10.1017/rsm.2026.10077
 #'
 #' Bonett, D. G. (2002). Sample size requirements for estimating intraclass correlations
@@ -108,6 +121,18 @@
 #'
 #' Donner, A., & Eliasziw, M. (1987). Sample size requirements for reliability studies.
 #' Statistics in Medicine, 6(4), 441-448.
+#'
+#' Koo, T. K., & Li, M. Y. (2016). A guideline of selecting and reporting intraclass
+#' correlation coefficients for reliability research. Journal of Chiropractic Medicine,
+#' 15(2), 155-163.
+#'
+#' McGraw, K. O., & Wong, S. P. (1996). Forming inferences about some intraclass
+#' correlation coefficients. Psychological Methods, 1(1), 30-46.
+#'
+#' Mokkink, L. B., Prinsen, C. A. C., Patrick, D. L., Alonso, J., Bouter, L. M., de Vet,
+#' H. C. W., & Terwee, C. B. (2018). COSMIN methodology for systematic reviews of
+#' Patient-Reported Outcome Measures (PROMs): user manual, version 1.0. Available from
+#' www.cosmin.nl.
 #'
 #' Shrout, P. E., & Fleiss, J. L. (1979). Intraclass correlations: uses in assessing rater
 #' reliability. Psychological Bulletin, 86(2), 420-428.
@@ -297,6 +322,10 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   } else {
     ci_lo < 1 & ci_up < 1
   }
+  # An interval of zero width gives no standard error, and must leave the place to the
+  # closed form rather than take it, as a zero reported SE does, as es_from_sem() and
+  # V63 inside convert_df() do (D-01, audit 2026-11-02).
+  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo
   ci_usable[is.na(ci_usable)] <- FALSE
   # ... and the interval has to contain its own point estimate. When it does not, one
   # of the three reported numbers is a transcription error and which one cannot be
@@ -343,8 +372,19 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
       bonett_transformed_se
     } else if (fisher) {
       # Bhat & Beretvas eq. 2.10 with j = n subjects and N = nk measurements:
-      # v = (1/(j - 1) + 1/(N - j)) / 2, free of the ICC
-      sqrt(0.5 * (1 / (ns - 1) + 1 / (ns * (k - 1))))
+      # v = (1/(j - 1) + 1/(N - j)) / 2, free of the ICC, a large-sample variance. For a
+      # consistency ICC(3,1), (1 + (k - 1) ICC)/(1 - ICC) is MSR/MSE exactly, so
+      # Z_F = ln(F)/2 with F/F0 ~ F(n - 1, (n - 1)(k - 1)), and its exact variance is
+      # (trigamma((n - 1)/2) + trigamma((n - 1)(k - 1)/2))/4 (Var(ln X) for an F
+      # variate). The large-sample form was 8% too small at n = 10, k = 2 (D-08, audit
+      # 2026-11-02; decided by the maintainer, Q5). The agreement ICC keeps eq. 2.10:
+      # its estimator is not a function of MSR/MSE alone. A stepped-down ICC(3,k) is
+      # the same F ratio, and its type is "consistency" here.
+      v_f <- 0.5 * (1 / (ns - 1) + 1 / (ns * (k - 1)))
+      cons <- icc_type[from_nk] %in% "consistency"
+      v_f[cons] <- (trigamma((ns[cons] - 1) / 2) +
+                      trigamma((ns[cons] - 1) * (k[cons] - 1) / 2)) / 4
+      sqrt(v_f)
     } else {
       (1 - rho) * bonett_transformed_se
     }
@@ -464,10 +504,10 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 # only through the 'agreement' fallback -- reads the same table.
 .icc_type_map <- c(
     agreement = 'agreement', absoluteagreement = 'agreement',
-    icc21 = 'agreement', twowayrandom = 'agreement', absolute = 'agreement',
+    icc21 = 'agreement', absolute = 'agreement',
     agree = 'agreement', icc2 = 'agreement',
     consistency = 'consistency', icc31 = 'consistency',
-    twowaymixed = 'consistency', consistent = 'consistency', icc3 = 'consistency',
+    consistent = 'consistency', icc3 = 'consistency',
     # average-measures. A bare 'average' / 'ICC(k)' does not say which model, so it
     # takes the package default (agreement), exactly as a bare NA does.
     average = 'agreement_average', averagemeasures = 'agreement_average',
@@ -475,9 +515,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     mean = 'agreement_average', icc2k = 'agreement_average',
     agreementaverage = 'agreement_average',
     absoluteagreementaverage = 'agreement_average',
-    twowayrandomaverage = 'agreement_average',
     icc3k = 'consistency_average', consistencyaverage = 'consistency_average',
-    twowaymixedaverage = 'consistency_average',
     # psych::ICC()'s six row labels. The one-way forms (ICC1 / ICC1k, "raters
     # absolute") are the case where the shared one-way SE is exact rather than an
     # approximation; they take the agreement model, as the package default does.
@@ -491,11 +529,29 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     icc1 = 'agreement', icc11 = 'agreement', icc1k = 'agreement_average',
     icca1 = 'agreement', iccc1 = 'consistency',
     iccak = 'agreement_average', iccck = 'consistency_average',
-    # model names as SPSS and extraction sheets spell them. The one-way model charges
-    # rater differences to error, as absolute agreement does (psych's ICC1 above).
-    oneway = 'agreement', onewayrandom = 'agreement', onewayrandomeffects = 'agreement',
-    twowayrandomeffects = 'agreement', twowaymixedeffects = 'consistency'
+    # The one-way model charges rater differences to error, as absolute agreement does
+    # (psych's ICC1 above), and has no consistency form (McGraw & Wong 1996, case 1;
+    # Koo & Li 2016, table 3), so its name fixes the definition. The two-way model names
+    # do not: see .icc_type_twoway below.
+    oneway = 'agreement', onewayrandom = 'agreement', onewayrandomeffects = 'agreement'
 )
+
+# Names of a two-way model. The model (two-way random, two-way mixed) and the definition
+# (absolute agreement, consistency) are two separate axes: both definitions exist, with
+# the same formulas, under both models (McGraw & Wong 1996, cases 2A/3A and 2/3; Koo & Li
+# 2016, table 3, which recommends a two-way mixed, absolute-agreement ICC for test-retest
+# designs). These names used to be read as Shrout & Fleiss's convention (random ->
+# agreement, mixed -> consistency), so 'Two-Way Mixed, Absolute Agreement' was refused as a
+# contradiction and an average-measures ICC so labelled was not stepped down (D-02 of the
+# audit of 2026-11-02, 6 of 6 SPSS labels and 4 of Koo & Li's 10 forms unread). A model
+# name now carries no definition: beside a part that names one, that part decides, and a
+# label naming a two-way model and no definition is left unread (the default applies and
+# V49 names the cell), since either definition can be computed under either model. The
+# Shrout & Fleiss codes ICC(2,1) / ICC(3,1) keep their documented reading.
+.icc_type_twoway <- c("twoway", "twowayrandom", "twowayrandomeffect", "twowayrandomeffects",
+                      "twowayrandommodel", "twowayrandomeffectsmodel",
+                      "twowaymixed", "twowaymixedeffect", "twowaymixedeffects",
+                      "twowaymixedmodel", "twowaymixedeffectsmodel")
 
 # Cells that say the type was not reported take the package default, like a blank
 # cell, and raise no V49: the extractor recorded a fact (the paper does not say), not
@@ -508,11 +564,32 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 # k), not the model. A bare 'average' still resolves on its own through the map
 # (default model), but inside 'consistency - average measures' it must not bring the
 # default model with it and contradict the part that names the model.
+# Koo & Li (2016) write the unit 'single rater/measurement' and 'multiple
+# raters/measurements', which the split on '/' leaves as 'single rater' + 'measurement'
+# and 'multiple raters' + 'measurements' (D-03 of the audit of 2026-11-02: none of their
+# ten forms was read). 'mean of the raters' or 'average of 3 raters' is read by
+# .icc_type_unit_re below.
 .icc_type_unit_only <- c(average = "average", averagemeasures = "average",
-                         averagemeasure = "average", avg = "average", mean = "average",
+                         averagemeasure = "average", averagemeasurement = "average",
+                         averagemeasurements = "average", avg = "average", mean = "average",
+                         multiple = "average", multipleraters = "average",
+                         multiplerater = "average", multiplemeasurements = "average",
+                         multiplemeasurement = "average", multiplemeasures = "average",
+                         multipleratings = "average", multipleratersmeasurements = "average",
                          single = "single", singlemeasure = "single",
                          singlemeasures = "single", singlerater = "single",
-                         singleraters = "single")
+                         singleraters = "single", singlemeasurement = "single",
+                         singlemeasurements = "single", singlerating = "single",
+                         singleratermeasurement = "single")
+.icc_type_unit_re <- paste0("^(average|mean|avg)of(the)?([0-9]+|k)?",
+                            "(raters?|judges?|observers?|measurements?|measures?|ratings?|",
+                            "occasions?|trials?|scores?)$")
+# The unit a part of a compound label names, NA when it names none.
+.icc_type_unit_of <- function(p) {
+  u <- unname(.icc_type_unit_only[p])
+  u[is.na(u) & grepl(.icc_type_unit_re, p)] <- "average"
+  u
+}
 # Map keys that name a single measurement explicitly, as opposed to naming the model
 # only ('agreement'), so that 'ICC(2,1) - average measures' is a contradiction.
 .icc_type_explicit_single <- c("icc21", "icc31", "icc11", "icc1", "icca1", "iccc1",
@@ -520,7 +597,8 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
                                "singlerandomraters", "singlefixedraters")
 # Parts that carry no information ('ICC - agreement').
 .icc_type_neutral <- c("icc", "iccs", "intraclasscorrelation",
-                       "intraclasscorrelationcoefficient", "model", "type")
+                       "intraclasscorrelationcoefficient", "model", "type",
+                       "measurement", "measurements", "rater", "raters")
 
 # Accents are folded before the non-alphanumerics go, so an accented French 'non
 # precise' keys as 'nonprecise' rather than losing its accented letters. The accented
@@ -537,10 +615,13 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 # outside parentheses.
 .icc_type_split <- paste0("\\s+-\\s+|\\s+", intToUtf8(0x2013), "\\s+|/|;|\\||,(?![^(]*\\))")
 
-# TRUE for a cell that says the type was not reported (see .label_blank_keys).
+# TRUE for a cell that says the type was not reported (see .label_blank_keys), and for
+# a cell of punctuation only ('?', '-'), which says the same (E-15, audit 2026-11-02):
+# convert_df() then stores it as a blank, as it does 'not reported'.
 .icc_type_is_blank <- function(x) {
   raw <- as.character(x)
-  !is.na(raw) & .icc_type_key(raw) %in% .label_blank_keys
+  key <- .icc_type_key(raw)
+  !is.na(raw) & (key %in% .label_blank_keys | (nzchar(trimws(raw)) & !nzchar(key)))
 }
 
 # Resolve icc_type cells to the map's levels, NA where the label cannot be read.
@@ -554,7 +635,10 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 # Consistency, Average Measures' consistency_average, while 'agreement - ICC(3,1)'
 # names two models and stays unread (V49). Before this, COLIVE's own dropdown labels
 # ('agreement - ICC(2,1)', 'consistency - ICC(3,1)') were unreadable because the key
-# glued them into one word (audit 2026-09-27: V49 on 36 of 36 ICCs).
+# glued them into one word (audit 2026-09-27: V49 on 36 of 36 ICCs). Since the audit of
+# 2026-11-02 (D-02, D-03), a two-way model name names no definition, so 'Two-Way Mixed,
+# Absolute Agreement, Average Measures' is agreement_average, and a label naming the
+# model alone ('two-way mixed') is unread; Koo & Li's unit words are read.
 .icc_type_resolve <- function(x) {
   raw <- as.character(x)
   key <- .icc_type_key(raw)
@@ -565,12 +649,18 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     pk <- .icc_type_key(parts)
     pk <- pk[nzchar(pk) & !pk %in% c(.icc_type_neutral, .label_blank_keys)]
     if (!length(pk)) next
+    # `model` collects the definition (agreement / consistency) each part names; a
+    # two-way model name names none (.icc_type_twoway)
     model <- character(0)
     unit <- character(0)
     known <- TRUE
+    twoway <- FALSE
     for (p in pk) {
-      if (p %in% names(.icc_type_unit_only)) {
-        unit <- c(unit, .icc_type_unit_only[[p]])
+      u <- .icc_type_unit_of(p)
+      if (!is.na(u)) {
+        unit <- c(unit, u)
+      } else if (p %in% .icc_type_twoway) {
+        twoway <- TRUE
       } else if (p %in% names(.icc_type_map)) {
         v <- .icc_type_map[[p]]
         model <- c(model, sub("_average$", "", v))
@@ -582,6 +672,8 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
       }
     }
     if (!known || length(unique(model)) > 1L || length(unique(unit)) > 1L) next
+    # a two-way model and no definition: either definition is computed under it
+    if (twoway && !length(model)) next
     m <- if (length(model)) model[1] else "agreement"
     out[j] <- if ("average" %in% unit) paste0(m, "_average") else m
   }
@@ -601,6 +693,21 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   !is.na(raw) & nzchar(key) & !key %in% .label_blank_keys & is.na(.icc_type_resolve(raw))
 }
 
+# TRUE where a cell is unread only because it names a two-way model (and possibly a unit)
+# without the definition, e.g. 'two-way mixed' or 'Two-Way Random, Average Measures' (D-02,
+# audit 2026-11-02). For a message that names the missing definition (V49).
+.icc_type_model_only <- function(x) {
+  raw <- as.character(x)
+  vapply(seq_along(raw), function(j) {
+    if (is.na(raw[j]) || !is.na(.icc_type_resolve(raw[j]))) return(FALSE)
+    pk <- .icc_type_key(strsplit(raw[j], .icc_type_split, perl = TRUE)[[1]])
+    pk <- pk[nzchar(pk) & !pk %in% c(.icc_type_neutral, .label_blank_keys)]
+    u <- .icc_type_unit_of(pk)
+    length(pk) > 0L && any(pk %in% .icc_type_twoway) &&
+      all(pk %in% .icc_type_twoway | !is.na(u)) && length(unique(u[!is.na(u)])) <= 1L
+  }, logical(1))
+}
+
 .normalise_icc_type <- function(x, warn = TRUE) {
   raw <- as.character(x)
   key <- .icc_type_key(raw)
@@ -611,9 +718,11 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
       "Unrecognised icc_type value(s): '", paste(unique(raw[bad]), collapse = "', '"),
       "'. Treated as 'agreement'. Recognised values are 'agreement' and ",
       "'consistency' (case-insensitive; 'ICC(2,1)' / 'ICC(3,1)' / 'absolute ",
-      "agreement' / 'two-way random' / 'two-way mixed' are also accepted), plus ",
-      "the average-measures forms 'average' / 'ICC(2,k)' / 'ICC(3,k)', and compound ",
-      "labels such as 'agreement - ICC(2,1)' whose parts agree."))
+      "agreement' are also accepted), plus the average-measures forms 'average' / ",
+      "'ICC(2,k)' / 'ICC(3,k)', and compound labels whose parts agree, such as ",
+      "'agreement - ICC(2,1)' or 'two-way mixed effects, consistency, single rater'. ",
+      "A two-way model name alone ('two-way random', 'two-way mixed') does not say ",
+      "which definition was used: add 'absolute agreement' or 'consistency'."))
   }
   out[is.na(out)] <- 'agreement'
   out

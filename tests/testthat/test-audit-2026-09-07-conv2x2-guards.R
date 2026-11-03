@@ -83,7 +83,8 @@ test_that("a phi (or chi-square) its margins cannot attain is NA, flagged, and n
   s <- .smry(d, "d")
   expect_true(is.na(s$es_crude[1]))
   expect_true(grepl("[INVALID] 'phi' = 0.6 exceeds", s$flags_crude[1], fixed = TRUE))
-  expect_true(grepl("max |phi| = 0.333", s$flags_crude[1], fixed = TRUE))
+  # re-pinned 2026-11-02 (audit FX4a, B-01): the bound is the largest positive phi
+  expect_true(grepl("max phi = 0.333", s$flags_crude[1], fixed = TRUE))
   expect_false(is.na(s$es_crude[2]))
   expect_equal(s$flags_crude[2], "")
   # preserved but flagged when corrections are off; still not converted as a Pearson r

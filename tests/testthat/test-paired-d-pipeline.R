@@ -48,11 +48,22 @@ test_that("the seven columns are registered, typed and offered on the sheets", {
   expect_identical(x$reverse_paired_d, TRUE); expect_identical(x$reverse_paired_g, FALSE)
 
   # wherever the paired t columns are offered, and described
-  for (m in c("d", "g", "dw", "gw", "mdw", "all")) {
+  for (m in c("d", "g", "all")) {
     sh <- data_extraction_sheet(m)
     expect_true(all(.pd_cols %in% names(sh)), info = m)
     expect_identical("paired_t_exp" %in% names(sh), TRUE, info = m)
     expect_false(anyNA(unlist(sh[1, .pd_cols])), info = m)
+  }
+  # Re-pinned on 2026-11-02 (FX5, audit G-11): the within-group sheets offer the columns of
+  # the exposed group only, the one the within-group routes read; paired_d_nexp and
+  # paired_g_nexp give no estimate under dw / gw / mdw and are no longer offered there.
+  .pd_exp <- setdiff(.pd_cols, c("paired_d_nexp", "paired_g_nexp"))
+  for (m in c("dw", "gw", "mdw")) {
+    sh <- data_extraction_sheet(m)
+    expect_true(all(.pd_exp %in% names(sh)), info = m)
+    expect_false(any(c("paired_d_nexp", "paired_g_nexp") %in% names(sh)), info = m)
+    expect_identical("paired_t_exp" %in% names(sh), TRUE, info = m)
+    expect_false(anyNA(unlist(sh[1, .pd_exp])), info = m)
   }
   for (m in c("or", "r")) {
     expect_false(any(.pd_cols %in% names(data_extraction_sheet(m))), info = m)

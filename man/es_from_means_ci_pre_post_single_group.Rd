@@ -73,7 +73,7 @@ within-group mean difference, when it can be computed, in the \code{mdw} columns
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+\code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -82,7 +82,7 @@ within-group mean difference, when it can be computed, in the \code{mdw} columns
 Convert pre-post means and 95\% CI of a single group into standard effect size measures
 }
 \details{
-This function converts the bounds of the 95\% CI of the pre/post means of a single group into standard errors (Section 6.3.1 in the Cochrane Handbook).
+This function converts the bounds of the 95\% CI of the pre/post means of a single group into standard errors (Section 6.5.2.2 in the Cochrane Handbook).
 \deqn{mean\_pre\_se\_exp = \frac{mean\_pre\_ci\_up\_exp - mean\_pre\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
 \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
 

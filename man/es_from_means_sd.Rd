@@ -58,7 +58,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 9. Means and dispersion (crude)'\cr
+\code{required input data} \tab See 'Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -71,12 +71,11 @@ This function first computes a Cohen's d (D), Hedges' g (G) and mean difference 
 from the means and standard deviations of two independent groups.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-Under the default \code{smd_to_cor = "viechtbauer"}, the \code{z} column holds a
-variance-stabilizing transform of the biserial correlation, not Fisher's z. Read
-\code{\link[=es_from_cohen_d]{es_from_cohen_d()}} before pooling these rows with correlation studies on
-\code{measure = "z"}; \code{smd_to_cor = "lipsey_cooper"} returns Fisher's z.
+Under the default \code{smd_to_cor = "viechtbauer"}, the \code{r} column holds the biserial
+correlation and the \code{z} column its Fisher's z; \code{smd_to_cor = "lipsey_cooper"} gives the
+point-biserial correlation and its Fisher's z. See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-\strong{To estimate a mean difference}  (formulas 12.1-12.6 in Cooper):
+The mean difference and its standard error are (Borenstein, 2009, formulas 12.1 to 12.6):
 \deqn{md = mean\_exp - mean\_nexp}
 \deqn{md\_se = \sqrt{\frac{mean\_sd\_exp^2}{n\_exp} + \frac{mean\_sd\_nexp^2}{n\_nexp}}}
 The confidence interval uses the unequal-variance (Welch-Satterthwaite) degrees of freedom
@@ -85,7 +84,7 @@ that match this standard error (as in \code{stats::t.test(var.equal = FALSE)}):
 \deqn{md\_ci\_lo = md - md\_se * qt(.975, df)}
 \deqn{md\_ci\_up = md + md\_se * qt(.975, df)}
 
-\strong{To estimate a Cohen's d} the following formulas are used (formulas 12.10-12.18 in Cooper):
+Cohen's d and its standard error are (Borenstein, 2009, formulas 12.10 to 12.18):
 \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * sd\_exp^2 + (n\_nexp - 1) * sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 \deqn{cohen\_d =  \frac{mean\_exp - mean\_nexp}{mean\_sd\_pooled}}
 \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
@@ -102,5 +101,5 @@ es_from_means_sd(
 )
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

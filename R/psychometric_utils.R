@@ -124,6 +124,10 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'   degrees of freedom, and the default 2 would give an SEM standard error
 #'   \eqn{\sqrt{k - 1}} times the model's (6.8 times at 47 items). That model is
 #'   optimistic for Likert items (see Details). The SEM itself does not depend on k.
+#' @param icc_type for an ICC, its type, as in \code{\link{es_from_icc}}:
+#'   \code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It only
+#'   decides how the check on \code{icc_se} described in Details reads the standard
+#'   error. Leave it out for an alpha or an omega passed as \code{reliability}.
 #'
 #' @details
 #' The standard error of measurement is
@@ -159,10 +163,14 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' is optimistic for skewed items (see \code{\link{es_from_sem}}).
 #'
 #' \code{compute_sem()} warns when a supplied \code{icc_se} looks like a standard error
-#' on a transformed scale: above \eqn{1 - \rho} or, with \code{n_sample} known, above
-#' \eqn{3 (1 - \rho) / \sqrt{n - 2}}, which no coefficient-scale standard error from a
-#' sample of that size can exceed. The warning can misfire when the reliability comes
-#' from a much smaller sample than \code{sd}. The value is always used as given.
+#' on a transformed scale: when it is above \eqn{1 - \rho}, or, for an alpha, an omega or
+#' a consistency ICC with \code{n_sample} known, above \eqn{3 (1 - \rho) / \sqrt{n - 2}},
+#' more than their usual standard error formulas give in a sample of that size. An
+#' absolute-agreement ICC, the default \code{icc_type}, is checked against
+#' \eqn{1 - \rho} only: when raters or occasions differ systematically its standard
+#' error stays large however big the sample. The warning can misfire when the
+#' reliability comes from a much smaller sample than \code{sd}. The value is always used
+#' as given.
 #'
 #' With \code{n_measurements = 1} the degrees of freedom are zero, and the SE and the
 #' interval are \code{NA}, with a warning. An ICC above 1 gives \code{NA} for the SEM,
@@ -182,11 +190,16 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' @examples
 #' compute_sem(sd = 10, icc = 0.85, n_sample = 100)
 compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
-                        reliability, reliability_se, icc_se_scale = "raw") {
+                        reliability, reliability_se, icc_se_scale = "raw", icc_type) {
 
   # `reliability` / `reliability_se` are aliases: SEM = SD sqrt(1 - rho) does not
   # care whether rho is an ICC, an alpha or an omega, and the COLIVE reliability
   # generalisation feeds alphas here. One of the two names, never both.
+  # Which check the scale warning applies depends on the coefficient (D-07, below): a
+  # coefficient given as `icc` is an ICC, of the package's default type (agreement) unless
+  # icc_type says otherwise; one given as `reliability` without icc_type is an alpha or
+  # an omega.
+  is_icc <- missing(reliability) || !missing(icc_type)
   if (!missing(reliability)) {
     if (!missing(icc)) stop("supply either `icc` or its alias `reliability`, not both", call. = FALSE)
     icc <- reliability
@@ -245,12 +258,25 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   #       sqrt(2k/((k-1)(n-2))) >= sqrt(2)/sqrt(n - 2) trips it whenever
   #       rho > 0.53. Misfires only when the reliability comes from a sample much
   #       smaller than sd's (raw SE scales with the smaller n) -- said in the message.
-  gate <- ifelse(!is.na(n_sample) & n_sample > 3,
+  #   (b) is not applied to an absolute-agreement ICC (V47's rule, 2.1.0 round 2): with
+  #       rater or occasion variance its SE rests on a mean square with k - 1 df and
+  #       barely shrinks with n, so a correct reported SE sits above the ceiling (0.0918
+  #       against 0.0426 for an ICC(A,1) of 0.80 at n = 200, k = 2 with 10% occasion
+  #       variance), and the advice to multiply it by 1 - rho gave an SEM SE 3.5 times too
+  #       small (D-07, audit 2026-11-02). Only the bound (a) holds for it.
+  if (missing(icc_type)) icc_type <- if (is_icc) "agreement" else NA_character_
+  icc_type <- .recycle_arg(icc_type, len, "icc_type")
+  agree <- if (is_icc) {
+    .icc_is_agreement(.normalise_icc_type(icc_type))
+  } else {
+    rep(FALSE, len)
+  }
+  gate <- ifelse(!agree & !is.na(n_sample) & n_sample > 3,
                  pmin(1 - icc, 3 * (1 - icc) / sqrt(n_sample - 2)),
                  1 - icc)
   scale_suspect <- !is.na(icc_se) & !is.na(icc) & icc < 1 & icc_se > gate
   if (any(scale_suspect, na.rm = TRUE)) {
-    warning("icc_se looks like a transformed-scale (Bonett, ln(1 - rho)) standard error: it exceeds 1 - rho, or 3 (1 - rho)/sqrt(n_sample - 2), the ceiling of a raw-scale SE from a sample of that size. compute_sem() needs the raw-scale standard error. If it comes from es_from_icc() / es_from_cronbach_alpha() / es_from_omega() under the default *_to_es = 'bonett', pass icc_se_scale = 'bonett' (or convert it: raw_se = bonett_se * (1 - rho)). If the reliability was estimated on a much smaller sample than sd, a larger raw SE is legitimate and this warning can be ignored. The value is used as supplied.")
+    warning("icc_se looks like a transformed-scale (Bonett, ln(1 - rho)) standard error: it exceeds 1 - rho or, for an alpha, an omega or a consistency ICC, 3 (1 - rho)/sqrt(n_sample - 2), more than their raw-scale standard error formulas give at that sample size. compute_sem() needs the raw-scale standard error. If it comes from es_from_icc() / es_from_cronbach_alpha() / es_from_omega() under the default *_to_es = 'bonett', pass icc_se_scale = 'bonett' (or convert it: raw_se = bonett_se * (1 - rho), with the coefficient those functions return). If the reliability was estimated on a much smaller sample than sd, a larger raw SE is legitimate and this warning can be ignored. The value is used as supplied.")
   }
 
   # ICC > 1 is impossible: sqrt(1 - icc) would be NaN, and no variance is
@@ -370,9 +396,10 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #' interval multiplied by the same constant \eqn{z_{level} \sqrt{2}}. It keeps the
 #' coverage of the SEM interval, including the exact chi-square coverage of the
 #' same-sample case of \code{\link{compute_sem}}. A Wald interval rebuilt from
-#' \code{sdc_se} would cover less, as the Wald interval of the SEM does (about 0.90
-#' instead of the nominal 0.95 at n = 10, k = 2; see \code{\link{compute_sem}}). Without an SEM
-#' interval, for example for an SDC computed from a published SEM, the bounds are
+#' \code{sdc_se} would cover less than its nominal level in small samples, as the Wald
+#' interval of the SEM does, because the sampling distribution of an SEM is skewed.
+#' Without an SEM interval, for example for an SDC computed from a published SEM, the
+#' bounds are
 #' \eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0.
 #'
 #' @export compute_sdc
@@ -500,7 +527,7 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #'
 #' \deqn{\rho = 1 - \exp(T)}
 #'
-#' \strong{This map is decreasing, so the confidence bounds swap}: the upper bound on
+#' This map is decreasing, so the confidence bounds swap: the upper bound on
 #' the \eqn{T} scale is the lower bound on the reliability scale. Getting the swap
 #' wrong is easy and silent: the interval still looks like an interval. This function
 #' does the swap for you.
@@ -532,7 +559,7 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' this scale stays within \eqn{(-1/(k - 1), 1)}, the range of a single-measurement ICC,
 #' which the Bonett scale does not respect.
 #'
-#' \strong{The prediction interval.} For an \code{rma} fit it is computed with
+#' For an \code{rma} fit, the prediction interval is computed with
 #' \code{pi_type}, t with k - 2 degrees of freedom by default. At the 3 to 10 studies
 #' of a typical reliability pool this interval is wide, often uninformative below
 #' k = 5 (t_1 = 12.7, t_2 = 4.3). On the Bonett scale its lower bound can also map
@@ -777,6 +804,16 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
     stop("'x' is a meta-regression, which has no single distribution of true values. ",
          "Fit the subgroups separately.", call. = FALSE)
   }
+  # A structure with one between-study variance per level of its inner factor (struct =
+  # "DIAG", "HCS", "UN", "HAR", ...) gives each level its own distribution of true values:
+  # the tau2 (or gamma2) are alternatives, and the sum .re_prop_beyond() takes describes
+  # no population (D-05, audit 2026-11-02: tau 0.421 for level taus of 0.141 and 0.397).
+  # Nested sigma2 components (~ 1 | study/sample) do add up, and so does a single tau2.
+  if (inherits(x, "rma.mv") && (length(x$tau2) > 1L || length(x$gamma2) > 1L)) {
+    stop("'x' has one between-study variance per level of its inner factor (as with ",
+         "struct = 'DIAG', 'HCS' or 'UN'), so it has no single distribution of true values. ",
+         "Fit the levels separately.", call. = FALSE)
+  }
   invisible(TRUE)
 }
 
@@ -790,7 +827,10 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #'
 #' @param x an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of
 #'   reliability estimates from \code{\link{convert_df}} (\code{measure = "alpha"},
-#'   \code{"omega"} or \code{"icc"}).
+#'   \code{"omega"} or \code{"icc"}). The variances of nested random effects of an
+#'   \code{rma.mv()} fit are added; a fit with one between-study variance per level of a
+#'   factor (such as \code{struct = "DIAG"}) is refused, since each level then has its
+#'   own distribution of true values.
 #' @param threshold the coefficient value to reach, on the coefficient scale (default
 #'   0.70).
 #' @param method the scale the estimates are on, as passed to \code{alpha_to_es} /
@@ -926,7 +966,7 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #'   neighbouring check that the means add up (a total is the sum of its subscales).
 #'
 #' @details
-#' \strong{What the three numbers imply.} The total's variance is the sum of the
+#' The total's variance is the sum of the
 #' subscale variances plus twice the sum of their covariances, so \code{sd_total} fixes
 #' the between-subscale covariances: \code{mean_between_r} is the mean correlation
 #' between subscales it implies,
@@ -935,10 +975,9 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #' function then returns \code{NA} with a warning (an SD from another sample or table, or
 #' a transcription error). The subscale covariances need not be reported.
 #'
-#' \strong{Reading the comparison.} Stratified alpha treats the subscales as the strata of
+#' Stratified alpha treats the subscales as the strata of
 #' a multidimensional score, so on a scale whose subscales are distinct it is expected to
-#' sit a little above the alpha of all the items taken together: in one review of a
-#' questionnaire's reliability, it did so in 26 of 28 samples, by 0.007 in median. A large
+#' sit a little above the alpha of all the items taken together. A large
 #' gap either way, or an impossible \code{sd_total}, points to the inputs rather than to
 #' the scale:
 #' the SD of one table beside the alphas of another, a subgroup's SD, a transcription
@@ -947,18 +986,18 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #' reported total alpha cannot be told apart from it. R does not keep trailing zeros, so
 #' a value printed 0.90 counts as one decimal and widens the band a little.
 #'
-#' \strong{Which SD matters.} The result is sensitive to the SDs, and a source can print
-#' two sets for one sample: in the same review, one paper's first and seventh tables gave
-#' stratified alphas of 0.952 and 0.945 for the same children.
+#' The result is sensitive to the SDs, and a source can print
+#' two sets for one sample (two tables of one paper can give two stratified alphas for the
+#' same participants).
 #'
-#' \strong{No standard error} is returned (\code{alpha_stratified_se = NA}). Its sampling
+#' No standard error is returned (\code{alpha_stratified_se = NA}). Its sampling
 #' variance depends on the covariances between the subscale alphas and SDs, which are
 #' estimated on the same data and are not reported, and treating them as independent
 #' would be wrong. To pool a stratified alpha in place of a missing total alpha, give it
 #' the standard error that \code{\link{es_from_cronbach_alpha}} computes from the n and
 #' the item count of the total, mark the row as derived, and check the pool without it.
 #'
-#' \strong{The means.} With \code{mean} and \code{mean_total}, \code{mean_gap} is the
+#' With \code{mean} and \code{mean_total}, \code{mean_gap} is the
 #' reported total mean minus the sum of the subscale means, and \code{mean_gap_rel} that
 #' gap over the sum. Pro-rating of missing items allows a small gap; a large one is a
 #' transcription error or a total from another group, and it contaminates every

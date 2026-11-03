@@ -24,9 +24,14 @@ test_that("lipsey_cooper z_se is the Fisher transform of the r variance (vd/(d^2
   expect_lt(es$z_se[1], sqrt(vd / (vd + a)))
 })
 
-test_that("default viechtbauer z variance (1/(n-1)) is untouched", {
+test_that("default viechtbauer z variance is metafor's ZBIS one", {
+  # Re-pinned (audit 2026-11-02b, C-10): the default z is Fisher's z of the biserial r,
+  # with the delta-method variance of Soper's biserial variance (metafor ZBIS); it was
+  # Jacobs & Viechtbauer's variance-stabilising z, of variance 1/(n - 1).
   es <- es_from_cohen_d(cohen_d = 1.5, n_exp = 100, n_nexp = 100)  # default smd_to_cor
-  expect_equal(es$z_se[1], sqrt(1 / (100 + 100 - 1)), tolerance = 1e-6)
+  zb <- metafor::escalc(measure = "ZBIS", di = 1.5, n1i = 100, n2i = 100)
+  expect_equal(es$z[1], as.numeric(zb$yi), tolerance = 1e-10)
+  expect_equal(es$z_se[1]^2, as.numeric(zb$vi), tolerance = 1e-10)
 })
 
 test_that("lipsey_cooper z fix propagates through the OR -> d -> z path", {

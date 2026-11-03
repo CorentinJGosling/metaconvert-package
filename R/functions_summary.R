@@ -240,10 +240,20 @@
 #'   standard errors of two methods of a row. A standard error entered as an SD, for
 #'   example, leaves a mean difference unchanged and changes its standard error by a
 #'   factor of the square root of n. The ratio is not checked when one of the
-#'   standard errors relies on an assumed pre-post correlation or when the larger
-#'   one comes from a p-value, nor for nnt, icc and sem. A confidence interval
-#'   adjusted for clustering, beside unadjusted summary data, can also produce such a
-#'   ratio.
+#'   standard errors relies on an assumed pre-post correlation, when the larger one
+#'   comes from a p-value or from an odds ratio entered without the sizes of the two
+#'   groups, between a method based on binary data and one based on continuous data
+#'   (dichotomising an outcome costs precision), when one of the two estimates is
+#'   converted at a fixed baseline risk (a risk difference from an odds or risk ratio,
+#'   the reverse, or an odds ratio and a risk ratio converted into each other with
+#'   `or_to_rr = "grant"` or `rr_to_or = "grant"`), for a proportion with no event or
+#'   with events only, and for nnt, icc and sem. For a mean difference, the part of
+#'   the ratio that comes from unequal SDs in the two groups (a standard error that
+#'   adds the two variances beside one built on the pooled SD) is set aside. With
+#'   `split_adjusted = FALSE`, an adjusted estimate is compared with a crude one only
+#'   when `cov_outcome_r` is known, its standard error being first divided by
+#'   \eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. A confidence interval adjusted for
+#'   clustering, beside unadjusted summary data, can also produce such a ratio.
 #' - `r_implied_range` (default `c(0, 0.95)`), `r_implied_tolerance` (0.2),
 #'   `r_implied_share` (0.75) and `r_implied_rel_tolerance` (0.10): for a
 #'   within-group effect (dw, gw, mdw) entered in `user_es_crude` beside the pre/post
@@ -365,12 +375,12 @@
 #' estimates are shown in separate columns (`split_adjusted = TRUE` with
 #' `format_adjusted = "wide"` in [convert_df()]), and no suffix otherwise.
 #'
-#' **1. Row identifiers.**
+#' ## Row identifiers
 #' The first columns copy the identifiers of each row from the input data. A
 #' column absent from the input is absent from the output.
 #'
 #' \tabular{ll}{
-#'  \code{row_id} \tab Row number in the original dataset.\cr
+#'  \code{row_id} \tab Row number in the dataset passed to \code{convert_df()}, once the rows marked in its \code{discard} column are removed. Flag messages that refer to another row ("row 3") give this number.\cr
 #'  \tab \cr
 #'  \code{study_id} \tab Identifier of the study.\cr
 #'  \tab \cr
@@ -386,7 +396,7 @@
 #'  \tab \cr
 #' }
 #'
-#' **2. Information on generated effect sizes.**
+#' ## Information on generated effect sizes
 #' These columns describe the calculations: the measure estimated, the number and
 #' types of input data available for it, and the method that gave the main effect
 #' size.
@@ -394,7 +404,7 @@
 #' \tabular{ll}{
 #'  \code{all_info*} \tab list of input data available in the dataset that was used to estimate any effect size measure.\cr
 #'  \tab \cr
-#'  \code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}), which records where the conversion started; the effect size itself is always on the requested scale.\cr
+#'  \code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}), which records where the conversion started; the effect size itself is always on the requested scale. A log ratio (logor, logrr, logirr, loghr) is named by its ratio (or, rr, irr, hr) when the effect size is shown on the natural scale.\cr
 #'  \tab \cr
 #'  \code{info_measure*} \tab input data available to estimate the requested effect size measure.\cr
 #'  \tab \cr
@@ -406,7 +416,7 @@
 #'  \tab \cr
 #' }
 #'
-#' **3. Main effect size.**
+#' ## Main effect size
 #' The main effect size, its standard error and its 95% CI.
 #'
 #' \tabular{ll}{
@@ -422,7 +432,7 @@
 #'  \tab \cr
 #' }
 #'
-#' **4. Overlapping effect sizes.**
+#' ## Overlapping effect sizes
 #' These columns are useful only when a row has several types of input data for
 #' the requested measure. They identify the smallest and the largest effect size
 #' of the row, with indicators of their agreement.
@@ -462,7 +472,7 @@
 #'  \tab \cr
 #' }
 #'
-#' **5. Quality flags.**
+#' ## Quality flags
 #' When `flags = TRUE` (the default), a `flags*` column lists the issues detected
 #' for the row, separated by semicolons (empty when none).
 #'
@@ -486,7 +496,7 @@
 #'   min-max difference, opposite directions, standard errors that differ by a
 #'   factor of two or more, within-group effects that the pre/post data of their row
 #'   cannot reproduce or that depart from the convention of their pool, and pools
-#'   that mix standardizers, z-transforms or NNT types. When one of the two
+#'   that mix standardizers or NNT types. When one of the two
 #'   estimates compared is converted from a median, the message says so, and warns
 #'   when the quartiles or the range are skewed;
 #' - standard error versus sample size: an SE implausibly small or large for the
@@ -506,13 +516,14 @@
 #' checks of the input data, run by [convert_df()], appear in the same column.
 #'
 #' Two further columns summarise the row in words: `es_summary*` (the selected
-#' estimate, its interval and the method it came from) and `es_consistency*` (the
-#' agreement between the calculation methods available for the row); `digits`
+#' estimate and its interval; the method it came from is in `info_used*`) and
+#' `es_consistency*` (the agreement between the calculation methods available for the
+#' row); `digits`
 #' sets their rounding. With `format_adjusted = "long"`, an `adjusted_input`
 #' column (TRUE/FALSE) says whether the row holds the adjusted or the crude
 #' estimate.
 #'
-#' **6. Missing data guidance.**
+#' ## Missing data guidance
 #' When `guidance = TRUE` (the default), an `es_guidance*` column gives, for rows
 #' without an effect size, the closest calculation methods and the input columns
 #' they still need (empty otherwise).
@@ -532,6 +543,8 @@
 #' @md
 #' @examples
 #' ### generate a summary of the results of a metaConvert object
+#' # (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+#' # and two rows that the input checks flag as invalid: see ?df.haza)
 #' summary(
 #'   convert_df(df.haza, measure = "g"),
 #'   digits = 5)
@@ -1130,6 +1143,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
 #'
 #' @examples
 #' ### print the results of an object of class metaConvert
+#' # (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+#' # and two rows that the input checks flag as invalid: see ?df.haza)
 #' convert_df(df.haza, measure = "g")
 print.metaConvert <- function(x, digits = 3, ...) {
   # digits is a formal here: passed through '...', it collided with the digits = 3
@@ -1159,6 +1174,8 @@ print.metaConvert <- function(x, digits = 3, ...) {
 #'
 #' @examples
 #' ### get the full output as a dataframe
+#' # (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+#' # and two rows that the input checks flag as invalid: see ?df.haza)
 #' as.data.frame(convert_df(df.haza, measure = "g"))
 as.data.frame.metaConvert <- function(x, ...) {
   summary.metaConvert(x, ...)

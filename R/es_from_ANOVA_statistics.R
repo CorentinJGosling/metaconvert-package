@@ -19,13 +19,13 @@
 #' This function converts the Student's t-test value into a Cohen's d (D) and Hedges' g (G),
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate a Cohen's d** the formula used is (table 12.1 in Cooper):
+#' Cohen's d is (Borenstein, 2009, table 12.1):
 #' \deqn{cohen\_d = student\_t * \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}}
 #'
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
-#' **Student's t, not Welch's t.** This formula inverts the pooled-variance (Student)
-#' t-test, so `student_t` must be the equal-variance t. Do not use it with a Welch
+#' This formula inverts the pooled-variance (Student)
+#' t-test, so `student_t` must be the equal-variance t, not Welch's t. Do not use it with a Welch
 #' (unequal-variance) t, the default of R's `t.test()`. A Welch t uses
 #' \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} instead of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so
 #' when both the group sizes and the variances differ, it gives a biased Cohen's d. The
@@ -46,13 +46,13 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+#'  \code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_student_t
 #'
@@ -62,6 +62,9 @@
 #' es_from_student_t(student_t = 2.1, n_exp = 20, n_nexp = 22)
 es_from_student_t <- function(student_t, n_exp, n_nexp,
                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_student_t) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("student_t", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_student_t"),
+                        environment(), "es_from_student_t")
   if (missing(reverse_student_t)) reverse_student_t <- rep(FALSE, length(student_t))
   reverse_student_t[is.na(reverse_student_t)] <- FALSE
 
@@ -98,7 +101,7 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #' This function converts the Student's t-test p-value into a t-value,
 #' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 #'
-#' **To convert the p-value into a t-value,** the following formula is used (table 12.1 in Cooper),
+#' The p-value is converted into a t-value (Borenstein, 2009, table 12.1),
 #' taking the upper tail so that the recovered t is positive:
 #' \deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
@@ -119,13 +122,13 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+#'  \code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_student_t_pval
 #'
@@ -135,6 +138,11 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #' es_from_student_t_pval(student_t_pval = 0.24, n_exp = 20, n_nexp = 22)
 es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_student_t_pval) {
+  # every per-row argument recycled before qt() can recycle the p-value silently
+  # (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("student_t_pval", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
+                          "reverse_student_t_pval"),
+                        environment(), "es_from_student_t_pval")
   if (missing(reverse_student_t_pval)) reverse_student_t_pval <- rep(FALSE, length(student_t_pval))
   reverse_student_t_pval[is.na(reverse_student_t_pval)] <- FALSE
 
@@ -173,11 +181,11 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' This function converts the F-value (one-way, binary predictor) into a t-value,
 #' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 #'
-#' **To convert the F-value into a t-value,** the following formula is used (table 12.1 in Cooper):
+#' The F-value is converted into a t-value with (Borenstein, 2009, table 12.1):
 #' \deqn{student\_t = \sqrt{anova\_f}}
 #' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 #'
-#' **One numerator degree of freedom only.** The identity
+#' The identity
 #' \eqn{\sqrt{F} = |t|} holds only when the F-test has a single numerator degree of freedom,
 #' i.e. a one-way ANOVA comparing exactly two groups (a binary predictor). Supplying an
 #' omnibus F from a factor with three or more levels (numerator df > 1) produces a
@@ -196,13 +204,13 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+#'  \code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_anova_f
 #'
@@ -211,6 +219,9 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' @examples
 #' es_from_anova_f(anova_f = 2.01, n_exp = 20, n_nexp = 22)
 es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_anova_f) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("anova_f", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_anova_f"),
+                        environment(), "es_from_anova_f")
   anova_f <- .nonneg_or_na(anova_f)   # an F cannot be negative
   if (missing(reverse_anova_f)) reverse_anova_f <- rep(FALSE, length(anova_f))
   reverse_anova_f[is.na(reverse_anova_f)] <- FALSE
@@ -248,7 +259,7 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' This function converts the p-value from the F-value of an ANOVA (one-way, binary predictor) into a t-value,
 #' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 #'
-#' **To convert the p-value into a t-value,** the following formula is used (table 12.1 in Cooper),
+#' The p-value is converted into a t-value (Borenstein, 2009, table 12.1),
 #' taking the upper tail so that the recovered t is positive:
 #' \deqn{student\_t = qt(\frac{anova\_f\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
@@ -271,13 +282,13 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+#'  \code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_anova_pval
 #'
@@ -287,6 +298,10 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' es_from_anova_pval(anova_f_pval = 0.0012, n_exp = 20, n_nexp = 22)
 es_from_anova_pval <- function(anova_f_pval, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                                smd_var = "borenstein", reverse_anova_f_pval) {
+  # every per-row argument recycled before the p-value is inverted (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("anova_f_pval", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
+                          "reverse_anova_f_pval"),
+                        environment(), "es_from_anova_pval")
   if (missing(reverse_anova_f_pval)) reverse_anova_f_pval <- rep(FALSE, length(anova_f_pval))
   reverse_anova_f_pval[is.na(reverse_anova_f_pval)] <- FALSE
 

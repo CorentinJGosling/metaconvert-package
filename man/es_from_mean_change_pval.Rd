@@ -75,7 +75,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+\code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -105,7 +105,7 @@ It then calls \code{\link[=es_from_means_se_pre_post]{es_from_means_se_pre_post(
 
 To know more about other calculations, see \code{\link{es_from_means_sd_pre_post}} function.
 
-\strong{Pooling the standardizing SD (\code{pool_sd}).} Both options estimate the same quantity
+The two settings of \code{pool_sd} estimate the same quantity
 when the arms' true SDs are equal, as randomization implies at baseline, and differ
 otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
 Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the

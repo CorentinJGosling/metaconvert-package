@@ -148,7 +148,9 @@ test_that("A4: the same point estimate, delta map and guards on every route", {
 test_that("A5: the Fisher scale is an ICC scale only (a pinned asymmetry)", {
   e <- .call_route("icc", n = 100, k = 2, scale = "fisher_tf")
   expect_equal(e$icc, atanh(0.85), tolerance = 1e-14)
-  expect_equal(e$icc_se, sqrt(0.5 * (1 / 99 + 1 / 100)), tolerance = 1e-14)
+  # the helper calls a consistency ICC: since 2026-11-02 (audit D-08) its closed form on
+  # this scale is the exact variance of ln(F)/2 (re-pinned from sqrt((1/99 + 1/100)/2))
+  expect_equal(e$icc_se, sqrt((trigamma(99 / 2) + trigamma(99 / 2)) / 4), tolerance = 1e-14)
   expect_error(es_from_cronbach_alpha(0.85, n_sample = 100, n_items = 10, alpha_to_es = "fisher_tf"),
                "alpha_to_es")
   expect_error(es_from_omega(0.85, omega_se = 0.02, omega_to_es = "fisher_tf"), "omega_to_es")

@@ -275,21 +275,24 @@ test_that("raw_means + SD => Z (VIECHTBAUER)", {
     data = dat, digits = 13
   )
   zbis <- function(rb, n1, n2) {
+    # Fisher's z of the biserial r, with the delta-method image of Soper's biserial
+    # variance (metafor measure = "ZBIS"): the z the package returns since audit
+    # 2026-11-02b (C-10). It was Jacobs & Viechtbauer's (a/2) log((1 + a r)/(1 - a r))
+    # with variance 1/(n - 1).
     n <- n1 + n2
     p <- n1 / n
-    fzp <- dnorm(qnorm(p))
-    a <- sqrt(fzp) / (p*(1-p))^(1/4)
-    # Clamping an out-of-range biserial r to the boundary is exactly the saturation the
-    # package no longer performs (see helper-z-declined.R): past |r| = 1 the clamped z
-    # stops moving with the data. The reference declines the row too, so every row stays
-    # compared exactly rather than being dropped from the pin.
-    rb = ifelse(abs(rb) > 1, NA_real_, rb)
-    zrb <- (a/2) * log((1+a*rb)/(1-a*rb))
-    ci_1 <- zrb - qnorm(.975) * sqrt(1/(n-1))
-    ci_2 <- zrb + qnorm(.975) * sqrt(1/(n-1))
+    q <- 1 - p
+    zp <- qnorm(p, lower.tail = FALSE)
+    f <- dnorm(zp)
+    # An out-of-range biserial r has no z (see helper-z-declined.R): the reference
+    # declines the row too, so every row stays compared exactly.
+    rb = ifelse(abs(rb) >= 1, NA_real_, rb)
+    vr <- (p*q/f^2 - (3/2 + (1 - p*zp/f) * (1 + q*zp/f)) * rb^2 + rb^4) / (n - 1)
+    zrb <- atanh(rb)
+    se <- sqrt(vr) / (1 - rb^2)
     cbind(zrb,
-          ci_1,
-          ci_2)
+          zrb - qnorm(.975) * se,
+          zrb + qnorm(.975) * se)
   }
   res_z = zbis(as.numeric(mfr_rb$yi), dat$n_exp, dat$n_nexp)
 

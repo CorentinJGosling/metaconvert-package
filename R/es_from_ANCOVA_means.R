@@ -31,17 +31,17 @@
 #' Cohen's d (D) and Hedges' g (G) from the adjusted means and standard deviations.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' This function starts by estimating the non-adjusted standard deviation of the two groups (formula 12.24 in Cooper):
+#' This function starts by estimating the non-adjusted standard deviation of the two groups (Borenstein, 2009, eq. 12.24):
 #' \deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
 #' \deqn{mean\_sd\_nexp = \frac{ancova\_mean\_sd\_nexp}{\sqrt{1 - cov\_outcome\_r^2}}}
 #'
-#' **To obtain the mean difference**, the following formulas are used (authors' calculations):
+#' The mean difference and its standard error are (authors' calculations):
 #' \deqn{md = ancova\_mean\_exp - ancova\_mean\_nexp}
 #' \deqn{md\_se = \sqrt{\frac{ancova\_mean\_sd\_exp^2}{n\_exp} + \frac{ancova\_mean\_sd\_nexp^2}{n\_nexp}}}
 #' \deqn{md\_ci\_lo = md - md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
 #' \deqn{md\_ci\_up = md + md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
 #'
-#' **To obtain the Cohen's d**, the following formulas are used (table 12.3 in Cooper):
+#' Cohen's d and its standard error are (Borenstein, 2009, table 12.3):
 #' \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * mean\_sd\_exp^2 + (n\_nexp - 1) * mean\_sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 #' \deqn{cohen\_d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
 #' \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)*(1-cov\_outcome\_r^2)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
@@ -61,7 +61,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -72,7 +72,7 @@
 #' The effect size itself is unaffected. See Lai and Kelley (2012).
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Lai, K., & Kelley, K. (2012). Accuracy in parameter estimation for ANCOVA and ANOVA contrasts: Sample size planning via narrow confidence intervals. British Journal of Mathematical and Statistical Psychology, 65(2), 350-370.
 #'
@@ -97,7 +97,7 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
   # it: a scalar ancova_mean_exp gave every row row 1's md and md interval (2026-11-02).
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp",
                         "ancova_mean_sd_exp", "ancova_mean_sd_nexp", "cov_outcome_r",
-                        "n_cov_ancova", "reverse_ancova_means"),
+                        "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_ancova_means"),
                         environment(), "es_from_ancova_means_sd")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
@@ -111,15 +111,21 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
   # one arm, as there.
   ancova_mean_sd_exp <- .nonneg_or_na(ancova_mean_sd_exp)
   ancova_mean_sd_nexp <- .nonneg_or_na(ancova_mean_sd_nexp)
+  # The count is handed down as received: es_from_ancova_means_sd_pooled_adj() and
+  # .es_from_d() refuse a negative one (and a model without residual df) on d, and
+  # .blank_ancova_md_no_df() below applies the same rule to md (audit 2026-11-02b A-01).
+  # .q_or_na() here used to turn a negative count into an unknown one, so d was kept.
+  q_raw <- n_cov_ancova
   n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   df <- n_exp + n_nexp - 2 - n_cov_ancova
+  df <- ifelse(!is.na(df) & df > 0, df, NA_real_)
   ancova_mean_sd_pooled <- sqrt(((n_exp - 1) * ancova_mean_sd_exp^2 +
     (n_nexp - 1) * ancova_mean_sd_nexp^2) / (n_exp + n_nexp - 2))
 
   es <- es_from_ancova_means_sd_pooled_adj(
     ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
     ancova_mean_sd_pooled = ancova_mean_sd_pooled, cov_outcome_r = cov_outcome_r,
-    n_cov_ancova = n_cov_ancova, n_exp = n_exp, n_nexp = n_nexp,
+    n_cov_ancova = q_raw, n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_ancova_means
   )
 
@@ -130,6 +136,7 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
   es$md_se <- sqrt(ancova_mean_sd_exp^2/n_exp + ancova_mean_sd_nexp^2/n_nexp)
   es$md_ci_lo <- es$md - qt(.975, df) * es$md_se
   es$md_ci_up <- es$md + qt(.975, df) * es$md_se
+  es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, q_raw)
 
   es$info_used <- "ancova_means_sd"
 
@@ -168,7 +175,7 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #' into standard deviations,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_means_sd}} function.
 #'
-#' **To convert the standard errors into standard deviations**, the following formula is used.
+#' The standard errors are converted into standard deviations with:
 #' \deqn{ancova\_mean\_sd\_exp = ancova\_mean\_se\_exp * \sqrt{n\_exp}}
 #' \deqn{ancova\_mean\_sd\_nexp = ancova\_mean\_se\_nexp * \sqrt{n\_nexp}}
 #' Calculations of the \code{\link{es_from_ancova_means_sd}()} are then applied.
@@ -184,7 +191,7 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -217,7 +224,7 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp",
                         "ancova_mean_se_exp", "ancova_mean_se_nexp", "cov_outcome_r",
-                        "n_cov_ancova", "reverse_ancova_means"),
+                        "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_ancova_means"),
                         environment(), "es_from_ancova_means_se")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
@@ -278,7 +285,8 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #' into a standard error,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_means_se}()} function.
 #'
-#' **To convert the 95% CIs into standard errors,** the following formula is used (table 12.3 in Cooper):
+#' The 95% CIs are converted into standard errors with the t distribution on the error
+#' degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3):
 #' \deqn{ancova\_mean\_se\_exp = \frac{ancova\_mean\_ci\_up\_exp - ancova\_mean\_ci\_lo\_exp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
 #' \deqn{ancova\_mean\_se\_nexp = \frac{ancova\_mean\_ci\_up\_nexp - ancova\_mean\_ci\_lo\_nexp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
 #' Calculations of the \code{\link{es_from_ancova_means_se}()} are then applied.
@@ -294,13 +302,13 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @note
 #' This function has to assume that the two groups were balanced on the covariate; when
@@ -327,13 +335,14 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_ci_lo_exp",
                         "ancova_mean_ci_up_exp", "ancova_mean_nexp", "ancova_mean_ci_lo_nexp",
                         "ancova_mean_ci_up_nexp", "cov_outcome_r", "n_cov_ancova",
-                        "reverse_ancova_means"),
+                        "smd_to_cor", "smd_var", "reverse_ancova_means"),
                         environment(), "es_from_ancova_means_ci")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
   reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
 
+  q_raw <- n_cov_ancova   # handed down as received (see es_from_ancova_means_sd())
   n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   df_model <- n_exp + n_nexp - 2 - n_cov_ancova
 
@@ -347,7 +356,7 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
     ancova_mean_se_exp = ancova_se_exp,
     ancova_mean_nexp = ancova_mean_nexp,
     ancova_mean_se_nexp = ancova_se_nexp,
-    cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
+    cov_outcome_r = cov_outcome_r, n_cov_ancova = q_raw,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_ancova_means
   )
 
@@ -387,10 +396,15 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #' into a crude pooled standard deviation,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} function.
 #'
-#' **To convert the adjusted pooled SD into a crude pooled SD** (table 12.3 in Cooper):
+#' The adjusted pooled SD is converted into a crude pooled SD with eq. 12.24 of
+#' Borenstein (2009):
 #' \deqn{mean\_sd\_pooled =  \frac{ancova\_mean\_sd\_pooled}{\sqrt{1 - cov\_outcome\_r^2}}}
 #'
 #' Calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} are then applied.
+#'
+#' The mean difference does not need the correlation: its standard error is the adjusted
+#' pooled SD times \eqn{\sqrt{1/n\_exp + 1/n\_nexp}}, so it is returned when
+#' \code{cov_outcome_r} is missing. Only the standardized effect sizes need it.
 #'
 #' @return
 #' A data frame with one row per input value. Each effect size measure listed below
@@ -403,14 +417,14 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_ancova_means_sd_pooled_adj
 #'
@@ -429,7 +443,8 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled", "cov_outcome_r",
-                        "n_cov_ancova", "n_exp", "n_nexp", "reverse_ancova_means"),
+                        "n_cov_ancova", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
+                        "reverse_ancova_means"),
                         environment(), "es_from_ancova_means_sd_pooled_adj")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
@@ -459,9 +474,18 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
     ancova_mean_nexp - ancova_mean_exp,
     ancova_mean_exp - ancova_mean_nexp
   )
-  es$md_se <- sqrt((n_exp + n_nexp) / (n_exp * n_nexp) * (1 - cov_outcome_r^2) * sd_within^2)
-  es$md_ci_lo <- es$md - qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
-  es$md_ci_up <- es$md + qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
+  # The SE of a difference of adjusted means is the residual SD times sqrt(1/n1 + 1/n2)
+  # (es_from_ancova_md_sd(), es_from_ancova_means_sd()). Written through sd_within it was
+  # sqrt(N/(n1 n2) (1 - R^2) sd_within^2), in which R cancels exactly, but a missing
+  # cov_outcome_r made it NA and the row was lost under measure = "md" (audit 2026-11-02b
+  # A-04). Only the standardized estimate needs R (the marginal SD).
+  es$md_se <- ancova_mean_sd_pooled * sqrt(1 / n_exp + 1 / n_nexp)
+  df_md <- n_exp + n_nexp - 2 - .q_or_na(n_cov_ancova)
+  df_md <- ifelse(!is.na(df_md) & df_md > 0, df_md, NA_real_)
+  es$md_ci_lo <- es$md - qt(.975, df_md) * es$md_se
+  es$md_ci_up <- es$md + qt(.975, df_md) * es$md_se
+  # no residual df, or a negative covariate count: md as d (audit 2026-11-02b A-01)
+  es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, n_cov_ancova)
 
   return(es)
 }
@@ -496,16 +520,16 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #' from the adjusted means and crude pooled standard deviation of two independent groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate the Cohen's d**:
+#' Cohen's d is:
 #' \deqn{d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
 #'
-#' **To estimate the mean difference**:
+#' The mean difference and its standard error are:
 #' \deqn{md =  ancova\_mean\_exp - ancova\_mean\_nexp}
 #' \deqn{md\_se =  \sqrt{\frac{n\_exp + n\_nexp}{n\_exp * n\_nexp} * (1 - cov\_outcome\_r^2) * mean\_sd\_pooled^2}}
 #'
-#' **Role of `cov_outcome_r`.** Here you supply an SD that is already marginal
+#' Here you supply an SD that is already marginal
 #' (`mean_sd_pooled`), so `cov_outcome_r` does not rescale it. It enters the sampling
-#' variance only, through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26. A misspecified
+#' variance only, through the \eqn{(1 - R^2)} factor of eq. 12.26 of Borenstein (2009). A misspecified
 #' value therefore leaves the effect size exactly unchanged but changes its standard
 #' error; nothing cancels, so the p-value moves. Supplying 0.9 where the truth is 0
 #' multiplies `d_se` by 0.48 and the t statistic by 2.07, a roughly 4-fold inflation of
@@ -528,13 +552,13 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_ancova_means_sd_pooled_crude
 #'
@@ -552,7 +576,8 @@ es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_ne
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("ancova_mean_exp", "ancova_mean_nexp", "mean_sd_pooled", "cov_outcome_r",
-                        "n_cov_ancova", "n_exp", "n_nexp", "reverse_ancova_means"),
+                        "n_cov_ancova", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
+                        "reverse_ancova_means"),
                         environment(), "es_from_ancova_means_sd_pooled_crude")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
@@ -582,8 +607,12 @@ es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_ne
   )
 
   es$md_se <- sqrt((n_exp + n_nexp) / (n_exp * n_nexp) * (1 - cov_outcome_r^2) * mean_sd_pooled^2)
-  es$md_ci_lo <- es$md - qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
-  es$md_ci_up <- es$md + qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
+  df_md <- n_exp + n_nexp - 2 - .q_or_na(n_cov_ancova)
+  df_md <- ifelse(!is.na(df_md) & df_md > 0, df_md, NA_real_)
+  es$md_ci_lo <- es$md - qt(.975, df_md) * es$md_se
+  es$md_ci_up <- es$md + qt(.975, df_md) * es$md_se
+  # no residual df, or a negative covariate count: md as d (audit 2026-11-02b A-01)
+  es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, n_cov_ancova)
 
   return(es)
 }

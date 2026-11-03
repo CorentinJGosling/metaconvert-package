@@ -60,7 +60,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 20. Adjusted: Mean difference and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -72,8 +72,8 @@ Convert an adjusted mean difference and standard error between two independent g
 This function converts the mean difference (MD) standard error into a standard deviation,
 and then relies on the calculations of the \code{\link{es_from_ancova_md_sd}} function.
 
-\strong{To convert the standard error into a standard deviation}, the following formula is used.
-\deqn{ancova\_md\_sd = \frac{ancova\_md\_se}{\sqrt{1 / n\_exp + 1 / n\_nexp}}}
+The standard error is converted into a standard deviation with:
+\deqn{ancova\_md\_sd =\frac{ancova\_md\_se}{\sqrt{1 / n\_exp + 1 / n\_nexp}}}
 Calculations of the \code{\link{es_from_ancova_md_sd}()} are then applied.
 }
 \note{
