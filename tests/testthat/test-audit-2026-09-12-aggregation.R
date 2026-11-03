@@ -104,9 +104,12 @@ test_that("outcome correlations respect the cluster-size-dependent PSD bound", {
   expect_warning(ans <- .audit_agg(dat, cor_unit = -.6), "correlation")
   expect_true(is.na(ans$se[1]))
   expect_equal(ans$se[2], .1 * sqrt((1 - .6) / 2))
-  boundary <- .audit_agg(dat, cor_unit = -.5)
-  expect_equal(boundary$es[1], .2)
-  expect_equal(boundary$se[1], 0, tolerance = 1e-8)
+  # Re-pinned on 2026-11-02 (FX5, the maintainer's decision Q8, audit H-11): the bound
+  # itself, -1/(k - 1) = -0.5 for the three outcomes of A, is refused (its composite SE is
+  # exactly 0 with equal SEs); B (k = 2, bound -1) is combined.
+  expect_warning(boundary <- .audit_agg(dat, cor_unit = -.5), "greater than -0.5")
+  expect_true(is.na(boundary$es[1]) && is.na(boundary$se[1]))
+  expect_equal(boundary$se[2], .1 * sqrt((1 - .5) / 2))
 })
 
 test_that("time aggregation requires a finite positive-definite correlation matrix", {

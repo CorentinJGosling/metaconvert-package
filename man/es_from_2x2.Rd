@@ -37,7 +37,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab D + G + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 7. Contingency (2x2) table or proportions'\cr
+\code{required input data} \tab See 'Contingency (2x2) table or proportions'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -54,15 +54,15 @@ d (D) and Hedges' g (G), which are derived from the OR. It is not used for the
 correlation coefficients (R/Z): these are the tetrachoric correlation of the raw table
 (see below), not a conversion of the OR, and they give a different value.
 
-\strong{To estimate an OR}, the formulas used (Box 6.4.a in the Cochrane Handbook) are:
+The OR and its standard error are (Box 6.4.a in the Cochrane Handbook):
 \deqn{logor = log(\frac{n\_cases\_exp / n\_cases\_nexp}{n\_controls\_exp / n\_controls\_nexp})}
 \deqn{logor\_se = \sqrt{\frac{1}{n\_cases\_exp} + \frac{1}{n\_cases\_nexp} + \frac{1}{n\_controls\_exp} + \frac{1}{n\_controls\_nexp}}}
 
-\strong{To estimate an RR}, the formulas used (Box 6.4.a in the Cochrane Handbook) are:
+The RR and its standard error are (Box 6.4.a in the Cochrane Handbook):
 \deqn{logrr = log(\frac{n\_cases\_exp / n\_exp}{n\_cases\_nexp / n\_nexp})}
 \deqn{logrr\_se = \sqrt{\frac{1}{n\_cases\_exp} - \frac{1}{n\_exp} + \frac{1}{n\_cases\_nexp} - \frac{1}{n\_nexp}}}
 
-\strong{To estimate a risk difference (RD) and NNT}, the formulas used are (Wen et al., 2005; Altman, 1998):
+The risk difference (RD) and the NNT are (Wen et al., 2005; Altman, 1998):
 \deqn{pt = \frac{n\_cases\_exp}{n\_cases\_exp + n\_controls\_exp}}
 \deqn{pc = \frac{n\_cases\_nexp}{n\_cases\_nexp + n\_controls\_nexp}}
 \deqn{rd = pc - pt}
@@ -72,7 +72,7 @@ correlation coefficients (R/Z): these are the tetrachoric correlation of the raw
 NNT confidence intervals are set to NA when the RD confidence interval crosses zero
 (discontinuous CI; Altman, 1998).
 
-\strong{Direction convention.} The risk difference is defined as \eqn{rd = pc - pt}
+The risk difference is defined as \eqn{rd = pc - pt}
 (control risk minus exposed risk), so a positive RD means the control group has the
 higher risk. This is the opposite direction to the OR and RR produced from the same
 2x2 table, which are exposed-over-non-exposed (an OR/RR \eqn{> 1} means the exposed
@@ -80,12 +80,12 @@ group has the higher risk). Consequently, for the same table, a protective expos
 yields \eqn{OR < 1}, \eqn{RR < 1} but \eqn{RD > 0}; keep this in mind when pooling RD
 alongside OR/RR, and use \code{reverse_2x2} if you need to align the directions.
 
-\strong{To convert the 2x2 table into a SMD},
+To convert the 2x2 table into a SMD,
 the function estimates an OR value from the 2x2 table (formula above)
 that is then converted to a SMD
 (see formula in \code{\link{es_from_or_se}()}).
 
-\strong{To convert the 2x2 table into a correlation coefficient}, only the tetrachoric
+To convert the 2x2 table into a correlation coefficient, only the tetrachoric
 correlation is available (\code{table_2x2_to_cor = "tetrachoric"}). It is computed with
 metafor (\code{escalc(measure = "RTET")}, see
 https://wviechtb.github.io/metafor/reference/escalc.html#-b-measures-for-two-dichotomous-variables)

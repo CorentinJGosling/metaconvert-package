@@ -23,13 +23,18 @@ es_from_icc(
 
 \item{n_measurements}{number of measurements or raters}
 
-\item{icc_type}{ICC type: \code{"agreement"} (default) for ICC(2,1), two-way random
-effects, absolute agreement; \code{"consistency"} for ICC(3,1), two-way mixed
-effects, consistency. Matching ignores case and punctuation, so
-\code{"ICC(2,1)"}, \code{"absolute agreement"} and \code{"two-way random"} are
-read as the first, and \code{"ICC(3,1)"} and \code{"two-way mixed"} as the second.
-Average-measures types (\code{"average"}, \code{"ICC(2,k)"}, \code{"ICC(3,k)"})
-are also accepted, and are converted to a single-measurement ICC (see Details).}
+\item{icc_type}{ICC type: \code{"agreement"} (default) for an absolute-agreement ICC
+such as ICC(2,1); \code{"consistency"} for a consistency ICC such as ICC(3,1).
+Matching ignores case and punctuation, so \code{"ICC(2,1)"} and
+\code{"absolute agreement"} are read as the first and \code{"ICC(3,1)"} as the
+second. The model (one-way, two-way random or two-way mixed effects) and the
+definition (absolute agreement or consistency) are separate choices (McGraw &
+Wong, 1996), so a label such as \code{"two-way mixed effects, absolute agreement,
+single rater"} is read by its definition. A one-way model has absolute agreement
+only; a two-way model named without its definition is flagged and read as the
+default. Average-measures types (\code{"average"}, \code{"ICC(2,k)"},
+\code{"ICC(3,k)"}, or \code{"multiple raters"} as in Koo & Li, 2016) are also
+accepted, and are converted to a single-measurement ICC (see Details).}
 
 \item{icc_se}{standard error of the ICC, on the natural (raw ICC) scale. Optional.
 When supplied, it takes precedence over the \eqn{(n, k)} formula.}
@@ -90,9 +95,14 @@ Three analysis scales are available through \code{icc_to_es}:
 per subject (Bhat & Beretvas, 2026),
 \deqn{Z_F = \frac{1}{2} \ln\frac{1 + (k - 1) ICC}{1 - ICC}}
 \deqn{Z\_se = \sqrt{\frac{1}{2}\left(\frac{1}{n - 1} + \frac{1}{n (k - 1)}\right)}}{Z_se = sqrt((1/(n - 1) + 1/(n (k - 1)))/2)}
-At k = 2 it is \eqn{atanh(ICC)}, the z of the COSMIN manual, with a slightly
-different variance. The variance does not depend on the ICC, and Bhat and
-Beretvas found it the most accurate weight for pooling ICCs. The estimate
+At k = 2 it is \eqn{atanh(ICC)}, the transformation that version 1.0 of the
+COSMIN user manual suggests for pooling ICCs (Mokkink et al., 2018), with a
+slightly different variance. The variance does not depend on the ICC, and Bhat
+and Beretvas found it the most accurate weight for pooling ICCs. For a
+consistency ICC, \eqn{Z_F} is half the logarithm of the ANOVA F ratio, and its
+exact variance, \eqn{(\psi'((n - 1)/2) + \psi'((n - 1)(k - 1)/2))/4} with
+\eqn{\psi'} the trigamma function, is used in place of the large-sample formula
+above, which an agreement ICC keeps. The estimate
 itself needs \code{n_measurements}, and a pool on this scale should hold one k,
 which \code{\link{reliability_backtransform}} and
 \code{\link{reliability_heterogeneity}} take to map a pooled value back.
@@ -137,8 +147,11 @@ ICC) is set to \code{NA}.
 Under the default \code{icc_to_es = "bonett"}, the returned \code{icc} and
 \code{icc_se} are on the \eqn{\ln(1 - ICC)} scale: the example below returns
 \code{icc = -1.609} for an ICC of 0.80. To pass this \code{icc_se} to
-\code{\link{compute_sem}}, set \code{icc_se_scale = "bonett"} there, or multiply it
-by \eqn{1 - ICC} using the ICC you entered.
+\code{\link{compute_sem}}, set \code{icc_se_scale = "bonett"} there and give it the
+single-measurement ICC returned here, \eqn{1 - \exp(icc)}, or multiply \code{icc_se}
+by \eqn{\exp(icc)}, which is 1 minus that ICC. For an average-measures ICC this is
+not the value you entered, since the returned ICC and its standard error are those of
+a single measurement.
 }
 \examples{
 es_from_icc(
@@ -147,7 +160,7 @@ es_from_icc(
 }
 \references{
 Bhat, B. H., & Beretvas, S. N. (2026). Meta-analytic pooling of intraclass correlation
-coefficient estimates. Research Synthesis Methods, advance online publication.
+coefficient estimates. Research Synthesis Methods, 17(5), 850-883.
 doi:10.1017/rsm.2026.10077
 
 Bonett, D. G. (2002). Sample size requirements for estimating intraclass correlations
@@ -155,6 +168,18 @@ with desired precision. Statistics in Medicine, 21(9), 1331-1335.
 
 Donner, A., & Eliasziw, M. (1987). Sample size requirements for reliability studies.
 Statistics in Medicine, 6(4), 441-448.
+
+Koo, T. K., & Li, M. Y. (2016). A guideline of selecting and reporting intraclass
+correlation coefficients for reliability research. Journal of Chiropractic Medicine,
+15(2), 155-163.
+
+McGraw, K. O., & Wong, S. P. (1996). Forming inferences about some intraclass
+correlation coefficients. Psychological Methods, 1(1), 30-46.
+
+Mokkink, L. B., Prinsen, C. A. C., Patrick, D. L., Alonso, J., Bouter, L. M., de Vet,
+H. C. W., & Terwee, C. B. (2018). COSMIN methodology for systematic reviews of
+Patient-Reported Outcome Measures (PROMs): user manual, version 1.0. Available from
+www.cosmin.nl.
 
 Shrout, P. E., & Fleiss, J. L. (1979). Intraclass correlations: uses in assessing rater
 reliability. Psychological Bulletin, 86(2), 420-428.

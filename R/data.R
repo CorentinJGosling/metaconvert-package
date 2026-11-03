@@ -10,6 +10,15 @@
 #'   \item several types of input data from which a standardized mean difference can be estimated or converted.
 #' }
 #'
+#' The input checks of \code{\link{convert_df}()} flag two rows of this dataset as
+#' invalid. In row 51, the cells of the non-exposed group were rebuilt from a rounded
+#' proportion (40.016 and 0.984 instead of 40 and 1), and the chi-square, entered with
+#' \code{reverse_chisq = TRUE}, is larger than a negative association allows with these
+#' margins. In row 78, one group has a standard deviation of zero
+#' (\code{ancova_mean_sd_nexp}). Several columns also hold statistics that carry no sign
+#' (F, chi-square, p-values), so \code{convert_df()} reminds you, with a warning, to set
+#' their direction with the \code{reverse_*} columns.
+#'
 #' @source Haza B, Gosling CJ, Ciminaghi F, Conty L & Pinabiaux C (2024). Research Review: Social cognition and everyday social skills in children and adolescents with attention-deficit/hyperactivity disorder: a meta-analysis of case-control studies. Journal of Child Psychology and Psychiatry, 65(9), 1245-1254. https://doi.org/10.1111/jcpp.14006
 "df.haza"
 

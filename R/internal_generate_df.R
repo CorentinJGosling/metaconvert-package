@@ -402,12 +402,8 @@
     }
   }
 
-  # rename the measure in case of exp selection
-  if (exp & measure %in% c("logrr", "logor", "logirr")) {
-    x[, paste0("measure", suffix)][x[, paste0("measure", suffix)] == "logrr" & !is.na(x[, paste0("measure", suffix)])] <- "rr"
-    x[, paste0("measure", suffix)][x[, paste0("measure", suffix)] == "logor" & !is.na(x[, paste0("measure", suffix)])] <- "or"
-    x[, paste0("measure", suffix)][x[, paste0("measure", suffix)] == "logirr" & !is.na(x[, paste0("measure", suffix)])] <- "irr"
-  }
+  # (the natural-scale names of the log ratios under exp = TRUE are given at the end, once
+  # the measure column follows the route each row ended with)
 
   # From there, the info_used+ES+SE+CIs have been inserted
   # this is for info_measure
@@ -679,7 +675,6 @@
     x[, paste0("es_ci_lo", suffix)] <- x[, paste0("min_es_ci_lo", suffix)]
     x[, paste0("es_ci_up", suffix)] <- x[, paste0("min_es_ci_up", suffix)]
     x[, paste0("info_used", suffix)] <- x[, paste0("min_info", suffix)]
-    x[, paste0("measure", suffix)] <- x[, paste0("measure", suffix)]
   } else if (es_selected == "maximum") {
     x[, paste0("es_selected", suffix)] <- "maximum"
     x[, paste0("es", suffix)] <- x[, paste0("max_es_value", suffix)]
@@ -687,9 +682,45 @@
     x[, paste0("es_ci_lo", suffix)] <- x[, paste0("max_es_ci_lo", suffix)]
     x[, paste0("es_ci_up", suffix)] <- x[, paste0("max_es_ci_up", suffix)]
     x[, paste0("info_used", suffix)] <- x[, paste0("max_info", suffix)]
-    x[, paste0("measure", suffix)] <- x[, paste0("measure", suffix)]
   } else {
     x[, paste0("es_selected", suffix)] <- "hierarchy"
+  }
+
+  # The measure column follows the route each row ended with (audit 2026-11-02b, F-05).
+  # The hierarchy pass above wrote it for the route IT selected; under es_selected =
+  # "minimum" / "maximum" and in the one-row-per-route view (main_es = FALSE) the final
+  # route is another one, and a row that ended on user_input_crude was labelled with the
+  # requested measure (or a means_sd row of the route view with the measure entered by the
+  # user). A user_input_* route carries the measure the value was entered as, any other
+  # route the requested measure; a row without an estimate keeps what it had. Under the
+  # hierarchy this rewrites the labels the pass gave, unchanged.
+  meas_col <- paste0("measure", suffix)
+  sel_m <- as.character(x[, paste0("info_used", suffix)])
+  es_m <- suppressWarnings(as.numeric(as.character(x[, paste0("es", suffix)])))
+  rid_m <- suppressWarnings(as.integer(as.character(x$row_id)))
+  has_m <- !is.na(sel_m) & !is.na(es_m) & sel_m %in% as.character(df_info_min_max[1, ])
+  if (any(has_m)) {
+    new_m <- as.character(x[, meas_col])
+    new_m[has_m] <- measure
+    for (u_rt in intersect(unique(sel_m[has_m]), c("user_input_crude", "user_input_adj"))) {
+      u_df <- list_df_restrict[[which(as.character(df_info_min_max[1, ]) == u_rt)[1]]]
+      u_meas <- attr(u_df, "measure")
+      on_u <- which(has_m & sel_m == u_rt & !is.na(rid_m))
+      if (!is.null(u_meas) && length(on_u)) new_m[on_u] <- as.character(u_meas)[rid_m[on_u]]
+    }
+    x[, meas_col] <- new_m
+  }
+
+  # rename the measure in case of exp selection: the estimate is on the natural scale, so
+  # a log ratio (logor, logrr, logirr, loghr) is named by its ratio; loghr -> hr was
+  # missing (audit 2026-11-02b, F-04), so a hazard ratio entered as 'loghr' was labelled
+  # 'loghr' beside a natural-scale HR
+  if (exp & measure %in% c("logrr", "logor", "logirr", "loghr")) {
+    m_now <- x[, meas_col]
+    nat <- c(logrr = "rr", logor = "or", logirr = "irr", loghr = "hr")
+    hit <- !is.na(m_now) & m_now %in% names(nat)
+    m_now[hit] <- unname(nat[m_now[hit]])
+    x[, meas_col] <- m_now
   }
 
   # this is for securizing certain columns.

@@ -76,7 +76,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \code{converted effect size measure} \tab RR + NNT + RD\cr
 \code{} \tab D + G + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 2. Odds Ratio'\cr
+\code{required input data} \tab See 'Odds Ratio'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -86,8 +86,8 @@ Convert an odds ratio value and its 95\% confidence interval to several effect s
 }
 \details{
 This function derives the standard error of the log odds ratio from its 95\% confidence
-interval (Cochrane Handbook, Section 6.5.2.2):
-\deqn{logor\_se = \frac{\log{or\_ci\_up} - \log{or\_ci\_lo}}{2 * qnorm(.975)}}
+interval (Cochrane Handbook, Section 6.3.2):
+\deqn{logor\_se =\frac{\log{or\_ci\_up} - \log{or\_ci\_lo}}{2 * qnorm(.975)}}
 
 A lower bound of exactly 0 is read as a small positive bound rounded to zero (a table
 printing 0.00): the standard error is then taken from the upper half of the interval,
@@ -101,6 +101,8 @@ es_or <- es_from_or_ci(
   n_cases = 42, n_controls = 38, baseline_risk = 0.08,
   or_to_rr = "grant"
 )
+# Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
+# says so): see the example of es_from_or_se().
 }
 \references{
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.

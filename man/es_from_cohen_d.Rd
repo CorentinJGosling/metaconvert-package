@@ -44,7 +44,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 1. Cohen's d or Hedges' g'\cr
+\code{required input data} \tab See 'Cohen's d or Hedges' g'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -56,12 +56,12 @@ Convert a Cohen's d value to several effect size measures
 This function estimates the standard error of a Cohen's d value and computes a Hedges' g (G).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate the standard error of Cohen's d}, the following formula is used (formula 12.13 in Cooper):
-\deqn{cohen\_d\_se =  \sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2*(n\_exp+n\_nexp)}}}
+The standard error of Cohen's d is (Borenstein, 2009, formula 12.13):
+\deqn{cohen\_d\_se =\sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2*(n\_exp+n\_nexp)}}}
 \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp+n\_nexp-2)}
 \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp+n\_nexp-2)}
 
-\strong{To estimate the Hedges' g and its standard error}, the following formulas are used (Hedges, 1981):
+Hedges' g and its standard error are (Hedges, 1981):
 \deqn{df = n\_exp + n\_nexp - 2}
 \deqn{J = exp(lgamma(\frac{df}{2}) - 0.5 * \log(\frac{df}{2}) - lgamma(\frac{df - 1}{2}))}
 \deqn{hedges\_g = cohen\_d * J}
@@ -69,16 +69,17 @@ Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the C
 \deqn{hedges\_g\_ci\_lo = hedges\_g - hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
 \deqn{hedges\_g\_ci\_up = hedges\_g + hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
 
-\strong{To estimate the log odds ratio and its standard error}, the following formulas are used (formulas 12.34-12.35 in Cooper):
+The log odds ratio and its standard error are (Borenstein, 2009, formulas 12.34 and 12.35):
 \deqn{logor = \frac{cohen\_d * \pi}{\sqrt{3}}}
 \deqn{logor\_se = \sqrt{\frac{cohen\_d\_se^2 * \pi^2}{3}}}
 \deqn{logor\_lo = logor - logor\_se * qnorm(.975)}
 \deqn{logor\_up = logor + logor\_se * qnorm(.975)}
 This conversion assumes that responses within the two groups follow logistic distributions.
 
-\strong{To estimate the correlation coefficient and its standard error}, various formulas can be used.
+Two formulas are available for the correlation coefficient and its standard error.
 
-\strong{A.} To estimate the 'biserial' correlation (\code{smd_to_cor="viechtbauer"}), the following formulas are used (formulas 5, 8, 13, 17, 18, 19 in Viechtbauer):
+A. The biserial correlation (\code{smd_to_cor = "viechtbauer"}) is obtained with
+formulas 5, 8, 13, 17, 18 and 19 of Jacobs and Viechtbauer (2017):
 \deqn{df = n\_exp + n\_nexp - 2}
 \deqn{h = \frac{df}{n\_exp} + \frac{df}{n\_nexp}}
 \deqn{r.pb = \frac{cohen\_d}{\sqrt{cohen\_d^2 + h}}}
@@ -88,28 +89,29 @@ This conversion assumes that responses within the two groups follow logistic dis
 \deqn{R = \frac{\sqrt{p*q}}{f} * r.pb}
 \deqn{R\_var = \frac{1}{n\_exp + n\_nexp - 1} * (\frac{p*q}{f^2} - (\frac{3}{2} + (1 - \frac{p*qnorm(1-p)}{f})(1 + \frac{q*qnorm(1-p)}{f})) R^2 + R^4)}
 \deqn{R\_se = \sqrt{R\_var}}
+The confidence interval of \eqn{R} is built on the variance-stabilizing transform
+\eqn{W} of Jacobs and Viechtbauer (2017), whose variance is \eqn{1/(n - 1)}, and
+back-transformed:
 \deqn{a = \frac{\sqrt{f}}{(p*q)^\frac{1}{4}}}
-\deqn{Z = \frac{a}{2} * \log(\frac{1+a*R}{1-a*R})}
-\deqn{Z\_var = \frac{1}{n - 1}}
-\deqn{Z\_se = \sqrt{Z\_var}}
+\deqn{W = \frac{a}{2} * \log(\frac{1+a*R}{1-a*R})}
+\deqn{W\_lo = W - \frac{qnorm(.975)}{\sqrt{n\_exp + n\_nexp - 1}}, \quad W\_up = W + \frac{qnorm(.975)}{\sqrt{n\_exp + n\_nexp - 1}}}
+\deqn{R\_ci\_lo = \frac{1}{a} * tanh(\frac{W\_lo}{a})}
+\deqn{R\_ci\_up = \frac{1}{a} * tanh(\frac{W\_up}{a})}
+The Z column is Fisher's z of the biserial correlation, with the delta-method standard
+error (as metafor's measure "ZBIS"):
+\deqn{Z = atanh(R)}
+\deqn{Z\_se = \frac{R\_se}{1 - R^2}}
 \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
 \deqn{Z\_ci\_up = Z + qnorm(.975) * Z\_se}
-\deqn{R\_ci\_lo = \frac{1}{a} * tanh(\frac{Z\_lo}{a})}
-\deqn{R\_ci\_up = \frac{1}{a} * tanh(\frac{Z\_up}{a})}
+A biserial correlation estimates the correlation with the continuous variable assumed
+to underlie the two groups, so it is comparable with a product-moment correlation
+(Jacobs and Viechtbauer, 2017). For a very large d it can fall outside -1 to 1; it is
+then kept, without an interval, and Z is \code{NA}. \code{smd_to_cor = "lipsey_cooper"}
+(B below) gives the point-biserial correlation, which stays within -1 to 1.
 
-\strong{The Z of \code{"viechtbauer"} is not Fisher's z.} It is the variance-stabilizing
-transform of the biserial correlation of Jacobs and Viechtbauer (2017), with variance
-\eqn{1/(n-1)}. It resembles Fisher's \eqn{atanh(R)} but coincides with it only as the
-effect approaches 0, and it is meant for the confidence interval of a single
-coefficient. To pool standardized-mean-difference studies with correlation studies,
-pool on the R scale, where biserial and product-moment correlations are comparable
-(Jacobs and Viechtbauer, 2017), not on this Z scale, which \code{summary()} labels
-"Fisher's z" for all correlation inputs. \code{smd_to_cor = "lipsey_cooper"} (B below)
-returns Fisher's z.
-
-\strong{B.} To estimate the correlation coefficient according to Cooper et al. (2019) (formulas 12.40-42)
-and Borenstein et al. (2009) (formulas 54-56),
-the following formulas are used (\code{smd_to_cor="lipsey_cooper"}):
+B. The point-biserial correlation (\code{smd_to_cor = "lipsey_cooper"}) is obtained
+with formulas 12.40 to 12.42 of Borenstein (2009), also given in chapter 7 of
+Borenstein et al. (2009):
 \deqn{p = \frac{n\_exp}{n\_exp + n\_nexp}}
 \deqn{R = \frac{cohen\_d}{\sqrt{cohen\_d^2 + 1 / (p * (1 - p))}}}
 \deqn{a = \frac{(n\_exp + n\_nexp)^2}{(n\_exp*n\_nexp)}}
@@ -129,9 +131,9 @@ between -1 and 1:
 es_from_cohen_d(cohen_d = 1, n_exp = 20, n_nexp = 20)
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 
-Borenstein, M., Hedges, L. V., Higgins, J. P., & Rothstein, H. R. (2021). Introduction to meta-analysis. John Wiley & Sons.
+Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). Introduction to meta-analysis. John Wiley & Sons.
 
 Hedges LV (1981): Distribution theory for Glass's estimator of effect size and related estimators. Journal of Educational and Behavioral Statistics, 6, 107-28
 

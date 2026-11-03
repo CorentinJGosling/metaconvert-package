@@ -119,13 +119,13 @@
 #' 'mvtnorm'. Without it, R and Z are returned as `NA` with a message; the other measures
 #' are unaffected.
 #'
-#' **To estimate the OR, RR and NNT**,
+#' To estimate the OR, RR and NNT,
 #' this function reconstructs a 2x2 table (using the approach proposed by Viechtbauer, 2023).
 #'
 #' Then, the calculations of the \code{\link{es_from_2x2}()} function are applied.
 #'
-#' **To estimate D, G and the correlation coefficients (R/Z) when the 2x2 table cannot be
-#' reconstructed** (e.g., the number of cases or exposed participants is missing), the phi
+#' To estimate D, G and the correlation coefficients (R/Z) when the 2x2 table cannot be
+#' reconstructed (e.g., the number of cases or exposed participants is missing), the phi
 #' coefficient, which is the Pearson correlation of the two binary variables, is
 #' treated directly as a correlation coefficient and passed to
 #' \code{\link{es_from_pearson_r}()}. This yields R and Z with their standard large-sample
@@ -147,7 +147,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab D + G + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 8. Phi or chi-square'\cr
+#'  \code{required input data} \tab See 'Phi or chi-square'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -165,14 +165,17 @@
 es_from_phi <- function(phi, n_cases, n_exp,
                         n_sample,
                         reverse_phi) {
-  if (missing(reverse_phi)) reverse_phi <- rep(FALSE, length(phi))
+  if (missing(reverse_phi)) reverse_phi <- FALSE
   reverse_phi[is.na(reverse_phi)] <- FALSE
 
   if (missing(n_sample)) n_sample <- rep(NA, length(phi))
   if (missing(n_exp)) n_exp <- rep(NA, length(phi))
   if (missing(n_cases)) n_cases <- rep(NA, length(phi))
-  .a <- .recycle_rows(list(phi = phi, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases),
-                      .n_rows(phi, n_sample, n_exp, n_cases), "es_from_phi")
+  # the reverse flag is recycled with the other per-row arguments: a vector flag beside
+  # a scalar phi was refused (audit 2026-11-02b, MAIN-02)
+  .a <- .recycle_rows(list(phi = phi, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases,
+                           reverse_phi = reverse_phi),
+                      .n_rows(phi, n_sample, n_exp, n_cases, reverse_phi), "es_from_phi")
   list2env(.a, environment())
 
   if (length(reverse_phi) == 1) reverse_phi = c(rep(reverse_phi, length(phi)))
@@ -260,7 +263,7 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' As in [es_from_phi()], the tetrachoric correlation of the rebuilt table requires the
 #' suggested package 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
 #'
-#' **Direction of the association.** A chi-square has no sign, so with the margins it
+#' A chi-square has no sign, so with the margins it
 #' matches two tables: one with a positive association (more events among the exposed
 #' than their share of the sample) and one with a negative association. By default the
 #' positive one is rebuilt. `reverse_chisq = TRUE` gives the chi-square a negative sign
@@ -288,7 +291,7 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab D + G + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 8. Phi or chi-square'\cr
+#'  \code{required input data} \tab See 'Phi or chi-square'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -306,10 +309,15 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   if (missing(n_sample)) n_sample <- rep(NA, length(chisq))
   if (missing(n_exp)) n_exp <- rep(NA, length(chisq))
   if (missing(n_cases)) n_cases <- rep(NA, length(chisq))
-  .a <- .recycle_rows(list(chisq = chisq, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases),
-                      .n_rows(chisq, n_sample, n_exp, n_cases), .caller)
+  if (missing(reverse_chisq)) reverse_chisq <- FALSE
+  # the reverse flag and yates_chisq are recycled with the other per-row arguments: a
+  # vector flag beside a scalar chi-square was refused (audit 2026-11-02b, MAIN-02).
+  # yates_chisq does not set the number of rows, so a mismatch names it.
+  .a <- .recycle_rows(list(chisq = chisq, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases,
+                           reverse_chisq = reverse_chisq, yates_chisq = yates_chisq),
+                      .n_rows(chisq, n_sample, n_exp, n_cases, reverse_chisq),
+                      .caller)
   list2env(.a, environment())
-  if (missing(reverse_chisq)) reverse_chisq <- rep(FALSE, length(chisq))
   reverse_chisq[is.na(reverse_chisq)] <- FALSE
 
   if (length(reverse_chisq) == 1) reverse_chisq = c(rep(reverse_chisq, length(chisq)))
@@ -415,7 +423,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab D + G + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 8. Phi or chi-square'\cr
+#'  \code{required input data} \tab See 'Phi or chi-square'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -429,6 +437,11 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 es_from_chisq_pval <- function(chisq_pval, n_sample, n_cases, n_exp,
                                yates_chisq = FALSE,
                                reverse_chisq_pval) {
+  # recycled here, so a length mismatch names the arguments of this route (MAIN-02)
+  # (yates_chisq is recycled by es_from_chisq(), where it does not set the row count)
+  .recycle_present_args(c("chisq_pval", "n_sample", "n_cases", "n_exp",
+                          "reverse_chisq_pval"),
+                        environment(), "es_from_chisq_pval")
   if (missing(reverse_chisq_pval)) reverse_chisq_pval <- rep(FALSE, length(chisq_pval))
   reverse_chisq_pval[is.na(reverse_chisq_pval)] <- FALSE
 

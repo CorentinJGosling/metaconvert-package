@@ -58,7 +58,10 @@
     # cast back in .run_with_parameter().
     yates_chisq     = c("FALSE", "TRUE"),
     pool_sd         = c("FALSE", "TRUE"),
-    unit_type       = c("raw_scale", "sd")
+    unit_type       = c("raw_scale", "sd"),
+    # the estimator of the means recreated from medians (maintainer's decision Q1): it
+    # moves the mean difference, hence d, g, r and the ratios a median row reaches
+    med_to_mean     = c("luo", "wan")
   )
 }
 
@@ -83,13 +86,15 @@
   k <- character(0)
   if (measure %in% smd_like) {
     k <- c("pre_post_to_smd", "smd_denom", "smd_var", "cor_to_smd",
-           "or_to_cor", "or_to_rr", "rr_to_or", "yates_chisq", "pool_sd", "unit_type")
+           "or_to_cor", "or_to_rr", "rr_to_or", "yates_chisq", "pool_sd", "unit_type",
+           "med_to_mean")
   } else if (measure %in% cor_like) {
     # smd_denom, or_to_rr and rr_to_or reach a correlation too: an SMD standardized
     # on the control arm gives a different point-biserial r, and a reported RR is
     # routed through the OR before or_to_cor sees it.
     k <- c("smd_to_cor", "or_to_cor", "cor_to_smd", "smd_var", "pre_post_to_smd",
-           "smd_denom", "or_to_rr", "rr_to_or", "yates_chisq", "pool_sd", "unit_type")
+           "smd_denom", "or_to_rr", "rr_to_or", "yates_chisq", "pool_sd", "unit_type",
+           "med_to_mean")
   } else if (measure %in% ratio) {
     # A correlation or a pre/post design reaches an odds ratio through the SMD, so
     # the parameters governing that leg move the ratio as well: on a single
@@ -99,7 +104,7 @@
     # prints an affirmative all-clear.
     k <- c("or_to_rr", "rr_to_or", "or_to_cor", "smd_to_cor",
            "cor_to_smd", "pre_post_to_smd", "smd_denom", "smd_var",
-           "yates_chisq", "pool_sd", "unit_type")
+           "yates_chisq", "pool_sd", "unit_type", "med_to_mean")
   } else if (measure == "prop") {
     k <- "prop_to_es"
   } else if (measure == "alpha") {
@@ -273,6 +278,7 @@
 #'  \code{yates_chisq} \tab FALSE, TRUE\cr
 #'  \code{pool_sd} \tab FALSE, TRUE\cr
 #'  \code{unit_type} \tab raw_scale, sd\cr
+#'  \code{med_to_mean} \tab luo, wan\cr
 #' }
 #' Options documented under two names are evaluated once, under the name listed
 #' above.
@@ -328,7 +334,7 @@
 #' comparisons of different magnitude: a given ratio of two risk ratios yields a
 #' larger difference the larger the risk ratios are.
 #'
-#' \strong{Warning regarding meta-analytic pooling.} The rows returned by this
+#' The rows returned by this
 #' function must never be pooled in a meta-analysis. They are structurally
 #' dependent re-evaluations of identical primary study data under different
 #' mathematical assumptions, not independent effect size estimates.

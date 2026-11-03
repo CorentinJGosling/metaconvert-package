@@ -37,7 +37,7 @@
 #' This function converts pre-post means of two independent groups into a Cohen's d (D) and Hedges' g (G).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **Four approaches can be used to compute the Cohen's d.**
+#' Four approaches can be used to compute the Cohen's d.
 #'
 #' In these approaches, the standard deviation of the difference within each group first needs to be obtained:
 #' \deqn{adj\_exp = 2*r\_pre\_post\_exp*mean\_pre\_sd\_exp*mean\_sd\_exp}
@@ -71,7 +71,7 @@
 #' \deqn{cohen\_d = d\_exp - d\_nexp}
 #' \deqn{cohen\_d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 #'
-#' **Pooling the standardizing SD (`pool_sd`).** Both options estimate the same quantity
+#' The two settings of `pool_sd` estimate the same quantity
 #' when the arms' true SDs are equal, as randomization implies at baseline, and differ
 #' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
 #' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -99,7 +99,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -135,6 +135,15 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
                                       pre_post_to_smd = "bonett",
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # The per-row method arguments are recycled with the data: a pre_post_to_smd or
+  # smd_var of a length other than 1 or the row count went into data.frame() below,
+  # which recycles any divisor of the row count without a word (audit 2026-11-02b A-05).
+  .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_sd_exp", "mean_sd_exp",
+                          "mean_pre_nexp", "mean_nexp", "mean_pre_sd_nexp", "mean_sd_nexp",
+                          "n_exp", "n_nexp", "r_pre_post_exp", "r_pre_post_nexp",
+                          "smd_to_cor", "smd_var", "pre_post_to_smd", "pool_sd",
+                          "reverse_means_pre_post"),
+                        environment(), "es_from_means_sd_pre_post")
   pre_post_to_smd <- .validate_pre_post_to_smd(
     pre_post_to_smd,
     allowed_methods = c("bonett", "morris_drm", "morris_dz", "morris_dav"),
@@ -251,9 +260,14 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
     .pre_post_cross(.guard_r_pre_post(r_pre_post_nexp), md_sd_pre_nexp, md_sd_nexp)) / n_nexp
 
   es$md <- ifelse(reverse_means_pre_post, md_nexp - md_exp, md_exp - md_nexp)
-  es$md_se <- sqrt(md_var_exp + md_var_nexp)
-  es$md_ci_lo <- es$md - es$md_se * qt(.975, n_exp + n_nexp - 2)
-  es$md_ci_up <- es$md + es$md_se * qt(.975, n_exp + n_nexp - 2)
+  # An arm of one participant has no SD, so its change variance does not exist: the SMD
+  # kernel already refuses such an arm (n >= 2 per arm), and md_se was computed from the
+  # SD of a single participant beside d = NA (audit 2026-11-02b A-02). md itself is kept.
+  n_ok <- is.finite(n_exp) & n_exp >= 2 & is.finite(n_nexp) & n_nexp >= 2
+  df_md <- ifelse(n_ok, n_exp + n_nexp - 2, NA_real_)
+  es$md_se <- ifelse(n_ok, sqrt(md_var_exp + md_var_nexp), NA_real_)
+  es$md_ci_lo <- es$md - es$md_se * qt(.975, df_md)
+  es$md_ci_up <- es$md + es$md_se * qt(.975, df_md)
 
   es$info_used <- "means_sd_pre_post"
 
@@ -304,7 +318,7 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #'
 #' Then, calculations of the \code{\link{es_from_means_sd_pre_post}()} are applied.
 #'
-#' **Pooling the standardizing SD (`pool_sd`).** Both options estimate the same quantity
+#' The two settings of `pool_sd` estimate the same quantity
 #' when the arms' true SDs are equal, as randomization implies at baseline, and differ
 #' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
 #' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -324,6 +338,8 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #'
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
+#' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
+#'
 #' @return
 #' A data frame with one row per input value. Each effect size measure listed below
 #' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
@@ -335,7 +351,7 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -360,6 +376,13 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
                                       pre_post_to_smd = "bonett",
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_se_exp", "mean_se_exp",
+                          "mean_pre_nexp", "mean_nexp", "mean_pre_se_nexp", "mean_se_nexp",
+                          "n_exp", "n_nexp", "r_pre_post_exp", "r_pre_post_nexp",
+                          "smd_to_cor", "smd_var", "pre_post_to_smd", "pool_sd",
+                          "reverse_means_pre_post"),
+                        environment(), "es_from_means_se_pre_post")
   pre_post_to_smd <- .validate_pre_post_to_smd(
     pre_post_to_smd,
     allowed_methods = c("bonett", "morris_drm", "morris_dz", "morris_dav"),
@@ -449,7 +472,7 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' @param reverse_means_pre_post a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
-#' This function converts the bounds of the 95% CI of the pre/post means of two independent groups into standard errors (Section 6.3.1 in the Cochrane Handbook).
+#' This function converts the bounds of the 95% CI of the pre/post means of two independent groups into standard errors (Section 6.5.2.2 in the Cochrane Handbook).
 #' \deqn{mean\_pre\_se\_exp = \frac{mean\_pre\_ci\_up\_exp - mean\_pre\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
 #' \deqn{mean\_pre\_se\_nexp = \frac{mean\_pre\_ci\_up\_nexp - mean\_pre\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
 #' \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
@@ -457,7 +480,7 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #'
 #' Then, calculations of the \code{\link{es_from_means_se_pre_post}} are applied.
 #'
-#' **Pooling the standardizing SD (`pool_sd`).** Both options estimate the same quantity
+#' The two settings of `pool_sd` estimate the same quantity
 #' when the arms' true SDs are equal, as randomization implies at baseline, and differ
 #' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
 #' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -477,6 +500,8 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #'
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
+#' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
+#'
 #' @export es_from_means_ci_pre_post
 #'
 #' @return
@@ -490,7 +515,7 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -525,6 +550,14 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
                                       pre_post_to_smd = "bonett", max_asymmetry = 10,
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
+                          "mean_ci_lo_exp", "mean_ci_up_exp", "mean_pre_nexp", "mean_nexp",
+                          "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp", "mean_ci_lo_nexp",
+                          "mean_ci_up_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                          "r_pre_post_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
+                          "pool_sd", "reverse_means_pre_post"),
+                        environment(), "es_from_means_ci_pre_post")
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
   reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE

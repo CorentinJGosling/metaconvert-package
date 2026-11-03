@@ -41,7 +41,7 @@ of that format in the working directory. See Details.}
 With \code{extension = "data.frame"}, a data frame with one row per type of input
 data, giving its name in the hierarchy (\code{hierarch_name}, the name to use in the
 \code{hierarchy} argument of \code{\link[=convert_df]{convert_df()}}), a description (\code{name_input_data}), the
-section of \url{https://metaconvert.org/input.html} that lists it
+card of \url{https://metaconvert.org/input.html} that lists it
 (\code{list_input_data}), the R function that uses it (\code{corresponding_R_function}),
 the measures it estimates directly or by conversion
 (\code{natural_effect_size_measure}, \code{converted_effect_size_measure}) and whether it

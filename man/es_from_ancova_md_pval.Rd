@@ -60,7 +60,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 20. Adjusted: Mean difference and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -72,7 +72,8 @@ Convert an adjusted mean difference and its p-value between two independent grou
 This function converts the mean difference (MD) p-value into a standard error,
 and then relies on the calculations of the \code{\link{es_from_ancova_md_se}()} function.
 
-\strong{To convert the p-value into a standard error,} the following formula is used (table 12.3 in Cooper):
+The p-value is converted into a t statistic on the error degrees of freedom of the
+ANCOVA (Borenstein, 2009, table 12.3), and then into a standard error:
 \deqn{t = qt(p = \frac{ancova\_md\_pval}{2}, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 \deqn{ancova\_md\_se = | \frac{ancova\_md}{t} |}
 Calculations of the \code{\link{es_from_ancova_md_se}()} are then applied.
@@ -89,4 +90,7 @@ es_from_ancova_md_pval(
   cov_outcome_r = 0.5, n_cov_ancova = 5,
   n_exp = 20, n_nexp = 22
 )
+}
+\references{
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

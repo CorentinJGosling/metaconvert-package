@@ -45,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+\code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -57,7 +57,7 @@ Convert a p-value from a one-way independent ANOVA to several effect size measur
 This function converts the p-value from the F-value of an ANOVA (one-way, binary predictor) into a t-value,
 and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 
-\strong{To convert the p-value into a t-value,} the following formula is used (table 12.1 in Cooper),
+The p-value is converted into a t-value (Borenstein, 2009, table 12.1),
 taking the upper tail so that the recovered t is positive:
 \deqn{student\_t = qt(\frac{anova\_f\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 Then, calculations of the \code{\link{es_from_student_t}()} are applied.
@@ -73,5 +73,5 @@ direction, so the generated effect sizes are always non-negative; use
 es_from_anova_pval(anova_f_pval = 0.0012, n_exp = 20, n_nexp = 22)
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

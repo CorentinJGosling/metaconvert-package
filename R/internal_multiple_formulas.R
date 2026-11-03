@@ -1484,6 +1484,12 @@
   # measured at n = 30/30, d = 0.5, r_se and z_se^2 are identical across smd_var,
   # z_se^2 = 1/(N - 1) = 0.01694915, and r_se^2 = 0.02273584 matches
   # metafor::escalc(measure = "RBIS") to 15 digits for both.
+  # An arm of no participant has no split p = n_exp / N: under lipsey_cooper
+  # 1 / (p (1 - p)) is then Inf and r = z = 0 came back with a z SE of exactly 0, an
+  # infinite weight (an arm derived as n_sample - n_nexp = 0; audit 2026-11-02b, B-04).
+  # Both branches give NA there, as for a row with no arm sizes at all.
+  n_exp <- ifelse(!is.na(n_exp) & n_exp > 0, n_exp, NA_real_)
+  n_nexp <- ifelse(!is.na(n_nexp) & n_nexp > 0, n_nexp, NA_real_)
   vd_crude <- (n_exp + n_nexp) / (n_exp * n_nexp) + d^2 / (2 * (n_exp + n_nexp))
   prec_ratio <- ifelse(!is.na(vd) & is.finite(vd) & !is.na(vd_crude) & vd_crude > 0,
                        vd / vd_crude, 1)
@@ -1573,19 +1579,31 @@
         # says only what it can support.
         "One or more rows have a biserial correlation that falls outside [-1, 1] ",
         "under smd_to_cor = \"viechtbauer\" (this happens above |d| of roughly 2.6). ",
-        "Their Fisher's z is returned as NA rather than clamped, because a clamped value ",
-        "is a function of the group-size split alone and is identical for any two such ",
-        "studies. The correlation itself is kept and flagged. To keep these studies in a ",
+        "Their Fisher's z is returned as NA, since a correlation outside [-1, 1] has ",
+        "none. The correlation itself is kept and flagged. To keep these studies in a ",
         "z analysis, use smd_to_cor = \"lipsey_cooper\", whose correlation is bounded by ",
         "construction, so no row is dropped.")
     }
 
     r_lo_viechtbauer <- ifelse(saturated, NA_real_, r_lo_viechtbauer)
     r_up_viechtbauer <- ifelse(saturated, NA_real_, r_up_viechtbauer)
-    z_viechtbauer    <- ifelse(saturated, NA_real_, z_viechtbauer)
-    vz_viechtbauer   <- ifelse(saturated, NA_real_, vz_viechtbauer)
-    z_lo_viechtbauer <- ifelse(saturated, NA_real_, z_lo_viechtbauer)
-    z_up_viechtbauer <- ifelse(saturated, NA_real_, z_up_viechtbauer)
+
+    # ---- z: the Fisher z of the biserial r, not the variance-stabilising z.
+    #
+    # The z of Jacobs & Viechtbauer (2017, eq. 17) depends on a = f(p), so the same
+    # biserial correlation gives a different z at each split of the groups, and the
+    # authors themselves (section 8.4) advise against comparing or aggregating these
+    # values: a pool of them showed heterogeneity that is only the spread of the splits
+    # (I^2 73% at N = 1000 per study for one rho of 0.5) and had no single way back to r.
+    # The z column is now atanh(r_bis) with the delta-method variance vr / (1 - r^2)^2,
+    # metafor's measure = "ZBIS" (audit 2026-11-02b, C-10). The r and its interval above
+    # are unchanged (still read through the JV transform, which keeps them in range).
+    z_ok <- !saturated & !is.na(r_viechtbauer) & abs(r_viechtbauer) < 1
+    r_z <- ifelse(z_ok, r_viechtbauer, 0)
+    z_viechtbauer <- ifelse(z_ok, atanh(r_z), NA_real_)
+    vz_viechtbauer <- ifelse(z_ok, vr_viechtbauer / (1 - r_z^2)^2, NA_real_)
+    z_lo_viechtbauer <- z_viechtbauer - qnorm(.975) * sqrt(vz_viechtbauer)
+    z_up_viechtbauer <- z_viechtbauer + qnorm(.975) * sqrt(vz_viechtbauer)
 
     res <- cbind(
       r_viechtbauer, vr_viechtbauer, r_lo_viechtbauer, r_up_viechtbauer,
@@ -1807,9 +1825,17 @@
 #' @return a matrix with the kernel's eight columns, one row per input row
 #' @noRd
 .paired_t_to_smd <- function(paired_t, n, r_pre_post, pre_post_to_smd, smd_var = "LS2") {
-  k <- max(length(paired_t), length(n), length(r_pre_post), length(pre_post_to_smd))
-  rec <- function(x) rep_len(x, k)
-  nn <- rec(n)
+  # The package's recycling rule (length 1, or the row count; anything else an error),
+  # not rep_len(), which paired a pre_post_to_smd of length 2 with 3 rows without a word
+  # (audit 2026-11-02b A-05). The exported routes recycle first; this is the backstop.
+  a <- .recycle_rows(list(paired_t = paired_t, n = n, r_pre_post = r_pre_post,
+                          pre_post_to_smd = pre_post_to_smd, smd_var = smd_var),
+                     .n_rows(paired_t, n, r_pre_post, pre_post_to_smd, smd_var),
+                     ".paired_t_to_smd")
+  list2env(a, environment())
+  k <- length(paired_t)
+  rec <- function(x) x   # every argument is already at length k
+  nn <- n
 
   # An arm with n < 2 has no estimable variance, and the kernel returns NA for it, but
   # it gets there through qt(.975, n - 1) and .d_j(n - 1), which emit "NaNs produced"
@@ -2348,7 +2374,7 @@
 }
 
 ################# R/Z to SMD ###################
-.mathur_smd_se <- function(r, increase_sd, n_sample, sx_estimated = TRUE) {
+.mathur_smd_se <- function(r, increase_sd, n_sample, sx_estimated = TRUE, var_z = NULL) {
   # Mathur & VanderWeele (2020), eq. 1.2, with r cancelled before evaluation.
   # abs(d)*sqrt(1/(r^2*(N-3)) + ...) is 0*Inf at r=0. This equivalent expression
   # retains its finite continuous limit and the requested contrast's scale.
@@ -2356,8 +2382,13 @@
   # omit when s_x is not estimated. A contrast given in SDs of X (unit_type = "sd")
   # is that case: d = c r / sqrt(1 - r^2) does not contain s_x at all, and keeping the
   # term made its SE 9% too large at r = 0.6, 19% at 0.9 (2026-11-02).
+  # `var_z` is the sampling variance of the Fisher z of the correlation, 1/(N - 3) for a
+  # Pearson r (the default); a partial correlation passes 1/(N - q - 3) (audit
+  # 2026-11-02b, C-01).
+  if (is.null(var_z)) var_z <- 1 / (n_sample - 3)
+  var_z <- ifelse(is.na(var_z), 1 / (n_sample - 3), var_z)
   sx_term <- ifelse(sx_estimated, r^2 / (2 * (n_sample - 1)), 0)
-  abs(increase_sd) / sqrt(1 - r^2) * sqrt(1 / (n_sample - 3) + sx_term)
+  abs(increase_sd) / sqrt(1 - r^2) * sqrt(var_z + sx_term)
 }
 
 # Vectorised front end for .cor_to_smd().
@@ -2383,10 +2414,13 @@
 # All arguments must be per-row vectors of the same length. Unlike mapply, this does
 # not recycle a scalar, so every call site passes rep(x, length.out = n).
 .cor_to_smd_vec <- function(r, r_se, unit_increase_iv, sd_iv, unit_type,
-                            n_sample, cor_to_smd, n_exp = NULL, n_nexp = NULL) {
+                            n_sample, cor_to_smd, n_exp = NULL, n_nexp = NULL,
+                            var_z = NULL) {
   n <- length(r)
   out <- matrix(NA_real_, nrow = n, ncol = 2)
-  meth <- as.character(cor_to_smd)
+  meth <- tolower(trimws(as.character(cor_to_smd)))
+  unit_type <- tolower(trimws(as.character(rep_len(unit_type, n))))
+  if (!is.null(var_z)) var_z <- rep_len(var_z, n)
   # Arm sizes come from the caller where it has them; a row carrying n_sample ALONE is
   # inverted at the balanced split n_sample / 2 per arm -- the same assumption
   # .es_from_d() makes for its J and CI df -- so a balanced design gives one answer
@@ -2415,11 +2449,17 @@
     } else if (m == "mathur") {
       # divided by: a negative sd_iv sign-flipped d with a positive SE, zero gave Inf
       sd_ok <- .positive_or_na(sd_iv[i])
-      increase <- ifelse(unit_type[i] == "sd",
-                         unit_increase_iv[i] * sd_ok, unit_increase_iv[i])
-      d <- r[i] * increase / (sd_ok * sqrt(1 - r[i]^2))
-      cbind(d, .mathur_smd_se(r[i], increase / sd_ok, n_sample[i],
-                              sx_estimated = !(unit_type[i] %in% "sd")))
+      # The contrast must be positive (Mathur & VanderWeele 2020, p. 2): 0 gave d = 0 with
+      # SE = 0, an infinite weight, and a negative one reversed the sign of d against r
+      # (audit 2026-11-02b, C-12). The direction is reverse_*'s job.
+      inc <- .positive_or_na(unit_increase_iv[i])
+      in_sd <- unit_type[i] %in% "sd"
+      # increase / sd_iv: under unit_type = "sd" the increase is inc * sd_iv, so sd_iv
+      # cancels and is not needed (audit 2026-11-02b, C-09); NA is read as raw units.
+      ratio <- ifelse(in_sd, inc, inc / sd_ok)
+      d <- r[i] * ratio / sqrt(1 - r[i]^2)
+      cbind(d, .mathur_smd_se(r[i], ratio, n_sample[i], sx_estimated = !in_sd,
+                              var_z = if (is.null(var_z)) NULL else var_z[i]))
     } else {
       matrix(NA_real_, nrow = length(i), ncol = 2)
     }
@@ -2463,13 +2503,15 @@
                         unit_increase_iv, sd_iv, unit_type,
                         n_sample, cor_to_smd, n_exp = NA_real_, n_nexp = NA_real_) {
   if (cor_to_smd == "mathur") {
-    sd_iv <- .positive_or_na(sd_iv)   # divided by; see .cor_to_smd_vec()
-    increase <- ifelse(unit_type == "sd",
-                       unit_increase_iv * sd_iv,
-                       unit_increase_iv)
+    # see .cor_to_smd_vec(): sd_iv divided by, a positive contrast (C-12), sd_iv not
+    # needed under unit_type = "sd" (C-09)
+    sd_iv <- .positive_or_na(sd_iv)
+    inc <- .positive_or_na(unit_increase_iv)
+    in_sd <- tolower(trimws(as.character(unit_type))) %in% "sd"
+    ratio <- ifelse(in_sd, inc, inc / sd_iv)
 
-    d <- r * increase / (sd_iv * sqrt((1 - r^2)))
-    d_se <- .mathur_smd_se(r, increase / sd_iv, n_sample, sx_estimated = !(unit_type %in% "sd"))
+    d <- r * ratio / sqrt((1 - r^2))
+    d_se <- .mathur_smd_se(r, ratio, n_sample, sx_estimated = !in_sd)
     res <- cbind(d, d_se)
     return(res)
   } else if (cor_to_smd == "viechtbauer") {

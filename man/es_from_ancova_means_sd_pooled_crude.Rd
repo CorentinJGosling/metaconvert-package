@@ -61,7 +61,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -74,16 +74,16 @@ This function first computes an "adjusted" mean difference (MD) and Cohen's d (D
 from the adjusted means and crude pooled standard deviation of two independent groups.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate the Cohen's d}:
+Cohen's d is:
 \deqn{d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
 
-\strong{To estimate the mean difference}:
+The mean difference and its standard error are:
 \deqn{md =  ancova\_mean\_exp - ancova\_mean\_nexp}
 \deqn{md\_se =  \sqrt{\frac{n\_exp + n\_nexp}{n\_exp * n\_nexp} * (1 - cov\_outcome\_r^2) * mean\_sd\_pooled^2}}
 
-\strong{Role of \code{cov_outcome_r}.} Here you supply an SD that is already marginal
+Here you supply an SD that is already marginal
 (\code{mean_sd_pooled}), so \code{cov_outcome_r} does not rescale it. It enters the sampling
-variance only, through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26. A misspecified
+variance only, through the \eqn{(1 - R^2)} factor of eq. 12.26 of Borenstein (2009). A misspecified
 value therefore leaves the effect size exactly unchanged but changes its standard
 error; nothing cancels, so the p-value moves. Supplying 0.9 where the truth is 0
 multiplies \code{d_se} by 0.48 and the t statistic by 2.07, a roughly 4-fold inflation of
@@ -103,5 +103,5 @@ es_from_ancova_means_sd_pooled_crude(
 )
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

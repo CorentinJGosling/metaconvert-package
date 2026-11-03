@@ -58,7 +58,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 9. Means and dispersion (crude)'\cr
+\code{required input data} \tab See 'Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -70,7 +70,7 @@ Convert means and standard errors of two independent groups into several effect 
 This function converts the standard errors of two independent groups into standard deviations,
 and then relies on the calculations of the \code{\link{es_from_means_sd}()} function.
 
-\strong{To convert the standard errors into standard deviations}, the following formula is used.
+The standard errors are converted into standard deviations with:
 \deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
 \deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
 Then, calculations of the \code{\link{es_from_means_sd}()} are applied.

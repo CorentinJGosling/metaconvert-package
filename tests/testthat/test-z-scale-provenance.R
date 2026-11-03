@@ -26,6 +26,14 @@
 # estimates go to the *adjusted* columns while endpoint means go to the crude ones.
 # So z was the one place the pattern was missing, and E8 restores consistency
 # rather than singling z out.
+#
+# RE-PINNED (audit 2026-11-02b, C-10). The premise above no longer holds: under
+# smd_to_cor = "viechtbauer" the z column of an SMD row is now Fisher's z of the
+# biserial r (metafor measure = "ZBIS"), because Jacobs & Viechtbauer (2017, section
+# 8.4) advise against pooling their variance-stabilising z. Every route's z is atanh()
+# of its own r, .z_transform_by_route() classifies every route as "fisher", and E8
+# has no mixed pool left to name. The blocks below pin that state; whether E8 is kept
+# is for the flag owner to decide.
 # =============================================================================
 
 # A two-group dataset whose point-biserial correlation is `rho`.
@@ -46,12 +54,12 @@
 
 # --- the fact itself --------------------------------------------------------
 
-test_that("the SMD family's z is NOT atanh of its own r, while the correlation family's is", {
+test_that("the SMD family's z is atanh of its own r, like the correlation family's (C-10)", {
   s <- .smd_row(0.5)
   smd <- es_from_means_sd(mean_exp = s$mean_exp, mean_nexp = s$mean_nexp,
                           mean_sd_exp = s$mean_sd_exp, mean_sd_nexp = s$mean_sd_nexp,
                           n_exp = s$n_exp, n_nexp = s$n_nexp)
-  expect_false(isTRUE(all.equal(smd$z, atanh(smd$r), tolerance = 1e-8)))
+  expect_equal(smd$z, atanh(smd$r), tolerance = 1e-12)
 
   cor_row <- es_from_pearson_r(pearson_r = 0.5, n_sample = 400)
   expect_equal(cor_row$z, atanh(cor_row$r))
@@ -77,11 +85,12 @@ test_that("the two smd_to_cor routes return different z for identical data", {
                           smd_to_cor = "lipsey_cooper")
     expect_false(isTRUE(all.equal(v$z, l$z, tolerance = 1e-6)),
                  info = paste("rho =", rho))
-    # lipsey_cooper's z IS Fisher's z of its own r; viechtbauer's is not
+    # both are Fisher's z of their own r (C-10); they differ because the correlations
+    # differ, the biserial one against the point-biserial one
     expect_equal(l$z, atanh(l$r))
-    expect_false(isTRUE(all.equal(v$z, atanh(v$r), tolerance = 1e-8)))
+    expect_equal(v$z, atanh(v$r), tolerance = 1e-12)
   }
-  # the gap grows with rho -- 0.0021 / 0.0170 / 0.1195 at 0.25 / 0.50 / 0.75
+  # the gap grows with rho
   gap <- function(rho) {
     s <- .smd_row(rho)
     v <- es_from_means_sd(mean_exp = s$mean_exp, mean_nexp = s$mean_nexp,
@@ -108,7 +117,8 @@ test_that(".z_transform_by_route() classifies from the output, not a route list"
 
   expect_true(is.character(zt))
   expect_true(length(zt) >= 2L)
-  expect_equal(unname(zt["means_sd"]), "vst")
+  # "vst" before C-10: the SMD route's z is now Fisher's z of the biserial r
+  expect_equal(unname(zt["means_sd"]), "fisher")
   expect_equal(unname(zt["pearson_r"]), "fisher")
   # nothing is classified "mixed" on well-behaved data
   expect_false(any(zt == "mixed", na.rm = TRUE))
@@ -122,7 +132,8 @@ test_that("the marker follows smd_to_cor rather than being fixed per route", {
             "z_transform")
   l <- attr(suppressMessages(convert_df(d, measure = "z", smd_to_cor = "lipsey_cooper")),
             "z_transform")
-  expect_equal(unname(v["means_sd"]), "vst")
+  # both Fisher since C-10 (viechtbauer was "vst")
+  expect_equal(unname(v["means_sd"]), "fisher")
   expect_equal(unname(l["means_sd"]), "fisher")
 })
 
@@ -134,18 +145,16 @@ test_that("the marker follows smd_to_cor rather than being fixed per route", {
   mean_sd_exp = c(1, NA), mean_sd_nexp = c(1, NA),
   pearson_r = c(NA, 0.5), n_sample = c(NA, 400))
 
-test_that("E8 fires on a pool mixing the two transforms, and names both sides", {
+test_that("E8 is silent on an SMD + correlation pool, which no longer mixes transforms (C-10)", {
+  # Before C-10 this pool held a variance-stabilising z (means_sd) and a Fisher z
+  # (pearson_r), and E8 named both sides. Both rows are now Fisher's z of their own r.
   res <- suppressMessages(summary(suppressMessages(
     convert_df(.mixed_df(), measure = "z")), flags = TRUE))
-  hits <- .e8(res)
-  expect_length(hits, 2L)                       # one message per side
-  expect_true(any(grepl("variance-stabilising transform, not atanh", hits)))
-  expect_true(any(grepl("Fisher's z, atanh\\(r\\)", hits)))
-  expect_true(all(grepl("^\\[INFO\\]", hits)))  # a pool property, not a row defect
-  expect_true(any(grepl("from means_sd", hits, fixed = TRUE)))
-  expect_true(any(grepl("from pearson_r", hits, fixed = TRUE)))
-  # and it points at the fix
-  expect_true(all(grepl("lipsey_cooper", hits, fixed = TRUE)))
+  expect_length(.e8(res), 0L)
+  expect_equal(res$es_crude[1], atanh(es_from_means_sd(
+    mean_exp = 1.15, mean_nexp = 0, mean_sd_exp = 1, mean_sd_nexp = 1,
+    n_exp = 200, n_nexp = 200)$r), tolerance = 1e-12)
+  expect_equal(res$es_crude[2], atanh(0.5), tolerance = 1e-12)
 })
 
 test_that("E8 is silent when the pool is uniform", {
@@ -191,7 +200,7 @@ test_that("E8 survives the route view (main_es = FALSE)", {
   # view a comparison occupies several rows and must not flag itself.
   res <- suppressMessages(summary(suppressMessages(
     convert_df(.mixed_df(), measure = "z")), flags = TRUE))
-  expect_length(.e8(res), 2L)
+  expect_length(.e8(res), 0L)   # 2 before C-10: the pool no longer mixes transforms
   only_smd <- data.frame(n_exp = 200, n_nexp = 200, mean_exp = 1.15,
                          mean_nexp = 0, mean_sd_exp = 1, mean_sd_nexp = 1)
   res2 <- suppressMessages(summary(suppressMessages(

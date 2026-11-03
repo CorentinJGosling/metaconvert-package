@@ -55,7 +55,7 @@ Convert a risk difference value and its p-value to several effect size measures
 }
 \details{
 This function uses the p-value of the risk difference to obtain the standard error
-(Section 6.3.2 in the Cochrane Handbook):
+(Section 6.3.1 in the Cochrane Handbook):
 \deqn{z = qnorm(rd\_pval / 2, lower.tail = FALSE)}
 \deqn{rd\_se = |\frac{rd}{z}|}
 

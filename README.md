@@ -59,7 +59,7 @@ The metaConvert package was written by Corentin J Gosling, Samuele
 Cortese, Marco Solmi, Belen Haza, Eduard Vieta, Richard Delorme, Paolo
 Fusar-Poli and Joaquim Radua. It is licensed under the GNU General
 Public License. <br>metaConvert is free to use. If you use it, please
-cite our work. <br><br> <b>Citation:</b> <em>Gosling CJ, Cortese S, Solmi
+cite our work. <br><br> Citation: <em>Gosling CJ, Cortese S, Solmi
 M, et al. metaConvert: an automatic suite for estimation of 11 different
 effect size measures and flexible conversion across them. Research
 Synthesis Methods. 2025;16(3):575-586.

@@ -78,7 +78,7 @@ Convert an odds ratio or risk ratio and a Wald t-statistic from a regression mod
 This function derives the standard error of the log odds ratio (or log risk ratio) from a
 Wald t-statistic reported in a regression model.
 
-\strong{To estimate the standard error of the log OR (or log RR)}, the formulas used are:
+The standard error of the log OR (or log RR) is obtained with:
 \deqn{t = \frac{\beta}{SE(\beta)}}
 \deqn{SE(\beta) = \frac{|\beta|}{|t|}}
 where \eqn{\beta} is \eqn{\log(OR)} or \eqn{\log(RR)} depending on the model.
@@ -102,6 +102,8 @@ es_rr <- es_from_logreg_t(
   rr = 1.5, logreg_t = 2.8,
   n_exp = 100, n_nexp = 100
 )
+# In the first call, R and Z fall back on or_to_cor = "digby" without the size of one
+# arm (a message says so); in both, the risk difference and the NNT need baseline_risk.
 }
 \references{
 Sanchez-Meca, J., Marin-Martinez, F., & Chacon-Moscoso, S. (2003). Effect-size indices for

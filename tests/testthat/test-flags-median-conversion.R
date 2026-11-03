@@ -15,7 +15,9 @@
 
 test_that("a difference of medians entered as a mean difference, quartiles strongly skewed", {
   # Jakob 2012, length of stay in days: 8.79 [4.79, 34.63] against 10.13 [5.83, 26.25].
-  # The review took the difference of the medians (-1.3), the conversion gives +2.0
+  # The review took the difference of the medians (-1.3), the conversion gives +2.2 (the
+  # means of Luo et al. 2018, the package default since the audit of 2026-11-02; +2.0 with
+  # the former (q1 + m + q3) / 3)
   jakob <- data.frame(study_id = "Jakob 2012", n_exp = 249, n_nexp = 251,
                       med_exp = 8.79, q1_exp = 4.79, q3_exp = 34.63,
                       med_nexp = 10.13, q1_nexp = 5.83, q3_nexp = 26.25,
@@ -26,9 +28,9 @@ test_that("a difference of medians entered as a mean difference, quartiles stron
                  "is unreliable)")
   # the flags are kept, each with the annotation
   expect_identical(f, c(
-    paste0("[DISCORDANT] Low CI overlap between min/max estimates: 40.83% (threshold: 85%) - ",
+    paste0("[DISCORDANT] Low CI overlap between min/max estimates: 38.65% (threshold: 85%) - ",
            "min: user_input_crude, max: med_quarts", tail),
-    paste0("[DISCORDANT] Direction disagreement: min ES = -1.3, max ES = 2 - check group ",
+    paste0("[DISCORDANT] Direction disagreement: min ES = -1.3, max ES = 2.175 - check group ",
            "labeling - min: user_input_crude, max: med_quarts", tail)))
 })
 
@@ -75,9 +77,10 @@ test_that("the annotation follows the kind of summary and the number of median-b
   # the median at a quartile: no finite ratio to print
   floor0 <- cbind(base, med_exp = 2, q1_exp = 2, q3_exp = 22, med_nexp = 15, q1_nexp = 3, q3_nexp = 27)
   expect_true(any(grepl("skewed quartiles (ratio above 100)", .mc_flags(floor0, "g")[[1]], fixed = TRUE)))
-  # two median-based estimates disagreeing: two conversions, nothing to annotate
+  # two median-based estimates disagreeing: two conversions, nothing to annotate (max_exp was
+  # 60; under the Luo means the range of 2 to 60 no longer pulls the estimate across zero)
   two <- data.frame(study_id = "s", n_exp = 60, n_nexp = 60,
-                    med_exp = 12, q1_exp = 10, q3_exp = 20, min_exp = 2, max_exp = 60,
+                    med_exp = 12, q1_exp = 10, q3_exp = 20, min_exp = 2, max_exp = 150,
                     med_nexp = 15, q1_nexp = 11, q3_nexp = 21, min_nexp = 3, max_nexp = 44)
   f <- .mc_flags(two, "md")[[1]]
   expect_true(any(startsWith(f, "[DISCORDANT]")))

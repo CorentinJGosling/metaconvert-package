@@ -60,7 +60,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 20. Adjusted: Mean difference and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -73,15 +73,16 @@ This function first computes an "adjusted" Cohen's d (D), Hedges' g (G)
 from the adjusted mean difference (MD).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate the SE of the adjusted MD}:
+The standard error of the adjusted MD and its confidence interval are:
 \deqn{md\_se = ancova\_md\_sd * \sqrt{\frac{1}{n\_exp} + \frac{1}{n\_nexp}}}
 \deqn{md\_lo = md - md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
 \deqn{md\_up = md + md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
 
-\strong{To recover the unadjusted pooled SD} (for Cohen's d, table 12.3 in Cooper):
+Cohen's d is standardized on the unadjusted pooled SD, recovered with eq. 12.24 of
+Borenstein (2009):
 \deqn{md\_sd = \frac{ancova\_md\_sd}{\sqrt{1 - cov\_outcome\_r^2}}}
 
-\strong{To estimate the Cohen's d} (table 12.3 in Cooper):
+Cohen's d is then (Borenstein, 2009, table 12.3):
 \deqn{d = \frac{ancova\_md}{md\_sd}}
 
 The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
@@ -99,7 +100,7 @@ es_from_ancova_md_sd(
 )
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 
 Lai, K., & Kelley, K. (2012). Accuracy in parameter estimation for ANCOVA and ANOVA contrasts: Sample size planning via narrow confidence intervals. British Journal of Mathematical and Statistical Psychology, 65(2), 350-370.
 }

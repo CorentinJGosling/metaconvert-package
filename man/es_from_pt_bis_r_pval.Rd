@@ -45,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+\code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -56,7 +56,7 @@ Convert a p-value of a point-biserial correlation coefficient into several effec
 \details{
 This function converts the p-value of a point biserial correlation into a Student's t-value.
 
-\strong{The formula used to obtain this Student's t-value is}:
+The Student's t-value is obtained with:
 \deqn{t = qt(\frac{pt\_bis\_r\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 
 Calculations of the \code{\link{es_from_student_t}} function are then applied.

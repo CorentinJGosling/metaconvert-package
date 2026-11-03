@@ -61,13 +61,13 @@ A data frame with, by default, one row per comparison (see \code{main_es} and
 below carry the suffix \verb{_crude} or \verb{_adjusted} when crude and adjusted
 estimates are shown in separate columns (\code{split_adjusted = TRUE} with
 \code{format_adjusted = "wide"} in \code{\link[=convert_df]{convert_df()}}), and no suffix otherwise.
+\subsection{Row identifiers}{
 
-\strong{1. Row identifiers.}
 The first columns copy the identifiers of each row from the input data. A
 column absent from the input is absent from the output.
 
 \tabular{ll}{
-\code{row_id} \tab Row number in the original dataset.\cr
+\code{row_id} \tab Row number in the dataset passed to \code{convert_df()}, once the rows marked in its \code{discard} column are removed. Flag messages that refer to another row ("row 3") give this number.\cr
 \tab \cr
 \code{study_id} \tab Identifier of the study.\cr
 \tab \cr
@@ -82,8 +82,10 @@ column absent from the input is absent from the output.
 \code{info_expected} \tab Types of input data users expect to be used to estimate their effect size measure.\cr
 \tab \cr
 }
+}
 
-\strong{2. Information on generated effect sizes.}
+\subsection{Information on generated effect sizes}{
+
 These columns describe the calculations: the measure estimated, the number and
 types of input data available for it, and the method that gave the main effect
 size.
@@ -91,7 +93,7 @@ size.
 \tabular{ll}{
 \code{all_info*} \tab list of input data available in the dataset that was used to estimate any effect size measure.\cr
 \tab \cr
-\code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}), which records where the conversion started; the effect size itself is always on the requested scale.\cr
+\code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}), which records where the conversion started; the effect size itself is always on the requested scale. A log ratio (logor, logrr, logirr, loghr) is named by its ratio (or, rr, irr, hr) when the effect size is shown on the natural scale.\cr
 \tab \cr
 \code{info_measure*} \tab input data available to estimate the requested effect size measure.\cr
 \tab \cr
@@ -102,8 +104,10 @@ size.
 \code{info_used*} \tab type of input data used to estimate the main effect size.\cr
 \tab \cr
 }
+}
 
-\strong{3. Main effect size.}
+\subsection{Main effect size}{
+
 The main effect size, its standard error and its 95\% CI.
 
 \tabular{ll}{
@@ -118,8 +122,10 @@ The main effect size, its standard error and its 95\% CI.
 \code{se_source*} \tab for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} and \code{"sem"} only: where the standard error came from, \code{"closed_form"} (computed from the sample size and the number of items or measurements; \code{"df"} for an SEM, computed from its degrees of freedom), \code{"reported_se"}, \code{"reported_ci"} or \code{"user_input"}. Reviews following the COSMIN guidance for systematic reviews of measurement instruments report which estimates rely on a computed standard error.\cr
 \tab \cr
 }
+}
 
-\strong{4. Overlapping effect sizes.}
+\subsection{Overlapping effect sizes}{
+
 These columns are useful only when a row has several types of input data for
 the requested measure. They identify the smallest and the largest effect size
 of the row, with indicators of their agreement.
@@ -158,8 +164,10 @@ of the row, with indicators of their agreement.
 \code{dispersion_es*} \tab maximum absolute deviation of the effect sizes from their median for the comparison (used by the check of agreement between methods).\cr
 \tab \cr
 }
+}
 
-\strong{5. Quality flags.}
+\subsection{Quality flags}{
+
 When \code{flags = TRUE} (the default), a \verb{flags*} column lists the issues detected
 for the row, separated by semicolons (empty when none).
 
@@ -184,7 +192,7 @@ small sample size;
 min-max difference, opposite directions, standard errors that differ by a
 factor of two or more, within-group effects that the pre/post data of their row
 cannot reproduce or that depart from the convention of their pool, and pools
-that mix standardizers, z-transforms or NNT types. When one of the two
+that mix standardizers or NNT types. When one of the two
 estimates compared is converted from a median, the message says so, and warns
 when the quartiles or the range are skewed;
 \item standard error versus sample size: an SE implausibly small or large for the
@@ -205,13 +213,16 @@ methods disagree) or \verb{[INFO]} (a disclosure, nothing to fix). Messages from
 checks of the input data, run by \code{\link[=convert_df]{convert_df()}}, appear in the same column.
 
 Two further columns summarise the row in words: \verb{es_summary*} (the selected
-estimate, its interval and the method it came from) and \verb{es_consistency*} (the
-agreement between the calculation methods available for the row); \code{digits}
+estimate and its interval; the method it came from is in \verb{info_used*}) and
+\verb{es_consistency*} (the agreement between the calculation methods available for the
+row); \code{digits}
 sets their rounding. With \code{format_adjusted = "long"}, an \code{adjusted_input}
 column (TRUE/FALSE) says whether the row holds the adjusted or the crude
 estimate.
+}
 
-\strong{6. Missing data guidance.}
+\subsection{Missing data guidance}{
+
 When \code{guidance = TRUE} (the default), an \verb{es_guidance*} column gives, for rows
 without an effect size, the closest calculation methods and the input columns
 they still need (empty otherwise).
@@ -219,6 +230,7 @@ they still need (empty otherwise).
 \tabular{ll}{
 \code{es_guidance*} \tab guidance on which columns to add to obtain an effect size.\cr
 \tab \cr
+}
 }
 }
 \description{
@@ -295,10 +307,20 @@ in the second decimal.
 standard errors of two methods of a row. A standard error entered as an SD, for
 example, leaves a mean difference unchanged and changes its standard error by a
 factor of the square root of n. The ratio is not checked when one of the
-standard errors relies on an assumed pre-post correlation or when the larger
-one comes from a p-value, nor for nnt, icc and sem. A confidence interval
-adjusted for clustering, beside unadjusted summary data, can also produce such a
-ratio.
+standard errors relies on an assumed pre-post correlation, when the larger one
+comes from a p-value or from an odds ratio entered without the sizes of the two
+groups, between a method based on binary data and one based on continuous data
+(dichotomising an outcome costs precision), when one of the two estimates is
+converted at a fixed baseline risk (a risk difference from an odds or risk ratio,
+the reverse, or an odds ratio and a risk ratio converted into each other with
+\code{or_to_rr = "grant"} or \code{rr_to_or = "grant"}), for a proportion with no event or
+with events only, and for nnt, icc and sem. For a mean difference, the part of
+the ratio that comes from unequal SDs in the two groups (a standard error that
+adds the two variances beside one built on the pooled SD) is set aside. With
+\code{split_adjusted = FALSE}, an adjusted estimate is compared with a crude one only
+when \code{cov_outcome_r} is known, its standard error being first divided by
+\eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. A confidence interval adjusted for
+clustering, beside unadjusted summary data, can also produce such a ratio.
 \item \code{r_implied_range} (default \code{c(0, 0.95)}), \code{r_implied_tolerance} (0.2),
 \code{r_implied_share} (0.75) and \code{r_implied_rel_tolerance} (0.10): for a
 within-group effect (dw, gw, mdw) entered in \code{user_es_crude} beside the pre/post
@@ -428,6 +450,8 @@ t but not a z critical value.
 }
 \examples{
 ### generate a summary of the results of a metaConvert object
+# (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+# and two rows that the input checks flag as invalid: see ?df.haza)
 summary(
   convert_df(df.haza, measure = "g"),
   digits = 5)

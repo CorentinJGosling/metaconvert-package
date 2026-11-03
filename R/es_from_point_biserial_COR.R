@@ -38,7 +38,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+#'  \code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -102,7 +102,7 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #' @details
 #' This function converts the p-value of a point biserial correlation into a Student's t-value.
 #'
-#' **The formula used to obtain this Student's t-value is**:
+#' The Student's t-value is obtained with:
 #' \deqn{t = qt(\frac{pt\_bis\_r\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #'
 #' Calculations of the \code{\link{es_from_student_t}} function are then applied.
@@ -122,7 +122,7 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+#'  \code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -138,6 +138,10 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #' es_from_pt_bis_r_pval(pt_bis_r_pval = 0.2, n_exp = 121, n_nexp = 121)
 es_from_pt_bis_r_pval <- function(pt_bis_r_pval, n_exp, n_nexp,
                                   smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_pt_bis_r_pval) {
+  # Every per-row argument recycled first: qt() recycled a length-2 p-value over three
+  # rows without a word, row 3 taking row 1's p (audit 2026-11-02b, MAIN-01).
+  .recycle_present_args(c("pt_bis_r_pval", "n_exp", "n_nexp", "reverse_pt_bis_r_pval"),
+                        environment(), "es_from_pt_bis_r_pval")
   if (missing(reverse_pt_bis_r_pval)) reverse_pt_bis_r_pval <- rep(FALSE, length(n_exp))
   reverse_pt_bis_r_pval[is.na(reverse_pt_bis_r_pval)] <- FALSE
 

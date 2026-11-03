@@ -36,7 +36,7 @@
 #' \deqn{var(g\_w) = \frac{sd\_change^2}{sd\_pre^2(n-1)} + \frac{g\_w^2}{2(n-1)}}
 #' where \deqn{sd\_change = \sqrt{sd\_pre^2 + sd\_post^2 - 2r\,sd\_pre\,sd\_post}}
 #'
-#' 2. \code{"cooper"} (alias: "morris_drm"): raw score standardizer (Cooper 2019, Morris & DeShon 2002)
+#' 2. \code{"cooper"} (alias: "morris_drm"): raw score standardizer (Cooper et al., 2019; Morris & DeShon, 2002)
 #' \deqn{d\_rm = \frac{mean\_exp - mean\_pre\_exp}{sd\_change} * \sqrt{2 * (1 - r\_pre\_post\_exp)}}
 #' \deqn{var(d\_rm) = \frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_rm^2}{2 * n\_exp}}
 #'
@@ -57,7 +57,7 @@
 #' The within-group Hedges' g is obtained by applying a bias correction factor J to d:
 #' \deqn{g\_w = d\_w * J(n\_exp-1)}
 #'
-#' **Which variance is shown.** Each variance is a leading term \eqn{L} plus a
+#' Which variance is shown: each variance is a leading term \eqn{L} plus a
 #' coefficient \eqn{C} times the squared effect size, and `smd_var` decides which effect
 #' size enters it. For `"bonett"`, `"morris_dz"` and `"morris_dav"`, the `var(g)` shown
 #' above is the `smd_var = "hedges_olkin"` form (metafor's): \eqn{var(g) = L + g^2 C},
@@ -87,7 +87,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -118,6 +118,14 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                                                     pre_post_to_smd = "bonett",
                                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                     reverse_means_pre_post) {
+  # Every per-row argument, the reverse flag and the method arguments included, is
+  # recycled first: a reverse vector beside scalar means was refused (MAIN-02), and a
+  # pre_post_to_smd or smd_var of another length went into data.frame() below, which
+  # recycles any divisor of the row count silently (A-05; audit 2026-11-02b).
+  .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_sd_exp", "mean_sd_exp",
+                          "n_exp", "r_pre_post_exp", "pre_post_to_smd", "smd_to_cor",
+                          "smd_var", "reverse_means_pre_post"),
+                        environment(), "es_from_means_sd_pre_post_single_group")
   pre_post_to_smd <- .validate_pre_post_to_smd(
     pre_post_to_smd,
     allowed_methods = c("bonett", "morris_drm", "morris_dz", "morris_dav"),
@@ -215,9 +223,16 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
     mdw_var <- (mdw_sd_pre^2 + mdw_sd_post^2 -
                 .pre_post_cross(.guard_r_pre_post(r_pre_post_exp[nn_miss]),
                                 mdw_sd_pre, mdw_sd_post)) / n_exp[nn_miss]
+    # A group of one participant has no SD, so its change variance does not exist: the
+    # kernel's n >= 2 predicate (dw = NA there) applies to mdw too. The SE used to be
+    # computed from the SD of a single participant, with a NaN interval, and the row was
+    # pooled under measure = "mdw" (audit 2026-11-02b A-02). mdw itself is kept.
+    n_ok <- is.finite(n_exp[nn_miss]) & n_exp[nn_miss] >= 2
+    mdw_var[!n_ok] <- NA_real_
+    df_mdw <- ifelse(n_ok, n_exp[nn_miss] - 1, NA_real_)
     mdw_se[nn_miss] <- sqrt(mdw_var)
-    mdw_ci_lo[nn_miss] <- mdw[nn_miss] - qt(0.975, n_exp[nn_miss] - 1) * mdw_se[nn_miss]
-    mdw_ci_up[nn_miss] <- mdw[nn_miss] + qt(0.975, n_exp[nn_miss] - 1) * mdw_se[nn_miss]
+    mdw_ci_lo[nn_miss] <- mdw[nn_miss] - qt(0.975, df_mdw) * mdw_se[nn_miss]
+    mdw_ci_up[nn_miss] <- mdw[nn_miss] + qt(0.975, df_mdw) * mdw_se[nn_miss]
   }
 
   es <- .es_from_d(
@@ -300,7 +315,7 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -322,6 +337,11 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                                                     pre_post_to_smd = "bonett",
                                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                     reverse_means_pre_post) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_se_exp", "mean_se_exp",
+                          "n_exp", "r_pre_post_exp", "pre_post_to_smd", "smd_to_cor",
+                          "smd_var", "reverse_means_pre_post"),
+                        environment(), "es_from_means_se_pre_post_single_group")
   pre_post_to_smd <- .validate_pre_post_to_smd(
     pre_post_to_smd,
     allowed_methods = c("bonett", "morris_drm", "morris_dz", "morris_dav"),
@@ -387,7 +407,7 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' @param reverse_means_pre_post a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
-#' This function converts the bounds of the 95% CI of the pre/post means of a single group into standard errors (Section 6.3.1 in the Cochrane Handbook).
+#' This function converts the bounds of the 95% CI of the pre/post means of a single group into standard errors (Section 6.5.2.2 in the Cochrane Handbook).
 #' \deqn{mean\_pre\_se\_exp = \frac{mean\_pre\_ci\_up\_exp - mean\_pre\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
 #' \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
 #'
@@ -417,7 +437,7 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -441,6 +461,11 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                     max_asymmetry = 10,
                                                     reverse_means_pre_post) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
+                          "mean_ci_lo_exp", "mean_ci_up_exp", "n_exp", "r_pre_post_exp",
+                          "pre_post_to_smd", "smd_to_cor", "smd_var", "reverse_means_pre_post"),
+                        environment(), "es_from_means_ci_pre_post_single_group")
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
   reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
@@ -546,7 +571,7 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -566,6 +591,11 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
                                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                  pre_post_to_smd = "cooper",
                                                  reverse_mean_change) {
+  # every per-row argument recycled first: the zero baseline slots below are sized from
+  # length(mean_change_exp) (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_change_exp", "mean_change_sd_exp", "n_exp", "r_pre_post_exp",
+                          "smd_to_cor", "smd_var", "pre_post_to_smd", "reverse_mean_change"),
+                        environment(), "es_from_mean_change_sd_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
@@ -653,7 +683,7 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -673,6 +703,10 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
                                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                  pre_post_to_smd = "cooper",
                                                  reverse_mean_change) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_change_exp", "mean_change_se_exp", "n_exp", "r_pre_post_exp",
+                          "smd_to_cor", "smd_var", "pre_post_to_smd", "reverse_mean_change"),
+                        environment(), "es_from_mean_change_se_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
@@ -768,7 +802,7 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -789,6 +823,11 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
                                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                  pre_post_to_smd = "cooper",
                                                  reverse_mean_change) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp",
+                          "n_exp", "r_pre_post_exp", "smd_to_cor", "smd_var",
+                          "pre_post_to_smd", "reverse_mean_change"),
+                        environment(), "es_from_mean_change_ci_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
@@ -885,7 +924,7 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -903,6 +942,11 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
                                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                    pre_post_to_smd = "cooper",
                                                    reverse_mean_change) {
+  # every per-row argument recycled before qt() can recycle the p-value silently
+  # (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("mean_change_exp", "mean_change_pval_exp", "n_exp", "r_pre_post_exp",
+                          "smd_to_cor", "smd_var", "pre_post_to_smd", "reverse_mean_change"),
+                        environment(), "es_from_mean_change_pval_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
@@ -1013,7 +1057,7 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 15. Paired: pre-post paired t-test'\cr
+#'  \code{required input data} \tab See 'Paired: Paired F- or t-test'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -1040,10 +1084,12 @@ es_from_paired_t_single_group <- function(paired_t_exp, n_exp, r_pre_post_exp = 
   # ifelse(reverse_paired_t, -d, d) length 1, which was then recycled over the frame:
   # every row got row 1's d and g beside its own SE. The one route among 93 that
   # lacked the recycling line its siblings have (AUDIT-2026-09-07).
-  .a <- .recycle_rows(list(paired_t_exp = paired_t_exp, n_exp = n_exp,
-                           r_pre_post_exp = r_pre_post_exp, reverse_paired_t = reverse_paired_t),
-                      .n_rows(paired_t_exp, n_exp, r_pre_post_exp, reverse_paired_t),
-                      "es_from_paired_t_single_group")
+  # The method arguments are per-row too: a pre_post_to_smd or smd_var of length 2 over
+  # 3 rows was recycled by rep_len() inside .paired_t_to_smd() (audit 2026-11-02b A-05).
+  .a <- list(paired_t_exp = paired_t_exp, n_exp = n_exp,
+             r_pre_post_exp = r_pre_post_exp, reverse_paired_t = reverse_paired_t,
+             pre_post_to_smd = pre_post_to_smd, smd_var = smd_var, smd_to_cor = smd_to_cor)
+  .a <- .recycle_rows(.a, do.call(.n_rows, unname(.a)), "es_from_paired_t_single_group")
   list2env(.a, environment())
 
   pre_post_to_smd <- .validate_pre_post_to_smd(

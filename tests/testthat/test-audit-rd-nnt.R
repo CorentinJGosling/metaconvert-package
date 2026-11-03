@@ -81,7 +81,9 @@
 # an IRD of 3 events/person-year is arithmetically valid, not invalid.
 test_that("AUDIT-rd-B6: B6/B6b do not fire on a cases_time (person-time) row", {
   i_rate <- which(.arn_rd$info_used_crude == "cases_time")
-  i_rd   <- which(.arn_rd$info_used_crude == "rd_se")
+  # row C (rd = 1.5) has no estimate since es_from_rd_se() refuses |rd| > 1 (audit
+  # 2026-11-02b, B-03), so it is found by its study_id rather than by its route
+  i_rd   <- which(.arn_rd$study_id == "C")
   expect_length(i_rate, 1L)
   expect_length(i_rd, 1L)
 
@@ -93,9 +95,10 @@ test_that("AUDIT-rd-B6: B6/B6b do not fire on a cases_time (person-time) row", {
   expect_false(.arn_has(.arn_rd$flags_crude[i_rate], "RD outside \\[-1, 1\\]"))
   expect_false(.arn_has(.arn_rd$flags_crude[i_rate], "RD CI bound outside \\[-1, 1\\]"))
 
-  # guard against an over-broad fix: a genuine risk difference of 1.5 IS impossible
-  # and must still be flagged
-  expect_true(.arn_has(.arn_rd$flags_crude[i_rd], "RD outside \\[-1, 1\\]"))
+  # guard against an over-broad fix: a genuine risk difference of 1.5 IS impossible.
+  # It used to be pooled with the B6 flag; it is now contained at the route and gives
+  # no estimate at all (B-03), while the IRD of row B keeps its value above.
+  expect_true(is.na(.arn_rd$es_crude[i_rd]))
 })
 
 # AUDIT-2026-08-28-findings.md:437,443 (fix 1, residual)

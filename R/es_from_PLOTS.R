@@ -33,7 +33,7 @@
 #' Then, a mean difference (MD), Cohen's d (D), and Hedges' g (G) are estimated.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are converted from the Cohen's d value.
 #'
-#' **To convert the bound of an error bar into a standard deviation,**
+#' To convert the bound of an error bar into a standard deviation,
 #' this function always prioritizes information from the \code{plot_mean_sd_*} arguments,
 #' then those from the \code{plot_mean_se_*} arguments,
 #' then those from the \code{plot_mean_ci_*} arguments. The priority is applied
@@ -79,7 +79,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 21. From plot: means and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'From a plot: Raw means'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -102,6 +102,18 @@ es_from_plot_means <- function(n_exp, n_nexp,
                                plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp,
                                plot_mean_ci_up_exp, plot_mean_ci_up_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_means) {
+  # Every supplied per-row argument, the reverse flag included, is recycled before the
+  # missing bars are filled from length(n_exp): a reverse_plot_means vector beside scalar
+  # means was refused (audit 2026-11-02b MAIN-02).
+  .recycle_present_args(c("n_exp", "n_nexp", "plot_mean_exp", "plot_mean_nexp",
+                          "plot_mean_sd_lo_exp", "plot_mean_sd_lo_nexp",
+                          "plot_mean_sd_up_exp", "plot_mean_sd_up_nexp",
+                          "plot_mean_se_lo_exp", "plot_mean_se_lo_nexp",
+                          "plot_mean_se_up_exp", "plot_mean_se_up_nexp",
+                          "plot_mean_ci_lo_exp", "plot_mean_ci_lo_nexp",
+                          "plot_mean_ci_up_exp", "plot_mean_ci_up_nexp",
+                          "smd_to_cor", "smd_var", "reverse_plot_means"),
+                        environment(), "es_from_plot_means")
   if (missing(plot_mean_sd_lo_exp)) plot_mean_sd_lo_exp <- rep(NA_real_, length(n_exp))
   if (missing(plot_mean_sd_lo_nexp)) plot_mean_sd_lo_nexp <- rep(NA_real_, length(n_exp))
   if (missing(plot_mean_sd_up_exp)) plot_mean_sd_up_exp <- rep(NA_real_, length(n_exp))
@@ -240,7 +252,7 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #' Then, a mean difference (MD), Cohen's d (D), and Hedges' g (G) are estimated.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are converted from the Cohen's d value.
 #'
-#' **To convert the bound of an error bar into a standard deviation,**
+#' To convert the bound of an error bar into a standard deviation,
 #' this function always prioritizes information from the \code{plot_ancova_mean_sd_*} arguments,
 #' then those from the \code{plot_ancova_mean_se_*} arguments,
 #' then those from the \code{plot_ancova_mean_ci_*} arguments. The priority is applied
@@ -281,7 +293,7 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 22. From plot: adjusted means and dispersion (adjusted)'\cr
+#'  \code{required input data} \tab See 'Adjusted: From plot: adjusted means'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -317,7 +329,7 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
                         "plot_ancova_mean_se_up_exp", "plot_ancova_mean_se_up_nexp",
                         "plot_ancova_mean_ci_lo_exp", "plot_ancova_mean_ci_lo_nexp",
                         "plot_ancova_mean_ci_up_exp", "plot_ancova_mean_ci_up_nexp", "cov_outcome_r",
-                        "n_cov_ancova", "reverse_plot_ancova_means"),
+                        "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_plot_ancova_means"),
                         environment(), "es_from_plot_ancova_means")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)

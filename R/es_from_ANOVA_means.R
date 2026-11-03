@@ -25,12 +25,11 @@
 #' from the means and standard deviations of two independent groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' Under the default `smd_to_cor = "viechtbauer"`, the `z` column holds a
-#' variance-stabilizing transform of the biserial correlation, not Fisher's z. Read
-#' [es_from_cohen_d()] before pooling these rows with correlation studies on
-#' `measure = "z"`; `smd_to_cor = "lipsey_cooper"` returns Fisher's z.
+#' Under the default `smd_to_cor = "viechtbauer"`, the `r` column holds the biserial
+#' correlation and the `z` column its Fisher's z; `smd_to_cor = "lipsey_cooper"` gives the
+#' point-biserial correlation and its Fisher's z. See [es_from_cohen_d()].
 #'
-#' **To estimate a mean difference**  (formulas 12.1-12.6 in Cooper):
+#' The mean difference and its standard error are (Borenstein, 2009, formulas 12.1 to 12.6):
 #' \deqn{md = mean\_exp - mean\_nexp}
 #' \deqn{md\_se = \sqrt{\frac{mean\_sd\_exp^2}{n\_exp} + \frac{mean\_sd\_nexp^2}{n\_nexp}}}
 #' The confidence interval uses the unequal-variance (Welch-Satterthwaite) degrees of freedom
@@ -39,7 +38,7 @@
 #' \deqn{md\_ci\_lo = md - md\_se * qt(.975, df)}
 #' \deqn{md\_ci\_up = md + md\_se * qt(.975, df)}
 #'
-#' **To estimate a Cohen's d** the following formulas are used (formulas 12.10-12.18 in Cooper):
+#' Cohen's d and its standard error are (Borenstein, 2009, formulas 12.10 to 12.18):
 #' \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * sd\_exp^2 + (n\_nexp - 1) * sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 #' \deqn{cohen\_d =  \frac{mean\_exp - mean\_nexp}{mean\_sd\_pooled}}
 #' \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
@@ -59,13 +58,13 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 9. Means and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_means_sd
 #'
@@ -85,6 +84,13 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
   # every standardised output was NA from row 2 on while md stayed populated -- a
   # 2.0.0 regression of the smd_denom refactor, inherited by es_from_means_se(),
   # es_from_means_ci(), es_from_plot_means() and the median routes (AUDIT-2026-09-07).
+  # The reverse flag and the per-row method arguments are recycled with the data (audit
+  # 2026-11-02b): a reverse_means vector beside scalar means was refused (MAIN-02), and a
+  # smd_var of length 2 over 3 rows was subset by row index below, so row 3 read NA, i.e.
+  # the default convention, without a word (A-05).
+  .recycle_present_args(c("mean_exp", "mean_sd_exp", "mean_nexp", "mean_sd_nexp", "n_exp",
+                          "n_nexp", "smd_to_cor", "smd_var", "smd_denom", "reverse_means"),
+                        environment(), "es_from_means_sd")
   n_row <- .n_rows(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_exp, n_nexp)
   .a <- .recycle_rows(list(mean_exp = mean_exp, mean_sd_exp = mean_sd_exp,
                            mean_nexp = mean_nexp, mean_sd_nexp = mean_sd_nexp,
@@ -207,7 +213,7 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #' This function converts the standard errors of two independent groups into standard deviations,
 #' and then relies on the calculations of the \code{\link{es_from_means_sd}()} function.
 #'
-#' **To convert the standard errors into standard deviations**, the following formula is used.
+#' The standard errors are converted into standard deviations with:
 #' \deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
 #' \deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
 #' Then, calculations of the \code{\link{es_from_means_sd}()} are applied.
@@ -225,7 +231,7 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 9. Means and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -246,6 +252,10 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              smd_denom = "pooled", reverse_means) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_exp", "mean_se_exp", "mean_nexp", "mean_se_nexp", "n_exp",
+                          "n_nexp", "smd_to_cor", "smd_var", "smd_denom", "reverse_means"),
+                        environment(), "es_from_means_se")
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
   reverse_means[is.na(reverse_means)] <- FALSE
 
@@ -292,18 +302,17 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' from the means of two independent groups and the pooled standard deviation across the groups.
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' Under the default `smd_to_cor = "viechtbauer"`, the `z` column holds a
-#' variance-stabilizing transform of the biserial correlation, not Fisher's z. Read
-#' [es_from_cohen_d()] before pooling these rows with correlation studies on
-#' `measure = "z"`; `smd_to_cor = "lipsey_cooper"` returns Fisher's z.
+#' Under the default `smd_to_cor = "viechtbauer"`, the `r` column holds the biserial
+#' correlation and the `z` column its Fisher's z; `smd_to_cor = "lipsey_cooper"` gives the
+#' point-biserial correlation and its Fisher's z. See [es_from_cohen_d()].
 #'
-#' **To estimate a mean difference**  (formulas 12.1-12.6 in Cooper):
+#' The mean difference and its standard error are (Borenstein, 2009, formulas 12.1 to 12.6):
 #' \deqn{md = mean\_exp - mean\_nexp}
 #' \deqn{md\_se = \sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * mean\_sd\_pooled^2}}
 #' \deqn{md\_ci\_lo = md - md\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
 #' \deqn{md\_ci\_up = md + md\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
 #'
-#' **To estimate a Cohen's d** the following formulas are used (formulas 12.10-12.18 in Cooper):
+#' Cohen's d and its standard error are (Borenstein, 2009, formulas 12.10 to 12.18):
 #' \deqn{cohen\_d =  \frac{mean\_exp - mean\_nexp}{mean\_sd\_pooled}}
 #' \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
 #' \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
@@ -322,13 +331,13 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 9. Means and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_means_sd_pooled
 #'
@@ -344,7 +353,8 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_means) {
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
-  .recycle_present_args(c("mean_exp", "mean_nexp", "mean_sd_pooled", "n_exp", "n_nexp", "reverse_means"),
+  .recycle_present_args(c("mean_exp", "mean_nexp", "mean_sd_pooled", "n_exp", "n_nexp",
+                          "smd_to_cor", "smd_var", "reverse_means"),
                         environment(), "es_from_means_sd_pooled")
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
   reverse_means[is.na(reverse_means)] <- FALSE
@@ -406,7 +416,8 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #' This function converts the 95% CI of two independent groups into a standard error,
 #' and then relies on the calculations of the \code{\link{es_from_means_se}()} function.
 #'
-#' **To convert the 95% CIs into standard errors,** the following formula is used (table 12.3 in Cooper):
+#' The 95% CIs are converted into standard errors with the t distribution on n - 1
+#' degrees of freedom in each group (Cochrane Handbook, section 6.5.2.2):
 #' \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
 #' \deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
 #' Calculations of the \code{\link{es_from_means_se}()} are then applied.
@@ -422,7 +433,7 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 9. Means and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Means and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -446,6 +457,11 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
                              smd_var = "borenstein", smd_denom = "pooled",
                              max_asymmetry = 10,
                              reverse_means) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_exp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_nexp",
+                          "mean_ci_lo_nexp", "mean_ci_up_nexp", "n_exp", "n_nexp",
+                          "smd_to_cor", "smd_var", "smd_denom", "reverse_means"),
+                        environment(), "es_from_means_ci")
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
   reverse_means[is.na(reverse_means)] <- FALSE
 

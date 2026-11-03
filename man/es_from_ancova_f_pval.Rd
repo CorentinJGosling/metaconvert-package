@@ -57,7 +57,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 18. Adjusted: ANCOVA statistics, eta-squared'\cr
+\code{required input data} \tab See 'Adjusted: ANCOVA statistics, eta-squared'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -69,7 +69,7 @@ Convert the p-value of an F-test obtained from an ANCOVA model into several effe
 This function converts the p-value of an ANCOVA (binary predictor) into a t value,
 and then relies on the calculations of the \code{\link{es_from_ancova_t}()} function.
 
-\strong{To convert the p-value into a t-value,} the following formula is used (table 12.3 in Cooper):
+The p-value is converted into a t-value with (Borenstein, 2009, table 12.3):
 \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
 \deqn{t = | qt(ancova\_f\_pval/2, df = df) |}
 Then, calculations of the \code{\link{es_from_ancova_t}()} are applied.
@@ -86,5 +86,5 @@ es_from_ancova_f_pval(
 )
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

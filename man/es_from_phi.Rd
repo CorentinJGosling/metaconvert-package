@@ -28,7 +28,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab D + G + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 8. Phi or chi-square'\cr
+\code{required input data} \tab See 'Phi or chi-square'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -50,13 +50,13 @@ The tetrachoric correlation of the rebuilt table requires the suggested package
 'mvtnorm'. Without it, R and Z are returned as \code{NA} with a message; the other measures
 are unaffected.
 
-\strong{To estimate the OR, RR and NNT},
+To estimate the OR, RR and NNT,
 this function reconstructs a 2x2 table (using the approach proposed by Viechtbauer, 2023).
 
 Then, the calculations of the \code{\link{es_from_2x2}()} function are applied.
 
-\strong{To estimate D, G and the correlation coefficients (R/Z) when the 2x2 table cannot be
-reconstructed} (e.g., the number of cases or exposed participants is missing), the phi
+To estimate D, G and the correlation coefficients (R/Z) when the 2x2 table cannot be
+reconstructed (e.g., the number of cases or exposed participants is missing), the phi
 coefficient, which is the Pearson correlation of the two binary variables, is
 treated directly as a correlation coefficient and passed to
 \code{\link{es_from_pearson_r}()}. This yields R and Z with their standard large-sample

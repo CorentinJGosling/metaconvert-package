@@ -16,9 +16,9 @@
 #' This function converts the (log) risk ratio (RR) value and its standard error
 #' to odds ratio (OR) and number needed to treat.
 #'
-#' **To estimate the odds ratio and its standard error**, various formulas can be used.
+#' Several formulas can be used to estimate the odds ratio and its standard error.
 #'
-#' **A.** `rr_to_or = "grant"` applies the inverse of the OR-to-RR formula of Zhang and Yu
+#' A. `rr_to_or = "grant"` applies the inverse of the OR-to-RR formula of Zhang and Yu
 #' (1998), restated by Grant (2014), after whom the option is named. Neither paper gives
 #' a variance, so the formula is applied to the bounds of the 95% CI of the RR, and the
 #' standard error is recovered from the converted bounds.
@@ -31,7 +31,7 @@
 #' \deqn{or\_ci\_up = \frac{rr\_ci\_up * (1 - br)}{1 - rr\_ci\_up * br}}
 #' \deqn{logor\_se = \frac{log(or\_ci\_up) - log(or\_ci\_lo)}{2 * qnorm(.975)}}
 #'
-#' **B.** `rr_to_or = "metaumbrella"` (the default) reconstructs the 2x2 table, as in the
+#' B. `rr_to_or = "metaumbrella"` (the default) reconstructs the 2x2 table, as in the
 #' metaumbrella package. It needs `rr` and `logrr_se`, plus either `n_cases` and
 #' `n_controls`, or `n_exp`, `n_nexp` and one of `n_cases`/`n_controls`. With the group
 #' sizes and `n_cases` (or `n_controls`), the table is solved exactly, without using the
@@ -42,16 +42,16 @@
 #' (log OR) to the Katz (log RR) standard error, so it stays proportional to the reported
 #' precision; it equals the table's Woolf SE when `logrr_se` is the table's own Katz SE.
 #'
-#' **C.** `rr_to_or = "transpose"` needs `rr` and `logrr_se`. The RR approximates the OR
+#' C. `rr_to_or = "transpose"` needs `rr` and `logrr_se`. The RR approximates the OR
 #' when the baseline risk is small, so the RR and its standard error can simply be
 #' carried over as the OR:
 #' \deqn{or = rr}
 #' \deqn{logor\_se = logrr\_se}
 #'
-#' **D.** `rr_to_or = "dipietrantonj"` rebuilds the 2x2 table with the formulas of
+#' D. `rr_to_or = "dipietrantonj"` rebuilds the 2x2 table with the formulas of
 #' Di Pietrantonj (2006). This option needs `rr`, `logrr_se`, `n_exp` and `n_nexp`.
 #'
-#' **To estimate the NNT**, the formula used is:
+#' The NNT is estimated with the following formula, which needs `baseline_risk` (br):
 #' \deqn{nnt = \frac{1}{br * (1 - rr)}}
 #'
 #' @references
@@ -76,7 +76,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + NNT + RD\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 3. Risk Ratio'\cr
+#'  \code{required input data} \tab See 'Risk Ratio'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -147,6 +147,8 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   n_nexp <- .complete(n_nexp, n_cases + n_controls - n_exp)
   n_exp <- .complete(n_exp, n_cases + n_controls - n_nexp)
 
+  # case and spaces folded before the check (audit 2026-11-02b, C-11)
+  rr_to_or <- .fold_option(rr_to_or)
   if (!all(rr_to_or %in% c("metaumbrella", "transpose",
                            "grant", "dipietrantonj"))) {
     stop(paste0("'",
@@ -287,7 +289,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'   (default), `"grant"`, `"transpose"` or `"dipietrantonj"`. See [es_from_rr_se()].
 #'
 #' @details
-#' This function uses the 95% CI of the (log) risk ratio to obtain the standard error (Section 6.5.2.2 in the Cochrane Handbook).
+#' This function uses the 95% CI of the (log) risk ratio to obtain the standard error (Section 6.3.2 in the Cochrane Handbook).
 #' \deqn{logrr\_se = \frac{\log{rr\_ci\_up} - \log{rr\_ci\_lo}}{2 * qnorm(.975)}}
 #'
 #' A lower bound of exactly 0 is read as a small positive bound rounded to zero (a table
@@ -310,7 +312,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + NNT + RD\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 3. Risk Ratio'\cr
+#'  \code{required input data} \tab See 'Risk Ratio'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -439,7 +441,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + NNT + RD\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 3. Risk Ratio'\cr
+#'  \code{required input data} \tab See 'Risk Ratio'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -451,6 +453,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #'   rr = 3.51, rr_pval = 0.001,
 #'   n_cases = 12, n_controls = 68
 #' )
+#' # the risk difference and the NNT are NA here: they need baseline_risk
 es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
                             rr_to_or = "metaumbrella",

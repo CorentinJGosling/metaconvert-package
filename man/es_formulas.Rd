@@ -84,6 +84,7 @@ The conversion parameters that support several methodological formulas are:
 \code{yates_chisq} \tab FALSE, TRUE\cr
 \code{pool_sd} \tab FALSE, TRUE\cr
 \code{unit_type} \tab raw_scale, sd\cr
+\code{med_to_mean} \tab luo, wan\cr
 }
 Options documented under two names are evaluated once, under the name listed
 above.
@@ -139,7 +140,7 @@ They are comparable across the formulas of one comparison, but not across
 comparisons of different magnitude: a given ratio of two risk ratios yields a
 larger difference the larger the risk ratios are.
 
-\strong{Warning regarding meta-analytic pooling.} The rows returned by this
+The rows returned by this
 function must never be pooled in a meta-analysis. They are structurally
 dependent re-evaluations of identical primary study data under different
 mathematical assumptions, not independent effect size estimates.

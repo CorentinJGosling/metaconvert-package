@@ -45,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+\code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }

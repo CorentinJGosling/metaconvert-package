@@ -61,7 +61,7 @@
 #'
 #' To know more about the calculations, see \code{\link{es_from_means_sd_pre_post}} function.
 #'
-#' **Pooling the standardizing SD (`pool_sd`).** Both options estimate the same quantity
+#' The two settings of `pool_sd` estimate the same quantity
 #' when the arms' true SDs are equal, as randomization implies at baseline, and differ
 #' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
 #' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -90,7 +90,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -114,6 +114,14 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
                                    pre_post_to_smd = "cooper",
                                    pool_sd = FALSE,
                                    reverse_mean_change) {
+  # Every per-row argument is recycled first: the zero baseline slots below are sized
+  # from length(mean_change_exp), so a scalar change beside vector arms (or a vector
+  # reverse flag beside scalar changes) was refused downstream (audit 2026-11-02b MAIN-02).
+  .recycle_present_args(c("mean_change_exp", "mean_change_sd_exp", "mean_change_nexp",
+                          "mean_change_sd_nexp", "r_pre_post_exp", "r_pre_post_nexp",
+                          "n_exp", "n_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
+                          "pool_sd", "reverse_mean_change"),
+                        environment(), "es_from_mean_change_sd")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_change_exp))
@@ -201,7 +209,7 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
 #'
 #' To know more about the calculations, see \code{\link{es_from_means_se_pre_post}} function.
 #'
-#' **Pooling the standardizing SD (`pool_sd`).** Both options estimate the same quantity
+#' The two settings of `pool_sd` estimate the same quantity
 #' when the arms' true SDs are equal, as randomization implies at baseline, and differ
 #' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
 #' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -230,7 +238,7 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -254,6 +262,12 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
                                    pre_post_to_smd = "cooper",
                                    pool_sd = FALSE,
                                    reverse_mean_change) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_change_exp", "mean_change_se_exp", "mean_change_nexp",
+                          "mean_change_se_nexp", "r_pre_post_exp", "r_pre_post_nexp",
+                          "n_exp", "n_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
+                          "pool_sd", "reverse_mean_change"),
+                        environment(), "es_from_mean_change_se")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_change_exp))
@@ -353,7 +367,7 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 #'
 #' To know more about the calculations, see \code{\link{es_from_means_sd_pre_post}} function.
 #'
-#' **Pooling the standardizing SD (`pool_sd`).** Both options estimate the same quantity
+#' The two settings of `pool_sd` estimate the same quantity
 #' when the arms' true SDs are equal, as randomization implies at baseline, and differ
 #' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
 #' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -384,7 +398,7 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -408,6 +422,13 @@ es_from_mean_change_ci <- function(mean_change_exp,
                                    n_exp, n_nexp, max_asymmetry = 10,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", pre_post_to_smd = "cooper",
                                    pool_sd = FALSE, reverse_mean_change) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp",
+                          "mean_change_nexp", "mean_change_ci_lo_nexp", "mean_change_ci_up_nexp",
+                          "r_pre_post_exp", "r_pre_post_nexp", "n_exp", "n_nexp",
+                          "smd_to_cor", "smd_var", "pre_post_to_smd", "pool_sd",
+                          "reverse_mean_change"),
+                        environment(), "es_from_mean_change_ci")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_change_exp))
@@ -506,7 +527,7 @@ es_from_mean_change_ci <- function(mean_change_exp,
 #'
 #' To know more about other calculations, see \code{\link{es_from_means_sd_pre_post}} function.
 #'
-#' **Pooling the standardizing SD (`pool_sd`).** Both options estimate the same quantity
+#' The two settings of `pool_sd` estimate the same quantity
 #' when the arms' true SDs are equal, as randomization implies at baseline, and differ
 #' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
 #' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
@@ -537,7 +558,7 @@ es_from_mean_change_ci <- function(mean_change_exp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 14. Paired: mean change, and dispersion'\cr
+#'  \code{required input data} \tab See 'Paired: Mean change and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -557,6 +578,13 @@ es_from_mean_change_pval <- function(mean_change_exp, mean_change_pval_exp,
                                    n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", pre_post_to_smd = "cooper",
                                    pool_sd = FALSE, reverse_mean_change) {
+  # every per-row argument recycled before qt() can recycle the p-values silently
+  # (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("mean_change_exp", "mean_change_pval_exp", "mean_change_nexp",
+                          "mean_change_pval_nexp", "r_pre_post_exp", "r_pre_post_nexp",
+                          "n_exp", "n_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
+                          "pool_sd", "reverse_mean_change"),
+                        environment(), "es_from_mean_change_pval")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_change_exp))

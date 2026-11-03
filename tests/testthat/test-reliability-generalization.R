@@ -593,11 +593,15 @@ test_that("V31 is scoped to measure = 'icc' and does not leak into other runs", 
 # agreement SE were largely the rows that were not warned about it.
 # ---------------------------------------------------------------------------
 
+# Re-pinned on 2026-11-02 (audit D-02): a two-way model name alone ('two-way random',
+# 'two-way mixed') no longer fixes the definition, since both definitions exist under both
+# models (McGraw & Wong 1996; Koo & Li 2016). Those spellings now carry the definition.
 agreement_spellings <- c('agreement', 'Agreement', 'AGREEMENT', '  agreement  ',
                          'absolute agreement', 'Absolute Agreement',
-                         'ICC(2,1)', 'icc21', 'two-way random', 'Two-Way Random')
+                         'ICC(2,1)', 'icc21', 'two-way random, absolute agreement',
+                         'Two-Way Random, Absolute Agreement')
 consistency_spellings <- c('consistency', 'Consistency', 'ICC(3,1)', 'icc31',
-                           'two-way mixed')
+                           'two-way mixed, consistency')
 
 test_that('.normalise_icc_type resolves every documented spelling', {
   expect_equal(.normalise_icc_type(agreement_spellings),
@@ -666,7 +670,10 @@ test_that('.normalise_icc_type recognises the average-measures forms as their ow
   expect_equal(.normalise_icc_type(c('average', 'Average', 'ICC(2,k)', 'icc2k',
                                      'average measures', 'avg')),
                rep('agreement_average', 6))
-  expect_equal(.normalise_icc_type(c('ICC(3,k)', 'icc3k', 'two-way mixed average')),
+  # 'two-way mixed average' re-pinned as 'two-way mixed, consistency, average measures' on
+  # 2026-11-02 (audit D-02: the model name alone no longer fixes the definition)
+  expect_equal(.normalise_icc_type(c('ICC(3,k)', 'icc3k',
+                                     'two-way mixed, consistency, average measures')),
                rep('consistency_average', 3))
   # still idempotent with the new levels
   once <- .normalise_icc_type(c('ICC(2,k)', 'icc3k', 'ICC(2,1)', 'consistency'))
@@ -1331,8 +1338,10 @@ test_that('V36 reads as a prompt, not as a finding', {
   # the old wording asserted something the measurement contradicts
   expect_false(grepl('independent samples rarely reproduce a coefficient exactly',
                      f[1], fixed = TRUE))
-  # it carries its own base rate, and forbids the misuse
-  expect_true(grepl('coincidental repeats are common', f[1], fixed = TRUE))
+  # it carries its own base rate, and forbids the misuse. Re-pinned 2026-11-02 (audit FX4a,
+  # E-21): "in a pool of k studies coincidental repeats are common" was false at k = 2 or 3
+  expect_true(grepl('values repeat by chance, the more often the larger the pool', f[1],
+                    fixed = TRUE))
   expect_true(grepl('Never report the number of these flags as a count', f[1],
                     fixed = TRUE))
   # and it still names what is worth checking for

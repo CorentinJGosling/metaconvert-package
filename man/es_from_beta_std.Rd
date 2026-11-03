@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_REGRESSION.R
 \name{es_from_beta_std}
 \alias{es_from_beta_std}
-\title{Convert a standardized regression coefficient and the standard deviation of the dependent variable into several effect size measures}
+\title{Convert a standardized regression coefficient into several effect size measures}
 \usage{
 es_from_beta_std(
   beta_std,
@@ -17,7 +17,8 @@ es_from_beta_std(
 \arguments{
 \item{beta_std}{a standardized regression coefficient value (binary predictor, no other covariates in the model)}
 
-\item{sd_dv}{standard deviation of the dependent variable}
+\item{sd_dv}{standard deviation of the dependent variable (optional: it cancels from
+the Cohen's d, so any positive value gives the same result; see Details)}
 
 \item{n_exp}{number of participants in the experimental/exposed group.}
 
@@ -48,13 +49,13 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 13. (Un-)Standardized regression coefficient'\cr
+\code{required input data} \tab See '(Un-)Standardized regression coefficient'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
 }
 \description{
-Convert a standardized regression coefficient and the standard deviation of the dependent variable into several effect size measures
+Convert a standardized regression coefficient into several effect size measures
 }
 \details{
 This function converts a standardized linear regression coefficient
@@ -65,6 +66,10 @@ unstandardized linear regression coefficient.
 \deqn{unstd\_beta = beta\_std * \frac{sd\_dv}{sd\_dummy}}
 
 Calculations of the \code{\link{es_from_beta_unstd}} functions are then used.
+The standard deviation of the dependent variable cancels in these calculations
+(with \eqn{N = n\_exp + n\_nexp}):
+\deqn{d = \frac{beta\_std}{sd\_dummy \sqrt{(N - 1)(1 - beta\_std^2)/(N - 2)}}}
+so \code{sd_dv} is not needed. A coefficient outside (-1, 1) returns NA.
 }
 \examples{
 es_from_beta_std(beta_std = 0.35, sd_dv = 0.98, n_exp = 20, n_nexp = 22)

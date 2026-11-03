@@ -58,7 +58,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 1. Cohen's d or Hedges' g'\cr
+\code{required input data} \tab See 'Adjusted: Cohen's d'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -70,12 +70,12 @@ Convert an adjusted Cohen's d value to several effect size measures
 This function estimates the standard error of an adjusted Cohen's d value and Hedges' g (G), and
 converts an odds ratio (OR) and correlation coefficients (R/Z).
 
-\strong{To estimate the standard error of Cohen's d}, the following formula is used (table 12.3 in Cooper):
-\deqn{d\_se = \sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * (1 - cov\_outcome\_r^2) + \frac{cohen\_d\_adj^2}{2*(n\_exp+n\_nexp)}}}
+The standard error of Cohen's d is (Borenstein, 2009, table 12.3):
+\deqn{d\_se =\sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * (1 - cov\_outcome\_r^2) + \frac{cohen\_d\_adj^2}{2*(n\_exp+n\_nexp)}}}
 
-\strong{Role of \code{cov_outcome_r}.} Because \code{cohen_d_adj} is already standardized on the
+Because \code{cohen_d_adj} is already standardized on the
 marginal SD, \code{cov_outcome_r} does not rescale it. It enters the sampling variance only,
-through the \eqn{(1 - R^2)} factor of Cooper's eq. 12.26. A misspecified value
+through the \eqn{(1 - R^2)} factor of eq. 12.26 of Borenstein (2009). A misspecified value
 therefore leaves the effect size exactly unchanged but changes its standard error, and
 with it the p-value: supplying 0.9 where the truth is 0 multiplies \code{d_se} by 0.48 and
 the t statistic by 2.07, roughly quadrupling the study's inverse-variance weight.
@@ -91,7 +91,7 @@ variances inherit the \eqn{(1 - cov\_outcome\_r^2)} factor above, so \code{r_se}
 reflect the precision gained by the covariate adjustment. The correlation point
 estimates do not depend on \code{n_cov_ancova}: \code{cohen_d_adj} is on the marginal SD scale,
 so it maps to the marginal correlation that a two-group study would report. Under
-\code{smd_to_cor = "lipsey_cooper"} this is Cooper's \eqn{r = d / \sqrt{d^2 + a}}, with
+\code{smd_to_cor = "lipsey_cooper"} this is the \eqn{r = d / \sqrt{d^2 + a}} of Borenstein (2009), with
 \eqn{a = (n\_exp+n\_nexp)^2 / (n\_exp*n\_nexp)}; the default \code{"viechtbauer"} gives the
 biserial correlation instead.
 }
@@ -99,5 +99,5 @@ biserial correlation instead.
 es_from_cohen_d_adj(cohen_d_adj = 1, n_cov_ancova = 4, cov_outcome_r = .30, n_exp = 20, n_nexp = 20)
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

@@ -62,7 +62,7 @@ within-group mean difference, when it can be computed, in the \code{mdw} columns
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+\code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -83,7 +83,7 @@ the default \code{smd_var}; see "Which variance is shown" below.
 \deqn{d\_w = \frac{mean\_exp - mean\_pre\_exp}{mean\_pre\_sd\_exp}}
 \deqn{var(g\_w) = \frac{sd\_change^2}{sd\_pre^2(n-1)} + \frac{g\_w^2}{2(n-1)}}
 where \deqn{sd\_change = \sqrt{sd\_pre^2 + sd\_post^2 - 2r\,sd\_pre\,sd\_post}}
-\item \code{"cooper"} (alias: "morris_drm"): raw score standardizer (Cooper 2019, Morris & DeShon 2002)
+\item \code{"cooper"} (alias: "morris_drm"): raw score standardizer (Cooper et al., 2019; Morris & DeShon, 2002)
 \deqn{d\_rm = \frac{mean\_exp - mean\_pre\_exp}{sd\_change} * \sqrt{2 * (1 - r\_pre\_post\_exp)}}
 \deqn{var(d\_rm) = \frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_rm^2}{2 * n\_exp}}
 \item \code{"morris_dz"}: change score standardizer (Morris & DeShon, 2002; equivalent to the SMCC measure in metafor)
@@ -103,7 +103,7 @@ form \eqn{2(1 - r)/n + g\_av^2(1 + r^2)/(4n)} (metafor's SMCRP), which assumes
 The within-group Hedges' g is obtained by applying a bias correction factor J to d:
 \deqn{g\_w = d\_w * J(n\_exp-1)}
 
-\strong{Which variance is shown.} Each variance is a leading term \eqn{L} plus a
+Which variance is shown: each variance is a leading term \eqn{L} plus a
 coefficient \eqn{C} times the squared effect size, and \code{smd_var} decides which effect
 size enters it. For \code{"bonett"}, \code{"morris_dz"} and \code{"morris_dav"}, the \code{var(g)} shown
 above is the \code{smd_var = "hedges_olkin"} form (metafor's): \eqn{var(g) = L + g^2 C},

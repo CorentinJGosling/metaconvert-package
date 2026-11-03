@@ -45,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 11. ANOVA statistics, Student's t-test, or point-bis correlation'\cr
+\code{required input data} \tab See 'ANOVA, t-test, or point-bis correlation'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -57,11 +57,11 @@ Convert a one-way independent ANOVA F-value to several effect size measures
 This function converts the F-value (one-way, binary predictor) into a t-value,
 and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
 
-\strong{To convert the F-value into a t-value,} the following formula is used (table 12.1 in Cooper):
+The F-value is converted into a t-value with (Borenstein, 2009, table 12.1):
 \deqn{student\_t = \sqrt{anova\_f}}
 Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 
-\strong{One numerator degree of freedom only.} The identity
+The identity
 \eqn{\sqrt{F} = |t|} holds only when the F-test has a single numerator degree of freedom,
 i.e. a one-way ANOVA comparing exactly two groups (a binary predictor). Supplying an
 omnibus F from a factor with three or more levels (numerator df > 1) produces a
@@ -73,5 +73,5 @@ use \code{reverse_anova_f} to encode direction.
 es_from_anova_f(anova_f = 2.01, n_exp = 20, n_nexp = 22)
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

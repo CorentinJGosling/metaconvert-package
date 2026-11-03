@@ -72,7 +72,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -85,7 +85,8 @@ This function converts the adjusted means 95\% CI of two independent groups
 into a standard error,
 and then relies on the calculations of the \code{\link{es_from_ancova_means_se}()} function.
 
-\strong{To convert the 95\% CIs into standard errors,} the following formula is used (table 12.3 in Cooper):
+The 95\% CIs are converted into standard errors with the t distribution on the error
+degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3):
 \deqn{ancova\_mean\_se\_exp = \frac{ancova\_mean\_ci\_up\_exp - ancova\_mean\_ci\_lo\_exp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
 \deqn{ancova\_mean\_se\_nexp = \frac{ancova\_mean\_ci\_up\_nexp - ancova\_mean\_ci\_lo\_nexp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
 Calculations of the \code{\link{es_from_ancova_means_se}()} are then applied.
@@ -105,5 +106,5 @@ es_from_ancova_means_ci(
 )
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

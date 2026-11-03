@@ -49,7 +49,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 10. Mean difference and dispersion (crude)'\cr
+\code{required input data} \tab See 'Mean difference and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -61,7 +61,7 @@ Convert a mean difference between two independent groups and standard deviation 
 This function converts the mean difference and its standard deviation into a Cohen's d (D) and Hedges' g (G).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{The formula used to obtain the Cohen's d} is:
+Cohen's d is obtained with:
 \deqn{d = \frac{md}{md\_sd}}
 This formula is exact only if \code{md_sd} was estimated assuming equal variances in the two groups.
 

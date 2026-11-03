@@ -15,7 +15,9 @@ sdc_mic_probability(
 }
 \arguments{
 \item{x}{an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of SEM
-estimates from \code{convert_df(measure = "sem")}.}
+estimates from \code{convert_df(measure = "sem")}. As in
+\code{\link{reliability_heterogeneity}}, the variances of nested random effects are
+added, and a fit with one between-study variance per level of a factor is refused.}
 
 \item{mic}{one or more minimal important changes, in score units (the metric of the
 SEM: raw score, not a T-score, unless the SEMs are).}

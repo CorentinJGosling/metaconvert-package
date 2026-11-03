@@ -65,7 +65,7 @@ Under the default \code{"bonett"} scale, \code{\link{convert_df}} returns
 
 \deqn{\rho = 1 - \exp(T)}
 
-\strong{This map is decreasing, so the confidence bounds swap}: the upper bound on
+This map is decreasing, so the confidence bounds swap: the upper bound on
 the \eqn{T} scale is the lower bound on the reliability scale. Getting the swap
 wrong is easy and silent: the interval still looks like an interval. This function
 does the swap for you.
@@ -97,7 +97,7 @@ scale should hold one k. At \code{k = 2} it is \code{tanh()}. A prediction inter
 this scale stays within \eqn{(-1/(k - 1), 1)}, the range of a single-measurement ICC,
 which the Bonett scale does not respect.
 
-\strong{The prediction interval.} For an \code{rma} fit it is computed with
+For an \code{rma} fit, the prediction interval is computed with
 \code{pi_type}, t with k - 2 degrees of freedom by default. At the 3 to 10 studies
 of a typical reliability pool this interval is wide, often uninformative below
 k = 5 (t_1 = 12.7, t_2 = 4.3). On the Bonett scale its lower bound can also map

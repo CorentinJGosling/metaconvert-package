@@ -120,32 +120,38 @@ test_that("AUDIT-unit-type: the documented default reaches all seven cor_to_smd=
 # DROPS the row, so the warning states the opposite of what happens. A cell that is
 # already NA in the column IS treated as raw units (the merge loop fills it from the
 # argument default), so the neutralised cell must behave the same way.
-test_that("AUDIT-unit-type-convert_df: a neutralised unit_type cell is estimated as raw units, as its own warning promises", {
+# Re-pinned on 2026-11-02 (FX5, the maintainer's decision Q3): case is folded, so "SD" is
+# "sd" and is estimated in SD units; a cell still unreadable ("banana") is no longer read as
+# raw units, the row gives no effect size and the warning says so. A blank cell takes the
+# argument, raw units, as before.
+test_that("AUDIT-unit-type-convert_df: 'SD' is read as 'sd', an unreadable unit_type cell gives no estimate", {
   d <- data.frame(
-    study_id = paste0("s", 1:3),
+    study_id = paste0("s", 1:5),
     pearson_r = 0.4, n_sample = 100, sd_iv = 2, unit_increase_iv = 1,
-    unit_type = c("raw_scale", "SD", NA),
+    unit_type = c("raw_scale", "SD", NA, "sd", "banana"),
     stringsAsFactors = FALSE
   )
 
-  # The neutralisation warning is emitted; that part is already correct.
   expect_warning(
     convert_df(d, measure = "g", cor_to_smd = "mathur", verbose = FALSE),
-    "treated as raw units"
+    "These rows give no effect size"
   )
 
   res <- suppressWarnings(convert_df(d, measure = "g", cor_to_smd = "mathur", verbose = FALSE))
   s <- as.data.frame(suppressWarnings(summary(res)))
 
   ref <- s$es_crude[s$study_id == "s1"]   # explicit "raw_scale"
-  neu <- s$es_crude[s$study_id == "s2"]   # "SD" -> neutralised to NA
-  blk <- s$es_crude[s$study_id == "s3"]   # already NA in the column
+  up  <- s$es_crude[s$study_id == "s2"]   # "SD", folded to "sd"
+  blk <- s$es_crude[s$study_id == "s3"]   # already NA in the column: the argument
+  sdu <- s$es_crude[s$study_id == "s4"]   # explicit "sd"
+  bad <- s$es_crude[s$study_id == "s5"]   # unreadable
 
-  # Independent value: Hedges' g of the Mathur raw-units d at r = .4, sd_iv = 2, incr = 1.
   expect_false(is.na(ref))
-  expect_false(is.na(blk))
-  expect_equal(neu, ref)
-  expect_equal(neu, blk)
+  expect_equal(blk, ref)
+  expect_false(is.na(sdu))
+  expect_equal(up, sdu)
+  expect_false(isTRUE(all.equal(up, ref)))
+  expect_true(is.na(bad))
 })
 
 
@@ -229,13 +235,16 @@ test_that("AUDIT-beta-std-sd-dv: a negative sd_dv is neutralised, not silently s
   expect_true(is.na(neg$g_se))
 
   # Through convert_df(): sd_dv belongs in .positive_columns(), so the cell is set to NA
-  # under correct_inputs = TRUE and a Tier-1 flag names it. Nothing may be pooled.
+  # under correct_inputs = TRUE and a Tier-1 flag names it. sd_dv cancels from d (audit
+  # 2026-11-02b, G-04: the route no longer needs it), so the row keeps the correct,
+  # positive g of the valid input; what must never come back is the sign-flipped one.
   dd <- data.frame(study_id = "a", beta_std = beta_std, sd_dv = -sd_dv,
                    n_exp = n_exp, n_nexp = n_nexp, stringsAsFactors = FALSE)
   r <- as.data.frame(suppressWarnings(
     summary(convert_df(dd, measure = "g", verbose = FALSE), flags = TRUE)
   ))
-  expect_true(is.na(r$es_crude[1]))
+  J <- exp(lgamma((N - 2) / 2) - log(sqrt((N - 2) / 2)) - lgamma((N - 3) / 2))
+  expect_equal(r$es_crude[1], d_ok * J, tolerance = 1e-9)
   expect_true(grepl("sd_dv", r$flags_crude[1]))
 })
 
@@ -264,9 +273,11 @@ test_that("AUDIT-prec-ratio: smd_var='hedges_olkin' must not leak into the biser
   expect_equal(bor$r_se^2, as.numeric(mf$vi))
   expect_equal(ho$r_se^2, as.numeric(mf$vi))
 
-  # The viechtbauer transform is variance-stabilising: z_se^2 must be 1/(N - 1).
-  expect_equal(bor$z_se^2, 1 / (N - 1))
-  expect_equal(ho$z_se^2, 1 / (N - 1))
+  # The z of the viechtbauer branch is Fisher's z of the biserial r since audit
+  # 2026-11-02b (C-10): its variance is metafor's ZBIS one, again free of smd_var.
+  zb <- metafor::escalc(measure = "ZBIS", di = dval, n1i = n1, n2i = n2)
+  expect_equal(bor$z_se^2, as.numeric(zb$vi))
+  expect_equal(ho$z_se^2, as.numeric(zb$vi))
 
   # The SMD variance itself does differ by the convention -- that is the documented
   # behaviour and must stay (control: passes today).

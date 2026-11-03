@@ -76,7 +76,9 @@ For a test-retest SEM on two occasions, both \code{sem_df} options give
 for one from alpha or omega, where the strict parallel-items model gives
 \eqn{df = (n - 1)(k - 1)} with k the number of items. That model is optimistic for
 skewed or binary items, where \code{"nk"} gives too small a standard error and can
-inflate the heterogeneity of a pool. The default \code{"n"} is conservative.
+inflate the heterogeneity of a pool. The default \code{"n"} is conservative for
+Likert-type items, but it too can give too small a standard error for binary items
+that few respondents endorse, whose score distribution is strongly skewed.
 \code{"nk"} reproduces the strict model, as does
 \code{\link{compute_sem}(n_measurements = n_items)}.
 

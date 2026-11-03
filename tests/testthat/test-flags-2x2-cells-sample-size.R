@@ -51,27 +51,27 @@ test_that("beyond 2 participants and 2%, or without the four cells, nothing has 
   far <- .cs_brady; far$n_exp <- 262
   s <- .cs_summary(far)
   f <- .cs_flags(s)
-  expect_true("[INVALID] 2x2 inconsistency: n_cases_exp + n_controls_exp != n_exp" %in% f)
+  # re-pinned 2026-11-02 (audit FX4a, Q4): V7 says what it sets to missing
+  .v7 <- function(sum, total) sprintf(paste0("[INVALID] 2x2 inconsistency: n_cases_exp + ",
+    "n_controls_exp != n_exp (sum=%d, total=%d), all three set to missing"), sum, total)
+  expect_true(.v7(247, 262) %in% f)
   expect_false(grepl("2x2", s$info_measure_crude, fixed = TRUE))
   # 2% of a large group: 9 away in a group of 500 is kept, 11 is not
   big <- data.frame(study_id = "big", n_cases_exp = 91, n_controls_exp = 400, n_exp = 500,
                     n_cases_nexp = 60, n_controls_nexp = 440, n_nexp = 500)
   expect_true(any(grepl("differ by 9: 'n_cases_exp'", .cs_flags(.cs_summary(big)))))
   big$n_cases_exp <- 89
-  expect_true("[INVALID] 2x2 inconsistency: n_cases_exp + n_controls_exp != n_exp" %in%
-                .cs_flags(.cs_summary(big)))
+  expect_true(.v7(489, 500) %in% .cs_flags(.cs_summary(big)))
   # 2 participants in a small group, where 2% is less than one: kept
   small <- data.frame(study_id = "small", n_cases_exp = 6, n_controls_exp = 12, n_exp = 20,
                       n_cases_nexp = 3, n_controls_nexp = 17, n_nexp = 20)
   f <- .cs_flags(.cs_summary(small))
   expect_true(any(grepl("differ by 2: 'n_cases_exp'", f)))
   small$n_exp <- 21
-  expect_true("[INVALID] 2x2 inconsistency: n_cases_exp + n_controls_exp != n_exp" %in%
-                .cs_flags(.cs_summary(small)))
+  expect_true(.v7(18, 21) %in% .cs_flags(.cs_summary(small)))
   # three cells: nothing says the table is whole without the group size
   three <- .cs_brady; three$n_controls_nexp <- NA
-  expect_true("[INVALID] 2x2 inconsistency: n_cases_exp + n_controls_exp != n_exp" %in%
-                .cs_flags(.cs_summary(three)))
+  expect_true(.v7(247, 249) %in% .cs_flags(.cs_summary(three)))
   # a consistent table says nothing
   ok <- .cs_brady; ok$n_exp <- 247; ok$n_nexp <- 250
   expect_false(any(grepl("differ by|2x2 inconsistency", .cs_flags(.cs_summary(ok)))))

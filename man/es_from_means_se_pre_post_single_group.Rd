@@ -62,7 +62,7 @@ within-group mean difference, when it can be computed, in the \code{mdw} columns
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+\code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }

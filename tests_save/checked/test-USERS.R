@@ -7,7 +7,10 @@ test_that("es user - crude", {
   dat$user_se_crude <- abs(rnorm(nrow(dat), 0, 1))
   dat$user_ci_lo_crude <- dat$user_es_crude - qnorm(.975) * dat$user_se_crude
   dat$user_ci_up_crude <- dat$user_es_crude + qnorm(.975) * dat$user_se_crude
-  dat$user_es_measure_crude <- "ABC"
+  # 'ABC' names no measure and is refused since audit 2026-11-02b (C-03, Q2 = A); a d
+  # entered under measure = "d" is handed back unchanged, and the measure* column still
+  # records the label entered
+  dat$user_es_measure_crude <- "d"
 
   es.mcv_d <- summary(convert_df(dat,
     verbose = FALSE,
@@ -16,7 +19,7 @@ test_that("es user - crude", {
   ), digits = 11)
 
   expect_equal(unique(es.mcv_d$info_used_crude), "user_input_crude")
-  expect_equal(es.mcv_d$measure_crude, rep("ABC", nrow(dat)), tolerance = 1e-10)
+  expect_equal(es.mcv_d$measure_crude, rep("d", nrow(dat)), tolerance = 1e-10)
   expect_equal(es.mcv_d$es_crude, dat$user_es_crude, tolerance = 1e-10)
   expect_equal(es.mcv_d$se_crude, dat$user_se_crude, tolerance = 1e-10)
   expect_equal(es.mcv_d$es_ci_lo_crude, dat$user_ci_lo_crude, tolerance = 1e-10)
@@ -31,7 +34,10 @@ test_that("es user - crude 2", {
   dat$user_se_crude <- abs(rnorm(nrow(dat), 0, 1))
   dat$user_ci_lo_crude <- dat$user_es_crude - qnorm(.975) * dat$user_se_crude
   dat$user_ci_up_crude <- dat$user_es_crude + qnorm(.975) * dat$user_se_crude
-  dat$user_es_measure_crude <- "ABC"
+  # 'ABC' names no measure and is refused since audit 2026-11-02b (C-03, Q2 = A); a d
+  # entered under measure = "d" is handed back unchanged, and the measure* column still
+  # records the label entered
+  dat$user_es_measure_crude <- "d"
 
   es.mcv_d1 <- summary(convert_df(dat,
     verbose = FALSE,
@@ -48,8 +54,8 @@ test_that("es user - crude 2", {
 
   expect_equal(unique(es.mcv_d1$info_used_crude), "user_input_crude")
   expect_equal(unique(es.mcv_d2$info_used_crude), "user_input_crude")
-  expect_equal(es.mcv_d1$measure_crude, rep("ABC", nrow(dat)), tolerance = 1e-10)
-  expect_equal(es.mcv_d2$measure_crude, rep("ABC", nrow(dat)), tolerance = 1e-10)
+  expect_equal(es.mcv_d1$measure_crude, rep("d", nrow(dat)), tolerance = 1e-10)
+  expect_equal(es.mcv_d2$measure_crude, rep("d", nrow(dat)), tolerance = 1e-10)
   expect_equal(es.mcv_d1$es_crude, es.mcv_d2$es_crude, tolerance = 1e-10)
   expect_equal(es.mcv_d1$se_crude, es.mcv_d2$se_crude, tolerance = 1e-10)
   expect_equal(es.mcv_d1$es_ci_lo_crude, es.mcv_d2$es_ci_lo_crude, tolerance = 1e-10)
@@ -65,7 +71,8 @@ test_that("es user - adjusted", {
   dat$user_se_adj <- abs(rnorm(nrow(dat), 0, 1))
   dat$user_ci_lo_adj <- dat$user_es_adj - qnorm(.975) * dat$user_se_adj
   dat$user_ci_up_adj <- dat$user_es_adj + qnorm(.975) * dat$user_se_adj
-  dat$user_es_measure_adj <- "ABC"
+  # 'ABC' is refused since C-03 (Q2 = A); see the crude blocks
+  dat$user_es_measure_adj <- "d"
 
   es.mcv_d <- summary(convert_df(dat,
                                  verbose = FALSE,
@@ -74,7 +81,7 @@ test_that("es user - adjusted", {
   ), digits = 11)
 
   expect_equal(unique(es.mcv_d$info_used_adj), "user_input_adj")
-  expect_equal(es.mcv_d$measure_adj, rep("ABC", nrow(dat)), tolerance = 1e-10)
+  expect_equal(es.mcv_d$measure_adj, rep("d", nrow(dat)), tolerance = 1e-10)
   expect_equal(es.mcv_d$es_adjusted, dat$user_es_adj, tolerance = 1e-10)
   expect_equal(es.mcv_d$se_adjusted, dat$user_se_adj, tolerance = 1e-10)
   expect_equal(es.mcv_d$es_ci_lo_adjusted, dat$user_ci_lo_adj, tolerance = 1e-10)
@@ -89,7 +96,8 @@ test_that("es user - adjusted2", {
   dat$user_se_adj <- abs(rnorm(nrow(dat), 0, 1))
   dat$user_ci_lo_adj <- dat$user_es_adj - qnorm(.975) * dat$user_se_adj
   dat$user_ci_up_adj <- dat$user_es_adj + qnorm(.975) * dat$user_se_adj
-  dat$user_es_measure_adj <- "ABC"
+  # 'ABC' is refused since C-03 (Q2 = A); see the crude blocks
+  dat$user_es_measure_adj <- "d"
 
   es.mcv_d1 <- summary(convert_df(dat,
                                  verbose = FALSE,
@@ -106,8 +114,8 @@ test_that("es user - adjusted2", {
 
   expect_equal(unique(es.mcv_d1$info_used_adjusted), "user_input_adj")
   expect_equal(unique(es.mcv_d2$info_used_adjusted), "user_input_adj")
-  expect_equal(es.mcv_d1$measure_adjusted, rep("ABC", nrow(dat)), tolerance = 1e-10)
-  expect_equal(es.mcv_d2$measure_adjusted, rep("ABC", nrow(dat)), tolerance = 1e-10)
+  expect_equal(es.mcv_d1$measure_adjusted, rep("d", nrow(dat)), tolerance = 1e-10)
+  expect_equal(es.mcv_d2$measure_adjusted, rep("d", nrow(dat)), tolerance = 1e-10)
   expect_equal(es.mcv_d1$es_adjusted, es.mcv_d2$es_adjusted, tolerance = 1e-10)
   expect_equal(es.mcv_d1$se_adjusted, es.mcv_d2$se_adjusted, tolerance = 1e-10)
   expect_equal(es.mcv_d1$es_ci_lo_adjusted, es.mcv_d2$es_ci_lo_adjusted, tolerance = 1e-10)

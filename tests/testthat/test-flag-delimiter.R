@@ -46,8 +46,12 @@ test_that("V15/V18/V21/V22/V23/V26 messages survive the '; ' split intact", {
   expect_match(issues[2], "SD_baseline / SD_endpoint", fixed = TRUE)
   expect_match(issues[2], "standardised baseline imbalance")
   expect_match(issues[3], "Identical endpoint summary statistics")
-  expect_match(issues[5], "ANCOVA residual SD", fixed = TRUE)
   expect_match(issues[6], "Within-subject design", fixed = TRUE)
+  # re-pinned 2026-11-02 (audit FX4a, E-14): V22 is silent under a raw mean difference
+  # (mdw here, which V26 needs), so its message is read on a run without a measure
+  v22 <- metaConvert:::.validate_input_data(dat[5, , drop = FALSE], verbose = FALSE)$issues
+  expect_match(v22, "ANCOVA residual SD", fixed = TRUE)
+  expect_clean_tokens(v22)
 
   # the invariant: no message shatters on the '; ' merge/split round-trip
   for (s in issues[nzchar(issues)]) expect_clean_tokens(s)

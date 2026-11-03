@@ -46,8 +46,9 @@
   r_pb <- d / sqrt(d^2 + h)
   f <- stats::dnorm(stats::qnorm(p, lower.tail = FALSE))
   r <- sqrt(p * q) / f * r_pb
-  a <- sqrt(stats::dnorm(stats::qnorm(p))) / (p * q)^(1 / 4)
-  list(r = r, z = (a / 2) * log((1 + a * r) / (1 - a * r)))
+  # The z column is Fisher's z of the biserial r since audit 2026-11-02b (C-10), metafor
+  # ZBIS; it was the variance-stabilising (a/2) log((1 + a r)/(1 - a r)).
+  list(r = r, z = atanh(r))
 }
 
 .quiet <- function(expr) {
@@ -89,7 +90,7 @@ test_that("AUDIT-z-saturation reference: measure='r' already flags the out-of-ra
                         smd_to_cor = "viechtbauer")
   ref <- .viechtbauer_ref(1, 30, 30)
   expect_equal(ok$r, ref$r, tolerance = 1e-9)   # 0.5681253106
-  expect_equal(ok$z, ref$z, tolerance = 1e-9)   # 0.4996112009
+  expect_equal(ok$z, ref$z, tolerance = 1e-9)   # atanh(0.5681253106) = 0.6442 (0.4996 before C-10)
 })
 
 

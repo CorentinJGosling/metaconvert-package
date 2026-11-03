@@ -39,7 +39,58 @@
   gsub(if (isTRUE(digits)) "[^a-z0-9]" else "[^a-z]", "", s)
 }
 
+#' The words of label cells, for a reading that does not depend on their order
+#'
+#' Lower case, accents folded, a possessive "'s" dropped ("Cronbach's alpha" is
+#' "Cronbach alpha"; straight, back and typographic apostrophes), digits dropped unless
+#' asked for, then split on everything else. Audit of 2026-11-02, D-06.
+#' @return a list of character vectors, one per cell
+#' @noRd
+.label_words <- function(x, digits = FALSE) {
+  s <- tolower(trimws(as.character(x)))
+  s <- chartr(.icc_accented, "aaaaeeeeiiiooouuuucn", s)
+  s <- gsub(paste0("['`", intToUtf8(0x2019), "]s\\b"), "", s, perl = TRUE)
+  if (!isTRUE(digits)) s <- gsub("[0-9]", "", s)
+  lapply(strsplit(s, if (isTRUE(digits)) "[^a-z0-9]+" else "[^a-z]+"),
+         function(w) w[!is.na(w) & nzchar(w)])
+}
+
+#' All orders of 1..n, one per row (n small)
+#' @noRd
+.label_perms <- function(n) {
+  if (n <= 1L) return(matrix(seq_len(n), nrow = 1L))
+  p <- .label_perms(n - 1L)
+  do.call(rbind, lapply(seq_len(n), function(i) {
+    cbind(i, matrix(setdiff(seq_len(n), i)[p], nrow = nrow(p)))
+  }))
+}
+
+#' Read a cell the table holds in another word order (or with a possessive)
+#'
+#' The tables key a synonym by gluing its words, so 'omega hierarchical' was read and
+#' 'hierarchical omega' was not, and the possessive of "Cronbach's alpha" kept its s
+#' (D-06 of the audit of 2026-11-02: under measure = "sem" an omega_h typed
+#' 'hierarchical omega' gave an SEM that 'omega hierarchical' refused). Every order of
+#' the cell's words (five words at most) is glued and looked up; the cell is read when
+#' the orders that hit the table agree on one value, and stays unread otherwise.
+#' @return the mapped value per cell, NA where no order or several values hit
+#' @noRd
+.label_reorder <- function(raw, map, digits = FALSE) {
+  vapply(.label_words(raw, digits = digits), function(w) {
+    if (!length(w) || length(w) > 5L) return(NA_character_)
+    keys <- if (length(w) == 1L) w else
+      apply(.label_perms(length(w)), 1L, function(p) paste(w[p], collapse = ""))
+    hit <- unique(unname(map[intersect(keys, names(map))]))
+    if (length(hit) == 1L) hit else NA_character_
+  }, character(1), USE.NAMES = FALSE)
+}
+
 #' Resolve label cells against a synonym table
+#'
+#' A cell made of punctuation only ('?', '-', '/') is a cell saying the value was not
+#' reported, as 'NR' is, not an empty cell: its key is empty, and it used to take a
+#' column's blank default, which for scale_metric is "sum" (E-15 of the audit of
+#' 2026-11-02). A cell whose words the table holds in another order is read (D-06).
 #'
 #' @param x the cells
 #' @param map named character vector, keys as .label_key() builds them
@@ -52,8 +103,11 @@
   raw <- as.character(x)
   key <- .label_key(raw, digits = digits)
   out <- unname(map[key])
-  blank <- !is.na(raw) & key %in% .label_blank_keys
+  blank <- !is.na(raw) &
+    (key %in% .label_blank_keys | (nzchar(trimws(raw)) & !nzchar(key)))
   out[blank] <- NA_character_
+  todo <- which(is.na(out) & !is.na(raw) & nzchar(key) & !blank)
+  if (length(todo)) out[todo] <- .label_reorder(raw[todo], map, digits = digits)
   bad <- is.na(out) & !is.na(raw) & nzchar(key) & !blank
   list(out = out, raw = raw, blank = blank, bad = bad)
 }
@@ -114,8 +168,10 @@
       "Recognised values are 'sum' (the default), 'item_mean' and '0-100'."))
   }
   out <- r$out
-  # an empty cell is the documented default; a cell SAYING it was not reported is not
-  out[is.na(r$raw) | !nzchar(.label_key(r$raw, digits = TRUE))] <- "sum"
+  # an empty cell is the documented default; a cell SAYING it was not reported is not,
+  # and neither is a symbol such as '?' or '-' (E-15, audit 2026-11-02): only a cell
+  # with nothing in it takes the default
+  out[is.na(r$raw) | !nzchar(trimws(r$raw))] <- "sum"
   out[is.na(out)] <- "unspecified"
   out
 }

@@ -15,7 +15,10 @@ reliability_heterogeneity(
 \arguments{
 \item{x}{an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of
 reliability estimates from \code{\link{convert_df}} (\code{measure = "alpha"},
-\code{"omega"} or \code{"icc"}).}
+\code{"omega"} or \code{"icc"}). The variances of nested random effects of an
+\code{rma.mv()} fit are added; a fit with one between-study variance per level of a
+factor (such as \code{struct = "DIAG"}) is refused, since each level then has its
+own distribution of true values.}
 
 \item{threshold}{the coefficient value to reach, on the coefficient scale (default
 0.70).}

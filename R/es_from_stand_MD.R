@@ -21,7 +21,7 @@
 #' This function converts the mean difference and its standard deviation into a Cohen's d (D) and Hedges' g (G).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **The formula used to obtain the Cohen's d** is:
+#' Cohen's d is obtained with:
 #' \deqn{d = \frac{md}{md\_sd}}
 #' This formula is exact only if \code{md_sd} was estimated assuming equal variances in the two groups.
 #'
@@ -38,7 +38,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 10. Mean difference and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -53,7 +53,7 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                           smd_var = "borenstein", reverse_md) {
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
-  .recycle_present_args(c("md", "md_sd", "n_exp", "n_nexp", "reverse_md"),
+  .recycle_present_args(c("md", "md_sd", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
                         environment(), "es_from_md_sd")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
   reverse_md[is.na(reverse_md)] <- FALSE
@@ -126,7 +126,7 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 10. Mean difference and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -139,6 +139,9 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' es_from_md_se(md = 4, md_se = 2, n_exp = 20, n_nexp = 22)
 es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                           smd_var = "borenstein", reverse_md) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("md", "md_se", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
+                        environment(), "es_from_md_se")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
   reverse_md[is.na(reverse_md)] <- FALSE
 
@@ -198,7 +201,7 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 10. Mean difference and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -212,6 +215,10 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                           max_asymmetry = 10, reverse_md) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("md", "md_ci_lo", "md_ci_up", "n_exp", "n_nexp", "smd_to_cor",
+                          "smd_var", "reverse_md"),
+                        environment(), "es_from_md_ci")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
   reverse_md[is.na(reverse_md)] <- FALSE
 
@@ -272,7 +279,7 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 10. Mean difference and dispersion (crude)'\cr
+#'  \code{required input data} \tab See 'Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -285,6 +292,10 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
 #' es_from_md_pval(md = 4, md_pval = 0.024, n_exp = 20, n_nexp = 22)
 es_from_md_pval <- function(md, md_pval, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                             smd_var = "borenstein", reverse_md) {
+  # every per-row argument recycled before qt() can recycle the p-value silently
+  # (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("md", "md_pval", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
+                        environment(), "es_from_md_pval")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
   reverse_md[is.na(reverse_md)] <- FALSE
 

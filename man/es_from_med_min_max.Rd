@@ -15,7 +15,8 @@ es_from_med_min_max(
   n_nexp,
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
-  reverse_med
+  reverse_med,
+  med_to_mean = "luo"
 )
 }
 \arguments{
@@ -48,6 +49,10 @@ error with 10 participants, under 2\% from 50),
 effect size is the same.}
 
 \item{reverse_med}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+
+\item{med_to_mean}{estimator of the means recreated from the medians and ranges:
+\code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (the formula of Hozo et al., 2005,
+recommended by Wan et al., 2014). The standard deviations do not depend on this choice.}
 }
 \value{
 A data frame with one row per input value. Each effect size measure listed below
@@ -60,7 +65,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab MD + D + G\cr
 \tab OR + R + Z \cr
-\code{required input data} \tab See 'Section 12. Median, range and/or interquartile range'\cr
+\code{required input data} \tab See 'Median, range and/or IQR'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -73,17 +78,23 @@ This function first computes a Cohen's d (D), Hedges' g (G)
 and mean difference (MD) from the medians and ranges of two independent groups.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{This function recreates means+SD of the two groups} (the means of Hozo et al., 2005,
-the SDs of Wan et al., 2014):
+This function first recreates the means and SDs of the two groups. By default
+(\code{med_to_mean = "luo"}), the means are those of Luo et al. (2018), whose weight depends
+on the group size:
+\deqn{mean\_exp = w\_exp * \frac{min\_exp + max\_exp}{2} + (1 - w\_exp) * med\_exp}
+\deqn{w\_exp = \frac{4}{4 + n\_exp^{0.75}}}
+and likewise for the non-experimental group. With \code{med_to_mean = "wan"}, the means are
+those of Hozo et al. (2005):
 \deqn{mean\_exp = \frac{min\_exp + 2*med\_exp + max\_exp}{4} + \frac{min\_exp - 2*med\_exp + max\_exp}{4*n\_exp}}
 \deqn{mean\_nexp = \frac{min\_nexp + 2*med\_nexp + max\_nexp}{4} + \frac{min\_nexp - 2*med\_nexp + max\_nexp}{4*n\_nexp}}
+The standard deviations are those of Wan et al. (2014) in both cases:
 \deqn{mean\_sd\_exp = \frac{max\_exp - min\_exp}{2*qnorm((n\_exp-0.375) / (n\_exp+0.25))}}
 \deqn{mean\_sd\_nexp = \frac{max\_nexp - min\_nexp}{2*qnorm((n\_nexp-0.375) / (n\_nexp+0.25))}}
 
 The denominator shown above is a large-sample approximation. For group sample sizes
 no greater than 50, the tabulated constant of Wan et al. (2014) is used in its place.
 
-\strong{From these means+SD, the function computes MD, D and G} using formulas
+From these means and SDs, the function computes MD, D and G with the formulas
 described in \code{\link{es_from_means_sd}()}.
 
 The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
@@ -103,6 +114,8 @@ es_from_med_min_max(
 )
 }
 \references{
+Luo, D., Wan, X., Liu, J., & Tong, T. (2018). Optimally estimating the sample mean from the sample size, median, mid-range, and/or mid-quartile range. Statistical Methods in Medical Research, 27(6), 1785-1805. https://doi.org/10.1177/0962280216669183
+
 Hozo, S. P., Djulbegovic, B., & Hozo, I. (2005). Estimating the mean and variance from the median, range, and the size of a sample. BMC Medical Research Methodology, 5, 13. https://doi.org/10.1186/1471-2288-5-13
 
 Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation from the sample size, median, range and/or interquartile range. BMC Med Res Methodol 14, 135 (2014). https://doi.org/10.1186/1471-2288-14-135

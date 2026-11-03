@@ -70,20 +70,20 @@ would be too small. metaConvert reaches D, G, R and Z only through an odds ratio
 baseline risk. To obtain them from a risk difference, convert it to an OR first
 (supplying the baseline risk), then use \code{\link[=es_from_or_se]{es_from_or_se()}}.
 
-\strong{NNT is always computed from RD:}
+The NNT is always computed from the RD:
 \deqn{nnt = \frac{1}{rd}}
 \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
 
-\strong{When \code{baseline_risk} is available, the following conversions are performed.}
+When \code{baseline_risk} is available, the RD is also converted into an odds ratio
+and a risk ratio.
 
-\strong{To estimate the odds ratio:}
-Let \eqn{pt = baseline\_risk - rd} (treatment group risk). Then:
+The odds ratio is obtained as follows. Let \eqn{pt = baseline\_risk - rd} (treatment group risk). Then:
 \deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}
 \deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}
 where the SE is derived via the delta method from \eqn{\frac{d(\log OR)}{d(RD)} = \frac{-1}{pt \times (1 - pt)}}.
 
-\strong{To estimate the risk ratio:}
-\deqn{rr = 1 - \frac{rd}{baseline\_risk}}
+The risk ratio is:
+\deqn{rr =1 - \frac{rd}{baseline\_risk}}
 \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
 where the SE is derived via the delta method from \eqn{\frac{d(\log RR)}{d(RD)} = \frac{-1}{baseline\_risk - rd}}.
 

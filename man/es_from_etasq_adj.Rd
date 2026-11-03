@@ -60,7 +60,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 18. Adjusted: ANCOVA statistics, eta-squared'\cr
+\code{required input data} \tab See 'Adjusted: ANCOVA statistics, eta-squared'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -77,7 +77,7 @@ like those of the other \verb{es_from_ancova_*} functions, and not on the residu
 (covariate-adjusted) SD scale on which a partial eta-squared is defined.
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To convert the adjusted eta-squared into an ANCOVA F-statistic},
+To convert the adjusted eta-squared into an ANCOVA F-statistic,
 the partial-eta-squared identity \eqn{\eta_p^2 = F / (F + df)} is inverted
 (this is why a partial eta-squared, not a classical one, is required):
 \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
@@ -88,7 +88,7 @@ the partial one, because the total sum of squares also contains the covariate
 variance. Inverted, it gives too small an F and biases the effect size toward zero. In
 a one-way ANOVA without covariates the two coincide (see \code{\link[=es_from_etasq]{es_from_etasq()}}).
 
-\strong{To estimate a Cohen's d} the formula used is (table 12.3 in Cooper):
+Cohen's d is then (Borenstein, 2009, table 12.3):
 \deqn{cohen\_d = \sqrt{ancova\_f * \frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}} * \sqrt{1 - cov\_outcome\_r^2}}
 
 The back-transformation to the marginal SD scale requires \code{cov_outcome_r}: when it is
@@ -108,7 +108,7 @@ adjusted means are reported.
 es_from_etasq_adj(etasq_adj = 0.28, n_cov_ancova = 3, cov_outcome_r = 0.2, n_exp = 20, n_nexp = 22)
 }
 \references{
-Cooper, H., Hedges, L. V., & Valentine, J. C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 
 Lai, K., & Kelley, K. (2012). Accuracy in parameter estimation for ANCOVA and ANOVA contrasts: Sample size planning via narrow confidence intervals. British Journal of Mathematical and Statistical Psychology, 65(2), 350-370.
 }

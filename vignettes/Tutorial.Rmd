@@ -247,5 +247,15 @@ If you prefer a graphical interface, the web app at
 <a href="https://metaconvert.org/" target="_blank">https://metaconvert.org/</a>
 performs all the calculations of this package.
 
+# References
+
+Altman, D. G. (1998). Confidence intervals for the number needed to treat. *BMJ*, 317(7168), 1309-1312. <a href="https://doi.org/10.1136/bmj.317.7168.1309" target="_blank">doi:10.1136/bmj.317.7168.1309</a>
+
+Gosling, C. J., Cortese, S., Solmi, M., Haza, B., Vieta, E., Delorme, R., Fusar-Poli, P., & Radua, J. (2025). metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. *Research Synthesis Methods*, 16(3), 575-586. <a href="https://doi.org/10.1017/rsm.2025.11" target="_blank">doi:10.1017/rsm.2025.11</a>
+
+Hunter, J. E., & Schmidt, F. L. (2004). *Methods of meta-analysis: Correcting error and bias in research findings* (2nd ed.). Sage Publications.
+
+Spearman, C. (1904). The proof and measurement of association between two things. *The American Journal of Psychology*, 15(1), 72-101. <a href="https://doi.org/10.2307/1412159" target="_blank">doi:10.2307/1412159</a>
+
 ---
 

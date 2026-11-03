@@ -41,13 +41,13 @@ standard error and a 95\% confidence interval.
 }
 \details{
 \enumerate{
-\item \strong{When \code{prop_to_es = "raw"}} (default), the proportion is used as the effect size
+\item When \code{prop_to_es = "raw"} (default), the proportion is used as the effect size
 and its standard error is:
 \deqn{prop\_se = \sqrt{\frac{prop \times (1 - prop)}{n}}}
-\item \strong{When \code{prop_to_es = "logit"}}, the proportion is converted to a log odds:
+\item When \code{prop_to_es = "logit"}, the proportion is converted to a log odds:
 \deqn{logit = \log\left(\frac{prop}{1 - prop}\right)}{logit = log(prop/(1 - prop))}
 \deqn{logit\_se = \sqrt{\frac{1}{n \times prop \times (1 - prop)}}}
-\item \strong{When \code{prop_to_es = "freeman_tukey"}}, the Freeman-Tukey double arcsine
+\item When \code{prop_to_es = "freeman_tukey"}, the Freeman-Tukey double arcsine
 transformation is applied (Barendregt et al., 2013):
 \deqn{FT = \frac{1}{2}\left[\arcsin\left(\sqrt{\frac{x}{n+1}}\right) + \arcsin\left(\sqrt{\frac{x+1}{n+1}}\right)\right]}
 with \eqn{x = n \times prop}, and:

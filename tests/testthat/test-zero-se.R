@@ -141,8 +141,9 @@ test_that("each route names its zero SE or zero-width interval and keeps its val
   # user SE of 0
   s <- .zs_summary(data.frame(study_id = c("zero", "ok"), user_es_crude = 0.5,
                               user_se_crude = c(0, 0.2), user_es_original_measure_crude = "d"), "d")
+  # re-pinned 2026-11-02 (audit FX4a, Q4): V10 says that the value is set to missing
   expect_identical(s$flags_crude[1], paste0("[INVALID] Zero SE: 'user_se_crude' = 0 ",
-    "(the effect size or its precision cannot be validly computed)"))
+    "(the effect size or its precision cannot be validly computed), set to missing"))
   expect_true(is.na(s$es_crude[1]))
   expect_equal(c(s$es_crude[2], s$se_crude[2]), c(0.5, 0.2))
 
@@ -159,7 +160,7 @@ test_that("each route names its zero SE or zero-width interval and keeps its val
   s <- .zs_summary(data.frame(study_id = c("zero", "ok"), md = 2, md_se = c(0, 0.5),
                               n_exp = 30, n_nexp = 30), "md")
   expect_identical(s$flags_crude[1], paste0("[INVALID] Zero SE: 'md_se' = 0 ",
-    "(the effect size or its precision cannot be validly computed)"))
+    "(the effect size or its precision cannot be validly computed), set to missing"))
   expect_true(is.na(s$es_crude[1]))
   expect_equal(c(s$es_crude[2], s$se_crude[2]), c(2, 0.5))
 
@@ -211,7 +212,7 @@ test_that("every registered standard error is named when it is 0 (scanner)", {
     d[[cc]] <- c(0, 0.5)
     v <- .zs_issues(d)
     expect_identical(v$issues[1], sprintf(paste0("[INVALID] Zero SE: '%s' = 0 (the effect ",
-      "size or its precision cannot be validly computed)"), cc), info = cc)
+      "size or its precision cannot be validly computed), set to missing"), cc), info = cc)
     expect_false(grepl("Zero SE", v$issues[2]), info = cc)
     expect_true(is.na(v$data[[cc]][1]), info = cc)
     expect_equal(v$data[[cc]][2], 0.5, info = cc)

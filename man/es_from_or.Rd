@@ -62,7 +62,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \code{converted effect size measure} \tab OR + RR + NNT + RD\cr
 \code{} \tab D + G + R + Z\cr
 \tab \cr
-\code{required input data} \tab See 'Section 2. Odds Ratio'\cr
+\code{required input data} \tab See 'Odds Ratio'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -75,13 +75,18 @@ This function computes the standard error of the log odds ratio.
 Risk ratio (RR), Cohen's d (D), Hedges' g (G) and correlation coefficients (R/Z)
 are converted from the odds ratio value.
 
-\strong{Standard error of the log OR.} The function enumerates every 2x2 table compatible
-with the OR and the numbers of cases and controls, and takes the mean of their log-OR
+To obtain the standard error of the log OR, the function enumerates every 2x2 table
+compatible with the OR and the numbers of cases and controls, and takes the mean of their log-OR
 variances; the returned standard error is the square root of that mean. This is an
 approximation: ask the study authors for the standard error, or for the raw counts,
 before relying on it (see Note).
 
 The remaining effect size measures are then derived as in \code{\link[=es_from_or_se]{es_from_or_se()}}.
+The risk ratio read from a reconstructed table assumes that its margins were observed
+(a cohort study, a trial or a cross-sectional sample). For a case-control study, whose
+numbers of cases and controls are set by the design, only the OR is estimable: use
+\code{or_to_rr = "transpose"} for a rare outcome, or \code{"grant"} with the risk of the outcome
+in the source population.
 }
 \note{
 When \code{n_exp} and \code{n_nexp} are supplied beside \code{n_cases} (or \code{n_controls}), the four
@@ -100,6 +105,8 @@ es_or_guess <- es_from_or(or = 0.5, n_cases = 210, n_controls = 220)
 es_or <- es_from_or_se(or = 0.5, logor_se = 0.4, n_cases = 210, n_controls = 220)
 es_or_guess$logor_se # standard error imputed from the margins (too wide, see Note)
 es_or$logor_se # standard error reported by the source study (here an invented value)
+# Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
+# says so), and the risk difference and the NNT are NA without baseline_risk.
 }
 \references{
 Gosling, C. J., Solanes, A., Fusar-Poli, P., & Radua, J. (2023). metaumbrella: the first comprehensive suite to perform data analysis in umbrella reviews with stratification of the evidence. BMJ mental health, 26(1), e300534. https://doi.org/10.1136/bmjment-2022-300534

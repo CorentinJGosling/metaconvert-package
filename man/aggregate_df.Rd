@@ -29,8 +29,9 @@ of standard errors.}
 \code{"times"} or \code{"subgroups"}. See Details.}
 
 \item{cor_unit}{correlation between effect sizes from the same cluster (default
-0.8). Used when \code{dependence = "outcomes"}; with \code{dependence = "times"} it is a
-fallback when the data have no \code{cor_unit} column (see Details); ignored when
+0.8): between any two outcomes when \code{dependence = "outcomes"}; between two time
+points one unit of \code{time_agg} apart when \code{dependence = "times"}, where a
+\code{cor_unit} column of the data takes precedence (see Details); ignored when
 \code{dependence = "subgroups"}.}
 
 \item{agg_fact}{name of the column that holds the clusters: all rows with the
@@ -71,8 +72,9 @@ combined "a / b" labels.}
 the \code{col_mean}, \code{col_weighted_mean}, \code{col_sum}, \code{col_min} and \code{col_max}
 summaries (default \code{TRUE}). It does not govern the effect sizes: in every
 dependence mode, a row whose \code{es} or \code{se} is missing, or whose \code{se} is not a
-finite positive number, is dropped from its cluster with a warning (a cluster
-with no usable row returns \code{NA}).}
+finite positive number, is dropped from its cluster, from the effect size and
+from these summaries alike, with a warning (a cluster with no usable row returns
+\code{NA}).}
 }
 \value{
 A data frame containing the aggregating factor, the aggregated effect size and
@@ -105,18 +107,22 @@ error. Choose \code{dependence} according to where the dependence comes from:
 time point (e.g. several outcome measures), combined with the correlation
 \code{cor_unit};
 \item \code{"times"}: effect sizes from the same participants at different time points
-(e.g. an RCT with several follow-up waves). This requires a \code{time_agg} column
-(the time point of each effect size) and a \code{cor_unit} column giving the
-within-cluster correlation (constant within each cluster; the \code{cor_unit}
-argument is used if the column is absent);
+(e.g. an RCT with several follow-up waves), given in a \code{time_agg} column. They
+are combined by generalized least squares under a first-order autoregressive
+correlation, as metafor's \code{aggregate()} does with \code{struct = "CAR"}: two time
+points t units of \code{time_agg} apart are correlated \code{cor_unit^t}, and some weights
+can be negative, so the combined value can fall outside the range of the
+cluster's estimates. A \code{cor_unit} column, constant within each cluster, takes
+precedence over the argument;
 \item \code{"subgroups"}: effect sizes from independent subgroups (e.g. one for boys and
 one for girls); \code{cor_unit} is ignored.
 }
 
 If you are working with ratio measures, the column passed to \code{es} must hold the
 effect sizes on the log scale.
+\subsection{Which columns survive}{
 
-\strong{Which columns survive.} \code{aggregate_df()} returns the aggregating factor, the
+\code{aggregate_df()} returns the aggregating factor, the
 aggregated effect size and its standard error, and nothing else. Every other
 column of the input, including the moderators a meta-regression will need, is
 dropped without warning: a 40-column \code{summary()} frame comes back with four
@@ -129,13 +135,15 @@ so the function does not guess one. To keep a moderator, either:
 study-level variables that cannot vary within a study (publication year,
 country, risk-of-bias rating).
 }
+}
+
 \subsection{Checks}{
 
 A row whose standard error is missing, non-positive or non-finite is dropped
 from its cluster with a warning. A cluster whose correlation structure is
 invalid gets an \code{NA} estimate and SE, with a warning. For \code{"outcomes"}, the
-common correlation must lie between -1/(k-1) and 1, k being the number of
-outcomes retained (the lower bound itself is allowed). For \code{"times"}, the
+common correlation must be greater than -1/(k-1) and at most 1, k being the
+number of outcomes retained. For \code{"times"}, the
 correlation matrix must be finite and positive definite: negative correlations
 require integer time differences, and repeated time points or a correlation of
 1 make the matrix singular.
@@ -146,6 +154,8 @@ aggregation, or omit a clustering column already returned.
 }
 }
 \examples{
+# rows of df.haza without a crude effect size are left out of their cluster, and a
+# warning counts them; ?df.haza describes the two rows the input checks flag
 res <- summary(convert_df(df.haza, measure = "d"))
 aggregate_df(res, dependence = "outcomes", cor_unit = 0.8,
              agg_fact = "study_id", es = "es_crude", se = "se_crude",

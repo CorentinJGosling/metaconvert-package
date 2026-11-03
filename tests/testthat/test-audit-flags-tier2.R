@@ -153,12 +153,16 @@ test_that("AUDIT-555: A6 does not flag a package-built r CI (back-transformed z 
   )
 
   # Reproduce the package's own construction: back-transform of the symmetric
-  # interval on the variance-stabilised z scale (Viechtbauer, the default).
+  # interval on the variance-stabilised z scale (Viechtbauer, the default). That z is
+  # rebuilt here: since audit 2026-11-02b (C-10) the z COLUMN is Fisher's z of the
+  # biserial r (metafor ZBIS), while the r interval is still this back-transform.
   p <- 0.5
   a <- sqrt(stats::dnorm(stats::qnorm(p))) / (p * (1 - p))^(1 / 4)
   bt <- function(zz) (1 / a) * ((exp(2 * zz / a) - 1) / (exp(2 * zz / a) + 1))
-  z_lo <- e$z - stats::qnorm(.975) * e$z_se
-  z_up <- e$z + stats::qnorm(.975) * e$z_se
+  z_jv <- (a / 2) * log((1 + a * e$r) / (1 - a * e$r))
+  z_lo <- z_jv - stats::qnorm(.975) / sqrt(26 - 1)
+  z_up <- z_jv + stats::qnorm(.975) / sqrt(26 - 1)
+  expect_equal(e$z, atanh(e$r), tolerance = 1e-12)
   expect_equal(e$r_ci_lo, bt(z_lo), tolerance = 1e-10)
   expect_equal(e$r_ci_up, bt(z_up), tolerance = 1e-10)
 

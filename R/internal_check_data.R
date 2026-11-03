@@ -264,24 +264,12 @@
   # View(cbind(expected_cols, expected_cols_type))
   # colnames(x) <- tolower(colnames(x))
 
-  # remove all rows that should be discarded from analyses
-  if (any(x$discard %in% c("yes", "Yes", "remove", "removed", "TRUE", TRUE))) {
-    removed_rows <- which(x$discard %in% c("yes", "Yes", "remove", "removed", "TRUE"))
-    status <- ifelse(status == "ERROR", "ERROR", "WARNING")
-    error_msgs <- append(error_msgs, paste0("Some rows of the original dataset have been removed based on the 'discard' column inputs: rows = ", paste(removed_rows, collapse = ", "), " (only a warning, not an error)."))
-    column_errors <- column_errors[-removed_rows]
-    column_type_errors <- column_type_errors[-removed_rows]
-    x <- subset(x, !discard %in% c("yes", "Yes", "remove", "removed", "TRUE", TRUE))
-    # NB: a stray `situation <- situation[-removed_rows]` was removed here. `situation`
-    # was never defined anywhere in this function, so any truthy value in the documented
-    # `discard` column aborted the whole convert_df() run with "object 'situation' not
-    # found". The actual row removal is performed by the subset() call above.
-    # row_id was assigned as 1:nrow() before the discard drop, so it is now
-    # non-contiguous (e.g. c(1, 3)). Downstream code (the dispersion merge in
-    # .generate_df) requires row_id == seq_len(nrow(x)); re-sequence it here so the
-    # retained rows are renumbered and the invariant holds.
-    x$row_id <- seq_len(nrow(x))
-  }
+  # The rows marked in the `discard` column are removed AFTER the logical columns are
+  # read (below): the removal used to come first, with a vocabulary of its own ("yes",
+  # "Yes", "remove", "removed", TRUE), so discard = 1, "YES", "y", "true" or "T" kept the
+  # row in the analysis, while the same codes are read as TRUE in every reverse_* column
+  # (audit 2026-11-02, G-02). The message naming the removed rows was built and never
+  # shown (H-07); it is now a warning.
 
   # set as NA columns not included in the dataset
   for (col in expected_cols) {
@@ -297,7 +285,15 @@
   # numeric cell vanished with no flag and NaN -- which was not in the list -- aborted
   # the run as a "non-numeric character". Non-finite numbers are handled in the
   # numeric branch below (AUDIT-2026-09-07).
-  x[x == "" | x == " " | x == "na" | x == "NA" | x == "n/a" | x == "N/A"] <- NA
+  # Text and factor columns only: comparing the whole frame with "" stopped the run on a
+  # user's Date or POSIXct column (what readxl returns for an Excel date), with base R's
+  # "character string is not in a standard unambiguous format" naming no column (audit
+  # 2026-11-02, G-12). A number or a date cannot hold these spellings anyway.
+  .na_spellings <- c("", " ", "na", "NA", "n/a", "N/A")
+  for (j in which(vapply(x, function(v) is.character(v) || is.factor(v), logical(1)))) {
+    .hit <- !is.na(x[[j]]) & as.character(x[[j]]) %in% .na_spellings
+    if (any(.hit)) x[[j]][.hit] <- NA
+  }
 
   #### Convert numerical and logical columns to correct type
   for (j in 1:length(expected_cols)) {
@@ -348,6 +344,8 @@
       lg <- rep(NA, length(raw_l))
       lg[raw_l %in% c("1", "true", "t", "yes", "y")] <- TRUE
       lg[raw_l %in% c("0", "false", "f", "no", "n")] <- FALSE
+      # the two words the discard column has always accepted besides yes / TRUE
+      if (expected_cols[j] == "discard") lg[raw_l %in% c("remove", "removed")] <- TRUE
       unread <- !is.na(raw_l) & is.na(lg)
       if (any(unread)) {
         warning("Column '", colnames(x)[idx], "' holds value(s) that cannot be read as ",
@@ -363,6 +361,25 @@
         x[is.na(x[, idx]), idx] <- FALSE
       }
     }
+  }
+
+  # Remove the rows marked in the `discard` column, now read like every logical column
+  # (TRUE/FALSE, 1/0, yes/no, y/n, t/f in any case, and "remove" / "removed"). The
+  # warning names them by their row number in the dataset passed to convert_df().
+  # row_id is then renumbered 1..n over the rows kept: .generate_df() needs
+  # row_id == seq_len(nrow(x)) for its dispersion merge, so the warning says so.
+  if (any(x$discard %in% TRUE)) {
+    removed_rows <- which(x$discard %in% TRUE)
+    warning("Row(s) ", paste(removed_rows, collapse = ", "), " of the dataset are marked ",
+            "in the 'discard' column and were removed; 'row_id' numbers the ",
+            nrow(x) - length(removed_rows), " row(s) kept from 1.", call. = FALSE)
+    x <- x[!x$discard %in% TRUE, , drop = FALSE]
+    rownames(x) <- NULL
+    if (nrow(x) == 0) {
+      stop("Every row of the dataset is marked in the 'discard' column: nothing is left ",
+           "to convert.", call. = FALSE)
+    }
+    x$row_id <- seq_len(nrow(x))
   }
 
 

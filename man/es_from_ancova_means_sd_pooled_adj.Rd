@@ -63,7 +63,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -76,10 +76,15 @@ This function converts the adjusted pooled standard deviations of two independen
 into a crude pooled standard deviation,
 and then relies on the calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} function.
 
-\strong{To convert the adjusted pooled SD into a crude pooled SD} (table 12.3 in Cooper):
+The adjusted pooled SD is converted into a crude pooled SD with eq. 12.24 of
+Borenstein (2009):
 \deqn{mean\_sd\_pooled =  \frac{ancova\_mean\_sd\_pooled}{\sqrt{1 - cov\_outcome\_r^2}}}
 
 Calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} are then applied.
+
+The mean difference does not need the correlation: its standard error is the adjusted
+pooled SD times \eqn{\sqrt{1/n\_exp + 1/n\_nexp}}, so it is returned when
+\code{cov_outcome_r} is missing. Only the standardized effect sizes need it.
 }
 \examples{
 es_from_ancova_means_sd_pooled_adj(
@@ -89,5 +94,5 @@ es_from_ancova_means_sd_pooled_adj(
 )
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

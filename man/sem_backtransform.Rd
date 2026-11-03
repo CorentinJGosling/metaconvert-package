@@ -53,7 +53,7 @@ SDC90 and SDC67 need one meta-analysis, not three.
 }
 \details{
 To reproduce a published meta-analysis of the MDC95 on the raw scale, with Wald
-intervals and a normal prediction interval (for example Wang et al., BMJ 2026, on the
+intervals and a normal prediction interval (for example Wang et al., 2026, on the
 PHQ-9), enter each study's SDC and interval (\code{sdc}, \code{sdc_level},
 \code{sdc_ci_lo}, \code{sdc_ci_up}) in
 \code{convert_df(measure = "sem", sem_to_es = "raw")}, fit
@@ -66,4 +66,16 @@ data cannot be reproduced without that study's interval.
 sem_backtransform(log(2.1), log(1.9), log(2.3))
 # an MDC90 reported with the rounded quantile 1.64
 sem_backtransform(log(2.1), level = 0.90, z = 1.64)
+}
+\references{
+Higgins, J. P. T., Thompson, S. G., & Spiegelhalter, D. J. (2009). A re-evaluation of
+random-effects meta-analysis. Journal of the Royal Statistical Society: Series A,
+172(1), 137-159.
+
+Riley, R. D., Higgins, J. P. T., & Deeks, J. J. (2011). Interpretation of random
+effects meta-analyses. BMJ, 342, d549.
+
+Wang, Y., Wu, Y., Gonzalez-Dominguez, N. P., et al. (2026). Minimal detectable change
+of the Patient Health Questionnaire-9, Patient Health Questionnaire-8, and Patient
+Health Questionnaire-2: individual patient data meta-analysis. BMJ, 394, e100119.
 }

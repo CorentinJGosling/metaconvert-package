@@ -85,7 +85,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 15. Paired: pre-post means and dispersion'\cr
+\code{required input data} \tab See 'Paired: pre-post means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -97,7 +97,7 @@ Convert pre-post means and standard deviations of two independent groups into se
 This function converts pre-post means of two independent groups into a Cohen's d (D) and Hedges' g (G).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{Four approaches can be used to compute the Cohen's d.}
+Four approaches can be used to compute the Cohen's d.
 
 In these approaches, the standard deviation of the difference within each group first needs to be obtained:
 \deqn{adj\_exp = 2*r\_pre\_post\_exp*mean\_pre\_sd\_exp*mean\_sd\_exp}
@@ -129,7 +129,7 @@ Last, the two within-group Cohen's d (change from baseline to follow-up) are com
 \deqn{cohen\_d = d\_exp - d\_nexp}
 \deqn{cohen\_d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 
-\strong{Pooling the standardizing SD (\code{pool_sd}).} Both options estimate the same quantity
+The two settings of \code{pool_sd} estimate the same quantity
 when the arms' true SDs are equal, as randomization implies at baseline, and differ
 otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
 Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the

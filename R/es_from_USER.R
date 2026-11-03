@@ -13,14 +13,111 @@
   c("rp", "zp", "logvr", "logcvr", "prop", "alpha", "omega", "icc", "sem")
 }
 
+# ---- Reading user_es_original_measure_* (audit 2026-11-02b, C-02 / C-03 / E-04) ----
+#
+# The label was read with tolower() alone, so 'or ' (a trailing space, common in a
+# spreadsheet cell) or 'odds ratio' was an unknown type and its value was copied
+# unconverted into whatever measure was requested: OR 2.5 became g = 2.5, a proportion
+# typed 'prop ' entered a pool of r as r = 0.88. The label is now folded like every other
+# label column of the package (.label_key(): case, accents, spaces and punctuation; digits
+# are kept, so 'R2' is not read as 'r' and 'ICC(2,1)' is not read as 'icc') and looked up
+# in the synonym table below. Decided by the maintainer (2026-11-02, Q2 = A): a non-empty
+# label that names no measure is refused (NA with a warning naming it), an empty one keeps
+# the passthrough. 'smd' (d or g?) and a natural-scale variability ratio ('vr', 'cvr', no
+# route takes them) are refused with a message saying what to type instead.
+.user_type_map <- c(
+  d = "d", cohensd = "d", cohend = "d",
+  g = "g", hedgesg = "g", hedgessg = "g", hedgeg = "g",
+  md = "md", meandifference = "md", rawmeandifference = "md", differenceinmeans = "md",
+  meandiff = "md", unstandardizedmeandifference = "md", unstandardisedmeandifference = "md",
+  dw = "dw", gw = "gw", mdw = "mdw",
+  or = "or", oddsratio = "or",
+  logor = "logor", lnor = "logor", logoddsratio = "logor", lnoddsratio = "logor",
+  rr = "rr", riskratio = "rr", relativerisk = "rr",
+  logrr = "logrr", lnrr = "logrr", logriskratio = "logrr", logrelativerisk = "logrr",
+  irr = "irr", incidencerateratio = "irr", rateratio = "irr",
+  logirr = "logirr", lnirr = "logirr", logincidencerateratio = "logirr",
+  hr = "hr", hazardratio = "hr",
+  loghr = "loghr", lnhr = "loghr", loghazardratio = "loghr",
+  r = "r", correlation = "r", correlationcoefficient = "r", pearsonr = "r",
+  pearsonsr = "r", pearsoncorrelation = "r", pearsonscorrelation = "r",
+  z = "z", fisherz = "z", fishersz = "z", zr = "z",
+  rd = "rd", riskdifference = "rd",
+  nnt = "nnt", numberneededtotreat = "nnt",
+  rp = "rp", partialr = "rp", partialcorrelation = "rp",
+  zp = "zp",
+  prop = "prop", proportion = "prop",
+  alpha = "alpha", cronbachalpha = "alpha", cronbachsalpha = "alpha", cronbach = "alpha",
+  omega = "omega", mcdonaldomega = "omega", mcdonaldsomega = "omega",
+  icc = "icc", intraclasscorrelation = "icc", intraclasscorrelationcoefficient = "icc",
+  sem = "sem", standarderrorofmeasurement = "sem",
+  logvr = "logvr", lnvr = "logvr", logcvr = "logcvr", lncvr = "logcvr"
+)
+
+# Labels that name a quantity but not one the user route can read as it stands.
+.user_type_refused <- c(
+  smd = "smd", standardizedmeandifference = "smd", standardisedmeandifference = "smd",
+  stdmeandifference = "smd",
+  vr = "vr", variabilityratio = "vr", cvr = "vr", coefficientofvariationratio = "vr"
+)
+
+# `x` the raw cells. Returns the canonical type (NA for an empty cell and for a label the
+# table cannot read), the raw cells, and which cells are empty / unread.
+.user_normalise_type <- function(x) {
+  raw <- as.character(x)
+  key <- .label_key(raw, digits = TRUE)
+  type <- unname(.user_type_map[key])
+  blank <- is.na(raw) | !nzchar(trimws(raw))
+  type[blank] <- NA_character_
+  list(type = type, raw = raw, blank = blank, unknown = !blank & is.na(type),
+       refused_kind = unname(.user_type_refused[key]))
+}
+
+# Rows of `idx` whose label names no measure (Q2 = A), refused with one warning that
+# names each label. `suffix` is "crude" or "adj". Returns the rows kept.
+.user_refuse_unknown_label <- function(idx, typ, suffix) {
+  bad <- idx[typ$unknown[idx]]
+  if (length(bad) == 0) return(idx)
+  kind <- typ$refused_kind[bad]
+  lab <- function(i) paste0("'", unique(typ$raw[i]), "'", collapse = ", ")
+  parts <- character(0)
+  i_smd <- bad[kind %in% "smd"]
+  i_vr <- bad[kind %in% "vr"]
+  i_other <- bad[is.na(kind)]
+  if (length(i_smd) > 0) {
+    parts <- c(parts, paste0(lab(i_smd), " does not say whether the value is a Cohen's d ",
+                             "or a Hedges' g: type 'd' or 'g'"))
+  }
+  if (length(i_vr) > 0) {
+    parts <- c(parts, paste0(lab(i_vr), " is a ratio of standard deviations on its natural ",
+                             "scale, which no route converts: enter its logarithm, typed ",
+                             "'logvr' (or 'logcvr' for a ratio of coefficients of variation)"))
+  }
+  if (length(i_other) > 0) {
+    parts <- c(parts, paste0(lab(i_other), " names no effect size measure the package ",
+                             "reads (type one of ",
+                             paste(c(.known_es_types(), .user_other_measures()), collapse = ", "),
+                             ")"))
+  }
+  warning(paste0(
+    length(bad), " user_es_", suffix, " row(s) were not used because of their ",
+    "user_es_original_measure_", suffix, " label: ", paste(parts, collapse = "; "),
+    ". Leave the label empty only when the value is already on the measure requested."),
+    call. = FALSE)
+  setdiff(idx, bad)
+}
+
 # Rows of `idx` typed as another measure of the package than `target`, refused with
 # one warning. `suffix` is "crude" or "adj".
-.user_refuse_other_measure <- function(idx, orig_type, target, suffix) {
+.user_refuse_other_measure <- function(idx, orig_type, target, suffix, raw = orig_type) {
   bad <- idx[orig_type[idx] %in% .user_other_measures() & orig_type[idx] != target]
   if (length(bad) > 0) {
+    # the label as typed ('cronbach_alpha'), not only its canonical type ('alpha')
+    lab <- ifelse(trimws(raw[bad]) == orig_type[bad], paste0("'", orig_type[bad], "'"),
+                  paste0("'", raw[bad], "' (read as '", orig_type[bad], "')"))
     warning(paste0(
       length(bad), " user_es_", suffix, " row(s) typed as ",
-      paste0("'", unique(orig_type[bad]), "'", collapse = ", "),
+      paste(unique(lab), collapse = ", "),
       " in user_es_original_measure_", suffix, " were not passed through: no conversion ",
       "to '", target, "' exists, and the value is not a '", target, "'."),
       call. = FALSE)
@@ -108,6 +205,8 @@
     "hr"  = , "loghr"  = "loghr",
     "r"   = "r",
     "z"   = "z",
+    "rp"  = "rp",
+    "zp"  = "zp",
     "rd"  = "rd",
     "nnt" = "nnt",
     NULL
@@ -118,11 +217,13 @@
 # t-based CIs; the entered slot must stay wald-z coherent with the recovered SE)
 .user_preserved_ci <- function(orig_measure_input, user_ci_lo, user_ci_up,
                                 es_val, se_val) {
-  orig <- tolower(as.character(orig_measure_input))
+  # the canonical type of .user_normalise_type(), not the raw cell: 'OR ' and 'odds
+  # ratio' are an OR here as in the dispatch (audit 2026-11-02b, C-02)
+  orig <- .user_normalise_type(orig_measure_input)$type
   user_gave_ci <- !is.na(user_ci_lo) & !is.na(user_ci_up)
   natural_ratio <- orig %in% c("or", "rr", "irr", "hr")
   # ratio originals without a user ci: converters already build log-scale CIs
-  additive <- orig %in% c("d", "g", "md", "dw", "gw", "mdw", "r", "z", "rd")
+  additive <- orig %in% c("d", "g", "md", "dw", "gw", "mdw", "r", "z", "rd", "rp", "zp")
 
   log_lo <- suppressWarnings(log(user_ci_lo))
   log_up <- suppressWarnings(log(user_ci_up))
@@ -135,7 +236,8 @@
                  es_val + qnorm(.975) * se_val, NA_real_)
   # A correlation entered with an SE and no CI: back-transformed Fisher interval
   # rather than r +/- 1.96 se, which can leave [-1, 1] (see es_from_pearson_r()).
-  is_r <- orig == "r" & !is.na(es_val) & !is.na(se_val) & abs(es_val) < 1
+  # a partial correlation's interval is built the same way (es_from_linreg_t())
+  is_r <- orig %in% c("r", "rp") & !is.na(es_val) & !is.na(se_val) & abs(es_val) < 1
   # atanh() only on the rows it is used for: ifelse() evaluates both branches on every
   # row, and any other user value outside [-1, 1] raised "NaNs produced" (audit
   # 2026-10-07)
@@ -174,7 +276,9 @@
 # to the B1/V-bounds checks). A user-supplied se is never overwritten.
 .user_cor_from_ci <- function(orig_type, user_es, user_se, user_ci_lo, user_ci_up,
                               es_val, se_val) {
-  idx <- which(orig_type == "r" &
+  # A partial correlation's interval is tanh(zp +/- 1.96 se) as well (es_from_linreg_t()
+  # builds its own so), so 'rp' is read the same way (audit 2026-11-02b, C-04).
+  idx <- which(orig_type %in% c("r", "rp") &
                  !is.na(user_ci_lo) & !is.na(user_ci_up) &
                  abs(user_ci_lo) < 1 & abs(user_ci_up) < 1 &
                  (is.na(user_se) | is.na(user_es)))
@@ -238,9 +342,16 @@
                                        baseline_risk, small_margin_prop,
                                        or_to_rr, or_to_cor, smd_to_cor,
                                        cor_to_smd, rr_to_or,
-                                       smd_var = "borenstein") {
+                                       smd_var = "borenstein",
+                                       sd_iv = NA_real_, unit_increase_iv = NA_real_,
+                                       unit_type = "raw_scale") {
   len <- length(es_val)
   no_reverse <- rep(FALSE, len)
+  # The inputs of cor_to_smd = "mathur", per row (audit 2026-11-02b, C-06): they were
+  # passed to .cor_to_smd_vec() as NA, so a user r or z never gave a d under mathur.
+  sd_iv <- rep_len(sd_iv, len)
+  unit_increase_iv <- rep_len(unit_increase_iv, len)
+  unit_type <- rep_len(unit_type, len)
 
   # A scalar argument and a per-row vector are both allowed (see
   # .user_method_by_row()); expanding once here lets every branch below index by row
@@ -339,6 +450,14 @@
     "r" = {
       r <- es_val
       r_se_user <- se_val
+      # The guard of the native correlation routes (es_from_pearson_r()): a correlation of
+      # +-1 is kept without a standard error, z or d, and one beyond +-1 is not a
+      # correlation. Unguarded, r = 1 gave z = Inf and d = 2.635 with an ordinary SE, and
+      # r = 1.2 a negative z SE and d = 6.6 (audit 2026-11-02b, C-05).
+      r_out <- !is.na(r) & abs(r) > 1
+      r[r_out] <- NA_real_
+      r_edge <- !is.na(r) & abs(r) >= 1
+      r_se_user[r_edge | r_out] <- NA_real_
       # n_sample with one arm determines the other (es_from_pearson_r() idiom); only
       # n_sample ALONE is split 50/50, and that split is never handed to the r -> d
       # inversion below (see .rtod_delta()).
@@ -347,12 +466,13 @@
       .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
       n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
 
-      nn <- which(!is.na(r) & !is.na(r_se_user) & !is.na(n_s))
+      nn <- which(!is.na(r) & !r_edge & !is.na(r_se_user) & !is.na(n_s))
       d_val <- d_se_val <- rep(NA_real_, len)
       if (length(nn) > 0) {
         d_res <- .cor_to_smd_vec(
           r = r[nn], r_se = r_se_user[nn], n_sample = n_s[nn],
-          sd_iv = NA, unit_increase_iv = NA, unit_type = NA,
+          sd_iv = sd_iv[nn], unit_increase_iv = unit_increase_iv[nn],
+          unit_type = unit_type[nn],
           # nn drops the rows with no se or no n, so the method column has to be
           # read at those row indices, not recycled onto the survivors.
           cor_to_smd = cor_to_smd[nn],
@@ -369,7 +489,7 @@
 
       es$r <- r
       es$r_se <- r_se_user
-      z_val <- atanh(r)
+      z_val <- ifelse(r_edge, NA_real_, atanh(ifelse(r_edge, 0, r)))
       z_se_val <- r_se_user / (1 - r^2)
       es$z <- z_val
       es$z_se <- z_se_val
@@ -385,6 +505,12 @@
       z_user <- es_val
       z_se_user <- se_val
       r <- tanh(z_user)
+      # tanh() reaches +-1 in double precision from |z| of about 19 (and at z = +-Inf):
+      # r is then kept without a standard error, z or d, as es_from_fisher_z() does. The
+      # z = 25 of a user row gave r_se = 0 and d_se = 0, an infinite weight (C-05).
+      r_edge <- !is.na(r) & abs(r) >= 1
+      z_user[r_edge] <- NA_real_
+      z_se_user[r_edge] <- NA_real_
       r_se_user <- z_se_user * (1 - r^2)  # inverse delta method
       # n_sample with one arm determines the other (es_from_pearson_r() idiom); only
       # n_sample ALONE is split 50/50, and that split is never handed to the r -> d
@@ -394,12 +520,13 @@
       .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
       n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
 
-      nn <- which(!is.na(r) & !is.na(r_se_user) & !is.na(n_s))
+      nn <- which(!is.na(r) & !r_edge & !is.na(r_se_user) & !is.na(n_s))
       d_val <- d_se_val <- rep(NA_real_, len)
       if (length(nn) > 0) {
         d_res <- .cor_to_smd_vec(
           r = r[nn], r_se = r_se_user[nn], n_sample = n_s[nn],
-          sd_iv = NA, unit_increase_iv = NA, unit_type = NA,
+          sd_iv = sd_iv[nn], unit_increase_iv = unit_increase_iv[nn],
+          unit_type = unit_type[nn],
           # nn drops the rows with no se or no n, so the method column has to be
           # read at those row indices, not recycled onto the survivors.
           cor_to_smd = cor_to_smd[nn],
@@ -423,6 +550,37 @@
       es$r_ci_lo <- tanh(es$z_ci_lo)
       es$r_ci_up <- tanh(es$z_ci_up)
       es
+    },
+    # A partial correlation and its Fisher z convert into each other exactly as r and z
+    # do (atanh / tanh, delta method on the SE, back-transformed interval), and into
+    # nothing else: a partial correlation is not a bivariate one (decided by the
+    # maintainer, 2026-11-02, Q6). The route refuses rp / zp under any other measure.
+    "rp" = {
+      rp <- es_val
+      rp_se <- se_val
+      rp_out <- !is.na(rp) & abs(rp) > 1
+      rp[rp_out] <- NA_real_
+      edge <- !is.na(rp) & abs(rp) >= 1
+      rp_se[edge | rp_out] <- NA_real_
+      zp <- ifelse(is.na(rp) | edge, NA_real_, atanh(ifelse(is.na(rp) | edge, 0, rp)))
+      zp_se <- rp_se / (1 - rp^2)
+      zp_lo <- zp - qnorm(.975) * zp_se
+      zp_up <- zp + qnorm(.975) * zp_se
+      data.frame(rp = rp, rp_se = rp_se, rp_ci_lo = tanh(zp_lo), rp_ci_up = tanh(zp_up),
+                 zp = zp, zp_se = zp_se, zp_ci_lo = zp_lo, zp_ci_up = zp_up)
+    },
+    "zp" = {
+      zp <- es_val
+      zp_se <- se_val
+      rp <- tanh(zp)
+      edge <- !is.na(rp) & abs(rp) >= 1
+      zp[edge] <- NA_real_
+      zp_se[edge] <- NA_real_
+      rp_se <- zp_se * (1 - rp^2)
+      zp_lo <- zp - qnorm(.975) * zp_se
+      zp_up <- zp + qnorm(.975) * zp_se
+      data.frame(rp = rp, rp_se = rp_se, rp_ci_lo = tanh(zp_lo), rp_ci_up = tanh(zp_up),
+                 zp = zp, zp_se = zp_se, zp_ci_lo = zp_lo, zp_ci_up = zp_up)
     },
     "rd" = {
       es_from_rd_se(rd = es_val, rd_se = se_val,
@@ -604,21 +762,38 @@
 #'   standard error or confidence interval is converted into a standardized mean
 #'   difference: `"borenstein"` (default) or `"hedges_olkin"` (see [es_from_md_se()]).
 #'   A d or g entered by the user keeps its own standard error.
+#' @param sd_iv standard deviation of the independent variable, for an entered r or z
+#'   converted with \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
+#' @param unit_type unit of \code{unit_increase_iv}: \code{"raw_scale"} (default) or
+#'   \code{"sd"}, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
 #' @param measure deprecated alias for \code{user_es_target_measure_crude}, kept for backward compatibility with metaConvert <= 1.0.3.
 #' @param user_es_measure_crude deprecated alias for \code{user_es_original_measure_crude}, kept for backward compatibility with metaConvert <= 1.0.3.
 #'
 #' @details
 #' This function takes an effect size reported by a study, with its standard error
-#' or 95% CI. When \code{user_es_original_measure_crude} is one of d, g, md, mdw, dw,
-#' gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or nnt, the value is
-#' converted into other measures; which ones depends on the measure entered (see
-#' Note). A value entered as prop, alpha, omega, icc, sem, rp, zp, logvr or logcvr is
-#' passed through unchanged only when it is the measure requested, and returned as NA
-#' with a warning otherwise. Any other label is passed through unchanged, with a
-#' warning. The sample sizes and the baseline risk are used only for the conversions.
+#' or 95% CI. The type entered in \code{user_es_original_measure_crude} is read without
+#' regard to case, spaces or punctuation, and common names are recognised ("odds
+#' ratio", "Hedges' g", "risk ratio", "mean difference", "correlation", ...). When it is
+#' one of d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd
+#' or nnt, the value is converted into other measures; which ones depends on the measure
+#' entered (see Note). A partial correlation (rp) and its Fisher's z (zp) are converted
+#' into each other only. A value entered as prop, alpha, omega, icc, sem, logvr or logcvr
+#' is passed through unchanged only when it is the measure requested. Under any other
+#' measure these values are returned as NA with a warning, and so is a value whose type
+#' names no measure ("smd" among them, since it does not say whether the value is a d or
+#' a g). A value with an empty type is passed through unchanged, as a value of the
+#' measure requested. The sample sizes and the baseline risk are used only for the
+#' conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
 #' enter the 95% CI bounds instead, they are log-transformed automatically.
+#'
+#' A correlation of 1 or -1 is kept without a standard error, so it is not pooled, and
+#' a value beyond 1 or -1 is returned as NA, as by \code{\link{es_from_pearson_r}}. With
+#' \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
+#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}.
 #'
 #' @note
 #' The entered measure decides which targets are reachable, and no entered measure
@@ -628,34 +803,39 @@
 #' columns that would allow it to be estimated). The combinations that return NA are:
 #'
 #' \itemize{
-#'  \item \strong{d, g, md, r, z} reach the SMD and correlation families and
+#'  \item \code{d}, \code{g}, \code{md}, \code{r} and \code{z} reach the SMD and correlation families and
 #'    \code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
 #'    \code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
 #'    \code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
 #'    entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
 #'    gives neither.
-#'  \item \strong{dw, gw} (within-subject SMD) reach the SMD family only:
+#'  \item \code{dw} and \code{gw} (within-subject SMD) reach the SMD family only:
 #'    \code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
 #'    \emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
 #'    \eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
 #'    \code{z}, \code{logor}, \code{logrr}, \code{nnt} and \code{rd} return NA: the
 #'    point-biserial and Cox maps both assume two independent groups of size
 #'    \code{n_exp} and \code{n_nexp}, so neither is defined for a paired SMD.
-#'  \item \strong{mdw} (within-subject raw mean difference) reaches \code{mdw} and
+#'  \item \code{mdw} (within-subject raw mean difference) reaches \code{mdw} and
 #'    \code{md} only. Standardizing it needs the within-subject standardizer, which is
 #'    not an input here; enter the value as \code{md} with \code{n_exp} and
 #'    \code{n_nexp} if the between-group standardization is what is wanted.
-#'  \item \strong{rr, logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
+#'  \item \code{rr} and \code{logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
 #'    only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
-#'  \item \strong{rd, nnt} likewise stay inside the binary family (\code{nnt},
+#'  \item \code{rd} and \code{nnt} likewise stay inside the binary family (\code{nnt},
 #'    \code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
-#'  \item \strong{irr, logirr, hr, loghr} are carried through unconverted: no other
+#'  \item \code{irr}, \code{logirr}, \code{hr} and \code{loghr} are carried through unconverted: no other
 #'    measure is identified from a rate or a hazard ratio without the underlying
 #'    time-to-event data.
-#'  \item Any \code{user_es_original_measure_crude} outside the list above is exported
-#'    unchanged, value and variance, with a warning, except for \code{measure = "alpha"},
-#'    \code{"omega"}, \code{"icc"} or \code{"prop"} under a non-identity transform, where
-#'    the value is refused (see \code{alpha_to_es} above).
+#'  \item \code{rp} and \code{zp} reach each other only.
+#'  \item A \code{user_es_original_measure_crude} that names no measure returns NA with a
+#'    warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
+#'    with a warning unless it is the measure requested. Otherwise such a value, and a
+#'    value with an empty type, is passed through unchanged, value and variance. An
+#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"} or
+#'    \code{"hr"}, whose analysis scale is the log scale, and every passthrough is
+#'    refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
+#'    \code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
 #' }
 #'
 #' @md
@@ -673,7 +853,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab Depends on the entered measure (see details)\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 23. User's input (crude)'\cr
+#'  \code{required input data} \tab See 'User's input'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -682,6 +862,8 @@
 #' dat = data.frame(user_es_original_measure_crude = "or", user_es_crude = 2.5,
 #'                  user_ci_lo_crude = 1.2, user_ci_up_crude = 5.2,
 #'                  n_exp = 120, n_nexp = 44)
+#' # the message on or_to_cor concerns the correlations computed beside g: without
+#' # n_cases or n_controls they fall back on "digby"
 #' summary(convert_df(dat, measure = "g"))
 es_from_user_crude <- function(user_es_original_measure_crude,
                                 user_es_crude, user_se_crude,
@@ -700,6 +882,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 prop_to_es = "raw",
                                 omega_to_es = "bonett",
                                 smd_var = "borenstein",
+                                sd_iv, unit_increase_iv, unit_type,
                                 measure, user_es_measure_crude) {
 
   # Backward compatibility with the pre-2.0 argument names (metaConvert <= 1.0.3,
@@ -732,22 +915,30 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # See R/internal_guards.R.
   baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(small_margin_prop)) small_margin_prop <- rep(NA_real_, len)
+  # The inputs of cor_to_smd = "mathur" for an entered r or z (audit 2026-11-02b, C-06).
+  if (missing(sd_iv)) sd_iv <- rep(NA_real_, len)
+  if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA_real_, len)
+  if (missing(unit_type)) unit_type <- rep(NA_character_, len)
   # The numeric companions were subset by row index without recycling, so a length-1
   # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
   # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
   # of estimates is recycled the same way.
   n_row <- .n_rows(user_es_original_measure_crude, user_es_crude, user_se_crude,
                    user_ci_lo_crude, user_ci_up_crude, n_exp, n_nexp, n_sample,
-                   n_cases, n_controls, baseline_risk, small_margin_prop)
+                   n_cases, n_controls, baseline_risk, small_margin_prop,
+                   sd_iv, unit_increase_iv, unit_type)
   .a <- .recycle_rows(list(
     user_es_original_measure_crude = user_es_original_measure_crude,
     user_es_crude = user_es_crude, user_se_crude = user_se_crude,
     user_ci_lo_crude = user_ci_lo_crude, user_ci_up_crude = user_ci_up_crude,
     n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample, n_cases = n_cases,
     n_controls = n_controls, baseline_risk = baseline_risk,
-    small_margin_prop = small_margin_prop), n_row, "es_from_user_crude")
+    small_margin_prop = small_margin_prop, sd_iv = sd_iv,
+    unit_increase_iv = unit_increase_iv, unit_type = unit_type), n_row, "es_from_user_crude")
   list2env(.a, environment())
   len <- n_row
+  # NA = raw units, as on the native correlation routes; an unreadable value stops
+  unit_type <- .unit_type_or_raw(unit_type, len)
 
   # es/se from ci bounds
   es_val <- ifelse(is.na(user_es_crude) &
@@ -784,7 +975,12 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   target <- unique(user_es_target_measure_crude)
   if (length(target) != 1) target <- target[1]
 
-  orig_type <- tolower(user_es_original_measure_crude)
+  # Folded and read through the synonym table (see .user_normalise_type()): 'OR ', 'odds
+  # ratio' and 'or' are one type. orig_type is relabelled below (or -> logor when the
+  # interval is read on the log scale); orig_entered keeps the type as entered.
+  typ <- .user_normalise_type(user_es_original_measure_crude)
+  orig_type <- typ$type
+  orig_entered <- orig_type
   known_types <- .known_es_types()
 
   # or/rr/irr/hr: the estimate and the standard error both belong on the log
@@ -933,13 +1129,16 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # mis-entry it targets only 21.0% of the time below 1 -- a likelihood ratio of
   # 0.38 for a firing there. The restriction removes the false alarms and leaves
   # the half of the check that works untouched.
-  ratio_se_check <- which(orig_type %in% c("or", "rr") &
+  # On the type as entered: irr / hr carrying an SE are relabelled logirr / loghr above,
+  # and the check was limited to or / rr, so a hazard ratio, the measure that has no
+  # other route, was never warned (audit 2026-11-02b, C-08).
+  ratio_se_check <- which(orig_entered %in% c("or", "rr", "irr", "hr") &
                            !is.na(user_se_crude) & !is.na(user_es_crude) &
                            user_es_crude > 1 & user_se_crude > user_es_crude)
   if (length(ratio_se_check) > 0) {
     warning(paste0(
-      "For rows with user_es_original_measure_crude = 'or'/'rr', ",
-      "user_se_crude must be on the log scale (SE of logOR/logRR), ",
+      "For rows with user_es_original_measure_crude = 'or'/'rr'/'irr'/'hr', ",
+      "user_se_crude must be on the log scale (SE of logOR/logRR/logIRR/logHR), ",
       "not the natural scale. Detected SE > ES in ",
       length(ratio_se_check), " row(s), which suggests the SE may be ",
       "on the natural scale. If so, provide CI bounds instead and the ",
@@ -947,18 +1146,11 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     ))
   }
 
-  has_known_type <- !is.na(orig_type) & orig_type %in% known_types
-  has_unknown_type <- !is.na(orig_type) & !(orig_type %in% known_types)
-
-  if (any(has_unknown_type)) {
-    unknown_vals <- unique(orig_type[has_unknown_type])
-    warning(paste0(
-      "Unknown user_es_original_measure_crude values: ",
-      paste(unknown_vals, collapse = ", "),
-      ". No conversion applied for these rows. Known types: ",
-      paste(known_types, collapse = ", "), "."
-    ))
-  }
+  # rp and zp convert into each other only (see the "rp" branch of
+  # .dispatch_user_conversion()); under any other measure they are refused below with
+  # the other measures of .user_other_measures().
+  rpzp_ok <- !is.na(orig_type) & orig_type %in% c("rp", "zp") & target %in% c("rp", "zp")
+  has_known_type <- (!is.na(orig_type) & orig_type %in% known_types) | rpzp_ok
 
   res <- data.frame(info_used = rep("user_input_crude", len))
 
@@ -968,15 +1160,20 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   res[[paste0(target, "_ci_up")]] <- rep(NA_real_, len)
 
   passthrough_idx <- which(!has_known_type & !is.na(es_val))
+  # A label that names no measure is refused (Q2 = A); the "Unknown ... No conversion
+  # applied" warning that used to precede a passthrough is gone with it (MAIN-03: it was
+  # also raised for 'alpha' under measure = "alpha", a value correctly passed through).
+  passthrough_idx <- .user_refuse_unknown_label(passthrough_idx, typ, "crude")
+  passthrough_idx <- .user_refuse_other_measure(passthrough_idx, orig_type, target, "crude",
+                                                raw = typ$raw)
   # convert_df() normalises measure = "or"/"rr"/"irr"/"hr" to the LOG-scale target,
-  # so a value with an unrecognised or blank type would be copied unconverted into a
-  # log column: 2.5 typed 'ror' (or untyped) under measure = "or" reached summary()
-  # as OR = 12.18 with a natural-scale CI-derived SE, and a blank type raised no
-  # warning at all (AUDIT-2026-09-07). No scale makes an untyped value right there,
-  # so refuse the passthrough, as .user_passthrough_blocked() does for alpha/icc/prop.
+  # so a value with a blank type would be copied unconverted into a log column: 2.5
+  # untyped under measure = "or" reached summary() as OR = 12.18 with a natural-scale
+  # CI-derived SE (AUDIT-2026-09-07). No scale makes an untyped value right there, so
+  # refuse the passthrough, as .user_passthrough_blocked() does for alpha/icc/prop.
   if (length(passthrough_idx) > 0 && target %in% c("logor", "logrr", "logirr", "loghr")) {
     warning(paste0(
-      length(passthrough_idx), " user_es_crude row(s) carry an unrecognised or blank ",
+      length(passthrough_idx), " user_es_crude row(s) carry a blank ",
       "user_es_original_measure_crude under a ratio measure and were not passed through: ",
       "the requested column is on the log scale, and a value of unknown scale cannot ",
       "be right there (2.5 read as log(OR) is an OR of 12.2). Type the value as '",
@@ -984,7 +1181,6 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       call. = FALSE)
     passthrough_idx <- integer(0)
   }
-  passthrough_idx <- .user_refuse_other_measure(passthrough_idx, orig_type, target, "crude")
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.
   if (length(passthrough_idx) > 0 &&
@@ -1022,7 +1218,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       smd_to_cor = .user_method_by_row(smd_to_cor, idx, len),
       cor_to_smd = .user_method_by_row(cor_to_smd, idx, len),
       rr_to_or = .user_method_by_row(rr_to_or, idx, len),
-      smd_var = .user_method_by_row(smd_var, idx, len)
+      smd_var = .user_method_by_row(smd_var, idx, len),
+      sd_iv = sd_iv[idx], unit_increase_iv = unit_increase_iv[idx],
+      unit_type = unit_type[idx]
     )
 
     if (!is.null(converted)) {
@@ -1049,8 +1247,12 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       lo_col <- paste0(prefix, "_ci_lo")
       up_col <- paste0(prefix, "_ci_up")
       if (!lo_col %in% names(res) || !up_col %in% names(res)) next
-      res[[lo_col]][idx] <- pres$lo[idx]
-      res[[up_col]][idx] <- pres$up[idx]
+      # a correlation the guard refused (|r| >= 1) gets no interval back (C-05)
+      idx_p <- if (prefix %in% c("r", "z", "rp", "zp")) {
+        idx[!is.na(res[[paste0(prefix, "_se")]][idx])]
+      } else idx
+      res[[lo_col]][idx_p] <- pres$lo[idx_p]
+      res[[up_col]][idx_p] <- pres$up[idx_p]
     }
   }
 
@@ -1099,22 +1301,38 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   standard error or confidence interval is converted into a standardized mean
 #'   difference: `"borenstein"` (default) or `"hedges_olkin"` (see [es_from_md_se()]).
 #'   A d or g entered by the user keeps its own standard error.
+#' @param sd_iv standard deviation of the independent variable, for an entered r or z
+#'   converted with \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
+#' @param unit_increase_iv size of the increase in the independent variable that the
+#'   Cohen's d describes, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
+#' @param unit_type unit of \code{unit_increase_iv}: \code{"raw_scale"} (default) or
+#'   \code{"sd"}, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
 #' @param measure deprecated alias for \code{user_es_target_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.
 #' @param user_es_measure_adj deprecated alias for \code{user_es_original_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.
 #'
 #' @details
 #' This function takes an adjusted effect size reported by a study, with its
-#' standard error or 95% CI. When \code{user_es_original_measure_adj} is one of d,
-#' g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd or
-#' nnt, the value is converted into other measures; which ones depends on the
-#' measure entered (see Note). A value entered as prop, alpha, omega, icc, sem, rp, zp,
-#' logvr or logcvr is passed through unchanged only when it is the measure requested,
-#' and returned as NA with a warning otherwise. Any other label is passed through
-#' unchanged, with a warning. The sample sizes and the baseline risk are used only for
-#' the conversions.
+#' standard error or 95% CI. The type entered in \code{user_es_original_measure_adj} is
+#' read without regard to case, spaces or punctuation, and common names are recognised
+#' ("odds ratio", "Hedges' g", "risk ratio", "mean difference", "correlation", ...).
+#' When it is one of d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr,
+#' loghr, r, z, rd or nnt, the value is converted into other measures; which ones depends
+#' on the measure entered (see Note). A partial correlation (rp) and its Fisher's z (zp)
+#' are converted into each other only. A value entered as prop, alpha, omega, icc, sem,
+#' logvr or logcvr is passed through unchanged only when it is the measure requested.
+#' Under any other measure these values are returned as NA with a warning, and so is a
+#' value whose type names no measure ("smd" among them, since it does not say whether
+#' the value is a d or a g). A value with an empty type is passed through unchanged, as
+#' a value of the measure requested. The sample sizes and the baseline risk are used
+#' only for the conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
 #' enter the 95% CI bounds instead, they are log-transformed automatically.
+#'
+#' A correlation of 1 or -1 is kept without a standard error, so it is not pooled, and
+#' a value beyond 1 or -1 is returned as NA, as by \code{\link{es_from_pearson_r}}. With
+#' \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
+#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}.
 #'
 #' @note
 #' The entered measure decides which targets are reachable, and no entered measure
@@ -1124,34 +1342,39 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' columns that would allow it to be estimated). The combinations that return NA are:
 #'
 #' \itemize{
-#'  \item \strong{d, g, md, r, z} reach the SMD and correlation families and
+#'  \item \code{d}, \code{g}, \code{md}, \code{r} and \code{z} reach the SMD and correlation families and
 #'    \code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
 #'    \code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
 #'    \code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
 #'    entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
 #'    gives neither.
-#'  \item \strong{dw, gw} (within-subject SMD) reach the SMD family only:
+#'  \item \code{dw} and \code{gw} (within-subject SMD) reach the SMD family only:
 #'    \code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
 #'    \emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
 #'    \eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
 #'    \code{z}, \code{logor}, \code{logrr}, \code{nnt} and \code{rd} return NA: the
 #'    point-biserial and Cox maps both assume two independent groups of size
 #'    \code{n_exp} and \code{n_nexp}, so neither is defined for a paired SMD.
-#'  \item \strong{mdw} (within-subject raw mean difference) reaches \code{mdw} and
+#'  \item \code{mdw} (within-subject raw mean difference) reaches \code{mdw} and
 #'    \code{md} only. Standardizing it needs the within-subject standardizer, which is
 #'    not an input here; enter the value as \code{md} with \code{n_exp} and
 #'    \code{n_nexp} if the between-group standardization is what is wanted.
-#'  \item \strong{rr, logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
+#'  \item \code{rr} and \code{logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
 #'    only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
-#'  \item \strong{rd, nnt} likewise stay inside the binary family (\code{nnt},
+#'  \item \code{rd} and \code{nnt} likewise stay inside the binary family (\code{nnt},
 #'    \code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
-#'  \item \strong{irr, logirr, hr, loghr} are carried through unconverted: no other
+#'  \item \code{irr}, \code{logirr}, \code{hr} and \code{loghr} are carried through unconverted: no other
 #'    measure is identified from a rate or a hazard ratio without the underlying
 #'    time-to-event data.
-#'  \item Any \code{user_es_original_measure_adj} outside the list above is exported
-#'    unchanged, value and variance, with a warning, except for \code{measure = "alpha"},
-#'    \code{"omega"}, \code{"icc"} or \code{"prop"} under a non-identity transform, where
-#'    the value is refused (see \code{alpha_to_es} above).
+#'  \item \code{rp} and \code{zp} reach each other only.
+#'  \item A \code{user_es_original_measure_adj} that names no measure returns NA with a
+#'    warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
+#'    with a warning unless it is the measure requested. Otherwise such a value, and a
+#'    value with an empty type, is passed through unchanged, value and variance. An
+#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"} or
+#'    \code{"hr"}, whose analysis scale is the log scale, and every passthrough is
+#'    refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
+#'    \code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
 #' }
 #'
 #' @md
@@ -1169,7 +1392,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab Depends on the entered measure (see details)\cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 24. User's input (adjusted)'\cr
+#'  \code{required input data} \tab See 'Adjusted: User's input'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -1178,6 +1401,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' dat = data.frame(user_es_original_measure_adj = "or", user_es_adj = 2.5,
 #'                  user_ci_lo_adj = 1.2, user_ci_up_adj = 5.2,
 #'                  n_exp = 120, n_nexp = 44)
+#' # the message on or_to_cor concerns the correlations computed beside g: without
+#' # n_cases or n_controls they fall back on "digby"
 #' summary(convert_df(dat, measure = "g"))
 es_from_user_adj <- function(user_es_original_measure_adj,
                               user_es_adj, user_se_adj,
@@ -1196,6 +1421,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               prop_to_es = "raw",
                               omega_to_es = "bonett",
                               smd_var = "borenstein",
+                              sd_iv, unit_increase_iv, unit_type,
                               measure, user_es_measure_adj) {
 
   # Backward compatibility with the pre-2.0 argument names (metaConvert <= 1.0.3):
@@ -1228,22 +1454,30 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # See R/internal_guards.R.
   baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(small_margin_prop)) small_margin_prop <- rep(NA_real_, len)
+  # The inputs of cor_to_smd = "mathur" for an entered r or z (audit 2026-11-02b, C-06).
+  if (missing(sd_iv)) sd_iv <- rep(NA_real_, len)
+  if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA_real_, len)
+  if (missing(unit_type)) unit_type <- rep(NA_character_, len)
   # The numeric companions were subset by row index without recycling, so a length-1
   # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
   # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
   # of estimates is recycled the same way.
   n_row <- .n_rows(user_es_original_measure_adj, user_es_adj, user_se_adj,
                    user_ci_lo_adj, user_ci_up_adj, n_exp, n_nexp, n_sample,
-                   n_cases, n_controls, baseline_risk, small_margin_prop)
+                   n_cases, n_controls, baseline_risk, small_margin_prop,
+                   sd_iv, unit_increase_iv, unit_type)
   .a <- .recycle_rows(list(
     user_es_original_measure_adj = user_es_original_measure_adj,
     user_es_adj = user_es_adj, user_se_adj = user_se_adj,
     user_ci_lo_adj = user_ci_lo_adj, user_ci_up_adj = user_ci_up_adj,
     n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample, n_cases = n_cases,
     n_controls = n_controls, baseline_risk = baseline_risk,
-    small_margin_prop = small_margin_prop), n_row, "es_from_user_adj")
+    small_margin_prop = small_margin_prop, sd_iv = sd_iv,
+    unit_increase_iv = unit_increase_iv, unit_type = unit_type), n_row, "es_from_user_adj")
   list2env(.a, environment())
   len <- n_row
+  # NA = raw units, as on the native correlation routes; an unreadable value stops
+  unit_type <- .unit_type_or_raw(unit_type, len)
 
   es_val <- ifelse(is.na(user_es_adj) &
                     !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj),
@@ -1275,7 +1509,10 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   target <- unique(user_es_target_measure_adj)
   if (length(target) != 1) target <- target[1]
 
-  orig_type <- tolower(user_es_original_measure_adj)
+  # See es_from_user_crude() and .user_normalise_type().
+  typ <- .user_normalise_type(user_es_original_measure_adj)
+  orig_type <- typ$type
+  orig_entered <- orig_type
   known_types <- .known_es_types()
 
   # See es_from_user_crude() above: the se is derived from the ci only when the
@@ -1409,13 +1646,15 @@ es_from_user_adj <- function(user_es_original_measure_adj,
 
   # See es_from_user_crude() above: only above 1 does the comparison of a
   # log-scale se against a natural-scale ratio carry any information.
-  ratio_se_check <- which(orig_type %in% c("or", "rr") &
+  # See es_from_user_crude() above: on the type as entered, and for the four ratios
+  # (audit 2026-11-02b, C-08).
+  ratio_se_check <- which(orig_entered %in% c("or", "rr", "irr", "hr") &
                            !is.na(user_se_adj) & !is.na(user_es_adj) &
                            user_es_adj > 1 & user_se_adj > user_es_adj)
   if (length(ratio_se_check) > 0) {
     warning(paste0(
-      "For rows with user_es_original_measure_adj = 'or'/'rr', ",
-      "user_se_adj must be on the log scale (SE of logOR/logRR), ",
+      "For rows with user_es_original_measure_adj = 'or'/'rr'/'irr'/'hr', ",
+      "user_se_adj must be on the log scale (SE of logOR/logRR/logIRR/logHR), ",
       "not the natural scale. Detected SE > ES in ",
       length(ratio_se_check), " row(s), which suggests the SE may be ",
       "on the natural scale. If so, provide CI bounds instead and the ",
@@ -1423,18 +1662,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     ))
   }
 
-  has_known_type <- !is.na(orig_type) & orig_type %in% known_types
-  has_unknown_type <- !is.na(orig_type) & !(orig_type %in% known_types)
-
-  if (any(has_unknown_type)) {
-    unknown_vals <- unique(orig_type[has_unknown_type])
-    warning(paste0(
-      "Unknown user_es_original_measure_adj values: ",
-      paste(unknown_vals, collapse = ", "),
-      ". No conversion applied for these rows. Known types: ",
-      paste(known_types, collapse = ", "), "."
-    ))
-  }
+  # See es_from_user_crude(): rp and zp convert into each other only.
+  rpzp_ok <- !is.na(orig_type) & orig_type %in% c("rp", "zp") & target %in% c("rp", "zp")
+  has_known_type <- (!is.na(orig_type) & orig_type %in% known_types) | rpzp_ok
 
   res <- data.frame(info_used = rep("user_input_adj", len))
 
@@ -1444,15 +1674,14 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   res[[paste0(target, "_ci_up")]] <- rep(NA_real_, len)
 
   passthrough_idx <- which(!has_known_type & !is.na(es_val))
-  # convert_df() normalises measure = "or"/"rr"/"irr"/"hr" to the LOG-scale target,
-  # so a value with an unrecognised or blank type would be copied unconverted into a
-  # log column: 2.5 typed 'ror' (or untyped) under measure = "or" reached summary()
-  # as OR = 12.18 with a natural-scale CI-derived SE, and a blank type raised no
-  # warning at all (AUDIT-2026-09-07). No scale makes an untyped value right there,
-  # so refuse the passthrough, as .user_passthrough_blocked() does for alpha/icc/prop.
+  # See es_from_user_crude(): a label that names no measure is refused (Q2 = A).
+  passthrough_idx <- .user_refuse_unknown_label(passthrough_idx, typ, "adj")
+  passthrough_idx <- .user_refuse_other_measure(passthrough_idx, orig_type, target, "adj",
+                                                raw = typ$raw)
+  # See es_from_user_crude(): a blank type cannot be right in a log column.
   if (length(passthrough_idx) > 0 && target %in% c("logor", "logrr", "logirr", "loghr")) {
     warning(paste0(
-      length(passthrough_idx), " user_es_adj row(s) carry an unrecognised or blank ",
+      length(passthrough_idx), " user_es_adj row(s) carry a blank ",
       "user_es_original_measure_adj under a ratio measure and were not passed through: ",
       "the requested column is on the log scale, and a value of unknown scale cannot ",
       "be right there (2.5 read as log(OR) is an OR of 12.2). Type the value as '",
@@ -1460,7 +1689,6 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       call. = FALSE)
     passthrough_idx <- integer(0)
   }
-  passthrough_idx <- .user_refuse_other_measure(passthrough_idx, orig_type, target, "adj")
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.
   if (length(passthrough_idx) > 0 &&
@@ -1498,7 +1726,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       smd_to_cor = .user_method_by_row(smd_to_cor, idx, len),
       cor_to_smd = .user_method_by_row(cor_to_smd, idx, len),
       rr_to_or = .user_method_by_row(rr_to_or, idx, len),
-      smd_var = .user_method_by_row(smd_var, idx, len)
+      smd_var = .user_method_by_row(smd_var, idx, len),
+      sd_iv = sd_iv[idx], unit_increase_iv = unit_increase_iv[idx],
+      unit_type = unit_type[idx]
     )
 
     if (!is.null(converted)) {
@@ -1525,8 +1755,12 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       lo_col <- paste0(prefix, "_ci_lo")
       up_col <- paste0(prefix, "_ci_up")
       if (!lo_col %in% names(res) || !up_col %in% names(res)) next
-      res[[lo_col]][idx] <- pres$lo[idx]
-      res[[up_col]][idx] <- pres$up[idx]
+      # a correlation the guard refused (|r| >= 1) gets no interval back (C-05)
+      idx_p <- if (prefix %in% c("r", "z", "rp", "zp")) {
+        idx[!is.na(res[[paste0(prefix, "_se")]][idx])]
+      } else idx
+      res[[lo_col]][idx_p] <- pres$lo[idx_p]
+      res[[up_col]][idx_p] <- pres$up[idx_p]
     }
   }
 

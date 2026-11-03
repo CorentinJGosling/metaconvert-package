@@ -66,7 +66,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 19. Adjusted: Means and dispersion'\cr
+\code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -79,7 +79,7 @@ This function converts the adjusted means standard errors of two independent gro
 into standard deviations,
 and then relies on the calculations of the \code{\link{es_from_ancova_means_sd}} function.
 
-\strong{To convert the standard errors into standard deviations}, the following formula is used.
+The standard errors are converted into standard deviations with:
 \deqn{ancova\_mean\_sd\_exp = ancova\_mean\_se\_exp * \sqrt{n\_exp}}
 \deqn{ancova\_mean\_sd\_nexp = ancova\_mean\_se\_nexp * \sqrt{n\_nexp}}
 Calculations of the \code{\link{es_from_ancova_means_sd}()} are then applied.

@@ -80,7 +80,9 @@ test_that("alpha, omega and the ICC are bounded above only", {
                   user_ci_lo_crude = c(0.80, -0.60), user_ci_up_crude = c(1.05, 0.50),
                   n_sample = 50, user_es_original_measure_crude = "alpha")
   iv <- .ur_issues(a, "alpha")
-  expect_match(iv[1], "valid range of Cronbach's alpha: 'user_ci_up_crude' = 1.05 (valid: <= 1)",
+  # re-pinned 2026-11-02 (audit FX4a, E-03): no apostrophe before the quoted column, which
+  # routes the message
+  expect_match(iv[1], "valid range of an alpha coefficient: 'user_ci_up_crude' = 1.05 (valid: <= 1)",
                fixed = TRUE)
   # a negative lower bound is not out of range for alpha
   expect_false(grepl(.ur_msg, iv[2]))

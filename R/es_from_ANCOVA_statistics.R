@@ -28,7 +28,7 @@
 #' Hedges' g (G) from the t-value of an ANCOVA (binary predictor).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate a Cohen's d** the formula used is (table 12.3 in Cooper):
+#' Cohen's d is (Borenstein, 2009, table 12.3):
 #' \deqn{cohen\_d =  ancova\_t* \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}\sqrt{1 - cov\_outcome\_r^2}}
 #'
 #' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
@@ -44,7 +44,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 18. Adjusted: ANCOVA statistics, eta-squared'\cr
+#'  \code{required input data} \tab See 'Adjusted: ANCOVA statistics, eta-squared'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -59,7 +59,7 @@
 #' the residual standard deviation, are reported. See Lai and Kelley (2012).
 #'
 #' @references
-#' Cooper, H., Hedges, L. V., & Valentine, J. C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Lai, K., & Kelley, K. (2012). Accuracy in parameter estimation for ANCOVA and ANOVA contrasts: Sample size planning via narrow confidence intervals. British Journal of Mathematical and Statistical Psychology, 65(2), 350-370.
 #'
@@ -71,6 +71,10 @@
 #' es_from_ancova_t(ancova_t = 2, cov_outcome_r = 0.2, n_cov_ancova = 3, n_exp = 20, n_nexp = 20)
 es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_t) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("ancova_t", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
+                          "smd_to_cor", "smd_var", "reverse_ancova_t"),
+                        environment(), "es_from_ancova_t")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_t)) reverse_ancova_t <- rep(FALSE, length(ancova_t))
@@ -119,7 +123,7 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #' Hedges' g (G) from the F-value of an ANCOVA (binary predictor).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate a Cohen's d** the formula used is (table 12.3 in Cooper):
+#' Cohen's d is (Borenstein, 2009, table 12.3):
 #' \deqn{cohen\_d =  \sqrt{ancova\_f * \frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}} * \sqrt{1 - cov\_outcome\_r^2}}
 #'
 #' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
@@ -135,13 +139,13 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 18. Adjusted: ANCOVA statistics, eta-squared'\cr
+#'  \code{required input data} \tab See 'Adjusted: ANCOVA statistics, eta-squared'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L. V., & Valentine, J. C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @note
 #' This function has to assume that the two groups were balanced on the covariate; when
@@ -156,6 +160,10 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #' es_from_ancova_f(ancova_f = 4, cov_outcome_r = 0.2, n_cov_ancova = 3, n_exp = 20, n_nexp = 20)
 es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_f) {
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("ancova_f", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
+                          "smd_to_cor", "smd_var", "reverse_ancova_f"),
+                        environment(), "es_from_ancova_f")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   ancova_f <- .nonneg_or_na(ancova_f)   # an F cannot be negative
@@ -204,13 +212,13 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #' This function converts the p-value of an ANCOVA (binary predictor) into a t value,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_t}()} function.
 #'
-#' **To convert the p-value into a t-value,** the following formula is used (table 12.3 in Cooper):
+#' The p-value is converted into a t-value with (Borenstein, 2009, table 12.3):
 #' \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
 #' \deqn{t = | qt(ancova\_t\_pval/2, df = df) |}
 #' Then, calculations of the \code{\link{es_from_ancova_t}()} are applied.
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @return
 #' A data frame with one row per input value. Each effect size measure listed below
@@ -223,7 +231,7 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 18. Adjusted: ANCOVA statistics, eta-squared'\cr
+#'  \code{required input data} \tab See 'Adjusted: ANCOVA statistics, eta-squared'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -244,6 +252,11 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #' )
 es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_exp, n_nexp,
                                   smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_t_pval) {
+  # every per-row argument recycled before qt() can recycle the p-value silently
+  # (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("ancova_t_pval", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
+                          "smd_to_cor", "smd_var", "reverse_ancova_t_pval"),
+                        environment(), "es_from_ancova_t_pval")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_t_pval)) reverse_ancova_t_pval <- rep(FALSE, length(ancova_t_pval))
@@ -296,13 +309,13 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
 #' This function converts the p-value of an ANCOVA (binary predictor) into a t value,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_t}()} function.
 #'
-#' **To convert the p-value into a t-value,** the following formula is used (table 12.3 in Cooper):
+#' The p-value is converted into a t-value with (Borenstein, 2009, table 12.3):
 #' \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
 #' \deqn{t = | qt(ancova\_f\_pval/2, df = df) |}
 #' Then, calculations of the \code{\link{es_from_ancova_t}()} are applied.
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @return
 #' A data frame with one row per input value. Each effect size measure listed below
@@ -315,7 +328,7 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 18. Adjusted: ANCOVA statistics, eta-squared'\cr
+#'  \code{required input data} \tab See 'Adjusted: ANCOVA statistics, eta-squared'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -336,6 +349,11 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
 #' )
 es_from_ancova_f_pval <- function(ancova_f_pval, cov_outcome_r, n_cov_ancova, n_exp, n_nexp,
                                   smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_f_pval) {
+  # every per-row argument recycled before qt() can recycle the p-value silently
+  # (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("ancova_f_pval", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
+                          "smd_to_cor", "smd_var", "reverse_ancova_f_pval"),
+                        environment(), "es_from_ancova_f_pval")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_f_pval)) reverse_ancova_f_pval <- rep(FALSE, length(ancova_f_pval))

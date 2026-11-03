@@ -37,7 +37,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab N/A\cr
 \tab \cr
-\code{required input data} \tab See 'Section 5. Incidence Rate Ratio'\cr
+\code{required input data} \tab See 'Incidence Rate Ratio'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -49,7 +49,7 @@ Convert the number of cases and the person-time of disease-free observation in t
 This function estimates the incidence rate ratio from the number of cases and
 the person-time of disease-free observation in two independent groups.
 
-\strong{The formulas used to obtain the IRR and its standard error} are (Cochrane Handbook, section 6.7.1):
+The IRR and its standard error are (Cochrane Handbook, section 6.7.1):
 \deqn{logirr = log(\frac{n\_cases\_exp / time\_exp}{n\_cases\_nexp / time\_nexp})}
 \deqn{logirr\_se = \sqrt{\frac{1}{n\_cases\_exp} + \frac{1}{n\_cases\_nexp}}}
 When either arm has zero events, 0.5 is added to both counts before the ratio and
@@ -58,14 +58,14 @@ default, and the rate analogue of the correction applied to a 2x2 table with an
 empty cell). The incidence rate difference and the person-time NNT below use the
 same corrected counts (the \code{metafor::escalc(measure = "IRD")} default).
 
-\strong{To estimate a person-time NNT} (Mayne et al., 2006), the following formulas are used:
+A person-time NNT is estimated with (Mayne et al., 2006):
 \deqn{ird = baseline\_rate \times (1 - irr)}
 \deqn{nnt = \frac{1}{ird}}
 where \code{ird} is the incidence rate difference and \code{baseline_rate} is the
 incidence rate in the control group. The incidence rate difference is returned in the
 \code{rd}, \code{rd_se}, \code{rd_ci_lo} and \code{rd_ci_up} columns.
 
-\strong{To estimate the standard error of the IRD}, two formulas are used.
+Two formulas are used for the standard error of the IRD.
 When \code{baseline_rate} is missing:
 \deqn{ird\_se = \sqrt{\frac{n\_cases\_exp}{time\_exp^2} + \frac{n\_cases\_nexp}{time\_nexp^2}}}
 When \code{baseline_rate} is entered by users, the delta method is used:
@@ -80,5 +80,5 @@ es_from_cases_time(
 \references{
 Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 
-Mayne, T. J., Whalen, E., & Rost, K. (2006). Annualized was found better than absolute risk reduction in the calculation of number needed to treat in chronic conditions. Journal of clinical epidemiology, 59(3), 217-223.
+Mayne, T. J., Whalen, E., & Vu, A. (2006). Annualized was found better than absolute risk reduction in the calculation of number needed to treat in chronic conditions. Journal of Clinical Epidemiology, 59(3), 217-223. https://doi.org/10.1016/j.jclinepi.2005.07.006
 }

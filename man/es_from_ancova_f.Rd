@@ -57,7 +57,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 18. Adjusted: ANCOVA statistics, eta-squared'\cr
+\code{required input data} \tab See 'Adjusted: ANCOVA statistics, eta-squared'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -70,7 +70,7 @@ This function first computes an "adjusted" Cohen's d (D), and
 Hedges' g (G) from the F-value of an ANCOVA (binary predictor).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate a Cohen's d} the formula used is (table 12.3 in Cooper):
+Cohen's d is (Borenstein, 2009, table 12.3):
 \deqn{cohen\_d =  \sqrt{ancova\_f * \frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}} * \sqrt{1 - cov\_outcome\_r^2}}
 
 The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
@@ -84,5 +84,5 @@ they were not, the effect size and its standard error are both attenuated. Prefe
 es_from_ancova_f(ancova_f = 4, cov_outcome_r = 0.2, n_cov_ancova = 3, n_exp = 20, n_nexp = 20)
 }
 \references{
-Cooper, H., Hedges, L. V., & Valentine, J. C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 }

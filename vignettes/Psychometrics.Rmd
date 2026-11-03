@@ -220,7 +220,7 @@ The confidence bounds swap when back-transforming, because $1 - \exp(x)$ is a de
 ```
 
 <div style="background:#fff4f4;border-left:4px solid #c0392b;padding:0.6em 1em;margin:1em 0;">
-**Do not use `metafor::transf.iabt` on `metaConvert` output.** `metafor`'s `measure = "ABT"` stores $-\ln(1-\alpha)$, whereas `metaConvert` follows Bonett (2002) and stores $+\ln(1-\alpha)$. The standard errors are identical but every sign is opposite. For alphas between 0 and 1, `metaConvert`'s values are negative, and `transf.iabt`, which sets negative inputs to zero, maps the whole pool to exactly `0`, with no error, no warning and no `NA`. Use `reliability_backtransform()`.
+Do not use `metafor::transf.iabt` on `metaConvert` output. `metafor`'s `measure = "ABT"` stores $-\ln(1-\alpha)$, whereas `metaConvert` follows Bonett (2002) and stores $+\ln(1-\alpha)$. The standard errors are identical but every sign is opposite. For alphas between 0 and 1, `metaConvert`'s values are negative, and `transf.iabt`, which sets negative inputs to zero, maps the whole pool to exactly `0`, with no error, no warning and no `NA`. Use `reliability_backtransform()`.
 </div>
 
 Reliability is a property of scores in a sample, so a reliability generalization usually reports the prediction interval, the alpha to expect in a new sample. `reliability_backtransform()` returns it as `reliability_pi_lo` / `reliability_pi_up` whenever the fitted model has one. Do not read $I^2$ as a measure of disagreement between the alphas (see *Heterogeneity and publication bias* below).
@@ -277,7 +277,7 @@ Funnel plots, trim-and-fill and Egger's test do not apply either. They look for 
 
 # McDonald's omega
 
-Omega is often preferred to alpha because it does not assume equal loadings (essential tau-equivalence). Its standard error cannot be computed from $n$ and $k$: the alpha formulas rest on the assumption omega drops, and they are too small where omega is chosen over alpha (see `?es_from_omega`). The recommended interval is a bootstrap one computed from the raw data (Kelley & Pornprasertmanit, 2016), so `es_from_omega()` takes the uncertainty from the study, `omega_se` (natural scale) or `omega_ci_lo` / `omega_ci_up`:
+Omega is often preferred to alpha because it does not assume equal loadings (essential tau-equivalence). Its standard error cannot be computed from $n$ and $k$ alone: the alpha formulas were derived for equal loadings, the assumption omega drops, so they have no theoretical basis for omega, although no direction of their error is established (see `?es_from_omega`). The recommended interval is a bootstrap one computed from the raw data (Kelley & Pornprasertmanit, 2016), so `es_from_omega()` takes the uncertainty from the study, `omega_se` (natural scale) or `omega_ci_lo` / `omega_ci_up`:
 
 ```{r}
 dat_omega <- data.frame(
@@ -351,9 +351,9 @@ summary(convert_df(mixed_mat, measure = "omega", verbose = FALSE,
 
 Neither can be detected once the number is in the dataset.
 
-Do not recompute omega from a printed table of loadings unless the residual variances are printed too. With `lavaan`'s `std.lv = TRUE`, the factor variance is fixed to 1 but the items are not standardized, so assuming $\theta_j = 1 - \lambda_j^2$ gives 0.77 for the worked example of Flora (2020), whose omega is 0.60.
+Do not recompute omega from a printed table of loadings unless the residual variances are printed too. With `lavaan`'s `std.lv = TRUE`, the factor variance is fixed to 1 but the items are not standardized, so assuming $\theta_j = 1 - \lambda_j^2$ gives 0.77 for the one-factor example of Flora (2020), whose omega is 0.61.
 
-On a bifactor model, the row labelled `omega` in `semTools` is the total omega (0.97 in Flora's example), not $\omega_h$ (0.91). Copy the row you mean and record it in `omega_type`.
+On a bifactor model, the row labelled `omega` in `semTools` for the general factor (0.97 in Flora's bifactor example) leaves the specific factors out of its denominator: it is neither a reliability of the total score nor $\omega_h$. The $\omega_h$ is in the rows `omega2` and `omega3` (0.91). Do not enter the `omega` row; enter $\omega_h$ with `omega_type = "hierarchical"`.
 
 ## Two things not to pool
 
@@ -390,7 +390,7 @@ with the standard error
 
 $$\text{SE}(T) = \sqrt{\frac{2(1+(k-1)\rho)^2}{k(k-1)(n-1)}}$$
 
-where $k$ is the number of measurement occasions and $\rho$ is the ICC (Bonett, 2002; Donner & Eliasziw, 1987). The same formula serves the absolute-agreement ICC(2,1) (`icc_type = "agreement"`, the default) and the consistency ICC(3,1) (`icc_type = "consistency"`), in the notation of Shrout & Fleiss (1979). It is exact for ICC(3,1). For ICC(2,1) it assumes that raters or occasions do not differ systematically; when they do, the standard error is too small, and more so in large studies (see below).
+where $k$ is the number of measurement occasions and $\rho$ is the ICC (Bonett, 2002; Donner & Eliasziw, 1987). The same formula serves the absolute-agreement ICC(2,1) (`icc_type = "agreement"`, the default) and the consistency ICC(3,1) (`icc_type = "consistency"`), in the notation of Shrout & Fleiss (1979). For ICC(3,1) it is the large-sample variance, accurate once samples are not small. For ICC(2,1) it assumes that raters or occasions do not differ systematically; when they do, the standard error is too small, and more so in large studies (see below).
 
 ## Effect size computation
 
@@ -421,9 +421,9 @@ show_table(summary_icc[, c("author", "es", "se", "es_ci_lo", "es_ci_up",
 
 <br>
 
-Do not pool agreement and consistency ICCs without deciding to. Absolute agreement counts systematic differences between raters against the reliability and consistency does not, so on the same data the consistency ICC is the larger, and an average of the two estimates neither. `icc_type` changes neither the estimate nor its standard error, so no number can reveal the mix, and `summary(flags = TRUE)` notes it on every row of a mixed pool. Split the analysis by `icc_type`, or use it as a moderator and report the contrast.
+Do not pool agreement and consistency ICCs without deciding to. Absolute agreement counts systematic differences between raters against the reliability and consistency does not, so on the same data the consistency ICC is the larger, and an average of the two estimates neither. On the default scale `icc_type` changes neither the estimate nor its standard error, so no number can reveal the mix, and `summary(flags = TRUE)` notes it on every row of a mixed pool. Split the analysis by `icc_type`, or use it as a moderator and report the contrast.
 
-`icc_type` accepts the labels extraction sheets use: `"ICC(2,1)"`, `"ICC(C,k)"`, the row labels of `psych::ICC()`, SPSS's `"Two-Way Mixed Effects, Consistency, Average Measures"`, and compound labels such as `"agreement - ICC(2,1)"` whose parts agree. A cell saying that the type was not reported (`"non precise"`, `"unspecified"`) is read as a blank, that is, as the default agreement ICC. A label naming two models, or a correlation (`"Pearson"`), is flagged. A test-retest correlation belongs in its own pool, entered as `pearson_r` and analysed with `measure = "r"`.
+`icc_type` accepts the labels extraction sheets use: `"ICC(2,1)"`, `"ICC(C,k)"`, the row labels of `psych::ICC()`, SPSS's `"Two-Way Mixed Effects, Consistency, Average Measures"`, the forms of Koo & Li (2016) such as `"Two-way random effects, absolute agreement, multiple raters/measurements"`, and compound labels such as `"agreement - ICC(2,1)"` whose parts agree. The model (one-way, two-way random or two-way mixed effects) and the definition (absolute agreement or consistency) are separate choices, and both definitions exist under both two-way models (McGraw & Wong, 1996), so the definition named in the label is the one read, and a two-way model named without its definition is flagged. A cell saying that the type was not reported (`"non precise"`, `"unspecified"`) is read as a blank, that is, as the default agreement ICC. A label naming two definitions, or a correlation (`"Pearson"`), is flagged. A test-retest correlation belongs in its own pool, entered as `pearson_r` and analysed with `measure = "r"`.
 
 The agreement rows get a note of their own. When raters or occasions differ systematically, the standard error of an agreement ICC is too small, and more so as *n* grows: the estimate depends on a between-rater mean square with *k* - 1 degrees of freedom, while the computed standard error shrinks like $1/\sqrt{n}$. A large agreement study can thus get far too much weight, whatever the scale. Supply the study's own `icc_se` or confidence interval when it reports one: `es_from_icc()` uses it in place of the computed value. Otherwise `convert_df(icc_agreement_se = "drop")` leaves the row out of the pool, for example in a sensitivity analysis (see `?es_from_icc`):
 
@@ -528,7 +528,7 @@ Every method needs `n_sample` for the variance, unless the study reports its own
 
 ## Two SEMs that are not the same quantity
 
-The last two methods give an internal-consistency SEM: one occasion, with the items as replications. It counts item-specific variance as error and leaves out day-to-day error, while a test-retest SEM does the reverse (Schmidt, Le & Ilies, 2003), so neither is systematically smaller: on 27 scores of one questionnaire reported with both, their ratio ranged from 0.48 to 1.68. The COSMIN Risk of Bias checklist rates the internal-consistency SEM as inadequate for measurement error, but it is the easiest one to obtain, since most studies report an alpha and a score SD and few report a retest. In `df.psychom`:
+The last two methods give an internal-consistency SEM: one occasion, with the items as replications. It counts item-specific variance as error and leaves out day-to-day error, while a test-retest SEM does the reverse (Schmidt, Le & Ilies, 2003), so neither is systematically smaller, and on the same scores either can be the larger. The COSMIN Risk of Bias checklist rates the internal-consistency SEM as inadequate for measurement error, but it is the easiest one to obtain, since most studies report an alpha and a score SD and few report a retest. In `df.psychom`:
 
 ```{r}
 dat_me <- df.psychom[!is.na(df.psychom$sd_scores), ]
@@ -580,7 +580,7 @@ sdc_mic_probability(ma_sem, mic = c(5, 6, 7))
 
 ## Choosing the degrees of freedom
 
-For a test-retest SEM on two occasions, $df = n - 1$ is exact. For an SEM from more occasions or raters, or from alpha, `sem_df = "nk"` uses $df = (n - 1)(k - 1)$, which assumes strictly parallel normal measurements. For skewed or binary items that is optimistic: the standard error is too small, and the heterogeneity of a pool can be inflated. The default, `sem_df = "n"`, is conservative.
+For a test-retest SEM on two occasions, $df = n - 1$ is exact. For an SEM from more occasions or raters, or from alpha, `sem_df = "nk"` uses $df = (n - 1)(k - 1)$, which assumes strictly parallel normal measurements. For skewed or binary items that is optimistic: the standard error is too small, and the heterogeneity of a pool can be inflated. The default, `sem_df = "n"`, is conservative for Likert-type items, but it too can give too small a standard error for binary items that few respondents endorse.
 
 ## Single-study SEM and SDC
 
@@ -957,7 +957,11 @@ Jak, S., & Cheung, M. W.-L. (2020). Meta-analytic structural equation modeling w
 
 Kelley, K., & Pornprasertmanit, S. (2016). Confidence intervals for population reliability coefficients: Evaluation of methods, recommendations, and software for composite measures. Psychological Methods, 21(1), 69-92.
 
+Koo, T. K., & Li, M. Y. (2016). A guideline of selecting and reporting intraclass correlation coefficients for reliability research. Journal of Chiropractic Medicine, 15(2), 155-163.
+
 Lord, F. M. (1963). Elementary models for measuring change. In C. W. Harris (Ed.), Problems in measuring change. University of Wisconsin Press.
+
+McGraw, K. O., & Wong, S. P. (1996). Forming inferences about some intraclass correlation coefficients. Psychological Methods, 1(1), 30-46.
 
 Nakagawa, S., Poulin, R., Mengersen, K., et al. (2015). Meta-analysis of variation: ecological and evolutionary applications and beyond. Methods in Ecology and Evolution, 6(2), 143-152.
 

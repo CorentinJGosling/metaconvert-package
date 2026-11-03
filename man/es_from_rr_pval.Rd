@@ -50,7 +50,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + NNT + RD\cr
 \tab \cr
-\code{required input data} \tab See 'Section 3. Risk Ratio'\cr
+\code{required input data} \tab See 'Risk Ratio'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -70,6 +70,7 @@ es_rr <- es_from_rr_pval(
   rr = 3.51, rr_pval = 0.001,
   n_cases = 12, n_controls = 68
 )
+# the risk difference and the NNT are NA here: they need baseline_risk
 }
 \references{
 Higgins, J. P., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (Eds.). (2019). Cochrane handbook for systematic reviews of interventions. John Wiley & Sons.

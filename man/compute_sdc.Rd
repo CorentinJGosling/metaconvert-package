@@ -51,9 +51,10 @@ When \code{sem_ci_lo} and \code{sem_ci_up} are supplied (pass the whole
 interval multiplied by the same constant \eqn{z_{level} \sqrt{2}}. It keeps the
 coverage of the SEM interval, including the exact chi-square coverage of the
 same-sample case of \code{\link{compute_sem}}. A Wald interval rebuilt from
-\code{sdc_se} would cover less, as the Wald interval of the SEM does (about 0.90
-instead of the nominal 0.95 at n = 10, k = 2; see \code{\link{compute_sem}}). Without an SEM
-interval, for example for an SDC computed from a published SEM, the bounds are
+\code{sdc_se} would cover less than its nominal level in small samples, as the Wald
+interval of the SEM does, because the sampling distribution of an SEM is skewed.
+Without an SEM interval, for example for an SDC computed from a published SEM, the
+bounds are
 \eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0.
 }
 \examples{

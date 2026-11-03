@@ -70,7 +70,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 \tab \cr
 \code{converted effect size measure} \tab OR + R + Z \cr
 \tab \cr
-\code{required input data} \tab See 'Section 16. Paired: Paired F- or t-test'\cr
+\code{required input data} \tab See 'Paired: Paired F- or t-test'\cr
 \tab https://metaconvert.org/input.html\cr
 \tab \cr
 }
@@ -79,14 +79,14 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 Convert the paired F statistics of two independent groups into several effect size measures
 }
 \details{
-This function converts the paired F statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+This function converts the paired F statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
 Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 
-\strong{To estimate the Cohen's d,} the paired F values are first converted into paired t-test values:
+To estimate Cohen's d, the paired F values are first converted into paired t-test values:
 \deqn{paired\_t\_exp = \sqrt{paired\_f\_exp}}
 \deqn{paired\_t\_nexp = \sqrt{paired\_f\_nexp}}
 
-\strong{A paired F value carries no sign.} It is the square of the paired t, so the square
+A paired F value carries no sign: it is the square of the paired t, so the square
 roots above return \eqn{|t|}: only the size of each arm's change is recovered, and the
 function assumes that both arms moved in the same direction. The between-group
 estimate is \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the
@@ -116,7 +116,7 @@ confirm nor refute that. Use \code{\link{es_from_paired_t}()} with signed t valu
 es_from_paired_f(paired_f_exp = 2.1, paired_f_nexp = 4.2, n_exp = 20, n_nexp = 22)
 }
 \references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

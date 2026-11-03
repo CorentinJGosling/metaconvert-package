@@ -29,15 +29,16 @@
 #' from the adjusted mean difference (MD).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate the SE of the adjusted MD**:
+#' The standard error of the adjusted MD and its confidence interval are:
 #' \deqn{md\_se = ancova\_md\_sd * \sqrt{\frac{1}{n\_exp} + \frac{1}{n\_nexp}}}
 #' \deqn{md\_lo = md - md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
 #' \deqn{md\_up = md + md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
 #'
-#' **To recover the unadjusted pooled SD** (for Cohen's d, table 12.3 in Cooper):
+#' Cohen's d is standardized on the unadjusted pooled SD, recovered with eq. 12.24 of
+#' Borenstein (2009):
 #' \deqn{md\_sd = \frac{ancova\_md\_sd}{\sqrt{1 - cov\_outcome\_r^2}}}
 #'
-#' **To estimate the Cohen's d** (table 12.3 in Cooper):
+#' Cohen's d is then (Borenstein, 2009, table 12.3):
 #' \deqn{d = \frac{ancova\_md}{md\_sd}}
 #'
 #' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
@@ -53,7 +54,7 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 20. Adjusted: Mean difference and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -64,7 +65,7 @@
 #' The effect size itself is unaffected. See Lai and Kelley (2012).
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Lai, K., & Kelley, K. (2012). Accuracy in parameter estimation for ANCOVA and ANOVA contrasts: Sample size planning via narrow confidence intervals. British Journal of Mathematical and Statistical Psychology, 65(2), 350-370.
 #'
@@ -86,7 +87,7 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("ancova_md", "ancova_md_sd", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
-                        "reverse_ancova_md"),
+                        "smd_to_cor", "smd_var", "reverse_ancova_md"),
                         environment(), "es_from_ancova_md_sd")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
@@ -116,9 +117,15 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 
   es$md <- ifelse(reverse_ancova_md, -ancova_md, ancova_md)
   es$md_se <- ancova_md_sd * sqrt(1 / n_exp + 1 / n_nexp)
+  q_raw <- n_cov_ancova
   n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
-  es$md_ci_lo <- es$md - qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
-  es$md_ci_up <- es$md + qt(.975, n_exp + n_nexp - 2 - n_cov_ancova) * es$md_se
+  # qt() at df <= 0 is NaN with a warning; the row is blanked just below anyway
+  df_md <- n_exp + n_nexp - 2 - n_cov_ancova
+  df_md <- ifelse(!is.na(df_md) & df_md > 0, df_md, NA_real_)
+  es$md_ci_lo <- es$md - qt(.975, df_md) * es$md_se
+  es$md_ci_up <- es$md + qt(.975, df_md) * es$md_se
+  # no residual df, or a negative covariate count: md as d (audit 2026-11-02b A-01)
+  es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, q_raw)
 
   return(es)
 }
@@ -154,8 +161,8 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 #' This function converts the mean difference (MD) standard error into a standard deviation,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_md_sd}} function.
 #'
-#' **To convert the standard error into a standard deviation**, the following formula is used.
-#' \deqn{ancova\_md\_sd = \frac{ancova\_md\_se}{\sqrt{1 / n\_exp + 1 / n\_nexp}}}
+#' The standard error is converted into a standard deviation with:
+#' \deqn{ancova\_md\_sd =\frac{ancova\_md\_se}{\sqrt{1 / n\_exp + 1 / n\_nexp}}}
 #' Calculations of the \code{\link{es_from_ancova_md_sd}()} are then applied.
 #'
 #' @return
@@ -169,7 +176,7 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 20. Adjusted: Mean difference and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -195,6 +202,10 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md) {
+  # every per-row argument recycled first, reverse flag included (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("ancova_md", "ancova_md_se", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
+                        "smd_to_cor", "smd_var", "reverse_ancova_md"),
+                        environment(), "es_from_ancova_md_se")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
@@ -250,7 +261,8 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 #' This function converts the mean difference (MD) 95% CI into a standard error,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_md_se}} function.
 #'
-#' **To convert the 95% CI into a standard error,** the following formula is used (table 12.3 in Cooper):
+#' The 95% CI is converted into a standard error with the t distribution on the error
+#' degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3):
 #' \deqn{md\_se = \frac{ancova\_md\_ci\_up - ancova\_md\_ci\_lo}{(2 * qt(0.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova))}}
 #' Calculations of the \code{\link{es_from_ancova_md_se}()} are then applied.
 #'
@@ -259,6 +271,9 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 #' they were not, the effect size and its standard error are both attenuated. Prefer
 #' \code{\link{es_from_ancova_md_sd}()} when the residual standard deviation is
 #' reported.
+#'
+#' @references
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_ancova_md_ci
 #'
@@ -273,7 +288,7 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 20. Adjusted: Mean difference and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -292,6 +307,11 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md) {
+  # every per-row argument recycled first, reverse flag included (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up", "cov_outcome_r",
+                        "n_cov_ancova", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
+                        "reverse_ancova_md"),
+                        environment(), "es_from_ancova_md_ci")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
@@ -349,7 +369,8 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 #' This function converts the mean difference (MD) p-value into a standard error,
 #' and then relies on the calculations of the \code{\link{es_from_ancova_md_se}()} function.
 #'
-#' **To convert the p-value into a standard error,** the following formula is used (table 12.3 in Cooper):
+#' The p-value is converted into a t statistic on the error degrees of freedom of the
+#' ANCOVA (Borenstein, 2009, table 12.3), and then into a standard error:
 #' \deqn{t = qt(p = \frac{ancova\_md\_pval}{2}, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 #' \deqn{ancova\_md\_se = | \frac{ancova\_md}{t} |}
 #' Calculations of the \code{\link{es_from_ancova_md_se}()} are then applied.
@@ -365,7 +386,7 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 20. Adjusted: Mean difference and dispersion'\cr
+#'  \code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -375,6 +396,9 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 #' they were not, the effect size and its standard error are both attenuated. Prefer
 #' \code{\link{es_from_ancova_md_sd}()} when the residual standard deviation is
 #' reported.
+#'
+#' @references
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @export es_from_ancova_md_pval
 #'
@@ -391,6 +415,11 @@ es_from_ancova_md_pval <- function(ancova_md, ancova_md_pval,
                                    n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    reverse_ancova_md) {
+  # every per-row argument recycled before qt() can recycle the p-value silently
+  # (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("ancova_md", "ancova_md_pval", "cov_outcome_r", "n_cov_ancova",
+                        "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_ancova_md"),
+                        environment(), "es_from_ancova_md_pval")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))

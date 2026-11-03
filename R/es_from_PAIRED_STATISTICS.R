@@ -24,12 +24,12 @@
 #' @param reverse_paired_t a logical value indicating whether the direction of generated effect sizes should be flipped.
 #'
 #' @details
-#' This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate the Cohen's d,** the following formulas are used (Cooper et al., 2019,
+#' Cohen's d is obtained with the following formulas (Borenstein, 2009, table 12.2,
 #' for the estimates; Morris & DeShon, 2002, for the variances, which differ from those of
-#' table 12.2 in Cooper except at a pre-post correlation of 0.5):
+#' that table except at a pre-post correlation of 0.5):
 #' \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 #' \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 #' \deqn{cohen\_d\_se\_exp = \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_exp^2}{2 * n\_exp}}}
@@ -46,7 +46,7 @@
 #' When \code{r_pre_post_exp} / \code{r_pre_post_nexp} are missing, 0.8 is assumed; run
 #' sensitivity analyses with other plausible values.
 #'
-#' **No `pool_sd` argument.** A paired t statistic gives each arm's ratio of mean change
+#' There is no `pool_sd` argument: a paired t statistic gives each arm's ratio of mean change
 #' to SD of change, but not the ratio of the two arms' SDs, so an SD pooled across arms
 #' cannot be recovered. Each arm is standardized by its own SD and the two values are
 #' subtracted; this matches the pooled version only when the arms' SDs are equal.
@@ -67,13 +67,13 @@
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 16. Paired: Paired F- or t-test'\cr
+#'  \code{required input data} \tab See 'Paired: Paired F- or t-test'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
@@ -93,17 +93,12 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
   # correlations and the reverse flag are per-row too: a vector r beside a scalar t gave
   # every row row 1's g and g interval (and a length-2 r was recycled over 3 rows); the
   # paired t_pval / F / F_pval routes delegate here, so they are covered as well.
-  .a <- .recycle_rows(list(paired_t_exp = paired_t_exp, paired_t_nexp = paired_t_nexp,
-                           n_exp = n_exp, n_nexp = n_nexp,
-                           r_pre_post_exp = if (!missing(r_pre_post_exp)) r_pre_post_exp,
-                           r_pre_post_nexp = if (!missing(r_pre_post_nexp)) r_pre_post_nexp,
-                           reverse_paired_t = if (!missing(reverse_paired_t)) reverse_paired_t),
-                      .n_rows(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
-                              if (!missing(r_pre_post_exp)) r_pre_post_exp,
-                              if (!missing(r_pre_post_nexp)) r_pre_post_nexp,
-                              if (!missing(reverse_paired_t)) reverse_paired_t),
-                      "es_from_paired_t")
-  list2env(.a[!vapply(.a, is.null, logical(1))], environment())
+  # The method arguments are per-row too: a pre_post_to_smd of length 2 over 3 rows
+  # was recycled by rep_len() inside .paired_t_to_smd() (audit 2026-11-02b A-05).
+  .recycle_present_args(c("paired_t_exp", "paired_t_nexp", "n_exp", "n_nexp",
+                          "r_pre_post_exp", "r_pre_post_nexp", "smd_to_cor", "smd_var",
+                          "pre_post_to_smd", "reverse_paired_t"),
+                        environment(), "es_from_paired_t")
   if (missing(reverse_paired_t)) reverse_paired_t <- rep(FALSE, length(paired_t_exp))
   reverse_paired_t[is.na(reverse_paired_t)] <- FALSE
   if (length(reverse_paired_t) == 1) reverse_paired_t = c(rep(reverse_paired_t, length(paired_t_exp)))
@@ -186,18 +181,18 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #'   group changed in the negative direction (see Details).
 #'
 #' @details
-#' This function converts the p-values of the paired t tests of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the p-values of the paired t tests of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate the Cohen's d,** the p-values are first converted into paired t-test values:
+#' To estimate Cohen's d, the p-values are first converted into paired t-test values:
 #' \deqn{paired\_t\_exp = qt(\frac{paired\_t\_pval\_exp}{2}, df = n\_exp - 1, lower.tail = FALSE)}
 #' \deqn{paired\_t\_nexp = qt(\frac{paired\_t\_pval\_nexp}{2}, df = n\_nexp - 1, lower.tail = FALSE)}
 #'
-#' which are then converted into a Cohen's d (Cooper et al., 2019):
+#' which are then converted into a Cohen's d (Borenstein, 2009, table 12.2):
 #' \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 #' \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 #'
-#' **A two-sided p-value carries no sign.** The quantile above returns \eqn{|t|}, so only
+#' A two-sided p-value carries no sign: the quantile above returns \eqn{|t|}, so only
 #' the size of each arm's change is recovered, and the function assumes that both arms
 #' moved in the same direction. The between-group estimate is
 #' \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the other way (it
@@ -224,7 +219,7 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #' \code{reverse_paired_t_pval_nexp} flags when the arms diverge.
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
@@ -239,7 +234,7 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 16. Paired: Paired F- or t-test'\cr
+#'  \code{required input data} \tab See 'Paired: Paired F- or t-test'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -257,11 +252,13 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
                                   reverse_paired_t_pval,
                                   reverse_paired_t_pval_exp,
                                   reverse_paired_t_pval_nexp) {
-  .a <- .recycle_rows(list(paired_t_pval_exp = paired_t_pval_exp, paired_t_pval_nexp = paired_t_pval_nexp,
-                           n_exp = n_exp, n_nexp = n_nexp),
-                      .n_rows(paired_t_pval_exp, paired_t_pval_nexp, n_exp, n_nexp),
-                      "es_from_paired_t_pval")
-  list2env(.a, environment())
+  # every per-row argument, the three direction flags included, recycled first: a flag
+  # vector beside scalar p-values was refused (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("paired_t_pval_exp", "paired_t_pval_nexp", "n_exp", "n_nexp",
+                          "r_pre_post_exp", "r_pre_post_nexp", "smd_to_cor", "smd_var",
+                          "pre_post_to_smd", "reverse_paired_t_pval",
+                          "reverse_paired_t_pval_exp", "reverse_paired_t_pval_nexp"),
+                        environment(), "es_from_paired_t_pval")
   if (missing(reverse_paired_t_pval)) reverse_paired_t_pval <- rep(FALSE, length(paired_t_pval_exp))
   reverse_paired_t_pval[is.na(reverse_paired_t_pval)] <- FALSE
   reverse_paired_t_pval_exp <- .arm_direction_flag(
@@ -335,14 +332,14 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #'   group changed in the negative direction (see Details).
 #'
 #' @details
-#' This function converts the paired F statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the paired F statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate the Cohen's d,** the paired F values are first converted into paired t-test values:
+#' To estimate Cohen's d, the paired F values are first converted into paired t-test values:
 #' \deqn{paired\_t\_exp = \sqrt{paired\_f\_exp}}
 #' \deqn{paired\_t\_nexp = \sqrt{paired\_f\_nexp}}
 #'
-#' **A paired F value carries no sign.** It is the square of the paired t, so the square
+#' A paired F value carries no sign: it is the square of the paired t, so the square
 #' roots above return \eqn{|t|}: only the size of each arm's change is recovered, and the
 #' function assumes that both arms moved in the same direction. The between-group
 #' estimate is \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the
@@ -369,7 +366,7 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #' \code{reverse_paired_f_nexp} flags when the arms diverge.
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
@@ -384,7 +381,7 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 16. Paired: Paired F- or t-test'\cr
+#'  \code{required input data} \tab See 'Paired: Paired F- or t-test'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -402,12 +399,15 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
                              reverse_paired_f,
                              reverse_paired_f_exp,
                              reverse_paired_f_nexp) {
+  # every per-row argument, the three direction flags included, recycled first: a flag
+  # vector beside scalar F values was refused (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("paired_f_exp", "paired_f_nexp", "n_exp", "n_nexp",
+                          "r_pre_post_exp", "r_pre_post_nexp", "smd_to_cor", "smd_var",
+                          "pre_post_to_smd", "reverse_paired_f", "reverse_paired_f_exp",
+                          "reverse_paired_f_nexp"),
+                        environment(), "es_from_paired_f")
   paired_f_exp <- .nonneg_or_na(paired_f_exp)   # an F cannot be negative
   paired_f_nexp <- .nonneg_or_na(paired_f_nexp)
-  .a <- .recycle_rows(list(paired_f_exp = paired_f_exp, paired_f_nexp = paired_f_nexp,
-                           n_exp = n_exp, n_nexp = n_nexp),
-                      .n_rows(paired_f_exp, paired_f_nexp, n_exp, n_nexp), "es_from_paired_f")
-  list2env(.a, environment())
   if (missing(reverse_paired_f)) reverse_paired_f <- rep(FALSE, length(paired_f_exp))
   reverse_paired_f[is.na(reverse_paired_f)] <- FALSE
   reverse_paired_f_exp <- .arm_direction_flag(
@@ -480,18 +480,18 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #'   group changed in the negative direction (see Details).
 #'
 #' @details
-#' This function converts the p-values of the paired F tests of two independent groups into a Cohen's d (D) and Hedges' g (G) (table 12.2 in Cooper).
+#' This function converts the p-values of the paired F tests of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
 #' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
 #'
-#' **To estimate the Cohen's d,** the p-values are first converted into paired t-test values:
+#' To estimate Cohen's d, the p-values are first converted into paired t-test values:
 #' \deqn{paired\_t\_exp = qt(\frac{paired\_f\_pval\_exp}{2}, df = n\_exp - 1, lower.tail = FALSE)}
 #' \deqn{paired\_t\_nexp = qt(\frac{paired\_f\_pval\_nexp}{2}, df = n\_nexp - 1, lower.tail = FALSE)}
 #'
-#' which are then converted into a Cohen's d (Cooper et al., 2019):
+#' which are then converted into a Cohen's d (Borenstein, 2009, table 12.2):
 #' \deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
 #' \deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
 #'
-#' **A two-sided p-value carries no sign.** The quantile above returns \eqn{|t|}, so only
+#' A two-sided p-value carries no sign: the quantile above returns \eqn{|t|}, so only
 #' the size of each arm's change is recovered, and the function assumes that both arms
 #' moved in the same direction. The between-group estimate is
 #' \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the other way (it
@@ -518,7 +518,7 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #' \code{reverse_paired_f_pval_nexp} flags when the arms diverge.
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
@@ -533,7 +533,7 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab OR + R + Z \cr
 #'  \tab \cr
-#'  \code{required input data} \tab See 'Section 16. Paired: Paired F- or t-test'\cr
+#'  \code{required input data} \tab See 'Paired: Paired F- or t-test'\cr
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
@@ -551,11 +551,13 @@ es_from_paired_f_pval <- function(paired_f_pval_exp, paired_f_pval_nexp, n_exp, 
                                   reverse_paired_f_pval,
                                   reverse_paired_f_pval_exp,
                                   reverse_paired_f_pval_nexp) {
-  .a <- .recycle_rows(list(paired_f_pval_exp = paired_f_pval_exp, paired_f_pval_nexp = paired_f_pval_nexp,
-                           n_exp = n_exp, n_nexp = n_nexp),
-                      .n_rows(paired_f_pval_exp, paired_f_pval_nexp, n_exp, n_nexp),
-                      "es_from_paired_f_pval")
-  list2env(.a, environment())
+  # every per-row argument, the three direction flags included, recycled first: a flag
+  # vector beside scalar p-values was refused (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("paired_f_pval_exp", "paired_f_pval_nexp", "n_exp", "n_nexp",
+                          "r_pre_post_exp", "r_pre_post_nexp", "smd_to_cor", "smd_var",
+                          "pre_post_to_smd", "reverse_paired_f_pval",
+                          "reverse_paired_f_pval_exp", "reverse_paired_f_pval_nexp"),
+                        environment(), "es_from_paired_f_pval")
   if (missing(reverse_paired_f_pval)) reverse_paired_f_pval <- rep(FALSE, length(paired_f_pval_exp))
   reverse_paired_f_pval[is.na(reverse_paired_f_pval)] <- FALSE
   # A two-sided p-value is unsigned, so the per-arm flags are the only way to say that an
