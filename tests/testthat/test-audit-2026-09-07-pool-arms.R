@@ -125,11 +125,14 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
                 "cov_outcome_r", "n_cov_ancova", "small_margin_prop", "yates_chisq",
                 # how the within-group d or g of the row was standardized: it describes
                 # the arm-level values (paired_d_*, paired_g_*), which are handled by arm
-                "paired_d_type")
+                "paired_d_type",
+                # the instrument and the possible range of its score (2026-11-03): the
+                # same for both arms, read by the checks only
+                "instrument", "score_min_possible", "score_max_possible")
   # single-sample quantities no arm pooling touches
   single_sample <- c("prop", "cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
                      "cronbach_alpha_ci_up", "n_items", "n_response_categories",
-                     "scale_mean", "scale_min", "omega", "omega_se", "omega_ci_lo",
+                     "scale_mean", "item_min", "item_max", "omega", "omega_se", "omega_ci_lo",
                      "omega_ci_up", "omega_type", "omega_estimator", "omega_matrix", "icc", "icc_se",
                      "icc_ci_lo", "icc_ci_up", "n_measurements", "icc_type", "alpha_type",
                      # standard error of measurement (measure = "sem")

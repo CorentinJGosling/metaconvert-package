@@ -154,7 +154,7 @@ test_that("E1/E3 skip arbitrary-unit measures and E2/E2b skip coincident estimat
 # ---- V44 -----------------------------------------------------------------------------------------
 test_that("V44's arithmetic range check fires whatever the SE source", {
   d <- data.frame(study_id = c("a", "b"), cronbach_alpha = 0.85, n_sample = 100, n_items = 10,
-                  n_response_categories = 5, scale_min = 1, scale_mean = c(26, 5),
+                  n_response_categories = 5, item_min = 1, scale_mean = c(26, 5),
                   cronbach_alpha_se = 0.02)
   s <- .smry(d, "alpha")
   expect_true(grepl("Scale mean outside its own range", s$flags_crude[2]))

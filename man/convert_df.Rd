@@ -182,8 +182,8 @@ computes it from the sample size and the number of items; \code{"reported"} leav
 \code{alpha_se = NA}, so the row is not pooled. The formula assumes normally
 distributed items and is too small under a floor effect or on dichotomous items
 (see \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}}). The \code{flags} column of \code{\link[=summary.metaConvert]{summary.metaConvert()}}
-identifies these rows from \code{scale_mean}, \code{n_response_categories} and
-\code{scale_min}.}
+identifies these rows from \code{scale_mean} and the range of the items (\code{item_min},
+\code{item_max}) or of the score (\code{score_min_possible}, \code{score_max_possible}).}
 
 \item{omega_se_source}{source of the standard error of McDonald's omega when the
 study reports neither an SE nor a confidence interval: \code{"reported"} (default)

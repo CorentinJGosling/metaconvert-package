@@ -10,11 +10,11 @@
 ##
 ## The single most important assertion in this file is the PHQ-9 one: a 0-based
 ## instrument read as 1-based shifts floor_position by 1/(C-1) ~ 0.25, which
-## spans two bands, so defaulting `scale_min` would false-alarm on one of the
+## spans two bands, so defaulting `item_min` would false-alarm on one of the
 ## most widely used instruments in the literature. V44 must stay SILENT when
-## scale_min is absent rather than guess.
+## item_min is absent rather than guess.
 
-.v44_df <- function(scale_mean, scale_min = 1, n_items = 8, n_cat = 5, ...) {
+.v44_df <- function(scale_mean, item_min = 1, n_items = 8, n_cat = 5, ...) {
   d <- data.frame(
     study_id = paste0("S", seq_along(scale_mean)),
     cronbach_alpha = rep(0.88, length(scale_mean)),
@@ -24,7 +24,7 @@
     scale_mean = scale_mean,
     stringsAsFactors = FALSE
   )
-  if (!is.null(scale_min)) d$scale_min <- scale_min
+  if (!is.null(item_min)) d$item_min <- item_min
   extra <- list(...)
   for (nm in names(extra)) d[[nm]] <- extra[[nm]]
   d
@@ -65,23 +65,23 @@ test_that("a 0-based instrument is NOT read as a floored 1-based one", {
   # PHQ-9: 9 items scored 0-3, moderate sample, total mean 15 => item mean 1.67.
   # TRUE floor_position = 1.67/3 = 0.56 (benign).
   # Read as 1-based it would be (1.67-1)/3 = 0.22 -- the mild band, a false alarm.
-  phq <- .v44_df(15, scale_min = 0, n_items = 9, n_cat = 4)
+  phq <- .v44_df(15, item_min = 0, n_items = 9, n_cat = 4)
   expect_false(.v44_fired(phq)[1])
 
   # and the same instrument genuinely floored (mild sample) still fires
-  phq_floor <- .v44_df(2.5, scale_min = 0, n_items = 9, n_cat = 4)  # item mean 0.28
+  phq_floor <- .v44_df(2.5, item_min = 0, n_items = 9, n_cat = 4)  # item mean 0.28
   expect_true(.v44_fired(phq_floor)[1])
 })
 
 
-test_that("V44 stays silent rather than guessing when scale_min is absent", {
-  # Same numbers that fire when scale_min = 1 is stated explicitly.
-  d <- .v44_df(13, scale_min = NULL)
-  expect_false("scale_min" %in% names(d))
+test_that("V44 stays silent rather than guessing when item_min is absent", {
+  # Same numbers that fire when item_min = 1 is stated explicitly.
+  d <- .v44_df(13, item_min = NULL)
+  expect_false("item_min" %in% names(d))
   expect_false(.v44_fired(d)[1])
 
-  # an NA scale_min is the same situation as an absent column
-  d2 <- .v44_df(13, scale_min = NA_real_)
+  # an NA item_min is the same situation as an absent column
+  d2 <- .v44_df(13, item_min = NA_real_)
   expect_false(.v44_fired(d2)[1])
 })
 
@@ -99,7 +99,7 @@ test_that("a study that reported its own SE is not flagged", {
 
 test_that("a mean outside its own scale range is reported instead of banded", {
   # item mean 6.25 on a 1-5 scale: an unambiguous transcription error (an ITEM
-  # mean entered where a TOTAL was asked for, or the wrong scale_min).
+  # mean entered where a TOTAL was asked for, or the wrong item_min).
   fl <- .v44_flags(.v44_df(50))[1]
   expect_true(grepl("Scale mean outside its own range", fl, fixed = TRUE))
   # and it must NOT also emit a floor band for the same row
@@ -156,7 +156,7 @@ test_that("V44 is inert for reviews that do not carry the columns", {
 
 
 test_that("the new columns are in the extraction sheet for alpha and omega only", {
-  nu <- c("n_response_categories", "scale_mean", "scale_min")
+  nu <- c("n_response_categories", "scale_mean", "item_min")
   expect_true(all(nu %in% colnames(data_extraction_sheet(measure = "alpha"))))
   expect_true(all(nu %in% colnames(data_extraction_sheet(measure = "omega"))))
   # NOT in an SMD sheet: these are reliability-block columns, and mean_exp /

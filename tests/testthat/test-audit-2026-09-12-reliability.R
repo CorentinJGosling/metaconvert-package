@@ -154,7 +154,7 @@ test_that("direct RD routes recycle scalars before computing converted effects",
 test_that("V44 treats a score distribution and its reversal symmetrically", {
   x <- data.frame(study_id = c("floor", "ceiling", "middle"), cronbach_alpha = .88,
     n_sample = 300, n_items = 8, n_response_categories = 5,
-    scale_min = 1, scale_mean = c(12.8, 48 - 12.8, 24))
+    item_min = 1, scale_mean = c(12.8, 48 - 12.8, 24))
   result <- suppressMessages(summary(convert_df(x, measure = "alpha",
     verbose = FALSE, split_adjusted = FALSE), flags = TRUE))
   flagged <- grepl("[Ff]loor effect|[Cc]eiling effect", result$flags)
@@ -168,7 +168,7 @@ test_that("V44 treats a score distribution and its reversal symmetrically", {
 test_that("V44 uses only the requested coefficient and the SE source actually available", {
   x <- data.frame(cronbach_alpha = .88, omega = .9, omega_se = .01,
     n_sample = 300, n_items = 8, n_response_categories = 5,
-    scale_min = 1, scale_mean = 12.8)
+    item_min = 1, scale_mean = 12.8)
   flagged <- function(x, measure, ...) {
     s <- suppressMessages(summary(convert_df(x, measure = measure, verbose = FALSE,
       split_adjusted = FALSE, ...), flags = TRUE))

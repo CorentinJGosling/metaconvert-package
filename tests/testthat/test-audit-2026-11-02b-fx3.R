@@ -225,7 +225,7 @@ test_that("E-15: a cell made of punctuation only says the value was not reported
   expect_false(any(.icc_type_unrecognised(c("?", "-"))))
   # the floor check skips a row whose metric is a symbol, as it skips "not reported"
   d <- data.frame(study_id = c("A", "B"), cronbach_alpha = c(0.85, 0.80), n_items = 36,
-                  n_sample = 200, scale_mean = 35, scale_min = 0, n_response_categories = 5,
+                  n_sample = 200, scale_mean = 35, item_min = 0, n_response_categories = 5,
                   scale_metric = c("?", "not reported"))
   x <- .q(convert_df(d, measure = "alpha", verbose = FALSE))
   expect_identical(attr(x, "raw_data")$scale_metric, c("unspecified", "unspecified"))

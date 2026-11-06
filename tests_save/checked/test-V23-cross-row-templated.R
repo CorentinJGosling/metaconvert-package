@@ -38,8 +38,9 @@ test_that("[V23] fires on identical baseline block across different study_ids (H
   # Each row names the OTHER row as "study_id (row N)"
   expect_true(grepl("xu_2017 (row 2)", iss[1], fixed = TRUE))
   expect_true(grepl("huang_2017 (row 1)", iss[2], fixed = TRUE))
-  # [INFO] severity (preserved data, judgment-dependent)
-  expect_true(grepl("^\\[INFO\\]", iss[1]))
+  # re-pinned 2026-11-03 (metaDETECT point 2): [UNUSUAL] when the two rows are in one
+  # pool (here the whole dataset, no flag_group), [INFO] between two pools (data kept)
+  expect_true(grepl("^\\[UNUSUAL\\]", iss[1]))
 })
 
 test_that("[V23] fires on identical endpoint block", {

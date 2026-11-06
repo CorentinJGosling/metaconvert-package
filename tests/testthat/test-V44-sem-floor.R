@@ -14,7 +14,7 @@
 .floor_df <- function() {
   data.frame(study_id = c("very_severe", "severe", "mild", "none"), scale_sd = c(4, 5, 5, 6),
              cronbach_alpha = c(0.80, 0.81, 0.82, 0.85), n_sample = 200, n_items = 10,
-             scale_mean = c(2, 4.5, 7, 12), scale_min = 0, n_response_categories = 4)
+             scale_mean = c(2, 4.5, 7, 12), item_min = 0, n_response_categories = 4)
 }
 
 test_that("under sem_df = 'nk' the floor is [UNUSUAL] below 0.20 and [INFO] below 0.28", {

@@ -250,7 +250,7 @@ test_that("E-17 / Q4: V7 and V10 say what they set to missing", {
 test_that("E-18: V44 and V21 are not decided by the last bit of a value on the threshold", {
   # (6 / 10 - 0) / 3 = 0.2 exactly, below 0.28 and not below 0.20, by either path
   a <- data.frame(cronbach_alpha = 0.85, n_sample = 200, n_items = 10, scale_mean = 6,
-                  scale_min = 0, n_response_categories = 4)
+                  item_min = 0, n_response_categories = 4)
   b <- data.frame(cronbach_alpha = 0.85, n_sample = 200, n_items = 10, scale_mean = 20,
                   scale_metric = "0-100")
   for (d in list(a, b)) {

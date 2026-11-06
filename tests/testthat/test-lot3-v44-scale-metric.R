@@ -14,7 +14,7 @@
 }
 .base <- function(...) {
   data.frame(study_id = "s", cronbach_alpha = 0.85, n_sample = 300, n_items = 12,
-             n_response_categories = 5, scale_min = 1, ...)
+             n_response_categories = 5, item_min = 1, ...)
 }
 
 test_that("a 0-100 mean is placed on its own range instead of being read as a sum score", {
@@ -65,7 +65,7 @@ test_that("V44 states the consequence for I-squared, without simulation figures"
   expect_false(grepl("points at a reported", f, fixed = TRUE))
   expect_false(grepl("negligible", f, fixed = TRUE))
   o <- data.frame(study_id = "s", omega = 0.85, n_sample = 300, n_items = 12,
-                  n_response_categories = 5, scale_min = 1, scale_mean = 12 * 1.5)
+                  n_response_categories = 5, item_min = 1, scale_mean = 12 * 1.5)
   fo <- .v44(o, measure = "omega", omega_se_source = "closed_form")
   expect_match(fo, "closed-form (n, k) omega standard error", fixed = TRUE)
   # the mild band
