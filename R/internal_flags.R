@@ -776,15 +776,6 @@
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
   .cov_r_raw <- if ("cov_outcome_r" %in% colnames(x)) x$cov_outcome_r else NULL   # V22
-  # V52 (audit 2026-11-02b, MAIN-03): .check_data() fills a blank n_sample with
-  # n_exp + n_nexp, so an n_sample of 0 can be the sum of an invalid arm (-50 + 50) or of
-  # two empty arms, which are named themselves. Read on the arms as entered, before the
-  # checks below set an invalid one to missing.
-  .ns_from_bad_arm <- if (all(c("n_exp", "n_nexp", "n_sample") %in% colnames(x))) {
-    ne0 <- suppressWarnings(as.numeric(x$n_exp)); nn0 <- suppressWarnings(as.numeric(x$n_nexp))
-    ns0 <- suppressWarnings(as.numeric(x$n_sample))
-    is.finite(ne0) & is.finite(nn0) & is.finite(ns0) & ns0 == ne0 + nn0 & (ne0 <= 0 | nn0 <= 0)
-  } else rep(FALSE, n)
   # The canonical type of an entered user measure, read as the user routes read it
   # (case, spaces, punctuation and synonyms folded; NA for a blank or unread label), so
   # that a check and the route agree on what 'OR ' or 'odds ratio' is (FX2 handoff, C-02).
@@ -859,10 +850,9 @@
     if (!col %in% colnames(x)) next
     bad <- which(!is.na(x[[col]]) & x[[col]] == 0)
     if (length(bad) == 0) next
-    # an n_sample that is only the sum of an arm already named (negative, or zero) is not
-    # named again: the user did not enter it (MAIN-03). It is still set to missing.
-    named <- if (identical(col, "n_sample")) bad[!.ns_from_bad_arm[bad]] else bad
-    for (i in named) {
+    # .check_data() no longer derives a total from a group of 0 or fewer participants
+    # (S12, 2026-11-05), so an n_sample of 0 here is one the user entered (MAIN-03).
+    for (i in bad) {
       row_issues[[i]] <- c(row_issues[[i]],
         sprintf("[INVALID] Zero sample size: '%s' = 0%s", col,
                 if (correct_inputs) ", set to missing" else ""))
@@ -1058,10 +1048,9 @@
     list(col = "omega_ci_lo",          lo = 0,    up = 1, label = "omega CI bound"),
     list(col = "omega_ci_up",          lo = 0,    up = 1, label = "omega CI bound"),
     # A risk difference is a difference of two proportions (audit 2026-11-02b, B-03): an
-    # RD of 15 entered as a percentage took 99.99% of the weight of an NNT pool.
+    # RD of 15 entered as a percentage took 99.99% of the weight of an NNT pool. Its CI
+    # bounds are named below with the data kept (S9).
     list(col = "rd",       lo = -1, up = 1, label = "risk difference"),
-    list(col = "rd_ci_lo", lo = -1, up = 1, label = "risk difference CI bound"),
-    list(col = "rd_ci_up", lo = -1, up = 1, label = "risk difference CI bound"),
     # The contrast of Mathur's conversion is an increase in the predictor (audit
     # 2026-11-02b, C-12): 0 gave d = 0 with a zero standard error, a negative value
     # reversed the sign of d with no flag.
@@ -1126,6 +1115,21 @@
         }
       }
     }
+  }
+
+  # A standardized coefficient of 1 or more in absolute value (decided by the maintainer,
+  # 2026-11-05, S5). The route reads the coefficient of a model whose only predictor is the
+  # group, where it is the point-biserial correlation, so such a value comes from another
+  # model or is not standardized; es_from_beta_std() returned NA for it with nothing said.
+  if ("beta_std" %in% colnames(x)) {
+    vals <- x$beta_std
+    bad <- which(!is.na(vals) & abs(vals) >= 1)
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(
+        "[INVALID] 'beta_std' = %g: with the group as the only predictor a standardized coefficient is a correlation, inside (-1, 1)%s - check that it comes from a model without other predictors and that it is standardized",
+        vals[i], if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs && length(bad) > 0) x$beta_std[bad] <- NA_real_
   }
 
   for (zc in names(lo_zero_ok)) {
@@ -1215,6 +1219,26 @@
         paste(sprintf("'%s' = %g", bcols[out], vapply(b66[out], `[`, numeric(1), i)),
               collapse = ", "),
         valid))
+    }
+  }
+  # The same message for the CI bounds of an entered risk difference (decided by the
+  # maintainer, 2026-11-05, S9; [INVALID] and set to missing before): a Wald interval of
+  # a risk difference near 1 can end beyond it, and the estimate and the width are valid.
+  # Under measure = "rd" the output interval is that interval, and B6b's message replaces
+  # this one in summary(), as for V66.
+  bcols_rd <- c("rd_ci_lo", "rd_ci_up")
+  if (any(bcols_rd %in% colnames(x)) && in_scope66("rd")) {
+    b_rd <- lapply(bcols_rd, function(cc)
+      if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n))
+    for (i in seq_len(n)) {
+      out <- vapply(b_rd, function(v) is.finite(v[i]) && abs(v[i]) > 1, logical(1))
+      if (!any(out)) next
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[UNUSUAL] Reported CI bound outside the valid range of a risk difference: %s ",
+        "(valid: [-1, 1]) - likely an untransformed (Wald) interval or a transcription ",
+        "error, and an SE derived from this interval may be biased"),
+        paste(sprintf("'%s' = %g", bcols_rd[out], vapply(b_rd[out], `[`, numeric(1), i)),
+              collapse = ", ")))
     }
   }
 
@@ -2681,8 +2705,14 @@
     }
   }
 
-  # V24: min <= q1 <= median <= q3 <= max, warn only
+  # V24: min <= q1 <= median <= q3 <= max. Under correct_inputs = TRUE every quantile of
+  # the group is set to missing (decided by the maintainer, 2026-11-05, S1): which value is
+  # wrong cannot be told, and a route reading part of the cells (the quartiles beside a
+  # minimum above Q1) still gave an estimate from a summary known to be wrong. They are set
+  # to missing at the end of the checks (.v24_blank), so that V28, V29 and V67 still
+  # describe the values as entered.
   # reverse_med flips sign at computation, raw cells stay ascending
+  .v24_blank <- list()
   .quantile_groups <- list(
     list(suffix = "exp",
          cols  = c("min_exp",  "q1_exp",  "med_exp",  "q3_exp",  "max_exp")),
@@ -2707,10 +2737,12 @@
       if (length(bad) > 0) {
         bp <- bad[1]
         row_issues[[i]] <- c(row_issues[[i]],
-          sprintf("[INVALID] Non-monotonic quantile summary for '%s' (need min<=Q1<=median<=Q3<=max): %s (%g) < %s (%g)",
+          sprintf("[INVALID] Non-monotonic quantile summary for '%s' (need min<=Q1<=median<=Q3<=max): %s (%g) < %s (%g)%s",
                   qg$suffix,
                   .quantile_labels[[pn[bp + 1]]], pv[bp + 1],
-                  .quantile_labels[[pn[bp]]],     pv[bp]))
+                  .quantile_labels[[pn[bp]]],     pv[bp],
+                  if (correct_inputs) ", the quantiles of this group set to missing" else ""))
+        if (correct_inputs) .v24_blank[[length(.v24_blank) + 1]] <- list(i = i, cols = pn)
       }
     }
   }
@@ -4956,6 +4988,9 @@
       }
     }
   }
+
+  # V24's quantiles out of order, set to missing once every check has read them
+  for (b in .v24_blank) for (cc in b$cols) x[[cc]][b$i] <- NA_real_
 
   issues <- vapply(row_issues, function(v) {
     if (length(v) == 0) return("")

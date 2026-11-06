@@ -141,7 +141,9 @@ which the default hierarchy tries them. The conversion has to come before the sp
 because these estimates depend on n. Both sides are converted, so that every output
 row carries means and SDs, and \code{\link{convert_df}} computes these rows with the
 means + SD method (\code{info_used = "means_sd"}). Like the median methods, the
-conversion assumes a roughly normal outcome; a warning names the converted arms.
+conversion assumes a roughly normal outcome; a warning names the converted arms. An
+arm whose quantiles are out of order (a minimum above the first quartile, say) is not
+converted.
 }
 \examples{
 # Two experimental arms vs one shared control

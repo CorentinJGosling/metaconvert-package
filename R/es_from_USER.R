@@ -784,8 +784,8 @@
 #' measure these values are returned as NA with a warning, and so is a value whose type
 #' names no measure ("smd" among them, since it does not say whether the value is a d or
 #' a g). A value with an empty type is passed through unchanged, as a value of the
-#' measure requested. The sample sizes and the baseline risk are used only for the
-#' conversions.
+#' measure requested, except under or, rr, irr, hr, logvr and logcvr (see Details). The
+#' sample sizes and the baseline risk are used only for the conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
 #' enter the 95% CI bounds instead, they are log-transformed automatically.
@@ -832,8 +832,9 @@
 #'    warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
 #'    with a warning unless it is the measure requested. Otherwise such a value, and a
 #'    value with an empty type, is passed through unchanged, value and variance. An
-#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"} or
-#'    \code{"hr"}, whose analysis scale is the log scale, and every passthrough is
+#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"},
+#'    \code{"hr"}, \code{"logvr"} or \code{"logcvr"}, whose analysis scale is the log
+#'    scale (an untyped value may be the ratio or its log), and every passthrough is
 #'    refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
 #'    \code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
 #' }
@@ -1181,6 +1182,24 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       call. = FALSE)
     passthrough_idx <- integer(0)
   }
+  # A blank type under logvr / logcvr (decided by the maintainer, 2026-11-05, S3): the
+  # column holds the log of a ratio of SDs or of coefficients of variation, and an untyped
+  # value may be the ratio itself, its log or the other ratio. Refused as under the ratio
+  # measures above, rather than read as the requested log ratio. A value typed 'logvr'
+  # under logvr also reaches this point (logvr is not a type the route converts), so only
+  # the blank rows are refused.
+  blank_vr <- passthrough_idx[typ$blank[passthrough_idx] %in% TRUE]
+  if (length(blank_vr) > 0 && target %in% c("logvr", "logcvr")) {
+    warning(paste0(
+      length(blank_vr), " user_es_crude row(s) carry a blank ",
+      "user_es_original_measure_crude under measure = '", target, "' and were not passed ",
+      "through: the requested column is the log of a ratio of ",
+      if (target == "logvr") "standard deviations" else "coefficients of variation",
+      ", and a value of unknown scale cannot be read as one. Type the value as '", target,
+      "' (log scale)."),
+      call. = FALSE)
+    passthrough_idx <- setdiff(passthrough_idx, blank_vr)
+  }
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.
   if (length(passthrough_idx) > 0 &&
@@ -1323,8 +1342,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' Under any other measure these values are returned as NA with a warning, and so is a
 #' value whose type names no measure ("smd" among them, since it does not say whether
 #' the value is a d or a g). A value with an empty type is passed through unchanged, as
-#' a value of the measure requested. The sample sizes and the baseline risk are used
-#' only for the conversions.
+#' a value of the measure requested, except under or, rr, irr, hr, logvr and logcvr (see
+#' Details). The sample sizes and the baseline risk are used only for the conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
 #' enter the 95% CI bounds instead, they are log-transformed automatically.
@@ -1371,8 +1390,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'    warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
 #'    with a warning unless it is the measure requested. Otherwise such a value, and a
 #'    value with an empty type, is passed through unchanged, value and variance. An
-#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"} or
-#'    \code{"hr"}, whose analysis scale is the log scale, and every passthrough is
+#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"},
+#'    \code{"hr"}, \code{"logvr"} or \code{"logcvr"}, whose analysis scale is the log
+#'    scale (an untyped value may be the ratio or its log), and every passthrough is
 #'    refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
 #'    \code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
 #' }
@@ -1688,6 +1708,24 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       sub("^log", "", target), "' (natural scale) or '", target, "' (log scale)."),
       call. = FALSE)
     passthrough_idx <- integer(0)
+  }
+  # A blank type under logvr / logcvr (decided by the maintainer, 2026-11-05, S3): the
+  # column holds the log of a ratio of SDs or of coefficients of variation, and an untyped
+  # value may be the ratio itself, its log or the other ratio. Refused as under the ratio
+  # measures above, rather than read as the requested log ratio. A value typed 'logvr'
+  # under logvr also reaches this point (logvr is not a type the route converts), so only
+  # the blank rows are refused.
+  blank_vr <- passthrough_idx[typ$blank[passthrough_idx] %in% TRUE]
+  if (length(blank_vr) > 0 && target %in% c("logvr", "logcvr")) {
+    warning(paste0(
+      length(blank_vr), " user_es_adj row(s) carry a blank ",
+      "user_es_original_measure_adj under measure = '", target, "' and were not passed ",
+      "through: the requested column is the log of a ratio of ",
+      if (target == "logvr") "standard deviations" else "coefficients of variation",
+      ", and a value of unknown scale cannot be read as one. Type the value as '", target,
+      "' (log scale)."),
+      call. = FALSE)
+    passthrough_idx <- setdiff(passthrough_idx, blank_vr)
   }
   # See .user_passthrough_blocked(): for alpha/icc/prop under a non-identity
   # transform there is no scale on which an unconverted value could be right.

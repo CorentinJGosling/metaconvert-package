@@ -25,11 +25,10 @@ This dataset contains:
 }
 }
 \details{
-The input checks of \code{\link{convert_df}()} flag two rows of this dataset as
-invalid. In row 51, the cells of the non-exposed group were rebuilt from a rounded
-proportion (40.016 and 0.984 instead of 40 and 1), and the chi-square, entered with
-\code{reverse_chisq = TRUE}, is larger than a negative association allows with these
-margins. In row 78, one group has a standard deviation of zero
+The input checks of \code{\link{convert_df}()} flag three rows of this dataset as
+invalid. In row 51, the chi-square, entered with \code{reverse_chisq = TRUE}, is
+larger than a negative association allows with the margins of its table. In row 78,
+and in row 147, which repeats it, one group has a standard deviation of zero
 (\code{ancova_mean_sd_nexp}). Several columns also hold statistics that carry no sign
 (F, chi-square, p-values), so \code{convert_df()} reminds you, with a warning, to set
 their direction with the \code{reverse_*} columns.
