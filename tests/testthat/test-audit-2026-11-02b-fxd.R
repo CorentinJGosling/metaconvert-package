@@ -224,6 +224,8 @@ test_that("H-13: the OR examples show the default correlation, or say why it is 
   # df.haza: the two rows that the input checks flag are described on its page
   b <- .fxd_block("data.R", "df.haza")
   expect_match(b, "row 51", fixed = TRUE)
-  expect_match(b, "40.016 and 0.984", fixed = TRUE)
+  # the cells of row 51 were corrected to 40 and 1 on 2026-11-05 (S18): the page no
+  # longer describes them
+  expect_false(grepl("40.016", b, fixed = TRUE))
   expect_match(b, "row 78", fixed = TRUE)
 })

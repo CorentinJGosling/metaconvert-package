@@ -91,6 +91,10 @@ constant is slightly larger than the closed form above, so the recreated SD is
 smaller at such \eqn{n}: by 8\% at \eqn{n = 6}, 3.6\% at \eqn{n = 10} and 0.5\% at
 \eqn{n = 20}.
 
+A group whose quartiles and median are out of order (the first quartile above the
+median, or the median above the third quartile) gives no mean and no SD, so no effect
+size: one of the three values is wrong, and which one cannot be told.
+
 From these means and SDs, the function computes MD, D and G with the formulas
 described in \code{\link{es_from_means_sd}()}.
 

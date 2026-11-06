@@ -61,22 +61,38 @@
 # pool_arms() calls them too, at each arm's own sample size, before it pools or splits an
 # arm summarised by quantiles: the SD (and the mean) depends on n, so the conversion has to
 # come first. `method` may be one value or one per row.
-# A spread that enters the SD with the wrong sign (q3 < q1, or max < min: a transposed
-# summary) gives SD = NA rather than relying on the sign of the recreated SD. On the
-# five-number route the two spreads are averaged, so a transposed q1/q3 beside a positive
-# range left a small positive SD about half the time and an inflated d (audit 2026-11-02b
-# A-06).
-# Row-wise choice between the two mean estimators, and the SD blanked where a spread is
-# negative, both sized to the longest input (ifelse() would size them to `method` or to
-# the test, which can be length 1 beside vector quantiles).
+# Quantiles out of order (min <= q1 <= median <= q3 <= max violated by the cells given,
+# ties allowed) give no mean and no SD: which value is wrong cannot be told, and an
+# estimate from a summary known to be wrong is worse than none (decided by the maintainer,
+# 2026-11-05, S1). This covers a negative spread (q3 < q1, max < min: a transposed
+# summary; on the five-number route the two spreads are averaged, so a transposed q1/q3
+# beside a positive range left a small positive SD about half the time and an inflated d,
+# audit 2026-11-02b A-06) and a median outside its quartiles or its range, which before
+# gave a mean and SD.
+# Row-wise choice between the two mean estimators, and the estimates blanked where the
+# cells are out of order, both sized to the longest input (ifelse() would size them to
+# `method` or to the test, which can be length 1 beside vector quantiles).
 .pick_med_mean <- function(method, wan, luo) {
   k <- max(length(method), length(wan), length(luo))
   ifelse(rep_len(method == "wan", k), rep_len(wan, k), rep_len(luo, k))
 }
-.blank_negative_spread <- function(sd, ...) {
-  bad <- Reduce(`|`, lapply(list(...), function(s) !is.na(s) & s < 0))
+# TRUE where the cells given (in ascending order of their definition, NA cells skipped)
+# decrease somewhere.
+.quantiles_unordered <- function(...) {
+  cols <- lapply(list(...), as.numeric)
+  k <- max(lengths(cols))
+  if (k == 0) return(logical(0))
+  m <- matrix(unlist(lapply(cols, rep_len, k)), nrow = k)
+  apply(m, 1, function(r) {
+    r <- r[!is.na(r)]
+    length(r) > 1 && is.unsorted(r)
+  })
+}
+.blank_unordered <- function(mean, sd, ...) {
+  bad <- .quantiles_unordered(...)
+  mean[rep_len(bad, length(mean))] <- NA_real_
   sd[rep_len(bad, length(sd))] <- NA_real_
-  sd
+  list(mean = mean, sd = sd)
 }
 .mean_sd_from_quarts <- function(q1, med, q3, n, method = "luo") {
   method <- .validate_med_to_mean(method, "method")
@@ -90,8 +106,7 @@
     wan = (q1 + med + q3) / 3,
     luo = w * (q1 + q3) / 2 + (1 - w) * med
   )
-  sd <- .blank_negative_spread((q3 - q1) / cor, q3 - q1)
-  list(mean = mean, sd = sd)
+  .blank_unordered(mean, (q3 - q1) / cor, q1, med, q3)
 }
 .mean_sd_from_range <- function(min, med, max, n, method = "luo") {
   method <- .validate_med_to_mean(method, "method")
@@ -101,8 +116,7 @@
     wan = (min + 2 * med + max) / 4 + (min - 2 * med + max) / (4 * n),
     luo = w * (min + max) / 2 + (1 - w) * med
   )
-  sd <- .blank_negative_spread((max - min) / cor, max - min)
-  list(mean = mean, sd = sd)
+  .blank_unordered(mean, (max - min) / cor, min, med, max)
 }
 .mean_sd_from_five <- function(min, q1, med, q3, max, n, method = "luo") {
   method <- .validate_med_to_mean(method, "method")
@@ -121,9 +135,8 @@
     wan = (min + 2 * q1 + 2 * med + 2 * q3 + max) / 8,
     luo = w1 * (min + max) / 2 + w2 * (q1 + q3) / 2 + (1 - w1 - w2) * med
   )
-  sd <- .blank_negative_spread(((max - min) / cor_m + (q3 - q1) / cor_q) / 2,
-                               q3 - q1, max - min)
-  list(mean = mean, sd = sd)
+  .blank_unordered(mean, ((max - min) / cor_m + (q3 - q1) / cor_q) / 2,
+                   min, q1, med, q3, max)
 }
 
 # The mean and SD of one arm from whatever quantiles it carries, trying the estimators in
@@ -131,8 +144,11 @@
 # the five-number summary) and keeping the first with a finite mean and a positive SD; a
 # zero SD is kept only when no estimator gives a positive one (a zero SD in one arm is
 # kept by es_from_means_sd(), as by metafor). The returned `method` names the estimator
-# used; the argument `method` is the estimator of the mean ("luo" or "wan").
+# used; the argument `method` is the estimator of the mean ("luo" or "wan"). Every cell of
+# the arm is read for the ordering, so a minimum above Q1 blocks the quartile estimator
+# too (S1, 2026-11-05).
 .mean_sd_from_quantiles <- function(min, q1, med, q3, max, n, method = "luo") {
+  unordered <- .quantiles_unordered(min, q1, med, q3, max)
   est <- list(med_quarts = .mean_sd_from_quarts(q1, med, q3, n, method = method),
               med_min_max = .mean_sd_from_range(min, med, max, n, method = method),
               med_min_max_quarts = .mean_sd_from_five(min, q1, med, q3, max, n, method = method))
@@ -143,7 +159,7 @@
     for (nm in names(est)) {
       e <- est[[nm]]
       ok <- is.na(mean) & is.finite(e$mean) & is.finite(e$sd) &
-        (if (positive) e$sd > 0 else e$sd == 0)
+        (if (positive) e$sd > 0 else e$sd == 0) & !rep_len(unordered, k)
       ok[is.na(ok)] <- FALSE
       mean[ok] <- e$mean[ok]
       sd[ok] <- e$sd[ok]
@@ -205,6 +221,10 @@
 #' constant is slightly larger than the closed form above, so the recreated SD is
 #' smaller at such \eqn{n}: by 8% at \eqn{n = 6}, 3.6% at \eqn{n = 10} and 0.5% at
 #' \eqn{n = 20}.
+#'
+#' A group whose quartiles and median are out of order (the first quartile above the
+#' median, or the median above the third quartile) gives no mean and no SD, so no effect
+#' size: one of the three values is wrong, and which one cannot be told.
 #'
 #' From these means and SDs, the function computes MD, D and G with the formulas
 #' described in \code{\link{es_from_means_sd}()}.
@@ -316,9 +336,10 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #' \eqn{Q = (n - 1)/4} is no greater than 50, that is, for group sample sizes up to 201.
 #' The interquartile table assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the entry at
 #' \eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
-#' \code{\link{es_from_med_quarts}}. A summary with a transposed q1/q3 or min/max, or
-#' whose recreated SD is not positive (a zero range and interquartile range), returns
-#' \code{NA}.
+#' \code{\link{es_from_med_quarts}}. A group whose five values are out of order (each of
+#' the minimum, first quartile, median, third quartile and maximum should be at least the
+#' one before it), or whose recreated SD is not positive (a zero range and interquartile
+#' range), gives \code{NA}.
 #'
 #' From these means and SDs, the function computes MD, D and G with the formulas
 #' described in \code{\link{es_from_means_sd}()}.
@@ -434,6 +455,9 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #'
 #' The denominator shown above is a large-sample approximation. For group sample sizes
 #' no greater than 50, the tabulated constant of Wan et al. (2014) is used in its place.
+#'
+#' A group whose minimum, median and maximum are out of order gives no mean and no SD, so
+#' no effect size.
 #'
 #' From these means and SDs, the function computes MD, D and G with the formulas
 #' described in \code{\link{es_from_means_sd}()}.

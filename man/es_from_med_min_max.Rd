@@ -94,6 +94,9 @@ The standard deviations are those of Wan et al. (2014) in both cases:
 The denominator shown above is a large-sample approximation. For group sample sizes
 no greater than 50, the tabulated constant of Wan et al. (2014) is used in its place.
 
+A group whose minimum, median and maximum are out of order gives no mean and no SD, so
+no effect size.
+
 From these means and SDs, the function computes MD, D and G with the formulas
 described in \code{\link{es_from_means_sd}()}.
 

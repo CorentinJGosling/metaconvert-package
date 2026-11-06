@@ -407,9 +407,15 @@
     n_cases_nexp + n_controls_nexp,
     n_nexp
   ))
-  x$n_sample <- with(x, ifelse(is.na(n_sample) & !is.na(n_exp) & !is.na(n_nexp),
+  # A total is derived only from two groups with participants, or from two counts that
+  # are not negative and not both zero (decided by the maintainer, 2026-11-05, S12): the
+  # sum of an invalid group (0 + 50, or -10 + 50) was read by the routes as a known total,
+  # and the part-total check then named a total the user never entered.
+  x$n_sample <- with(x, ifelse(is.na(n_sample) & !is.na(n_exp) & !is.na(n_nexp) &
+                                 n_exp > 0 & n_nexp > 0,
     n_exp + n_nexp,
-    ifelse(is.na(n_sample) & !is.na(n_cases) & !is.na(n_controls),
+    ifelse(is.na(n_sample) & !is.na(n_cases) & !is.na(n_controls) &
+             n_cases >= 0 & n_controls >= 0 & n_cases + n_controls > 0,
       n_cases + n_controls, n_sample
     )
   ))

@@ -10,6 +10,9 @@ test_that("min-med-max", {
   df.haza$max_nexp <- round(runif(nrow(df.haza), 30, 40))
   df.haza$med_exp <- round(runif(nrow(df.haza), 20, 25))
   df.haza$med_nexp <- round(runif(nrow(df.haza), 20, 25))
+  # the quartiles of df.haza's own rows would sit beside the random range, out of
+  # order, and an out-of-order summary gives no estimate since 2026-11-05 (S1)
+  df.haza$q1_exp <- df.haza$q1_nexp <- df.haza$q3_exp <- df.haza$q3_nexp <- NA_real_
   dat <- subset(df.haza, !is.na(n_exp) & !is.na(n_nexp))
   dat$reverse_med <- FALSE
 
@@ -45,6 +48,9 @@ test_that("q1-med-q3", {
   df.haza$q3_nexp <- round(runif(nrow(df.haza), 30, 40))
   df.haza$med_exp <- round(runif(nrow(df.haza), 20, 25))
   df.haza$med_nexp <- round(runif(nrow(df.haza), 20, 25))
+  # the ranges of df.haza's own rows would sit beside the random quartiles, out of
+  # order, and an out-of-order summary gives no estimate since 2026-11-05 (S1)
+  df.haza$min_exp <- df.haza$min_nexp <- df.haza$max_exp <- df.haza$max_nexp <- NA_real_
   dat <- subset(df.haza, !is.na(n_exp) & !is.na(n_nexp))
   dat$reverse_med <- FALSE
 
@@ -114,6 +120,9 @@ test_that("min-med-max", {
   df.haza$max_nexp <- round(runif(nrow(df.haza), 30, 40))
   df.haza$med_exp <- round(runif(nrow(df.haza), 20, 25))
   df.haza$med_nexp <- round(runif(nrow(df.haza), 20, 25))
+  # the quartiles of df.haza's own rows would sit beside the random range, out of
+  # order, and an out-of-order summary gives no estimate since 2026-11-05 (S1)
+  df.haza$q1_exp <- df.haza$q1_nexp <- df.haza$q3_exp <- df.haza$q3_nexp <- NA_real_
   dat <- subset(df.haza, !is.na(n_exp) & !is.na(n_nexp))
   dat$reverse_med <- FALSE
 
@@ -149,6 +158,9 @@ test_that("q1-med-q3", {
   df.haza$q3_nexp <- round(runif(nrow(df.haza), 30, 40))
   df.haza$med_exp <- round(runif(nrow(df.haza), 20, 25))
   df.haza$med_nexp <- round(runif(nrow(df.haza), 20, 25))
+  # the ranges of df.haza's own rows would sit beside the random quartiles, out of
+  # order, and an out-of-order summary gives no estimate since 2026-11-05 (S1)
+  df.haza$min_exp <- df.haza$min_nexp <- df.haza$max_exp <- df.haza$max_nexp <- NA_real_
   dat <- subset(df.haza, !is.na(n_exp) & !is.na(n_nexp))
   dat$reverse_med <- FALSE
 
@@ -218,6 +230,9 @@ test_that("min-med-max", {
   df.haza$max_nexp <- round(runif(nrow(df.haza), 30, 40))
   df.haza$med_exp <- round(runif(nrow(df.haza), 20, 25))
   df.haza$med_nexp <- round(runif(nrow(df.haza), 20, 25))
+  # the quartiles of df.haza's own rows would sit beside the random range, out of
+  # order, and an out-of-order summary gives no estimate since 2026-11-05 (S1)
+  df.haza$q1_exp <- df.haza$q1_nexp <- df.haza$q3_exp <- df.haza$q3_nexp <- NA_real_
   dat <- subset(df.haza, !is.na(n_exp) & !is.na(n_nexp))
   dat$reverse_med <- FALSE
 
@@ -253,6 +268,9 @@ test_that("q1-med-q3", {
   df.haza$q3_nexp <- round(runif(nrow(df.haza), 30, 40))
   df.haza$med_exp <- round(runif(nrow(df.haza), 20, 25))
   df.haza$med_nexp <- round(runif(nrow(df.haza), 20, 25))
+  # the ranges of df.haza's own rows would sit beside the random quartiles, out of
+  # order, and an out-of-order summary gives no estimate since 2026-11-05 (S1)
+  df.haza$min_exp <- df.haza$min_nexp <- df.haza$max_exp <- df.haza$max_nexp <- NA_real_
   dat <- subset(df.haza, !is.na(n_exp) & !is.na(n_nexp))
   dat$reverse_med <- FALSE
 

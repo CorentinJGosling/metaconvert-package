@@ -173,7 +173,11 @@ PKG_ROOT <- .check_package_root()
 ## 2026-11-03 (audit de d2d8d14 et ses corrections) : main 13634 (+1898, les sept fichiers
 ## test-audit-2026-11-02b-*.R et les re-epinglages), archived 7354 (-1, un bloc re-epingle),
 ## sims 1826 (+1, test-app-default-target.R apres C-10) ; 41 agregats regeneres, 37 identiques.
-BASELINE <- c(main = 13769L, archived = 7354L, sims = 1826L)
+## 2026-11-06 (questions secondaires S1, S3, S5, S9, S12, S18) : main 13823 (+54,
+## test-audit-2026-11-02b-secondary.R), archived 7360 (+6, test-median-ordering.R
+## re-epingle) ; sims 1826 une fois regeneres les neuf agregats qui enregistrent
+## R/internal_flags.R (04, 05, 06, 09a, 09b, 10a, 10b, 10c x2), perimes d'ici la.
+BASELINE <- c(main = 13823L, archived = 7360L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

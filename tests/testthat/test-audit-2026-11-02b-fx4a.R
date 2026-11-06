@@ -352,7 +352,9 @@ test_that("B-01: V48 bounds phi and a chi-square by the extreme of their own sig
   expect_false(.has4(ivp[2], "chisq_pval"))
 })
 
-test_that("B-03: a risk difference and its bounds outside [-1, 1] are set to missing", {
+test_that("B-03: a risk difference outside [-1, 1] is set to missing, its bounds are named", {
+  # since 2026-11-05 (S9) the bounds are an [UNUSUAL] with the data kept, as V66 does for
+  # a user interval: a Wald interval of a risk difference near 1 can end beyond it
   d <- data.frame(study_id = c("a", "b", "c"), rd = c(15, 0.1, 0.12), rd_se = c(5, 0.05, 0.04))
   iv <- .iv4(d, "nnt")
   expect_true(.has4(iv[1], "'rd' = 15 (valid: [-1, 1]), set to missing"))

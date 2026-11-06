@@ -143,8 +143,8 @@ is passed through unchanged only when it is the measure requested. Under any oth
 measure these values are returned as NA with a warning, and so is a value whose type
 names no measure ("smd" among them, since it does not say whether the value is a d or
 a g). A value with an empty type is passed through unchanged, as a value of the
-measure requested. The sample sizes and the baseline risk are used only for the
-conversions.
+measure requested, except under or, rr, irr, hr, logvr and logcvr (see Details). The
+sample sizes and the baseline risk are used only for the conversions.
 
 For or, rr, irr and hr, the standard error must be on the log scale. If you
 enter the 95\% CI bounds instead, they are log-transformed automatically.
@@ -191,8 +191,9 @@ time-to-event data.
 warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
 with a warning unless it is the measure requested. Otherwise such a value, and a
 value with an empty type, is passed through unchanged, value and variance. An
-empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"} or
-\code{"hr"}, whose analysis scale is the log scale, and every passthrough is
+empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"},
+\code{"hr"}, \code{"logvr"} or \code{"logcvr"}, whose analysis scale is the log
+scale (an untyped value may be the ratio or its log), and every passthrough is
 refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
 \code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
 }

@@ -109,9 +109,10 @@ factor for group sample sizes no greater than 50, and the interquartile factor w
 \eqn{Q = (n - 1)/4} is no greater than 50, that is, for group sample sizes up to 201.
 The interquartile table assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the entry at
 \eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
-\code{\link{es_from_med_quarts}}. A summary with a transposed q1/q3 or min/max, or
-whose recreated SD is not positive (a zero range and interquartile range), returns
-\code{NA}.
+\code{\link{es_from_med_quarts}}. A group whose five values are out of order (each of
+the minimum, first quartile, median, third quartile and maximum should be at least the
+one before it), or whose recreated SD is not positive (a zero range and interquartile
+range), gives \code{NA}.
 
 From these means and SDs, the function computes MD, D and G with the formulas
 described in \code{\link{es_from_means_sd}()}.
