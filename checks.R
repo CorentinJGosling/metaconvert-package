@@ -173,7 +173,7 @@ PKG_ROOT <- .check_package_root()
 ## 2026-11-03 (audit de d2d8d14 et ses corrections) : main 13634 (+1898, les sept fichiers
 ## test-audit-2026-11-02b-*.R et les re-epinglages), archived 7354 (-1, un bloc re-epingle),
 ## sims 1826 (+1, test-app-default-target.R apres C-10) ; 41 agregats regeneres, 37 identiques.
-BASELINE <- c(main = 13634L, archived = 7354L, sims = 1826L)
+BASELINE <- c(main = 13769L, archived = 7354L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

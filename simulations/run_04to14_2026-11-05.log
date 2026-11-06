@@ -1,0 +1,201 @@
+aggregates copied to ../audit/2026-11-03-metadetect/pre_aggregates
+stale before the run: 29 aggregates; studies 4, 5, 6, 9, 10, 11, 12, 13, 14
+study 1: up to date, skipped
+study 2: up to date, skipped
+study 3: up to date, skipped
+
+=== run_04 (2026-11-05 22:24:50) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 04: OR -> RR (or_to_rr), with baseline-risk misspecification
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/04_or_to_rr_raw_nrep1000.rds
+  [04_or_to_rr] 360 conditions x 1000 reps in 44.5 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/04_or_to_rr_nrep1000.csv
+  NOTE: 566 cells have non-estimable replications (max 82.6%)
+=== run_04 done in 44.6 min ===
+
+=== run_05 (2026-11-05 23:09:42) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 05: RR -> OR (rr_to_or), with baseline-risk misspecification
+  [04_or_to_rr] 15/375 conditions dropped: rr*br >= 1 (exposed risk not a probability)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/05_rr_to_or_raw_nrep1000.rds
+  [05_rr_to_or] 360 conditions x 1000 reps in 25.6 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/05_rr_to_or_nrep1000.csv
+  NOTE: 520 cells have non-estimable replications (max 100.0%)
+=== run_05 done in 25.6 min ===
+
+=== run_06 (2026-11-05 23:35:40) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 06: imputing SE(log OR) from the OR and the case/control margins
+  [06_or_se_imputation] 27/160 conditions dropped: fewer than 5 expected cases or controls (margins too thin for the compatible-table enumeration to be meaningful)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/06_or_se_imputation_raw_nrep1000.rds
+  [06_or_se_imputation] 133 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/06_or_se_imputation_nrep1000.csv
+  NOTE: 200 cells have non-estimable replications (max 32.3%)
+=== run_06 done in 0.3 min ===
+study 7: up to date, skipped
+study 8: up to date, skipped
+
+=== run_09 (2026-11-05 23:36:52) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 09a: OR -> cor, CONTINUOUS latent (tetrachoric is the estimand)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/09a_or_to_cor_CONT_raw_nrep1000.rds
+  [09a_or_to_cor_CONT] 120 conditions x 1000 reps in 19.7 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/09a_or_to_cor_CONT_nrep1000.csv
+  NOTE: 375 cells have non-estimable replications (max 92.5%)
+STUDY 09b: OR -> cor, CATEGORICAL latent (phi is the estimand)
+  [09_or_to_cor] 20/120 CAT conditions dropped: phi not attainable at those margins
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/09b_or_to_cor_CAT_raw_nrep1000.rds
+  [09b_or_to_cor_CAT] 100 conditions x 1000 reps in 18.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/09b_or_to_cor_CAT_nrep1000.csv
+  NOTE: 463 cells have non-estimable replications (max 97.5%)
+=== run_09 done in 37.8 min ===
+
+=== run_10 (2026-11-06 00:14:57) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 10a: ICC(2,1) agreement-type SE, coverage against rater variance
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/10a_icc_agreement_coverage_raw_nrep1000.rds
+  [10a_icc_agreement_coverage] 32 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10a_icc_agreement_coverage_nrep1000.csv
+STUDY 10b: V36 reliability-induction false-positive rate
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+  -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10b_v36_false_positive_reps400.csv
+STUDY 10c: Bonett against Fisher TF, per study (calibration)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/10c_icc_scale_calibration_raw_nrep1000.rds
+  [10c_icc_scale_calibration] 72 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10c_icc_scale_calibration_nrep1000.csv
+STUDY 10c: Bonett against Fisher TF, pooled (whole meta-analyses)
+  [10c_icc_scale_pooling] 24 conditions x 1000 meta-analyses in 0.6 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/10c_icc_scale_pooling_reps1000.csv
+=== run_10 done in 1.4 min ===
+
+=== run_11 (2026-11-06 00:16:37) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 11d: deterministic audit of the ?es_from_omega @details claims
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+  k=3 Bonett SE at n=200: 0.12309 (largest in sweep: TRUE)
+STUDY 11a: alpha vs omega under six response formats
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/11a_alpha_vs_omega_raw_nrep1000.rds
+  [11a_alpha_vs_omega] 42 conditions x 1000 reps in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11a_alpha_vs_omega_nrep1000.csv
+  NOTE: 2 cells have non-estimable replications (max 0.1%)
+  benchmark gate PASSED: coverage 0.784 / 0.783 (target ~0.79, flat in n)
+  |delta_se_ratio| max = 0.105 ; |delta_coverage| max = 0.083
+STUDY 11b: does the tau-equivalence rationale predict anything?
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/11b_loading_shape_raw_nrep1000.rds
+  [11b_loading_shape] 3 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11b_loading_shape_nrep1000.csv
+STUDY 11e: floor-effect sweep (does the scale mean identify c?)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/11e_floor_sweep_raw_nrep1000.rds
+  [11e_floor_sweep] 40 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11e_floor_sweep_nrep1000.csv
+  Spearman rho with c: categories -0.16 | floor_position -0.96 | sd_over_max -0.28
+STUDY 11c: meta-analytic propagation (zero new model fits)
+  [11c_meta_propagation] 36 conditions x 2000 meta-analyses in 2.6 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/11c_meta_propagation_reps2000.csv
+  REML+HK coverage 0.625-0.955 | FE coverage 0.082-0.935 | I2 inflation up to 98.9 pp
+=== run_11 done in 3.4 min ===
+
+=== run_12 (2026-11-06 00:20:19) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 12a: the I² paradox (alpha vs SMD vs log OR at equal practical spread)
+  [12a_i2_paradox] 45 conditions x 1000 meta-analyses in 0.5 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/12a_i2_paradox_reps1000.csv
+STUDY 12b: I² manufactured by a miscalibrated within-study variance (tau = 0)
+  [12b_i2_misspecified] 12 conditions x 500 meta-analyses in 0.3 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/12b_i2_misspecified_reps500.csv
+STUDY 12c: analytic expectation
+=== run_12 done in 0.8 min ===
+
+=== run_13 (2026-11-06 00:21:23) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 13a: test-retest SEMs (ICC consistency, agreement, agreement + d, SD of differences)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/13a_sem_retest_raw_nrep1000.rds
+  [13a_sem_retest] 24 conditions x 1000 reps in 0.1 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13a_sem_retest_nrep1000.csv
+STUDY 13b: internal-consistency SEMs, df = n - 1 against (n - 1)(k - 1)
+  raw -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/raw/13b_sem_alpha_raw_nrep1000.rds
+  [13b_sem_alpha] 40 conditions x 1000 reps in 0.2 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13b_sem_alpha_nrep1000.csv
+  NOTE: 6 cells have non-estimable replications (max 4.5%)
+STUDY 13c: a pooled SDC (the BMJ case)
+  [13c_sem_pooling] 12 conditions x 1000 meta-analyses in 1.0 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/13c_sem_pooling_reps1000.csv
+=== run_13 done in 1.2 min ===
+
+=== run_14 (2026-11-06 00:22:57) ===
+metaConvert v2.0.1
+-> Email us at cgosling@parisnanterre.fr if you notice any bug. <-
+If you use the package in a publication, please cite the associated reference:
+Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. Research Synthesis Methods. 2025;16(3):575-586. doi:10.1017/rsm.2025.11.
+STUDY 14: prediction-interval coverage for a new population's alpha, and P(alpha >= 0.70)
+  [14_pi_coverage] 64 conditions x 1000 meta-analyses in 3.4 min -> C:/Users/coren/Documents/sideprojet/metaConvert/simulations/data/aggregated/14_pi_coverage_reps1000.csv
+=== run_14 done in 3.4 min ===
+Message d'avis :
+le package 'testthat' a été compilé avec la version R 4.6.1 
+
+all studies in 122.9 min
+provenance mismatches after the run: 0
+  01a_smd_to_cor_r_nrep1000.csv                byte-identical
+  01b_smd_to_cor_z_nrep1000.csv                byte-identical
+  02a_cor_to_smd_GROUPS_nrep1000.csv           byte-identical
+  02b_cor_to_smd_CONT_nrep1000.csv             byte-identical
+  03a_2x2_to_cor_CAT_nrep1000.csv              byte-identical
+  03a_2x2_to_cor_CAT_nrep300.csv               byte-identical
+  03b_2x2_to_cor_CONT_nrep1000.csv             byte-identical
+  03b_2x2_to_cor_CONT_nrep300.csv              byte-identical
+  04_or_to_rr_nrep1000.csv                     byte-identical
+  05_rr_to_or_nrep1000.csv                     byte-identical
+  06_or_se_imputation_nrep1000.csv             byte-identical
+  07a_ancova_to_smd_d_nrep1000.csv             byte-identical
+  07b_ancova_to_smd_g_nrep1000.csv             byte-identical
+  08a_pre_post_to_smd_d_nrep1000.csv           byte-identical
+  08b_pre_post_to_smd_g_nrep1000.csv           byte-identical
+  09a_or_to_cor_CONT_nrep1000.csv              byte-identical
+  09b_or_to_cor_CAT_nrep1000.csv               byte-identical
+  10a_icc_agreement_coverage_nrep1000.csv      byte-identical
+  10b_v36_false_positive_reps400.csv           byte-identical
+  10c_icc_scale_calibration_nrep1000.csv       byte-identical
+  10c_icc_scale_pooling_reps1000.csv           byte-identical
+  11a_alpha_vs_omega_nrep1000.csv              byte-identical
+  11a_benchmark_gate_reps1.csv                 byte-identical
+  11a_delta_paired_reps1000.csv                byte-identical
+  11a_stability_reps1000.csv                   byte-identical
+  11b_loading_shape_nrep1000.csv               byte-identical
+  11c_meta_propagation_reps2000.csv            byte-identical
+  11d_bifactor_identity_reps1.csv              byte-identical
+  11d_bonett_se_by_k_reps1.csv                 byte-identical
+  11d_hw_weight_ratio_reps1.csv                byte-identical
+  11d_tau_equivalence_premise_reps1.csv        byte-identical
+  11e_floor_detector_reps1000.csv              byte-identical
+  11e_floor_sweep_nrep1000.csv                 byte-identical
+  11e_floor_verdict_reps1000.csv               byte-identical
+  12a_i2_paradox_reps1000.csv                  byte-identical
+  12b_i2_misspecified_reps500.csv              byte-identical
+  12c_i2_expected_reps1.csv                    byte-identical
+  13a_sem_retest_nrep1000.csv                  byte-identical
+  13b_sem_alpha_nrep1000.csv                   byte-identical
+  13c_sem_pooling_reps1000.csv                 byte-identical
+  14_pi_coverage_reps1000.csv                  byte-identical
+  2x2_to_COR_CAT_AGG2500a.txt                  byte-identical
+  2x2_to_COR_CONT_AGG2500a.txt                 byte-identical
+  MEANS_ADJ_to_SMD_AGG10000.txt                byte-identical
+  OR_SE_AGG10000.txt                           byte-identical
+  OR_to_COR_CAT_AGG2500a.txt                   byte-identical
+  OR_to_COR_CONT_AGG2500a.txt                  byte-identical
+  OR_to_RR_AGG10000.txt                        byte-identical
+  RR_to_OR_AGG10000.txt                        byte-identical
+  SMD_to_COR_AGG10000.txt                      byte-identical

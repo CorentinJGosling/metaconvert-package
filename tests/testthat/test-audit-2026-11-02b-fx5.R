@@ -318,7 +318,10 @@ test_that("G-11: the extraction sheets offer only columns a method of the measur
   user <- c(grep("^user_", names(data_extraction_sheet("dw", verbose = FALSE)), value = TRUE),
             "n_exp", "n_nexp", "n_sample")
   ids <- c("study_id", "author", "year", "predictor", "outcome", "info_expected")
-  expect_equal(setdiff(names(data_extraction_sheet("dw", verbose = FALSE)), c(read_sg, user, ids)),
+  # re-pinned 2026-11-03 (metaDETECT point 3): read by the checks, not by a method (the
+  # range bounds the pre/post means and SDs, the instrument groups the SDs)
+  checks <- c("instrument", "score_min_possible", "score_max_possible")
+  expect_equal(setdiff(names(data_extraction_sheet("dw", verbose = FALSE)), c(read_sg, user, ids, checks)),
                character(0))
   # the person-time columns are not offered for a risk ratio, which no route builds from them
   irr <- c("reverse_irr", "time_exp", "time_nexp", "baseline_rate")

@@ -116,6 +116,17 @@
     se_event_floor_margin = 0.75, # F4
     se_event_floor_min_events = 10, # F4
     se_event_floor_min_n = 20, # F4
+    # F5: the smallest SE a d or g of two independent groups allows, read on the d or g
+    # the user entered (crude scope). [UNUSUAL] below the margin, [INFO] below the
+    # second threshold: an ANCOVA (SE x sqrt(1 - R^2)), change scores (x sqrt(2 (1 - r))
+    # at equal SDs) or a crossover trial reach the band between them legitimately.
+    # Measured on the metaDETECT bench (91 forests, audit/2026-11-03-metadetect): one
+    # error below 0.6 (SE 0.34 of the floor), two errors and one unannotated row
+    # between 0.6 and 0.8; on simulations 07b / 08b no correct ANCOVA (R <= 0.7) or
+    # pre/post g (r <= 0.8) below 0.6, 77% of the ANCOVA rows at R = 0.7 below 0.75.
+    se_two_group_floor = TRUE, # F5
+    se_two_group_floor_margin = 0.6, # F5
+    se_two_group_floor_info = 0.8, # F5
     sd_ratio_max = 10, # V12
     sd_ratio_bl_ep_min = 0.7, # V18
     baseline_imbalance_max = 0.30, # V21
@@ -127,6 +138,14 @@
     paired_as_indep_tol = 0.07, # V26
     sd_outlier_ratio = 5, # V27/D3
     sd_outlier_smd = FALSE, # V27/D3, off: smd pools mix instrument scales
+    # V27/D3 for d / g: the SD and its ratio to the mean both this many times below the
+    # pool medians (metaDETECT bench, 2026-11-03); rows naming one instrument compare
+    # their raw SDs instead, at sd_outlier_ratio
+    sd_cv_outlier = TRUE, # V27/D3
+    sd_cv_outlier_ratio = 3, # V27/D3
+    # E13: a two-group pre/post SMD whose per-arm standardization (pool_sd = FALSE)
+    # and pooled one differ in sign or by more than this; Inf switches the note off
+    pool_sd_diff_max = 0.2, # E13
     # V29: the DISTRIBUTIONAL band on (max - min)/SD, in multiples of xi(n), emitted
     # as [UNUSUAL]. The ceiling is scaled with n inside the check (see V29), because
     # no FLAT multiplier is simultaneously sensitive below n = 30 and specific above
@@ -269,7 +288,10 @@
       if (ok_num && identical(nm, "overlap_min")) ok_num <- v >= 0 && v <= 1
       # a share of the rows of a pool, above 0 and at most 1
       if (ok_num && identical(nm, "r_implied_share")) ok_num <- v > 0 && v <= 1
-      if (ok_num && nm %in% c("r_implied_rel_tolerance", "r_row_rel_tolerance")) ok_num <- v >= 0
+      if (ok_num && nm %in% c("r_implied_rel_tolerance", "r_row_rel_tolerance",
+                              "se_two_group_floor_margin", "se_two_group_floor_info",
+                              "pool_sd_diff_max")) ok_num <- v >= 0
+      if (ok_num && identical(nm, "sd_cv_outlier_ratio")) ok_num <- v > 0
       ok_num
     } else if (identical(nm, "flag_group")) {
       # flag_group names one OR MORE grouping columns: c("outcome", "subgroup") is a
@@ -2724,6 +2746,136 @@
     }
   }
 
+  # V67 (metaDETECT bench, 2026-11-03, point 3): the possible range of the score the
+  # means are on, score_min_possible and score_max_possible (the lowest and highest score
+  # the reported score can take, not the observed min_exp / max_exp). Four checks:
+  #  (a) bounds inverted or equal: [INVALID], both set to missing under correct_inputs;
+  #  (b) a mean, a median, a quartile or an observed minimum or maximum outside the
+  #      range, or a mean change beyond +/-(max - min), by more than the rounding of the
+  #      value: [INVALID], data kept, since which of the two is wrong cannot be told (the
+  #      usual cause is the range of one item entered beside total scores);
+  #  (c) an SD above the largest SD n values in [lo, hi] with mean m can have,
+  #      sqrt((hi - m)(m - lo) n / (n - 1)) (the Bhatia-Davis bound on the variance of
+  #      any distribution on [lo, hi], applied to the sample's own, times n / (n - 1)
+  #      for the sample SD), read at the rounding of the mean that maximises it and the
+  #      rounding of the SD that lowers it; (hi - lo) / 2 sqrt(n / (n - 1)) without the
+  #      mean (Popoviciu); nothing without n. A mean change is a score in [-(hi - lo),
+  #      hi - lo]. [INVALID], data kept. An SD can always be too SMALL for its range:
+  #      this catches only the too large one (a variance entered as an SD, the SD of
+  #      another score), never a standard error entered as an SD.
+  #  (d) the item format given beside the range (item_min, item_max or
+  #      n_response_categories, n_items) agrees with neither one item nor the sum of the
+  #      items: [UNUSUAL], skipped under scale_metric = '0-100'.
+  # The bounds are exact (no rounding pad on them). Arithmetic, so no false alarm on
+  # correct data: a wrong range can only be read as too wide (safe) or caught by (b).
+  num67 <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+  lo67 <- num67("score_min_possible"); hi67 <- num67("score_max_possible")
+  fmt67 <- function(v) format(v, scientific = FALSE, trim = TRUE)
+  bad67 <- which(!is.na(lo67) & !is.na(hi67) & hi67 <= lo67)
+  for (i in bad67) {
+    row_issues[[i]] <- c(row_issues[[i]], sprintf(
+      "[INVALID] Possible score range empty or inverted: 'score_min_possible' = %s, 'score_max_possible' = %s%s",
+      fmt67(lo67[i]), fmt67(hi67[i]), if (correct_inputs) ", both set to missing" else ""))
+  }
+  if (length(bad67)) {
+    lo67[bad67] <- NA_real_; hi67[bad67] <- NA_real_
+    if (correct_inputs) {
+      x$score_min_possible[bad67] <- NA_real_
+      x$score_max_possible[bad67] <- NA_real_
+    }
+  }
+  if (any(!is.na(lo67) | !is.na(hi67))) {
+    pad67 <- function(v) 0.5 * 10^(-vapply(v, .count_decimals, integer(1)))
+    # (b) the values on the score's own metric, then the mean changes
+    level_cols <- c("mean_exp", "mean_nexp", "mean_pre_exp", "mean_pre_nexp",
+                    "min_exp", "q1_exp", "med_exp", "q3_exp", "max_exp",
+                    "min_nexp", "q1_nexp", "med_nexp", "q3_nexp", "max_nexp")
+    change_cols <- c("mean_change_exp", "mean_change_nexp")
+    for (i in which(!is.na(lo67) | !is.na(hi67))) {
+      out <- character(0)
+      for (cc in intersect(level_cols, colnames(x))) {
+        v <- num67(cc)[i]
+        if (is.na(v)) next
+        p <- pad67(v)
+        if ((!is.na(lo67[i]) && v < lo67[i] - p - 1e-12) || (!is.na(hi67[i]) && v > hi67[i] + p + 1e-12)) {
+          out <- c(out, sprintf("'%s' = %s", cc, fmt67(v)))
+        }
+      }
+      if (length(out)) {
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(
+          "[INVALID] Value outside the possible range of the score: %s not within [%s, %s] given by 'score_min_possible' and 'score_max_possible' - check that the range is that of the score entered (a total or a subscale, not one item)",
+          paste(out, collapse = ", "),
+          if (is.na(lo67[i])) "-Inf" else fmt67(lo67[i]), if (is.na(hi67[i])) "Inf" else fmt67(hi67[i])))
+      }
+      if (!is.na(lo67[i]) && !is.na(hi67[i])) {
+        R67 <- hi67[i] - lo67[i]
+        outc <- character(0)
+        for (cc in intersect(change_cols, colnames(x))) {
+          v <- num67(cc)[i]
+          if (is.na(v)) next
+          if (abs(v) > R67 + pad67(v) + 1e-12) outc <- c(outc, sprintf("'%s' = %s", cc, fmt67(v)))
+        }
+        if (length(outc)) {
+          row_issues[[i]] <- c(row_issues[[i]], sprintf(
+            "[INVALID] Mean change beyond the possible range of the score: %s exceeds +/-%s, the largest change on [%s, %s] given by 'score_min_possible' and 'score_max_possible'",
+            paste(outc, collapse = ", "), fmt67(R67), fmt67(lo67[i]), fmt67(hi67[i])))
+        }
+      }
+    }
+    # (c) the SDs
+    sd_sets <- list(
+      list(m = "mean_exp", s = "mean_sd_exp", n = "n_exp", chg = FALSE),
+      list(m = "mean_nexp", s = "mean_sd_nexp", n = "n_nexp", chg = FALSE),
+      list(m = "mean_pre_exp", s = "mean_pre_sd_exp", n = "n_exp", chg = FALSE),
+      list(m = "mean_pre_nexp", s = "mean_pre_sd_nexp", n = "n_nexp", chg = FALSE),
+      list(m = "mean_change_exp", s = "mean_change_sd_exp", n = "n_exp", chg = TRUE),
+      list(m = "mean_change_nexp", s = "mean_change_sd_nexp", n = "n_nexp", chg = TRUE))
+    for (st in sd_sets) {
+      if (!st$s %in% colnames(x)) next
+      sdv <- num67(st$s); mv <- num67(st$m); nv <- num67(st$n)
+      for (i in which(!is.na(lo67) & !is.na(hi67) & !is.na(sdv) & sdv > 0 & !is.na(nv) & nv >= 2)) {
+        lo <- if (st$chg) -(hi67[i] - lo67[i]) else lo67[i]
+        hi <- if (st$chg) hi67[i] - lo67[i] else hi67[i]
+        m <- mv[i]
+        if (!is.na(m) && (m < lo || m > hi)) next  # (b) names it
+        mid <- (lo + hi) / 2
+        m_adj <- if (is.na(m)) mid else if (m < mid) min(mid, m + pad67(m)) else max(mid, m - pad67(m))
+        bound <- sqrt(max(0, (hi - m_adj) * (m_adj - lo)) * nv[i] / (nv[i] - 1))
+        if (sdv[i] - pad67(sdv[i]) > bound + 1e-12) {
+          row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+            "[INVALID] SD larger than the possible range of the score allows: '%s' = %s with %s ",
+            "and n = %s on [%s, %s]%s, whose largest possible SD is %s - check the SD (a ",
+            "variance, or the SD of another score), the mean or 'score_min_possible' and ",
+            "'score_max_possible'"),
+            st$s, fmt67(sdv[i]), if (is.na(m)) "no mean" else sprintf("mean %s", fmt67(m)),
+            fmt67(nv[i]), fmt67(lo), fmt67(hi), if (st$chg) " (a change)" else "",
+            formatC(bound, digits = 3, format = "fg", flag = "#")))
+        }
+      }
+    }
+    # (d) the item format beside the range
+    ki67 <- num67("n_items"); imin67 <- num67("item_min"); imax67 <- num67("item_max")
+    ncg67 <- num67("n_response_categories")
+    imax67[is.na(imax67)] <- (imin67 + ncg67 - 1)[is.na(imax67)]
+    met67 <- if ("scale_metric" %in% colnames(x)) {
+      .normalise_scale_metric(x[["scale_metric"]], warn = FALSE)
+    } else rep("sum", n)
+    for (i in which(!is.na(lo67) & !is.na(hi67) & !is.na(imin67) & !is.na(imax67) & imax67 > imin67 &
+                    !met67 %in% c("0-100", "unspecified"))) {
+      eq <- function(a, b) abs(a - b) < 1e-9
+      one_item <- eq(lo67[i], imin67[i]) && eq(hi67[i], imax67[i])
+      k_ok <- !is.na(ki67[i]) && ki67[i] >= 1
+      sum_items <- k_ok && eq(lo67[i], ki67[i] * imin67[i]) && eq(hi67[i], ki67[i] * imax67[i])
+      if (one_item || sum_items) next
+      if (met67[i] == "sum" && !k_ok) next   # a sum of an unknown number of items
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(
+        "[UNUSUAL] Possible score range and item format disagree: 'score_min_possible' = %s, 'score_max_possible' = %s, while one item ranges over [%s, %s]%s - check which score the means are on",
+        fmt67(lo67[i]), fmt67(hi67[i]), fmt67(imin67[i]), fmt67(imax67[i]),
+        if (k_ok) sprintf(" and the sum of the %s items over [%s, %s]", fmt67(ki67[i]),
+                          fmt67(ki67[i] * imin67[i]), fmt67(ki67[i] * imax67[i])) else ""))
+    }
+  }
+
   # V29: two nested gates on (max - min)/SD, in an if/else, so at most one of them
   # fires on a row:
   #
@@ -3096,7 +3248,8 @@
   # reported, but a floor effect is visible in the reported total-score mean, and its
   # standardised position
   #
-  #     floor_position = (scale_mean / n_items - scale_min) / (n_response_categories - 1)
+  #     floor_position = (scale_mean / n_items - item_min) / (item_max - item_min)
+  #                    = (scale_mean - score_min_possible) / (score_max_possible - score_min_possible)
   # Use min(floor_position, 1 - floor_position): reversing every item's score leaves
   # the covariance matrix, reliability and its sampling variance unchanged.
   #
@@ -3113,12 +3266,13 @@
   # and one false [UNUSUAL] on the COLIVE sheet). "unspecified" (a cell saying it was not
   # reported, or unreadable: V61) skips the row rather than guess.
   #
-  # scale_min is required rather than defaulted. A 0-based instrument (PHQ-9, 0-3)
+  # item_min (scale_min until 2026-11-03), or the possible range of the score, is
+  # required rather than defaulted. A 0-based instrument (PHQ-9, 0-3)
   # and a 1-based one (Likert, 1-5) differ by 1/(C-1), about 0.25, which spans two
   # bands, and the origin cannot be inferred from the mean: a moderate PHQ-9 sample
   # with an item mean of 1.67 reads as floor_position 0.22 under a 1-based assumption
   # when the truth is 0.56. Defaulting would false-alarm on one of the most common
-  # instruments in the literature, so the check stays silent without scale_min rather
+  # instruments in the literature, so the check stays silent without item_min rather
   # than guessing.
   #
   # Warn only, data preserved: a floor effect is a property of the construct in that
@@ -3180,25 +3334,46 @@
     sm  <- col_num("scale_mean")
     ki  <- col_num("n_items")
     ncg <- col_num("n_response_categories")
-    smin <- col_num("scale_min")
+    # The range of one item (metaDETECT bench, 2026-11-03: the column scale_min, read as
+    # "the minimum of which score?", became item_min, and item_max joined it): item_min
+    # and item_max, or item_min and n_response_categories (max = min + C - 1).
+    smin <- col_num("item_min")
+    imax <- col_num("item_max")
+    imax[is.na(imax)] <- (smin + ncg - 1)[is.na(imax)]
+    # The possible range of the score itself, on the metric of scale_mean: with both
+    # bounds the position is (scale_mean - lo) / (hi - lo), the same number as the item
+    # route for a sum of k items ((mean / k - min) / (max - min)), and it needs neither
+    # the item range nor scale_metric. Inverted bounds were set to missing by V67.
+    s_lo <- col_num("score_min_possible"); s_hi <- col_num("score_max_possible")
+    has_rng <- !is.na(s_lo) & !is.na(s_hi) & s_hi > s_lo
     # the metric of the mean (normalised by convert_df(); a direct caller may pass raw
     # cells, hence the normaliser again, which is idempotent)
     metric <- if ("scale_metric" %in% colnames(x)) {
       .normalise_scale_metric(x[["scale_metric"]], warn = FALSE)
     } else rep("sum", n)
     # What each metric needs to place the mean on the item scale: the sum score its item
-    # count, the number of categories and the item minimum; an item mean the last two; a
-    # 0-100 score nothing (it already is a percentage of the scale's range).
+    # count and the item range; an item mean the item range; a 0-100 score nothing (it
+    # already is a percentage of the scale's range).
     need_items <- metric == "sum"
     need_scale <- metric %in% c("sum", "item_mean")
     # The out-of-range check below is arithmetic and holds
     # whatever the SE comes from (a reported SE is exactly the row that IS pooled with
     # a weight); only the band is conditional, and uses_closed_form gates it there.
-    checkable <- which(rel_present & !is.na(sm) & metric %in% c("sum", "item_mean", "0-100") &
-                         (!need_items | (!is.na(ki) & ki > 0)) &
-                         (!need_scale | (!is.na(ncg) & !is.na(smin) & ncg > 1)))
+    checkable <- which(rel_present & !is.na(sm) &
+                         (has_rng | (metric %in% c("sum", "item_mean", "0-100") &
+                                       (!need_items | (!is.na(ki) & ki > 0)) &
+                                       (!need_scale | (!is.na(imax) & !is.na(smin) & imax > smin)))))
     for (i in checkable) {
-      if (metric[i] == "0-100") {
+      if (has_rng[i]) {
+        if (sm[i] < s_lo[i] - 1e-12 || sm[i] > s_hi[i] + 1e-12) {
+          row_issues[[i]] <- c(row_issues[[i]], sprintf(
+            "[INVALID] Scale mean outside its own range: 'scale_mean' = %s is not within [%s, %s] given by 'score_min_possible' and 'score_max_possible' - check that the range is that of the score whose mean is entered (a total, not one item)",
+            format(sm[i], scientific = FALSE), format(s_lo[i], scientific = FALSE),
+            format(s_hi[i], scientific = FALSE)))
+          next
+        }
+        position <- (sm[i] - s_lo[i]) / (s_hi[i] - s_lo[i])
+      } else if (metric[i] == "0-100") {
         # a percentage of the scale's range: the standardised position is the mean / 100
         if (sm[i] < 0 || sm[i] > 100) {
           row_issues[[i]] <- c(row_issues[[i]], sprintf(
@@ -3209,19 +3384,19 @@
         position <- sm[i] / 100
       } else {
         item_mean <- if (metric[i] == "sum") sm[i] / ki[i] else sm[i]
-        smax <- smin[i] + ncg[i] - 1
+        smax <- imax[i]
         # An item mean outside the scale's own range is an unambiguous transcription
         # error, either an item mean entered where a total was asked for or the wrong
-        # scale_min. Report that rather than banding a meaningless position.
+        # item_min. Report that rather than banding a meaningless position.
         if (item_mean < smin[i] || item_mean > smax) {
           row_issues[[i]] <- c(row_issues[[i]], if (metric[i] == "sum") sprintf(
-            "[INVALID] Scale mean outside its own range: 'scale_mean'/'n_items' = %.3f is not within [%s, %s] implied by 'scale_min' and 'n_response_categories' - check that 'scale_mean' is the total score mean (or record its metric in 'scale_metric') and that 'scale_min' is the per-item minimum",
+            "[INVALID] Scale mean outside its own range: 'scale_mean'/'n_items' = %.3f is not within [%s, %s] implied by 'item_min' and 'item_max' (or 'n_response_categories') - check that 'scale_mean' is the total score mean (or record its metric in 'scale_metric') and that 'item_min' is the lowest score of one item",
             item_mean, format(smin[i], scientific = FALSE), format(smax, scientific = FALSE)) else sprintf(
-            "[INVALID] Scale mean outside its own range: 'scale_mean' = %.3f, an item mean under scale_metric = 'item_mean', is not within [%s, %s] implied by 'scale_min' and 'n_response_categories'",
+            "[INVALID] Scale mean outside its own range: 'scale_mean' = %.3f, an item mean under scale_metric = 'item_mean', is not within [%s, %s] implied by 'item_min' and 'item_max' (or 'n_response_categories')",
             item_mean, format(smin[i], scientific = FALSE), format(smax, scientific = FALSE)))
           next
         }
-        position <- (item_mean - smin[i]) / (ncg[i] - 1)
+        position <- (item_mean - smin[i]) / (smax - smin[i])
       }
       fp <- min(position, 1 - position)
       # The comparisons carry the 1e-12 slack of V2 / V3 / V28 (audit 2026-11-02b, E-18): a
@@ -3397,12 +3572,32 @@
           others <- setdiff(grp, i)
           others <- others[is.na(sid[i]) | is.na(sid[others]) | sid[others] != sid[i]]
           if (length(others) == 0) next
-          row_issues[[i]] <- c(row_issues[[i]], sprintf(
-            paste0("[INFO] Identical %s summary statistics shared with %s (%s). ",
-                   "Independent studies rarely reproduce multi-decimal means/SDs exactly - ",
-                   "verify these rows are not templated, cloned, or extracted from the same source"),
-            bl_name, paste(.row_ref(others, sid), collapse = ", "),
-            paste(sprintf("'%s'=%s", cols, format(vals, scientific = FALSE)), collapse = ", ")))
+          vals_txt <- paste(sprintf("'%s'=%s", cols, format(vals, scientific = FALSE)),
+                            collapse = ", ")
+          # [UNUSUAL] within one pool (flag_group, the whole dataset without it), [INFO]
+          # between two pools (metaDETECT bench, 2026-11-03, point 2, chosen by the
+          # maintainer): inside one forest a cloned block is a copy or one trial entered
+          # twice (Gao 2025, Maneeton 2018b, Rodrigues 2020), while one trial entered in two
+          # forests of an umbrella sheet under two labels repeats its block legitimately.
+          # The search itself stays dataset-wide.
+          same_pool <- others[v_group_key[others] == v_group_key[i]]
+          other_pool <- setdiff(others, same_pool)
+          if (length(same_pool)) {
+            row_issues[[i]] <- c(row_issues[[i]], sprintf(
+              paste0("[UNUSUAL] Identical %s summary statistics shared with %s (%s). ",
+                     "Independent studies of one pool are unlikely to report the same ",
+                     "multi-decimal means and SDs - verify this row was not copied from another ",
+                     "study, or that both rows do not describe the same trial"),
+              bl_name, paste(.row_ref(same_pool, sid), collapse = ", "), vals_txt))
+          }
+          if (length(other_pool)) {
+            row_issues[[i]] <- c(row_issues[[i]], sprintf(
+              paste0("[INFO] Identical %s summary statistics shared with %s, in another ",
+                     "flag_group pool (%s). One trial entered in two pools under two labels ",
+                     "repeats its statistics - otherwise verify these rows are not templated, ",
+                     "cloned, or extracted from the same source"),
+              bl_name, paste(.row_ref(other_pool, sid), collapse = ", "), vals_txt))
+          }
         }
       }
     }
@@ -3518,15 +3713,42 @@
               "that both reports do not describe the same sample"),
               ucols[1], ref65(diff_n), val, fmt65(n65[i]), paste(fmt65(n65[diff_n]), collapse = ", ")))
           } else {
-            why <- if (all(n_known)) {
-              sprintf("with similar sample sizes (%s vs %s)", fmt65(n65[i]),
-                      paste(fmt65(n65[others]), collapse = ", "))
-            } else "with no sample size to compare"
-            row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
-              "[INFO] Identical effect size and CI in '%s' shared with %s: %s, %s. At the ",
-              "reported precision this can be a coincidence, but verify this row was not ",
-              "copied from another study"),
-              ucols[1], ref65(others), val, why))
+            why65 <- function(o) {
+              if (all(n_known[match(o, others)])) {
+                sprintf("with similar sample sizes (%s vs %s)", fmt65(n65[i]),
+                        paste(fmt65(n65[o]), collapse = ", "))
+              } else "with no sample size to compare"
+            }
+            # [UNUSUAL] within one pool when the shared triplet is printed to 3 decimals or
+            # more (metaDETECT bench, 2026-11-03, point 2): at 2 decimals with close sample
+            # sizes the interval adds little to the estimate and two studies of a 20-row
+            # forest share one by chance (Anchieta 2025: 0.65 [0.06, 1.24] at 47 vs 47, 0.46
+            # [0.01, 0.92] at 76 vs 77), at 3 they do not (Mano-Sousa 2021, 0.741 [0.338,
+            # 1.145], a copy). The precision is the triplet's common one, its most precise
+            # member (a stored 0.740 arrives as 0.74). Not for a proportion or a ratio or
+            # difference of risks: their interval follows from the counts, which repeat
+            # (14/18 in two diagnostic studies), and (a) reads the tables themselves.
+            prec65 <- .triplet_precision(ev[i], lv[i], uv[i])
+            # a blank type is read as the measure requested (the passthrough)
+            type65 <- if (!is.na(mv[i]) && nzchar(mv[i])) mv[i] else if (length(measure)) measure[1] else NA
+            count_based <- isTRUE(type65 %in% c("prop", "or", "logor", "rr", "logrr", "rd", "nnt"))
+            hi <- if (prec65 >= 3 && !count_based) others[v_group_key[others] == v_group_key[i]] else integer(0)
+            lo <- setdiff(others, hi)
+            if (length(hi)) {
+              row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+                "[UNUSUAL] Identical effect size and CI in '%s' shared with %s: %s, %s, printed ",
+                "to %d decimals. Independent studies of one pool are unlikely to share an ",
+                "estimate and both bounds at this precision - verify this row was not copied ",
+                "from another study, or that both reports do not describe the same sample"),
+                ucols[1], ref65(hi), val, why65(hi), prec65))
+            }
+            if (length(lo)) {
+              row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+                "[INFO] Identical effect size and CI in '%s' shared with %s: %s, %s. At the ",
+                "reported precision this can be a coincidence, but verify this row was not ",
+                "copied from another study"),
+                ucols[1], ref65(lo), val, why65(lo)))
+            }
           }
         }
       }
@@ -4416,7 +4638,7 @@
   # sensitivity on a test-retest SEM of a long scale (47 items: only an interval about 14
   # times too narrow fires). Without n_items the largest df is unknown (an
   # internal-consistency SEM over an unknown item count can exceed any bound) and the check
-  # stays silent, as V44 does without scale_min. [UNUSUAL], data preserved, leading quoted
+  # stays silent, as V44 does without item_min. [UNUSUAL], data preserved, leading quoted
   # column routes it to crude.
   if ((is.null(measure) || identical(measure, "sem")) &&
       is.numeric(reliability_se_min_ratio) && length(reliability_se_min_ratio) == 1L &&
@@ -5830,6 +6052,10 @@
 #' @param reversed logical vector (optional), TRUE where the row's route reversed the
 #'   direction of its estimate (.route_reversed()): D2 rebuilds the 2x2 table of a log OR
 #'   or log RR from the estimate as entered, the labelling of its margins
+#' @param mean_exp,mean_nexp numeric vectors (optional, d / g in the crude scope), the
+#'   endpoint means the SDs belong to: D3's SD-and-CV rule reads them
+#' @param instrument character vector (optional), the instrument of each row: D3 compares
+#'   the SDs of rows of one instrument
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_cross_row_outliers <- function(es, se, opts, info_used = NULL,
@@ -5840,7 +6066,9 @@
                                       baseline_risk = NULL,
                                       suffix = "", exp = FALSE,
                                       rel_scale = "bonett",
-                                      reversed = NULL) {
+                                      reversed = NULL,
+                                      mean_exp = NULL, mean_nexp = NULL,
+                                      instrument = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6376,6 +6604,73 @@
     }
   }
 
+  # D3 for the SMDs (metaDETECT bench, 2026-11-03, point 3, chosen by the maintainer).
+  # An SMD pool mixes instruments, so a raw SD far below the others says little (the
+  # opt-in rule above: 14 erroneous rows for 25 correct ones on the bench at K = 5). Two
+  # rules that do not depend on the instruments, run on the crude pooled arm SD only:
+  #  (E) rows naming one instrument (`instrument`, case and spaces folded), three at
+  #      least in the pool, compare their raw SDs as an md pool does (sd_outlier_ratio);
+  #  (C) the other rows of a d / g pool: the SD and its ratio to the mean (the CV, from
+  #      the endpoint means) both sd_cv_outlier_ratio (3) times below the pool medians,
+  #      four rows at least. A standard error entered as an SD is about sqrt(n) too small
+  #      on both, another instrument moves the raw SD only, a scale whose scores sit far
+  #      from 0 the CV only (Olsson 2017: 78.7 (4.25)). Bench: 14 erroneous rows for 7
+  #      correct ones, 3 reviews gained, against 14 / 26 for the raw SD at K = 5. The CV
+  #      of mean changes (means near 0) is not read: those rows are left out.
+  # Not in the adjusted scope (ANCOVA residual SDs shrink with the covariate). A row the
+  # SE-outlier check or the opt-in rule already named is not named again.
+  if (!is.null(measure) && measure %in% sd_optin && !identical(suffix, "_adjusted") &&
+      !is.null(sd_exp) && !is.null(sd_nexp)) {
+    psd <- sqrt((sd_exp^2 + sd_nexp^2) / 2)
+    ok3 <- !is.na(psd) & is.finite(psd) & psd > 0
+    named3 <- function(i) any(grepl("SE outlier|SD outlier", flags[[i]]))
+    msuf3 <- function(i) if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
+    done3 <- rep(FALSE, n)
+    K_sd3 <- if (!is.null(opts$sd_outlier_ratio)) opts$sd_outlier_ratio else 5
+    if (!is.null(instrument)) {
+      ins_raw <- trimws(as.character(instrument))
+      ins_key <- tolower(gsub("[[:space:]]+", " ", ins_raw))
+      ins_key[is.na(ins_key) | !nzchar(ins_key)] <- NA_character_
+      for (k in unique(ins_key[!is.na(ins_key) & ok3])) {
+        g <- which(ins_key %in% k & ok3)
+        if (length(g) < 3) next
+        done3[g] <- TRUE
+        med3 <- stats::median(psd[g])
+        if (!(med3 > 0)) next
+        for (i in g) {
+          if (named3(i) || !(psd[i] < med3 / K_sd3)) next
+          flags[[i]] <- c(flags[[i]], paste0(
+            "[UNUSUAL] SD outlier among the rows of instrument '", ins_raw[i], "': spread = ",
+            round(psd[i], 3), " is ", round(med3 / psd[i], 1), "x below their median (",
+            round(med3, 3), ") - an SD this small for the scale can mean a standard error ",
+            "was entered as a standard deviation", msuf3(i)))
+        }
+      }
+    }
+    if (isTRUE(opts$sd_cv_outlier) && measure %in% c("d", "g") &&
+        !is.null(mean_exp) && !is.null(mean_nexp)) {
+      mm3 <- (abs(mean_exp) + abs(mean_nexp)) / 2
+      cv3 <- psd / mm3
+      okc <- ok3 & !is.na(cv3) & is.finite(cv3) & mm3 > 0
+      if (sum(okc) >= 4) {
+        med_sd <- stats::median(psd[okc]); med_cv <- stats::median(cv3[okc])
+        K3 <- opts$sd_cv_outlier_ratio
+        if (med_sd > 0 && med_cv > 0) {
+          for (i in which(okc & !done3)) {
+            if (named3(i) || !(psd[i] < med_sd / K3 && cv3[i] < med_cv / K3)) next
+            flags[[i]] <- c(flags[[i]], paste0(
+              "[UNUSUAL] SD outlier: spread = ", round(psd[i], 3), " is ",
+              round(med_sd / psd[i], 1), "x below the pool median (", round(med_sd, 3),
+              "), and its ratio to the mean (", signif(cv3[i], 2), ") ",
+              round(med_cv / cv3[i], 1), "x below the pool's (", signif(med_cv, 2),
+              ") - an SD this small for its own mean can mean a standard error was entered ",
+              "as a standard deviation", msuf3(i)))
+          }
+        }
+      }
+    }
+  }
+
   return(flags)
 }
 
@@ -6657,6 +6952,13 @@
 #' (reached at a = b = n_exp/2, c = d = n_nexp/2), 4/sqrt(N) with the total alone,
 #' 2/sqrt(E) with E events in all (1/a + 1/c >= 4/E) and 2/sqrt(N - E) with the
 #' non-events. The log HR has SE ~ sqrt(1/E1 + 1/E2) >= 2/sqrt(E) >= 2/sqrt(N).
+#' F5 (d and g entered by the user, crude scope): SE below a margin times
+#' J(N - 2) sqrt(1/n_exp + 1/n_nexp), the smallest SE of a d or g of two independent
+#' groups under every variance convention (the J^2 one of Borenstein is the smallest:
+#' J sqrt(1/n1 + 1/n2 + d^2/2N)), or 2 J(N - 2)/sqrt(N) with N alone (balanced arms
+#' minimise it). Only rows entered by the user are read: the package's own routes
+#' build an SE that never falls below it, except the ANCOVA (x sqrt(1 - R^2)) and
+#' pre/post ones (x sqrt(2 (1 - r)) at equal SDs), where that is legitimate.
 #' Skipped for unstandardized measures (md, nnt, rd, alpha, icc, prop).
 #'
 #' @param es numeric vector of effect sizes
@@ -6682,13 +6984,15 @@
 #' @param r_floor numeric vector (d / g), the pre-post correlation of a row whose route
 #'   builds its SE with it (two-group pre/post, mean-change and paired routes; NA
 #'   elsewhere): F1's floor is scaled by sqrt(2 (1 - r)) there, as for dw / gw
+#' @param two_group_user logical vector (d / g), TRUE where the row is a d or g the user
+#'   entered in the crude scope (F5 reads only those rows; NULL = none)
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_se_sample_size <- function(es, se, measure, n_total, info_used = NULL,
                                   n_exp = NULL, n_nexp = NULL, cov_outcome_r = NULL,
                                   r_pre_post = NULL, n_events = NULL, zero_cell = NULL,
                                   binary_origin = NULL, opts = NULL, within_lead = NULL,
-                                  two_lead = NULL, r_floor = NULL) {
+                                  two_lead = NULL, r_floor = NULL, two_group_user = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6723,6 +7027,53 @@
   for (i in seq_len(n)) {
     if (is.na(se[i]) || !is.finite(se[i]) || se[i] <= 0) next
     msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
+
+    # F5 (metaDETECT bench, 2026-11-03): the SE of a d or g the user entered against the
+    # smallest SE two independent groups allow (derivation in the header). [UNUSUAL]
+    # below se_two_group_floor_margin times the floor, [INFO] below
+    # se_two_group_floor_info times it. Each message gives the correlation an ANCOVA
+    # needs to reach that SE, sqrt(1 - ratio^2), and the pre-post correlation change
+    # scores need at equal SDs, 1 - ratio^2 / 2: both are lower bounds, the d^2 term
+    # of the variance only raises them. The ratio is read on the SE as summary() holds
+    # it; rounding the printed bounds to 2 decimals cannot move a correct row below
+    # 0.8 of the floor until N passes about 24000. F1, whose floor is a quarter of this
+    # one, is not repeated on a row F5 read.
+    f5_hit <- FALSE
+    if (isTRUE(opts$se_two_group_floor) && measure %in% c("d", "g") &&
+        length(two_group_user) >= i && isTRUE(two_group_user[i])) {
+      val5 <- function(v) if (length(v) >= i && is.finite(v[i]) && v[i] > 0) v[i] else NA_real_
+      n15 <- val5(n_exp); n25 <- val5(n_nexp); nt5 <- val5(n_total)
+      arms5 <- !is.na(n15) && !is.na(n25) && n15 >= 2 && n25 >= 2
+      N5 <- if (arms5) n15 + n25 else nt5
+      if (!is.na(N5) && N5 >= 4) {
+        J5 <- exp(lgamma((N5 - 2) / 2) - log(sqrt((N5 - 2) / 2)) - lgamma((N5 - 3) / 2))
+        floor5 <- J5 * (if (arms5) sqrt(1 / n15 + 1 / n25) else 2 / sqrt(N5))
+        ratio5 <- se[i] / floor5
+        fmt5 <- function(v) formatC(v, digits = 3, format = "fg", flag = "#")
+        fmtn5 <- function(v) format(v, scientific = FALSE, trim = TRUE)
+        cor5 <- function(v) if (v > 0.99) "above 0.99" else sprintf("%.2f or more", v)
+        basis5 <- if (arms5) sprintf("n_exp = %s, n_nexp = %s", fmtn5(n15), fmtn5(n25)) else
+          sprintf("N = %s", fmtn5(N5))
+        head5 <- sprintf("SE = %s, floor = %s for %s (ratio %.2f)",
+                         fmt5(se[i]), fmt5(floor5), basis5, ratio5)
+        R5 <- cor5(sqrt(max(0, 1 - ratio5^2))); r5 <- cor5(1 - ratio5^2 / 2)
+        if (ratio5 < opts$se_two_group_floor_margin) {
+          flags[[i]] <- c(flags[[i]], sprintf(paste0(
+            "[UNUSUAL] SE below the minimum for two independent groups: %s. Only an ",
+            "adjusted analysis (a covariate correlated %s with the outcome), change scores ",
+            "(a pre-post correlation of about %s) or a crossover analysis gives an SE this ",
+            "small: check the interval and the group sizes%s"), head5, R5, r5, msuf))
+          f5_hit <- TRUE
+        } else if (ratio5 < opts$se_two_group_floor_info) {
+          flags[[i]] <- c(flags[[i]], sprintf(paste0(
+            "[INFO] SE close to the minimum for two independent groups: %s. Possible after ",
+            "adjustment for a covariate correlated %s with the outcome, on change scores ",
+            "with a pre-post correlation of about %s, or in a crossover trial, otherwise ",
+            "check the interval and the group sizes%s"), head5, R5, r5, msuf))
+          f5_hit <- TRUE
+        }
+      }
+    }
 
     # F1 / F2 require a usable n_total
     if (!is.na(n_total[i]) && is.finite(n_total[i]) && n_total[i] >= 4) {
@@ -6769,7 +7120,7 @@
           !is.na(r_floor[i]) && is.finite(r_floor[i]) && abs(r_floor[i]) < 1) {
         se_floor <- se_floor * min(1, sqrt(2 * (1 - r_floor[i])))
       }
-      if (se[i] < se_floor) {
+      if (!f5_hit && se[i] < se_floor) {
         flags[[i]] <- c(flags[[i]],
           sprintf("[UNUSUAL] Implausibly small SE for N=%d: SE=%.4f (floor ~%.4f)",
                   as.integer(n_total[i]), se[i], se_floor))
@@ -7767,12 +8118,14 @@
       o_sdc <- own_num("sdc", i)
       if (is.finite(o_sdc) && o_sdc > 0) {
         o_lo <- own_num("sdc_lo", i); o_hi <- own_num("sdc_hi", i)
-        near_own <- function(x) {
+        # (named apart from near_own() of the SMD branch, which takes a factor: two local
+        # definitions of one name with different formals were an R CMD check NOTE)
+        near_own_sd <- function(x) {
           x + e >= min(o_lo, (1 - own_tol) * o_sdc, na.rm = TRUE) &&
             x - e <= max(o_hi, (1 + own_tol) * o_sdc, na.rm = TRUE)
         }
         sdc_t <- sdc * stats::qnorm(0.975) / stats::qt(0.975, nn - 1)
-        if (near_own(sdc) || near_own(sdc_t)) {
+        if (near_own_sd(sdc) || near_own_sd(sdc_t)) {
           own_row[i] <- TRUE
           flags[[i]] <- paste0(
             "[INFO] Interval of the within-group mean change reproduced from the row's own ",
@@ -8163,6 +8516,90 @@
 
 #########
 
+#' Two standardizations of one two-group pre/post SMD that disagree (E13)
+#'
+#' Under pool_sd = FALSE (the default) the two-group pre/post means and mean-change
+#' routes standardize each arm by its own SD and subtract (Becker 1988, Morris 2008's
+#' d_ppc1); under pool_sd = TRUE they divide the difference in change by one SD pooled
+#' across arms, the convention of most reviews (RevMan, Morris 2008's d_ppc2). The two
+#' coincide only at equal arm SDs and can differ in sign: King 2009, changes 3.2 (6.5)
+#' vs 2.9 (5.0), MD +0.30, g -0.055 per arm, +0.033 pooled; Song 2021 (Li Dan 2025),
+#' -3.13 (2.03) vs -1.00 (0.67), g -0.03 per arm, -0.88 pooled, -1.385 printed
+#' (metaDETECT bench, 2026-11-03, point 4, chosen by the maintainer). Both values are
+#' computed here with the routes themselves, on the row's own SDs, correlation (the
+#' convert_df() argument where the row has none) and standardizer, so they are the
+#' package's numbers under each setting. [INFO]: neither is wrong, the note says
+#' which convention the row's value follows. The SD routes only (an SE or CI route
+#' converts to the same SDs).
+#'
+#' @param raw_data,idx the raw data and, per row of the summary, its raw row
+#' @param measure "d" or "g" (any other: no note)
+#' @param method per-row pre_post_to_smd
+#' @param r_default the r_pre_post convert_df() ran with
+#' @param diff_max the largest difference accepted between the two values
+#' @return list of character vectors (one per row)
+#' @noRd
+.flag_pool_sd_divergence <- function(raw_data, idx, measure, method, r_default, diff_max) {
+  n <- length(idx)
+  out <- vector("list", n); for (i in seq_len(n)) out[[i]] <- character(0)
+  if (!measure %in% c("d", "g") || n == 0L || !is.finite(diff_max)) return(out)
+  col <- function(nm) if (nm %in% colnames(raw_data)) suppressWarnings(as.numeric(raw_data[[nm]][idx])) else rep(NA_real_, n)
+  lgl <- function(nm) if (nm %in% colnames(raw_data)) as.logical(raw_data[[nm]][idx]) %in% TRUE else rep(FALSE, n)
+  r0 <- if (length(r_default) == 1L && is.finite(r_default) && abs(r_default) < 1) r_default else 0.8
+  r_e <- col("r_pre_post_exp"); r_n <- col("r_pre_post_nexp")
+  r_e[!is.finite(r_e) | abs(r_e) >= 1] <- r0; r_n[!is.finite(r_n) | abs(r_n) >= 1] <- r0
+  ne <- col("n_exp"); nn <- col("n_nexp")
+  sets <- list(
+    list(route = "means_sd_pre_post", fun = es_from_means_sd_pre_post, rev = "reverse_means_pre_post",
+         args = list(mean_pre_exp = col("mean_pre_exp"), mean_exp = col("mean_exp"),
+                     mean_pre_sd_exp = col("mean_pre_sd_exp"), mean_sd_exp = col("mean_sd_exp"),
+                     mean_pre_nexp = col("mean_pre_nexp"), mean_nexp = col("mean_nexp"),
+                     mean_pre_sd_nexp = col("mean_pre_sd_nexp"), mean_sd_nexp = col("mean_sd_nexp")),
+         sds = c("mean_pre_sd_exp", "mean_sd_exp", "mean_pre_sd_nexp", "mean_sd_nexp"),
+         what = "difference in change"),
+    list(route = "mean_change_sd", fun = es_from_mean_change_sd, rev = "reverse_mean_change",
+         args = list(mean_change_exp = col("mean_change_exp"), mean_change_sd_exp = col("mean_change_sd_exp"),
+                     mean_change_nexp = col("mean_change_nexp"), mean_change_sd_nexp = col("mean_change_sd_nexp")),
+         sds = c("mean_change_sd_exp", "mean_change_sd_nexp"),
+         what = "difference in mean change"))
+  fmt <- function(v) formatC(v, digits = 3, format = "fg", flag = "#")
+  for (st in sets) {
+    vals <- do.call(cbind, st$args)
+    ok <- which(rowSums(!is.finite(vals)) == 0 & is.finite(ne) & is.finite(nn) & ne >= 2 & nn >= 2 &
+                  rowSums(as.matrix(vals[, st$sds, drop = FALSE]) <= 0) == 0)
+    if (!length(ok)) next
+    meth <- as.character(method)[ok]
+    meth[is.na(meth) | !nzchar(meth)] <- "bonett"
+    # the mean-change routes have no baseline SD: bonett and morris_dav become cooper
+    # there, as convert_df() does
+    if (st$route == "mean_change_sd") meth[meth %in% c("bonett", "morris_dav")] <- "cooper"
+    a_args <- c(lapply(st$args, `[`, ok),
+                list(n_exp = ne[ok], n_nexp = nn[ok], r_pre_post_exp = r_e[ok], r_pre_post_nexp = r_n[ok],
+                     pre_post_to_smd = meth))
+    a_args[[if (st$route == "mean_change_sd") "reverse_mean_change" else "reverse_means_pre_post"]] <- lgl(st$rev)[ok]
+    sep <- tryCatch(suppressWarnings(suppressMessages(do.call(st$fun, c(a_args, list(pool_sd = FALSE))))),
+                    error = function(e) NULL)
+    pool <- tryCatch(suppressWarnings(suppressMessages(do.call(st$fun, c(a_args, list(pool_sd = TRUE))))),
+                     error = function(e) NULL)
+    if (is.null(sep) || is.null(pool)) next
+    for (k in seq_along(ok)) {
+      i <- ok[k]
+      v1 <- sep[[measure]][k]; v2 <- pool[[measure]][k]; md <- sep$md[k]
+      if (!is.finite(v1) || !is.finite(v2)) next
+      flip <- v1 != 0 && v2 != 0 && sign(v1) != sign(v2)
+      if (!flip && !(abs(v1 - v2) > diff_max + 1e-12)) next
+      out[[i]] <- c(out[[i]], sprintf(paste0(
+        "[INFO] Standardizations disagree%s: %s = %s with each arm standardized by its own SD ",
+        "(pool_sd = FALSE, from %s), %s with one SD pooled across arms (pool_sd = TRUE), for a ",
+        "%s of %s - the two coincide only when the arms' SDs are equal"),
+        if (flip) " in sign" else "", measure, fmt(v1), st$route, fmt(v2), st$what,
+        if (is.finite(md)) fmt(md) else "NA"))
+    }
+  }
+  out
+}
+
+
 #' Apply all quality/plausibility flags to the summary dataframe
 #' @param res data.frame, the assembled summary result
 #' @param measure character, the effect size measure
@@ -8487,6 +8924,13 @@
   }
   sd_exp_vec  <- .d3_sd_pick("exp")
   sd_nexp_vec <- .d3_sd_pick("nexp")
+  # D3's rules for the SMDs read the endpoint means beside those SDs (d / g, crude) and
+  # the instrument of each row
+  mean_exp_vec <- if (measure %in% c("d", "g")) .d3_sd_col("mean_exp") else NULL
+  mean_nexp_vec <- if (measure %in% c("d", "g")) .d3_sd_col("mean_nexp") else NULL
+  instrument_vec <- if ("instrument" %in% colnames(raw_data)) {
+    as.character(raw_data$instrument[match(res$row_id, raw_data$row_id)])
+  } else NULL
   # D1/D2/D3 and G run WITHIN each group (NULL flag_group -> one "__all__" pool).
   # NULL vector args index to NULL, which the checks already tolerate. Their messages
   # are self-contained, so .by_group can tag each with its group label.
@@ -8500,6 +8944,9 @@
   n_expR <- n_exp_vec[cmp_rep_i]; n_nexpR <- n_nexp_vec[cmp_rep_i]
   sd_expR <- if (is.null(sd_exp_vec)) NULL else sd_exp_vec[cmp_rep_i]
   sd_nexpR <- if (is.null(sd_nexp_vec)) NULL else sd_nexp_vec[cmp_rep_i]
+  mean_expR <- if (is.null(mean_exp_vec)) NULL else mean_exp_vec[cmp_rep_i]
+  mean_nexpR <- if (is.null(mean_nexp_vec)) NULL else mean_nexp_vec[cmp_rep_i]
+  instrumentR <- if (is.null(instrument_vec)) NULL else instrument_vec[cmp_rep_i]
   # D2's logOR reconstruction needs a margin the reported SE did not supply; see the
   # circularity note in .flag_cross_row_outliers(). n_cases/n_controls are taken from
   # the raw input when present, and derived from the 2x2 cells when they are not.
@@ -8543,7 +8990,9 @@
                                                "omega" = omega_to_es,
                                                "sem" = sem_to_es,
                                                "prop" = prop_to_es, "bonett"),
-                             reversed = reversedR[idx])))
+                             reversed = reversedR[idx],
+                             mean_exp = mean_expR[idx], mean_nexp = mean_nexpR[idx],
+                             instrument = instrumentR[idx])))
   f_g <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
     .flag_cross_row_direction_conflict(esR[idx], ci_loR[idx], ci_upR[idx], opts,
                                        info_usedR[idx], measure, exp)))
@@ -8600,6 +9049,18 @@
     }
     (!is.na(iu4) & grepl("^(2x2|phi|chisq|or|rr|rd|logreg|cases_time)", iu4)) |
       (!is.na(um4) & um4 %in% c("or", "logor", "rr", "logrr", "rd", "nnt", "hr", "loghr"))
+  }
+  # F5 reads the d or g a user entered in the crude scope: typed 'd' or 'g', or blank (the
+  # passthrough keeps the value as the measure requested). A value typed as another
+  # measure (dw / gw included: a paired design) has the SE of its own conversion.
+  f5_user <- NULL
+  if (measure %in% c("d", "g") && !is.null(info_used)) {
+    iu5 <- as.character(info_used)
+    f5_user <- !is.na(iu5) & iu5 == "user_input_crude"
+    if (any(f5_user) && "user_es_original_measure_crude" %in% colnames(raw_data)) {
+      t5 <- .user_normalise_type(raw_data$user_es_original_measure_crude[row_idx_map])
+      f5_user <- f5_user & (t5$blank | t5$type %in% c("d", "g"))
+    }
   }
   # Per-row effective pre/post standardizer: a per-row pre_post_to_smd column (which the
   # pipeline applies per row) overrides the dataset-wide scalar. Reading only the scalar
@@ -8682,7 +9143,8 @@
                               n_events = n_cases_vec, zero_cell = .b5_zero2x2,
                               binary_origin = f4_binary, opts = opts,
                               within_lead = within_lead,
-                              two_lead = two_lead, r_floor = r_floor)
+                              two_lead = two_lead, r_floor = r_floor,
+                              two_group_user = f5_user)
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
   min_es_vec <- if (min_es_col %in% colnames(res)) {
@@ -9679,6 +10141,19 @@
     }
   }
 
+  # E13: the two standardizations of a two-group pre/post SMD disagree (see
+  # .flag_pool_sd_divergence()). Under the default pool_sd = FALSE only, in the crude
+  # scope, on comparison representatives; read whatever route the row selected (on the
+  # bench the printed value is selected and the per-arm route sits beside it).
+  f_pool_div <- vector("list", n)
+  for (i in seq_len(n)) f_pool_div[[i]] <- character(0)
+  if (measure %in% c("d", "g") && !isTRUE(pool_sd) && !identical(suffix, "_adjusted") &&
+      is.finite(opts$pool_sd_diff_max)) {
+    pd <- .flag_pool_sd_divergence(raw_data, row_idx_map, measure, eff_method,
+                                   r_pre_post_value, opts$pool_sd_diff_max)
+    for (i in which(cmp_rep)) f_pool_div[[i]] <- pd[[i]]
+  }
+
   # E8: Cross-row z-transform mixing (Fisher's z vs a variance-stabilising z)
   #
   # [INFO] rather than [DISCORDANT], and scoped within group_key, on the same
@@ -9993,7 +10468,7 @@
                          "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
       v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")
   }, character(1))

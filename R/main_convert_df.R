@@ -104,8 +104,8 @@
 #'   `alpha_se = NA`, so the row is not pooled. The formula assumes normally
 #'   distributed items and is too small under a floor effect or on dichotomous items
 #'   (see [es_from_cronbach_alpha()]). The `flags` column of [summary.metaConvert()]
-#'   identifies these rows from `scale_mean`, `n_response_categories` and
-#'   `scale_min`.
+#'   identifies these rows from `scale_mean` and the range of the items (`item_min`,
+#'   `item_max`) or of the score (`score_min_possible`, `score_max_possible`).
 #' @param omega_se_source source of the standard error of McDonald's omega when the
 #'   study reports neither an SE nor a confidence interval: `"reported"` (default)
 #'   leaves `omega_se = NA`, so the row is not pooled; `"closed_form"` uses the
@@ -670,6 +670,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   .old_skip_tet <- get0("skip_tetrachoric", envir = .mcv_notices, ifnotfound = FALSE)
   assign("skip_tetrachoric", !measure %in% c("r", "z"), envir = .mcv_notices)
   on.exit(assign("skip_tetrachoric", .old_skip_tet, envir = .mcv_notices), add = TRUE)
+
+  # The floor-effect check read the lowest score of one item from a column named
+  # scale_min until 2026-11-03, when it became item_min (the name left open which score
+  # it was the minimum of). A sheet written before is read the same way, with a warning.
+  if (is.data.frame(x) && "scale_min" %in% colnames(x) && !"item_min" %in% colnames(x)) {
+    colnames(x)[colnames(x) == "scale_min"] <- "item_min"
+    warning("The column 'scale_min' is read as 'item_min', its new name (the lowest score ",
+            "one item can take). Rename it to silence this warning.", call. = FALSE)
+  }
 
   x <- .check_data(x, split_adjusted = split_adjusted,
                    main_es = main_es, format = format_adjusted)

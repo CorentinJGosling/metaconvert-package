@@ -160,6 +160,15 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   cols_variability = "reverse_means_variability"
   inf_variability = "whether the direction of the variability ratio generated from the means and their dispersion should be flipped - logical"
 
+  # The instrument and the possible range of the score the means are on (metaDETECT
+  # bench, 2026-11-03): read by the checks only, never by a method. The range bounds
+  # the means and their SDs; the instrument lets the SDs of one instrument be compared.
+  cols_score = c("instrument", "score_min_possible", "score_max_possible")
+  inf_score = c(
+    "name of the instrument the outcome was measured with (e.g. 'CGI-I', 'ABC irritability'): the SDs of rows with the same instrument are compared with each other - character",
+    "lowest score the reported score can take, on the metric of the means entered (mean_exp, mean_pre_exp, ..., or scale_mean): 0 for the PHQ-9 total (0-27), 1 for the CGI-I (1-7). Not the lowest score observed in the sample, which is min_exp - numeric",
+    "highest score the reported score can take, on the same metric: 27 for the PHQ-9 total, 7 for the CGI-I. Not the highest score observed in the sample, which is max_exp - numeric")
+
   # rows to leave out of the analysis (read by convert_df(), not by a method)
   cols_discard = "discard"
   inf_discard = "whether the row should be left out of the analysis: TRUE (or 1, 'yes') removes it before the calculations, with a warning naming it - logical"
@@ -572,14 +581,16 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "standard deviation of the independent variable - numeric"
       )
 
-    # n_response_categories + scale_mean feed V44's floor-effect check. They are
-    # These are dedicated columns rather than a reuse of mean_exp/mean_sd_exp, because
+    # scale_mean and the range of the item (item_min, item_max or n_response_categories)
+    # or of the score (score_min_possible, score_max_possible) feed V44's floor-effect
+    # check. These are dedicated columns rather than a reuse of mean_exp/mean_sd_exp, because
     # a measurement-properties review legitimately carries a known-groups validity
     # contrast on the same row. mean_exp and mean_nexp are already spoken for there,
     # so overloading them would make the two analyses collide.
     cols_alpha = c("cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
                    "cronbach_alpha_ci_up", "n_items", "alpha_type",
-                   "n_response_categories", "scale_mean", "scale_min", "scale_metric")
+                   "n_response_categories", "scale_mean", "item_min", "item_max",
+                   "score_min_possible", "score_max_possible", "scale_metric")
     inf_alpha = c(
       "Cronbach's alpha reliability coefficient - numeric",
       "standard error of alpha, on the natural (coefficient) scale - numeric",
@@ -587,9 +598,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "upper bound of the 95% CI of alpha (natural scale) - numeric",
       "number of items in the scale - numeric",
       "which alpha was computed: 'covariance' (raw alpha, the covariance-matrix form), 'correlation' (standardised alpha, computed on the correlation matrix), 'polychoric' (ordinal alpha, computed on the polychoric/tetrachoric correlation matrix: the reliability of latent responses, not of the observed score) or 'observed' (an observed-score alpha, raw or standardised not stated). 'raw'/'raw_alpha', 'std'/'std.alpha'/'standardized', 'ordinal'/'ordinal_alpha' and 'observed_score'/'pearson' are accepted synonyms, so it can be filled straight from a psych::alpha() printout. Provenance only - it changes no estimate and no standard error - but a meta-analysis mixing types mixes different quantities, which no number can reveal, and summary(flags = TRUE) notes it - character",
-      "number of response categories per item (e.g. 5 for a 5-point Likert) - numeric",
+      "number of response categories per item (e.g. 5 for a 5-point Likert); not needed when item_max is given - numeric",
       "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
-      "lowest score a single item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for PHQ-9) - numeric",
+      "lowest score one item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for the PHQ-9) - numeric",
+      "highest score one item can take (e.g. 5 for a 1-5 Likert, 3 for the PHQ-9) - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check. Not the lowest score observed in the sample - numeric",
+      "highest score the scale score can take, on the metric of scale_mean (27 for the PHQ-9 total). Not the highest score observed in the sample - numeric",
       "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
 
     # n_items is not used in omega's arithmetic: unlike alpha, omega has no (n, k)
@@ -598,7 +612,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     # check is unreachable for an omega review.
     cols_omega = c("omega", "omega_se", "omega_ci_lo", "omega_ci_up", "omega_type",
                    "omega_estimator", "omega_matrix", "n_items",
-                   "n_response_categories", "scale_mean", "scale_min", "scale_metric")
+                   "n_response_categories", "scale_mean", "item_min", "item_max",
+                   "score_min_possible", "score_max_possible", "scale_metric")
     inf_omega = c(
       "McDonald's omega reliability coefficient (natural scale) - numeric",
       "standard error of omega, on the natural scale - numeric",
@@ -608,9 +623,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "how omega was estimated: 'cfa_bifactor', 'cfa_1factor', 'efa_schmid_leiman', 'first_pc', 'first_pf' or 'unspecified' - character",
       "which correlation matrix and metric omega was computed on: 'pearson' (linear factor model), 'polychoric' (ordinal omega from polychoric loadings: reliability of latent responses), 'categorical' (Green & Yang: polychoric model returned to the observed-score metric) or 'unspecified'. A WLSMV fit alone does not say which - character",
       "number of items in the scale - numeric (used in omega's standard error only under omega_se_source = 'closed_form'; enables the item-count check)",
-      "number of response categories per item (e.g. 5 for a 5-point Likert) - numeric",
+      "number of response categories per item (e.g. 5 for a 5-point Likert); not needed when item_max is given - numeric",
       "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
-      "lowest score a single item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for PHQ-9) - numeric",
+      "lowest score one item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for the PHQ-9) - numeric",
+      "highest score one item can take (e.g. 5 for a 1-5 Likert, 3 for the PHQ-9) - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check. Not the lowest score observed in the sample - numeric",
+      "highest score the scale score can take, on the metric of scale_mean (27 for the PHQ-9 total). Not the highest score observed in the sample - numeric",
       "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
 
     cols_icc = c("icc", "icc_se", "icc_ci_lo", "icc_ci_up",
@@ -638,8 +656,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                  "scale_sd", "scale_sd_n", "icc", "icc_type", "n_measurements",
                  "retest_mean_diff",
                  "cronbach_alpha", "alpha_type", "omega", "omega_type", "omega_matrix",
-                 "n_items", "n_response_categories", "scale_mean", "scale_min",
-                 "scale_metric")
+                 "n_items", "n_response_categories", "scale_mean", "item_min", "item_max",
+                 "score_min_possible", "score_max_possible", "scale_metric")
     inf_sem = c(
       "standard error of measurement reported by the study, in the instrument's score units - numeric",
       "standard error of the SEM, in score units - numeric",
@@ -665,9 +683,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "which omega: 'total' (default) or 'subscale' give an SEM; 'hierarchical', 'hierarchical_subscale' and 'asymptotic' do not - character",
       "correlation matrix of the omega: 'pearson', 'polychoric' (ordinal omega, which gives no SEM), 'categorical' or 'unspecified' - character",
       "number of items in the scale - numeric",
-      "number of response categories per item (used by the floor-effect check) - numeric",
+      "number of response categories per item (used by the floor-effect check; not needed when item_max is given) - numeric",
       "mean of the scale score in the sample, on the metric named in scale_metric (used by the floor-effect check) - numeric",
-      "lowest score a single item can take (0 or 1; used by the floor-effect check) - numeric",
+      "lowest score one item can take (0 or 1; used by the floor-effect check) - numeric",
+      "highest score one item can take (used by the floor-effect check) - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (used by the floor-effect check in place of the item range). Not the lowest score observed - numeric",
+      "highest score the scale score can take, on the metric of scale_mean. Not the highest score observed - numeric",
       "metric of scale_mean: 'sum' (default when blank), 'item_mean' or '0-100' - character")
 
     cols_irr = c(
@@ -688,17 +709,17 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 
     if (measure %in% c("d", "g")) {
       if (type_of_measure == "natural") {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post,
+        dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_score,
                              inf_md, inf_anova, inf_regression,
                              inf_pre_means, inf_paired_statistics,
                              inf_ancova_mean, inf_ancova_stat, inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_means_post,
+        colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                            cols_md, cols_anova, cols_regression,
                            cols_pre_means, cols_paired_statistics,
                            cols_ancova_mean, cols_ancova_stat, cols_input_crude, cols_input_adjusted)
 
       } else {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post,
+        dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_score,
                              inf_md, inf_anova, inf_regression,
                              inf_pre_means, inf_med,
                              inf_paired_statistics,
@@ -706,7 +727,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_or, inf_2x2, inf_cases,
                              inf_sample, inf_r,
                              inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_means_post,
+        colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                            cols_md, cols_anova, cols_regression,
                            cols_pre_means, cols_med,
                            cols_paired_statistics,
@@ -719,14 +740,14 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     } else if (measure == "md") {
       if (type_of_measure == "natural") {
 
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post,
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post, inf_score,
                            inf_pre_means, inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post,
+      colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post, cols_score,
                          cols_pre_means, cols_input_crude, cols_input_adjusted)
       } else {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post,
+        dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post, inf_score,
                              inf_pre_means, inf_med, inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post,
+        colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post, cols_score,
                            cols_pre_means, cols_med, cols_input_crude, cols_input_adjusted)
 
       }
@@ -753,9 +774,9 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       wg_paired <- cols_paired_statistics %in% c(
         "reverse_paired_t", "paired_t_exp", "reverse_paired_d", "paired_d_exp",
         "reverse_paired_g", "paired_g_exp", "paired_d_type")
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means[wg_pre], inf_means_post[wg_post],
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means[wg_pre], inf_means_post[wg_post], inf_score,
                            inf_paired_statistics[wg_paired], inf_input_crude)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means[wg_pre], cols_means_post[wg_post],
+      colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means[wg_pre], cols_means_post[wg_post], cols_score,
                          cols_paired_statistics[wg_paired], cols_input_crude)
     } else if (measure %in% c("or")) {
       if (type_of_measure == "natural") {
@@ -891,7 +912,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       colnames(dat) <- c(cols_req, cols_sample, cols_sem)
 
     } else if (measure %in% c("all")) {
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post,
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_score,
                            inf_md, inf_anova, inf_regression,
                            inf_linreg, inf_linreg_b,
                            inf_med,
@@ -905,7 +926,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            inf_alpha, inf_omega, inf_icc, inf_sem,
                            inf_input_crude, inf_input_adjusted,
                            inf_variability, inf_discard)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_means_post,
+      colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                          cols_md, cols_anova, cols_regression,
                          cols_linreg, cols_linreg_b,
                          cols_med,
@@ -1621,5 +1642,3 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
     }
   }
 }
-
-

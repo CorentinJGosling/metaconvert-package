@@ -181,7 +181,7 @@ test_that("AUDIT-omega-heywood: the raw-scale Heywood escape hatch is either rea
 # tracked per coefficient, since rel_present ORs alpha and omega together.
 test_that("AUDIT-V44-se-source: V44 fires only where the SE really comes from the closed form", {
   d_om <- data.frame(study_id = c("A", "B"), omega = c(.88, .90), n_items = 10,
-                     n_sample = c(200, 220), scale_mean = c(12, 13), scale_min = 1,
+                     n_sample = c(200, 220), scale_mean = c(12, 13), item_min = 1,
                      n_response_categories = 5, omega_type = "total")
 
   # default omega_se_source = "reported": no closed-form SE exists, no ES, no pool
@@ -198,7 +198,7 @@ test_that("AUDIT-V44-se-source: V44 fires only where the SE really comes from th
   expect_true(all(grepl("Floor effect", s_cf$flags)))
 
   d_al <- data.frame(study_id = c("A", "B"), cronbach_alpha = c(.88, .90), n_items = 10,
-                     n_sample = c(200, 220), scale_mean = c(12, 13), scale_min = 1,
+                     n_sample = c(200, 220), scale_mean = c(12, 13), item_min = 1,
                      n_response_categories = 5)
 
   # alpha's default IS the closed form, so the flag stands there
@@ -217,7 +217,7 @@ test_that("AUDIT-V44-se-source: V44 fires only where the SE really comes from th
   # (reported, default) does not, in the same sheet
   d_mix <- data.frame(study_id = c("A", "B"), cronbach_alpha = c(.88, NA),
                       omega = c(NA, .90), n_items = 10, n_sample = c(200, 220),
-                      scale_mean = c(12, 13), scale_min = 1, n_response_categories = 5)
+                      scale_mean = c(12, 13), item_min = 1, n_response_categories = 5)
   s_mix <- summary(convert_df(d_mix, measure = "alpha", verbose = FALSE,
                               split_adjusted = FALSE), flags = TRUE)
   expect_true(grepl("Floor effect", s_mix$flags[s_mix$study_id == "A"]))

@@ -215,6 +215,14 @@
 #'   ratio, the non-events give other limits). Counts below the two minimums are not
 #'   used. The usual cause is a per-unit estimate of a continuous exposure pooled
 #'   with comparisons of two groups.
+#' - `se_two_group_floor` (default `TRUE`), `se_two_group_floor_margin` (0.6) and
+#'   `se_two_group_floor_info` (0.8): compare the SE of a d or g entered by the user
+#'   with the smallest SE two independent groups allow,
+#'   \eqn{J\sqrt{1/n_{exp} + 1/n_{nexp}}} (\eqn{2J/\sqrt{N}} when only the total
+#'   is known), J being Hedges' correction. Below `se_two_group_floor_margin` times
+#'   this value the row is flagged as unusual; below `se_two_group_floor_info` times
+#'   it, a note names the designs that can give such an SE: an analysis adjusted
+#'   for a baseline covariate, change scores, or a crossover trial.
 #'
 #' ### Agreement between the methods of one row
 #' - `dispersion_max_smd`, `dispersion_max_r`, `dispersion_max_logor` (defaults
@@ -254,6 +262,12 @@
 #'   when `cov_outcome_r` is known, its standard error being first divided by
 #'   \eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. A confidence interval adjusted for
 #'   clustering, beside unadjusted summary data, can also produce such a ratio.
+#' - `pool_sd_diff_max` (default 0.2, `Inf` to switch it off): with `pool_sd = FALSE`,
+#'   a d or g computed from the pre/post means or the mean changes of two groups
+#'   divides each group's change by its own SD before taking the difference, whereas
+#'   most reviews divide the difference by one SD pooled across the groups
+#'   (`pool_sd = TRUE`). When the two values differ in sign or by more than
+#'   `pool_sd_diff_max`, a note gives both.
 #' - `r_implied_range` (default `c(0, 0.95)`), `r_implied_tolerance` (0.2),
 #'   `r_implied_share` (0.75) and `r_implied_rel_tolerance` (0.10): for a
 #'   within-group effect (dw, gw, mdw) entered in `user_es_crude` beside the pre/post
@@ -295,7 +309,10 @@
 #'   which rows are compared. Set it for multi-outcome data, so that a study with
 #'   several outcomes is not flagged as a duplicate and outliers are judged within
 #'   an outcome. The search for statistics identical across studies always covers
-#'   the whole dataset.
+#'   the whole dataset: two studies of one pool sharing them are flagged, two
+#'   studies of different pools only noted, since one trial can appear in two pools
+#'   under two labels. When one sheet holds several meta-analyses, set `flag_group`
+#'   to the column that names each of them.
 #' - `iqr_mult` (default 3): IQR multiplier of the outlier checks, which are not run
 #'   for nnt.
 #' - `outlier_min_deviation` (default `NULL`): smallest deviation from the pool
@@ -315,6 +332,13 @@
 #'   SD at least `sd_outlier_ratio` times below the pool median, for md and mdw, and
 #'   also for the SMDs with `sd_outlier_smd = TRUE` (off by default because SMD pools
 #'   mix instruments).
+#' - `sd_cv_outlier` (default `TRUE`) and `sd_cv_outlier_ratio` (default 3): in a d or
+#'   g pool, flag an SD that is at least `sd_cv_outlier_ratio` times below the pool
+#'   median both as it is and divided by its mean (the endpoint means). A standard
+#'   error entered as an SD is far too small on both counts, whereas another instrument
+#'   changes only the first. Rows whose `instrument` column names the same instrument,
+#'   three at least in a pool, are compared with each other instead, as in an md
+#'   pool (`sd_outlier_ratio`).
 #' - `direction_conflict_min` (2), `direction_conflict_pct` (10),
 #'   `direction_conflict_lone_pct` (20) and `direction_conflict_info` (`TRUE`): flag
 #'   a pool holding both significantly positive and significantly negative studies,
@@ -336,8 +360,11 @@
 #'   statistics identical across studies must share to be flagged.
 #' - `identical_es_n_ratio` (default 1.5): two studies reporting the same effect size
 #'   and confidence interval are flagged when their sample sizes differ by at least
-#'   this ratio, and noted otherwise. Two studies reporting the same 2x2 table are
-#'   flagged too.
+#'   this ratio, or when they belong to one pool and the three values are printed to
+#'   three decimals or more, and noted otherwise. The precision rule does not apply
+#'   to proportions, odds ratios, risk ratios and risk differences, whose interval
+#'   follows from the counts. Two studies reporting the same 2x2 table are flagged
+#'   too.
 #' - `paired_as_indep_tol` (default 0.07): tolerance used to detect a within-subject
 #'   CI built with the standard error of two independent groups.
 #' - `range_sd_lo_mult`, `range_sd_hi_mult` (defaults 0.5, 2.5): band, in multiples
@@ -361,6 +388,12 @@
 #'   omega or an ICC (or of an SEM or SDC under `measure = "sem"`), or the one implied
 #'   by its interval, below this multiple of the one computed from n and k is flagged
 #'   as narrower than the sample size allows.
+#' - Without an option: with `score_min_possible` and `score_max_possible` (the lowest
+#'   and highest score the reported score can take, not the values observed in the
+#'   sample), a mean, a median, a quartile or an observed minimum or maximum outside
+#'   that range, and an SD larger than such a range allows for its mean and sample
+#'   size, are flagged as invalid. When the range of the items (`item_min`,
+#'   `item_max`, `n_items`) is given too, the two are compared.
 #'
 #' ### Optional notes
 #' - `enable_informational` (default `FALSE`): also show the optional `[INFO]` notes:

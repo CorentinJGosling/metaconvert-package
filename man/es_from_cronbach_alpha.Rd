@@ -97,8 +97,9 @@ can still be pooled. A row with none of the three keeps its estimate with
 \code{alpha_se = NA}, and \code{summary()} leaves it out of the pool.
 
 The formula assumes normally distributed items, and it is too small for skewed or
-dichotomous items (Maydeu-Olivares et al., 2007). With \code{scale_mean},
-\code{n_response_categories} and \code{scale_min} in the data,
+dichotomous items (Maydeu-Olivares et al., 2007). With \code{scale_mean} and the
+range of the items (\code{item_min}, \code{item_max}) or of the score
+(\code{score_min_possible}, \code{score_max_possible}) in the data,
 \code{summary(flags = TRUE)} flags the rows at risk.
 
 The \code{alpha_type} column, read by \code{\link{convert_df}}, records which alpha
