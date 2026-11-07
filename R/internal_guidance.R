@@ -961,6 +961,9 @@
       }
       shared <- unique(c(shared, unlist(mc$shared_any)))
     }
+    # a column of a shared_any set can already be in shared (the margins of an odds ratio
+    # under measure = "rr"): it is named once (audit 2026-11-06, nE-06)
+    missing_cols <- unique(missing_cols)
 
     missing_specific <- character(0)
     missing_shared   <- character(0)
@@ -1124,9 +1127,19 @@
         u_typ <- .user_normalise_type(row_data[[paste0("user_es_original_measure_", sfx)]])
         cols_i <- .row_required_columns(method_cols, row_data, measure, u_typ$type,
                                         icc_drop = icc_drop)
+        # measure = "sem": a reliability the SD routes refuse (outside [0, 1)) is named,
+        # and those routes are not offered with another coefficient (nD-11)
+        sem_refused <- if (identical(measure, "sem")) .guidance_sem_reliability_refused(row_data) else NA_character_
+        methods_i <- if (is.na(sem_refused)) methods_to_check else
+          setdiff(methods_to_check, c("sd_icc", "sd_alpha", "sd_omega"))
         res[[guidance_col]][i] <- .diagnose_missing_data(
-          row_data, methods_to_check, cols_i, descriptions
+          row_data, methods_i, cols_i, descriptions
         )
+        if (!is.na(sem_refused)) {
+          g0 <- res[[guidance_col]][i]
+          res[[guidance_col]][i] <- if (startsWith(g0, "No partial input data found")) sem_refused else
+            paste0(sem_refused, ". ", g0)
+        }
         # A complete user-input row that still gives no estimate: say why rather than
         # "No partial input data found" (audit 2026-10-07). The value entered was refused
         # by the analysis scale (F-07), its label names no measure (C-02 / C-03), or it is
@@ -1141,15 +1154,77 @@
             (u("user_se_") || (u("user_ci_lo_") && u("user_ci_up_")))) {
           raw_lab <- as.character(row_data[[paste0("user_es_original_measure_", sfx)]])
           mathur_need <- isTRUE(attr(cols_i, "mathur_user"))
+          out_rng <- .guidance_user_out_of_range(u_typ$type, row_data[[paste0("user_es_", sfx)]],
+                                                 raw_lab, sfx)
           res[[guidance_col]][i] <- if (isTRUE(blocked) && identical(u_typ$type, measure)) {
             .guidance_scale_blocked(measure, scale_val, raw_lab)
           } else if (isTRUE(u_typ$unknown)) {
             .guidance_unread_label(raw_lab, u_typ$refused_kind, sfx)
+          } else if (!is.na(out_rng)) {
+            # a value outside the range of its type, not a conversion missing (nB-03)
+            out_rng
+          } else if (isTRUE(is.finite(attr(cols_i, "mathur_small_n")))) {
+            # Mathur's conversion of a user r or z at n_sample <= 3 (nB-06)
+            paste0("'n_sample' = ", format(attr(cols_i, "mathur_small_n"), trim = TRUE),
+                   " is too small for cor_to_smd = 'mathur' (the variance needs n_sample above 3), ",
+                   "so the value entered as '", raw_lab, "' gives no effect size")
           } else if (mathur_need) {
             res[[guidance_col]][i]
           } else {
             paste0("The value entered as '", raw_lab, "' cannot be converted to '", measure,
                    "' (see ?es_from_user_", sfx, " for the conversions available)")
+          }
+        }
+        # The user value itself was set to missing by the input checks (a value outside the
+        # range of its type, a perfect correlation): the row is not an empty one, and the
+        # guidance says so rather than "No partial input data found" (nB-03).
+        iv_all <- if (!is.null(object)) attr(object, "input_validation") else NULL
+        u_col <- paste0("'user_es_", sfx, "'")
+        u_hit <- character(0)
+        if (!u("user_es_") && !is.null(iv_all) && length(iv_all) >= raw_row_idx &&
+            !is.na(iv_all[raw_row_idx]) && nzchar(iv_all[raw_row_idx])) {
+          u_msgs <- strsplit(iv_all[raw_row_idx], "; ", fixed = TRUE)[[1]]
+          u_hit <- u_msgs[grepl(u_col, u_msgs, fixed = TRUE) & grepl("set to (NA|missing)", u_msgs)]
+        }
+        u_dropped <- length(u_hit) > 0
+        if (u_dropped) {
+          why <- if (any(grepl("(valid: ", u_hit, fixed = TRUE))) {
+            ": it lies outside the range of the measure it is entered as"
+          } else if (any(grepl("Perfect correlation", u_hit, fixed = TRUE))) {
+            ": a perfect correlation has no standard error"
+          } else ""
+          g0 <- res[[guidance_col]][i]
+          u_txt <- paste0("The value entered in ", u_col, " was set to missing by the input ",
+                          "checks (see the flags), so it gives no effect size", why)
+          res[[guidance_col]][i] <- if (startsWith(g0, "No partial input data found")) u_txt else
+            paste0(u_txt, ". ", g0)
+        }
+        # A reliability interval the analysis scale cannot read (a bound of 1 on the Bonett
+        # scale) or a single bound gives no standard error, and the near-miss search read
+        # the interval as a complete variance source (audit 2026-11-06, nD-03): the Tier-1
+        # note on the row says what is missing, so the guidance repeats it.
+        if (!is.null(iv_all) && length(iv_all) >= raw_row_idx && !is.na(iv_all[raw_row_idx]) &&
+            startsWith(res[[guidance_col]][i], "No partial input data found")) {
+          r_msgs <- strsplit(iv_all[raw_row_idx], "; ", fixed = TRUE)[[1]]
+          r_hit <- r_msgs[grepl(paste0("^\\[INFO\\] '(cronbach_alpha|omega|icc)' reported with ",
+                                       "(a confidence interval that|one confidence bound only)"), r_msgs)]
+          if (length(r_hit)) res[[guidance_col]][i] <- sub("^\\[INFO\\] ", "", r_hit[1])
+        }
+        # An average-measures ICC whose label and n_measurements give two numbers of
+        # measurements, or whose label gives two, has no estimate (Q-P3-1 of the audit of
+        # 2026-11-06): say so, rather than ask for an n_measurements the row has, or one that
+        # would not settle a label naming two numbers.
+        k_clash_g <- FALSE
+        if (!is.null(iv_all) && length(iv_all) >= raw_row_idx && !is.na(iv_all[raw_row_idx])) {
+          k_msgs <- strsplit(iv_all[raw_row_idx], "; ", fixed = TRUE)[[1]]
+          k_clash_g <- any(grepl(paste0("^\\[INVALID\\] ('n_measurements' = .* disagrees with the ",
+                                        "'icc_type' value|'icc_type' value .* names two numbers ",
+                                        "of measurements)"), k_msgs))
+          if (k_clash_g) {
+            res[[guidance_col]][i] <- paste0(
+              "The 'icc_type' label and 'n_measurements' give two different numbers of ",
+              "measurements (or the label gives two), so the average-measures ICC cannot be ",
+              "converted to a single measurement: correct the label or 'n_measurements'")
           }
         }
         if (!is.null(cell_bad) && length(cell_bad) >= raw_row_idx &&
@@ -1161,13 +1236,15 @@
         # it were absent (audit 2026-10-07).
         iv <- if (!is.null(object)) attr(object, "input_validation") else NULL
         g_txt <- res[[guidance_col]][i]
-        if (!is.null(iv) && length(iv) >= raw_row_idx && !is.na(iv[raw_row_idx]) &&
+        if (!k_clash_g && !is.null(iv) && length(iv) >= raw_row_idx && !is.na(iv[raw_row_idx]) &&
             nzchar(iv[raw_row_idx]) && nzchar(g_txt)) {
           v_msgs <- strsplit(iv[raw_row_idx], "; ", fixed = TRUE)[[1]]
           v_msgs <- v_msgs[grepl("set to (NA|missing)", v_msgs)]
           named <- unique(regmatches(g_txt, gregexpr("'[A-Za-z0-9_.]+'", g_txt))[[1]])
           rejected <- named[vapply(named, function(q) any(grepl(q, v_msgs, fixed = TRUE)),
                                    logical(1))]
+          # the user value set to missing is already said above (nB-03)
+          if (isTRUE(u_dropped)) rejected <- setdiff(rejected, u_col)
           if (length(rejected)) {
             res[[guidance_col]][i] <- paste0(
               g_txt, ". Entered, but set to missing by the input checks (see the flags): ",
@@ -1257,13 +1334,22 @@
     for (m in c("rd_se", "rd_ci", "rd_pval")) add_shared(m, "baseline_risk")
   }
   mathur_user <- FALSE
+  mathur_small_n <- NA_real_
   if (measure %in% c("d", "g", "or", "logor") && identical(txt("cor_to_smd"), "mathur")) {
     need <- c("unit_increase_iv", if (!identical(txt("unit_type"), "sd")) "sd_iv")
     for (m in c("pearson_r", "fisher_z", "spearman_r")) add_shared(m, need)
     if (!is.na(user_type) && user_type %in% c("r", "z")) {
-      add_shared("user_input_crude", need)
-      add_shared("user_input_adj", need)
-      mathur_user <- !all(vapply(need, has, logical(1)))
+      # the user route reads Mathur's variance as 1 / (n_sample - 3), so it needs the
+      # sample size too (n_sample, which .check_data() fills from the two arms): without
+      # it the row followed the advice and stayed without an estimate (nE-05)
+      need_user <- c(need, "n_sample")
+      add_shared("user_input_crude", need_user)
+      add_shared("user_input_adj", need_user)
+      mathur_user <- !all(vapply(need_user, has, logical(1)))
+      # an n_sample of 3 or fewer leaves that variance undefined, and the route gives no d
+      # (audit 2026-11-06, nB-06, P2's handoff): said, not "cannot be converted"
+      nn_m <- suppressWarnings(as.numeric(cell("n_sample")))
+      if (length(nn_m) == 1 && is.finite(nn_m) && nn_m <= 3) mathur_small_n <- nn_m
     }
   }
   if (isTRUE(icc_drop) && "icc" %in% names(method_cols)) {
@@ -1273,6 +1359,7 @@
     }
   }
   attr(method_cols, "mathur_user") <- mathur_user
+  attr(method_cols, "mathur_small_n") <- mathur_small_n
   method_cols
 }
 
@@ -1292,6 +1379,67 @@
          "'), and an entered value is read on the scale of the coefficient. Enter the ",
          "coefficient in ", native, ", or set ", arg, " = 'raw', which changes the scale ",
          "of every row")
+}
+
+#' Guidance for a user value outside the range of the measure it is entered as (audit
+#' 2026-11-06, nB-03 / nD-13): the user route refuses it (r, rp, rd outside [-1, 1], an
+#' NNT inside (-1, 1)), and the guidance said the measure "cannot be converted" into
+#' itself. The ranges are those of the input check on the same values: r, rp and rd in
+#' [-1, 1], a proportion in [0, 1], alpha, omega and the ICC at most 1, an NNT not inside
+#' (-1, 1). A correlation of exactly 1 or -1 has no standard error (the route keeps r
+#' without one). Returns NA when the value is inside its range or its type has none.
+#' @param type the canonical type (.user_normalise_type()), `v` the value, `raw_lab` the
+#'   label as entered, `sfx` "crude" or "adj"
+#' @noRd
+.guidance_user_out_of_range <- function(type, v, raw_lab, sfx) {
+  v <- suppressWarnings(as.numeric(v))
+  if (length(type) != 1 || is.na(type) || length(v) != 1 || !is.finite(v)) return(NA_character_)
+  spec <- switch(type,
+    r     = list("a correlation", "[-1, 1]", abs(v) > 1),
+    rp    = list("a partial correlation", "[-1, 1]", abs(v) > 1),
+    rd    = list("a risk difference", "[-1, 1]", abs(v) > 1),
+    prop  = list("a proportion", "[0, 1]", v < 0 || v > 1),
+    alpha = list("an alpha coefficient", "at most 1", v > 1),
+    omega = list("an omega coefficient", "at most 1", v > 1),
+    icc   = list("an ICC", "at most 1", v > 1),
+    nnt   = list("a number needed to treat", "1 or more in absolute value", abs(v) < 1),
+    NULL)
+  if (is.null(spec)) return(NA_character_)
+  col <- paste0("'user_es_", sfx, "'")
+  val <- paste0(format(signif(v, 4), trim = TRUE, scientific = FALSE), ", entered as '",
+                raw_lab, "'")
+  if (isTRUE(spec[[3]])) {
+    return(paste0("The value entered in ", col, " (", val, ") lies outside the range of ",
+                  spec[[1]], " (", spec[[2]], "), so it gives no effect size: check the ",
+                  "value and its label"))
+  }
+  if (type %in% c("r", "rp") && abs(v) == 1) {
+    return(paste0("The value entered in ", col, " (", val, ") is a perfect correlation, ",
+                  "which has no standard error, so it gives no effect size: check the value"))
+  }
+  NA_character_
+}
+
+#' Guidance for a reliability coefficient that the SEM routes from a score SD refuse
+#' (audit 2026-11-06, nD-11): SD x sqrt(1 - rho) needs rho in [0, 1), so a negative
+#' coefficient (or one of 1) gives no SEM, and the guidance told the row to add another
+#' coefficient. Returns the message, or NA.
+#' @noRd
+.guidance_sem_reliability_refused <- function(row_data) {
+  labs <- c(icc = "ICC", cronbach_alpha = "Cronbach's alpha", omega = "omega")
+  out <- character(0)
+  for (cf in names(labs)) {
+    v <- row_data[[cf]]
+    v <- if (is.null(v) || length(v) != 1) NA_real_ else suppressWarnings(as.numeric(v))
+    if (is.finite(v) && (v < 0 || v >= 1)) {
+      out <- c(out, paste0(
+        "Score SD + ", labs[[cf]], ": the ", labs[[cf]], " entered ('", cf, "' = ",
+        format(signif(v, 4), trim = TRUE, scientific = FALSE), ") is outside [0, 1), and ",
+        "SD x sqrt(1 - ", labs[[cf]], ") gives no standard error of measurement from it: ",
+        "check the value"))
+    }
+  }
+  if (length(out)) paste(out, collapse = ". ") else NA_character_
 }
 
 #' Guidance for a complete user row whose label names no measure (audit 2026-11-02b,

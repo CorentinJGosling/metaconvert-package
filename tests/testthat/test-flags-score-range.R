@@ -42,8 +42,10 @@ test_that("the SD bound is exact: the most spread samples a range allows pass", 
                     score_min_possible = 0, score_max_possible = 10)
     expect_false(grepl("SD larger", .sr_issues(d)), info = paste(n, k))
   }
-  # a little above it is caught, a little below it is not
-  b <- .sr_bound(4, 0, 10, 30)
+  # a little above it is caught, a little below it is not. A mean printed as the integer 4
+  # can be up to 4.5, where the bound is largest (audit 2026-11-06, nD-01: the rounding pad of
+  # an integer is 0.5)
+  b <- .sr_bound(4.5, 0, 10, 30)
   hi <- data.frame(study_id = "a", n_exp = 30, n_nexp = 30, mean_exp = 4, mean_sd_exp = round(b + 0.05, 2),
                    mean_nexp = 5, mean_sd_nexp = 1, score_min_possible = 0, score_max_possible = 10)
   expect_match(.sr_issues(hi), "'mean_sd_exp'", fixed = TRUE)

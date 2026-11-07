@@ -79,6 +79,9 @@
 es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              smd_denom = "pooled", reverse_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # Recycle BEFORE the smd_denom loop below subsets by row index: a length-1 n_exp (or
   # arm SD) beside a vector of means used to give c(n, NA, NA, ...) after [sel], so
   # every standardised output was NA from row 2 on while md stayed populated -- a
@@ -252,6 +255,9 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              smd_denom = "pooled", reverse_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_exp", "mean_se_exp", "mean_nexp", "mean_se_nexp", "n_exp",
                           "n_nexp", "smd_to_cor", "smd_var", "smd_denom", "reverse_means"),
@@ -351,6 +357,9 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' )
 es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, n_nexp,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("mean_exp", "mean_nexp", "mean_sd_pooled", "n_exp", "n_nexp",
@@ -457,6 +466,9 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
                              smd_var = "borenstein", smd_denom = "pooled",
                              max_asymmetry = 10,
                              reverse_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_exp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_nexp",
                           "mean_ci_lo_nexp", "mean_ci_up_nexp", "n_exp", "n_nexp",

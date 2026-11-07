@@ -371,6 +371,9 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 #' es_from_2x2_sum(n_cases_exp = 10, n_exp = 40, n_cases_nexp = 25, n_nexp = 47)
 es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
                             table_2x2_to_cor = "tetrachoric", reverse_2x2) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("n_cases_exp", "n_exp", "n_cases_nexp", "n_nexp", "reverse_2x2"),
@@ -444,6 +447,9 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' es_from_2x2_prop(prop_cases_exp = 0.80, prop_cases_nexp = 0.60, n_exp = 10, n_nexp = 20)
 es_from_2x2_prop <- function(prop_cases_exp, prop_cases_nexp, n_exp, n_nexp,
                              table_2x2_to_cor = "tetrachoric", reverse_prop) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("prop_cases_exp", "prop_cases_nexp", "n_exp", "n_nexp", "reverse_prop"),

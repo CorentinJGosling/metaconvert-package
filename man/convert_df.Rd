@@ -99,7 +99,8 @@ See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
 2x2 table from the numbers of cases and controls, which gives a risk ratio only
 for a cohort, a trial or a cross-sectional study: in a case-control study the
 ratio of controls to cases is set by the design, so use \code{"transpose"} for a rare
-outcome, or \code{"grant"} with the risk in the population.}
+outcome, or \code{"grant"} with the risk of the outcome among the non-exposed in the
+source population (the \code{baseline_risk} column).}
 
 \item{or_to_cor}{formula used to convert an odds ratio into a correlation:
 \code{"bonett"} (default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See
@@ -620,7 +621,7 @@ effect size, and the \code{flags} column of \code{\link[=summary.metaConvert]{su
 }
 \examples{
 # df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
-# and two rows that the input checks flag as invalid (see ?df.haza)
+# and three rows that the input checks flag as invalid (see ?df.haza)
 res <- convert_df(df.haza,
   measure = "g",
   split_adjusted = TRUE,

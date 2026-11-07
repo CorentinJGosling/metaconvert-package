@@ -287,8 +287,10 @@ test_that("E-20 / D-12: the ICC label and average-measures checks run under meas
                   n_sample = 80, scale_sd = 10)
   iv <- .iv4(d, "sem")
   expect_true(.has4(iv[3], "Average-measures ICC needs 'n_measurements'"))
+  # 'ICC(2,3)' (read as ICC(2,k) since nC-02 of the audit of 2026-11-06) gave way to a code
+  # no table holds
   d12 <- data.frame(study_id = "a", icc = 0.9, scale_sd = 6, n_sample = 100, n_measurements = 3,
-                    icc_type = "ICC(2,3)")
+                    icc_type = "ICC(4,1)")
   expect_true(.has4(.iv4(d12, "sem")[1], "Unrecognised 'icc_type'"))
   # V40's ICC branch: SD x sqrt(1 - 1) = 0
   d40 <- data.frame(study_id = c("a", "b"), icc = c(1, 0.8), scale_sd = 6, n_sample = 100,

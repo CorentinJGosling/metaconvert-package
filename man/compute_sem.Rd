@@ -36,7 +36,8 @@ external estimate, independent of \code{sd}; leave it out when both come from
 the same sample (see Details).}
 
 \item{n_measurements}{k, the number of measurements behind the reliability (at
-least 2), used only when \code{icc_se} is not supplied. For a test-retest or
+least 2), used when \code{icc_se} is not supplied, and to convert an
+average-measures ICC (see \code{icc_type}). For a test-retest or
 inter-rater ICC it is the number of occasions or raters, and the default 2 is
 right. For alpha or omega, set it to the number of items, \code{n_items}: under
 the strict model the residual behind the SEM then has \eqn{(n - 1)(k - 1)}
@@ -58,9 +59,20 @@ here (\code{raw_se = bonett_se * (1 - rho)}), so the \code{*_se} columns of
 those functions can be passed straight through.}
 
 \item{icc_type}{for an ICC, its type, as in \code{\link{es_from_icc}}:
-\code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It only
+\code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It
 decides how the check on \code{icc_se} described in Details reads the standard
-error. Leave it out for an alpha or an omega passed as \code{reliability}.}
+error. An average-measures type (\code{"ICC(2,k)"}, \code{"ICC(3,k)"},
+\code{"average measures"}) describes the mean of k measurements: the ICC is first
+converted to a single-measurement ICC with the inverse Spearman-Brown formula
+\eqn{ICC_1 = ICC_k / (k - (k - 1) ICC_k)}, with k = \code{n_measurements}, and
+\code{icc_se} is converted with it, as in \code{\link{es_from_sd_reliability}}.
+\code{sd} is then the SD of a single score, and the SEM that of a single
+measurement. A label that gives the number of measurements, such as
+\code{"ICC(2,3)"}, supplies k when \code{n_measurements} is not given. Without
+either, or when the label and \code{n_measurements} give two different numbers,
+such a row gives \code{NA}, with a warning. Leave \code{icc_type} out for an alpha
+or an omega passed as
+\code{reliability}.}
 }
 \value{
 A data.frame with the SEM, its standard error and 95\% CI.

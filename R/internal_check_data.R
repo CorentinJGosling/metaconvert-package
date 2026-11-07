@@ -348,11 +348,9 @@
       # as all-FALSE and every requested sign reversal was dropped in silence
       # (AUDIT-2026-09-07). Map the common spellings; warn on anything else.
       raw_l <- tolower(trimws(as.character(x[, idx])))
-      lg <- rep(NA, length(raw_l))
-      lg[raw_l %in% c("1", "true", "t", "yes", "y")] <- TRUE
-      lg[raw_l %in% c("0", "false", "f", "no", "n")] <- FALSE
-      # the two words the discard column has always accepted besides yes / TRUE
-      if (expected_cols[j] == "discard") lg[raw_l %in% c("remove", "removed")] <- TRUE
+      # the two words the discard column has always accepted besides yes / TRUE are
+      # read too (one vocabulary, .read_logical_cells(), shared with pool_arms())
+      lg <- .read_logical_cells(x[, idx], discard = expected_cols[j] == "discard")
       unread <- !is.na(raw_l) & is.na(lg)
       if (any(unread)) {
         warning("Column '", colnames(x)[idx], "' holds value(s) that cannot be read as ",
@@ -391,19 +389,33 @@
 
 
 
-  x$n_cases <- with(x, ifelse(is.na(n_cases) & !is.na(n_cases_exp) & !is.na(n_cases_nexp),
+  # The S12 rule below holds one level down too (audit 2026-11-06, nD-10): a margin or an
+  # arm size is derived only from two cells that are not negative, and an arm size only
+  # from two cells that are not both zero (an arm of no participant is not an arm). A
+  # cell of -5 beside 45 gave n_exp = 40, which the part-total check then named although
+  # the user never entered it, and which the routes read as a known arm size (and
+  # n_sample = 90 below); -5 + 10 gave a case margin of 5 that an OR -> RR conversion read.
+  # A count of 0 is a valid cell, so 0 + 45 still gives an arm of 45.
+  x$n_cases <- with(x, ifelse(is.na(n_cases) & !is.na(n_cases_exp) & !is.na(n_cases_nexp) &
+                                n_cases_exp >= 0 & n_cases_nexp >= 0,
     n_cases_exp + n_cases_nexp,
     n_cases
   ))
-  x$n_controls <- with(x, ifelse(is.na(n_controls) & !is.na(n_controls_exp) & !is.na(n_controls_nexp),
+  x$n_controls <- with(x, ifelse(is.na(n_controls) & !is.na(n_controls_exp) &
+                                   !is.na(n_controls_nexp) &
+                                   n_controls_exp >= 0 & n_controls_nexp >= 0,
     n_controls_exp + n_controls_nexp,
     n_controls
   ))
-  x$n_exp <- with(x, ifelse(is.na(n_exp) & !is.na(n_cases_exp) & !is.na(n_controls_exp),
+  x$n_exp <- with(x, ifelse(is.na(n_exp) & !is.na(n_cases_exp) & !is.na(n_controls_exp) &
+                              n_cases_exp >= 0 & n_controls_exp >= 0 &
+                              n_cases_exp + n_controls_exp > 0,
     n_cases_exp + n_controls_exp,
     n_exp
   ))
-  x$n_nexp <- with(x, ifelse(is.na(n_nexp) & !is.na(n_cases_nexp) & !is.na(n_controls_nexp),
+  x$n_nexp <- with(x, ifelse(is.na(n_nexp) & !is.na(n_cases_nexp) & !is.na(n_controls_nexp) &
+                               n_cases_nexp >= 0 & n_controls_nexp >= 0 &
+                               n_cases_nexp + n_controls_nexp > 0,
     n_cases_nexp + n_controls_nexp,
     n_nexp
   ))
@@ -452,6 +464,21 @@
   }
 
   return(res)
+}
+
+# The TRUE / FALSE vocabulary of the logical columns (reverse_*, discard, ...), as
+# .check_data() reads them: TRUE, 1, yes, y, t and FALSE, 0, no, n, f, in any case and
+# with surrounding spaces; "remove" / "removed" count as TRUE for the discard column. NA
+# for a blank or an unreadable cell. pool_arms() reads discard and the reverse flags
+# with it before .check_data() has run (audit 2026-11-06, nA-13 and nA-21), so the two
+# cannot read one cell two ways.
+.read_logical_cells <- function(v, discard = FALSE) {
+  raw_l <- tolower(trimws(as.character(v)))
+  lg <- rep(NA, length(raw_l))
+  lg[raw_l %in% c("1", "true", "t", "yes", "y")] <- TRUE
+  lg[raw_l %in% c("0", "false", "f", "no", "n")] <- FALSE
+  if (isTRUE(discard)) lg[raw_l %in% c("remove", "removed")] <- TRUE
+  lg
 }
 # rio::export(data.frame(do.call(rbind, lapply(object, function(x) x[1, "info_used"]))),
 #             "possible_inputs.xlsx", overwrite = TRUE)

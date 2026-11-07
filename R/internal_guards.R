@@ -52,6 +52,20 @@
   ifelse(is.finite(x) & x > 0, x, NA_real_)
 }
 
+# A group size given to an exported route (n_exp, n_nexp, n_sample): a group of 0 or fewer
+# participants is missing, so the route computes what it computes without that size (Q-P2-1
+# of the audit of 2026-11-06, decided by the maintainer on 2026-11-07). Sampling variances
+# need sizes of at least 1 (an SD at least 2), and the routes gave plausible finite numbers
+# from impossible ones: es_from_student_t() at n_exp = -60 beside 50 returned d = 0.121
+# with an SE of 0.051, where 60 and 50 give 0.402. convert_df() blanks such a size at Tier 1
+# under correct_inputs = TRUE (V52, V2), so this reaches direct calls (metaumbrella among
+# them) and correct_inputs = FALSE. Every exported route that takes a group size calls it
+# first; tests/testthat/test-input-guards.R checks, route by route, that a size of 0 or -60
+# gives what a missing one gives. A size that a route DERIVES (n_sample - n_exp in
+# .fill_arms()) is not refused here: an arm of 0 derived from n_exp = n_sample is the
+# user's own entry (B-04 of the audit of 2026-11-02).
+.size_or_na <- function(x) .positive_or_na(x)
+
 # A standard deviation, unlike a standard error that is divided by, may legitimately be
 # exactly zero, so the paired-difference variances need ">= 0, else NA" rather than the
 # strict predicate above. Two callers depend on the difference: the mean-change wrappers
@@ -371,18 +385,31 @@
        "also read, as in the column of the same name).", call. = FALSE)
 }
 
-# A single value among the options of an argument, else one line naming it.
+# A single value among the options of an argument, else one line naming it. Case and
+# surrounding spaces are folded, as for the formula options (.fold_option()): the options
+# are lower-case codes, so a folded value can only be the option it spells (Q5 of the audit
+# of 2026-11-06, decided by the maintainer on 2026-11-07: 'Raw' was an error here while
+# 'Viechtbauer' was read).
 .validate_choice_argument <- function(value, arg_name, choices) {
   if (length(value) != 1L) {
     stop("The '", arg_name, "' argument must be a single value. Possible inputs are: ",
          paste0("'", choices, "'", collapse = ", "), ".", call. = FALSE)
   }
-  if (is.na(value) || !as.character(value) %in% choices) {
+  folded <- .fold_option(value)
+  if (is.na(folded) || !folded %in% choices) {
     stop("'", paste(as.character(value), collapse = "', '"), "' not in tolerated values ",
          "for the '", arg_name, "' argument. Possible inputs are: ",
          paste0("'", choices, "'", collapse = ", "), ".", call. = FALSE)
   }
-  as.character(value)
+  folded
+}
+
+# The same folding for an option of an exported route called directly (alpha_to_es,
+# omega_to_es, icc_to_es, agreement_se, sem_to_es, sem_df): a single value is folded, and
+# the route then checks it as before. Anything else is returned as given, for the route's
+# own check to refuse.
+.fold_choice <- function(value) {
+  if (length(value) == 1L && !is.na(value)) .fold_option(value) else value
 }
 
 

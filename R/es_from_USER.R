@@ -145,11 +145,14 @@
                                       icc_to_es = "bonett", prop_to_es = "raw",
                                       omega_to_es = "bonett") {
   if (length(target) != 1 || is.na(target) || !is.character(target)) return(FALSE)
+  # folded as the native routes fold them: 'Raw' or ' raw' is the identity there, and was
+  # refused here with the advice to set the option to 'raw' (audit 2026-11-06, nB-02 for
+  # prop_to_es; Q5, decided on 2026-11-07, for the three reliability options)
   switch(target,
-    "alpha" = !identical(as.character(alpha_to_es), "raw"),
-    "omega" = !identical(as.character(omega_to_es), "raw"),
-    "icc"   = !identical(as.character(icc_to_es), "raw"),
-    "prop"  = !identical(as.character(prop_to_es), "raw"),
+    "alpha" = !identical(.fold_option(alpha_to_es), "raw"),
+    "omega" = !identical(.fold_option(omega_to_es), "raw"),
+    "icc"   = !identical(.fold_option(icc_to_es), "raw"),
+    "prop"  = !identical(.fold_option(prop_to_es), "raw"),
     FALSE
   )
 }
@@ -336,6 +339,25 @@
   rep_len(method, len)[idx]
 }
 
+# Rows of a user r / z batch converted with cor_to_smd = "mathur" whose n_sample is 3 or
+# fewer. Mathur's variance carries the variance of Fisher's z, 1/(n_sample - 3), which is
+# undefined there, and the native es_from_pearson_r() gives no d at that n. The user
+# branches gave one: at n_sample = 3 with an SE of Inf, at 2 with the NaN SE replaced by
+# .es_from_d()'s two-group default for arms of 1 and 1, a variance of another estimator
+# (audit 2026-11-06, nB-06). Only the mathur rows: viechtbauer and cooper read the
+# entered SE. The row leaves a d pool, so one warning names the count.
+.user_mathur_small_n <- function(cor_to_smd, n_s, r, r_se) {
+  small <- .fold_option(cor_to_smd) %in% "mathur" & !is.na(n_s) & n_s <= 3 &
+    !is.na(r) & !is.na(r_se)
+  if (any(small)) {
+    warning(sprintf(paste0(
+      "%d user-entered correlation(s) with n_sample of 3 or fewer give no standardized ",
+      "mean difference under cor_to_smd = 'mathur': the variance of Fisher's z, ",
+      "1/(n_sample - 3), is not defined there."), sum(small)), call. = FALSE)
+  }
+  small
+}
+
 .dispatch_user_conversion <- function(original_type, es_val, se_val,
                                        n_exp, n_nexp, n_sample,
                                        n_cases, n_controls,
@@ -466,7 +488,9 @@
       .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
       n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
 
-      nn <- which(!is.na(r) & !r_edge & !is.na(r_se_user) & !is.na(n_s))
+      # no d of Mathur at n_sample <= 3 (audit 2026-11-06, nB-06), see .user_mathur_small_n()
+      mathur_small <- .user_mathur_small_n(cor_to_smd, n_s, r, r_se_user)
+      nn <- which(!is.na(r) & !r_edge & !is.na(r_se_user) & !is.na(n_s) & !mathur_small)
       d_val <- d_se_val <- rep(NA_real_, len)
       if (length(nn) > 0) {
         d_res <- .cor_to_smd_vec(
@@ -486,6 +510,9 @@
       es <- .es_from_d(d = d_val, d_se = d_se_val,
                        n_exp = n_e, n_nexp = n_ne, n_sample = n_s,
                        reverse = no_reverse)
+      # a d whose conversion gave no SE keeps none: .es_from_d() fills a missing d_se
+      # with its two-group default (audit 2026-11-06, nB-06)
+      es <- .blank_unsupported_se(es, !is.na(d_val) & is.na(d_se_val))
 
       es$r <- r
       es$r_se <- r_se_user
@@ -520,7 +547,9 @@
       .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
       n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
 
-      nn <- which(!is.na(r) & !r_edge & !is.na(r_se_user) & !is.na(n_s))
+      # no d of Mathur at n_sample <= 3 (audit 2026-11-06, nB-06), see .user_mathur_small_n()
+      mathur_small <- .user_mathur_small_n(cor_to_smd, n_s, r, r_se_user)
+      nn <- which(!is.na(r) & !r_edge & !is.na(r_se_user) & !is.na(n_s) & !mathur_small)
       d_val <- d_se_val <- rep(NA_real_, len)
       if (length(nn) > 0) {
         d_res <- .cor_to_smd_vec(
@@ -540,6 +569,9 @@
       es <- .es_from_d(d = d_val, d_se = d_se_val,
                        n_exp = n_e, n_nexp = n_ne, n_sample = n_s,
                        reverse = no_reverse)
+      # a d whose conversion gave no SE keeps none: .es_from_d() fills a missing d_se
+      # with its two-group default (audit 2026-11-06, nB-06)
+      es <- .blank_unsupported_se(es, !is.na(d_val) & is.na(d_se_val))
 
       es$r <- r
       es$r_se <- r_se_user
@@ -645,8 +677,16 @@
                            n_sample = n_sample,
                            reverse_rd = no_reverse)
       # keep the RD-inverted CI (Altman 1998)
-      res$nnt <- es_val
-      res$nnt_se <- se_val
+      # |NNT| < 1 is |RD| > 1, which es_from_rd_se() refuses (B-03): copying the entered
+      # value back over its NA kept an NNT of 1/15 (a risk difference of 15 typed as an
+      # NNT) with 99.99% of the weight of a measure = "nnt" pool (audit 2026-11-06, nB-01).
+      # |NNT| = 1 (a risk difference of +-1) is kept; the interval is not handed back on a
+      # refused row (see the interval restore in the two user routes).
+      nnt_bad <- !is.na(es_val) & abs(es_val) < 1
+      res$nnt <- ifelse(nnt_bad, NA_real_, es_val)
+      res$nnt_se <- ifelse(nnt_bad, NA_real_, se_val)
+      res$nnt_ci_lo[nnt_bad] <- NA_real_
+      res$nnt_ci_up[nnt_bad] <- NA_real_
       res
     },
     "mdw" = {
@@ -784,7 +824,7 @@
 #' measure these values are returned as NA with a warning, and so is a value whose type
 #' names no measure ("smd" among them, since it does not say whether the value is a d or
 #' a g). A value with an empty type is passed through unchanged, as a value of the
-#' measure requested, except under or, rr, irr, hr, logvr and logcvr (see Details). The
+#' measure requested, except under or, rr, irr, hr, logvr and logcvr (see Note). The
 #' sample sizes and the baseline risk are used only for the conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
@@ -793,7 +833,13 @@
 #' A correlation of 1 or -1 is kept without a standard error, so it is not pooled, and
 #' a value beyond 1 or -1 is returned as NA, as by \code{\link{es_from_pearson_r}}. With
 #' \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
-#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}.
+#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}, and gives
+#' no Cohen's d when \code{n_sample} is 3 or fewer (with a warning), as the variance of
+#' Fisher's z is not defined there.
+#'
+#' A risk difference is a difference of two proportions, so it lies between -1 and 1,
+#' and an NNT whose absolute value is below 1 is impossible: such a value, entered as rd
+#' or as nnt, is returned as NA.
 #'
 #' @note
 #' The entered measure decides which targets are reachable, and no entered measure
@@ -885,6 +931,10 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 smd_var = "borenstein",
                                 sd_iv, unit_increase_iv, unit_type,
                                 measure, user_es_measure_crude) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
 
   # Backward compatibility with the pre-2.0 argument names (metaConvert <= 1.0.3,
   # still used by the published metaumbrella): 'user_es_measure_crude' was the
@@ -1266,16 +1316,23 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       lo_col <- paste0(prefix, "_ci_lo")
       up_col <- paste0(prefix, "_ci_up")
       if (!lo_col %in% names(res) || !up_col %in% names(res)) next
-      # a correlation the guard refused (|r| >= 1) gets no interval back (C-05)
+      # a correlation the guard refused (|r| >= 1) gets no interval back (C-05), nor does
+      # an NNT the guard refused (|NNT| < 1, audit 2026-11-06 nB-01)
       idx_p <- if (prefix %in% c("r", "z", "rp", "zp")) {
         idx[!is.na(res[[paste0(prefix, "_se")]][idx])]
+      } else if (prefix == "nnt") {
+        idx[!is.na(res$nnt[idx])]
       } else idx
       res[[lo_col]][idx_p] <- pres$lo[idx_p]
       res[[up_col]][idx_p] <- pres$up[idx_p]
     }
   }
 
-  attr(res, "measure") <- user_es_original_measure_crude
+  # The canonical type the label was read as (.user_normalise_type()), not the label as
+  # typed: 'OR', 'odds ratio' and 'log OR' were copied into summary()'s measure column,
+  # and 'log OR' was not renamed to 'or' beside a natural-scale OR (audit 2026-11-06,
+  # nB-08). NA for an empty or unread label; .generate_df() decides what such a row is.
+  attr(res, "measure") <- typ$type
   return(res)
 }
 
@@ -1343,7 +1400,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' value whose type names no measure ("smd" among them, since it does not say whether
 #' the value is a d or a g). A value with an empty type is passed through unchanged, as
 #' a value of the measure requested, except under or, rr, irr, hr, logvr and logcvr (see
-#' Details). The sample sizes and the baseline risk are used only for the conversions.
+#' Note). The sample sizes and the baseline risk are used only for the conversions.
 #'
 #' For or, rr, irr and hr, the standard error must be on the log scale. If you
 #' enter the 95% CI bounds instead, they are log-transformed automatically.
@@ -1351,7 +1408,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' A correlation of 1 or -1 is kept without a standard error, so it is not pooled, and
 #' a value beyond 1 or -1 is returned as NA, as by \code{\link{es_from_pearson_r}}. With
 #' \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
-#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}.
+#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}, and gives
+#' no Cohen's d when \code{n_sample} is 3 or fewer (with a warning), as the variance of
+#' Fisher's z is not defined there.
+#'
+#' A risk difference is a difference of two proportions, so it lies between -1 and 1,
+#' and an NNT whose absolute value is below 1 is impossible: such a value, entered as rd
+#' or as nnt, is returned as NA.
 #'
 #' @note
 #' The entered measure decides which targets are reachable, and no entered measure
@@ -1443,6 +1506,10 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               smd_var = "borenstein",
                               sd_iv, unit_increase_iv, unit_type,
                               measure, user_es_measure_adj) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
 
   # Backward compatibility with the pre-2.0 argument names (metaConvert <= 1.0.3):
   # 'user_es_measure_adj' was the entered (original) measure and 'measure' was the
@@ -1793,15 +1860,20 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       lo_col <- paste0(prefix, "_ci_lo")
       up_col <- paste0(prefix, "_ci_up")
       if (!lo_col %in% names(res) || !up_col %in% names(res)) next
-      # a correlation the guard refused (|r| >= 1) gets no interval back (C-05)
+      # a correlation the guard refused (|r| >= 1) gets no interval back (C-05), nor does
+      # an NNT the guard refused (|NNT| < 1, audit 2026-11-06 nB-01)
       idx_p <- if (prefix %in% c("r", "z", "rp", "zp")) {
         idx[!is.na(res[[paste0(prefix, "_se")]][idx])]
+      } else if (prefix == "nnt") {
+        idx[!is.na(res$nnt[idx])]
       } else idx
       res[[lo_col]][idx_p] <- pres$lo[idx_p]
       res[[up_col]][idx_p] <- pres$up[idx_p]
     }
   }
 
-  attr(res, "measure") <- user_es_original_measure_adj
+  # See es_from_user_crude(): the canonical type, NA for an empty or unread label
+  # (audit 2026-11-06, nB-08).
+  attr(res, "measure") <- typ$type
   return(res)
 }

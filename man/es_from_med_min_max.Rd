@@ -51,8 +51,9 @@ effect size is the same.}
 \item{reverse_med}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
 
 \item{med_to_mean}{estimator of the means recreated from the medians and ranges:
-\code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (the formula of Hozo et al., 2005,
-recommended by Wan et al., 2014). The standard deviations do not depend on this choice.}
+\code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (the formula of Hozo et al., 2005;
+Wan et al., 2014, recommend it without its second term, which is negligible in large
+samples). The standard deviations do not depend on this choice.}
 }
 \value{
 A data frame with one row per input value. Each effect size measure listed below

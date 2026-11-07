@@ -141,6 +141,10 @@
 es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
                               n_exp, n_nexp, cor_to_smd = "viechtbauer",
                               unit_increase_iv, unit_type = "raw_scale", reverse_pearson_r) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar r beside vector arm sizes gave every row row 1's n_sample through the
   # length-1 ifelse() below, hence row 1's SE (2026-11-02).
   .recycle_present_args(c("pearson_r", "sd_iv", "n_sample", "n_exp", "n_nexp",
@@ -198,7 +202,8 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
   n_exp_supplied <- ifelse(!is.na(n_exp) & !is.na(n_nexp), n_exp, NA_real_)
   n_nexp_supplied <- ifelse(!is.na(n_exp) & !is.na(n_nexp), n_nexp, NA_real_)
 
-  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
+  # no total from an arm of 0 or fewer (audit 2026-11-06, nA-05), see .total_from_arms()
+  n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
   n_exp <- ifelse(is.na(n_exp), n_sample / 2, n_exp)
   n_nexp <- ifelse(is.na(n_nexp), n_sample / 2, n_nexp)
 
@@ -332,6 +337,10 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 es_from_fisher_z <- function(fisher_z, n_sample, unit_type = "raw_scale",
                              n_exp, n_nexp, cor_to_smd = "viechtbauer",
                              sd_iv, unit_increase_iv, reverse_fisher_z) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("fisher_z", "n_sample", "unit_type", "n_exp", "n_nexp",
                         "sd_iv", "unit_increase_iv", "reverse_fisher_z"),
                         environment(), "es_from_fisher_z")

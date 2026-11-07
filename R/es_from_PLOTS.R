@@ -102,6 +102,9 @@ es_from_plot_means <- function(n_exp, n_nexp,
                                plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp,
                                plot_mean_ci_up_exp, plot_mean_ci_up_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # Every supplied per-row argument, the reverse flag included, is recycled before the
   # missing bars are filled from length(n_exp): a reverse_plot_means vector beside scalar
   # means was refused (audit 2026-11-02b MAIN-02).
@@ -320,6 +323,9 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
                                       plot_ancova_mean_ci_up_exp, plot_ancova_mean_ci_up_nexp,
                                       cov_outcome_r, n_cov_ancova,
                                       smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_ancova_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("n_exp", "n_nexp", "plot_ancova_mean_exp", "plot_ancova_mean_nexp",

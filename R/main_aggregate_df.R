@@ -116,7 +116,7 @@
 #'
 #' @examples
 #' # rows of df.haza without a crude effect size are left out of their cluster, and a
-#' # warning counts them; ?df.haza describes the two rows the input checks flag
+#' # warning counts them; ?df.haza describes the three rows the input checks flag
 #' res <- summary(convert_df(df.haza, measure = "d"))
 #' aggregate_df(res, dependence = "outcomes", cor_unit = 0.8,
 #'              agg_fact = "study_id", es = "es_crude", se = "se_crude",

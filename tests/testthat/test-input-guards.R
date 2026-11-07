@@ -299,3 +299,100 @@ test_that("no exported p-value route can be made to emit an effect size from p o
   }
   expect_gte(n_cases, 60L)
 })
+
+## ---- group-size sweep -----------------------------------------------------------
+## A group of 0 or fewer participants is missing on every exported route that takes a
+## group size (Q-P2-1 of the audit of 2026-11-06, decided by the maintainer on
+## 2026-11-07). Before, about forty routes returned plausible finite numbers from an
+## impossible size in a direct call or under convert_df(correct_inputs = FALSE):
+## es_from_student_t() at n_exp = -60 beside 60 gave d = 0.12 with an SE of 0.05. The
+## routes are found by their formals, so a route added later is covered: called with the
+## size at 0, -10, -60 or -200, it must give what it gives with the size missing.
+test_that("a group size of 0 or fewer is read as missing on every exported route", {
+  skip_on_cran()
+  V <- list(
+    n_exp = 40, n_nexp = 60, n_sample = 100,
+    mean_exp = 10, mean_nexp = 8, mean_sd_exp = 3, mean_sd_nexp = 3.2, mean_se_exp = .47, mean_se_nexp = .41,
+    mean_ci_lo_exp = 9, mean_ci_up_exp = 11, mean_ci_lo_nexp = 7.2, mean_ci_up_nexp = 8.8, mean_sd_pooled = 3.1,
+    md = 2, md_sd = 3.1, md_se = .63, md_ci_lo = .77, md_ci_up = 3.23, md_pval = .002,
+    student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06, etasq_adj = .07,
+    pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
+    cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
+    ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2, ancova_md_pval = .002,
+    ancova_t = 2.5, ancova_t_pval = .014, ancova_f = 6.25, ancova_f_pval = .014,
+    ancova_mean_exp = 10, ancova_mean_nexp = 8, ancova_mean_sd_exp = 3, ancova_mean_sd_nexp = 3.2,
+    ancova_mean_se_exp = .47, ancova_mean_se_nexp = .41, ancova_mean_ci_lo_exp = 9, ancova_mean_ci_up_exp = 11,
+    ancova_mean_ci_lo_nexp = 7.2, ancova_mean_ci_up_nexp = 8.8, ancova_mean_sd_pooled = 3.1,
+    linreg_b = 2, linreg_b_se = .6, linreg_b_ci_lo = .8, linreg_b_ci_up = 3.2, linreg_b_pval = .002, linreg_t = 3,
+    logreg_t = 2.5, beta_std = .25, beta_unstd = 2, sd_dv = 4, sd_iv = 1.5, unit_increase_iv = 1,
+    or = 2, logor_se = .3, or_ci_lo = 1.11, or_ci_up = 3.6, or_pval = .02,
+    rr = 1.5, logrr_se = .2, rr_ci_lo = 1.01, rr_ci_up = 2.22, rr_pval = .04,
+    rd = .15, rd_se = .05, rd_ci_lo = .05, rd_ci_up = .25, rd_pval = .003, baseline_risk = .3,
+    n_cases_exp = 16, n_cases_nexp = 15, n_controls_exp = 24, n_controls_nexp = 45, n_cases = 31, n_controls = 69,
+    prop_cases_exp = .4, prop_cases_nexp = .25, chisq = 3.2, chisq_pval = .07, phi = .18,
+    pearson_r = .3, fisher_z = .31, spearman_r = .3,
+    mean_pre_exp = 8, mean_pre_nexp = 8, mean_pre_sd_exp = 3, mean_pre_sd_nexp = 3, mean_pre_se_exp = .47,
+    mean_pre_se_nexp = .39, mean_pre_ci_lo_exp = 7, mean_pre_ci_up_exp = 9, mean_pre_ci_lo_nexp = 7.2,
+    mean_pre_ci_up_nexp = 8.8, r_pre_post_exp = .6, r_pre_post_nexp = .6,
+    mean_change_exp = 2, mean_change_nexp = .5, mean_change_sd_exp = 3, mean_change_sd_nexp = 3,
+    mean_change_se_exp = .47, mean_change_se_nexp = .39, mean_change_ci_lo_exp = 1.05, mean_change_ci_up_exp = 2.95,
+    mean_change_ci_lo_nexp = -.27, mean_change_ci_up_nexp = 1.27, mean_change_pval_exp = .001, mean_change_pval_nexp = .3,
+    paired_t_exp = 4.2, paired_t_nexp = 1.1, paired_t_pval_exp = .0002, paired_t_pval_nexp = .28,
+    paired_f_exp = 17.6, paired_f_nexp = 1.2, paired_f_pval_exp = .0002, paired_f_pval_nexp = .28,
+    paired_d_exp = .67, paired_d_nexp = .15, paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
+    med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
+    med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
+    plot_mean_exp = 10, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13, plot_mean_nexp = 8,
+    plot_mean_sd_lo_nexp = 4.8, plot_mean_sd_up_nexp = 11.2,
+    plot_ancova_mean_exp = 10, plot_ancova_mean_sd_lo_exp = 7, plot_ancova_mean_sd_up_exp = 13,
+    plot_ancova_mean_nexp = 8, plot_ancova_mean_sd_lo_nexp = 4.8, plot_ancova_mean_sd_up_nexp = 11.2,
+    user_es_crude = .5, user_se_crude = .2, user_es_measure_crude = "d", user_es_original_measure_crude = "d",
+    user_es_adj = .5, user_se_adj = .2, user_es_measure_adj = "d", user_es_original_measure_adj = "d"
+  )
+  routes <- sort(grep("^es_from_|^es_variab_", getNamespaceExports("metaConvert"), value = TRUE))
+  call1 <- function(fn, a) suppressWarnings(suppressMessages(try(do.call(fn, a), silent = TRUE)))
+  prim <- function(e) {
+    e <- as.data.frame(e)
+    for (k in c("d", "md", "logor", "logrr", "rd", "mdw", "logvr", "r"))
+      if (!is.null(e[[k]]) && !is.na(e[[k]][1])) return(e[[k]][1])
+    NA_real_
+  }
+  out_cols <- function(e) {
+    e <- as.data.frame(e)
+    setdiff(names(e)[vapply(e, is.numeric, logical(1))],
+            c("n_exp", "n_nexp", "n_sample", "n_cases", "n_controls"))
+  }
+  same <- function(x, y) (is.na(x) && is.na(y)) || (!is.na(x) && !is.na(y) && isTRUE(all.equal(x, y)))
+  n_routes <- 0L
+  n_cases <- 0L
+  for (fn in routes) {
+    fm <- names(formals(getExportedValue("metaConvert", fn)))
+    if (!any(c("n_exp", "n_nexp") %in% fm)) next
+    sizes <- intersect(c("n_exp", "n_nexp", "n_sample"), fm)
+    a <- V[intersect(names(V), fm)]
+    base <- call1(fn, a)
+    expect_false(inherits(base, "try-error") || is.na(prim(base)),
+                 label = paste0(fn, " baseline call"))
+    if (inherits(base, "try-error")) next
+    n_routes <- n_routes + 1L
+    for (s in sizes) {
+      a_na <- a; a_na[[s]] <- NA_real_
+      e_na <- call1(fn, a_na)
+      for (v in c(0, -10, -60, -200)) {
+        a_b <- a; a_b[[s]] <- v
+        e_b <- call1(fn, a_b)
+        n_cases <- n_cases + 1L
+        expect_identical(inherits(e_b, "try-error"), inherits(e_na, "try-error"),
+                         label = paste0(fn, " [", s, " = ", v, "] error status"))
+        if (inherits(e_b, "try-error") || inherits(e_na, "try-error")) next
+        differ <- Filter(function(k) !same(e_b[[k]][1], if (k %in% names(e_na)) e_na[[k]][1] else NA),
+                         out_cols(e_b))
+        expect_true(length(differ) == 0L,
+                    label = paste0(fn, " [", s, " = ", v, "] differs from a missing ", s, " in ",
+                                   paste(head(differ, 4), collapse = ", ")))
+      }
+    }
+  }
+  expect_gte(n_routes, 85L)   # guard against the sweep silently going empty (90 routes on 2026-11-07)
+  expect_gte(n_cases, 700L)
+})

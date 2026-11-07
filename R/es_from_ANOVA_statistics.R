@@ -62,6 +62,9 @@
 #' es_from_student_t(student_t = 2.1, n_exp = 20, n_nexp = 22)
 es_from_student_t <- function(student_t, n_exp, n_nexp,
                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_student_t) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("student_t", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_student_t"),
                         environment(), "es_from_student_t")
@@ -138,6 +141,9 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #' es_from_student_t_pval(student_t_pval = 0.24, n_exp = 20, n_nexp = 22)
 es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_student_t_pval) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled before qt() can recycle the p-value silently
   # (audit 2026-11-02b MAIN-01)
   .recycle_present_args(c("student_t_pval", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
@@ -219,6 +225,9 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' @examples
 #' es_from_anova_f(anova_f = 2.01, n_exp = 20, n_nexp = 22)
 es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_anova_f) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("anova_f", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_anova_f"),
                         environment(), "es_from_anova_f")
@@ -298,6 +307,9 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' es_from_anova_pval(anova_f_pval = 0.0012, n_exp = 20, n_nexp = 22)
 es_from_anova_pval <- function(anova_f_pval, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                                smd_var = "borenstein", reverse_anova_f_pval) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled before the p-value is inverted (audit 2026-11-02b MAIN-01)
   .recycle_present_args(c("anova_f_pval", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
                           "reverse_anova_f_pval"),

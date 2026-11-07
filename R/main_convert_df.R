@@ -44,7 +44,8 @@
 #'   2x2 table from the numbers of cases and controls, which gives a risk ratio only
 #'   for a cohort, a trial or a cross-sectional study: in a case-control study the
 #'   ratio of controls to cases is set by the design, so use `"transpose"` for a rare
-#'   outcome, or `"grant"` with the risk in the population.
+#'   outcome, or `"grant"` with the risk of the outcome among the non-exposed in the
+#'   source population (the `baseline_risk` column).
 #' @param or_to_cor formula used to convert an odds ratio into a correlation:
 #'   `"bonett"` (default), `"pearson"`, `"digby"` or `"lipsey_cooper"`. See
 #'   [es_from_or_se()].
@@ -503,7 +504,7 @@
 #'
 #' @examples
 #' # df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
-#' # and two rows that the input checks flag as invalid (see ?df.haza)
+#' # and three rows that the input checks flag as invalid (see ?df.haza)
 #' res <- convert_df(df.haza,
 #'   measure = "g",
 #'   split_adjusted = TRUE,
@@ -637,6 +638,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   }
   # Checked here under its own name: the route reported a typo under its argument,
   # 'agreement_se', which the user never typed (audit 2026-10-07)
+  # (case and spaces folded like the other options, Q5 of the audit of 2026-11-06)
+  icc_agreement_se <- .fold_choice(icc_agreement_se)
   if (length(icc_agreement_se) != 1L || !icc_agreement_se %in% c("compute", "drop")) {
     stop("'", paste(icc_agreement_se, collapse = "', '"), "' not in tolerated values for the ",
          "'icc_agreement_se' argument. Possible inputs are: 'compute', 'drop'", call. = FALSE)
@@ -980,17 +983,39 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # A cell saying the type was not reported ('non precise', 'unspecified') is stored
   # as a blank too: it is one, and V49 does not fire on it.
   .icc_unrec <- NULL
+  .icc_k_lab <- NULL
   if ("icc_type" %in% colnames(x)) {
+    # The number of measurements an ICC(a,b) label states (b, the number of ratings
+    # averaged) fills a blank n_measurements on an ICC row, before the label is stored
+    # normalised and the number lost, so that the step-down, the closed-form SE and the
+    # Tier-1 checks all read it. A label that disagrees with n_measurements is named by
+    # Tier 1, which sets n_measurements to missing under correct_inputs = TRUE so that the
+    # row gives no estimate (Q-P3-1 of the audit of 2026-11-06, decided 2026-11-07).
+    if ("icc" %in% colnames(x)) {
+      .lk <- .icc_k_from_label(x$icc_type, x$n_measurements)
+      .has_icc <- !is.na(x$icc)
+      .fill <- .lk$filled & .has_icc
+      x$n_measurements[.fill] <- .lk$label_k[.fill]
+      .icc_k_lab <- list(filled = .fill, clash = .lk$clash & .has_icc,
+                         label_txt = .lk$label_txt, raw = as.character(x$icc_type))
+    }
     keep_na <- is.na(x$icc_type)
     unrec <- .icc_type_unrecognised(x$icc_type)
     blank <- .icc_type_is_blank(x$icc_type)
-    .icc_unrec <- list(flag = unrec, raw = as.character(x$icc_type))
+    # A cell naming a two-way model without the definition is named by V49 whether or not
+    # its unit is read (maintainer's decision Q4, audit 2026-11-06 nC-01): 'Two-Way Random,
+    # Average Measures' resolves to agreement_average and is stepped down, and V49 still
+    # says the definition is missing. Only an unread cell is set to missing below, so the
+    # resolved one keeps its level.
+    .icc_unrec <- list(flag = unrec | .icc_type_model_only(x$icc_type),
+                       raw = as.character(x$icc_type))
     x$icc_type <- .normalise_icc_type(x$icc_type, warn = FALSE)
     x$icc_type[keep_na | unrec | blank] <- NA
   }
 
   validation <- .validate_input_data(x, max_asymmetry = max_asymmetry, verbose = verbose,
                                       icc_type_unrecognised = .icc_unrec,
+                                      icc_k_label = .icc_k_lab,
                                       label_unrecognised = .label_unrec,
                                       enable_informational = enable_info,
                                       sd_ratio_max = sd_ratio_max_val,
@@ -1070,12 +1095,25 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # was not provided, which is false about the user's own data. The crude-scope
     # column stays FIRST either way, so .v_flag_matches_scope() still routes to
     # flags_crude.
-    .def_cols <- c(if (.r_defaulted_exp[i]) "r_pre_post_exp",
-                   if (.r_defaulted_nexp[i]) "r_pre_post_nexp")
-    if (!length(.def_cols)) .def_cols <- "r_pre_post_exp"
-    msg <- sprintf("[INFO] Default r_pre_post = %s used (%s not provided by user)",
-                   r_pre_post[1],
-                   paste0("'", .def_cols, "'", collapse = " and "))
+    # Only the arms whose data read r (.v6_arms): 'r_pre_post_nexp' was named on a
+    # single-group row. An arm whose r was entered and then set to missing by V64 / V11 is
+    # not one the user left blank: it is named for what happened to it (audit 2026-11-06,
+    # nD-06), so the note no longer says "not provided by user" beside the message that
+    # set the entered value to missing.
+    .arm_ok_exp  <- .r_defaulted_exp[i]  && .v6_arms$exp[i]
+    .arm_ok_nexp <- .r_defaulted_nexp[i] && .v6_arms$nexp[i]
+    .def_cols <- c(if (.arm_ok_exp && !.r_voided_exp[i]) "r_pre_post_exp",
+                   if (.arm_ok_nexp && !.r_voided_nexp[i]) "r_pre_post_nexp")
+    .void_cols <- c(if (.arm_ok_exp && .r_voided_exp[i]) "r_pre_post_exp",
+                    if (.arm_ok_nexp && .r_voided_nexp[i]) "r_pre_post_nexp")
+    if (!length(.def_cols) && !length(.void_cols)) .def_cols <- "r_pre_post_exp"
+    .why <- c(if (length(.def_cols)) paste0(paste0("'", .def_cols, "'", collapse = " and "),
+                                            " not provided by user"),
+              if (length(.void_cols)) paste0("in place of the ",
+                                             paste0("'", .void_cols, "'", collapse = " and "),
+                                             " entered and set to missing"))
+    msg <- sprintf("[INFO] Default r_pre_post = %s used (%s)",
+                   r_pre_post[1], paste(.why, collapse = ", and "))
     if (nzchar(validation$issues[i])) {
       validation$issues[i] <- paste(validation$issues[i], msg, sep = "; ")
     } else {

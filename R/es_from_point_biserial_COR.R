@@ -53,6 +53,9 @@
 #' @examples
 #' es_from_pt_bis_r(pt_bis_r = 0.2, n_exp = 121, n_nexp = 121)
 es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_pt_bis_r) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("pt_bis_r", "n_exp", "n_nexp", "reverse_pt_bis_r"),
@@ -138,6 +141,9 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #' es_from_pt_bis_r_pval(pt_bis_r_pval = 0.2, n_exp = 121, n_nexp = 121)
 es_from_pt_bis_r_pval <- function(pt_bis_r_pval, n_exp, n_nexp,
                                   smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_pt_bis_r_pval) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # Every per-row argument recycled first: qt() recycled a length-2 p-value over three
   # rows without a word, row 3 taking row 1's p (audit 2026-11-02b, MAIN-01).
   .recycle_present_args(c("pt_bis_r_pval", "n_exp", "n_nexp", "reverse_pt_bis_r_pval"),

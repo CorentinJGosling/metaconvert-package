@@ -114,6 +114,9 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
                                    pre_post_to_smd = "cooper",
                                    pool_sd = FALSE,
                                    reverse_mean_change) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # Every per-row argument is recycled first: the zero baseline slots below are sized
   # from length(mean_change_exp), so a scalar change beside vector arms (or a vector
   # reverse flag beside scalar changes) was refused downstream (audit 2026-11-02b MAIN-02).
@@ -262,6 +265,9 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
                                    pre_post_to_smd = "cooper",
                                    pool_sd = FALSE,
                                    reverse_mean_change) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_change_exp", "mean_change_se_exp", "mean_change_nexp",
                           "mean_change_se_nexp", "r_pre_post_exp", "r_pre_post_nexp",
@@ -422,6 +428,9 @@ es_from_mean_change_ci <- function(mean_change_exp,
                                    n_exp, n_nexp, max_asymmetry = 10,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", pre_post_to_smd = "cooper",
                                    pool_sd = FALSE, reverse_mean_change) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp",
                           "mean_change_nexp", "mean_change_ci_lo_nexp", "mean_change_ci_up_nexp",
@@ -578,6 +587,9 @@ es_from_mean_change_pval <- function(mean_change_exp, mean_change_pval_exp,
                                    n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", pre_post_to_smd = "cooper",
                                    pool_sd = FALSE, reverse_mean_change) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled before qt() can recycle the p-values silently
   # (audit 2026-11-02b MAIN-01)
   .recycle_present_args(c("mean_change_exp", "mean_change_pval_exp", "mean_change_nexp",

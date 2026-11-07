@@ -58,6 +58,9 @@
 #' es_from_beta_std(beta_std = 0.35, sd_dv = 0.98, n_exp = 20, n_nexp = 22)
 es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_beta_std) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # Every per-row argument recycled first, the reverse flag included (audit 2026-11-02b,
   # MAIN-02: a scalar beta_std beside a vector reverse flag was refused, and a length-2
   # sd_dv over three rows was recycled with R's own warning only).
@@ -159,6 +162,9 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #' es_from_beta_unstd(beta_unstd = 0.7, sd_dv = 0.98, n_exp = 20, n_nexp = 22)
 es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_beta_unstd) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b, MAIN-02)
   .recycle_present_args(c("beta_unstd", "sd_dv", "n_exp", "n_nexp", "reverse_beta_unstd"),
                         environment(), "es_from_beta_unstd")
@@ -293,6 +299,10 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
                              sd_iv, unit_increase_iv, unit_type = "raw_scale",
                              n_exp, n_nexp, cor_to_smd = "viechtbauer",
                              reverse_linreg_t) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("linreg_t", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv", "n_exp",
@@ -320,8 +330,9 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 
   # The total from the two arms when only they are given, as es_from_pearson_r() does:
   # df was computed from n_sample alone, so a direct call with n_exp and n_nexp gave no
-  # partial correlation (audit 2026-11-02b, C-13).
-  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
+  # partial correlation (audit 2026-11-02b, C-13). Never from an arm of 0 or fewer
+  # (audit 2026-11-06, nA-05), see .total_from_arms().
+  n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
 
   df <- n_sample - n_covariates - 2
 
@@ -421,8 +432,13 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
     es$d[nn_miss] <- unlist(res_d[, 1])
     es$d_se[nn_miss] <- unlist(res_d[, 2])
   }
+  # A d whose conversion gave no SE (mathur at one residual df, where the variance of the
+  # partial r's z is undefined): .es_from_d() would fill its two-group default, the SE of
+  # another estimator (audit 2026-11-06, nB-05).
+  no_var <- !is.na(es$d) & is.na(es$d_se)
 
   es <- .es_from_d(d = es$d, d_se = es$d_se, n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample_calc)
+  es <- .blank_unsupported_se(es, no_var)
 
   es$rp <- rp
   es$rp_se <- rp_se
@@ -504,6 +520,10 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
                                 sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                 n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                 reverse_linreg_b) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("linreg_b", "linreg_b_se", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv",
@@ -601,6 +621,10 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
                                 sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                 n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                 reverse_linreg_b) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up", "n_sample", "n_covariates", "sd_iv",
@@ -619,8 +643,9 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_b))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
 
-  # the total from the arms when only they are given (C-13, see es_from_linreg_t())
-  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
+  # the total from the arms when only they are given (C-13, see es_from_linreg_t()), never
+  # from an arm of 0 or fewer (audit 2026-11-06, nA-05)
+  n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
   df <- n_sample - n_covariates - 2
   df[!is.na(n_covariates) & n_covariates < 0] <- NA_real_   # see .q_or_na()
   linreg_b_se <- .ci_width(linreg_b_ci_lo, linreg_b_ci_up) / (2 * qt(.975, df))
@@ -701,6 +726,10 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
                                   sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                   n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                   reverse_linreg_b_pval) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("linreg_b", "linreg_b_pval", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv",
@@ -719,8 +748,9 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_b))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
 
-  # the total from the arms when only they are given (C-13, see es_from_linreg_t())
-  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
+  # the total from the arms when only they are given (C-13, see es_from_linreg_t()), never
+  # from an arm of 0 or fewer (audit 2026-11-06, nA-05)
+  n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
   df <- n_sample - n_covariates - 2
   linreg_b_pval <- .pval_or_na(linreg_b_pval)  # se = |b / t|: p <= 0 or p >= 1 is degenerate
   # The upper tail directly, as every sibling p-value route does: qt(1 - p / 2, df) rounds

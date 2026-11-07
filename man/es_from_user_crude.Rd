@@ -143,7 +143,7 @@ is passed through unchanged only when it is the measure requested. Under any oth
 measure these values are returned as NA with a warning, and so is a value whose type
 names no measure ("smd" among them, since it does not say whether the value is a d or
 a g). A value with an empty type is passed through unchanged, as a value of the
-measure requested, except under or, rr, irr, hr, logvr and logcvr (see Details). The
+measure requested, except under or, rr, irr, hr, logvr and logcvr (see Note). The
 sample sizes and the baseline risk are used only for the conversions.
 
 For or, rr, irr and hr, the standard error must be on the log scale. If you
@@ -152,7 +152,13 @@ enter the 95\% CI bounds instead, they are log-transformed automatically.
 A correlation of 1 or -1 is kept without a standard error, so it is not pooled, and
 a value beyond 1 or -1 is returned as NA, as by \code{\link{es_from_pearson_r}}. With
 \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
-\code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}.
+\code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}, and gives
+no Cohen's d when \code{n_sample} is 3 or fewer (with a warning), as the variance of
+Fisher's z is not defined there.
+
+A risk difference is a difference of two proportions, so it lies between -1 and 1,
+and an NNT whose absolute value is below 1 is impossible: such a value, entered as rd
+or as nnt, is returned as NA.
 }
 \note{
 The entered measure decides which targets are reachable, and no entered measure

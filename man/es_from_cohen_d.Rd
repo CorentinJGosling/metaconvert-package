@@ -79,7 +79,7 @@ This conversion assumes that responses within the two groups follow logistic dis
 Two formulas are available for the correlation coefficient and its standard error.
 
 A. The biserial correlation (\code{smd_to_cor = "viechtbauer"}) is obtained with
-formulas 5, 8, 13, 17, 18 and 19 of Jacobs and Viechtbauer (2017):
+formulas 5, 8, 12, 17, 18 and 19 of Jacobs and Viechtbauer (2017):
 \deqn{df = n\_exp + n\_nexp - 2}
 \deqn{h = \frac{df}{n\_exp} + \frac{df}{n\_nexp}}
 \deqn{r.pb = \frac{cohen\_d}{\sqrt{cohen\_d^2 + h}}}

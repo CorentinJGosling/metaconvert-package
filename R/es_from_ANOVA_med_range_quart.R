@@ -257,6 +257,9 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
                                q1_nexp, med_nexp, q3_nexp, n_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
                                med_to_mean = "luo") {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # Every per-row argument is recycled first (length 1 to the row count, any other
   # mismatch an error naming it): a length-2 median beside length-3 quartiles used to be
   # recycled by R with only its generic warning (audit 2026-11-02b MAIN-02).
@@ -338,8 +341,10 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #' \eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
 #' \code{\link{es_from_med_quarts}}. A group whose five values are out of order (each of
 #' the minimum, first quartile, median, third quartile and maximum should be at least the
-#' one before it), or whose recreated SD is not positive (a zero range and interquartile
-#' range), gives \code{NA}.
+#' one before it) gives \code{NA}. A group whose range and interquartile range are both
+#' zero has a recreated SD of zero, which enters the pooled SD as such. When both groups
+#' are in this case, the pooled SD is zero, and the row gives no standardized effect size
+#' and no standard error for the mean difference.
 #'
 #' From these means and SDs, the function computes MD, D and G with the formulas
 #' described in \code{\link{es_from_means_sd}()}.
@@ -386,6 +391,9 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
                                        min_nexp, max_nexp, n_nexp,
                                        smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
                                        med_to_mean = "luo") {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # per-row arguments recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("q1_exp", "med_exp", "q3_exp", "min_exp", "max_exp", "n_exp",
                           "q1_nexp", "med_nexp", "q3_nexp", "min_nexp", "max_nexp", "n_nexp",
@@ -432,8 +440,9 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #'   effect size is the same.
 #' @param reverse_med a logical value indicating whether the direction of generated effect sizes should be flipped.
 #' @param med_to_mean estimator of the means recreated from the medians and ranges:
-#'   `"luo"` (default; Luo et al., 2018) or `"wan"` (the formula of Hozo et al., 2005,
-#'   recommended by Wan et al., 2014). The standard deviations do not depend on this choice.
+#'   `"luo"` (default; Luo et al., 2018) or `"wan"` (the formula of Hozo et al., 2005;
+#'   Wan et al., 2014, recommend it without its second term, which is negligible in large
+#'   samples). The standard deviations do not depend on this choice.
 #'
 #' @details
 #' This function first computes a Cohen's d (D), Hedges' g (G)
@@ -510,6 +519,9 @@ es_from_med_min_max <- function(min_exp, med_exp, max_exp, n_exp,
                                 min_nexp, med_nexp, max_nexp, n_nexp,
                                 smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
                                 med_to_mean = "luo") {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # per-row arguments recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("min_exp", "med_exp", "max_exp", "n_exp", "min_nexp", "med_nexp",
                           "max_nexp", "n_nexp", "smd_to_cor", "smd_var", "reverse_med",

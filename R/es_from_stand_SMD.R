@@ -41,7 +41,7 @@
 #' Two formulas are available for the correlation coefficient and its standard error.
 #'
 #' A. The biserial correlation (\code{smd_to_cor = "viechtbauer"}) is obtained with
-#' formulas 5, 8, 13, 17, 18 and 19 of Jacobs and Viechtbauer (2017):
+#' formulas 5, 8, 12, 17, 18 and 19 of Jacobs and Viechtbauer (2017):
 #' \deqn{df = n\_exp + n\_nexp - 2}
 #' \deqn{h = \frac{df}{n\_exp} + \frac{df}{n\_nexp}}
 #' \deqn{r.pb = \frac{cohen\_d}{\sqrt{cohen\_d^2 + h}}}
@@ -121,13 +121,21 @@
 #' @examples
 #' es_from_cohen_d(cohen_d = 1, n_exp = 20, n_nexp = 20)
 es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("cohen_d", "n_exp", "n_nexp", "reverse_d"),
                         environment(), "es_from_cohen_d")
   if (missing(reverse_d)) reverse_d <- rep(FALSE, length(n_exp))
   reverse_d[is.na(reverse_d)] <- FALSE
-
+  # The standard error is built from the arm sizes alone: an arm of 0 gave an SE of Inf,
+  # a negative one a NaN with R's warning, in a direct call or under correct_inputs =
+  # FALSE. A group of 0 or fewer participants is missing, as .check_data() reads it for
+  # a total (S12; audit 2026-11-06, with nA-05).
+  if (!missing(n_exp)) n_exp <- .positive_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .positive_or_na(n_nexp)
 
   es <- .es_from_d(
     d = cohen_d, n_exp = n_exp, n_nexp = n_nexp,
@@ -220,6 +228,9 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' es_from_cohen_d_adj(cohen_d_adj = 1, n_cov_ancova = 4, cov_outcome_r = .30, n_exp = 20, n_nexp = 20)
 es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp, n_nexp,
                                 smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("cohen_d_adj", "n_cov_ancova", "cov_outcome_r", "n_exp", "n_nexp", "reverse_d"),
@@ -228,6 +239,9 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_d)) reverse_d <- rep(FALSE, length(n_exp))
   reverse_d[is.na(reverse_d)] <- FALSE
+  # an arm of 0 or fewer participants is missing, see es_from_cohen_d()
+  if (!missing(n_exp)) n_exp <- .positive_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .positive_or_na(n_nexp)
 
   es <- .es_from_d(
     d = cohen_d_adj, adjusted = TRUE, n_cov_ancova = n_cov_ancova,
@@ -299,6 +313,9 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #' @examples
 #' es_from_hedges_g(hedges_g = 0.243, n_exp = 20, n_nexp = 20)
 es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_g) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("hedges_g", "n_exp", "n_nexp", "reverse_g"),
@@ -307,6 +324,9 @@ es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer"
   reverse_g[is.na(reverse_g)] <- FALSE
   if (length(reverse_g) == 1) reverse_g = c(rep(reverse_g, length(hedges_g)))
   if (length(reverse_g) != length(hedges_g)) stop("The length of the 'reverse_g' argument is incorrectly specified.")
+  # an arm of 0 or fewer participants is missing, see es_from_cohen_d()
+  if (!missing(n_exp)) n_exp <- .positive_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .positive_or_na(n_nexp)
 
   df <- n_exp + n_nexp - 2
 

@@ -706,7 +706,15 @@
       u_df <- list_df_restrict[[which(as.character(df_info_min_max[1, ]) == u_rt)[1]]]
       u_meas <- attr(u_df, "measure")
       on_u <- which(has_m & sel_m == u_rt & !is.na(rid_m))
-      if (!is.null(u_meas) && length(on_u)) new_m[on_u] <- as.character(u_meas)[rid_m[on_u]]
+      if (!is.null(u_meas) && length(on_u)) {
+        u_lab <- as.character(u_meas)[rid_m[on_u]]
+        # An empty label is the documented passthrough: the value is on the requested
+        # measure, and is labelled so. It was labelled NA, and the route view and the
+        # long layout, which drop the rows whose measure is NA, dropped that estimate
+        # (audit 2026-11-06, nE-03 / nE-04).
+        u_lab[is.na(u_lab) | !nzchar(trimws(u_lab))] <- measure
+        new_m[on_u] <- u_lab
+      }
     }
     x[, meas_col] <- new_m
   }
@@ -714,12 +722,15 @@
   # rename the measure in case of exp selection: the estimate is on the natural scale, so
   # a log ratio (logor, logrr, logirr, loghr) is named by its ratio; loghr -> hr was
   # missing (audit 2026-11-02b, F-04), so a hazard ratio entered as 'loghr' was labelled
-  # 'loghr' beside a natural-scale HR
+  # 'loghr' beside a natural-scale HR. The label is read as the user route reads it
+  # (.user_normalise_type()): 'log OR' or 'lnOR' is a log odds ratio, and was left
+  # labelled 'log OR' beside a natural-scale odds ratio (audit 2026-11-06, nB-08).
   if (exp & measure %in% c("logrr", "logor", "logirr", "loghr")) {
     m_now <- x[, meas_col]
     nat <- c(logrr = "rr", logor = "or", logirr = "irr", loghr = "hr")
-    hit <- !is.na(m_now) & m_now %in% names(nat)
-    m_now[hit] <- unname(nat[m_now[hit]])
+    m_type <- .user_normalise_type(m_now)$type
+    hit <- !is.na(m_now) & !is.na(m_type) & m_type %in% names(nat)
+    m_now[hit] <- unname(nat[m_type[hit]])
     x[, meas_col] <- m_now
   }
 

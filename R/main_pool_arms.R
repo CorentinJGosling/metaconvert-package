@@ -63,6 +63,12 @@
 #'     2x2 cells when both are known (\code{n = events + non-events}); otherwise
 #'     the pooled sample size, and with it \code{n_sample} and every n-weighted
 #'     statistic, is \code{NA}.
+#'   \item The direction flags (\code{reverse_means}, \code{reverse_2x2},
+#'     \code{reverse_mean_change}, ...) must be the same on the rows pooled. Where one
+#'     differs, the pooled statistics read under it (the means, SDs and SEs for
+#'     \code{reverse_means}, the event counts for \code{reverse_2x2}, ...) are set to
+#'     \code{NA} and named in a warning: arms of one comparison are read in one
+#'     direction, and which row is right cannot be told.
 #' }
 #' Returns one row per multi-arm group.
 #'
@@ -117,7 +123,16 @@
 #' means + SD method (\code{info_used = "means_sd"}). Like the median methods, the
 #' conversion assumes a roughly normal outcome; a warning names the converted arms. An
 #' arm whose quantiles are out of order (a minimum above the first quartile, say) is not
-#' converted.
+#' converted. The means + SD method reads the direction of the effect from
+#' `reverse_means`, so a converted row takes in `reverse_means` the value it has in
+#' `reverse_med`, and `reverse_med` is set to `FALSE` on it; a warning names the rows
+#' where the two columns were given different values.
+#'
+#' Rows marked in the `discard` column (read as [convert_df()] reads it: `TRUE`, 1,
+#' `"yes"` or `"remove"`) are left out of the pooling and of the split, and returned
+#' unchanged so that [convert_df()] removes them. A warning names them, and another names
+#' the shared arm's values when they are given only on a marked row, since the rows kept
+#' then have none of them.
 #'
 #' @return A data.frame suitable for \code{\link{convert_df}}. The
 #'   \code{pool_side} column is removed from the output.
@@ -236,7 +251,50 @@ pool_arms <- function(x,
   while (order_key %in% colnames(x)) order_key <- paste0(order_key, "_")
   x[[order_key]] <- seq_len(nrow(x))
 
-  is_passthrough <- is.na(x[[pool_side]])
+  # Rows marked in the discard column are left out of the analysis by convert_df(), so
+  # they are left out of the pooling and of the split too (audit 2026-11-06, nA-13), read
+  # with .check_data()'s vocabulary. They were treated as one more arm: a marked arm went
+  # into the composite arm (md 9.53 where the arms kept give 2.56), a marked first row
+  # passed its mark to the composite and convert_df() removed the whole comparison, and
+  # under the split the shared arm was divided among the marked rows too (SE +10%). They
+  # are set aside before the conversion of the quantiles and the division, and returned
+  # unchanged, still marked, for convert_df() to remove with its own warning.
+  marked <- if ("discard" %in% colnames(x)) {
+    .read_logical_cells(x[["discard"]], discard = TRUE) %in% TRUE
+  } else rep(FALSE, nrow(x))
+  set_aside <- marked & !is.na(x[[pool_side]])
+  if (any(set_aside)) {
+    sids <- unique(as.character(x[[study_id]][set_aside]))
+    warning(paste0("Row(s) ", paste(which(set_aside), collapse = ", "), " of 'x' (study ",
+                   paste0("'", sids, "'", collapse = ", "), ") are marked in the 'discard' ",
+                   "column: they are left out of the ", if (method == "pool") "pooling" else "split",
+                   " of their study and returned unchanged, for convert_df() to remove them."),
+            call. = FALSE)
+    # A shared arm whose values sit only on a marked row: the arms kept have none of them,
+    # so their comparisons give no effect size from those values. Named, not carried over
+    # from the row the user left out.
+    for (sid in sids) {
+      in_grp <- !is.na(x[[pool_side]]) & as.character(x[[study_id]]) == sid
+      kept <- in_grp & !marked
+      if (!any(kept)) next
+      sd_side <- as.character(na.omit(unique(as.character(x[[pool_side]][in_grp])))[1])
+      other <- if (identical(sd_side, "exp")) "nexp" else "exp"
+      sh_cols <- grep(paste0("_", other, "$"), setdiff(colnames(x), order_key), value = TRUE)
+      only <- sh_cols[vapply(sh_cols, function(cc) {
+        any(!is.na(x[[cc]][in_grp & marked])) && all(is.na(x[[cc]][kept]))
+      }, logical(1))]
+      if (length(only)) {
+        warning(paste0("Study '", sid, "': the shared arm's ",
+                       paste0("'", only, "'", collapse = ", "), " are given only on the row(s) ",
+                       "marked in 'discard' (", paste(which(in_grp & marked), collapse = ", "),
+                       "), so the arms kept have none of them and their comparisons give no ",
+                       "effect size from these values. Enter the shared arm on the rows kept."),
+                call. = FALSE)
+      }
+    }
+  }
+
+  is_passthrough <- is.na(x[[pool_side]]) | set_aside
   x_pass <- x[is_passthrough, , drop = FALSE]
   x_multi <- x[!is_passthrough, , drop = FALSE]
 
@@ -263,7 +321,7 @@ pool_arms <- function(x,
       }
       .pool_one_group(grp, side = side, pool_side_col = pool_side,
                        study_id_col = study_id, verbose = verbose,
-                       med_to_mean = med_to_mean)
+                       med_to_mean = med_to_mean, order_key = order_key)
     })
   } else {
     processed <- lapply(x_split, function(grp) {
@@ -278,7 +336,7 @@ pool_arms <- function(x,
       }
       .split_one_group(grp, side = side, pool_side_col = pool_side,
                         study_id_col = study_id, verbose = verbose,
-                        med_to_mean = med_to_mean)
+                        med_to_mean = med_to_mean, order_key = order_key)
     })
   }
 
@@ -465,6 +523,34 @@ pool_arms <- function(x,
   )
 }
 
+# The direction flags that still matter on a pooled row, with the arm-level columns of the
+# pooled side each one sets the direction of (Q-P1-3 of the audit of 2026-11-06, decided by
+# the maintainer on 2026-11-07). The flags of comparison-level statistics are left out: those
+# statistics are set to NA by the pooling anyway (.pool_comparison_cols()), and so are the
+# quantiles, which reverse_med reads (.pool_cols()$na_cols). Columns read under two flags go
+# when either flag disagrees, since a pooled statistic is computed in one direction or not
+# at all: the means and SDs (reverse_means, reverse_means_variability), and the event
+# counts, which the 2x2 routes read under reverse_2x2 and the person-time route under
+# reverse_irr (a disagreement on reverse_irr blanks the person-time alone).
+.pool_direction_cols <- function(s) {
+  arm <- function(stem) paste0(stem, c("", "_sd_", "_se_", "_ci_lo_", "_ci_up_"), s)
+  plot <- function(stem) paste0(stem, c("", "_sd_lo_", "_sd_up_", "_se_lo_", "_se_up_",
+                                        "_ci_lo_", "_ci_up_"), s)
+  fix <- function(v) sub("__", "_", v, fixed = TRUE)
+  list(
+    reverse_means = fix(arm("mean_")),
+    reverse_means_variability = fix(arm("mean_")),
+    reverse_means_pre_post = fix(arm("mean_pre_")),
+    reverse_mean_change = fix(arm("mean_change_")),
+    reverse_ancova_means = fix(arm("ancova_mean_")),
+    reverse_plot_means = fix(plot("plot_mean_")),
+    reverse_plot_ancova_means = fix(plot("plot_ancova_mean_")),
+    reverse_2x2 = paste0(c("n_cases_", "n_controls_"), s),
+    reverse_prop = paste0("prop_cases_", s),
+    reverse_irr = paste0("time_", s)
+  )
+}
+
 # Overall 2x2 margin from its two arm cells: NA unless both cells are known (a
 # first-row value would be stale, and .check_data() re-derives it from the cells).
 .margin_from_cells <- function(a, b) {
@@ -525,6 +611,7 @@ pool_arms <- function(x,
 # the estimators used.
 .convert_quantile_arms <- function(grp, consume = NULL, med_to_mean = "luo") {
   done <- character(0)
+  conv_rows <- rep(FALSE, nrow(grp))
   for (s in c("exp", "nexp")) {
     qc <- paste0(c("min_", "q1_", "med_", "q3_", "max_"), s)
     q <- lapply(qc, function(col) suppressWarnings(as.numeric(.get_col(grp, col))))
@@ -538,6 +625,7 @@ pool_arms <- function(x,
                                     method = med_to_mean)
     todo <- is.na(m) & is.na(sdv) & !is.na(conv$mean) & !is.na(conv$sd)
     if (!any(todo)) next
+    conv_rows <- conv_rows | todo
     m[todo] <- conv$mean[todo]
     sdv[todo] <- conv$sd[todo]
     grp[[paste0("mean_", s)]] <- m
@@ -547,7 +635,62 @@ pool_arms <- function(x,
     }
     done <- c(done, paste0("'", s, "' (", paste(unique(conv$method[todo]), collapse = ", "), ")"))
   }
-  list(grp = grp, converted = done)
+  # The direction of a converted row (audit 2026-11-06, nA-21). The row is computed by the
+  # means + SD method after the conversion, which reads reverse_means, while the user
+  # marked its direction for the median methods, in reverse_med, which no method of the
+  # row reads any more: a row with reverse_med = TRUE came back with the opposite sign
+  # (md +5.00 where the same row gives -5.00 without pool_arms()). On the converted rows
+  # only, reverse_means takes the value of reverse_med and reverse_med is set to FALSE.
+  # Where reverse_means was given a different value on such a row (an arm with a mean and
+  # an SD marked FALSE beside a quantile arm marked TRUE, a row no method read before),
+  # the conflict is returned for the caller to name: an OR of the two would reverse in
+  # silence a row the user marked unreversed for its means.
+  rq <- if ("reverse_med" %in% colnames(grp)) {
+    .read_logical_cells(grp[["reverse_med"]]) %in% TRUE
+  } else rep(FALSE, nrow(grp))
+  rm_given <- if ("reverse_means" %in% colnames(grp)) {
+    .read_logical_cells(grp[["reverse_means"]])
+  } else rep(NA, nrow(grp))
+  conflict <- conv_rows & !is.na(rm_given) & rm_given != rq
+  if (any(conv_rows & (rq | !is.na(rm_given)))) {
+    if (!"reverse_means" %in% colnames(grp)) grp[["reverse_means"]] <- rep(NA, nrow(grp))
+    if (is.factor(grp[["reverse_means"]])) grp[["reverse_means"]] <- as.character(grp[["reverse_means"]])
+    grp[["reverse_means"]][conv_rows] <- rq[conv_rows]
+  }
+  if ("reverse_med" %in% colnames(grp) && any(conv_rows & rq)) {
+    if (is.factor(grp[["reverse_med"]])) grp[["reverse_med"]] <- as.character(grp[["reverse_med"]])
+    grp[["reverse_med"]][conv_rows] <- FALSE
+  }
+  # the direction each row's means are now read with (blank = FALSE, as .check_data())
+  direction <- if ("reverse_means" %in% colnames(grp)) {
+    .read_logical_cells(grp[["reverse_means"]]) %in% TRUE
+  } else rep(FALSE, nrow(grp))
+  list(grp = grp, converted = done, rows = conv_rows, conflict = conflict,
+       reverse_med = rq, reverse_means = rm_given, direction = direction)
+}
+
+# The warning for the direction of the converted rows (nA-21): the rows on which
+# reverse_med and a reverse_means the user gave disagree. `labs` numbers the rows as in the
+# data passed to pool_arms(). When the arms are pooled, rows whose means are then read in
+# different directions are handled by .pool_one_group() like any other direction flag that
+# disagrees (the pooled means are set to NA and named, Q-P1-3), not here.
+.warn_quantile_direction <- function(study, cq, labs) {
+  if (is.null(cq$rows) || !any(cq$rows)) return(invisible(NULL))
+  bits <- character(0)
+  if (any(cq$conflict)) {
+    i <- which(cq$conflict)
+    bits <- c(bits, paste0("'reverse_med' and 'reverse_means' disagree on row(s) ",
+                           paste(labs[i], collapse = ", "), " (reverse_med = ",
+                           paste(cq$reverse_med[i], collapse = "/"), ", reverse_means = ",
+                           paste(cq$reverse_means[i], collapse = "/"), ") and 'reverse_med' was used"))
+  }
+  if (!length(bits)) return(invisible(NULL))
+  warning(paste0("Study '", study, "': the arms converted from a median with quartiles or ",
+                 "range are computed with the means + SD method, which reads 'reverse_means', ",
+                 "so the converted rows take the direction set in 'reverse_med'. ",
+                 paste(bits, collapse = ", and "),
+                 ". Check the direction of these comparisons."), call. = FALSE)
+  invisible(NULL)
 }
 
 # The mean from a median and range alone was attributed to Wan et al. (2014); with
@@ -568,7 +711,7 @@ pool_arms <- function(x,
 
 # Pool one multi-arm group (method = "pool")
 .pool_one_group <- function(grp, side, pool_side_col, study_id_col, verbose = TRUE,
-                            med_to_mean = "luo") {
+                            med_to_mean = "luo", order_key = NULL) {
 
   other_side <- ifelse(side == "exp", "nexp", "exp")
   cols_info <- .pool_cols(side)
@@ -579,6 +722,10 @@ pool_arms <- function(x,
   grp <- cq$grp
   if (verbose && length(cq$converted)) {
     .warn_quantiles_converted(grp[[study_id_col]][1], cq$converted, "pooling", med_to_mean)
+  }
+  if (verbose) {
+    labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
+    .warn_quantile_direction(grp[[study_id_col]][1], cq, labs)
   }
 
   result <- grp[1, , drop = FALSE]
@@ -591,7 +738,10 @@ pool_arms <- function(x,
     # n = events + non-events (the closed relation V7 enforces), so it is recovered
     # rather than lost. It is written back into grp so the n-weighted means and SDs
     # below use it too.
-    cells <- .get_col(grp, paste0("n_cases_", side)) + .get_col(grp, paste0("n_controls_", side))
+    # Only from two cells that are not negative and not both zero, the rule .check_data()
+    # applies to the same derivation (audit 2026-11-06, nD-10): -5 + 45 is not an arm of 40.
+    ca <- .get_col(grp, paste0("n_cases_", side)); cb <- .get_col(grp, paste0("n_controls_", side))
+    cells <- ifelse(!is.na(ca) & !is.na(cb) & ca >= 0 & cb >= 0 & ca + cb > 0, ca + cb, NA_real_)
     ns <- ifelse(is.na(ns), cells, ns)
     grp[[n_col]] <- ns
     # Every arm or nothing, as for the event counts below. sum(na.rm = TRUE) counted an
@@ -711,6 +861,14 @@ pool_arms <- function(x,
   for (cnt_col in cols_info$counts) {
     if (cnt_col %in% colnames(grp)) {
       vals <- grp[[cnt_col]]
+      # a negative count is not a count (convert_df() sets it to missing and names it):
+      # summed with the other arms it disappeared into the composite cell, -5 + 5 = 0
+      # (audit 2026-11-06, with nD-10); it is unknown here, so the pooled cell is NA
+      # and named in the warning below
+      if (any(!is.na(vals) & vals < 0)) {
+        vals[!is.na(vals) & vals < 0] <- NA
+        if (!cnt_col %in% na_warned) na_warned <- c(na_warned, cnt_col)
+      }
       if (all(is.na(vals))) {
         result[[cnt_col]] <- NA_real_
       } else if (any(is.na(vals))) {
@@ -884,6 +1042,32 @@ pool_arms <- function(x,
     result[[cmp_col]] <- NA_real_
   }
 
+  # Direction flags that disagree between the rows pooled (Q-P1-3 of the audit of
+  # 2026-11-06, decided by the maintainer on 2026-11-07). The composite row kept the first
+  # row's flag in silence, so half of the data was read in the direction the other row
+  # refused. Two arms of one trial on one outcome cannot be read in two directions (the
+  # Cochrane Handbook combines the groups of a multi-arm trial, sections 6.5.2.10 and
+  # 23.3.4, for one outcome measured in one direction): the disagreement is a coding error
+  # and which row is right cannot be told, so the pooled statistics each such flag governs
+  # are set to NA, every arm or nothing as for the statistics above, and named. After the
+  # quantile conversion, which has carried reverse_med into reverse_means on the converted
+  # rows. Before the margins below, so that n_cases / n_controls / baseline_risk follow.
+  dir_bits <- character(0)
+  if (nrow(grp) >= 2) {
+    labs_d <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
+    dcols <- .pool_direction_cols(side)
+    for (fl in intersect(names(dcols), colnames(grp))) {
+      v <- .read_logical_cells(grp[[fl]]) %in% TRUE
+      if (length(unique(v)) < 2L) next
+      gov <- intersect(dcols[[fl]], colnames(grp))
+      gov <- gov[vapply(gov, function(cc) any(!is.na(grp[[cc]])), logical(1))]
+      if (!length(gov)) next
+      for (cc in gov) result[[cc]] <- NA_real_
+      dir_bits <- c(dir_bits, paste0("'", fl, "' (", paste0("row ", labs_d, " = ", v, collapse = ", "),
+                                     ") for ", paste(gov, collapse = ", ")))
+    }
+  }
+
   # Overall margins follow the pooled cells. They are not in .pool_cols()$counts (which
   # holds the arm-suffixed cells), so they used to keep the first row's value and the
   # pooled row then tripped V7 ("n_cases + n_controls != n_sample") on its own output.
@@ -929,6 +1113,13 @@ pool_arms <- function(x,
                    "': the following columns cannot be pooled and were set to NA: ",
                    paste(na_warned, collapse = ", ")))
   }
+  if (verbose && length(dir_bits) > 0) {
+    warning(paste0("Study '", grp[[study_id_col]][1],
+                   "': the rows pooled do not give the comparison the same direction, so ",
+                   "the pooled statistics read under each of these flags were set to NA: ",
+                   paste(dir_bits, collapse = "; "),
+                   ". Give the rows of one comparison the same direction flags."), call. = FALSE)
+  }
 
   # shared side taken from first row; warn if values differ across arms
   other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
@@ -969,7 +1160,7 @@ pool_arms <- function(x,
 
 # Split one multi-arm group (method = "split")
 .split_one_group <- function(grp, side, pool_side_col, study_id_col, verbose = TRUE,
-                             med_to_mean = "luo") {
+                             med_to_mean = "luo", order_key = NULL) {
 
   other_side <- ifelse(side == "exp", "nexp", "exp")
   k <- nrow(grp)
@@ -996,6 +1187,10 @@ pool_arms <- function(x,
   grp <- cq$grp
   if (verbose && length(cq$converted)) {
     .warn_quantiles_converted(grp[[study_id_col]][1], cq$converted, "the split", med_to_mean)
+  }
+  if (verbose) {
+    labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
+    .warn_quantile_direction(grp[[study_id_col]][1], cq, labs)
   }
 
   # Divide the shared (other) side's sample size by k

@@ -18,7 +18,8 @@ reliability estimates from \code{\link{convert_df}} (\code{measure = "alpha"},
 \code{"omega"} or \code{"icc"}). The variances of nested random effects of an
 \code{rma.mv()} fit are added; a fit with one between-study variance per level of a
 factor (such as \code{struct = "DIAG"}) is refused, since each level then has its
-own distribution of true values.}
+own distribution of true values, and so is a location-scale model (\code{rma()}
+with \code{scale}), which gives each study its own between-study variance.}
 
 \item{threshold}{the coefficient value to reach, on the coefficient scale (default
 0.70).}

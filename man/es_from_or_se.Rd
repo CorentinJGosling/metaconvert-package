@@ -125,7 +125,8 @@ The reconstructed table gives a risk ratio only when its margins were observed, 
 a cohort study, a trial or a cross-sectional sample. In a case-control study the
 numbers of cases and controls are fixed by the design, the proportions of the table
 are not risks, and only the OR is estimable: use \code{or_to_rr = "transpose"} for a rare
-outcome, or \code{"grant"} with the risk of the outcome in the source population.
+outcome, or \code{"grant"} with the risk of the outcome among the non-exposed in the source
+population (\code{baseline_risk}).
 
 C. \code{or_to_rr = "transpose"} needs \code{or} and \code{logor_se}. The OR approximates the RR
 when the baseline risk is small, so the OR and its standard error can simply be

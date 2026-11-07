@@ -427,6 +427,24 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
     as.character(raw_data$study_id)
   } else rep(NA_character_, nrow(raw_data))
 
+  # A row whose formula-option cell could not be read gives no effect size in the object
+  # (maintainer's decision Q3), and none here either (audit 2026-11-06, nA-18). convert_df()
+  # replaces such a cell by its argument so that no route stops, and that replacement is
+  # what raw_data holds, so every re-run below gave the row an effect again and marked the
+  # argument's formula as the one applied, although none was. The row is blanked in every
+  # variant, with no active formula; its unreadable cells are in
+  # attr(object, "method_cell_unreadable").
+  unread_txt <- attr(object, "method_cell_unreadable")
+  unread_ids <- if (length(unread_txt) == nrow(raw_data)) {
+    raw_data$row_id[!is.na(unread_txt) & nzchar(unread_txt)]
+  } else integer(0)
+  .blank_unread <- function(r) {
+    if (is.null(r) || !length(unread_ids)) return(r)
+    hit <- r$row_id %in% unread_ids
+    if (any(hit)) r[hit, c("es", "se", "es_ci_lo", "es_ci_up")] <- NA
+    r
+  }
+
   blocks <- list()
   failed <- character(0)
   unestimable <- character(0)
@@ -442,9 +460,13 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
     # formula to each row.
     active <- .resolve_formula(pm, cargs, raw_data, opts)
     uniform <- length(active) > 0 && !anyNA(active) && length(unique(active)) == 1L
+    uniform_op <- if (uniform) active[1] else NA_character_
+    # no formula was applied to a row whose option cell was unreadable (nA-18); set after
+    # `uniform`, which only decides whether the baseline run can be reused
+    active[raw_data$row_id %in% unread_ids] <- NA_character_
     runs <- list()
     for (op in opts) {
-      if (uniform && identical(active[1], op)) {
+      if (uniform && identical(uniform_op, op)) {
         if (is.null(baseline)) {
           baseline <- list(.run_with_parameter(raw_data, cargs, pm, op, measure, exp,
                                                es_selected, hierarchy,
@@ -456,7 +478,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
                                  es_selected, hierarchy,
                                  split_adjusted = attr(object, "split_adjusted"))
       }
-      if (!is.null(r)) runs[[op]] <- r
+      if (!is.null(r)) runs[[op]] <- .blank_unread(r)
     }
     if (length(runs) < 2) {
       failed <- c(failed, pm)

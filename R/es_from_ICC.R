@@ -17,14 +17,21 @@
 #'   such as ICC(2,1); \code{"consistency"} for a consistency ICC such as ICC(3,1).
 #'   Matching ignores case and punctuation, so \code{"ICC(2,1)"} and
 #'   \code{"absolute agreement"} are read as the first and \code{"ICC(3,1)"} as the
-#'   second. The model (one-way, two-way random or two-way mixed effects) and the
-#'   definition (absolute agreement or consistency) are separate choices (McGraw &
-#'   Wong, 1996), so a label such as \code{"two-way mixed effects, absolute agreement,
-#'   single rater"} is read by its definition. A one-way model has absolute agreement
-#'   only; a two-way model named without its definition is flagged and read as the
-#'   default. Average-measures types (\code{"average"}, \code{"ICC(2,k)"},
-#'   \code{"ICC(3,k)"}, or \code{"multiple raters"} as in Koo & Li, 2016) are also
-#'   accepted, and are converted to a single-measurement ICC (see Details).
+#'   second, and a label may combine several such terms, separated by spaces or by
+#'   punctuation (\code{"ICC(3,1) consistency"}). The model (one-way, two-way random or
+#'   two-way mixed effects) and the definition (absolute agreement or consistency) are
+#'   separate choices (McGraw & Wong, 1996), so a label such as \code{"two-way mixed
+#'   effects, absolute agreement, single rater"} is read by its definition. A one-way
+#'   model has absolute agreement only. A two-way model named without its definition is
+#'   flagged and read as absolute agreement, the default; a unit named beside it still
+#'   applies, so \code{"Two-Way Random, Average Measures"} is converted to a
+#'   single-measurement ICC. Average-measures types (\code{"average"},
+#'   \code{"ICC(2,k)"}, \code{"ICC(3,k)"}, a code such as \code{"ICC(2,3)"} for the mean
+#'   of three ratings, or \code{"multiple raters"} as in Koo & Li, 2016) are also
+#'   accepted, and are converted to a single-measurement ICC with k =
+#'   \code{n_measurements} (see Details). A label that gives the number of measurements,
+#'   such as \code{"ICC(2,3)"} or \code{"average of 3 raters"}, supplies k when
+#'   \code{n_measurements} is missing.
 #' @param icc_se standard error of the ICC, on the natural (raw ICC) scale. Optional.
 #'   When supplied, it takes precedence over the \eqn{(n, k)} formula.
 #' @param icc_ci_lo lower bound of the 95% confidence interval of the ICC (natural scale)
@@ -92,8 +99,12 @@
 #' measurements. It is converted to a single-measurement ICC with the inverse
 #' Spearman-Brown formula
 #' \deqn{ICC_1 = \frac{ICC_k}{k - (k - 1) ICC_k}}
-#' which needs \code{n_measurements}: without it, the row is set to \code{NA} and
-#' flagged. Entered as a single-measurement ICC, an ICC(2,k) would overstate the
+#' which needs k, the number of measurements averaged. It is \code{n_measurements}, or
+#' the number in a label such as \code{"ICC(2,3)"}, which by definition is the number of
+#' ratings averaged (Shrout & Fleiss, 1979). Without either, the row is set to \code{NA}
+#' and flagged, and so is a row whose label and \code{n_measurements} give two different
+#' numbers, since which one is right cannot be told. Entered as a single-measurement
+#' ICC, an ICC(2,k) would overstate the
 #' reliability by up to 1.9 log units with an almost unchanged standard error, so
 #' nothing downstream would reveal it. An average-measures estimate or limit can be
 #' below -1 before the conversion. A single-measurement ICC below the lowest value its
@@ -166,6 +177,9 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
                         icc_to_es = "bonett",
                         agreement_se = "compute") {
 
+  # case and spaces folded, as convert_df() folds its options (Q5 of the audit of 2026-11-06)
+  agreement_se <- .fold_choice(agreement_se)
+  icc_to_es <- .fold_choice(icc_to_es)
   if (!agreement_se %in% c("compute", "drop")) {
     stop(paste0("'", agreement_se, "' not in tolerated values for the 'agreement_se' ",
                 "argument. Possible inputs are: 'compute', 'drop'"))
@@ -204,6 +218,15 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   ci_lo  <- .ci_lower(icc_ci_lo, icc_ci_up)
   ci_up  <- .ci_upper(icc_ci_lo, icc_ci_up)
 
+  # The k an ICC(a,b) label states (b, the number of ratings averaged) fills a blank
+  # n_measurements, and a label that disagrees with n_measurements leaves the row without
+  # an estimate (Q-P3-1 of the audit of 2026-11-06). Read on the raw label: convert_df()
+  # does the same before it stores the column normalised, so its calls see no number here.
+  lk <- .icc_k_from_label(icc_type, n_measurements)
+  n_measurements[lk$filled] <- lk$label_k[lk$filled]
+  k_clash <- lk$clash
+  .icc_k_clash_warning(icc_type, n_measurements, k_clash)
+
   icc_type <- .normalise_icc_type(icc_type)
   avg <- .icc_is_average(icc_type)
   # Validate in the REPORTED units. An average-measures ANOVA ICC = 1 - MSE/MSR
@@ -222,7 +245,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   # this exists to stop. .validate_input_data() raises [INFO] on the stepped rows and
   # [INVALID] on the ones dropped for want of k.
   can_step <- avg & is.finite(icc) & is.finite(n_measurements) &
-    n_measurements >= 2 & icc <= 1
+    n_measurements >= 2 & icc <= 1 & !k_clash
   if (any(can_step)) {
     k_s   <- n_measurements[can_step]
     rho_k <- icc[can_step]
@@ -624,60 +647,208 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   !is.na(raw) & (key %in% .label_blank_keys | (nzchar(trimws(raw)) & !nzchar(key)))
 }
 
-# Resolve icc_type cells to the map's levels, NA where the label cannot be read.
+# TRUE for a key that one of the tables reads: a definition or a code (the map), a
+# two-way model, a unit, or a part that carries no information.
+.icc_type_known_key <- function(p) {
+  p %in% names(.icc_type_map) || p %in% .icc_type_twoway || !is.na(.icc_type_unit_of(p)) ||
+    p %in% c(.icc_type_neutral, .label_blank_keys)
+}
+
+# A Shrout-Fleiss or McGraw-Wong code with a numeric k, ICC(a,b) with b > 1, read from its
+# three words ('icc', a, b): the mean of b ratings, so the average-measures form of a
+# ('ICC(2,3)' is ICC(2,k), 'ICC(C,3)' is ICC(C,k)). Three words exactly, so 'ICC(2,1) 3
+# raters' is not read as ICC(2,13). NA for anything else. b is the number of ratings the
+# ICC averages (Shrout & Fleiss 1979 write ICC(2,4) for the mean of their four judges), so
+# it is the k of the step-down: .icc_type_parse() returns it, and it fills a blank
+# n_measurements or, beside a different one, leaves the row without an estimate (the
+# maintainer's decision on Q-P3-1 of the audit of 2026-11-06, 2026-11-07).
+.icc_type_code_k <- function(w) {
+  if (length(w) != 3L || w[1] != "icc" || !w[2] %in% c("1", "2", "3", "a", "c") ||
+      !grepl("^[0-9]+$", w[3]) || as.numeric(w[3]) < 2) return(NA_character_)
+  paste0("icc", w[2], "k")
+}
+
+# The number of measurements a key of the unit table states ('averageof3raters' -> "3"),
+# "" when it states none ('averagemeasures', 'averageofkraters') or a number below 2.
+.icc_type_key_num <- function(p) {
+  num <- ifelse(grepl(.icc_type_unit_re, p), sub(.icc_type_unit_re, "\\3", p), "")
+  bad <- !grepl("^[0-9]+$", num)
+  bad[!bad] <- as.numeric(num[!bad]) < 2
+  num[bad] <- ""
+  num
+}
+
+# Read a part of a label word by word (C-02 of the audit of 2026-11-06). A label whose words
+# were separated by spaces only ('consistency ICC', 'ICC(3,k) consistency', 'two-way mixed
+# consistency single measures') was unread although the tables hold every word, while 'ICC
+# - consistency' was read: the punctuation decided. The words (.label_words(), digits kept)
+# are cut, from left to right, into groups of at most six words that a table holds ('two
+# way mixed' is one model, 'average measures' one unit, 'ICC(3,k)' one code), the longest
+# group first, going back to a shorter one when the rest of the words cannot be read
+# ('absolute agreement average' is a key, but 'absolute agreement' + 'average measures'
+# reads the whole of 'absolute agreement average measures'). Every word has to be read: a
+# word the tables do not hold ('mixed' alone, 'retest') leaves the cell unread, as before.
+# Returns the keys of the groups, NULL when the words cannot all be read (or are more than
+# twenty, which no label is). Each key is named by the number of measurements its group
+# states ('ICC(2,3)' -> "3", 'average of 4 raters' -> "4"), "" when it states none.
+.icc_type_words <- function(part) {
+  w <- .label_words(part, digits = TRUE)[[1]]
+  n <- length(w)
+  if (!n || n > 20L) return(NULL)
+  dead <- rep(FALSE, n + 1L)              # positions from which the rest cannot be read
+  seg <- function(i) {
+    if (i > n) return(character(0))
+    if (dead[i]) return(NULL)
+    for (j in seq.int(min(n, i + 5L), i)) {
+      g <- paste(w[i:j], collapse = "")
+      known <- .icc_type_known_key(g)
+      hit <- if (known) g else .icc_type_code_k(w[i:j])
+      if (!is.na(hit)) {
+        rest <- seg(j + 1L)
+        if (!is.null(rest)) {
+          num <- if (known) .icc_type_key_num(g) else w[j]
+          return(c(stats::setNames(hit, num), rest))
+        }
+      }
+    }
+    dead[i] <<- TRUE
+    NULL
+  }
+  seg(1L)
+}
+
+# Parse icc_type cells: `out`, the map's level (NA where the label cannot be read), and
+# `model_only`, TRUE where the cell names a two-way model and no definition, read or not.
 #
 # The whole cell is tried first. Otherwise a compound label is split into its parts
 # (on ' - ', '/', ';', '|' and on commas outside parentheses, so 'ICC(2, 1)' stays
-# whole) and every part is read on its own: the model from the parts that name one,
-# the unit from the parts that name one. The label resolves when every part is known
-# and neither axis contradicts itself, so 'agreement - ICC(2,1)' is agreement,
-# 'consistency - ICC(C,k)' consistency_average and 'Two-Way Mixed Effects,
-# Consistency, Average Measures' consistency_average, while 'agreement - ICC(3,1)'
-# names two models and stays unread (V49). Before this, COLIVE's own dropdown labels
-# ('agreement - ICC(2,1)', 'consistency - ICC(3,1)') were unreadable because the key
-# glued them into one word (audit 2026-09-27: V49 on 36 of 36 ICCs). Since the audit of
-# 2026-11-02 (D-02, D-03), a two-way model name names no definition, so 'Two-Way Mixed,
-# Absolute Agreement, Average Measures' is agreement_average, and a label naming the
-# model alone ('two-way mixed') is unread; Koo & Li's unit words are read.
-.icc_type_resolve <- function(x) {
+# whole) and every part is read on its own, word by word when the part is not a key of
+# its own (.icc_type_words): the model from the parts that name one, the unit from the
+# parts that name one. The label resolves when every part is known and neither axis
+# contradicts itself, so 'agreement - ICC(2,1)' is agreement, 'consistency - ICC(C,k)'
+# consistency_average and 'Two-Way Mixed Effects, Consistency, Average Measures'
+# consistency_average, while 'agreement - ICC(3,1)' (or 'agreement ICC(3,1)') names two
+# models and stays unread (V49). Before this, COLIVE's own dropdown labels ('agreement -
+# ICC(2,1)', 'consistency - ICC(3,1)') were unreadable because the key glued them into
+# one word (audit 2026-09-27: V49 on 36 of 36 ICCs). Since the audit of 2026-11-02 (D-02,
+# D-03), a two-way model name names no definition, so 'Two-Way Mixed, Absolute Agreement,
+# Average Measures' is agreement_average; Koo & Li's unit words are read.
+#
+# A two-way model named with the average unit and no definition ('Two-Way Random, Average
+# Measures', the SPSS label without its type) is agreement_average, the default
+# definition, so that the ICC is stepped down: Spearman-Brown is the same under both
+# definitions (C-01 of the audit of 2026-11-06, Q4 of the maintainer; the rule of S6 had
+# thrown the unit away with the definition). The cell keeps model_only = TRUE, which V49
+# and the route warning read to say that the definition is missing. A two-way model alone,
+# or with the single unit, stays unread (the default applies and V49 names it), so that
+# 'two-way mixed' is never read as agreement in silence.
+#
+# `k` is the number of measurements a resolved average-measures label states, the b of
+# ICC(a,b) or the 3 of 'average of 3 raters' (NA when it states none), and `k_conflict`
+# names the numbers of a label that states two different ones ("3 and 4"), NA otherwise.
+.icc_type_parse <- function(x) {
   raw <- as.character(x)
   key <- .icc_type_key(raw)
   out <- unname(.icc_type_map[key])
+  model_only <- rep(FALSE, length(raw))
+  k <- rep(NA_real_, length(raw))
+  k_conflict <- rep(NA_character_, length(raw))
+  skip <- c(.icc_type_neutral, .label_blank_keys)
   todo <- which(is.na(out) & !is.na(raw) & nzchar(key) & !key %in% .label_blank_keys)
   for (j in todo) {
     parts <- strsplit(raw[j], .icc_type_split, perl = TRUE)[[1]]
     pk <- .icc_type_key(parts)
-    pk <- pk[nzchar(pk) & !pk %in% c(.icc_type_neutral, .label_blank_keys)]
-    if (!length(pk)) next
+    keys <- character(0)
+    known <- TRUE
+    for (i in seq_along(pk)) {
+      if (!nzchar(pk[i]) || pk[i] %in% skip) next
+      if (.icc_type_known_key(pk[i])) {
+        keys <- c(keys, stats::setNames(pk[i], .icc_type_key_num(pk[i])))
+        next
+      }
+      w <- .icc_type_words(parts[i])
+      if (is.null(w)) {
+        known <- FALSE
+        break
+      }
+      keys <- c(keys, w)
+    }
+    keys <- keys[!keys %in% skip]
+    if (!known || !length(keys)) next
     # `model` collects the definition (agreement / consistency) each part names; a
     # two-way model name names none (.icc_type_twoway)
     model <- character(0)
     unit <- character(0)
-    known <- TRUE
     twoway <- FALSE
-    for (p in pk) {
+    for (p in keys) {
       u <- .icc_type_unit_of(p)
       if (!is.na(u)) {
         unit <- c(unit, u)
       } else if (p %in% .icc_type_twoway) {
         twoway <- TRUE
-      } else if (p %in% names(.icc_type_map)) {
+      } else {
         v <- .icc_type_map[[p]]
         model <- c(model, sub("_average$", "", v))
         if (grepl("_average$", v)) unit <- c(unit, "average")
         else if (p %in% .icc_type_explicit_single) unit <- c(unit, "single")
-      } else {
-        known <- FALSE
-        break
       }
     }
-    if (!known || length(unique(model)) > 1L || length(unique(unit)) > 1L) next
-    # a two-way model and no definition: either definition is computed under it
-    if (twoway && !length(model)) next
+    if (length(unique(model)) > 1L || length(unique(unit)) > 1L) next
+    if (twoway && !length(model)) {
+      # a two-way model and no definition: either definition is computed under it
+      model_only[j] <- TRUE
+      if (!"average" %in% unit) next
+    }
     m <- if (length(model)) model[1] else "agreement"
     out[j] <- if ("average" %in% unit) paste0(m, "_average") else m
+    nums <- names(keys)
+    nums <- unique(if (is.null(nums)) character(0) else nums[!is.na(nums) & nzchar(nums)])
+    if ("average" %in% unit && length(nums) == 1L) k[j] <- as.numeric(nums)
+    if ("average" %in% unit && length(nums) > 1L) k_conflict[j] <- paste(nums, collapse = " and ")
   }
-  out
+  list(out = out, model_only = model_only, k = k, k_conflict = k_conflict)
+}
+
+# The k a label states, set against n_measurements (Q-P3-1 of the audit of 2026-11-06,
+# decided by the maintainer on 2026-11-07). The b of ICC(a,b) is by definition the number
+# of ratings averaged (Shrout & Fleiss 1979; McGraw & Wong 1996 write ICC(A,k) / ICC(C,k)),
+# so it is the k of the Spearman-Brown step-down and of the design: it fills a blank
+# n_measurements (`filled`). Beside a different n_measurements, or in a label that states two
+# numbers, the two entries contradict each other on the very number the step-down uses
+# (an ICC_k of 0.90 is 0.75 at k = 3 and 0.82 at k = 2) and nothing says which is wrong:
+# `clash`, and the row gives no estimate (the rule of V7 and of S1). Called on the raw
+# label, before it is normalised (normalising loses the number).
+# @return list: k (n_measurements filled from the label), label_k, filled, clash,
+#   label_txt (the number or numbers the label states, for a message)
+.icc_k_from_label <- function(icc_type, n_measurements) {
+  pr <- .icc_type_parse(icc_type)
+  kk <- suppressWarnings(as.numeric(n_measurements))
+  if (length(kk) == 1L && length(pr$k) > 1L) kk <- rep(kk, length(pr$k))
+  fill <- is.finite(pr$k) & is.na(kk)
+  clash <- (is.finite(pr$k) & !is.na(kk) & kk != pr$k) | !is.na(pr$k_conflict)
+  kk[fill] <- pr$k[fill]
+  list(k = kk, label_k = pr$k, filled = fill, clash = clash,
+       label_txt = ifelse(!is.na(pr$k_conflict), pr$k_conflict, as.character(pr$k)))
+}
+
+# One warning for the direct calls whose icc_type label and n_measurements disagree.
+.icc_k_clash_warning <- function(icc_type, n_measurements, clash, what = "ICC") {
+  if (!any(clash)) return(invisible(NULL))
+  i <- which(clash)
+  kk <- if (length(n_measurements) == 1L) rep(n_measurements, length(clash)) else n_measurements
+  desc <- paste0("'", as.character(icc_type)[i], "' with n_measurements = ",
+                 ifelse(is.na(kk[i]), "blank", as.character(kk[i])))
+  warning(paste0(
+    "The number of measurements an average-measures icc_type label names disagrees with ",
+    "n_measurements, or the label names two (row(s) ", paste(i, collapse = ", "), ": ",
+    paste(unique(desc), collapse = "; "), "). Which one is right cannot be told, so the ",
+    what, " is not converted to a single measurement and is set to NA. Correct the label ",
+    "or n_measurements."), call. = FALSE)
+}
+
+# Resolve icc_type cells to the map's levels, NA where the label cannot be read.
+.icc_type_resolve <- function(x) {
+  .icc_type_parse(x)$out
 }
 
 # TRUE where a non-blank icc_type cell matches none of the known spellings.
@@ -693,25 +864,20 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   !is.na(raw) & nzchar(key) & !key %in% .label_blank_keys & is.na(.icc_type_resolve(raw))
 }
 
-# TRUE where a cell is unread only because it names a two-way model (and possibly a unit)
-# without the definition, e.g. 'two-way mixed' or 'Two-Way Random, Average Measures' (D-02,
-# audit 2026-11-02). For a message that names the missing definition (V49).
+# TRUE where a cell names a two-way model (and possibly a unit) without the definition,
+# e.g. 'two-way mixed' or 'Two-Way Random, Average Measures' (D-02, audit 2026-11-02),
+# whether the cell is unread ('two-way mixed') or read through its average unit
+# ('Two-Way Random, Average Measures' is agreement_average since C-01 of the audit of
+# 2026-11-06). For a message that names the missing definition (V49, the route warning).
 .icc_type_model_only <- function(x) {
-  raw <- as.character(x)
-  vapply(seq_along(raw), function(j) {
-    if (is.na(raw[j]) || !is.na(.icc_type_resolve(raw[j]))) return(FALSE)
-    pk <- .icc_type_key(strsplit(raw[j], .icc_type_split, perl = TRUE)[[1]])
-    pk <- pk[nzchar(pk) & !pk %in% c(.icc_type_neutral, .label_blank_keys)]
-    u <- .icc_type_unit_of(pk)
-    length(pk) > 0L && any(pk %in% .icc_type_twoway) &&
-      all(pk %in% .icc_type_twoway | !is.na(u)) && length(unique(u[!is.na(u)])) <= 1L
-  }, logical(1))
+  .icc_type_parse(x)$model_only
 }
 
 .normalise_icc_type <- function(x, warn = TRUE) {
   raw <- as.character(x)
   key <- .icc_type_key(raw)
-  out <- .icc_type_resolve(raw)
+  pr <- .icc_type_parse(raw)
+  out <- pr$out
   bad <- which(is.na(out) & !is.na(raw) & nzchar(key) & !key %in% .label_blank_keys)
   if (length(bad) && isTRUE(warn)) {
     warning(paste0(
@@ -723,6 +889,18 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
       "'agreement - ICC(2,1)' or 'two-way mixed effects, consistency, single rater'. ",
       "A two-way model name alone ('two-way random', 'two-way mixed') does not say ",
       "which definition was used: add 'absolute agreement' or 'consistency'."))
+  }
+  # A two-way model named with the average unit and no definition is read, as the default
+  # definition, so that it is stepped down (C-01 of the audit of 2026-11-06), and the
+  # missing definition is still said (convert_df() normalises with warn = FALSE: V49 says
+  # it there).
+  mo <- which(!is.na(out) & pr$model_only)
+  if (length(mo) && isTRUE(warn)) {
+    warning(paste0(
+      "icc_type value(s) '", paste(unique(raw[mo]), collapse = "', '"),
+      "' name the two-way model and average measures but not the definition: read as an ",
+      "absolute-agreement ICC (the default) of average measures, and converted to a ",
+      "single-measurement ICC. Add 'absolute agreement' or 'consistency' to the label."))
   }
   out[is.na(out)] <- 'agreement'
   out
