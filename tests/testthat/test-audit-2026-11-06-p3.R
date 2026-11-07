@@ -37,8 +37,10 @@ test_that("nC-01: a two-way model named with average measures and no definition 
   expect_equal(r1, 0.75, tolerance = 1e-12)
   labs <- c("Two-Way Random, Average Measures", "two-way mixed, average measures",
             "Two-way mixed effects, multiple raters/measurements", "two-way random average")
-  # read as the default definition (absolute agreement), average measures
-  expect_identical(.icc_type_resolve(labs), rep("agreement_average", 4))
+  # read as average measures: the default definition (absolute agreement) under the random
+  # model, consistency under the mixed one (Q1 of the audit of 2026-11-07, mC-04)
+  defs <- c("agreement", "consistency", "consistency", "agreement")
+  expect_identical(.icc_type_resolve(labs), paste0(defs, "_average"))
   # ... and still known to name the model without the definition, read or not
   expect_identical(.icc_type_model_only(c(labs, "two-way mixed", "two-way random",
                                           "two-way mixed, single measures",
@@ -51,12 +53,13 @@ test_that("nC-01: a two-way model named with average measures and no definition 
                                             "two-way mixed, single measures")))))
   expect_true(all(.icc_type_unrecognised(c("two-way mixed", "two-way random"))))
   # the route steps the ICC down and says that the definition is missing
-  for (lab in labs) {
+  for (j in seq_along(labs)) {
+    lab <- labs[j]
     expect_warning(i <- es_from_icc(rk, n_sample = n, n_measurements = k, icc_type = lab),
                    "not the definition", label = lab)
     expect_equal(i$icc, log(1 - r1), tolerance = 1e-12, label = lab)        # -1.3863
     expect_equal(i$icc_se, .bonett_se(r1, n, k), tolerance = 1e-12, label = lab)
-    expect_identical(i$icc_type, "agreement", label = lab)
+    expect_identical(i$icc_type, defs[j], label = lab)
   }
   expect_equal(log(1 - r1), -1.3863, tolerance = 1e-4)
   # the SEM route too: SD 10 gives 10 sqrt(1 - 0.75) = 5, not 10 sqrt(0.1) = 3.16

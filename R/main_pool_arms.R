@@ -124,9 +124,10 @@
 #' conversion assumes a roughly normal outcome; a warning names the converted arms. An
 #' arm whose quantiles are out of order (a minimum above the first quartile, say) is not
 #' converted. The means + SD method reads the direction of the effect from
-#' `reverse_means`, so a converted row takes in `reverse_means` the value it has in
-#' `reverse_med`, and `reverse_med` is set to `FALSE` on it; a warning names the rows
-#' where the two columns were given different values.
+#' `reverse_means`, so a converted row whose `reverse_med` is filled takes that value in
+#' `reverse_means`, and `reverse_med` is set to `FALSE` on it; a blank `reverse_med`
+#' leaves `reverse_means` as it was entered. A warning names the rows where the two
+#' columns were given different values.
 #'
 #' Rows marked in the `discard` column (read as [convert_df()] reads it: `TRUE`, 1,
 #' `"yes"` or `"remove"`) are left out of the pooling and of the split, and returned
@@ -552,9 +553,12 @@ pool_arms <- function(x,
 }
 
 # Overall 2x2 margin from its two arm cells: NA unless both cells are known (a
-# first-row value would be stale, and .check_data() re-derives it from the cells).
+# first-row value would be stale, and .check_data() re-derives it from the cells), and
+# not negative, the rule of .check_data() (audit 2026-11-07, mA-01): a shared cell of -5
+# beside 13 gave a margin of 8 that .check_data() then kept as entered, and that an odds
+# ratio without its own SE read as the table's margin. A margin of 0 stays a margin.
 .margin_from_cells <- function(a, b) {
-  ifelse(!is.na(a) & !is.na(b), a + b, NA_real_)
+  ifelse(!is.na(a) & !is.na(b) & a >= 0 & b >= 0, a + b, NA_real_)
 }
 
 # Cochrane SD pooling for two arms
@@ -640,33 +644,41 @@ pool_arms <- function(x,
   # marked its direction for the median methods, in reverse_med, which no method of the
   # row reads any more: a row with reverse_med = TRUE came back with the opposite sign
   # (md +5.00 where the same row gives -5.00 without pool_arms()). On the converted rows
-  # only, reverse_means takes the value of reverse_med and reverse_med is set to FALSE.
+  # only, reverse_means takes the value of reverse_med where reverse_med is entered, and
+  # reverse_med is then set to FALSE.
   # Where reverse_means was given a different value on such a row (an arm with a mean and
   # an SD marked FALSE beside a quantile arm marked TRUE, a row no method read before),
   # the conflict is returned for the caller to name: an OR of the two would reverse in
   # silence a row the user marked unreversed for its means.
-  rq <- if ("reverse_med" %in% colnames(grp)) {
-    .read_logical_cells(grp[["reverse_med"]]) %in% TRUE
-  } else rep(FALSE, nrow(grp))
+  # Only a reverse_med the user ENTERED is carried over (audit 2026-11-07, mA-07): a blank
+  # cell was read as FALSE and overwrote a reverse_means = TRUE the user had entered, so a
+  # trial whose shared control arm was given by its quartiles came back unreversed (md +3
+  # where the data give -3), and the warning reported a reverse_med = FALSE never entered.
+  # A blank reverse_med leaves reverse_means as it is, and a conflict needs both entered.
+  rmed <- if ("reverse_med" %in% colnames(grp)) {
+    .read_logical_cells(grp[["reverse_med"]])
+  } else rep(NA, nrow(grp))
   rm_given <- if ("reverse_means" %in% colnames(grp)) {
     .read_logical_cells(grp[["reverse_means"]])
   } else rep(NA, nrow(grp))
-  conflict <- conv_rows & !is.na(rm_given) & rm_given != rq
-  if (any(conv_rows & (rq | !is.na(rm_given)))) {
+  from_med <- conv_rows & !is.na(rmed)
+  conflict <- from_med & !is.na(rm_given) & rm_given != rmed
+  if (any(from_med)) {
     if (!"reverse_means" %in% colnames(grp)) grp[["reverse_means"]] <- rep(NA, nrow(grp))
     if (is.factor(grp[["reverse_means"]])) grp[["reverse_means"]] <- as.character(grp[["reverse_means"]])
-    grp[["reverse_means"]][conv_rows] <- rq[conv_rows]
-  }
-  if ("reverse_med" %in% colnames(grp) && any(conv_rows & rq)) {
+    grp[["reverse_means"]][from_med] <- rmed[from_med]
     if (is.factor(grp[["reverse_med"]])) grp[["reverse_med"]] <- as.character(grp[["reverse_med"]])
-    grp[["reverse_med"]][conv_rows] <- FALSE
+    grp[["reverse_med"]][from_med] <- FALSE
   }
   # the direction each row's means are now read with (blank = FALSE, as .check_data())
   direction <- if ("reverse_means" %in% colnames(grp)) {
     .read_logical_cells(grp[["reverse_means"]]) %in% TRUE
   } else rep(FALSE, nrow(grp))
+  # from_med: the rows whose reverse_means now holds the reverse_med the user entered, so
+  # that a warning about the direction names the column the user filled (mA-02)
   list(grp = grp, converted = done, rows = conv_rows, conflict = conflict,
-       reverse_med = rq, reverse_means = rm_given, direction = direction)
+       reverse_med = rmed, reverse_means = rm_given, direction = direction,
+       from_med = from_med)
 }
 
 # The warning for the direction of the converted rows (nA-21): the rows on which
@@ -1063,8 +1075,21 @@ pool_arms <- function(x,
       gov <- gov[vapply(gov, function(cc) any(!is.na(grp[[cc]])), logical(1))]
       if (!length(gov)) next
       for (cc in gov) result[[cc]] <- NA_real_
-      dir_bits <- c(dir_bits, paste0("'", fl, "' (", paste0("row ", labs_d, " = ", v, collapse = ", "),
-                                     ") for ", paste(gov, collapse = ", ")))
+      # On the arms converted from quantiles, reverse_means holds the reverse_med the user
+      # entered: the warning names that column, the one the user filled (audit 2026-11-07,
+      # mA-02), not a reverse_means left blank.
+      src <- rep(fl, nrow(grp))
+      if (fl == "reverse_means" && !is.null(cq$from_med)) src[cq$from_med] <- "reverse_med"
+      parts <- vapply(unique(src), function(s) {
+        i <- which(src == s)
+        paste0("'", s, "' (", paste0("row ", labs_d[i], " = ", v[i], collapse = ", "),
+               if (s == "reverse_med") {
+                 paste0(", read as 'reverse_means' on the ",
+                        if (length(i) > 1L) "arms" else "arm", " converted from quantiles")
+               } else "", ")")
+      }, character(1))
+      dir_bits <- c(dir_bits, paste0(paste(parts, collapse = " and "), " for ",
+                                     paste(gov, collapse = ", ")))
     }
   }
 
@@ -1358,6 +1383,25 @@ pool_arms <- function(x,
     remainder <- total - each * k
     if (remainder > 0) out[seq_len(remainder)] <- each + 1
     out
+  }
+  # A negative shared count is no count (audit 2026-11-07, mA-01): divided, -5 became
+  # -2 / -3, the margins and the non-events (n - events = 27 / 28) were built from it, and
+  # the impossible cell no longer reached the input checks of convert_df(). It is not
+  # divided: set to NA, and named in a warning.
+  neg_shared <- character(0)
+  for (cc in c(cases_col, ctrl_col)) {
+    if (!cc %in% colnames(grp)) next
+    v1 <- suppressWarnings(as.numeric(grp[[cc]][1]))
+    if (!is.na(v1) && v1 < 0) {
+      neg_shared <- c(neg_shared, paste0("'", cc, "' = ", format(v1)))
+      grp[[cc]] <- NA_real_
+    }
+  }
+  if (verbose && length(neg_shared)) {
+    warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's ",
+                   paste(neg_shared, collapse = " and "), " cannot be a count of ",
+                   "participants, so it was not divided across the comparisons: it was set ",
+                   "to NA, and no margin is built from it."), call. = FALSE)
   }
   cases_alloc <- NULL
   if (cases_col %in% colnames(grp) && !all(is.na(grp[[cases_col]]))) {

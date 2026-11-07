@@ -168,6 +168,8 @@ es_from_phi <- function(phi, n_cases, n_exp,
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03)
+  if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
   if (missing(reverse_phi)) reverse_phi <- FALSE
   reverse_phi[is.na(reverse_phi)] <- FALSE
 
@@ -312,6 +314,9 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03);
+  # es_from_chisq_pval() delegates here
+  if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
   if (missing(n_sample)) n_sample <- rep(NA, length(chisq))
   if (missing(n_exp)) n_exp <- rep(NA, length(chisq))
   if (missing(n_cases)) n_cases <- rep(NA, length(chisq))

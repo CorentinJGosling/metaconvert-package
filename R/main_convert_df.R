@@ -650,8 +650,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # The input checks below read measure and max_asymmetry before the checks that used to
   # come later in this function: measure = "ALPHA" disabled the measure-scoped input
   # checks, and an NA max_asymmetry aborted with R's internal "integerOneIndex" error
-  # (audit 2026-10-07). Both are settled here, first.
-  measure = tolower(measure)
+  # (audit 2026-10-07). Both are settled here, first. Surrounding spaces are folded as
+  # well as the case, as for the other options (Q5 of 2026-11-07; ' g ' was an error,
+  # audit 2026-11-07, mM-01).
+  measure = tolower(trimws(measure))
   if (!is.numeric(max_asymmetry) || length(max_asymmetry) != 1L ||
       is.na(max_asymmetry) || max_asymmetry < 0) {
     stop("'max_asymmetry' must be a single non-negative number (a percentage, e.g. 50).",
@@ -673,6 +675,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   .old_skip_tet <- get0("skip_tetrachoric", envir = .mcv_notices, ifnotfound = FALSE)
   assign("skip_tetrachoric", !measure %in% c("r", "z"), envir = .mcv_notices)
   on.exit(assign("skip_tetrachoric", .old_skip_tet, envir = .mcv_notices), add = TRUE)
+  # The routes run inside convert_df() leave to Tier 1 what Tier 1 names (an average-
+  # measures ICC with no usable k, audit 2026-11-07 mC-03): .icc_inside_convert_df() reads
+  # this flag rather than the call stack.
+  .old_in_cdf <- get0("in_convert_df", envir = .icc_notices, ifnotfound = FALSE)
+  assign("in_convert_df", TRUE, envir = .icc_notices)
+  on.exit(assign("in_convert_df", .old_in_cdf, envir = .icc_notices), add = TRUE)
 
   # The floor-effect check read the lowest score of one item from a column named
   # scale_min until 2026-11-03, when it became item_min (the name left open which score
@@ -684,7 +692,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   }
 
   x <- .check_data(x, split_adjusted = split_adjusted,
-                   main_es = main_es, format = format_adjusted)
+                   main_es = main_es, format = format_adjusted,
+                   yates_chisq = yates_chisq)
 
   # The nine formula options, row by row: a column of the dataset named after the
   # option is read cell by cell (a factor as its labels, case and surrounding spaces
@@ -1122,7 +1131,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   }
 
   if (verbose) message("Calculations in progress, it may take up to 30 sec...")
-  measure = tolower(measure)
+  measure = tolower(trimws(measure))
   # max_asymmetry reaches .validate_input_data() unchecked: a character value silently
   # disabled the asymmetric-CI check, and NA or a vector aborted the run with R's internal
   # "integerOneIndex" message (audit 2026-09-13, P2-14). flag_options values are validated
@@ -1158,11 +1167,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # convert_df(x, measure = "r", table_2x2_to_cor = "banana") would run without error
   # and return byte-identical output, leaving the guard to fire only on a direct
   # es_from_2x2() call. Validate it on this path too, so a typo is reported rather
-  # than absorbed.
+  # than absorbed. Case and surrounding spaces are folded first, as for the other
+  # options (Q5 of 2026-11-07; 'Tetrachoric' was an error, audit 2026-11-07, mM-01).
+  .t2c_typed <- table_2x2_to_cor
+  table_2x2_to_cor <- .fold_choice(table_2x2_to_cor)
   if (!all(table_2x2_to_cor %in% c("tetrachoric"))) {
     stop(paste0(
       "'",
-      paste(unique(table_2x2_to_cor[!table_2x2_to_cor %in% c("tetrachoric")]),
+      paste(unique(.t2c_typed[!table_2x2_to_cor %in% c("tetrachoric")]),
             collapse = "', '"),
       "' not in tolerated values for the 'table_2x2_to_cor' argument. ",
       "The only possible input is 'tetrachoric' (see ?convert_df for why this is ",
@@ -2220,7 +2232,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     rr_to_or = x$rr_to_or, smd_var = x$smd_var,
     alpha_to_es = alpha_to_es, icc_to_es = icc_to_es, prop_to_es = prop_to_es,
     omega_to_es = omega_to_es,
-    sd_iv = x$sd_iv, unit_increase_iv = x$unit_increase_iv, unit_type = x$unit_type
+    sd_iv = x$sd_iv, unit_increase_iv = x$unit_increase_iv, unit_type = x$unit_type,
+    # an adjusted d or g without a standard error is read as the cohen_d_adj column (Q6 of
+    # the audit of 2026-11-07): it needs the covariate-outcome correlation and the count
+    cov_outcome_r = x$cov_outcome_r, n_cov_ancova = x$n_cov_ancova
   )
   # survival
   es_cases_time <- with(x, es_from_cases_time(

@@ -904,34 +904,37 @@ test_that("[V3] flags value outside CI and sets triplet to NA", {
 })
 
 test_that("[V4] flags asymmetric CI but preserves data (warn only)", {
-  # md=5, CI=[2, 9]: lower_dist=3, upper_dist=4, avg=3.5, asym=28.6% > 10%
+  # md=5.5, CI=[2.5, 9.5]: lower_dist=3, upper_dist=4, avg=3.5, asym=28.6% > 10%
+  # Re-pinned on 2026-11-07 (mD-06, Q2 = B): a triplet of three integers (5 [2, 9]) takes the
+  # rounding of an integer, 0.5 per member, so the half-unit shift keeps the case on decimals.
   dat <- data.frame(
-    md = c(5.0, 5.0),
-    md_ci_lo = c(2.0, 4.0),
-    md_ci_up = c(9.0, 6.0)  # Row 1 asymmetric, Row 2 symmetric
+    md = c(5.5, 5.5),
+    md_ci_lo = c(2.5, 4.5),
+    md_ci_up = c(9.5, 6.5)  # Row 1 asymmetric, Row 2 symmetric
   )
   result <- metaConvert:::.validate_input_data(dat, max_asymmetry = 10)
   # Data is preserved (warn only)
-  expect_equal(result$data$md[1], 5.0)
-  expect_equal(result$data$md_ci_lo[1], 2.0)
-  expect_equal(result$data$md_ci_up[1], 9.0)
-  expect_equal(result$data$md[2], 5.0)
+  expect_equal(result$data$md[1], 5.5)
+  expect_equal(result$data$md_ci_lo[1], 2.5)
+  expect_equal(result$data$md_ci_up[1], 9.5)
+  expect_equal(result$data$md[2], 5.5)
   # Flag is recorded for row 1 only
   expect_true(grepl("Asymmetric CI.*md", result$issues[1]))
   expect_equal(result$issues[2], "")
 })
 
 test_that("[V4] respects custom max_asymmetry threshold", {
-  # md=5, CI=[4, 7]: lower_dist=1, upper_dist=2, avg=1.5, asym=66.7%
-  dat <- data.frame(md = 5.0, md_ci_lo = 4.0, md_ci_up = 7.0)
+  # md=5.5, CI=[4.5, 7.5]: lower_dist=1, upper_dist=2, avg=1.5, asym=66.7%
+  # (re-pinned on 2026-11-07, mD-06: three integers take the rounding of an integer)
+  dat <- data.frame(md = 5.5, md_ci_lo = 4.5, md_ci_up = 7.5)
   # With very high threshold, no flag
   result_high <- metaConvert:::.validate_input_data(dat, max_asymmetry = 100)
   expect_equal(result_high$issues[1], "")
-  expect_equal(result_high$data$md[1], 5.0)
+  expect_equal(result_high$data$md[1], 5.5)
   # With low threshold, flags it but preserves data
   result_low <- metaConvert:::.validate_input_data(dat, max_asymmetry = 10)
   expect_true(grepl("Asymmetric CI", result_low$issues[1]))
-  expect_equal(result_low$data$md[1], 5.0)
+  expect_equal(result_low$data$md[1], 5.5)
 })
 
 test_that("[V4] skips zero-width CI (no division by zero)", {
@@ -1131,8 +1134,10 @@ test_that("V-flags work with split_adjusted=TRUE", {
 })
 
 test_that("V-flags are scoped: crude-only flags don't appear in flags_adjusted", {
+  # re-pinned on 2026-11-07 (mD-06): 2 [1, 4] is three integers, which take the rounding of
+  # an integer; 2.5 [1.5, 4.5] is as asymmetric
   dat <- data.frame(
-    md = 2, md_ci_lo = 1, md_ci_up = 4,
+    md = 2.5, md_ci_lo = 1.5, md_ci_up = 4.5,
     n_exp = 20, n_nexp = 20
   )
   obj <- convert_df(dat, measure = "g", verbose = FALSE, split_adjusted = TRUE)

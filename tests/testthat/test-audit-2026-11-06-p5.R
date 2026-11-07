@@ -146,7 +146,11 @@ test_that("nE-02: under format_adjusted = 'long' the crude-scope rules stay on t
   wm <- .p5_sum(d, measure = "md")
   expect_false(any(grepl("SD outlier", wm$flags_adjusted)))
   expect_false(any(lm2$adjusted_input & grepl("SD outlier", lm2$flags)))
-  # D2: an adjusted odds ratio is not normalised by a rebuilt 2x2 table, in either layout
+  # D2: an adjusted odds ratio is treated alike in both layouts. Re-pinned on 2026-11-07
+  # (decision Q4 = A of the audit of that day, mE-11): it is now normalised by its 2x2 table
+  # in both, so the rare-event row 1, whose SE is 1.1 times its table's like row 2, is no
+  # longer an SE outlier (the six normalised SEs are 1.1, 1.1, 1.15, 1.05, 1.12, 1.08). It
+  # was flagged in both layouts by the sqrt(N) normalisation, blind to the event rate.
   ce <- c(2, 40, 42, 38, 45, 41); cn <- c(4, 50, 52, 49, 55, 50)
   se22 <- sqrt(1 / ce + 1 / (100 - ce) + 1 / cn + 1 / (100 - cn))
   or22 <- (ce * (100 - cn)) / ((100 - ce) * cn)
@@ -159,7 +163,7 @@ test_that("nE-02: under format_adjusted = 'long' the crude-scope rules stay on t
   lo <- .p5_sum(dlo, measure = "or", format_adjusted = "long")
   w_adj <- which(grepl("SE outlier", wo$flags_adjusted))
   l_adj <- lo$row_id[lo$adjusted_input & grepl("SE outlier", lo$flags)]
-  expect_identical(as.integer(w_adj), 1L)
+  expect_identical(as.integer(w_adj), integer(0))
   expect_identical(as.integer(l_adj), as.integer(w_adj))
 })
 

@@ -103,8 +103,13 @@ test_that("E10 on md divides out the Welch / pooled-SD difference of the row", {
   f <- .af_sum(d, "md")$flags_crude
   expect_false(.af_has(f[1], .af_prec))
   # specificity: an interval built on an SE ten times too small is still reported (4.3 once
-  # the Welch / pooled ratio is divided out)
-  expect_match(f[2], "SE = 0.954 (means_sd) vs 0.099 (md_ci), ratio 9.6 (threshold: 2)", fixed = TRUE)
+  # the Welch / pooled ratio is divided out). Re-pinned on 2026-11-07 (audit of that day,
+  # mE-02): the ratio printed is the one compared, se_pool / 0.0989 = 0.428 / 0.0989 = 4.3
+  # (the ratio of the two SEs shown, 9.6, was printed), and the message says what was set aside
+  expect_match(f[2], paste0("SE = 0.954 (means_sd) vs 0.099 (md_ci), ratio 4.3 once the difference ",
+                            "between a Welch and a pooled-SD standard error is set aside (threshold: 2)"),
+               fixed = TRUE)
+  expect_equal(round(se_pool / (2 * 1.96 * 0.1 / (2 * qt(0.975, n1 + n2 - 2))), 1), 4.3)
   # equal arms: Welch and pooled coincide, nothing divided out, an SE taken for an SD reported
   e <- data.frame(study_id = "md_se too small", n_exp = 60, n_nexp = 60, mean_exp = 52,
                   mean_nexp = 50, mean_sd_exp = 10, mean_sd_nexp = 10, md = 2, md_se = 0.4)

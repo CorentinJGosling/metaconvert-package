@@ -3,7 +3,8 @@
 #' @param x a data.frame passed to convert_df() to be checked for correct format and consistency
 #'
 #' @noRd
-.check_data <- function(x, split_adjusted = TRUE, format = "wide", main_es = TRUE) {
+.check_data <- function(x, split_adjusted = TRUE, format = "wide", main_es = TRUE,
+                        yates_chisq = NULL) {
   #### Check input type ----------------
 
   # we check if the input object is a dataframe. if it is not, we display an error message
@@ -353,9 +354,19 @@
       lg <- .read_logical_cells(x[, idx], discard = expected_cols[j] == "discard")
       unread <- !is.na(raw_l) & is.na(lg)
       if (any(unread)) {
+        # An unreadable cell is read as a blank one. In every logical column a blank is
+        # FALSE, except in yates_chisq, where it takes the yates_chisq argument of
+        # convert_df(): the warning said FALSE there too, while the row was computed with
+        # the argument (Yates-corrected under yates_chisq = TRUE; audit 2026-11-07, mA-06).
+        becomes <- if (expected_cols[j] == "yates_chisq") {
+          paste0("they are read as blank cells, which take the 'yates_chisq' argument of ",
+                 "convert_df()", if (length(yates_chisq) == 1L && !is.na(yates_chisq)) {
+                   paste0(" (", if (isTRUE(yates_chisq)) "TRUE" else "FALSE", ")")
+                 } else "")
+        } else "they are treated as FALSE"
         warning("Column '", colnames(x)[idx], "' holds value(s) that cannot be read as ",
                 "TRUE/FALSE ('", paste(unique(raw_l[unread]), collapse = "', '"),
-                "'); they are treated as FALSE. Use TRUE/FALSE, 1/0 or yes/no.",
+                "'); ", becomes, ". Use TRUE/FALSE, 1/0 or yes/no.",
                 call. = FALSE)
       }
       x[, idx] <- lg
@@ -423,11 +434,28 @@
   # are not negative and not both zero (decided by the maintainer, 2026-11-05, S12): the
   # sum of an invalid group (0 + 50, or -10 + 50) was read by the routes as a known total,
   # and the part-total check then named a total the user never entered.
+  # Nor from the margins of a table with a group known to be empty or invalid (audit
+  # 2026-11-07, mA-05): an arm entered as two zero cells beside 0 / 50 kept its margins of
+  # 0 and 50 (a margin of 0 is data, Q-P1-1), whose total of 50 a chi-square route then read
+  # (r = 0.224 beside the message that the table gives no effect size); an n_exp of 0 or
+  # fewer entered beside the margins did the same. The group is empty or invalid whether it
+  # is entered as an arm size or as its two cells.
+  # an arm with a negative cell is invalid too (same rule, the question 2 of F1 of the
+  # audit of 2026-11-07, applied by the main session): its cells give no total
+  .void_arm <- with(x, (!is.na(n_exp) & n_exp <= 0) | (!is.na(n_nexp) & n_nexp <= 0) |
+                      (!is.na(n_cases_exp) & !is.na(n_controls_exp) &
+                         n_cases_exp == 0 & n_controls_exp == 0) |
+                      (!is.na(n_cases_nexp) & !is.na(n_controls_nexp) &
+                         n_cases_nexp == 0 & n_controls_nexp == 0) |
+                      (!is.na(n_cases_exp) & n_cases_exp < 0) |
+                      (!is.na(n_controls_exp) & n_controls_exp < 0) |
+                      (!is.na(n_cases_nexp) & n_cases_nexp < 0) |
+                      (!is.na(n_controls_nexp) & n_controls_nexp < 0))
   x$n_sample <- with(x, ifelse(is.na(n_sample) & !is.na(n_exp) & !is.na(n_nexp) &
                                  n_exp > 0 & n_nexp > 0,
     n_exp + n_nexp,
     ifelse(is.na(n_sample) & !is.na(n_cases) & !is.na(n_controls) &
-             n_cases >= 0 & n_controls >= 0 & n_cases + n_controls > 0,
+             n_cases >= 0 & n_controls >= 0 & n_cases + n_controls > 0 & !.void_arm,
       n_cases + n_controls, n_sample
     )
   ))

@@ -259,9 +259,14 @@
 #'   the ratio that comes from unequal SDs in the two groups (a standard error that
 #'   adds the two variances beside one built on the pooled SD) is set aside. With
 #'   `split_adjusted = FALSE`, an adjusted estimate is compared with a crude one only
-#'   when `cov_outcome_r` is known, its standard error being first divided by
-#'   \eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. A confidence interval adjusted for
-#'   clustering, beside unadjusted summary data, can also produce such a ratio.
+#'   when `cov_outcome_r` is known, its standard error being first brought back to the
+#'   scale of the crude one: for a standardized mean difference, and for a correlation,
+#'   a Fisher's z or a log odds ratio converted from one, only the part of its variance
+#'   that does not depend on the effect is divided by \eqn{1 - R^2}{1 - R^2}; for the
+#'   other estimates the whole standard error is divided by
+#'   \eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. The ratio reported is the one compared with
+#'   the threshold. A confidence interval adjusted for clustering, beside unadjusted
+#'   summary data, can also produce such a ratio.
 #' - `pool_sd_diff_max` (default 0.2, `Inf` to switch it off): with `pool_sd = FALSE`,
 #'   a d or g computed from the pre/post means or the mean changes of two groups
 #'   divides each group's change by its own SD before taking the difference, whereas
@@ -378,7 +383,15 @@
 #'   says that the tetrachoric correlation is weakly identified.
 #' - `floor_position_severe`, `floor_position_mild` (defaults 0.20, 0.28): floor
 #'   positions of the scale mean below which the reliability standard error computed
-#'   from n and k is flagged as unreliable (`[UNUSUAL]`, `[INFO]`).
+#'   from n and k is flagged as unreliable (`[UNUSUAL]`, `[INFO]`). The position of
+#'   `scale_mean` is read on the possible range of the score (`score_min_possible`,
+#'   `score_max_possible`) when `scale_metric` is 'sum' (the default) or not reported,
+#'   and otherwise on the range of one item (`item_min` and `item_max`, with `n_items`
+#'   for a sum score). Under 'item_mean', when the range of one item is not given, the
+#'   possible range of the score is read as the range of one item if `scale_mean` lies
+#'   inside it, and the check is not run if it does not. Under '0-100', the position is
+#'   `scale_mean` divided by 100. The distance of that position to the nearer end of the
+#'   range is used, so a mean near the top of the scale counts as a floor effect too.
 #' - `omega_hs_suspect_max` (default 0.40): a total or subscale omega at or below
 #'   this value is flagged as a possible omega_hierarchical_subscale under the wrong
 #'   label (`0` disables the check).
@@ -840,6 +853,14 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
       d[, intersect(c("value", "se_value", "value_ci_lo", "value_ci_up"), names(d)), drop = FALSE]
     })
     names(route_es) <- list_order
+    # Under r and z, the d and d_se of every route: a correlation converted from an
+    # adjusted SMD carries the variance ratio of its d, which the comparison of a crude
+    # and an adjusted route reads (audit 2026-11-07, mE-01)
+    route_d <- if (measure %in% c("r", "z")) {
+      rd_l <- lapply(object, function(d) d[, intersect(c("d", "d_se"), names(d)), drop = FALSE])
+      names(rd_l) <- list_order
+      rd_l
+    } else NULL
     r_def_exp <- attr(object, "r_defaulted_exp")
     pp_explicit <- attr(object, "pre_post_explicit")
     # the pre-post correlation convert_df() ran with (its argument, 0.8 when not passed)
@@ -862,7 +883,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
-                              r_pre_post_value = r_pp_value)
+                              r_pre_post_value = r_pp_value, route_d = route_d)
       res <- .flag_es_quality(res, measure, exp, "_adjusted", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
                               prop_to_es = prop_method, pre_post_to_smd = pp_method,
@@ -872,7 +893,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
-                              r_pre_post_value = r_pp_value)
+                              r_pre_post_value = r_pp_value, route_d = route_d)
     } else {
       res <- .flag_es_quality(res, measure, exp, "", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
@@ -883,7 +904,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
-                              r_pre_post_value = r_pp_value)
+                              r_pre_post_value = r_pp_value, route_d = route_d)
     }
   }
 

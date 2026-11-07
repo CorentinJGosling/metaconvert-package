@@ -2560,7 +2560,12 @@
 
 
 .validate_pre_post_to_smd <- function(pre_post_to_smd, allowed_methods, context, func_name) {
-  pre_post_to_smd_normalized <- ifelse(pre_post_to_smd == "cooper", "morris_drm", pre_post_to_smd)
+  # Case and surrounding spaces are folded before the check, as convert_df() folds the
+  # option (Q5 of the audit of 2026-11-06, decided on 2026-11-07): 'Cooper' stopped the
+  # 23 routes that take this argument in a direct call (audit 2026-11-07, mM-01). The
+  # message quotes the value as typed. An empty value is still refused.
+  folded <- tolower(trimws(as.character(pre_post_to_smd)))
+  pre_post_to_smd_normalized <- ifelse(folded %in% "cooper", "morris_drm", folded)
 
   invalid <- !pre_post_to_smd_normalized %in% allowed_methods
   if (any(invalid)) {

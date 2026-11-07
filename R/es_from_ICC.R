@@ -23,15 +23,19 @@
 #'   separate choices (McGraw & Wong, 1996), so a label such as \code{"two-way mixed
 #'   effects, absolute agreement, single rater"} is read by its definition. A one-way
 #'   model has absolute agreement only. A two-way model named without its definition is
-#'   flagged and read as absolute agreement, the default; a unit named beside it still
-#'   applies, so \code{"Two-Way Random, Average Measures"} is converted to a
-#'   single-measurement ICC. Average-measures types (\code{"average"},
-#'   \code{"ICC(2,k)"}, \code{"ICC(3,k)"}, a code such as \code{"ICC(2,3)"} for the mean
-#'   of three ratings, or \code{"multiple raters"} as in Koo & Li, 2016) are also
-#'   accepted, and are converted to a single-measurement ICC with k =
-#'   \code{n_measurements} (see Details). A label that gives the number of measurements,
-#'   such as \code{"ICC(2,3)"} or \code{"average of 3 raters"}, supplies k when
-#'   \code{n_measurements} is missing.
+#'   flagged and read as absolute agreement, the default. With average measures named
+#'   beside it, the unit still applies and the ICC is converted to a single-measurement
+#'   ICC: \code{"Two-Way Random, Average Measures"} is read as absolute agreement and
+#'   \code{"Two-Way Mixed, Average Measures"} as consistency, the definition most often
+#'   used with a two-way mixed model (Shrout & Fleiss, 1979). Average-measures types
+#'   (\code{"average"}, \code{"ICC(2,k)"}, \code{"ICC(3,k)"}, McGraw & Wong's
+#'   \code{"ICC(k)"}, a code such as \code{"ICC(2,3)"} or \code{"ICC 2,3"} for the mean of
+#'   three ratings, or \code{"multiple raters"} as in Koo & Li, 2016) are also accepted, and
+#'   are converted to a single-measurement ICC with k = \code{n_measurements} (see
+#'   Details). A label that gives the number of measurements as a whole number, such as
+#'   \code{"ICC(2,3)"} or \code{"average of 3 raters"}, supplies k when
+#'   \code{n_measurements} is missing; a range or a decimal (\code{"average of 2-3
+#'   raters"}) supplies none.
 #' @param icc_se standard error of the ICC, on the natural (raw ICC) scale. Optional.
 #'   When supplied, it takes precedence over the \eqn{(n, k)} formula.
 #' @param icc_ci_lo lower bound of the 95% confidence interval of the ICC (natural scale)
@@ -101,9 +105,10 @@
 #' \deqn{ICC_1 = \frac{ICC_k}{k - (k - 1) ICC_k}}
 #' which needs k, the number of measurements averaged. It is \code{n_measurements}, or
 #' the number in a label such as \code{"ICC(2,3)"}, which by definition is the number of
-#' ratings averaged (Shrout & Fleiss, 1979). Without either, the row is set to \code{NA}
-#' and flagged, and so is a row whose label and \code{n_measurements} give two different
-#' numbers, since which one is right cannot be told. Entered as a single-measurement
+#' ratings averaged (Shrout & Fleiss, 1979). Without either, the row is set to \code{NA},
+#' with a warning (a flag in \code{\link{convert_df}}), and so is a row whose label and
+#' \code{n_measurements} give two different numbers, since which one is right cannot be
+#' told. Entered as a single-measurement
 #' ICC, an ICC(2,k) would overstate the
 #' reliability by up to 1.9 log units with an almost unchanged standard error, so
 #' nothing downstream would reveal it. An average-measures estimate or limit can be
@@ -227,7 +232,10 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   k_clash <- lk$clash
   .icc_k_clash_warning(icc_type, n_measurements, k_clash)
 
-  icc_type <- .normalise_icc_type(icc_type)
+  # the label warnings wait for can_step below, so that "converted" is said only of the rows
+  # that are (mC-03 of the audit of 2026-11-07)
+  icc_type_raw <- icc_type
+  icc_type <- .normalise_icc_type(icc_type, warn = FALSE)
   avg <- .icc_is_average(icc_type)
   # Validate in the REPORTED units. An average-measures ANOVA ICC = 1 - MSE/MSR
   # and its F-derived limits can be arbitrarily negative. The [-1, 1] lower bound
@@ -246,6 +254,9 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   # [INVALID] on the ones dropped for want of k.
   can_step <- avg & is.finite(icc) & is.finite(n_measurements) &
     n_measurements >= 2 & icc <= 1 & !k_clash
+  .icc_type_warn(icc_type_raw, converted = can_step)
+  .icc_no_k_warning(avg & is.finite(icc) & icc <= 1 & !k_clash &
+                      !(is.finite(n_measurements) & n_measurements >= 2))
   if (any(can_step)) {
     k_s   <- n_measurements[can_step]
     rho_k <- icc[can_step]
@@ -548,8 +559,11 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     averagerandomraters = 'agreement_average',
     averagefixedraters = 'consistency_average',
     # Shrout-Fleiss / McGraw-Wong codes: ICC(1), ICC(1,1), ICC(1,k), ICC1, ICC1k,
-    # ICC(A,1), ICC(C,1), ICC(A,k), ICC(C,k)
+    # ICC(A,1), ICC(C,1), ICC(A,k), ICC(C,k), and McGraw & Wong's one-way average-measures
+    # ICC(k), the twin of their ICC(1) (mC-06 of the audit of 2026-11-07: the comment above
+    # announced it and the key was missing, so an ICC(k) was pooled un-stepped)
     icc1 = 'agreement', icc11 = 'agreement', icc1k = 'agreement_average',
+    icck = 'agreement_average',
     icca1 = 'agreement', iccc1 = 'consistency',
     iccak = 'agreement_average', iccck = 'consistency_average',
     # The one-way model charges rater differences to error, as absolute agreement does
@@ -638,6 +652,17 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 # outside parentheses.
 .icc_type_split <- paste0("\\s+-\\s+|\\s+", intToUtf8(0x2013), "\\s+|/|;|\\||,(?![^(]*\\))")
 
+# A Shrout-Fleiss or McGraw-Wong code written without its parentheses or with a semicolon
+# ('ICC2,3', 'ICC 2,3', 'ICC(2;3)', 'ICC 3,1 consistency') is rewritten 'ICC(2,3)' before the
+# cell is split, so that the comma or semicolon between its two terms does not cut the code
+# in two (mC-05 of the audit of 2026-11-07: 'ICC2,3' was split into 'ICC2', a
+# single-measurement code, and '3', unread, while 'ICC(2,3)' and 'ICC 2 3' were read as
+# ICC(2,k) with k = 3). Only the punctuation changes, so the key of the cell is the same.
+.icc_code_canon <- function(raw) {
+  gsub(paste0("(?i)(?<![a-z0-9])icc\\s*\\(?\\s*([123ac])\\s*[,;]\\s*([0-9]+|k)\\s*\\)?",
+              "(?![a-z0-9])"), "ICC(\\1,\\2)", as.character(raw), perl = TRUE)
+}
+
 # TRUE for a cell that says the type was not reported (see .label_blank_keys), and for
 # a cell of punctuation only ('?', '-'), which says the same (E-15, audit 2026-11-02):
 # convert_df() then stores it as a blank, as it does 'not reported'.
@@ -678,6 +703,19 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   num
 }
 
+# The number a part of a label (or a group of its words) states, kept only when the text
+# writes it as a whole number standing alone: one run of digits, equal to the number the key
+# gives. The key drops the punctuation, so 'average of 2-3 raters' keys as
+# 'averageof23raters' and read k = 23 (25 for 'mean of 2.5 raters', 1015 for 'average of
+# 10-15 raters'), which filled a blank n_measurements or clashed with the one entered (mC-01
+# of the audit of 2026-11-07). A range or a decimal states no k: the label still reads as
+# average measures, and n_measurements gives k.
+.icc_type_num_alone <- function(num, text) {
+  runs <- regmatches(text, gregexpr("[0-9]+", text))[[1]]
+  if (length(num) == 1L && !is.na(num) && nzchar(num) && length(runs) == 1L &&
+      identical(runs, num)) num else ""
+}
+
 # Read a part of a label word by word (C-02 of the audit of 2026-11-06). A label whose words
 # were separated by spaces only ('consistency ICC', 'ICC(3,k) consistency', 'two-way mixed
 # consistency single measures') was unread although the tables hold every word, while 'ICC
@@ -706,7 +744,9 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
       if (!is.na(hit)) {
         rest <- seg(j + 1L)
         if (!is.null(rest)) {
-          num <- if (known) .icc_type_key_num(g) else w[j]
+          num <- if (known) {
+            .icc_type_num_alone(.icc_type_key_num(g), paste(w[i:j], collapse = " "))
+          } else w[j]
           return(c(stats::setNames(hit, num), rest))
         }
       }
@@ -735,16 +775,20 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 # Average Measures' is agreement_average; Koo & Li's unit words are read.
 #
 # A two-way model named with the average unit and no definition ('Two-Way Random, Average
-# Measures', the SPSS label without its type) is agreement_average, the default
-# definition, so that the ICC is stepped down: Spearman-Brown is the same under both
-# definitions (C-01 of the audit of 2026-11-06, Q4 of the maintainer; the rule of S6 had
-# thrown the unit away with the definition). The cell keeps model_only = TRUE, which V49
-# and the route warning read to say that the definition is missing. A two-way model alone,
-# or with the single unit, stays unread (the default applies and V49 names it), so that
-# 'two-way mixed' is never read as agreement in silence.
+# Measures', the SPSS label without its type) is read, so that the ICC is stepped down:
+# Spearman-Brown is the same under both definitions (C-01 of the audit of 2026-11-06, Q4 of
+# the maintainer; the rule of S6 had thrown the unit away with the definition). The
+# definition taken is agreement_average, the default, for a two-way random model, and
+# consistency_average for a two-way mixed one (Q1 of the audit of 2026-11-07, mC-04). The
+# cell keeps model_only = TRUE, which V49 and the route warning read to say that the
+# definition is missing. A two-way model alone, or with the single unit, stays unread (the
+# default applies and V49 names it), so that 'two-way mixed' is never read as agreement in
+# silence. A code without its parentheses ('ICC 2,3') is rewritten 'ICC(2,3)' before the
+# split (mC-05).
 #
 # `k` is the number of measurements a resolved average-measures label states, the b of
-# ICC(a,b) or the 3 of 'average of 3 raters' (NA when it states none), and `k_conflict`
+# ICC(a,b) or the 3 of 'average of 3 raters' (NA when it states none, or states a range or a
+# decimal, 'average of 2-3 raters', mC-01), and `k_conflict`
 # names the numbers of a label that states two different ones ("3 and 4"), NA otherwise.
 .icc_type_parse <- function(x) {
   raw <- as.character(x)
@@ -755,15 +799,18 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   k_conflict <- rep(NA_character_, length(raw))
   skip <- c(.icc_type_neutral, .label_blank_keys)
   todo <- which(is.na(out) & !is.na(raw) & nzchar(key) & !key %in% .label_blank_keys)
+  # a code without its parentheses ('ICC 2,3') is rewritten before the split (mC-05)
+  rawp <- .icc_code_canon(raw)
   for (j in todo) {
-    parts <- strsplit(raw[j], .icc_type_split, perl = TRUE)[[1]]
+    parts <- strsplit(rawp[j], .icc_type_split, perl = TRUE)[[1]]
     pk <- .icc_type_key(parts)
     keys <- character(0)
     known <- TRUE
     for (i in seq_along(pk)) {
       if (!nzchar(pk[i]) || pk[i] %in% skip) next
       if (.icc_type_known_key(pk[i])) {
-        keys <- c(keys, stats::setNames(pk[i], .icc_type_key_num(pk[i])))
+        keys <- c(keys, stats::setNames(
+          pk[i], .icc_type_num_alone(.icc_type_key_num(pk[i]), parts[i])))
         next
       }
       w <- .icc_type_words(parts[i])
@@ -780,12 +827,15 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     model <- character(0)
     unit <- character(0)
     twoway <- FALSE
+    mixed <- FALSE          # a two-way mixed model is named ...
+    not_mixed <- FALSE      # ... and a two-way random one (or a bare 'two-way')
     for (p in keys) {
       u <- .icc_type_unit_of(p)
       if (!is.na(u)) {
         unit <- c(unit, u)
       } else if (p %in% .icc_type_twoway) {
         twoway <- TRUE
+        if (startsWith(p, "twowaymixed")) mixed <- TRUE else not_mixed <- TRUE
       } else {
         v <- .icc_type_map[[p]]
         model <- c(model, sub("_average$", "", v))
@@ -798,6 +848,14 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
       # a two-way model and no definition: either definition is computed under it
       model_only[j] <- TRUE
       if (!"average" %in% unit) next
+      # With average measures the cell is read, so that it is stepped down. The definition
+      # most often computed under a two-way mixed model is consistency (Shrout & Fleiss's
+      # ICC(3,k); SPSS's MODEL(MIXED) defaults to TYPE(CONSISTENCY)), the reason Q-P3-2 left
+      # 'two-way mixed, single measures' unread: such a cell is consistency_average (Q1 of
+      # the audit of 2026-11-07, mC-04), which the Fisher-scale variance, V31, V43 and
+      # icc_agreement_se = "drop" read. A two-way random (or bare two-way) model takes the
+      # default definition, agreement; a cell naming both models keeps the default too.
+      if (mixed && !not_mixed) model <- "consistency"
     }
     m <- if (length(model)) model[1] else "agreement"
     out[j] <- if ("average" %in% unit) paste0(m, "_average") else m
@@ -873,13 +931,28 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   .icc_type_parse(x)$model_only
 }
 
-.normalise_icc_type <- function(x, warn = TRUE) {
+.normalise_icc_type <- function(x, warn = TRUE, converted = NULL) {
   raw <- as.character(x)
-  key <- .icc_type_key(raw)
   pr <- .icc_type_parse(raw)
+  if (isTRUE(warn)) .icc_type_warn(raw, pr, converted)
+  out <- pr$out
+  out[is.na(out)] <- 'agreement'
+  out
+}
+
+# The two warnings of a direct call on icc_type cells: an unreadable label, and a label that
+# names a two-way model and average measures but not the definition, read with the
+# definition taken. `converted`, when given, says per row whether the route stepped the ICC
+# down: the warning says "converted" only of those rows (mC-03 of the audit of 2026-11-07:
+# it said so of rows the route set to NA for want of k, or for a k that disagrees with the
+# label, which their own warnings name). convert_df() normalises with warn = FALSE: V49 says
+# it there.
+.icc_type_warn <- function(raw, pr = .icc_type_parse(raw), converted = NULL) {
+  raw <- as.character(raw)
+  key <- .icc_type_key(raw)
   out <- pr$out
   bad <- which(is.na(out) & !is.na(raw) & nzchar(key) & !key %in% .label_blank_keys)
-  if (length(bad) && isTRUE(warn)) {
+  if (length(bad)) {
     warning(paste0(
       "Unrecognised icc_type value(s): '", paste(unique(raw[bad]), collapse = "', '"),
       "'. Treated as 'agreement'. Recognised values are 'agreement' and ",
@@ -888,22 +961,57 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
       "'ICC(2,k)' / 'ICC(3,k)', and compound labels whose parts agree, such as ",
       "'agreement - ICC(2,1)' or 'two-way mixed effects, consistency, single rater'. ",
       "A two-way model name alone ('two-way random', 'two-way mixed') does not say ",
-      "which definition was used: add 'absolute agreement' or 'consistency'."))
+      "which definition was used: add 'absolute agreement' or 'consistency'."), call. = FALSE)
   }
-  # A two-way model named with the average unit and no definition is read, as the default
-  # definition, so that it is stepped down (C-01 of the audit of 2026-11-06), and the
-  # missing definition is still said (convert_df() normalises with warn = FALSE: V49 says
-  # it there).
+  # A two-way model named with the average unit and no definition is read so that it is
+  # stepped down (C-01 of the audit of 2026-11-06), as consistency under a two-way mixed
+  # model and as the default, agreement, otherwise (Q1 of the audit of 2026-11-07), and the
+  # missing definition is still said. One warning per definition taken and per fate.
   mo <- which(!is.na(out) & pr$model_only)
-  if (length(mo) && isTRUE(warn)) {
-    warning(paste0(
-      "icc_type value(s) '", paste(unique(raw[mo]), collapse = "', '"),
-      "' name the two-way model and average measures but not the definition: read as an ",
-      "absolute-agreement ICC (the default) of average measures, and converted to a ",
-      "single-measurement ICC. Add 'absolute agreement' or 'consistency' to the label."))
+  if (!length(mo)) return(invisible(NULL))
+  conv <- if (is.null(converted)) rep(NA, length(raw)) else as.logical(converted)
+  if (length(conv) == 1L) conv <- rep(conv, length(raw))
+  for (d in c("consistency_average", "agreement_average")) {
+    for (cv in c(TRUE, FALSE, NA)) {
+      i <- mo[out[mo] == d & (if (is.na(cv)) is.na(conv[mo]) else conv[mo] %in% cv)]
+      if (!length(i)) next
+      warning(paste0(
+        "icc_type value(s) '", paste(unique(raw[i]), collapse = "', '"),
+        if (d == "consistency_average") paste0(
+          "' name the two-way mixed model and average measures but not the definition: read ",
+          "as a consistency ICC of average measures, the definition usually computed under a ",
+          "two-way mixed model") else paste0(
+          "' name the two-way model and average measures but not the definition: read as an ",
+          "absolute-agreement ICC of average measures, the default definition"),
+        if (isTRUE(cv)) ", and converted to a single-measurement ICC" else "",
+        ". Add 'absolute agreement' or 'consistency' to the label."), call. = FALSE)
+    }
   }
-  out[is.na(out)] <- 'agreement'
-  out
+  invisible(NULL)
+}
+
+# TRUE when the route runs inside convert_df(). There, Tier 1 names an average-measures ICC
+# that has no k (an [INVALID] scoped to the measures that read the ICC), and every route runs
+# whatever the measure analysed, so a route warning would also reach runs that do not
+# analyse ICCs. convert_df() sets the flag on entry and restores it on exit (as it does for
+# the tetrachoric switch), so do.call() and metaConvert:: calls are covered. The flag lives in an
+# environment of this file, not in .mcv_notices: the provenance of the simulation studies follows
+# every name a function reads, and .mcv_notices would tie the ICC studies to the conversion formulas.
+.icc_notices <- new.env(parent = emptyenv())
+.icc_inside_convert_df <- function() {
+  isTRUE(get0("in_convert_df", envir = .icc_notices, ifnotfound = FALSE))
+}
+
+# The warning of a direct call on average-measures rows that have no usable k, so the route
+# returns NA for them (mC-03 of the audit of 2026-11-07: es_from_icc() and
+# es_from_sd_reliability() said nothing else, while compute_sem() warned). `arg` is the
+# argument that carries k in the function called, `what` what is set to NA.
+.icc_no_k_warning <- function(no_k, arg = "n_measurements", what = "ICC") {
+  if (!any(no_k) || .icc_inside_convert_df()) return(invisible(NULL))
+  warning(paste0(
+    "An average-measures ICC needs ", arg, " (2 or more), the number of measurements it ",
+    "averages, to be converted to a single-measurement ICC: ", what, " set to NA for row(s) ",
+    paste(which(no_k), collapse = ", "), "."), call. = FALSE)
 }
 
 

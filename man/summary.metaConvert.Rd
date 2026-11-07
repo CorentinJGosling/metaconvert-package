@@ -326,9 +326,14 @@ with events only, and for nnt, icc and sem. For a mean difference, the part of
 the ratio that comes from unequal SDs in the two groups (a standard error that
 adds the two variances beside one built on the pooled SD) is set aside. With
 \code{split_adjusted = FALSE}, an adjusted estimate is compared with a crude one only
-when \code{cov_outcome_r} is known, its standard error being first divided by
-\eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. A confidence interval adjusted for
-clustering, beside unadjusted summary data, can also produce such a ratio.
+when \code{cov_outcome_r} is known, its standard error being first brought back to the
+scale of the crude one: for a standardized mean difference, and for a correlation,
+a Fisher's z or a log odds ratio converted from one, only the part of its variance
+that does not depend on the effect is divided by \eqn{1 - R^2}{1 - R^2}; for the
+other estimates the whole standard error is divided by
+\eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. The ratio reported is the one compared with
+the threshold. A confidence interval adjusted for clustering, beside unadjusted
+summary data, can also produce such a ratio.
 \item \code{pool_sd_diff_max} (default 0.2, \code{Inf} to switch it off): with \code{pool_sd = FALSE},
 a d or g computed from the pre/post means or the mean changes of two groups
 divides each group's change by its own SD before taking the difference, whereas
@@ -451,7 +456,15 @@ spread of event rates above which, with rates below 0.10 or above 0.90, a note
 says that the tetrachoric correlation is weakly identified.
 \item \code{floor_position_severe}, \code{floor_position_mild} (defaults 0.20, 0.28): floor
 positions of the scale mean below which the reliability standard error computed
-from n and k is flagged as unreliable (\verb{[UNUSUAL]}, \verb{[INFO]}).
+from n and k is flagged as unreliable (\verb{[UNUSUAL]}, \verb{[INFO]}). The position of
+\code{scale_mean} is read on the possible range of the score (\code{score_min_possible},
+\code{score_max_possible}) when \code{scale_metric} is 'sum' (the default) or not reported,
+and otherwise on the range of one item (\code{item_min} and \code{item_max}, with \code{n_items}
+for a sum score). Under 'item_mean', when the range of one item is not given, the
+possible range of the score is read as the range of one item if \code{scale_mean} lies
+inside it, and the check is not run if it does not. Under '0-100', the position is
+\code{scale_mean} divided by 100. The distance of that position to the nearer end of the
+range is used, so a mean near the top of the scale counts as a floor effect too.
 \item \code{omega_hs_suspect_max} (default 0.40): a total or subscale omega at or below
 this value is flagged as a possible omega_hierarchical_subscale under the wrong
 label (\code{0} disables the check).

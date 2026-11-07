@@ -285,6 +285,11 @@ test_that("an effect entered without interval or standard error is read, and giv
   unused <- paste0(
     "[INFO] Entered effect not used: 'user_es_crude' has neither a standard error nor a confidence ",
     "interval, so it gives no estimate (it is still read against the pre/post means of its row)")
+  # Re-pinned on 2026-11-07 (decision Q6 of the audit of that day, mB-01): under dw and gw
+  # the note names the columns of a within-group d or g reported by the study; under mdw it
+  # stays as it was
+  unused_dw <- paste0(unused, " - enter a within-group d reported by the study in 'paired_d_exp' ",
+                      "with 'paired_d_type'")
   s <- .od_summary(d, "dw")
   f <- .od_flags(s)
   # it enters neither the routes nor the estimate
@@ -292,17 +297,17 @@ test_that("an effect entered without interval or standard error is read, and giv
   expect_true(all(s$n_estimations_crude == 1))
   expect_equal(s$es_crude, .od_D / .od_st$mean_pre_sd_exp, tolerance = 1e-12)
   expect_true(any(grepl("6 of 6 rows with pre/post means and SDs agree on about 0.50", f[[1]], fixed = TRUE)))
-  for (i in 2:6) expect_identical(f[[i]], unused)
+  for (i in 2:6) expect_identical(f[[i]], unused_dw)
   expect_false(.od_alarm(unlist(f)))
   d$user_es_crude[6] <- 6.27
   f <- .od_flags(.od_summary(d, "dw"))
   expect_match(f[[6]][1], "^\\[DISCORDANT\\] Within-group SMD not attainable from the pre/post means and SDs: \\|dw\\| = 6\\.27")
-  expect_identical(f[[6]][2], unused)
+  expect_identical(f[[6]][2], unused_dw)
   d$user_es_crude[6] <- round(.od_D[6] / .od_sdc(0.05)[6], 2)
   f <- .od_flags(.od_summary(d, "dw"))
   expect_identical(f[[6]], c(paste0(
     "[UNUSUAL] Implied pre-post correlation 0.05, against 0.50 for the 5 other rows of this ",
-    "pool - this row was probably not computed from these means and SDs", .od_off), unused))
+    "pool - this row was probably not computed from these means and SDs", .od_off), unused_dw))
   # no standard error, so nothing on the pairing nor on the intervals
   expect_false(any(grepl("pairing was ignored|CI overlap|Precision disagreement", unlist(f))))
 
@@ -321,7 +326,8 @@ test_that("an effect entered without interval or standard error is read, and giv
   expect_true(is.na(s$es_crude))
   expect_identical(s$flags_crude, paste0(
     "[INFO] Entered effect not used: 'user_es_crude' has neither a standard error nor a confidence ",
-    "interval, so it gives no estimate"))
+    "interval, so it gives no estimate - enter a within-group d or g reported by the study in ",
+    "'paired_d_exp' or 'paired_g_exp' with 'paired_d_type'"))
 })
 
 test_that("the relative distance to a standardizer without correlation is an option", {

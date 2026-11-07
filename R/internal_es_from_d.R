@@ -16,7 +16,10 @@
     "borenstein"  = "LS2",
     "hedges_olkin" = "LS", "hedges-olkin" = "LS", "viechtbauer" = "LS"
   )
-  key <- tolower(as.character(smd_var))
+  # Case and surrounding spaces are folded, as convert_df() folds the option (Q5 of the
+  # audit of 2026-11-06, decided on 2026-11-07): ' borenstein ' stopped every direct call
+  # (audit 2026-11-07, mM-01). An empty string stays an error, only NA is the default.
+  key <- tolower(trimws(as.character(smd_var)))
   # NA (e.g. a blank cell in a per-row smd_var column on a direct call) falls
   # back to the package default, mirroring .normalize_smd_denom's NA -> "pooled".
   key[is.na(smd_var)] <- "borenstein"
@@ -51,7 +54,8 @@
     "glass" = "control", "control" = "control",
     "glass_robust" = "control_robust", "control_robust" = "control_robust"
   )
-  unname(lut[tolower(as.character(smd_denom))])
+  # case and surrounding spaces folded, as for smd_var (audit 2026-11-07, mM-01)
+  unname(lut[tolower(trimws(as.character(smd_denom)))])
 }
 
 .d_j <- function(x) {
@@ -202,6 +206,17 @@
 .total_from_arms <- function(n_sample, n_exp, n_nexp) {
   arms_ok <- !is.na(n_exp) & !is.na(n_nexp) & n_exp > 0 & n_nexp > 0
   ifelse(!is.na(n_sample), n_sample, ifelse(arms_ok, n_exp + n_nexp, NA_real_))
+}
+
+# A count of a 2x2 table (a margin n_cases / n_controls, or a cell) below 0 is missing:
+# the guard of the group sizes (Q-P2-1, .size_or_na()) left the margins aside, so
+# n_cases = -32 was read by the Bonett OR -> r conversion (r 0.219 where NA gives 0.251)
+# while the Tier-1 validation sets it to missing (audit 2026-11-07, mM-03). A count of 0
+# is data, zero events (Q-P1-1 of 2026-11-07), so the test is `< 0`, not `<= 0`. A value
+# that is not numeric is returned as given, for the route to refuse.
+.count_or_na <- function(x) {
+  if (is.null(x) || length(x) == 0 || (!is.numeric(x) && !is.logical(x))) return(x)
+  ifelse(!is.na(x) & x < 0, NA_real_, x)
 }
 
 .fill_arms <- function(n_exp, n_nexp, n_sample) {

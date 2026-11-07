@@ -31,6 +31,8 @@ es_from_user_adj(
   sd_iv,
   unit_increase_iv,
   unit_type,
+  cov_outcome_r,
+  n_cov_ancova,
   measure,
   user_es_measure_adj
 )
@@ -95,7 +97,9 @@ rule as \code{alpha_to_es}, for \code{measure = "omega"}.}
 \item{smd_var}{sampling-variance formula used when a mean difference entered with its
 standard error or confidence interval is converted into a standardized mean
 difference: \code{"borenstein"} (default) or \code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}).
-A d or g entered by the user keeps its own standard error.}
+A d or g entered by the user keeps its own standard error; for a d or g entered
+without one, it is the formula of the standard error computed from the group sizes
+(see Details).}
 
 \item{sd_iv}{standard deviation of the independent variable, for an entered r or z
 converted with \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
@@ -105,6 +109,13 @@ Cohen's d describes, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_p
 
 \item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default) or
 \code{"sd"}, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
+
+\item{cov_outcome_r}{correlation between the covariates and the outcome, used only for
+the standard error of a d or g entered without one (as in
+\code{\link{es_from_cohen_d_adj}}).}
+
+\item{n_cov_ancova}{number of covariates of the adjusted model, used only with
+\code{cov_outcome_r} (0 when left blank).}
 
 \item{measure}{deprecated alias for \code{user_es_target_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.}
 
@@ -131,7 +142,21 @@ Enter a reported adjusted effect size, with optional conversion
 }
 \details{
 This function takes an adjusted effect size reported by a study, with its
-standard error or 95\% CI. The type entered in \code{user_es_original_measure_adj} is
+standard error or 95\% CI. A d, g, r or z entered with neither a standard error nor a
+usable confidence interval (none, a standard error of 0, an interval of zero width) is
+read as the same value entered in its own column, with the same inputs: a d or g as
+\code{cohen_d_adj} (see \code{\link{es_from_cohen_d_adj}}), whose standard error needs
+\code{cov_outcome_r} (without it the value gives no estimate, with a warning), an r or
+z as \code{pearson_r} or \code{fisher_z} (see \code{\link{es_from_pearson_r}}); the
+other measures are then converted from it as from that column. A value with an empty
+type is read as a value of the measure requested. Under the within-group measures (dw,
+gw and mdw) such a value gives no estimate: a within-group effect has no standard error
+that the group sizes alone can give, since it depends on the pre-post correlation and
+on the standard deviation used to standardize. A within-group d or g reported by a
+study goes in \code{paired_d_exp} or \code{paired_g_exp}, with \code{paired_d_type}
+(see \code{\link{es_from_paired_d_single_group}}).
+
+The type entered in \code{user_es_original_measure_adj} is
 read without regard to case, spaces or punctuation, and common names are recognised
 ("odds ratio", "Hedges' g", "risk ratio", "mean difference", "correlation", ...).
 When it is one of d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr,
@@ -143,21 +168,25 @@ Under any other measure these values are returned as NA with a warning, and so i
 value whose type names no measure ("smd" among them, since it does not say whether
 the value is a d or a g). A value with an empty type is passed through unchanged, as
 a value of the measure requested, except under or, rr, irr, hr, logvr and logcvr (see
-Note). The sample sizes and the baseline risk are used only for the conversions.
+Note). The sample sizes and the baseline risk are used for the conversions and for the
+standard errors described above.
 
 For or, rr, irr and hr, the standard error must be on the log scale. If you
 enter the 95\% CI bounds instead, they are log-transformed automatically.
 
-A correlation of 1 or -1 is kept without a standard error, so it is not pooled, and
-a value beyond 1 or -1 is returned as NA, as by \code{\link{es_from_pearson_r}}. With
+A correlation of 1 or -1 is kept without a standard error, so it is not pooled (with
+a warning), and a value beyond 1 or -1 is returned as NA, as by
+\code{\link{es_from_pearson_r}}. With
 \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
 \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}, and gives
 no Cohen's d when \code{n_sample} is 3 or fewer (with a warning), as the variance of
 Fisher's z is not defined there.
 
-A risk difference is a difference of two proportions, so it lies between -1 and 1,
-and an NNT whose absolute value is below 1 is impossible: such a value, entered as rd
-or as nnt, is returned as NA.
+A value outside the range of the measure it is entered as is returned as NA, with a
+warning: a risk difference or a correlation outside -1 to 1 (a risk difference is a
+difference of two proportions), an NNT whose absolute value is below 1, a proportion
+outside 0 to 1, an alpha, omega or ICC above 1, an omega below 0 or an ICC below -1.
+A value with an empty type is checked against the range of the measure requested.
 }
 \note{
 The entered measure decides which targets are reachable, and no entered measure
