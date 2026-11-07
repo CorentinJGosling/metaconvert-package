@@ -39,9 +39,12 @@ test_that("a mean difference whose published interval is four times too narrow",
   sh <- .pr_summary(huang, "md")
   expect_equal(as.numeric(sh$max_es_se_crude) / as.numeric(sh$min_es_se_crude), 1.31, tolerance = 1e-2)
   expect_false(grepl(.pr_msg, sh$flags_crude))
-  # the threshold is an option
+  # the threshold is an option. Re-pinned on 2026-11-07 (audit of that day, mE-02): the ratio
+  # printed is the one compared, the Welch SE of the means (1.1358) divided by its ratio to
+  # the pooled-SD SE of the same arms (1.1308): 1.1308 / 0.867 = 1.30, and the message says so
   expect_match(.pr_summary(huang, "md", flag_options = list(se_route_ratio_max = 1.3))$flags_crude,
-               "ratio 1.3 (threshold: 1.3)", fixed = TRUE)
+               paste0("ratio 1.3 once the difference between a Welch and a pooled-SD standard ",
+                      "error is set aside (threshold: 1.3)"), fixed = TRUE)
   expect_false(grepl(.pr_msg, .pr_summary(gomes, "md",
                                           flag_options = list(se_route_ratio_max = 4))$flags_crude))
 })

@@ -241,6 +241,9 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03)
+  if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
+  if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   .recycle_present_args(c("or", "logor", "logor_se", "baseline_risk", "small_margin_prop",
                           "n_exp", "n_nexp", "n_cases", "n_controls", "n_sample", "reverse_or"),
                         environment(), "es_from_or_se")
@@ -336,9 +339,12 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
   d <- logOR * sqrt(3) / pi
   d_se <- sqrt(logor_se^2 * 3 / (pi^2))
 
-  # no total from an arm of 0 or fewer (audit 2026-11-06, nA-05; the rule of S12)
+  # no total from an arm of 0 or fewer (audit 2026-11-06, nA-05; the rule of S12), nor
+  # from two margins of 0 (S12's "not both 0", as .check_data() reads them; the margins
+  # are >= 0 here, a negative one was set to missing above). Audit 2026-11-07, mB-04 /
+  # mM-03: two empty margins gave a total of 0.
   n_sample <- ifelse(is.na(n_sample),
-    ifelse(!is.na(n_cases) & !is.na(n_controls),
+    ifelse(!is.na(n_cases) & !is.na(n_controls) & n_cases + n_controls > 0,
            n_cases + n_controls,
            ifelse(!is.na(n_exp) & !is.na(n_nexp) & n_exp > 0 & n_nexp > 0,
                   n_exp + n_nexp, NA_real_)),
@@ -737,6 +743,9 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03)
+  if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
+  if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   .recycle_present_args(c("or", "logor", "n_cases", "n_controls", "n_sample",
                           "small_margin_prop", "baseline_risk", "n_exp", "n_nexp", "reverse_or"),
                         environment(), "es_from_or")
@@ -901,6 +910,9 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03)
+  if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
+  if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   .recycle_present_args(c("or", "or_ci_lo", "or_ci_up", "logor", "logor_ci_lo", "logor_ci_up",
                           "baseline_risk", "small_margin_prop", "n_exp", "n_nexp", "n_cases",
                           "n_controls", "n_sample", "reverse_or"),
@@ -1054,6 +1066,9 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03)
+  if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
+  if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   .recycle_present_args(c("or", "logor", "or_pval", "baseline_risk", "small_margin_prop",
                           "n_exp", "n_nexp", "n_cases", "n_controls", "n_sample",
                           "reverse_or_pval"),

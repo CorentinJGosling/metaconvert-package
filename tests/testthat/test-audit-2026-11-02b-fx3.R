@@ -115,10 +115,12 @@ test_that("D-02, D-03: icc_type reads the model and the definition as two axes",
   # a two-way model named alone does not say which definition was used: unread (flagged),
   # and the default applies; the Shrout & Fleiss codes keep their documented reading
   expect_true(all(is.na(.icc_type_resolve(c("two-way random", "Two-Way Mixed")))))
-  # ... but the average unit named beside it is read, as the default definition, so that the
-  # ICC is stepped down (nC-01 of the audit of 2026-11-06, Q4 of the maintainer)
-  expect_identical(.icc_type_resolve("two-way mixed effects, average measures"),
-                   "agreement_average")
+  # ... but the average unit named beside it is read, so that the ICC is stepped down (nC-01
+  # of the audit of 2026-11-06, Q4 of the maintainer), as consistency under the mixed model
+  # (Q1 of the audit of 2026-11-07, mC-04) and as the default definition under the random one
+  expect_identical(.icc_type_resolve(c("two-way mixed effects, average measures",
+                                       "two-way random effects, average measures")),
+                   c("consistency_average", "agreement_average"))
   expect_true(all(.icc_type_unrecognised(c("two-way random", "two-way mixed"))))
   expect_identical(.icc_type_model_only(c("two-way mixed", "Two-Way Random, Average Measures",
                                           "banana", "agreement", NA,

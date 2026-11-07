@@ -16,7 +16,9 @@ sem_backtransform(
 }
 \arguments{
 \item{x}{estimates on the analysis scale, an intercept-only \code{metafor::rma} fit, or
-\code{predict()} output from one.}
+\code{predict()} output from one. A fit with one between-study variance per level of a
+factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
+\code{scale}) is refused, as in \code{\link{sdc_mic_probability}}.}
 
 \item{ci_lo, ci_up}{confidence bounds on the analysis scale, when \code{x} is numeric.}
 

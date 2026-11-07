@@ -16,7 +16,10 @@ reliability_backtransform(
 \arguments{
 \item{x}{a numeric vector of estimates on the analysis scale, OR an
 \code{rma}/\code{rma.mv} object returned by \code{metafor}, OR the output of
-\code{metafor::predict.rma()}.}
+\code{metafor::predict.rma()}. A fit with one between-study variance per level of a
+factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
+\code{scale}) is refused, as in \code{\link{reliability_heterogeneity}}: it has no
+single prediction interval.}
 
 \item{ci_lo}{lower confidence bound(s) on the analysis scale. Ignored when
 \code{x} is an \code{rma} or \code{predict.rma} object.}

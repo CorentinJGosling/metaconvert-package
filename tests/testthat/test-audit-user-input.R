@@ -233,7 +233,13 @@ test_that("AUDIT-per-row-methods-user-route: convert_df honours per-row smd_to_c
   )
   s_cor <- .quiet(summary(convert_df(dat_cor, measure = "d", verbose = FALSE)))
   s_cor <- s_cor[match(c("a", "b", "c"), s_cor$study_id), ]
-  expect_true(is.na(s_cor$es_crude[1]))
+  # Re-pinned on 2026-11-07 (Q6 of the audit of that day and its ruling Q-F2-2): row "a",
+  # an r without an SE, is now read as the pearson_r column, so it gives the d of ITS OWN
+  # cor_to_smd cell (cooper) with that column's SE, where it gave no estimate.
+  expect_equal(s_cor$es_crude[1], d_cooper, tolerance = 1e-7)
+  expect_equal(s_cor$se_crude[1],
+               es_from_pearson_r(pearson_r = 0.5, n_sample = 100, n_exp = 50, n_nexp = 50,
+                                 cor_to_smd = "cooper")$d_se, tolerance = 1e-7)
   expect_equal(s_cor$es_crude[2:3], c(d_viech, d_cooper), tolerance = 1e-7)
 })
 

@@ -32,9 +32,11 @@ SEM of interest is that of a single score.}
 \item{k}{number of occasions or raters (ICC) or of items (alpha, omega): the k of
 \code{sem_df = "nk"}, and of the conversion of an average-measures ICC. For an ICC
 whose \code{icc_type} gives the number of measurements (\code{"ICC(2,3)"}), that
-number is used when \code{k} is missing, and a different \code{k} gives \code{NA}.}
+number is used when \code{k} is missing, and a different \code{k} gives \code{NA}. An
+average-measures ICC with no number of measurements gives \code{NA}, with a warning.}
 
-\item{reliability_type}{\code{"icc"}, \code{"alpha"} or \code{"omega"}.}
+\item{reliability_type}{\code{"icc"}, \code{"alpha"} or \code{"omega"} (case and
+surrounding spaces are ignored).}
 
 \item{icc_type}{ICC type, as in \code{\link{es_from_icc}} (default agreement).}
 

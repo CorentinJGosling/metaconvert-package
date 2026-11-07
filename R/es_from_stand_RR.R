@@ -95,6 +95,10 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03);
+  # es_from_rr_ci() and es_from_rr_pval() delegate here
+  if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
+  if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   # Recycle every per-row argument first: a scalar rr beside a vector SE let a
   # length-1 reverse flag truncate the ifelse() results to row 1, and the later
   # data-frame assignment repeated row 1's RD/NNT/CI into row 2 (audit 2026-09-19 F7).

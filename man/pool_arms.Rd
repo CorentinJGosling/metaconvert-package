@@ -150,9 +150,10 @@ means + SD method (\code{info_used = "means_sd"}). Like the median methods, the
 conversion assumes a roughly normal outcome; a warning names the converted arms. An
 arm whose quantiles are out of order (a minimum above the first quartile, say) is not
 converted. The means + SD method reads the direction of the effect from
-\code{reverse_means}, so a converted row takes in \code{reverse_means} the value it has in
-\code{reverse_med}, and \code{reverse_med} is set to \code{FALSE} on it; a warning names the rows
-where the two columns were given different values.
+\code{reverse_means}, so a converted row whose \code{reverse_med} is filled takes that value in
+\code{reverse_means}, and \code{reverse_med} is set to \code{FALSE} on it; a blank \code{reverse_med}
+leaves \code{reverse_means} as it was entered. A warning names the rows where the two
+columns were given different values.
 
 Rows marked in the \code{discard} column (read as \code{\link[=convert_df]{convert_df()}} reads it: \code{TRUE}, 1,
 \code{"yes"} or \code{"remove"}) are left out of the pooling and of the split, and returned

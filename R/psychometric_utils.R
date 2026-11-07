@@ -223,6 +223,9 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   }
   if (missing(icc_se)) icc_se <- NA_real_
   if (missing(n_sample)) n_sample <- NA_real_
+  # case and spaces folded before the check, as the other options (mM-01 of the audit of
+  # 2026-11-07)
+  icc_se_scale <- .fold_choice(icc_se_scale)
   if (!identical(icc_se_scale, "raw") && !identical(icc_se_scale, "bonett")) {
     stop("`icc_se_scale` must be \"raw\" or \"bonett\"", call. = FALSE)
   }
@@ -293,7 +296,9 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
     k_given[lk$filled] <- lk$label_k[lk$filled]
     n_measurements[lk$filled] <- lk$label_k[lk$filled]
   }
-  it <- if (is_icc) .normalise_icc_type(icc_type) else rep(NA_character_, len)
+  # the label warnings wait for the step-down below, so that "converted" is said only of the
+  # rows that are (mC-03 of the audit of 2026-11-07)
+  it <- if (is_icc) .normalise_icc_type(icc_type, warn = FALSE) else rep(NA_character_, len)
   agree <- if (is_icc) .icc_is_agreement(it) else rep(FALSE, len)
   gate <- ifelse(!agree & !is.na(n_sample) & n_sample > 3,
                  pmin(1 - icc, 3 * (1 - icc) / sqrt(n_sample - 2)),
@@ -312,6 +317,7 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   # that of the average. Without the k the study averaged over (n_measurements not given),
   # the row gives NA rather than a step-down on a guessed k.
   avg <- is_icc & .icc_is_average(it)
+  can <- rep(FALSE, len)
   if (any(avg)) {
     icc[avg & k_clash] <- NA_real_                       # named by the warning above
     can <- avg & is.finite(k_given) & k_given >= 2 & is.finite(icc) & icc <= 1
@@ -328,6 +334,7 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
               paste(which(no_k), collapse = ", "), ".", call. = FALSE)
     }
   }
+  if (is_icc) .icc_type_warn(icc_type, converted = can)
 
   # ICC > 1 is impossible: sqrt(1 - icc) would be NaN, and no variance is
   # defensible - return NA (not NaN paired with a zero SE).
@@ -548,7 +555,10 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #'
 #' @param x a numeric vector of estimates on the analysis scale, OR an
 #'   \code{rma}/\code{rma.mv} object returned by \code{metafor}, OR the output of
-#'   \code{metafor::predict.rma()}.
+#'   \code{metafor::predict.rma()}. A fit with one between-study variance per level of a
+#'   factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
+#'   \code{scale}) is refused, as in \code{\link{reliability_heterogeneity}}: it has no
+#'   single prediction interval.
 #' @param ci_lo lower confidence bound(s) on the analysis scale. Ignored when
 #'   \code{x} is an \code{rma} or \code{predict.rma} object.
 #' @param ci_up upper confidence bound(s) on the analysis scale. Ignored when
@@ -656,6 +666,10 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
                                       pi_type = "riley", n_measurements = NULL) {
 
+  # case and spaces folded before the checks, as the other options (mM-01 of the audit of
+  # 2026-11-07)
+  method <- .fold_choice(method)
+  pi_type <- .fold_choice(pi_type)
   if (!method %in% c("bonett", "raw", "hakstian_whalen", "fisher_tf")) {
     stop(paste0("'", method, "' not in tolerated values for the 'method' argument. ",
                 "Possible inputs are: 'bonett', 'raw', 'hakstian_whalen', 'fisher_tf'"))
@@ -694,6 +708,9 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
         "predict(x, newmods = ...)."
       ))
     }
+    # a location-scale model or one tau2 per level of a factor is refused as the
+    # heterogeneity helpers refuse it (mC-02 of the audit of 2026-11-07)
+    .check_rma_one_tau2(fit)
     x <- as.numeric(fit$beta[1])
     ci_lo <- as.numeric(fit$ci.lb[1])
     ci_up <- as.numeric(fit$ci.ub[1])
@@ -854,6 +871,17 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
     stop("'x' is a meta-regression, which has no single distribution of true values. ",
          "Fit the subgroups separately.", call. = FALSE)
   }
+  .check_rma_one_tau2(x)
+  invisible(TRUE)
+}
+
+# The two refusals of a fit whose between-study variance is not one number, shared by the
+# heterogeneity helpers (through .check_int_only_rma()) and the two back-transforms
+# (mC-02 of the audit of 2026-11-07: sem_backtransform() stopped on an internal R error,
+# "replacement has 12 rows, data has 1", and reliability_backtransform() returned the
+# interval without the prediction interval and without a word).
+#' @noRd
+.check_rma_one_tau2 <- function(x) {
   # A structure with one between-study variance per level of its inner factor (struct =
   # "DIAG", "HCS", "UN", "HAR", ...) gives each level its own distribution of true values:
   # the tau2 (or gamma2) are alternatives, and the sum .re_prop_beyond() takes describes
@@ -965,6 +993,8 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #' }
 reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
                                       pi_type = "riley", n_measurements = NULL) {
+  method <- .fold_choice(method)       # case and spaces, as the other options (mM-01)
+  pi_type <- .fold_choice(pi_type)
   if (!method %in% c("bonett", "raw", "hakstian_whalen", "fisher_tf")) {
     stop("'method' must be 'bonett', 'raw', 'hakstian_whalen' or 'fisher_tf'.", call. = FALSE)
   }

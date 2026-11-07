@@ -38,7 +38,9 @@ test_that("Q-P3-1: the b of an ICC(a,b) label is the k of the step-down, and a l
   expect_match(s$flags_crude[1], "k = 3, read from the 'icc_type' label", fixed = TRUE)
   expect_match(s$flags_crude[2], paste0("[INVALID] 'n_measurements' = 2 disagrees with the 'icc_type' ",
                                         "value 'ICC(2,3)', which names the mean of 3 measurements"), fixed = TRUE)
-  expect_match(s$flags_crude[2], "('n_measurements' set to missing)", fixed = TRUE)
+  # re-pinned 2026-11-07 (audit of the diff 8b318e1..079b3b0, mD-08): the ICC is set to
+  # missing, not n_measurements, which a reported SEM or SDC of the row reads
+  expect_match(s$flags_crude[2], "('icc' set to missing)", fixed = TRUE)
   expect_match(s$flags_crude[4], "names two numbers of measurements (3 and 4)", fixed = TRUE)
   # no second message on those rows, and the guidance names the contradiction
   expect_false(any(grepl("needs 'n_measurements' to be stepped down", s$flags_crude[c(2, 4)], fixed = TRUE)))

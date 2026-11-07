@@ -64,7 +64,33 @@
 # gives what a missing one gives. A size that a route DERIVES (n_sample - n_exp in
 # .fill_arms()) is not refused here: an arm of 0 derived from n_exp = n_sample is the
 # user's own entry (B-04 of the audit of 2026-11-02).
-.size_or_na <- function(x) .positive_or_na(x)
+# A size given as text or as a factor is an error naming the argument (audit 2026-11-07,
+# mB-02): .positive_or_na() read '40' as missing in silence (is.finite('40') is FALSE),
+# so a route returned d without an SE, or nothing, where it used to stop. It is not
+# converted either: a factor's codes are not its labels. Numbers and logical NA go on.
+.size_or_na <- function(x) {
+  if (!is.null(x) && length(x) && !is.numeric(x) && !is.logical(x)) {
+    arg <- paste(deparse(substitute(x)), collapse = "")
+    caller <- tryCatch(sys.call(-1L)[[1L]], error = function(e) NULL)
+    fn <- if (is.name(caller)) {
+      as.character(caller)
+    } else if (is.call(caller) && length(caller) == 3L &&
+               as.character(caller[[1L]]) %in% c("::", ":::")) {
+      as.character(caller[[3L]])
+    } else ""
+    kind <- if (is.factor(x)) "a factor" else if (is.character(x)) "text" else
+      paste0("an object of class '", class(x)[1L], "'")
+    shown <- unique(as.character(x))
+    shown <- shown[!is.na(shown)]
+    stop(if (nzchar(fn)) paste0(fn, "(): ") else "", "the '", arg, "' argument must be ",
+         "numeric, and it was given as ", kind,
+         if (length(shown)) {
+           paste0(" ('", paste(shown[seq_len(min(3L, length(shown)))], collapse = "', '"), "')")
+         } else "",
+         ".", call. = FALSE)
+  }
+  .positive_or_na(x)
+}
 
 # A standard deviation, unlike a standard error that is divided by, may legitimately be
 # exactly zero, so the paired-difference variances need ">= 0, else NA" rather than the

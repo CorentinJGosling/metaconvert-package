@@ -52,9 +52,11 @@ test_that("nB-03 / nD-13 / nB-01: a user value outside the range of its type is 
   expect_true(is.na(s$es_crude[1]))
   expect_match(s$flags_crude[1], "Out-of-range alpha coefficient: 'user_es_crude' = 1.1 entered as 'alpha' (valid: <= 1)",
                fixed = TRUE)
-  # correct_inputs = FALSE: named, kept (the proportion is pooled at its value)
+  # correct_inputs = FALSE: named and kept in the data, but the user route refuses a value
+  # outside the range of its measure (audit 2026-11-07, mD-01 / mD-02, route side), so the
+  # proportion of 1.2 is no longer pooled at its value
   s <- .p4_sum(pr, "prop", correct_inputs = FALSE)
-  expect_equal(s$es_crude[1], 1.2)
+  expect_true(is.na(s$es_crude[1]))
   expect_match(s$flags_crude[1], "[INVALID] Out-of-range proportion: 'user_es_crude' = 1.2 entered as 'prop' (valid: [0, 1])",
                fixed = TRUE)
   expect_false(grepl("set to missing", s$flags_crude[1], fixed = TRUE))

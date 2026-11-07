@@ -415,8 +415,10 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #' @param k number of occasions or raters (ICC) or of items (alpha, omega): the k of
 #'   \code{sem_df = "nk"}, and of the conversion of an average-measures ICC. For an ICC
 #'   whose \code{icc_type} gives the number of measurements (\code{"ICC(2,3)"}), that
-#'   number is used when \code{k} is missing, and a different \code{k} gives \code{NA}.
-#' @param reliability_type \code{"icc"}, \code{"alpha"} or \code{"omega"}.
+#'   number is used when \code{k} is missing, and a different \code{k} gives \code{NA}. An
+#'   average-measures ICC with no number of measurements gives \code{NA}, with a warning.
+#' @param reliability_type \code{"icc"}, \code{"alpha"} or \code{"omega"} (case and
+#'   surrounding spaces are ignored).
 #' @param icc_type ICC type, as in \code{\link{es_from_icc}} (default agreement).
 #' @param alpha_type,omega_matrix,omega_type the type of coefficient, as in
 #'   \code{\link{es_from_cronbach_alpha}} and \code{\link{es_from_omega}} (optional). A
@@ -508,6 +510,9 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)
+  # case and spaces folded before the check, as the other options (mM-01 of the audit of
+  # 2026-11-07); the default, the vector of the three choices, goes to match.arg() as is
+  if (length(reliability_type) == 1L) reliability_type <- .fold_choice(reliability_type)
   reliability_type <- match.arg(reliability_type)
   if (missing(n_sample)) n_sample <- NA_real_
   if (missing(k)) k <- NA_real_
@@ -536,9 +541,13 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
     lk <- .icc_k_from_label(a$icc_type, kk)
     .icc_k_clash_warning(a$icc_type, kk, lk$clash, what = "ICC")
     kk[lk$filled] <- lk$label_k[lk$filled]
-    it <- .normalise_icc_type(a$icc_type, warn = TRUE)
+    it <- .normalise_icc_type(a$icc_type, warn = FALSE)
     rho[.icc_is_average(it) & lk$clash] <- NA_real_
     avg <- .icc_is_average(it) & is.finite(kk) & kk >= 2 & is.finite(rho)
+    # the label warnings say "converted" only of the rows stepped down, and an average row
+    # without k is named, as in compute_sem() (mC-03 of the audit of 2026-11-07)
+    .icc_type_warn(a$icc_type, converted = avg)
+    .icc_no_k_warning(.icc_is_average(it) & is.finite(rho) & !avg, arg = "k", what = "SEM")
     rho[avg] <- .icc_step_down(rho[avg], kk[avg])
     rho[.icc_is_average(it) & !avg] <- NA_real_         # an average ICC needs its k
     type <- ifelse(.icc_is_agreement(it), "agreement", "consistency")
@@ -594,7 +603,9 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 #' SDC90 and SDC67 need one meta-analysis, not three.
 #'
 #' @param x estimates on the analysis scale, an intercept-only \code{metafor::rma} fit, or
-#'   \code{predict()} output from one.
+#'   \code{predict()} output from one. A fit with one between-study variance per level of a
+#'   factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
+#'   \code{scale}) is refused, as in \code{\link{sdc_mic_probability}}.
 #' @param ci_lo,ci_up confidence bounds on the analysis scale, when \code{x} is numeric.
 #' @param level confidence level of the SDC: 0.95 (default), 0.90, or 0.67 for the MDC67
 #'   (\eqn{\sqrt{2} \times SEM}); percentages are accepted.
@@ -638,6 +649,7 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
                               pi_type = "riley", z = NULL) {
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
+  pi_type <- .fold_choice(pi_type)       # likewise (mM-01 of the audit of 2026-11-07)
   .sem_check_args(sem_to_es, "n")
   .check_pi_type(pi_type)
   if (is.null(z)) {
@@ -654,6 +666,10 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
     if (!int_only)
       stop("'x' is a meta-regression, which has no single pooled SEM to back-transform. ",
            "Pass predict(x) or predict(x, newmods = ...) instead.", call. = FALSE)
+    # a location-scale model or one tau2 per level of a factor: the refusal of the
+    # heterogeneity helpers, not an internal R error on the prediction interval (mC-02 of
+    # the audit of 2026-11-07)
+    .check_rma_one_tau2(fit)
     x <- as.numeric(fit$beta[1]); ci_lo <- as.numeric(fit$ci.lb[1]); ci_up <- as.numeric(fit$ci.ub[1])
     pred <- try(stats::predict(fit, pi.type = pi_type), silent = TRUE)
     if (!inherits(pred, "try-error") && !is.null(pred$pi.lb)) {
@@ -744,6 +760,7 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 sdc_mic_probability <- function(x, mic, level = 0.95, z = NULL, sem_to_es = "log",
                                 pi_type = "riley") {
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
+  pi_type <- .fold_choice(pi_type)       # likewise (mM-01 of the audit of 2026-11-07)
   .sem_check_args(sem_to_es, "n")
   .check_pi_type(pi_type)
   .check_int_only_rma(x, "SEM estimates")

@@ -186,7 +186,11 @@ PKG_ROOT <- .check_package_root()
 ## main 15919 (+1630 : le balayage des tailles de groupe de test-input-guards.R, 1588, et
 ## test-audit-2026-11-06-decisions.R, 42), archived 7360 ; sims 1826 une fois regeneres les
 ## 41 agregats, tous perimes (la garde des tailles touche les fichiers de 90 routes).
-BASELINE <- c(main = 15919L, archived = 7360L, sims = 1826L)
+## 2026-11-07, corrections de l'audit du diff 8b318e1..079b3b0 (non commitees) : main 19479
+## (+3560 : test-audit-2026-11-07-f1 a -f5 et -integration, balayages des options et des tailles
+## en texte compris ; re-epingles voir CLAUDE.md), archived 7360 (trois blocs V4 de test-flags.R
+## re-epingles, meme compte) ; sims 1826 une fois regeneres les 41 agregats, tous perimes.
+BASELINE <- c(main = 19479L, archived = 7360L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

@@ -166,6 +166,12 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   n_exp <- rec(n_exp, "n_exp")
   r_pre_post_exp <- rec(r_pre_post_exp, "r_pre_post_exp")
   reverse_means_pre_post <- rec(reverse_means_pre_post, "reverse_means_pre_post")
+  # A negative or non-finite SD is missing before the row is found eligible, as in the
+  # two-group route: under 'bonett' the endpoint SD enters the variance only, so -4 gave
+  # d and g without a standard error where a blank SD gives nothing (audit 2026-11-07,
+  # mM-05). Zero is kept: the mean-change routes set the baseline SD to 0.
+  mean_pre_sd_exp <- .nonneg_or_na(mean_pre_sd_exp)
+  mean_sd_exp <- .nonneg_or_na(mean_sd_exp)
 
   g <- g_se <- g_var <- g_ci_lo <- g_ci_up <-
     d <- d_se <- d_var <- d_ci_lo <- d_ci_up <-

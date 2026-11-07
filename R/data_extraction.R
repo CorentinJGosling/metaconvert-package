@@ -607,7 +607,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
       "lowest score one item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for the PHQ-9) - numeric",
       "highest score one item can take (e.g. 5 for a 1-5 Likert, 3 for the PHQ-9) - numeric",
-      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check when scale_metric is 'sum' or blank (a stated 'item_mean' or '0-100' decides). Not the lowest score observed in the sample - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check when scale_metric is 'sum', blank or not reported. Under 'item_mean' without item_min and item_max it is read as the range of one item when scale_mean lies inside it, and the check is otherwise not run; '0-100' decides on its own. Not the lowest score observed in the sample - numeric",
       "highest score the scale score can take, on the metric of scale_mean (27 for the PHQ-9 total). Not the highest score observed in the sample - numeric",
       "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
 
@@ -632,7 +632,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
       "lowest score one item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for the PHQ-9) - numeric",
       "highest score one item can take (e.g. 5 for a 1-5 Likert, 3 for the PHQ-9) - numeric",
-      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check when scale_metric is 'sum' or blank (a stated 'item_mean' or '0-100' decides). Not the lowest score observed in the sample - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check when scale_metric is 'sum', blank or not reported. Under 'item_mean' without item_min and item_max it is read as the range of one item when scale_mean lies inside it, and the check is otherwise not run; '0-100' decides on its own. Not the lowest score observed in the sample - numeric",
       "highest score the scale score can take, on the metric of scale_mean (27 for the PHQ-9 total). Not the highest score observed in the sample - numeric",
       "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
 
@@ -692,7 +692,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "mean of the scale score in the sample, on the metric named in scale_metric (used by the floor-effect check) - numeric",
       "lowest score one item can take (0 or 1; used by the floor-effect check) - numeric",
       "highest score one item can take (used by the floor-effect check) - numeric",
-      "lowest score the scale score can take, on the metric of scale_mean (used by the floor-effect check in place of the item range). Not the lowest score observed - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (used by the floor-effect check in place of the item range when scale_metric is 'sum', blank or not reported, and under 'item_mean' as the range of one item when item_min and item_max are blank and scale_mean lies inside it). Not the lowest score observed - numeric",
       "highest score the scale score can take, on the metric of scale_mean. Not the highest score observed - numeric",
       "metric of scale_mean: 'sum' (default when blank), 'item_mean' or '0-100' - character")
 

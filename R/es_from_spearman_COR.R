@@ -128,8 +128,11 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   # Rupinski & Dunlap (1996). A Spearman rho of exactly +-1 maps to +-1, which
   # 2 * sin(pi / 6) misses by one ulp (0.9999999999999999): the boundary then went
   # through as an ordinary value, with z = 18.7 and a zero SE (audit 2026-10-07).
-  r <- ifelse(!is.na(spearman_r) & abs(spearman_r) >= 1, sign(spearman_r),
-              2 * sin(pi / 6 * spearman_r))
+  # A rho beyond +-1 is not a correlation and is missing, as in es_from_pearson_r(): it
+  # was mapped to +-1 and kept in the r column (audit 2026-11-07, mM-04).
+  r <- ifelse(!is.na(spearman_r) & abs(spearman_r) > 1, NA_real_,
+              ifelse(!is.na(spearman_r) & abs(spearman_r) >= 1, sign(spearman_r),
+                     2 * sin(pi / 6 * spearman_r)))
 
   es <- es_from_pearson_r(
     pearson_r = r, sd_iv = sd_iv, n_sample = n_sample,

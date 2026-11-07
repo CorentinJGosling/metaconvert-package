@@ -208,6 +208,10 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
   n_nexp <- ifelse(is.na(n_nexp), n_sample / 2, n_nexp)
 
   r <- ifelse(reverse_pearson_r, -pearson_r, pearson_r)
+  # A value beyond +-1 is not a correlation: it is missing (the rule of C-05 for a user
+  # r, and of es_from_pt_bis_r()). It used to be kept in the r column without a standard
+  # error (audit 2026-11-07, mM-04). A correlation of exactly +-1 is kept, see below.
+  r[!is.na(r) & abs(r) > 1] <- NA_real_
   r_se <- sqrt((1 - r^2)^2 / (n_sample - 1))
   # A correlation of exactly +-1 has no sampling variance on any scale (r_se = 0, z
   # infinite), and with n_sample <= 3 the Fisher-z variance 1/(n - 3) is undefined.
@@ -262,7 +266,8 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
   es$r_se <- r_se
 
   es$z <- ifelse(!is.na(r) & abs(r) >= 1, NA_real_, atanh(r))
-  es$z_se <- ifelse(r_unusable, NA_real_, sqrt(1 / (n_sample - 3)))
+  # no SE beside a missing z (an r above 1 in absolute value is set to NA above, mM-04)
+  es$z_se <- ifelse(r_unusable | is.na(r), NA_real_, sqrt(1 / (n_sample - 3)))
   es$z_ci_lo <- es$z - qnorm(.975) * es$z_se
   es$z_ci_up <- es$z + qnorm(.975) * es$z_se
 

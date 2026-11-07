@@ -92,10 +92,13 @@ test_that("alpha, omega and the ICC are bounded above only", {
   f_raw <- .ur_summary(a, "alpha", alpha_to_es = "raw")$flags_crude[1]
   expect_match(f_raw, "Raw-scale alpha CI upper bound exceeds 1 (1.05)", fixed = TRUE)
   expect_false(grepl(.ur_msg, f_raw))
+  # re-pinned 2026-11-07 (audit of the diff 8b318e1..079b3b0, mD-02): omega is bounded below
+  # by 0, as V11 bounds the native omega and its interval, so its range is [0, 1]
   for (m in c("omega", "icc")) {
     d <- data.frame(study_id = "out", user_es_crude = 0.9, user_ci_lo_crude = 0.8,
                     user_ci_up_crude = 1.05, n_sample = 50, user_es_original_measure_crude = m)
-    expect_match(.ur_issues(d, m), "(valid: <= 1)", fixed = TRUE, info = m)
+    expect_match(.ur_issues(d, m), if (m == "omega") "(valid: [0, 1])" else "(valid: <= 1)",
+                 fixed = TRUE, info = m)
   }
 })
 

@@ -496,10 +496,13 @@ Brighina 2006     | gw      | g_two     | 6   | 36.3  | 41.1  | 36.9  | 41.6  | 
   for (st in bl) {
     expect_length(g[[st]], 2)
     expect_match(g[[st]][1], "^\\[INFO\\] Within-group SMD reproduced from the pre/post means and SDs with a pre-post correlation of 0\\.(26|50|75) \\(change-score standardizer, d_z\\)")
+    # re-pinned on 2026-11-07 (Q6 of the audit of that day, mB-01): under gw the note names
+    # the columns of a within-group d or g reported by the study
     expect_identical(g[[st]][2], paste0(
       "[INFO] Entered effect not used: 'user_es_crude' has neither a standard error nor a ",
       "confidence interval, so it gives no estimate (it is still read against the pre/post ",
-      "means of its row)"))
+      "means of its row) - enter a within-group d or g reported by the study in 'paired_d_exp' ",
+      "or 'paired_g_exp' with 'paired_d_type'"))
   }
   # the Hedges' g of two groups of n with its standard error, in the five rows of one review
   for (st in c("Cantello 2007", "Carrette 2022", "Joo 2007", "Shon 2019", "Brighina 2006")) {

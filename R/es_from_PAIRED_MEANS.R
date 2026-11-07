@@ -174,6 +174,15 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
     n_nexp = n_nexp, r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
     reverse_means_pre_post = reverse_means_pre_post), n_row, "es_from_means_sd_pre_post")
   list2env(.a, environment())
+  # An SD that is negative or not finite is impossible and is read as missing BEFORE the
+  # row is found eligible: under 'bonett' the endpoint SD enters the variance only, so
+  # mean_sd_exp = -4 or Inf gave d, g, r and the log OR (without a standard error) where
+  # an SD left blank gives nothing (audit 2026-11-07, mM-05). Zero is kept: the
+  # mean-change routes call this function with both baseline SDs set to 0.
+  mean_pre_sd_exp <- .nonneg_or_na(mean_pre_sd_exp)
+  mean_sd_exp <- .nonneg_or_na(mean_sd_exp)
+  mean_pre_sd_nexp <- .nonneg_or_na(mean_pre_sd_nexp)
+  mean_sd_nexp <- .nonneg_or_na(mean_sd_nexp)
 
   g <- g_se <- g_ci_lo <- g_ci_up <-
     d <- d_se <- d_ci_lo <- d_ci_up <- rep(NA, length(mean_pre_exp))
