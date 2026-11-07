@@ -290,6 +290,8 @@
 #' es_from_sem(sem = 2.1, sem_ci_lo = 1.9, sem_ci_up = 2.4, n_sample = 120)
 es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measurements,
                         n_items, sem_basis, sem_to_es = "log", sem_df = "n") {
+  sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
+  sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)
   if (missing(sem_se)) sem_se <- NA_real_
   if (missing(sem_ci_lo)) sem_ci_lo <- NA_real_
@@ -331,6 +333,8 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
 #' es_from_sdc(sdc = 5.7, sdc_level = 95, n_sample = 400)
 es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measurements,
                         n_items, sem_basis, sem_to_es = "log", sem_df = "n") {
+  sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
+  sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)
   if (missing(sdc_level)) sdc_level <- NA_real_
   if (missing(sdc_ci_lo)) sdc_ci_lo <- NA_real_
@@ -378,6 +382,7 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
 #' es_from_sd_diff(sd_diff = 3.0, n_sample = 80)
 #' es_from_sd_diff(loa_lo = -6.3, loa_up = 5.5, n_sample = 80)
 es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log") {
+  sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   .sem_check_args(sem_to_es, "n")
   if (missing(sd_diff)) sd_diff <- NA_real_
   if (missing(loa_lo)) loa_lo <- NA_real_
@@ -408,19 +413,23 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #'   converted to a single-measurement ICC with the Spearman-Brown formula, since the
 #'   SEM of interest is that of a single score.
 #' @param k number of occasions or raters (ICC) or of items (alpha, omega): the k of
-#'   \code{sem_df = "nk"}, and of the conversion of an average-measures ICC.
+#'   \code{sem_df = "nk"}, and of the conversion of an average-measures ICC. For an ICC
+#'   whose \code{icc_type} gives the number of measurements (\code{"ICC(2,3)"}), that
+#'   number is used when \code{k} is missing, and a different \code{k} gives \code{NA}.
 #' @param reliability_type \code{"icc"}, \code{"alpha"} or \code{"omega"}.
 #' @param icc_type ICC type, as in \code{\link{es_from_icc}} (default agreement).
 #' @param alpha_type,omega_matrix,omega_type the type of coefficient, as in
 #'   \code{\link{es_from_cronbach_alpha}} and \code{\link{es_from_omega}} (optional). A
 #'   coefficient that is not the reliability of the observed score gives no SEM: see
-#'   Details.
+#'   Details. A value that cannot be read is treated as unspecified, with a warning.
 #' @param retest_mean_diff the mean difference between the two occasions of a test-retest
 #'   ICC (\eqn{\bar d}, either sign), optional. With an absolute-agreement ICC measured on
 #'   two occasions (\code{k = 2} or missing) the SEM becomes
 #'   \eqn{\sqrt{SD^2 + \bar d^2 / 2} \sqrt{1 - ICC}}, the agreement SEM, where
-#'   \eqn{SD \sqrt{1 - ICC}} alone sits below it (see Details). Ignored for a consistency
-#'   ICC, for more than two occasions and for alpha and omega.
+#'   \eqn{SD \sqrt{1 - ICC}} alone sits below it. \code{scale_sd} is then the SD of one
+#'   occasion or the SDs of the two occasions pooled, not the SD of all the scores of both
+#'   occasions taken together (see Details). Ignored for a consistency ICC, for more than
+#'   two occasions and for alpha and omega.
 #'
 #' @details
 #' An ICC-based SEM measures error across occasions or raters. An alpha- or
@@ -435,12 +444,16 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #'
 #' The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}, computed with an
 #' absolute-agreement ICC and the SD pooled over the test and retest scores, as the
-#' agreement SEM (Mokkink et al., 2024). An SD that does not contain the systematic
-#' difference between the occasions, such as the SD of one occasion or the two
-#' occasions' SDs pooled, makes the product fall short of the agreement SEM (7.93
-#' against 8.15 in the example of de Vet et al., 2006). For two occasions, give the mean
-#' difference between them in
-#' \code{retest_mean_diff}: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}.
+#' agreement SEM (Mokkink et al., 2024). When the occasions differ systematically, the
+#' product falls short of the agreement SEM whichever SD is used. The SD of one occasion,
+#' or the SDs of the two occasions pooled, leaves out the variance of the systematic
+#' difference between the occasions (7.93 against 8.15 in the example of de Vet et al.,
+#' 2006), and the SD of all the scores of both occasions taken together contains only
+#' half of that variance. For two occasions, give the mean difference between them in
+#' \code{retest_mean_diff}, with \code{scale_sd} the SD of one occasion or the SDs of the
+#' two occasions pooled: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}},
+#' the agreement SEM. With the SD of all the scores, which already contains part of the
+#' difference, this correction would overstate the SEM.
 #' Neither form repairs the standard error when the occasions are a random facet: the
 #' occasion variance then rests on a single degree of freedom, and the standard error
 #' is too small, more so as n grows. \code{summary(flags = TRUE)} notes this on
@@ -492,6 +505,8 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
                                    icc_type, alpha_type, omega_matrix, omega_type,
                                    retest_mean_diff,
                                    sem_to_es = "log", sem_df = "n") {
+  sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
+  sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)
   reliability_type <- match.arg(reliability_type)
   if (missing(n_sample)) n_sample <- NA_real_
@@ -515,7 +530,14 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
     # the Spearman-Brown step-down, so read as the default single-measures agreement it
     # gave a 37% too small SEM in silence. convert_df() stores the column normalised (an
     # unreadable cell as a blank, which V49 names), so its runs do not see the warning.
+    # The k an ICC(a,b) label states fills a blank k, and a label that disagrees with k
+    # leaves the row without an SEM, as in es_from_icc() (Q-P3-1 of the audit of
+    # 2026-11-06). convert_df() fills n_measurements before it stores the label normalised.
+    lk <- .icc_k_from_label(a$icc_type, kk)
+    .icc_k_clash_warning(a$icc_type, kk, lk$clash, what = "ICC")
+    kk[lk$filled] <- lk$label_k[lk$filled]
     it <- .normalise_icc_type(a$icc_type, warn = TRUE)
+    rho[.icc_is_average(it) & lk$clash] <- NA_real_
     avg <- .icc_is_average(it) & is.finite(kk) & kk >= 2 & is.finite(rho)
     rho[avg] <- .icc_step_down(rho[avg], kk[avg])
     rho[.icc_is_average(it) & !avg] <- NA_real_         # an average ICC needs its k
@@ -540,11 +562,16 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
     # the group factors as error; the asymptotic omega is that of an infinitely long
     # test. Measured on the COLIVE RCADS sheet: 34 such rows gave an "SEM" with nothing
     # but the generic C11 note (audit 2026-09-27, C-1). V59 names the refused rows.
+    # The three labels decide whether an SEM is returned, as icc_type decides the
+    # step-down, so an unreadable one warns on a direct call as icc_type does (nC-03 of
+    # the audit of 2026-11-06; D-12 had given the warning to icc_type alone). convert_df()
+    # stores the columns normalised, and V61 names such a cell there, so its runs do not
+    # see the warning.
     not_score <- if (identical(reliability_type, "alpha")) {
-      .normalise_alpha_type(a$alpha_type, warn = FALSE) %in% "polychoric"
+      .normalise_alpha_type(a$alpha_type, warn = TRUE) %in% "polychoric"
     } else {
-      .normalise_omega_matrix(a$omega_matrix, warn = FALSE) %in% "polychoric" |
-        .normalise_omega_type(a$omega_type, warn = FALSE) %in%
+      .normalise_omega_matrix(a$omega_matrix, warn = TRUE) %in% "polychoric" |
+        .normalise_omega_type(a$omega_type, warn = TRUE) %in%
           c("hierarchical", "hierarchical_subscale", "asymptotic")
     }
     rho[not_score] <- NA_real_
@@ -610,6 +637,7 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 #' sem_backtransform(log(2.1), level = 0.90, z = 1.64)
 sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
                               pi_type = "riley", z = NULL) {
+  sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   .sem_check_args(sem_to_es, "n")
   .check_pi_type(pi_type)
   if (is.null(z)) {
@@ -664,7 +692,8 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 #' @param x an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of SEM
 #'   estimates from \code{convert_df(measure = "sem")}. As in
 #'   \code{\link{reliability_heterogeneity}}, the variances of nested random effects are
-#'   added, and a fit with one between-study variance per level of a factor is refused.
+#'   added, and a fit with one between-study variance per level of a factor, or a
+#'   location-scale model (\code{rma()} with \code{scale}), is refused.
 #' @param mic one or more minimal important changes, in score units (the metric of the
 #'   SEM: raw score, not a T-score, unless the SEMs are).
 #' @param level,z the confidence level of the SDC and its critical value, as in
@@ -714,6 +743,7 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 #' }
 sdc_mic_probability <- function(x, mic, level = 0.95, z = NULL, sem_to_es = "log",
                                 pi_type = "riley") {
+  sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   .sem_check_args(sem_to_es, "n")
   .check_pi_type(pi_type)
   .check_int_only_rma(x, "SEM estimates")

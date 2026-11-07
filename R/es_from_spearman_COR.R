@@ -83,6 +83,10 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
                                  n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                  sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                  reverse_spearman_r) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar rho beside vector arm sizes gave every row row 1's n_sample through the
   # length-1 ifelse() below, hence row 1's SE (2026-11-02).
   .recycle_present_args(c("spearman_r", "n_sample", "n_exp", "n_nexp", "sd_iv",
@@ -118,7 +122,8 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   # direct call supplying only n_exp/n_nexp gets the same delta-method r/z SEs
   # (and corrected d/g/OR SEs) as the equivalent n_sample call, instead of NA
   # r_se/z_se next to uncorrected SMD SEs.
-  n_sample <- ifelse(is.na(n_sample), n_exp + n_nexp, n_sample)
+  # an arm of 0 or fewer gives no total (audit 2026-11-06, nA-05), see .total_from_arms()
+  n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
 
   # Rupinski & Dunlap (1996). A Spearman rho of exactly +-1 maps to +-1, which
   # 2 * sin(pi / 6) misses by one ulp (0.9999999999999999): the boundary then went

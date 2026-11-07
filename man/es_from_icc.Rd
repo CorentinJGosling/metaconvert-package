@@ -27,14 +27,21 @@ es_from_icc(
 such as ICC(2,1); \code{"consistency"} for a consistency ICC such as ICC(3,1).
 Matching ignores case and punctuation, so \code{"ICC(2,1)"} and
 \code{"absolute agreement"} are read as the first and \code{"ICC(3,1)"} as the
-second. The model (one-way, two-way random or two-way mixed effects) and the
-definition (absolute agreement or consistency) are separate choices (McGraw &
-Wong, 1996), so a label such as \code{"two-way mixed effects, absolute agreement,
-single rater"} is read by its definition. A one-way model has absolute agreement
-only; a two-way model named without its definition is flagged and read as the
-default. Average-measures types (\code{"average"}, \code{"ICC(2,k)"},
-\code{"ICC(3,k)"}, or \code{"multiple raters"} as in Koo & Li, 2016) are also
-accepted, and are converted to a single-measurement ICC (see Details).}
+second, and a label may combine several such terms, separated by spaces or by
+punctuation (\code{"ICC(3,1) consistency"}). The model (one-way, two-way random or
+two-way mixed effects) and the definition (absolute agreement or consistency) are
+separate choices (McGraw & Wong, 1996), so a label such as \code{"two-way mixed
+effects, absolute agreement, single rater"} is read by its definition. A one-way
+model has absolute agreement only. A two-way model named without its definition is
+flagged and read as absolute agreement, the default; a unit named beside it still
+applies, so \code{"Two-Way Random, Average Measures"} is converted to a
+single-measurement ICC. Average-measures types (\code{"average"},
+\code{"ICC(2,k)"}, \code{"ICC(3,k)"}, a code such as \code{"ICC(2,3)"} for the mean
+of three ratings, or \code{"multiple raters"} as in Koo & Li, 2016) are also
+accepted, and are converted to a single-measurement ICC with k =
+\code{n_measurements} (see Details). A label that gives the number of measurements,
+such as \code{"ICC(2,3)"} or \code{"average of 3 raters"}, supplies k when
+\code{n_measurements} is missing.}
 
 \item{icc_se}{standard error of the ICC, on the natural (raw ICC) scale. Optional.
 When supplied, it takes precedence over the \eqn{(n, k)} formula.}
@@ -136,8 +143,12 @@ An average-measures ICC (ICC(2,k) or ICC(3,k)) describes the mean of k
 measurements. It is converted to a single-measurement ICC with the inverse
 Spearman-Brown formula
 \deqn{ICC_1 = \frac{ICC_k}{k - (k - 1) ICC_k}}
-which needs \code{n_measurements}: without it, the row is set to \code{NA} and
-flagged. Entered as a single-measurement ICC, an ICC(2,k) would overstate the
+which needs k, the number of measurements averaged. It is \code{n_measurements}, or
+the number in a label such as \code{"ICC(2,3)"}, which by definition is the number of
+ratings averaged (Shrout & Fleiss, 1979). Without either, the row is set to \code{NA}
+and flagged, and so is a row whose label and \code{n_measurements} give two different
+numbers, since which one is right cannot be told. Entered as a single-measurement
+ICC, an ICC(2,k) would overstate the
 reliability by up to 1.9 log units with an almost unchanged standard error, so
 nothing downstream would reveal it. An average-measures estimate or limit can be
 below -1 before the conversion. A single-measurement ICC below the lowest value its

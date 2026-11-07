@@ -30,7 +30,9 @@ SEM of interest is that of a single score.}
 \item{n_sample}{number of participants the SEM was estimated on}
 
 \item{k}{number of occasions or raters (ICC) or of items (alpha, omega): the k of
-\code{sem_df = "nk"}, and of the conversion of an average-measures ICC.}
+\code{sem_df = "nk"}, and of the conversion of an average-measures ICC. For an ICC
+whose \code{icc_type} gives the number of measurements (\code{"ICC(2,3)"}), that
+number is used when \code{k} is missing, and a different \code{k} gives \code{NA}.}
 
 \item{reliability_type}{\code{"icc"}, \code{"alpha"} or \code{"omega"}.}
 
@@ -39,14 +41,16 @@ SEM of interest is that of a single score.}
 \item{alpha_type, omega_matrix, omega_type}{the type of coefficient, as in
 \code{\link{es_from_cronbach_alpha}} and \code{\link{es_from_omega}} (optional). A
 coefficient that is not the reliability of the observed score gives no SEM: see
-Details.}
+Details. A value that cannot be read is treated as unspecified, with a warning.}
 
 \item{retest_mean_diff}{the mean difference between the two occasions of a test-retest
 ICC (\eqn{\bar d}, either sign), optional. With an absolute-agreement ICC measured on
 two occasions (\code{k = 2} or missing) the SEM becomes
 \eqn{\sqrt{SD^2 + \bar d^2 / 2} \sqrt{1 - ICC}}, the agreement SEM, where
-\eqn{SD \sqrt{1 - ICC}} alone sits below it (see Details). Ignored for a consistency
-ICC, for more than two occasions and for alpha and omega.}
+\eqn{SD \sqrt{1 - ICC}} alone sits below it. \code{scale_sd} is then the SD of one
+occasion or the SDs of the two occasions pooled, not the SD of all the scores of both
+occasions taken together (see Details). Ignored for a consistency ICC, for more than
+two occasions and for alpha and omega.}
 
 \item{sem_to_es}{\code{"log"} (default): the analysis scale is
 \eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)} (metafor's \code{"SDLN"} at
@@ -77,12 +81,16 @@ two kinds.
 
 The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}, computed with an
 absolute-agreement ICC and the SD pooled over the test and retest scores, as the
-agreement SEM (Mokkink et al., 2024). An SD that does not contain the systematic
-difference between the occasions, such as the SD of one occasion or the two
-occasions' SDs pooled, makes the product fall short of the agreement SEM (7.93
-against 8.15 in the example of de Vet et al., 2006). For two occasions, give the mean
-difference between them in
-\code{retest_mean_diff}: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}.
+agreement SEM (Mokkink et al., 2024). When the occasions differ systematically, the
+product falls short of the agreement SEM whichever SD is used. The SD of one occasion,
+or the SDs of the two occasions pooled, leaves out the variance of the systematic
+difference between the occasions (7.93 against 8.15 in the example of de Vet et al.,
+2006), and the SD of all the scores of both occasions taken together contains only
+half of that variance. For two occasions, give the mean difference between them in
+\code{retest_mean_diff}, with \code{scale_sd} the SD of one occasion or the SDs of the
+two occasions pooled: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}},
+the agreement SEM. With the SD of all the scores, which already contains part of the
+difference, this correction would overstate the SEM.
 Neither form repairs the standard error when the occasions are a random facet: the
 occasion variance then rests on a single degree of freedom, and the standard error
 is too small, more so as n grows. \code{summary(flags = TRUE)} notes this on

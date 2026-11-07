@@ -87,6 +87,12 @@ composite arm. A missing sample size is first recovered from the arm's own
 2x2 cells when both are known (\code{n = events + non-events}); otherwise
 the pooled sample size, and with it \code{n_sample} and every n-weighted
 statistic, is \code{NA}.
+\item The direction flags (\code{reverse_means}, \code{reverse_2x2},
+\code{reverse_mean_change}, ...) must be the same on the rows pooled. Where one
+differs, the pooled statistics read under it (the means, SDs and SEs for
+\code{reverse_means}, the event counts for \code{reverse_2x2}, ...) are set to
+\code{NA} and named in a warning: arms of one comparison are read in one
+direction, and which row is right cannot be told.
 }
 Returns one row per multi-arm group.
 
@@ -143,7 +149,16 @@ row carries means and SDs, and \code{\link{convert_df}} computes these rows with
 means + SD method (\code{info_used = "means_sd"}). Like the median methods, the
 conversion assumes a roughly normal outcome; a warning names the converted arms. An
 arm whose quantiles are out of order (a minimum above the first quartile, say) is not
-converted.
+converted. The means + SD method reads the direction of the effect from
+\code{reverse_means}, so a converted row takes in \code{reverse_means} the value it has in
+\code{reverse_med}, and \code{reverse_med} is set to \code{FALSE} on it; a warning names the rows
+where the two columns were given different values.
+
+Rows marked in the \code{discard} column (read as \code{\link[=convert_df]{convert_df()}} reads it: \code{TRUE}, 1,
+\code{"yes"} or \code{"remove"}) are left out of the pooling and of the split, and returned
+unchanged so that \code{\link[=convert_df]{convert_df()}} removes them. A warning names them, and another names
+the shared arm's values when they are given only on a marked row, since the rows kept
+then have none of them.
 }
 \examples{
 # Two experimental arms vs one shared control

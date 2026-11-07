@@ -67,6 +67,9 @@
 #' @examples
 #' es_from_etasq(etasq = 0.28, n_exp = 20, n_nexp = 22)
 es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_etasq) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("etasq", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_etasq"),
                         environment(), "es_from_etasq")
@@ -191,6 +194,9 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 #' es_from_etasq_adj(etasq_adj = 0.28, n_cov_ancova = 3, cov_outcome_r = 0.2, n_exp = 20, n_nexp = 22)
 es_from_etasq_adj <- function(etasq_adj, n_exp, n_nexp, n_cov_ancova, cov_outcome_r,
                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_etasq) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("etasq_adj", "n_exp", "n_nexp", "n_cov_ancova", "cov_outcome_r",
                           "smd_to_cor", "smd_var", "reverse_etasq"),

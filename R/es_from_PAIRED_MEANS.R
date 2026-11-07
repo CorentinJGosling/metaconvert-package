@@ -135,6 +135,9 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
                                       pre_post_to_smd = "bonett",
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # The per-row method arguments are recycled with the data: a pre_post_to_smd or
   # smd_var of a length other than 1 or the row count went into data.frame() below,
   # which recycles any divisor of the row count without a word (audit 2026-11-02b A-05).
@@ -376,6 +379,9 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
                                       pre_post_to_smd = "bonett",
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_se_exp", "mean_se_exp",
                           "mean_pre_nexp", "mean_nexp", "mean_pre_se_nexp", "mean_se_nexp",
@@ -550,6 +556,9 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
                                       pre_post_to_smd = "bonett", max_asymmetry = 10,
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
                           "mean_ci_lo_exp", "mean_ci_up_exp", "mean_pre_nexp", "mean_nexp",

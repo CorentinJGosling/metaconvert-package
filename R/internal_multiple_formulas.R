@@ -2386,7 +2386,12 @@
   # Pearson r (the default); a partial correlation passes 1/(N - q - 3) (audit
   # 2026-11-02b, C-01).
   if (is.null(var_z)) var_z <- 1 / (n_sample - 3)
-  var_z <- ifelse(is.na(var_z), 1 / (n_sample - 3), var_z)
+  # A variance of z that is not finite and positive is undefined (n_sample <= 3 for a
+  # Pearson r, one residual df for a partial r): no SE, rather than the 1/(N - 3) of a
+  # Pearson r in place of a partial r's NA (audit 2026-11-06, nB-05) or an SE of Inf /
+  # NaN at N = 3 / 2 (nB-06). The callers blank the defaulted SE .es_from_d() would put
+  # in its place.
+  var_z <- ifelse(!is.na(var_z) & is.finite(var_z) & var_z > 0, var_z, NA_real_)
   sx_term <- ifelse(sx_estimated, r^2 / (2 * (n_sample - 1)), 0)
   abs(increase_sd) / sqrt(1 - r^2) * sqrt(var_z + sx_term)
 }

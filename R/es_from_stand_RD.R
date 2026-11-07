@@ -74,6 +74,10 @@ es_from_rd_se <- function(rd, rd_se,
                           baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
                           reverse_rd) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
 
   if (missing(rd)) rd <- rep(NA_real_, length(rd_se))
   if (missing(rd_se)) rd_se <- rep(NA_real_, length(rd))
@@ -233,6 +237,10 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
                           baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
                           reverse_rd) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
 
   if (missing(rd)) rd <- rep(NA_real_, length(rd_ci_lo))
   if (missing(rd_ci_lo)) rd_ci_lo <- rep(NA_real_, length(rd))
@@ -324,6 +332,10 @@ es_from_rd_pval <- function(rd, rd_pval,
                             baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls, n_sample,
                             reverse_rd_pval) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
 
   if (missing(rd)) rd <- rep(NA_real_, length(rd_pval))
   if (missing(rd_pval)) rd_pval <- rep(NA_real_, length(rd))

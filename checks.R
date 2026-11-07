@@ -177,7 +177,16 @@ PKG_ROOT <- .check_package_root()
 ## test-audit-2026-11-02b-secondary.R), archived 7360 (+6, test-median-ordering.R
 ## re-epingle) ; sims 1826 une fois regeneres les neuf agregats qui enregistrent
 ## R/internal_flags.R (04, 05, 06, 09a, 09b, 10a, 10b, 10c x2), perimes d'ici la.
-BASELINE <- c(main = 13823L, archived = 7360L, sims = 1826L)
+## 2026-11-07 (corrections de l'audit du diff d2d8d14..8b318e1, non commitees) : main 14289
+## (+466, test-audit-2026-11-06-p1 a -p5 ; re-epingles test-flags-score-range.R,
+## test-audit-2026-11-02b-fx3.R, -fx4a.R), archived 7360 (test-V28-V29-range-checks.R
+## re-epingle, meme compte) ; sims 1826 une fois regeneres les 28 agregats perimes
+## (01a a 09b, 10a a 10c, 12a a 14).
+## 2026-11-07, plus tard (les cinq questions decidees par le mainteneur, non commitees) :
+## main 15919 (+1630 : le balayage des tailles de groupe de test-input-guards.R, 1588, et
+## test-audit-2026-11-06-decisions.R, 42), archived 7360 ; sims 1826 une fois regeneres les
+## 41 agregats, tous perimes (la garde des tailles touche les fichiers de 90 routes).
+BASELINE <- c(main = 15919L, archived = 7360L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

@@ -86,7 +86,7 @@ The risk ratio read from a reconstructed table assumes that its margins were obs
 (a cohort study, a trial or a cross-sectional sample). For a case-control study, whose
 numbers of cases and controls are set by the design, only the OR is estimable: use
 \code{or_to_rr = "transpose"} for a rare outcome, or \code{"grant"} with the risk of the outcome
-in the source population.
+among the non-exposed in the source population (\code{baseline_risk}).
 }
 \note{
 When \code{n_exp} and \code{n_nexp} are supplied beside \code{n_cases} (or \code{n_controls}), the four

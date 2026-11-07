@@ -58,6 +58,9 @@
 #' )
 es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("mean_exp", "mean_nexp", "mean_sd_exp", "mean_sd_nexp", "n_exp", "n_nexp",
@@ -180,6 +183,9 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #' )
 es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("mean_exp", "mean_nexp", "mean_se_exp", "mean_se_nexp", "n_exp", "n_nexp",
@@ -256,6 +262,9 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
                                     mean_ci_lo_exp, mean_ci_up_exp,
                                     mean_ci_lo_nexp, mean_ci_up_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("mean_exp", "mean_nexp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_ci_lo_nexp",

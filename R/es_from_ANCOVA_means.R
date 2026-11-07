@@ -93,6 +93,9 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
                                     ancova_mean_sd_exp, ancova_mean_sd_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized from
   # it: a scalar ancova_mean_exp gave every row row 1's md and md interval (2026-11-02).
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp",
@@ -222,6 +225,9 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
                                     ancova_mean_se_exp, ancova_mean_se_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp",
                         "ancova_mean_se_exp", "ancova_mean_se_nexp", "cov_outcome_r",
                         "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_ancova_means"),
@@ -332,6 +338,9 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
                                     ancova_mean_nexp, ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_ci_lo_exp",
                         "ancova_mean_ci_up_exp", "ancova_mean_nexp", "ancova_mean_ci_lo_nexp",
                         "ancova_mean_ci_up_nexp", "cov_outcome_r", "n_cov_ancova",
@@ -440,6 +449,9 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
                                                ancova_mean_sd_pooled, cov_outcome_r,
                                                n_cov_ancova, n_exp, n_nexp,
                                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled", "cov_outcome_r",
@@ -573,6 +585,9 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_nexp,
                                                  mean_sd_pooled, cov_outcome_r, n_cov_ancova,
                                                  n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("ancova_mean_exp", "ancova_mean_nexp", "mean_sd_pooled", "cov_outcome_r",

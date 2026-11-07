@@ -88,6 +88,9 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              pre_post_to_smd = "cooper",
                              reverse_paired_t) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # per-row arguments are recycled to the row count (see .recycle_rows()): a scalar
   # paired_t_exp beside a vector n used to truncate g to row 1 through ifelse(). The two
   # correlations and the reverse flag are per-row too: a vector r beside a scalar t gave
@@ -252,6 +255,9 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
                                   reverse_paired_t_pval,
                                   reverse_paired_t_pval_exp,
                                   reverse_paired_t_pval_nexp) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument, the three direction flags included, recycled first: a flag
   # vector beside scalar p-values was refused (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("paired_t_pval_exp", "paired_t_pval_nexp", "n_exp", "n_nexp",
@@ -399,6 +405,9 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
                              reverse_paired_f,
                              reverse_paired_f_exp,
                              reverse_paired_f_nexp) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument, the three direction flags included, recycled first: a flag
   # vector beside scalar F values was refused (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("paired_f_exp", "paired_f_nexp", "n_exp", "n_nexp",
@@ -551,6 +560,9 @@ es_from_paired_f_pval <- function(paired_f_pval_exp, paired_f_pval_nexp, n_exp, 
                                   reverse_paired_f_pval,
                                   reverse_paired_f_pval_exp,
                                   reverse_paired_f_pval_nexp) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument, the three direction flags included, recycled first: a flag
   # vector beside scalar p-values was refused (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("paired_f_pval_exp", "paired_f_pval_nexp", "n_exp", "n_nexp",

@@ -168,6 +168,11 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "name of the instrument the outcome was measured with (e.g. 'CGI-I', 'ABC irritability'): the SDs of rows with the same instrument are compared with each other - character",
     "lowest score the reported score can take, on the metric of the means entered (mean_exp, mean_pre_exp, ..., or scale_mean): 0 for the PHQ-9 total (0-27), 1 for the CGI-I (1-7). Not the lowest score observed in the sample, which is min_exp - numeric",
     "highest score the reported score can take, on the same metric: 27 for the PHQ-9 total, 7 for the CGI-I. Not the highest score observed in the sample, which is max_exp - numeric")
+  # The range bounds alone, for the converted sheets of the binary and correlation
+  # measures, which offer the means and SDs the range check reads under every measure
+  # (audit 2026-11-06, nA-14). The instrument is left out there: only the SD comparison
+  # of an SMD pool reads it.
+  bounds_score <- cols_score %in% c("score_min_possible", "score_max_possible")
 
   # rows to leave out of the analysis (read by convert_df(), not by a method)
   cols_discard = "discard"
@@ -602,7 +607,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
       "lowest score one item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for the PHQ-9) - numeric",
       "highest score one item can take (e.g. 5 for a 1-5 Likert, 3 for the PHQ-9) - numeric",
-      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check. Not the lowest score observed in the sample - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check when scale_metric is 'sum' or blank (a stated 'item_mean' or '0-100' decides). Not the lowest score observed in the sample - numeric",
       "highest score the scale score can take, on the metric of scale_mean (27 for the PHQ-9 total). Not the highest score observed in the sample - numeric",
       "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
 
@@ -627,7 +632,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "mean of the scale score in the sample, on the metric named in scale_metric (by default the total score, not the item mean) - numeric",
       "lowest score one item can take (0 or 1; e.g. 1 for a 1-5 Likert, 0 for the PHQ-9) - numeric",
       "highest score one item can take (e.g. 5 for a 1-5 Likert, 3 for the PHQ-9) - numeric",
-      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check. Not the lowest score observed in the sample - numeric",
+      "lowest score the scale score can take, on the metric of scale_mean (0 for the PHQ-9 total, 0-27); with score_max_possible it replaces the item range for the floor-effect check when scale_metric is 'sum' or blank (a stated 'item_mean' or '0-100' decides). Not the lowest score observed in the sample - numeric",
       "highest score the scale score can take, on the metric of scale_mean (27 for the PHQ-9 total). Not the highest score observed in the sample - numeric",
       "metric of scale_mean: 'sum' (the sum of the item scores, the default when blank), 'item_mean' (the mean of the item scores) or '0-100' (a score rescaled to 0-100, as the WHODAS) - character")
 
@@ -639,7 +644,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "lower bound of the 95% CI of the ICC (natural scale) - numeric",
       "upper bound of the 95% CI of the ICC (natural scale) - numeric",
       "number of measurements or raters - numeric",
-      "ICC type: 'agreement' (ICC(2,1)), 'consistency' (ICC(3,1)), or the average-measures forms 'ICC(2,k)' / 'ICC(3,k)' - character")
+      "ICC type: 'agreement' (ICC(2,1)), 'consistency' (ICC(3,1)), or the average-measures forms 'ICC(2,k)' / 'ICC(3,k)'; a form with a number, such as 'ICC(2,3)', gives n_measurements when it is blank - character")
 
     # Standard error of measurement (measure = "sem"). Six routes feed it: a reported
     # SEM, a reported SDC/MDC, the SD of test-retest differences or the Bland-Altman
@@ -674,7 +679,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "standard deviation of the scale score in the sample the reliability was estimated on (for SEM = SD x sqrt(1 - reliability)) - numeric",
       "number of participants the scale_sd was computed on, when the source says it differs from n_sample (an SD from the full sample beside an ICC from a retest subsample, which summary(flags = TRUE) notes) - numeric",
       "intraclass correlation coefficient (test-retest or inter-rater) - numeric",
-      "ICC type: 'agreement' (ICC(2,1)), 'consistency' (ICC(3,1)), or the average-measures forms 'ICC(2,k)' / 'ICC(3,k)', which are stepped down to one measurement - character",
+      "ICC type: 'agreement' (ICC(2,1)), 'consistency' (ICC(3,1)), or the average-measures forms 'ICC(2,k)' / 'ICC(3,k)', which are stepped down to one measurement; a form with a number, such as 'ICC(2,3)', gives n_measurements when it is blank - character",
       "number of measurement occasions or raters behind the ICC or the SEM - numeric",
       "mean difference between the two occasions of a test-retest ICC (either sign); with an agreement ICC over two occasions the SEM becomes sqrt(SD^2 + d^2/2) x sqrt(1 - ICC), the agreement SEM; ignored for a consistency ICC or more than two occasions - numeric",
       "Cronbach's alpha of the scale in the same sample - numeric",
@@ -789,7 +794,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
                              inf_or, inf_rr, inf_rd,
-                             inf_means_post,
+                             inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
                              inf_pre_means, inf_paired_statistics,
                              inf_ancova_mean, inf_ancova_stat, inf_med,
@@ -797,7 +802,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
                            cols_or, cols_rr, cols_rd,
-                           cols_means_post,
+                           cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
                            cols_pre_means, cols_paired_statistics,
                            cols_ancova_mean, cols_ancova_stat, cols_med,
@@ -836,7 +841,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
         dat = data.frame(t(c(inf_req, inf_sample, inf_r,
                              inf_cases, inf_2x2,
                              inf_or,
-                             inf_means_post,
+                             inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
                              inf_pre_means, inf_paired_statistics,
                              inf_ancova_mean, inf_ancova_stat, inf_med,
@@ -844,7 +849,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
         colnames(dat) <- c(cols_req, cols_sample, cols_r,
                            cols_cases, cols_2x2,
                            cols_or,
-                           cols_means_post,
+                           cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
                            cols_pre_means, cols_paired_statistics,
                            cols_ancova_mean, cols_ancova_stat, cols_med,

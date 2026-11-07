@@ -114,8 +114,11 @@ test_that("D-02, D-03: icc_type reads the model and the definition as two axes",
                      "consistency_average", "agreement_average"))
   # a two-way model named alone does not say which definition was used: unread (flagged),
   # and the default applies; the Shrout & Fleiss codes keep their documented reading
-  expect_true(all(is.na(.icc_type_resolve(c("two-way random", "Two-Way Mixed",
-                                            "two-way mixed effects, average measures")))))
+  expect_true(all(is.na(.icc_type_resolve(c("two-way random", "Two-Way Mixed")))))
+  # ... but the average unit named beside it is read, as the default definition, so that the
+  # ICC is stepped down (nC-01 of the audit of 2026-11-06, Q4 of the maintainer)
+  expect_identical(.icc_type_resolve("two-way mixed effects, average measures"),
+                   "agreement_average")
   expect_true(all(.icc_type_unrecognised(c("two-way random", "two-way mixed"))))
   expect_identical(.icc_type_model_only(c("two-way mixed", "Two-Way Random, Average Measures",
                                           "banana", "agreement", NA,
@@ -328,9 +331,11 @@ test_that("D-08: fisher_tf gives a consistency ICC the exact variance of ln(F)/2
 
 # ---------------------------------------------------------------------------------------
 test_that("D-12: es_from_sd_reliability() names an unreadable icc_type on a direct call", {
+  # 'ICC(2,3)' is read as ICC(2,k) since nC-02 of the audit of 2026-11-06: a code that no
+  # table holds stands for the unreadable label
   expect_warning(r <- es_from_sd_reliability(scale_sd = 6, reliability = 0.9, n_sample = 100,
                                              k = 3, reliability_type = "icc",
-                                             icc_type = "ICC(2,3)"),
+                                             icc_type = "ICC(4,1)"),
                  "Unrecognised icc_type")
   expect_equal(r$sem_natural, 6 * sqrt(1 - 0.9), tolerance = 1e-12)   # read as the default
   expect_no_warning(es_from_sd_reliability(scale_sd = 6, reliability = 0.9, n_sample = 100,
@@ -338,7 +343,7 @@ test_that("D-12: es_from_sd_reliability() names an unreadable icc_type on a dire
                                            icc_type = "ICC(2,k)"))
   # convert_df() stores the column normalised, so its run does not repeat the warning
   d <- data.frame(study_id = "a", icc = 0.9, scale_sd = 6, n_sample = 100, n_measurements = 3,
-                  icc_type = "ICC(2,3)")
+                  icc_type = "ICC(4,1)")
   w <- testthat::capture_warnings(convert_df(d, measure = "sem", verbose = FALSE))
   expect_false(any(grepl("Unrecognised icc_type", w, fixed = TRUE)))
 })

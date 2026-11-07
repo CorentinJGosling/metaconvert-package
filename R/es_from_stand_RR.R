@@ -92,6 +92,9 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls,
                           rr_to_or = "metaumbrella",
                           reverse_rr) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # Recycle every per-row argument first: a scalar rr beside a vector SE let a
   # length-1 reverse flag truncate the ifelse() results to row 1, and the later
   # data-frame assignment repeated row 1's RD/NNT/CI into row 2 (audit 2026-09-19 F7).
@@ -329,6 +332,9 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_up, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, rr_to_or = "metaumbrella",
                           max_asymmetry = 10, reverse_rr) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   .recycle_present_args(c("rr", "rr_ci_lo", "rr_ci_up", "logrr", "logrr_ci_lo", "logrr_ci_up",
                           "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
                           "reverse_rr"),
@@ -458,6 +464,9 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
                             rr_to_or = "metaumbrella",
                             reverse_rr_pval) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   .recycle_present_args(c("rr", "logrr", "rr_pval", "baseline_risk", "n_exp", "n_nexp",
                           "n_cases", "n_controls", "reverse_rr_pval"),
                         environment(), "es_from_rr_pval")

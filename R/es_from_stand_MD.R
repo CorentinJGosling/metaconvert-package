@@ -51,6 +51,9 @@
 #' es_from_md_sd(md = 4, md_sd = 2, n_exp = 20, n_nexp = 22)
 es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                           smd_var = "borenstein", reverse_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("md", "md_sd", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
@@ -139,6 +142,9 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' es_from_md_se(md = 4, md_se = 2, n_exp = 20, n_nexp = 22)
 es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                           smd_var = "borenstein", reverse_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("md", "md_se", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
                         environment(), "es_from_md_se")
@@ -215,6 +221,9 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                           max_asymmetry = 10, reverse_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("md", "md_ci_lo", "md_ci_up", "n_exp", "n_nexp", "smd_to_cor",
                           "smd_var", "reverse_md"),
@@ -292,6 +301,9 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
 #' es_from_md_pval(md = 4, md_pval = 0.024, n_exp = 20, n_nexp = 22)
 es_from_md_pval <- function(md, md_pval, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                             smd_var = "borenstein", reverse_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled before qt() can recycle the p-value silently
   # (audit 2026-11-02b MAIN-01)
   .recycle_present_args(c("md", "md_pval", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),

@@ -27,7 +27,7 @@ Prints the data frame returned by \code{\link[=summary.metaConvert]{summary.meta
 \examples{
 ### print the results of an object of class metaConvert
 # (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
-# and two rows that the input checks flag as invalid: see ?df.haza)
+# and three rows that the input checks flag as invalid: see ?df.haza)
 convert_df(df.haza, measure = "g")
 }
 \seealso{

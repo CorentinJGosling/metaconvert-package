@@ -127,7 +127,7 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
                                    alpha_to_es = "bonett",
                                    alpha_se_source = "closed_form") {
 
-  alpha_se_source <- match.arg(alpha_se_source, c("closed_form", "reported"))
+  alpha_se_source <- match.arg(.fold_choice(alpha_se_source), c("closed_form", "reported"))
 
   len <- length(cronbach_alpha)
   if (missing(n_sample)) n_sample <- rep(NA, len)
@@ -170,6 +170,7 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   ci_lo[!is.na(ci_lo) & ci_lo > 1] <- NA_real_
   ci_up[!is.na(ci_up) & ci_up > 1] <- NA_real_
 
+  alpha_to_es <- .fold_choice(alpha_to_es)      # case and spaces, as convert_df() (Q5)
   if (!alpha_to_es %in% c("bonett", "raw", "hakstian_whalen")) {
     stop(paste0("'", alpha_to_es, "' not in tolerated values for the 'alpha_to_es' argument. ",
                 "Possible inputs are: 'bonett', 'raw', 'hakstian_whalen'"))

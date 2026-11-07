@@ -191,10 +191,24 @@
 # routes carried the older n_sample / 2 fill on top of a known arm. One definition,
 # used by all of them, so the same design entered in any of the three forms lands on
 # the same df.
+# The total completed from the two arms when n_sample is missing, and only from two arms
+# of more than zero participants. The rule .check_data() applies since S12 (2026-11-05):
+# an arm of 0 or fewer is not a group, so its sum with the other arm is a total the user
+# never entered. The routes that complete n_sample themselves (here, the correlation and
+# regression routes) still summed them, so under correct_inputs = FALSE and in a direct
+# call n_exp = -10 beside n_nexp = 50 gave r a standard error at n = 40 (audit
+# 2026-11-06, nA-05). An n_sample the user entered is kept, and so are arms derived from
+# it (an arm of 0 derived from n_exp = n_sample is a valid user row, B-04 of 2026-11-02).
+.total_from_arms <- function(n_sample, n_exp, n_nexp) {
+  arms_ok <- !is.na(n_exp) & !is.na(n_nexp) & n_exp > 0 & n_nexp > 0
+  ifelse(!is.na(n_sample), n_sample, ifelse(arms_ok, n_exp + n_nexp, NA_real_))
+}
+
 .fill_arms <- function(n_exp, n_nexp, n_sample) {
   n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
   n_exp  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
-  n_sample <- ifelse(!is.na(n_sample), n_sample, n_exp + n_nexp)
+  # an arm of 0 or fewer gives no total (audit 2026-11-06, nA-05), see .total_from_arms()
+  n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
   n_exp <- ifelse(!is.na(n_exp), n_exp, n_sample / 2)
   n_nexp <- ifelse(!is.na(n_nexp), n_nexp, n_sample / 2)
   list(n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample)

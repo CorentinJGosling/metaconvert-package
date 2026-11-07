@@ -331,14 +331,16 @@
 #' - `sd_outlier_ratio` (default 5) and `sd_outlier_smd` (default `FALSE`): flag an
 #'   SD at least `sd_outlier_ratio` times below the pool median, for md and mdw, and
 #'   also for the SMDs with `sd_outlier_smd = TRUE` (off by default because SMD pools
-#'   mix instruments).
+#'   mix instruments). In an SMD pool, rows whose `instrument` column names the same
+#'   instrument, three at least, have their SDs compared with each other in the same
+#'   way, whatever the values of `sd_outlier_smd` and `sd_cv_outlier`;
+#'   `sd_outlier_ratio = Inf` turns this comparison off.
 #' - `sd_cv_outlier` (default `TRUE`) and `sd_cv_outlier_ratio` (default 3): in a d or
 #'   g pool, flag an SD that is at least `sd_cv_outlier_ratio` times below the pool
 #'   median both as it is and divided by its mean (the endpoint means). A standard
 #'   error entered as an SD is far too small on both counts, whereas another instrument
-#'   changes only the first. Rows whose `instrument` column names the same instrument,
-#'   three at least in a pool, are compared with each other instead, as in an md
-#'   pool (`sd_outlier_ratio`).
+#'   changes only the first. Rows compared within their instrument (see
+#'   `sd_outlier_ratio`) are not flagged by this check.
 #' - `direction_conflict_min` (2), `direction_conflict_pct` (10),
 #'   `direction_conflict_lone_pct` (20) and `direction_conflict_info` (`TRUE`): flag
 #'   a pool holding both significantly positive and significantly negative studies,
@@ -362,9 +364,9 @@
 #'   and confidence interval are flagged when their sample sizes differ by at least
 #'   this ratio, or when they belong to one pool and the three values are printed to
 #'   three decimals or more, and noted otherwise. The precision rule does not apply
-#'   to proportions, odds ratios, risk ratios and risk differences, whose interval
-#'   follows from the counts. Two studies reporting the same 2x2 table are flagged
-#'   too.
+#'   to proportions, odds ratios, risk ratios, risk differences and numbers needed to
+#'   treat, whose interval follows from the counts. Two studies reporting the same
+#'   2x2 table are flagged too.
 #' - `paired_as_indep_tol` (default 0.07): tolerance used to detect a within-subject
 #'   CI built with the standard error of two independent groups.
 #' - `range_sd_lo_mult`, `range_sd_hi_mult` (defaults 0.5, 2.5): band, in multiples
@@ -437,7 +439,7 @@
 #' \tabular{ll}{
 #'  \code{all_info*} \tab list of input data available in the dataset that was used to estimate any effect size measure.\cr
 #'  \tab \cr
-#'  \code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}), which records where the conversion started; the effect size itself is always on the requested scale. A log ratio (logor, logrr, logirr, loghr) is named by its ratio (or, rr, irr, hr) when the effect size is shown on the natural scale.\cr
+#'  \code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}, read as the conversion reads it: 'OR' and 'odds ratio' are or), or the requested measure when that label is empty, which records where the conversion started; the effect size itself is always on the requested scale. A log ratio (logor, logrr, logirr, loghr) is named by its ratio (or, rr, irr, hr) when the effect size is shown on the natural scale.\cr
 #'  \tab \cr
 #'  \code{info_measure*} \tab input data available to estimate the requested effect size measure.\cr
 #'  \tab \cr
@@ -577,7 +579,7 @@
 #' @examples
 #' ### generate a summary of the results of a metaConvert object
 #' # (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
-#' # and two rows that the input checks flag as invalid: see ?df.haza)
+#' # and three rows that the input checks flag as invalid: see ?df.haza)
 #' summary(
 #'   convert_df(df.haza, measure = "g"),
 #'   digits = 5)
@@ -1177,7 +1179,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
 #' @examples
 #' ### print the results of an object of class metaConvert
 #' # (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
-#' # and two rows that the input checks flag as invalid: see ?df.haza)
+#' # and three rows that the input checks flag as invalid: see ?df.haza)
 #' convert_df(df.haza, measure = "g")
 print.metaConvert <- function(x, digits = 3, ...) {
   # digits is a formal here: passed through '...', it collided with the digits = 3
@@ -1208,7 +1210,7 @@ print.metaConvert <- function(x, digits = 3, ...) {
 #' @examples
 #' ### get the full output as a dataframe
 #' # (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
-#' # and two rows that the input checks flag as invalid: see ?df.haza)
+#' # and three rows that the input checks flag as invalid: see ?df.haza)
 #' as.data.frame(convert_df(df.haza, measure = "g"))
 as.data.frame.metaConvert <- function(x, ...) {
   summary.metaConvert(x, ...)

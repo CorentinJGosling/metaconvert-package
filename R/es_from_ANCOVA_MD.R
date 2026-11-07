@@ -84,6 +84,9 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("ancova_md", "ancova_md_sd", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
@@ -202,6 +205,9 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first, reverse flag included (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("ancova_md", "ancova_md_se", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
                         "smd_to_cor", "smd_var", "reverse_ancova_md"),
@@ -307,6 +313,9 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first, reverse flag included (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up", "cov_outcome_r",
                         "n_cov_ancova", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
@@ -324,8 +333,12 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
   # then a negative SD, and finally a sign-flipped d while md keeps its original sign:
   # an effect size pointing the opposite way to the mean difference it came from. See
   # R/internal_guards.R.
-  n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
-  ancova_md_se <- .ci_width(ancova_md_ci_lo, ancova_md_ci_up) / (2 * qt(0.975, n_exp + n_nexp - 2 - n_cov_ancova))
+  # The refused count (.q_or_na()) serves the local qt() only: the count as received goes
+  # on to es_from_ancova_md_se(), whose .blank_ancova_md_no_df() must see a negative one
+  # to blank md as its siblings do. Passed as NA, md came back without an SE (audit
+  # 2026-11-06, nB-07; A-01 of 2026-11-02).
+  q_use <- .q_or_na(n_cov_ancova)   # see .q_or_na()
+  ancova_md_se <- .ci_width(ancova_md_ci_lo, ancova_md_ci_up) / (2 * qt(0.975, n_exp + n_nexp - 2 - q_use))
 
   es <- es_from_ancova_md_se(ancova_md = ancova_md,
                              ancova_md_se = ancova_md_se,
@@ -415,6 +428,9 @@ es_from_ancova_md_pval <- function(ancova_md, ancova_md_pval,
                                    n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    reverse_ancova_md) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled before qt() can recycle the p-value silently
   # (audit 2026-11-02b MAIN-01)
   .recycle_present_args(c("ancova_md", "ancova_md_pval", "cov_outcome_r", "n_cov_ancova",
@@ -428,9 +444,11 @@ es_from_ancova_md_pval <- function(ancova_md, ancova_md_pval,
   if (length(reverse_ancova_md) != length(ancova_md)) stop("The length of the 'reverse_ancova_md' argument is incorrectly specified.")
 
   ancova_md_pval <- .pval_or_na(ancova_md_pval)  # see .pval_or_na()
-  n_cov_ancova <- .q_or_na(n_cov_ancova)         # see .q_or_na()
+  # the count as received goes on to es_from_ancova_md_se(), see es_from_ancova_md_ci()
+  # (audit 2026-11-06, nB-07)
+  q_use <- .q_or_na(n_cov_ancova)                # see .q_or_na()
   t <- qt(p = ancova_md_pval / 2,
-          df = n_exp + n_nexp - 2 - n_cov_ancova,
+          df = n_exp + n_nexp - 2 - q_use,
           lower.tail = FALSE)
 
   ancova_md_se <- abs(ancova_md / t)

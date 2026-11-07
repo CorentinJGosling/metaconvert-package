@@ -117,7 +117,8 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'   external estimate, independent of \code{sd}; leave it out when both come from
 #'   the same sample (see Details).
 #' @param n_measurements k, the number of measurements behind the reliability (at
-#'   least 2), used only when \code{icc_se} is not supplied. For a test-retest or
+#'   least 2), used when \code{icc_se} is not supplied, and to convert an
+#'   average-measures ICC (see \code{icc_type}). For a test-retest or
 #'   inter-rater ICC it is the number of occasions or raters, and the default 2 is
 #'   right. For alpha or omega, set it to the number of items, \code{n_items}: under
 #'   the strict model the residual behind the SEM then has \eqn{(n - 1)(k - 1)}
@@ -125,9 +126,20 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'   \eqn{\sqrt{k - 1}} times the model's (6.8 times at 47 items). That model is
 #'   optimistic for Likert items (see Details). The SEM itself does not depend on k.
 #' @param icc_type for an ICC, its type, as in \code{\link{es_from_icc}}:
-#'   \code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It only
+#'   \code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It
 #'   decides how the check on \code{icc_se} described in Details reads the standard
-#'   error. Leave it out for an alpha or an omega passed as \code{reliability}.
+#'   error. An average-measures type (\code{"ICC(2,k)"}, \code{"ICC(3,k)"},
+#'   \code{"average measures"}) describes the mean of k measurements: the ICC is first
+#'   converted to a single-measurement ICC with the inverse Spearman-Brown formula
+#'   \eqn{ICC_1 = ICC_k / (k - (k - 1) ICC_k)}, with k = \code{n_measurements}, and
+#'   \code{icc_se} is converted with it, as in \code{\link{es_from_sd_reliability}}.
+#'   \code{sd} is then the SD of a single score, and the SEM that of a single
+#'   measurement. A label that gives the number of measurements, such as
+#'   \code{"ICC(2,3)"}, supplies k when \code{n_measurements} is not given. Without
+#'   either, or when the label and \code{n_measurements} give two different numbers,
+#'   such a row gives \code{NA}, with a warning. Leave \code{icc_type} out for an alpha
+#'   or an omega passed as
+#'   \code{reliability}.
 #'
 #' @details
 #' The standard error of measurement is
@@ -224,6 +236,9 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   # ROW 1's variance and interval over every row, and a reported 95% CI need not
   # contain its own point estimate. Same defect, and the same idiom, as the
   # recycling already carried by es_from_cronbach_alpha() and es_from_icc().
+  # whether k was given: the step-down of an average-measures ICC needs the k the study
+  # averaged over, not the test-retest default of 2 (nC-05, audit of 2026-11-06)
+  k_stated <- !missing(n_measurements)
   len <- max(length(sd), length(icc), length(n_sample),
              length(icc_se), length(n_measurements))
   sd <- .recycle_arg(sd, len, "sd")
@@ -231,6 +246,7 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   n_sample <- .recycle_arg(n_sample, len, "n_sample")
   icc_se <- .recycle_arg(icc_se, len, "icc_se")
   n_measurements <- .recycle_arg(n_measurements, len, "n_measurements")
+  k_given <- if (k_stated) suppressWarnings(as.numeric(n_measurements)) else rep(NA_real_, len)
   n_measurements[is.na(n_measurements)] <- 2
 
   if (any(!is.na(sd) & sd < 0, na.rm = TRUE)) {
@@ -266,17 +282,51 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   #       small (D-07, audit 2026-11-02). Only the bound (a) holds for it.
   if (missing(icc_type)) icc_type <- if (is_icc) "agreement" else NA_character_
   icc_type <- .recycle_arg(icc_type, len, "icc_type")
-  agree <- if (is_icc) {
-    .icc_is_agreement(.normalise_icc_type(icc_type))
-  } else {
-    rep(FALSE, len)
+  # The k an ICC(a,b) label states fills a k that was not given (and the df with it), and a
+  # label that disagrees with the k given leaves the row without an SEM, as in es_from_icc()
+  # (Q-P3-1 of the audit of 2026-11-06). Read on the raw label, before it is normalised.
+  k_clash <- rep(FALSE, len)
+  if (is_icc) {
+    lk <- .icc_k_from_label(icc_type, k_given)
+    .icc_k_clash_warning(icc_type, k_given, lk$clash, what = "ICC")
+    k_clash <- lk$clash
+    k_given[lk$filled] <- lk$label_k[lk$filled]
+    n_measurements[lk$filled] <- lk$label_k[lk$filled]
   }
+  it <- if (is_icc) .normalise_icc_type(icc_type) else rep(NA_character_, len)
+  agree <- if (is_icc) .icc_is_agreement(it) else rep(FALSE, len)
   gate <- ifelse(!agree & !is.na(n_sample) & n_sample > 3,
                  pmin(1 - icc, 3 * (1 - icc) / sqrt(n_sample - 2)),
                  1 - icc)
   scale_suspect <- !is.na(icc_se) & !is.na(icc) & icc < 1 & icc_se > gate
   if (any(scale_suspect, na.rm = TRUE)) {
     warning("icc_se looks like a transformed-scale (Bonett, ln(1 - rho)) standard error: it exceeds 1 - rho or, for an alpha, an omega or a consistency ICC, 3 (1 - rho)/sqrt(n_sample - 2), more than their raw-scale standard error formulas give at that sample size. compute_sem() needs the raw-scale standard error. If it comes from es_from_icc() / es_from_cronbach_alpha() / es_from_omega() under the default *_to_es = 'bonett', pass icc_se_scale = 'bonett' (or convert it: raw_se = bonett_se * (1 - rho), with the coefficient those functions return). If the reliability was estimated on a much smaller sample than sd, a larger raw SE is legitimate and this warning can be ignored. The value is used as supplied.")
+  }
+
+  # An average-measures ICC (ICC(2,k), ICC(3,k)) describes the mean of k measurements. It
+  # is stepped down to one measurement with the inverse Spearman-Brown formula, its SE by
+  # the derivative k / (k - (k - 1) rho_k)^2, as es_from_icc() and es_from_sd_reliability()
+  # do, so that one SD and one ICC give one SEM whichever function is called (nC-05 of the
+  # audit of 2026-11-06, Q1 = A of the maintainer: SD 10, ICC_k 0.90, k 3 gave an SEM of
+  # 3.16 here and 5.00 there). The check above reads the SE on the scale it was given,
+  # that of the average. Without the k the study averaged over (n_measurements not given),
+  # the row gives NA rather than a step-down on a guessed k.
+  avg <- is_icc & .icc_is_average(it)
+  if (any(avg)) {
+    icc[avg & k_clash] <- NA_real_                       # named by the warning above
+    can <- avg & is.finite(k_given) & k_given >= 2 & is.finite(icc) & icc <= 1
+    if (any(can)) {
+      kk <- k_given[can]
+      rk <- icc[can]
+      icc_se[can] <- icc_se[can] * kk / (kk - (kk - 1) * rk)^2
+      icc[can] <- .icc_step_down(rk, kk)
+    }
+    no_k <- avg & !is.na(icc) & !(is.finite(k_given) & k_given >= 2)
+    if (any(no_k)) {
+      icc[no_k] <- NA_real_
+      warning("An average-measures ICC needs n_measurements, the number of measurements it averages, to be converted to a single-measurement ICC: SEM set to NA for row(s) ",
+              paste(which(no_k), collapse = ", "), ".", call. = FALSE)
+    }
   }
 
   # ICC > 1 is impossible: sqrt(1 - icc) would be NaN, and no variance is
@@ -814,6 +864,16 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
          "struct = 'DIAG', 'HCS' or 'UN'), so it has no single distribution of true values. ",
          "Fit the levels separately.", call. = FALSE)
   }
+  # The univariate sibling (nC-04 of the audit of 2026-11-06): a location-scale model,
+  # rma(..., scale = ~ x), class "rma.ls", carries one tau2 per study, and the two helpers
+  # stopped on an internal R error ("'length = 30' in coercion to 'logical(1)'") instead of
+  # this refusal. scale = ~ 1 is the model of rma() without scale and is refused with the
+  # advice to fit that, rather than read through a vector of equal tau2.
+  if (inherits(x, "rma.ls")) {
+    stop("'x' is a location-scale model (fitted with 'scale'), which gives each study its ",
+         "own between-study variance, so it has no single distribution of true values. Fit ",
+         "the model without 'scale' (with scale = ~ 1 it is the same model).", call. = FALSE)
+  }
   invisible(TRUE)
 }
 
@@ -830,7 +890,8 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #'   \code{"omega"} or \code{"icc"}). The variances of nested random effects of an
 #'   \code{rma.mv()} fit are added; a fit with one between-study variance per level of a
 #'   factor (such as \code{struct = "DIAG"}) is refused, since each level then has its
-#'   own distribution of true values.
+#'   own distribution of true values, and so is a location-scale model (\code{rma()}
+#'   with \code{scale}), which gives each study its own between-study variance.
 #' @param threshold the coefficient value to reach, on the coefficient scale (default
 #'   0.70).
 #' @param method the scale the estimates are on, as passed to \code{alpha_to_es} /

@@ -321,6 +321,8 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_paired_d) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   .paired_smd_single_group(
     es = paired_d_exp, n_exp = n_exp,
     paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,
@@ -415,6 +417,8 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_paired_g) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   .paired_smd_single_group(
     es = paired_g_exp, n_exp = n_exp,
     paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,
@@ -514,6 +518,9 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              pre_post_to_smd = "cooper",
                              reverse_paired_d) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   .paired_smd_two_groups(
     es_exp = paired_d_exp, es_nexp = paired_d_nexp, n_exp = n_exp, n_nexp = n_nexp,
     paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,
@@ -613,6 +620,9 @@ es_from_paired_g <- function(paired_g_exp, paired_g_nexp, n_exp, n_nexp, paired_
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              pre_post_to_smd = "cooper",
                              reverse_paired_g) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   .paired_smd_two_groups(
     es_exp = paired_g_exp, es_nexp = paired_g_nexp, n_exp = n_exp, n_nexp = n_nexp,
     paired_d_type = if (missing(paired_d_type)) NULL else paired_d_type,

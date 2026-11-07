@@ -96,7 +96,8 @@
 #' a cohort study, a trial or a cross-sectional sample. In a case-control study the
 #' numbers of cases and controls are fixed by the design, the proportions of the table
 #' are not risks, and only the OR is estimable: use `or_to_rr = "transpose"` for a rare
-#' outcome, or `"grant"` with the risk of the outcome in the source population.
+#' outcome, or `"grant"` with the risk of the outcome among the non-exposed in the source
+#' population (`baseline_risk`).
 #'
 #' C. `or_to_rr = "transpose"` needs `or` and `logor_se`. The OR approximates the RR
 #' when the baseline risk is small, so the OR and its standard error can simply be
@@ -236,6 +237,10 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
                           or_to_rr = "metaumbrella_cases",
                           or_to_cor = "bonett", reverse_or) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("or", "logor", "logor_se", "baseline_risk", "small_margin_prop",
                           "n_exp", "n_nexp", "n_cases", "n_controls", "n_sample", "reverse_or"),
                         environment(), "es_from_or_se")
@@ -331,10 +336,12 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
   d <- logOR * sqrt(3) / pi
   d_se <- sqrt(logor_se^2 * 3 / (pi^2))
 
+  # no total from an arm of 0 or fewer (audit 2026-11-06, nA-05; the rule of S12)
   n_sample <- ifelse(is.na(n_sample),
     ifelse(!is.na(n_cases) & !is.na(n_controls),
            n_cases + n_controls,
-           n_exp + n_nexp),
+           ifelse(!is.na(n_exp) & !is.na(n_nexp) & n_exp > 0 & n_nexp > 0,
+                  n_exp + n_nexp, NA_real_)),
     n_sample
   )
 
@@ -676,7 +683,7 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' (a cohort study, a trial or a cross-sectional sample). For a case-control study, whose
 #' numbers of cases and controls are set by the design, only the OR is estimable: use
 #' `or_to_rr = "transpose"` for a rare outcome, or `"grant"` with the risk of the outcome
-#' in the source population.
+#' among the non-exposed in the source population (`baseline_risk`).
 #'
 #' @references
 #' Gosling, C. J., Solanes, A., Fusar-Poli, P., & Radua, J. (2023). metaumbrella: the first comprehensive suite to perform data analysis in umbrella reviews with stratification of the evidence. BMJ mental health, 26(1), e300534. https://doi.org/10.1136/bmjment-2022-300534
@@ -726,6 +733,10 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
                        n_exp, n_nexp,
                        or_to_cor = "bonett", or_to_rr = "metaumbrella_cases",
                        reverse_or) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("or", "logor", "n_cases", "n_controls", "n_sample",
                           "small_margin_prop", "baseline_risk", "n_exp", "n_nexp", "reverse_or"),
                         environment(), "es_from_or")
@@ -886,6 +897,10 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
                           n_cases, n_controls, n_sample, max_asymmetry = 10,
                           or_to_cor = "bonett", or_to_rr = "metaumbrella_cases",
                           reverse_or) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("or", "or_ci_lo", "or_ci_up", "logor", "logor_ci_lo", "logor_ci_up",
                           "baseline_risk", "small_margin_prop", "n_exp", "n_nexp", "n_cases",
                           "n_controls", "n_sample", "reverse_or"),
@@ -1035,6 +1050,10 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
                             n_exp, n_nexp, n_cases, n_controls, n_sample,
                             or_to_rr = "metaumbrella_cases",
                             or_to_cor = "bonett", reverse_or_pval) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("or", "logor", "or_pval", "baseline_risk", "small_margin_prop",
                           "n_exp", "n_nexp", "n_cases", "n_controls", "n_sample",
                           "reverse_or_pval"),
@@ -1181,6 +1200,10 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
                          or_to_cor = "bonett",
                          rr_to_or = "metaumbrella",
                          reverse_logreg_t) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
 
   len <- .recycle_present_args(c("or", "logor", "rr", "logrr", "logreg_t", "baseline_risk",
                                  "small_margin_prop", "n_exp", "n_nexp", "n_cases",

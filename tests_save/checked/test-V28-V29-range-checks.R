@@ -17,10 +17,13 @@ test_that("V28 stays silent when the mean lies inside its reported range", {
 })
 
 test_that("V28 flags a mean below the reported min", {
-  dat <- data.frame(mean_exp = 1, min_exp = 2, max_exp = 20)
+  # A mean printed 1 lies in [0.5, 1.5) and a minimum printed 2 in [1.5, 2.5): the two meet at
+  # the rounding boundary, so 1 beside 2 is no longer called impossible (audit 2026-11-06, the
+  # rounding pad of an integer is 0.5). A minimum of 3, in [2.5, 3.5), is beyond it.
+  dat <- data.frame(mean_exp = 1, min_exp = 3, max_exp = 20)
   res <- metaConvert:::.validate_input_data(dat, verbose = FALSE)
   expect_true(grepl("\\[INVALID\\] Mean outside its reported range for 'exp'", res$issues[1]))
-  expect_true(grepl("mean = 1 not in \\[min = 2, max = 20\\]", res$issues[1]))
+  expect_true(grepl("mean = 1 not in \\[min = 3, max = 20\\]", res$issues[1]))
   # warn-only: value must NOT be set to NA
   expect_equal(res$data$mean_exp[1], 1)
 })
