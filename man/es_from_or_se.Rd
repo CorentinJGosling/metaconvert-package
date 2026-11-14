@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_OR.R
 \name{es_from_or_se}
 \alias{es_from_or_se}
-\title{Convert an odds ratio value and its standard error into several effect size measures}
+\title{Convert an odds ratio and its standard error}
 \usage{
 es_from_or_se(
   or,
@@ -21,40 +21,43 @@ es_from_or_se(
 )
 }
 \arguments{
-\item{or}{odds ratio value}
+\item{or}{Odds ratio}
 
-\item{logor}{log odds ratio value}
+\item{logor}{Log odds ratio}
 
-\item{logor_se}{the standard error of the log odds ratio}
+\item{logor_se}{Standard error of the log odds ratio}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group (required by \code{or_to_rr = "grant"}, and for the risk difference and the NNT). It is never derived from other columns.}
+\item{baseline_risk}{Proportion of cases in the non-exposed group. The function needs it
+for \code{or_to_rr = "grant"}, the risk difference and the NNT. It is never derived from
+other columns}
 
-\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
+\item{small_margin_prop}{Smallest of the four proportions given by the margins of the
+2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
 
-\item{n_exp}{number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{n_cases}{number of cases/events across exposed/non-exposed groups}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
-\item{n_controls}{number of controls/no-event across exposed/non-exposed groups}
+\item{n_controls}{Number of controls (participants without the event) in the two
+groups together}
 
-\item{n_sample}{total number of participants in the sample}
+\item{n_sample}{Total number of participants}
 
-\item{or_to_rr}{formula used to convert the OR into a risk ratio:
-\code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"} or
-\code{"dipietrantonj"}. See Details.}
+\item{or_to_rr}{Formula that converts the odds ratio into a risk ratio (see Details)}
 
-\item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
-(default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See Details.}
+\item{or_to_cor}{Formula that converts the odds ratio into a correlation (see Details)}
 
-\item{reverse_or}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_or}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR\cr
@@ -68,90 +71,102 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert an odds ratio value and its standard error into several effect size measures
+Convert an odds ratio and its standard error
 }
 \details{
-This function converts the log odds ratio into a risk ratio (RR), Cohen's d (D), Hedges' g (G)
-and correlation coefficients (R/Z).
+The function converts the odds ratio into a risk ratio, a risk difference, an NNT,
+Cohen's d, Hedges' g and a correlation with its Fisher's z
+\subsection{Cohen's d}{
 
-Cohen's d and its standard error are (Cooper et al., 2019):
+Cohen's d is the log odds ratio multiplied by \code{sqrt(3) / pi}, and so is its standard
+error (Cooper et al., 2019)
 \deqn{d = \log(or) * \frac{\sqrt{3}}{\pi}}
 \deqn{d\_se = \sqrt{\frac{logor\_se^2 * 3}{\pi^2}}}
+}
 
-Several formulas can be used to estimate the risk ratio and its standard error.
+\subsection{Risk ratio}{\tabular{lll}{
+   \code{or_to_rr} \tab Inputs needed \tab Method \cr
+   \code{"metaumbrella_cases"} (default) \tab \code{or}, \code{logor_se}, \code{n_cases}, \code{n_controls} \tab Reconstruction of the 2x2 table, as in the metaumbrella package \cr
+   \code{"metaumbrella_exp"} \tab \code{or}, \code{logor_se}, \code{n_exp}, \code{n_nexp} \tab Reconstruction of the 2x2 table, as in the metaumbrella package \cr
+   \code{"grant"} \tab \code{or}, \code{logor_se}, \code{baseline_risk} \tab Formula of Zhang and Yu (1998) \cr
+   \code{"transpose"} \tab \code{or}, \code{logor_se} \tab Odds ratio taken as the risk ratio \cr
+   \code{"dipietrantonj"} \tab \code{or}, \code{logor_se}, \code{n_exp}, \code{n_nexp} \tab Reconstruction of the 2x2 table (Di Pietrantonj, 2006) \cr
+}
 
-A. \code{or_to_rr = "grant"} applies the formula of Zhang and Yu (1998), restated by
-Grant (2014), after whom the option is named. This option needs \code{or} and
-\code{baseline_risk}; the 95\% CI of the OR is obtained internally from \code{or} and \code{logor_se}.
-Neither paper gives a variance, so the formula is applied to the bounds of the 95\% CI
-of the OR, and the standard error is recovered from the converted bounds
-(br = baseline_risk):
+\subsection{Reconstruction of the table (\code{"metaumbrella_cases"}, \code{"metaumbrella_exp"})}{
+
+The function searches the 2x2 tables that give the odds ratio with these margins. It
+keeps the table where the standard error is closest to the reported one.
+
+The risk ratio is read off that table. Its standard error is rescaled so that it
+follows the precision that the study reports.
+\deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
+
+Enter a margin of the other pair whenever the study reports it (\code{n_cases} beside
+\code{n_exp} and \code{n_nexp}, for example). The function then solves the table exactly.
+
+This margin is required when the two margins entered are equal, because two tables
+then give the same odds ratio and different risk ratios. Without it, the risk ratio is
+\code{NA} and the other effect sizes are not affected.
+
+Randomized trials usually have arms of equal size. On such trials,
+\code{"metaumbrella_exp"} needs this margin.
+
+In a case-control study the table gives no risk ratio, because the design fixes the
+numbers of cases and controls. Use \code{"transpose"} for a rare outcome, or \code{"grant"} with
+the risk of the outcome among the non-exposed in the source population.
+}
+
+\subsection{Formula of Zhang and Yu (\code{"grant"})}{
+
+Zhang and Yu (1998) published the formula and Grant (2014) restated it. Neither paper
+gives a variance.
+
+The function therefore applies the formula to the bounds of the 95\% CI of the odds
+ratio (br is \code{baseline_risk})
 \deqn{rr = \frac{or}{1 - br + br*or}}
 \deqn{rr\_ci\_lo = \frac{or\_ci\_lo}{1 - br + br*or\_ci\_lo}}
 \deqn{rr\_ci\_up = \frac{or\_ci\_up}{1 - br + br*or\_ci\_up}}
 \deqn{logrr\_se = \frac{log(rr\_ci\_up) - log(rr\_ci\_lo)}{2 * qnorm(.975)}}
+}
 
-B. \code{or_to_rr = "metaumbrella_cases"} (the default) and \code{"metaumbrella_exp"}
-reconstruct the 2x2 table the OR came from, as in the metaumbrella package. They need
-\code{or} and \code{logor_se}, plus the numbers of cases and controls (\code{"metaumbrella_cases"})
-or the sizes of the two groups (\code{"metaumbrella_exp"}). The function enumerates every
-table compatible with the OR and these margins, and keeps the one whose standard error
-best matches the reported one. The RR point estimate is read off that table. Its
-standard error is the table's own \code{logrr_se} rescaled by the ratio of the reported to
-the reconstructed log-OR standard error,
-\deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
-so that the precision reported by the study, not the precision implied by the
-reconstructed counts, sets the weight of the converted RR. Both standard errors are the
-usual marginal ones (Katz for the log RR, Woolf for the log OR), as in \code{\link[=es_from_2x2]{es_from_2x2()}}
-and \code{metafor::escalc(measure = "RR")}. The RR confidence interval is
-\eqn{logrr \pm qnorm(.975) \times logrr\_se}. If either standard error of the
-reconstructed table is zero or not finite, the table's own RR, standard error and
-interval are returned.
+\subsection{Odds ratio taken as the risk ratio (\code{"transpose"})}{
 
-When a margin from the other pair is also known (\code{n_cases}, \code{n_controls} or
-\code{baseline_risk} beside \code{n_exp}/\code{n_nexp}, or \code{n_exp}/\code{n_nexp} beside
-\code{n_cases}/\code{n_controls}), the four margins determine the table exactly: it is solved
-from the OR, and the reported standard error is not needed to find it. Supply that
-margin whenever the study reports it.
-
-That extra margin is required when the two supplied margins are equal (\code{n_exp == n_nexp},
-or \code{n_cases == n_controls}). Rotating the table by 180 degrees then leaves the OR and its
-standard error unchanged but gives a different RR, so the search cannot choose between
-the two tables. The RR is then returned as \code{NA}, with a warning naming the column that
-would settle it. Equal arm sizes are the usual design of randomized trials, so
-\code{"metaumbrella_exp"} on 1:1 trials needs this extra column. Only the RR is withheld: the OR, D, G, R, Z, RD and NNT do not use the reconstruction.
-
-The reconstructed table gives a risk ratio only when its margins were observed, as in
-a cohort study, a trial or a cross-sectional sample. In a case-control study the
-numbers of cases and controls are fixed by the design, the proportions of the table
-are not risks, and only the OR is estimable: use \code{or_to_rr = "transpose"} for a rare
-outcome, or \code{"grant"} with the risk of the outcome among the non-exposed in the source
-population (\code{baseline_risk}).
-
-C. \code{or_to_rr = "transpose"} needs \code{or} and \code{logor_se}. The OR approximates the RR
-when the baseline risk is small, so the OR and its standard error can simply be
-carried over as the RR:
+When the baseline risk is small, the odds ratio approximates the risk ratio. The option
+carries the odds ratio and its standard error over unchanged.
 \deqn{rr = or}
 \deqn{logrr\_se = logor\_se}
+}
 
-D. \code{or_to_rr = "dipietrantonj"} rebuilds the 2x2 table with the formulas of
-Di Pietrantonj (2006). This option needs \code{or}, \code{logor_se}, \code{n_exp} and \code{n_nexp}. The
-95\% CI of the OR, from which the 2x2 table is rebuilt, is obtained internally from
-\code{or} and \code{logor_se}.
+\subsection{Formulas of Di Pietrantonj (\code{"dipietrantonj"})}{
 
-The NNT is estimated with the following formulas, which need \code{baseline_risk} (br):
+The option rebuilds the 2x2 table from the 95\% CI of the odds ratio, with the formulas
+of Di Pietrantonj (2006)
+}
+
+}
+
+\subsection{Risk difference and NNT}{
+
+The risk difference and the NNT need \code{baseline_risk} (br in the formulas)
 \deqn{treatment\_risk = \frac{or \times br}{1 - br + or \times br}}
 \deqn{rd = br - treatment\_risk}
 \deqn{nnt = \frac{1}{rd} = \frac{1 - br \times (1 - or)}{br \times (1 - br) \times (1 - or)}}
+}
 
-Several formulas can be used to estimate a correlation coefficient.
-The \code{"pearson"}, \code{"digby"} and \code{"bonett"} formulas assume that 1/2 was added to each
-cell of the 2x2 table before the OR and its standard error were computed. Otherwise
-their results are slightly less accurate.
+\subsection{Correlation}{\tabular{lll}{
+   \code{or_to_cor} \tab Inputs needed \tab Method \cr
+   \code{"bonett"} (default) \tab \code{or}, \code{logor_se}, \code{n_sample}, the 2x2 margins \tab Bonett and Price (2005) \cr
+   \code{"pearson"} \tab \code{or}, \code{logor_se} \tab Pearson (1900) \cr
+   \code{"digby"} \tab \code{or}, \code{logor_se} \tab Digby (1983) \cr
+   \code{"lipsey_cooper"} \tab \code{or}, \code{logor_se}, \code{n_exp}, \code{n_nexp} \tab Cooper et al. (2019) \cr
+}
 
-A. First, the approach described in Pearson (1900) can be used (\code{or_to_cor = "pearson"}).
-This option needs \code{or} and \code{logor_se}.
-It converts the OR value and its standard error to a tetrachoric correlation.
+
+The \code{"pearson"} and \code{"digby"} options give a tetrachoric correlation. The \code{"pearson"},
+\code{"digby"} and \code{"bonett"} formulas assume that 1/2 was added to each cell of the 2x2
+table, and they are slightly less accurate otherwise.
+\subsection{Formula of Pearson (\code{"pearson"})}{
 
 \deqn{c = \frac{1}{2}}
 \deqn{r = \cos{\frac{\pi}{1+or^c}}}
@@ -164,10 +179,9 @@ It converts the OR value and its standard error to a tetrachoric correlation.
 \deqn{z\_se = \sqrt{\frac{r\_se^2}{(1 - r^2)^2}}}
 \deqn{z\_ci\_lo = atanh(r\_ci\_lo)}
 \deqn{z\_ci\_up = atanh(r\_ci\_up)}
+}
 
-B. Second, the approach described in Digby (1983) can be used (\code{or_to_cor = "digby"}).
-This option needs \code{or} and \code{logor_se}.
-It converts the OR value and its standard error to a tetrachoric correlation.
+\subsection{Formula of Digby (\code{"digby"})}{
 
 \deqn{c = \frac{3}{4}}
 \deqn{r = \frac{or^c - 1}{or^c + 1}}
@@ -178,21 +192,15 @@ It converts the OR value and its standard error to a tetrachoric correlation.
 \deqn{z\_ci\_up = z + qnorm(.975)*\sqrt{\frac{c^2}{4} * logor\_se^2}}
 \deqn{r\_ci\_lo = tanh(z\_ci\_lo)}
 \deqn{r\_ci\_up = tanh(z\_ci\_up)}
+}
 
-C. Third, the approach described in Bonett and Price (2005) can be used (\code{or_to_cor = "bonett"}).
-This option needs \code{or}, \code{logor_se}, \code{n_sample} and the 2x2 margins.
+\subsection{Formula of Bonett and Price (\code{"bonett"})}{
 
-\code{small_margin_prop} is Bonett and Price's \eqn{p_{min}}, the smallest of the four
-marginal proportions of the 2x2 table. If it is missing, it is computed as
-\eqn{min(n\_exp, n\_nexp, n\_cases, n\_controls) / n\_sample}. Each pair of margins
-sums to \code{n_sample}, so \code{n_sample} plus one margin of each pair (\code{n_exp} or \code{n_nexp},
-and \code{n_cases} or \code{n_controls}) is enough: the missing margins are filled in. The value
-is not derived when the margins are not all strictly positive or do not sum to
-\code{n_sample}. A value you supply takes precedence. It must be a proportion in (0, 0.5];
-a value outside that range is treated as missing. A row that cannot use the Bonett
-formula falls back to the
-\code{"digby"} R and Z (which need no margins), with a message; this is decided row by row.
+\code{small_margin_prop} is the \eqn{p_{min}} of Bonett and Price (2005). Left blank, it is
+computed from the margins, and \code{n_sample} with one margin of each pair is enough.
 
+A row without usable margins takes the \code{"digby"} correlation and Fisher's z, with a
+message
 \deqn{c = \frac{1 - \frac{|\frac{n\_exp}{n\_sample} - \frac{n\_cases}{n\_sample}|}{5} - (0.5 - small\_margin\_prop)^2}{2}}
 \deqn{r = \cos{\frac{\pi}{1+or^c}}}
 \deqn{r\_se = logor\_se * (\pi * c * or^c) * \frac{\sin(\frac{\pi}{1+or^c})}{(1+or^c)^2}}
@@ -204,11 +212,15 @@ formula falls back to the
 \deqn{z\_se = \sqrt{\frac{r\_se^2}{(1 - r^2)^2}} }
 \deqn{z\_ci\_lo = atanh(r\_ci\_lo)}
 \deqn{z\_ci\_up = atanh(r\_ci\_up)}
+}
 
-D. Last, the approach described in Cooper et al. (2019) can be used (\code{or_to_cor = "lipsey_cooper"}).
-This option needs \code{or}, \code{logor_se}, \code{n_exp} and \code{n_nexp}.
-As shown above, the function first estimates a SMD from the OR. It then converts this
-Cohen's d into a correlation with the \code{"lipsey_cooper"} formulas of \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Formula of Lipsey and Cooper (\code{"lipsey_cooper"})}{
+
+The function converts the Cohen's d above into a correlation with the
+\code{"lipsey_cooper"} formulas of \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}
+}
+
+}
 }
 \examples{
 # n_cases beside the two arm sizes gives the four margins of the table: the risk

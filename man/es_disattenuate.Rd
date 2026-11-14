@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_disattenuate.R
 \name{es_disattenuate}
 \alias{es_disattenuate}
-\title{Disattenuate (correct for unreliability) a correlation coefficient}
+\title{Correct a correlation for unreliability}
 \usage{
 es_disattenuate(r, r_se, reliability_x, reliability_y, n_sample)
 }

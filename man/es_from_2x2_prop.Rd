@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_2x2.R
 \name{es_from_2x2_prop}
 \alias{es_from_2x2_prop}
-\title{Convert the proportion of occurrence of a binary event in two independent groups into several effect size measures}
+\title{Convert the proportions of events in two groups}
 \usage{
 es_from_2x2_prop(
   prop_cases_exp,
@@ -18,19 +18,21 @@ es_from_2x2_prop(
 
 \item{prop_cases_nexp}{proportion of cases/events in the non-exposed group (ranging from 0 to 1)}
 
-\item{n_exp}{total number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{total number of participants in the non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
 \item{table_2x2_to_cor}{formula used to obtain a correlation coefficient from the contingency table (see details).}
 
-\item{reverse_prop}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_prop}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -43,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert the proportion of occurrence of a binary event in two independent groups into several effect size measures
+Convert the proportions of events in two groups
 }
 \details{
 This function uses the proportions and sample size to

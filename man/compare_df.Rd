@@ -2,7 +2,7 @@
 % Please edit documentation in R/main_compare_df.R
 \name{compare_df}
 \alias{compare_df}
-\title{Flag the differences between two dataframes}
+\title{Flag the differences between two data frames}
 \usage{
 compare_df(
   df_extractor_1,

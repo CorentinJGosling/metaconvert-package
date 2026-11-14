@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PROP.R
 \name{es_from_prop_single_group}
 \alias{es_from_prop_single_group}
-\title{Convert single-group proportion into an effect size measure}
+\title{Convert the proportion of a single group}
 \usage{
 es_from_prop_single_group(prop, n_sample, prop_to_es = "raw", reverse_prop)
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/psychometric_utils.R
 \name{alpha_stratified}
 \alias{alpha_stratified}
-\title{Stratified alpha of a total score from its subscales}
+\title{Compute the stratified alpha of a total score from its subscales}
 \usage{
 alpha_stratified(
   alpha,

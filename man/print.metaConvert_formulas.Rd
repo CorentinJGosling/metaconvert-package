@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_formulas.R
 \name{print.metaConvert_formulas}
 \alias{print.metaConvert_formulas}
-\title{Print the sensitivity of effect sizes to alternative conversion formulas}
+\title{Print the sensitivity of effect sizes to the conversion formulas}
 \usage{
 \method{print}{metaConvert_formulas}(x, ...)
 }
@@ -15,7 +15,7 @@
 \code{x}, invisibly. Called for its printed output.
 }
 \description{
-Print the sensitivity of effect sizes to alternative conversion formulas
+Print the sensitivity of effect sizes to the conversion formulas
 }
 \details{
 Prints the first 40 rows of the table, then the ten comparisons most sensitive

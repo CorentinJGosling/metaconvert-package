@@ -1,24 +1,20 @@
-#' Convert means and standard deviations of two independent groups into several effect size measures
+#' Convert the means and SDs of two groups
 #'
-#' @param mean_exp mean of participants in the experimental/exposed group.
-#' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
-#' @param mean_sd_exp standard deviation of participants in the experimental/exposed group.
-#' @param mean_sd_nexp standard deviation of participants in the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#'   The effect size itself depends on \code{smd_denom}.
+#' @param mean_exp Mean of the exposed group
+#' @param mean_nexp Mean of the non-exposed group
+#' @param mean_sd_exp SD of the exposed group
+#' @param mean_sd_nexp SD of the non-exposed group
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
+#'   The standardizer is set by `smd_denom`
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
-#' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
@@ -48,10 +44,12 @@
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -190,27 +188,23 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
   return(es)
 }
 
-#' Convert means and standard errors of two independent groups into several effect size measures
+#' Convert the means and standard errors of two groups
 #'
-#' @param mean_exp mean of participants in the experimental/exposed group.
-#' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
+#' @param mean_exp Mean of the exposed group
+#' @param mean_nexp Mean of the non-exposed group
 #' @param mean_se_exp standard error of the mean of the experimental/exposed group.
 #' @param mean_se_nexp standard error of the mean of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#'   The effect size itself depends on \code{smd_denom}.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
+#'   The standardizer is set by `smd_denom`
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
-#' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function converts the standard errors of two independent groups into standard deviations,
@@ -224,10 +218,12 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -284,24 +280,20 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
   return(es)
 }
 
-#' Convert means of two groups and the pooled standard deviation into several effect size measures
+#' Convert the means and the pooled SD of two groups
 #'
-#' @param mean_exp mean of participants in the experimental/exposed group.
-#' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
+#' @param mean_exp Mean of the exposed group
+#' @param mean_nexp Mean of the non-exposed group
 #' @param mean_sd_pooled pooled standard deviation across both groups.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
@@ -327,10 +319,12 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -396,30 +390,26 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
   return(es)
 }
 
-#' Convert means and 95% CI of two independent groups into several effect size measures
+#' Convert the means and 95% CIs of two groups
 #'
-#' @param mean_exp mean of participants in the experimental/exposed group.
-#' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
+#' @param mean_exp Mean of the exposed group
+#' @param mean_nexp Mean of the non-exposed group
 #' @param mean_ci_lo_exp lower bound of the 95% CI of the mean of the experimental/exposed group
 #' @param mean_ci_up_exp upper bound of the 95% CI of the mean of the experimental/exposed group
 #' @param mean_ci_lo_nexp lower bound of the 95% CI of the mean of the non-experimental/non-exposed group.
 #' @param mean_ci_up_nexp upper bound of the 95% CI of the mean of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#'   The effect size itself depends on \code{smd_denom}.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
+#'   The standardizer is set by `smd_denom`
 #' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
 #' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
-#' @param reverse_means a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function converts the 95% CI of two independent groups into a standard error,
@@ -432,10 +422,12 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #' Calculations of the \code{\link{es_from_means_se}()} are then applied.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr

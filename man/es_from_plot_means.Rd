@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PLOTS.R
 \name{es_from_plot_means}
 \alias{es_from_plot_means}
-\title{Convert means and error bars read from a plot into several effect size measures}
+\title{Convert the means and error bars read from a plot}
 \usage{
 es_from_plot_means(
   n_exp,
@@ -27,57 +27,38 @@ es_from_plot_means(
 )
 }
 \arguments{
-\item{n_exp}{number of participants in the experimental/exposed group.}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{plot_mean_exp}{mean of participants in the experimental/exposed group (extracted from a plot).}
+\item{plot_mean_exp, plot_mean_nexp}{Means of the exposed and non-exposed groups, read
+from a plot}
 
-\item{plot_mean_nexp}{mean of participants in the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_mean_sd_lo_exp, plot_mean_sd_lo_nexp, plot_mean_sd_up_exp, plot_mean_sd_up_nexp}{Lower and upper ends of the error bars of one SD around the means of the exposed and
+non-exposed groups}
 
-\item{plot_mean_sd_lo_exp}{lower bound of an error bar depicting -1 SD from the mean of the experimental/exposed group (extracted from a plot).}
+\item{plot_mean_se_lo_exp, plot_mean_se_lo_nexp, plot_mean_se_up_exp, plot_mean_se_up_nexp}{Lower and upper ends of the error bars of one SE around the means of the two groups}
 
-\item{plot_mean_sd_lo_nexp}{lower bound of an error bar depicting -1 SD from the mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp, plot_mean_ci_up_exp, plot_mean_ci_up_nexp}{Lower and upper ends of the error bars of the 95\% confidence intervals of the means of
+the two groups}
 
-\item{plot_mean_sd_up_exp}{upper bound of an error bar depicting +1 SD from the mean of the experimental/exposed group (extracted from a plot).}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{plot_mean_sd_up_nexp}{upper bound of an error bar depicting +1 SD from the mean of the non-experimental/non-exposed group (extracted from a plot).}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{plot_mean_se_lo_exp}{lower bound of an error bar depicting -1 SE from the mean of the experimental/exposed group (extracted from a plot).}
-
-\item{plot_mean_se_lo_nexp}{lower bound of an error bar depicting -1 SE from the mean of the non-experimental/non-exposed group (extracted from a plot).}
-
-\item{plot_mean_se_up_exp}{upper bound of an error bar depicting +1 SE from the mean of the experimental/exposed group (extracted from a plot).}
-
-\item{plot_mean_se_up_nexp}{upper bound of an error bar depicting +1 SE from the mean of the non-experimental/non-exposed group (extracted from a plot).}
-
-\item{plot_mean_ci_lo_exp}{lower bound of an error bar depicting the 95\% CI of the mean of the experimental/exposed group (extracted from a plot).}
-
-\item{plot_mean_ci_lo_nexp}{lower bound of an error bar depicting the 95\% CI of the mean of the non-experimental/non-exposed group (extracted from a plot).}
-
-\item{plot_mean_ci_up_exp}{upper bound of an error bar depicting the 95\% CI of the mean of the experimental/exposed group (extracted from a plot).}
-
-\item{plot_mean_ci_up_nexp}{upper bound of an error bar depicting the 95\% CI of the mean of the non-experimental/non-exposed group (extracted from a plot).}
-
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
-
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
-
-\item{reverse_plot_means}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_plot_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -90,44 +71,23 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert means and error bars read from a plot into several effect size measures
+Convert the means and error bars read from a plot
 }
 \details{
-This function converts the bounds of the error bars read from a plot into standard deviations.
-Then, a mean difference (MD), Cohen's d (D), and Hedges' g (G) are estimated.
-Odds ratio (OR) and correlation coefficients (R/Z) are converted from the Cohen's d value.
+The function reads a standard deviation from the error bars of each group, then
+estimates a mean difference (MD), a Cohen's d (D) and a Hedges' g (G). The odds ratio
+(OR) and the correlations (R, Z) are converted from the Cohen's d.
 
-To convert the bound of an error bar into a standard deviation,
-this function always prioritizes information from the \code{plot_mean_sd_*} arguments,
-then those from the \code{plot_mean_se_*} arguments,
-then those from the \code{plot_mean_ci_*} arguments. The priority is applied
-per arm: a figure drawing SD whiskers on one arm and SE (or CI) whiskers on
-the other is usable, each arm's standard deviation being resolved from its own bar.
-\enumerate{
-\item If the bounds of the standard deviations are provided, the following formulas are used:
-\deqn{mean\_sd\_lo\_exp = plot\_mean\_exp - plot\_mean\_sd\_lo\_exp}
-\deqn{mean\_sd\_up\_exp = plot\_mean\_sd\_up\_exp - plot\_mean\_exp}
-\deqn{mean\_sd\_exp = \frac{mean\_sd\_lo\_exp + mean\_sd\_up\_exp}{2}}
-\deqn{mean\_sd\_lo\_nexp = plot\_mean\_nexp - plot\_mean\_sd\_lo\_nexp}
-\deqn{mean\_sd\_up\_nexp = plot\_mean\_sd\_up\_nexp - plot\_mean\_nexp}
-\deqn{mean\_sd\_nexp = \frac{mean\_sd\_lo\_nexp + mean\_sd\_up\_nexp}{2}}
+Each group uses its SD bars, then its SE bars, then its CI bars. A plot with SD bars for
+one group and SE or CI bars for the other can therefore be used.
 
-If only one bound (e.g., the upper bound) is provided, it is the only information
-used to estimate the standard deviation. Calculations of
-\code{\link{es_from_means_sd}} are then applied.
-\item If the bounds of the standard errors are provided, the following formulas are used:
-\deqn{mean\_se\_lo\_exp = plot\_mean\_exp - plot\_mean\_se\_lo\_exp}
-\deqn{mean\_se\_up\_exp = plot\_mean\_se\_up\_exp - plot\_mean\_exp}
-\deqn{mean\_se\_exp = \frac{mean\_se\_lo\_exp + mean\_se\_up\_exp}{2}}
-\deqn{mean\_se\_lo\_nexp = plot\_mean\_nexp - plot\_mean\_se\_lo\_nexp}
-\deqn{mean\_se\_up\_nexp = plot\_mean\_se\_up\_nexp - plot\_mean\_nexp}
-\deqn{mean\_se\_nexp = \frac{mean\_se\_lo\_nexp + mean\_se\_up\_nexp}{2}}
+A bar gives the mean of the distances from the mean to its two ends, as in
+\deqn{mean\_sd\_exp = \frac{(plot\_mean\_exp - plot\_mean\_sd\_lo\_exp) + (plot\_mean\_sd\_up\_exp - plot\_mean\_exp)}{2}}
+or the distance to its only end when one end is read. The same holds for the SE bars and
+for the other group.
 
-If only one bound is provided, it is the only information used to estimate the
-standard error. Calculations of \code{\link{es_from_means_se}()} are then applied.
-\item If the bounds of the 95\% confidence intervals are provided, the calculations
-of the \code{\link{es_from_means_ci}} are used.
-}
+The SDs then go through the calculations of \code{\link[=es_from_means_sd]{es_from_means_sd()}}, the SEs through those
+of \code{\link[=es_from_means_se]{es_from_means_se()}} and the CIs through those of \code{\link[=es_from_means_ci]{es_from_means_ci()}}
 }
 \examples{
 es_from_plot_means(

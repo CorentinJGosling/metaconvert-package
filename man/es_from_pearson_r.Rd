@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_COR.R
 \name{es_from_pearson_r}
 \alias{es_from_pearson_r}
-\title{Convert a Pearson's correlation coefficient to several effect size measures}
+\title{Convert a Pearson correlation coefficient}
 \usage{
 es_from_pearson_r(
   pearson_r,
@@ -24,9 +24,9 @@ es_from_pearson_r(
 
 \item{n_sample}{the total number of participants}
 
-\item{n_exp}{number of participants in the experimental/exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
 \item{cor_to_smd}{formula used to convert the correlation into a standardized mean
 difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See Details.}
@@ -40,13 +40,15 @@ independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \
 (standard deviations of the independent variable). Used only by
 \code{cor_to_smd = "mathur"}; any other value is an error.}
 
-\item{reverse_pearson_r}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_pearson_r}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr
@@ -59,7 +61,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a Pearson's correlation coefficient to several effect size measures
+Convert a Pearson correlation coefficient
 }
 \details{
 This function estimates the variance of a Pearson's correlation coefficient, and computes the Fisher's r-to-z

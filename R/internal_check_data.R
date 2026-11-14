@@ -407,14 +407,38 @@
   # the user never entered it, and which the routes read as a known arm size (and
   # n_sample = 90 below); -5 + 10 gave a case margin of 5 that an OR -> RR conversion read.
   # A count of 0 is a valid cell, so 0 + 45 still gives an arm of 45.
+  # The table is void when one of its groups is known to be empty or invalid (mA-05 of the
+  # audit of 2026-11-07, the rule of the total below): an arm entered as two zero cells, a
+  # negative cell (the main session's ruling on F1's question 2 of that audit), or an arm
+  # size entered as 0 or fewer. Read on the cells and sizes as entered, before anything is
+  # derived from them.
+  .empty_arm_cells <- with(x, (!is.na(n_cases_exp) & !is.na(n_controls_exp) &
+                                 n_cases_exp == 0 & n_controls_exp == 0) |
+                             (!is.na(n_cases_nexp) & !is.na(n_controls_nexp) &
+                                n_cases_nexp == 0 & n_controls_nexp == 0))
+  .negative_cell <- with(x, (!is.na(n_cases_exp) & n_cases_exp < 0) |
+                           (!is.na(n_controls_exp) & n_controls_exp < 0) |
+                           (!is.na(n_cases_nexp) & n_cases_nexp < 0) |
+                           (!is.na(n_controls_nexp) & n_controls_nexp < 0))
+  .void_cells <- .empty_arm_cells | .negative_cell
+  .void_entered_arm <- with(x, (!is.na(n_exp) & n_exp <= 0) | (!is.na(n_nexp) & n_nexp <= 0))
+  # No margin is derived from the cells of a table with an arm of two zero cells, nor beside
+  # an arm size entered as 0 or fewer (audit 2026-11-07b, kC-01 and QD = B of kC-02): such
+  # margins gave no total here, but the OR and RR routes completed the missing arm from them
+  # and rebuilt the total (cells 0 / 0 beside 8 / 22: n_exp = 30 - 30 = 0 and N = 30, a g and
+  # a converted risk ratio from a table with no exposed participant). A margin is not drawn
+  # from a negative cell of its own either (nD-10), and the other margin of such a table gives
+  # no total: the total needs both. The margins the user entered are kept.
+  .cells_give_margins <- !.empty_arm_cells & !.void_entered_arm
   x$n_cases <- with(x, ifelse(is.na(n_cases) & !is.na(n_cases_exp) & !is.na(n_cases_nexp) &
-                                n_cases_exp >= 0 & n_cases_nexp >= 0,
+                                n_cases_exp >= 0 & n_cases_nexp >= 0 & .cells_give_margins,
     n_cases_exp + n_cases_nexp,
     n_cases
   ))
   x$n_controls <- with(x, ifelse(is.na(n_controls) & !is.na(n_controls_exp) &
                                    !is.na(n_controls_nexp) &
-                                   n_controls_exp >= 0 & n_controls_nexp >= 0,
+                                   n_controls_exp >= 0 & n_controls_nexp >= 0 &
+                                   .cells_give_margins,
     n_controls_exp + n_controls_nexp,
     n_controls
   ))
@@ -442,21 +466,19 @@
   # is entered as an arm size or as its two cells.
   # an arm with a negative cell is invalid too (same rule, the question 2 of F1 of the
   # audit of 2026-11-07, applied by the main session): its cells give no total
-  .void_arm <- with(x, (!is.na(n_exp) & n_exp <= 0) | (!is.na(n_nexp) & n_nexp <= 0) |
-                      (!is.na(n_cases_exp) & !is.na(n_controls_exp) &
-                         n_cases_exp == 0 & n_controls_exp == 0) |
-                      (!is.na(n_cases_nexp) & !is.na(n_controls_nexp) &
-                         n_cases_nexp == 0 & n_controls_nexp == 0) |
-                      (!is.na(n_cases_exp) & n_cases_exp < 0) |
-                      (!is.na(n_controls_exp) & n_controls_exp < 0) |
-                      (!is.na(n_cases_nexp) & n_cases_nexp < 0) |
-                      (!is.na(n_controls_nexp) & n_controls_nexp < 0))
+  # Two margins the user ENTERED give their total beside an arm size entered as 0 or fewer
+  # (QD = B of the audit of 2026-11-07b, kC-02: the margins do not depend on the arm, and
+  # n_cases 31 / n_controls 69 beside n_exp = 0 and n_nexp 60 lost the proportion 0.31 and the
+  # r of a chi-square); the clause of the entered arm holds for margins drawn from the cells,
+  # which are not drawn then (above). The total of the margins is read by .margin_total(),
+  # which the OR and RR routes use too: margins whose total equals a known group (10 + 40
+  # beside n_nexp = 50) leave the other group empty and give no total (kC-01); a total below
+  # a known group is derived, for the part-total check of convert_df() to name (below = FALSE).
   x$n_sample <- with(x, ifelse(is.na(n_sample) & !is.na(n_exp) & !is.na(n_nexp) &
                                  n_exp > 0 & n_nexp > 0,
     n_exp + n_nexp,
-    ifelse(is.na(n_sample) & !is.na(n_cases) & !is.na(n_controls) &
-             n_cases >= 0 & n_controls >= 0 & n_cases + n_controls > 0 & !.void_arm,
-      n_cases + n_controls, n_sample
+    ifelse(is.na(n_sample) & !.void_cells,
+      .margin_total(n_cases, n_controls, n_exp, n_nexp, below = FALSE), n_sample
     )
   ))
 

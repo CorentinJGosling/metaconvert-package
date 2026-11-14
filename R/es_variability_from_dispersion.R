@@ -1,12 +1,13 @@
-#' Convert means and/or standard deviations of two independent groups into two effect measures (VR/CVR)
+#' Convert means and SDs into variability ratios
 #'
-#' @param mean_exp mean of participants in the experimental/exposed group.
-#' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
-#' @param mean_sd_exp standard deviation of participants in the experimental/exposed group.
-#' @param mean_sd_nexp standard deviation of participants in the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param reverse_means_variability a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param mean_exp Mean of the exposed group
+#' @param mean_nexp Mean of the non-exposed group
+#' @param mean_sd_exp SD of the exposed group
+#' @param mean_sd_nexp SD of the non-exposed group
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param reverse_means_variability If `TRUE`, the direction of the effect sizes is
+#'   reversed
 #'
 #' @details
 #' This function converts the means and standard deviations of two independent groups into a log variability ratio (VR) and a log coefficient of variation ratio (CVR).
@@ -31,10 +32,12 @@
 #' Senior, A. M., Viechtbauer, W., & Nakagawa, S. (2020). Revisiting and expanding the meta-analysis of variation: The log coefficient of variation ratio. Research Synthesis Methods, 11(4), 553-567. https://doi.org/10.1002/jrsm.1423
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab VR + CVR\cr
@@ -134,15 +137,16 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
   return(es)
 }
 
-#' Convert means and/or standard errors of two independent groups into two effect measures (VR/CVR)
+#' Convert means and standard errors into variability ratios
 #'
-#' @param mean_exp mean of participants in the experimental/exposed group.
-#' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
+#' @param mean_exp Mean of the exposed group
+#' @param mean_nexp Mean of the non-exposed group
 #' @param mean_se_exp standard error of the mean of the experimental/exposed group.
 #' @param mean_se_nexp standard error of the mean of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param reverse_means_variability a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param reverse_means_variability If `TRUE`, the direction of the effect sizes is
+#'   reversed
 #'
 #' @details
 #' This function converts the standard errors into standard deviations
@@ -153,10 +157,12 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #' Then, calculations of the \code{\link{es_variab_from_means_sd}} are applied.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab VR + CVR\cr
@@ -210,17 +216,18 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
   return(es)
 }
 
-#' Convert means and/or 95% CIs of two independent groups into two effect measures (VR/CVR)
+#' Convert means and 95% CIs into variability ratios
 #'
-#' @param mean_exp mean of participants in the experimental/exposed group.
-#' @param mean_nexp mean of participants in the non-experimental/non-exposed group.
+#' @param mean_exp Mean of the exposed group
+#' @param mean_nexp Mean of the non-exposed group
 #' @param mean_ci_lo_exp lower bound of the 95% CI of the mean of the experimental/exposed group
 #' @param mean_ci_up_exp upper bound of the 95% CI of the mean of the experimental/exposed group
 #' @param mean_ci_lo_nexp lower bound of the 95% CI of the mean of the non-experimental/non-exposed group.
 #' @param mean_ci_up_nexp upper bound of the 95% CI of the mean of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param reverse_means_variability a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param reverse_means_variability If `TRUE`, the direction of the effect sizes is
+#'   reversed
 #'
 #' @details
 #' This function converts the bounds of the 95% CI of the means of two independent groups into standard errors.
@@ -235,10 +242,12 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
 #' @export es_variab_from_means_ci
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab VR + CVR\cr

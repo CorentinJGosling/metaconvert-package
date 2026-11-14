@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_spearman_COR.R
 \name{es_from_spearman_rho}
 \alias{es_from_spearman_rho}
-\title{Convert a Spearman's rank correlation coefficient to several effect size measures}
+\title{Convert a Spearman rank correlation}
 \usage{
 es_from_spearman_rho(
   spearman_r,
@@ -21,9 +21,9 @@ es_from_spearman_rho(
 
 \item{n_sample}{the total number of participants}
 
-\item{n_exp}{number of participants in the experimental/exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
 \item{cor_to_smd}{formula used to convert the derived Pearson's r into a standardized
 mean difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
@@ -41,13 +41,15 @@ independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \
 (standard deviations of the independent variable). Used only by
 \code{cor_to_smd = "mathur"}; any other value is an error.}
 
-\item{reverse_spearman_r}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_spearman_r}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr

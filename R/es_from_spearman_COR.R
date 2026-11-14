@@ -1,4 +1,4 @@
-#' Convert a Spearman's rank correlation coefficient to several effect size measures
+#' Convert a Spearman rank correlation
 #'
 #' Converts a Spearman's rank correlation into an approximate Pearson's r (Rupinski &
 #' Dunlap, 1996), with a delta-method standard error, and then into Fisher's z,
@@ -15,12 +15,12 @@
 #'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
 #'   (standard deviations of the independent variable). Used only by
 #'   `cor_to_smd = "mathur"`; any other value is an error.
-#' @param n_exp number of participants in the experimental/exposed group
-#' @param n_nexp number of participants in the non-experimental/non-exposed group
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
 #' @param cor_to_smd formula used to convert the derived Pearson's r into a standardized
 #'   mean difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
 #'   [es_from_pearson_r()].
-#' @param reverse_spearman_r a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_spearman_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function first converts a Spearman's rank correlation coefficient to an approximate Pearson's
@@ -60,10 +60,12 @@
 #' @md
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr

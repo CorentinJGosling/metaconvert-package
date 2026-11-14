@@ -16,7 +16,10 @@ test_that("V30 fires when both arms' endpoint SD equal their baseline SD (multi-
                info = "V30 should escalate when the means are also copied")
 })
 
-test_that("V30 fires when both arms match with integer SDs, without the mean-copy escalation", {
+test_that("V30 notes a both-arm integer SD tie as [INFO] when the means move, without the mean-copy escalation", {
+  # re-pinned (audit 2026-11-07b, kM-11, the maintainer's QI = A): SDs with fewer than 3
+  # significant digits tie on both arms by chance, so the tie is [INFO] when no tied arm
+  # repeats its mean; it was "Baseline SD copied into endpoint slot", [UNUSUAL]
   df <- data.frame(
     mean_pre_exp     = 24, mean_exp     = 21,
     mean_pre_nexp    = 25, mean_nexp    = 26,
@@ -24,10 +27,15 @@ test_that("V30 fires when both arms match with integer SDs, without the mean-cop
     mean_pre_sd_nexp = 6,  mean_sd_nexp = 6
   )
   out <- metaConvert:::.validate_input_data(df, verbose = FALSE)
-  expect_match(out$issues[1], "Baseline SD copied into endpoint slot",
-               info = "V30 should fire on a both-arm integer SD tie")
+  expect_match(out$issues[1], "[INFO] Baseline SD repeated in the endpoint slot", fixed = TRUE,
+               info = "V30 notes a both-arm integer SD tie")
   expect_false(grepl("both group means are identical", out$issues[1]),
                info = "No mean escalation when the endpoint means differ from baseline")
+  # with 3 significant digits the both-arm tie stays [UNUSUAL]
+  df$mean_pre_sd_exp <- df$mean_sd_exp <- 8.25
+  out <- metaConvert:::.validate_input_data(df, verbose = FALSE)
+  expect_match(out$issues[1], "Baseline SD copied into endpoint slot",
+               info = "V30 fires on a both-arm tie of an SD with 3 significant digits")
 })
 
 test_that("V30 fires on a lone arm only when the tied SD has >= 2 decimals", {

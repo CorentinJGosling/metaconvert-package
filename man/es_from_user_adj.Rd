@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_USER.R
 \name{es_from_user_adj}
 \alias{es_from_user_adj}
-\title{Enter a reported adjusted effect size, with optional conversion}
+\title{Convert an adjusted effect size reported by a study}
 \usage{
 es_from_user_adj(
   user_es_original_measure_adj,
@@ -33,99 +33,115 @@ es_from_user_adj(
   unit_type,
   cov_outcome_r,
   n_cov_ancova,
+  n_measurements,
+  icc_type,
   measure,
   user_es_measure_adj
 )
 }
 \arguments{
-\item{user_es_original_measure_adj}{the type of effect size entered (see details).}
+\item{user_es_original_measure_adj}{Type of the adjusted effect size entered (see
+Details)}
 
-\item{user_es_adj}{adjusted effect size value. A risk difference is entered as the
-control risk minus the exposed risk, as for \code{user_es_crude}.}
+\item{user_es_adj}{Value of the adjusted effect size. A risk difference is entered as
+the risk of the control group minus the risk of the exposed group, as in
+\code{\link[=es_from_user_crude]{es_from_user_crude()}}}
 
-\item{user_se_adj}{adjusted standard error of the effect size (on the log scale for the or/rr/irr/hr measures)}
+\item{user_se_adj}{Standard error of the adjusted effect size. For or, rr, irr and hr
+it is on the log scale}
 
-\item{user_ci_lo_adj}{adjusted lower bound of the 95\% CI around the effect size value}
+\item{user_ci_lo_adj}{Lower bound of the 95\% CI of the adjusted effect size}
 
-\item{user_ci_up_adj}{adjusted upper bound of the 95\% CI around the effect size value}
+\item{user_ci_up_adj}{Upper bound of the 95\% CI of the adjusted effect size}
 
-\item{user_es_target_measure_adj}{the effect size measure of the output (automatically set to the \code{measure} argument when called by the \code{\link{convert_df}} function)}
+\item{user_es_target_measure_adj}{Effect size measure of the output. \code{\link[=convert_df]{convert_df()}}
+sets it to its \code{measure} argument}
 
-\item{n_exp}{number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{n_sample}{total number of participants in the sample}
+\item{n_sample}{Total number of participants}
 
-\item{n_cases}{number of cases/events across exposed/non-exposed groups}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
-\item{n_controls}{number of controls/no-event across exposed/non-exposed groups}
+\item{n_controls}{Number of controls (participants without the event) in the two
+groups together}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group}
+\item{baseline_risk}{Proportion of cases in the non-exposed group}
 
-\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
+\item{small_margin_prop}{Smallest of the four proportions given by the margins of the
+2x2 table (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{or_to_rr}{formula used to convert an odds ratio value into a risk ratio (see \code{\link{es_from_or_se}}).}
+\item{or_to_rr}{Formula that converts an odds ratio into a risk ratio (see
+\code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{or_to_cor}{formula used to convert an odds ratio value into a correlation coefficient (see \code{\link{es_from_or_se}}).}
+\item{or_to_cor}{Formula that converts an odds ratio into a correlation (see
+\code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{cor_to_smd}{formula used to convert a correlation coefficient value into a SMD (see \code{\link{es_from_pearson_r}}).}
+\item{cor_to_smd}{Formula that converts a correlation into a standardized mean
+difference (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{rr_to_or}{formula used to convert a risk ratio value into an odds ratio (see \code{\link{es_from_rr_se}}).}
+\item{rr_to_or}{Formula that converts a risk ratio into an odds ratio (see
+\code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
-\item{alpha_to_es}{transformation applied to Cronbach's alpha (see \code{\link{convert_df}}).
-When it is not \code{"raw"}, the analysis scale differs from the coefficient scale,
-so a value entered in \code{user_es_adj} for \code{measure = "alpha"} is refused
-(set to NA with a warning) rather than written unconverted onto the transformed scale.}
+\item{alpha_to_es}{Transformation applied to Cronbach's alpha (see \code{\link[=convert_df]{convert_df()}}).
+Under any setting other than \code{"raw"}, a value entered for \code{measure = "alpha"} is set
+to \code{NA} with a warning because the analysis scale then differs from the scale of the
+coefficient}
 
-\item{icc_to_es}{transformation applied to the ICC (see \code{\link{convert_df}}); same rule as
-\code{alpha_to_es}, for \code{measure = "icc"}.}
+\item{icc_to_es}{Transformation applied to the ICC (see \code{\link[=convert_df]{convert_df()}}). The rule of
+\code{alpha_to_es} applies for \code{measure = "icc"}}
 
-\item{prop_to_es}{transformation applied to a proportion (see \code{\link{convert_df}}); same
-rule as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} is the
-proportion itself, so values are refused only under \code{"logit"} or
-\code{"freeman_tukey"}.}
+\item{prop_to_es}{Transformation applied to a proportion (see \code{\link[=convert_df]{convert_df()}}). A value
+entered for \code{measure = "prop"} is refused under \code{"logit"} and \code{"freeman_tukey"}}
 
-\item{omega_to_es}{transformation applied to McDonald's omega (see \code{\link{convert_df}}); same
-rule as \code{alpha_to_es}, for \code{measure = "omega"}.}
+\item{omega_to_es}{Transformation applied to McDonald's omega (see \code{\link[=convert_df]{convert_df()}}). The
+rule of \code{alpha_to_es} applies for \code{measure = "omega"}}
 
-\item{smd_var}{sampling-variance formula used when a mean difference entered with its
-standard error or confidence interval is converted into a standardized mean
-difference: \code{"borenstein"} (default) or \code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}).
-A d or g entered by the user keeps its own standard error; for a d or g entered
-without one, it is the formula of the standard error computed from the group sizes
-(see Details).}
+\item{smd_var}{Formula of the sampling variance, \code{"borenstein"} (the default) or
+\code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}). It serves when the function computes the
+standard error of a d or g from a mean difference or from the group sizes}
 
-\item{sd_iv}{standard deviation of the independent variable, for an entered r or z
-converted with \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
+\item{sd_iv}{SD of the independent variable, for \code{cor_to_smd = "mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{unit_increase_iv}{size of the increase in the independent variable that the
-Cohen's d describes, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
+\item{unit_increase_iv}{Size of the increase in the independent variable that Cohen's
+d describes, for \code{cor_to_smd = "mathur"}}
 
-\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default) or
-\code{"sd"}, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).}
+\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
+\code{cor_to_smd = "mathur"}}
 
-\item{cov_outcome_r}{correlation between the covariates and the outcome, used only for
-the standard error of a d or g entered without one (as in
-\code{\link{es_from_cohen_d_adj}}).}
+\item{cov_outcome_r}{Correlation between the covariates and the outcome. It serves only
+for the standard error of a d or g entered without one (see \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}})}
 
-\item{n_cov_ancova}{number of covariates of the adjusted model, used only with
-\code{cov_outcome_r} (0 when left blank).}
+\item{n_cov_ancova}{Number of covariates in the adjusted model. A blank counts as 0. It
+sets the degrees of freedom of a d or g and the variance of a partial correlation
+(see Details)}
 
-\item{measure}{deprecated alias for \code{user_es_target_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.}
+\item{n_measurements}{Number of measurements (raters or occasions) behind an ICC
+entered as the value. It serves only to find the lowest value this ICC can take}
 
-\item{user_es_measure_adj}{deprecated alias for \code{user_es_original_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.}
+\item{icc_type}{Definition of an ICC entered as the value, \code{"agreement"} (the default
+when left blank) or \code{"consistency"}. It serves only to find the lowest value this ICC
+can take}
+
+\item{measure}{Former name of \code{user_es_target_measure_adj}. It is still accepted}
+
+\item{user_es_measure_adj}{Former name of \code{user_es_original_measure_adj}. It is still
+accepted}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab Any of the available measures\cr
@@ -138,98 +154,40 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Enter a reported adjusted effect size, with optional conversion
+Convert an adjusted effect size reported by a study
 }
 \details{
-This function takes an adjusted effect size reported by a study, with its
-standard error or 95\% CI. A d, g, r or z entered with neither a standard error nor a
-usable confidence interval (none, a standard error of 0, an interval of zero width) is
-read as the same value entered in its own column, with the same inputs: a d or g as
-\code{cohen_d_adj} (see \code{\link{es_from_cohen_d_adj}}), whose standard error needs
-\code{cov_outcome_r} (without it the value gives no estimate, with a warning), an r or
-z as \code{pearson_r} or \code{fisher_z} (see \code{\link{es_from_pearson_r}}); the
-other measures are then converted from it as from that column. A value with an empty
-type is read as a value of the measure requested. Under the within-group measures (dw,
-gw and mdw) such a value gives no estimate: a within-group effect has no standard error
-that the group sizes alone can give, since it depends on the pre-post correlation and
-on the standard deviation used to standardize. A within-group d or g reported by a
-study goes in \code{paired_d_exp} or \code{paired_g_exp}, with \code{paired_d_type}
-(see \code{\link{es_from_paired_d_single_group}}).
+The function takes an adjusted effect size reported by a study, with its standard error
+or its 95\% CI, and converts it into other measures where it can
 
-The type entered in \code{user_es_original_measure_adj} is
-read without regard to case, spaces or punctuation, and common names are recognised
-("odds ratio", "Hedges' g", "risk ratio", "mean difference", "correlation", ...).
-When it is one of d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr,
-loghr, r, z, rd or nnt, the value is converted into other measures; which ones depends
-on the measure entered (see Note). A partial correlation (rp) and its Fisher's z (zp)
-are converted into each other only. A value entered as prop, alpha, omega, icc, sem,
-logvr or logcvr is passed through unchanged only when it is the measure requested.
-Under any other measure these values are returned as NA with a warning, and so is a
-value whose type names no measure ("smd" among them, since it does not say whether
-the value is a d or a g). A value with an empty type is passed through unchanged, as
-a value of the measure requested, except under or, rr, irr, hr, logvr and logcvr (see
-Note). The sample sizes and the baseline risk are used for the conversions and for the
-standard errors described above.
+It reads the type of the value as \code{\link[=es_from_user_crude]{es_from_user_crude()}} does. Each type gives the same
+measures, and a value outside the range of its measure is returned as \code{NA} in the same
+way.
+\subsection{Degrees of freedom of the adjusted model}{
 
-For or, rr, irr and hr, the standard error must be on the log scale. If you
-enter the 95\% CI bounds instead, they are log-transformed automatically.
-
-A correlation of 1 or -1 is kept without a standard error, so it is not pooled (with
-a warning), and a value beyond 1 or -1 is returned as NA, as by
-\code{\link{es_from_pearson_r}}. With
-\code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
-\code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}, and gives
-no Cohen's d when \code{n_sample} is 3 or fewer (with a warning), as the variance of
-Fisher's z is not defined there.
-
-A value outside the range of the measure it is entered as is returned as NA, with a
-warning: a risk difference or a correlation outside -1 to 1 (a risk difference is a
-difference of two proportions), an NNT whose absolute value is below 1, a proportion
-outside 0 to 1, an alpha, omega or ICC above 1, an omega below 0 or an ICC below -1.
-A value with an empty type is checked against the range of the measure requested.
+The correction for small samples of an entered d or g uses
+\code{n_exp + n_nexp - 2 - n_cov_ancova} degrees of freedom. These are the degrees of
+freedom of the adjusted model.
 }
-\note{
-The entered measure decides which targets are reachable, and no entered measure
-reaches all of them. A target this function cannot build is returned as NA, and
-\code{\link{convert_df}} then reports that row in the "Missing ES in input rows"
-line of \code{summary()} instead of pooling it (\code{guidance = TRUE} names the
-columns that would allow it to be estimated). The combinations that return NA are:
 
-\itemize{
-\item \code{d}, \code{g}, \code{md}, \code{r} and \code{z} reach the SMD and correlation families and
-\code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
-\code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
-\code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
-entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
-gives neither.
-\item \code{dw} and \code{gw} (within-subject SMD) reach the SMD family only:
-\code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
-\emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
-\eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
-\code{z}, \code{logor}, \code{logrr}, \code{nnt} and \code{rd} return NA: the
-point-biserial and Cox maps both assume two independent groups of size
-\code{n_exp} and \code{n_nexp}, so neither is defined for a paired SMD.
-\item \code{mdw} (within-subject raw mean difference) reaches \code{mdw} and
-\code{md} only. Standardizing it needs the within-subject standardizer, which is
-not an input here; enter the value as \code{md} with \code{n_exp} and
-\code{n_nexp} if the between-group standardization is what is wanted.
-\item \code{rr} and \code{logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
-only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
-\item \code{rd} and \code{nnt} likewise stay inside the binary family (\code{nnt},
-\code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
-\item \code{irr}, \code{logirr}, \code{hr} and \code{loghr} are carried through unconverted: no other
-measure is identified from a rate or a hazard ratio without the underlying
-time-to-event data.
-\item \code{rp} and \code{zp} reach each other only.
-\item A \code{user_es_original_measure_adj} that names no measure returns NA with a
-warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
-with a warning unless it is the measure requested. Otherwise such a value, and a
-value with an empty type, is passed through unchanged, value and variance. An
-empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"},
-\code{"hr"}, \code{"logvr"} or \code{"logcvr"}, whose analysis scale is the log
-scale (an untyped value may be the ratio or its log), and every passthrough is
-refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
-\code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
+\subsection{Value without a standard error}{
+
+A d or g with no usable standard error or interval is read as the same value entered
+in \code{cohen_d_adj}. Its standard error then needs \code{cov_outcome_r}, and without it the
+value gives no estimate.
+
+An r or z with no usable standard error or interval is read as the same value entered
+in \code{pearson_r} or \code{fisher_z}. When \code{n_cov_ancova} is above 0, it is read as a partial
+correlation.
+
+The Fisher's z of a partial correlation has the variance
+\code{1 / (n_sample - 3 - n_cov_ancova)} given by van Aert and Goos (2023). The standard
+error of r follows from it.
+
+Under dw, gw and mdw, such a value gives no estimate because the standard error of a
+within-group effect depends on the pre-post correlation and on the SD used to
+standardize. Enter a within-group d or g reported by a study in \code{paired_d_exp} or
+\code{paired_g_exp}, with \code{paired_d_type}.
 }
 }
 \examples{
@@ -239,4 +197,9 @@ dat = data.frame(user_es_original_measure_adj = "or", user_es_adj = 2.5,
 # the message on or_to_cor concerns the correlations computed beside g: without
 # n_cases or n_controls they fall back on "digby"
 summary(convert_df(dat, measure = "g"))
+}
+\references{
+van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
+variance of the partial correlation coefficient. Research Synthesis Methods, 14(3),
+520-525.
 }

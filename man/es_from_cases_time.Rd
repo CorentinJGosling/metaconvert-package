@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_IRR.R
 \name{es_from_cases_time}
 \alias{es_from_cases_time}
-\title{Convert the number of cases and the person-time of disease-free observation in two independent groups into an incidence rate ratio (IRR)}
+\title{Convert the numbers of cases and the person-time of two groups}
 \usage{
 es_from_cases_time(
   n_cases_exp,
@@ -24,13 +24,15 @@ es_from_cases_time(
 
 \item{baseline_rate}{incidence rate of events (per person-time) in the non-exposed group (n_cases_nexp / time_nexp is used when missing)}
 
-\item{reverse_irr}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_irr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab IRR + IRD (returned in the \code{rd} columns) + NNT\cr
@@ -43,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert the number of cases and the person-time of disease-free observation in two independent groups into an incidence rate ratio (IRR)
+Convert the numbers of cases and the person-time of two groups
 }
 \details{
 This function estimates the incidence rate ratio from the number of cases and

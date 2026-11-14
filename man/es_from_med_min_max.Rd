@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_ANOVA_med_range_quart.R
 \name{es_from_med_min_max}
 \alias{es_from_med_min_max}
-\title{Convert median and range of two independent groups into several effect size measures}
+\title{Convert the medians and ranges of two groups}
 \usage{
 es_from_med_min_max(
   min_exp,
@@ -26,7 +26,7 @@ es_from_med_min_max(
 
 \item{max_exp}{maximum value of the experimental/exposed group.}
 
-\item{n_exp}{number of participants in the experimental/exposed group.}
+\item{n_exp}{Number of participants in the exposed group}
 
 \item{min_nexp}{minimum value of the non-experimental/non-exposed group.}
 
@@ -34,21 +34,17 @@ es_from_med_min_max(
 
 \item{max_nexp}{maximum value of the non-experimental/non-exposed group.}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{reverse_med}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_med}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
 \item{med_to_mean}{estimator of the means recreated from the medians and ranges:
 \code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (the formula of Hozo et al., 2005;
@@ -56,10 +52,12 @@ Wan et al., 2014, recommend it without its second term, which is negligible in l
 samples). The standard deviations do not depend on this choice.}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab \cr
@@ -72,7 +70,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert median and range of two independent groups into several effect size measures
+Convert the medians and ranges of two groups
 }
 \details{
 This function first computes a Cohen's d (D), Hedges' g (G)

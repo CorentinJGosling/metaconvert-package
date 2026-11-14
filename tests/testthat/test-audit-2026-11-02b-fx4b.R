@@ -292,12 +292,14 @@ test_that("F-12: in the long layout an input message is printed on the row of it
                     mean_sd_exp = 4, mean_sd_nexp = 4, mean_pre_sd_exp = 4, mean_pre_sd_nexp = 4,
                     ancova_mean_exp = 12, ancova_mean_nexp = 10, ancova_mean_sd_exp = 3,
                     ancova_mean_sd_nexp = 3, cov_outcome_r = 0.5, n_cov_ancova = 1)
+  # the SDs 4 / 4 tied on both arms are a V30 [INFO] since QI = A (audit 2026-11-07b, kM-11,
+  # re-pinned: "Baseline SD copied" was the [UNUSUAL]); the block is about the scope
   w <- .run4(dat, measure = "g")
-  expect_true(grepl("Baseline SD copied", w$flags_crude, fixed = TRUE))
-  expect_false(grepl("Baseline SD copied", w$flags_adjusted, fixed = TRUE))
+  expect_true(grepl("Baseline SD repeated", w$flags_crude, fixed = TRUE))
+  expect_false(grepl("Baseline SD repeated", w$flags_adjusted, fixed = TRUE))
   l <- .run4(dat, measure = "g", format_adjusted = "long")
-  expect_true(grepl("Baseline SD copied", l$flags[!l$adjusted_input], fixed = TRUE))
-  expect_false(grepl("Baseline SD copied", l$flags[l$adjusted_input], fixed = TRUE))
+  expect_true(grepl("Baseline SD repeated", l$flags[!l$adjusted_input], fixed = TRUE))
+  expect_false(grepl("Baseline SD repeated", l$flags[l$adjusted_input], fixed = TRUE))
   # a comparison without an adjusted row keeps its adjusted-scope message on its crude row
   d2 <- dat; d2$ancova_mean_sd_exp <- -3; d2$ancova_mean_sd_nexp <- NA
   l2 <- .run4(d2, measure = "g", format_adjusted = "long")
@@ -309,7 +311,7 @@ test_that("F-13: the help page lists the pairs of methods whose standard errors 
   src <- .fx4b_src("functions_summary.R")
   skip_if(is.null(src))
   txt <- paste(src, collapse = " ")
-  par <- regmatches(txt, regexpr("`se_route_ratio_max` \\(default 2\\).*?`r_implied_range`", txt))
+  par <- regmatches(txt, regexpr("#### Standard errors of two methods.*?#### Within-group effects", txt))
   expect_length(par, 1L)
   for (w in c("binary data", "fixed baseline risk", "grant", "no event", "sizes of the two",
               "pooled SD", "cov_outcome_r")) {

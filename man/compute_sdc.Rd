@@ -2,7 +2,7 @@
 % Please edit documentation in R/psychometric_utils.R
 \name{compute_sdc}
 \alias{compute_sdc}
-\title{Compute Smallest Detectable Change (SDC) from SEM}
+\title{Compute a smallest detectable change}
 \usage{
 compute_sdc(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95)
 }

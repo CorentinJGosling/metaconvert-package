@@ -140,446 +140,290 @@
 
 #' Summarise a metaConvert object into a data frame of effect sizes
 #'
-#' Turns the object returned by [convert_df()] into a data frame ready for
-#' meta-analysis. By default, it has one row per comparison, with the main effect
-#' size, its standard error and 95% CI, columns comparing the calculation methods,
-#' quality flags, and guidance for rows where no effect size could be computed.
+#' @description
+#' `summary()` turns the object returned by [convert_df()] into a data frame ready for
+#' meta-analysis. By default it gives one row per comparison.
 #'
-#' @param object an object of class `metaConvert`, returned by [convert_df()].
-#' @param digits number of decimal places in the `es_summary` and `es_consistency`
-#'   text columns and in the diagnostic min/max/dispersion columns (default 3). The
-#'   analysis columns `es`, `se`, `es_ci_lo` and `es_ci_up` are never rounded:
-#'   `se` becomes an inverse-variance weight, and rounding it would bias every
-#'   pooled estimate.
-#' @param flags whether to add the quality flags (default `TRUE`). The `flags`
-#'   column (`flags_crude` / `flags_adjusted` when `split_adjusted = TRUE` and
-#'   `format_adjusted = "wide"` in [convert_df()]) holds the messages of the checks
-#'   run on the input data by [convert_df()] and of the checks run on the computed
-#'   effect sizes.
-#' @param flag_options a named list of thresholds for the quality flags, overriding
-#'   the defaults and any values set in [convert_df()]. The options and their
-#'   defaults are listed under "Flag options" in Details. Options that tune the
-#'   checks of the input data must be passed to [convert_df()]: given to
-#'   `summary()`, they have no effect.
-#' @param guidance whether to add, for rows without an effect size, the closest
-#'   calculation methods and the input columns they still need (default `TRUE`).
-#'   The column is `es_guidance`, or `es_guidance_crude` / `es_guidance_adjusted`.
-#' @param include_raw whether the input columns are appended after the effect size
-#'   columns (default `TRUE`).
-#' @param formulas whether to report how much each effect size depends on the
-#'   choice of conversion formula (`or_to_rr`, `cor_to_smd`, `pre_post_to_smd`,
-#'   ...). Default `FALSE`. When `TRUE`, a `[FORMULA]` message is added to the rows
-#'   whose estimate depends on such a choice, and the table of alternative estimates
-#'   returned by [es_formulas()] is attached as the `"formulas"` attribute. The
-#'   message describes a choice of statistical assumptions, not an extraction error.
-#'   Each alternative formula requires one more run of [convert_df()] (about 30 for
-#'   an SMD or an odds ratio), so on a few hundred rows this can take a minute or
-#'   more.
-#' @param ... not used.
+#' Each row holds the main effect size with its standard error and 95% CI, columns that
+#' compare the calculation methods of the row and the quality flags. A row without an
+#' effect size also gets the input columns it still needs.
+#'
+#' @param object An object of class `metaConvert` returned by [convert_df()]
+#' @param digits Number of decimals of the text columns `es_summary` and `es_consistency`
+#'   and of the columns that compare the methods (default 3). The columns `es`, `se`,
+#'   `es_ci_lo` and `es_ci_up` are never rounded, because `se` becomes a weight in the
+#'   meta-analysis
+#' @param flags If `TRUE` (the default), the function adds the quality flags (see
+#'   Details)
+#' @param flag_options Named list of thresholds of the quality flags (see Details). It
+#'   overrides the defaults and the values set in [convert_df()]. The options of the
+#'   checks of the input data have an effect only in [convert_df()]
+#' @param guidance If `TRUE` (the default), the function adds the column `es_guidance`.
+#'   For a row without an effect size, it names the closest calculation methods and the
+#'   input columns they still need
+#' @param include_raw If `TRUE` (the default), the input columns follow the effect size
+#'   columns
+#' @param formulas If `TRUE`, the function reports how much each effect size depends on
+#'   the choice of a conversion formula such as `or_to_rr` or `pre_post_to_smd`
+#'   (default `FALSE`). A `[FORMULA]` message is added to the rows concerned, and the
+#'   table of [es_formulas()] is attached as the attribute `"formulas"`. Each alternative
+#'   formula takes one more run of [convert_df()], so on a few hundred rows this can take
+#'   a minute or more
+#' @param ... Not used
 #'
 #' @details
-#' For each row, `summary()` gathers the effect sizes that [convert_df()] computed
-#' from the available input data, and:
-#' 1. keeps a main effect size when requested (`main_es = TRUE` in
-#'    [convert_df()]), following the `es_selected` argument of [convert_df()];
-#' 1. reports the smallest and the largest estimate, their difference and the
-#'    percentage of overlap of their 95% confidence intervals;
-#' 1. adds the quality flags (`flags = TRUE`) and, for rows without an effect
-#'    size, the missing-data guidance (`guidance = TRUE`).
-#'
-#' ## Flag options
-#' `flag_options` is a named list; options you leave out keep their default.
-#' `enable_cross_row`, `enable_informational` and `flag_group` act both on the
-#' checks of the input data, run by [convert_df()], and on the checks of the
-#' computed effect sizes, run by `summary()`: pass them to [convert_df()] to change
-#' both.
-#'
-#' ### Plausibility of each effect size
-#' - `smd_max` (default 3): largest accepted absolute d or g.
-#' - `smd_within_max` (default `Inf`, so not checked): the same for dw and gw. The
-#'   change of one group over time is often several SDs (a pain score falling from 7
-#'   to 2 with an SD of 1 gives 5), so no default limit would be useful.
-#' - `r_max` (default 0.95): largest accepted absolute r.
-#' - `log_or_max` (default 5): largest accepted absolute logOR, logRR, logIRR or
-#'   logHR.
-#' - `n_min` (default 10): smaller samples get a note when
-#'   `enable_informational = TRUE`.
-#' - `group_ratio_max` (default 10): largest accepted n_exp/n_nexp ratio.
-#' - `alpha_max`, `icc_max`, `omega_max` (default 0.99 each): reliability
-#'   coefficients above this value are flagged as near-perfect.
-#' - `se_event_floor` (default `TRUE`), `se_event_floor_margin` (0.75),
-#'   `se_event_floor_min_events` (10) and `se_event_floor_min_n` (20): flag a log
-#'   odds ratio or log hazard ratio from binary data whose SE is below
-#'   `se_event_floor_margin` times the smallest SE a comparison of two groups
-#'   allows, such as \eqn{2/\sqrt{E}} with E events (the group sizes and, for an odds
-#'   ratio, the non-events give other limits). Counts below the two minimums are not
-#'   used. The usual cause is a per-unit estimate of a continuous exposure pooled
-#'   with comparisons of two groups.
-#' - `se_two_group_floor` (default `TRUE`), `se_two_group_floor_margin` (0.6) and
-#'   `se_two_group_floor_info` (0.8): compare the SE of a d or g entered by the user
-#'   with the smallest SE two independent groups allow,
-#'   \eqn{J\sqrt{1/n_{exp} + 1/n_{nexp}}} (\eqn{2J/\sqrt{N}} when only the total
-#'   is known), J being Hedges' correction. Below `se_two_group_floor_margin` times
-#'   this value the row is flagged as unusual; below `se_two_group_floor_info` times
-#'   it, a note names the designs that can give such an SE: an analysis adjusted
-#'   for a baseline covariate, change scores, or a crossover trial.
-#'
-#' ### Agreement between the methods of one row
-#' - `dispersion_max_smd`, `dispersion_max_r`, `dispersion_max_logor` (defaults
-#'   0.5, 0.15, 1.0): largest accepted deviation of the per-method estimates from
-#'   their median, for the SMDs, r and the log ratios. Other measures use the SMD
-#'   value; md, mdw and nnt are not checked, their units being each study's own.
-#' - `diff_max_smd`, `diff_max_r`, `diff_max_logor` (defaults 1.0, 0.3, 2.0):
-#'   largest accepted difference between the smallest and the largest estimate.
-#' - `overlap_min` (default 0.85): smallest accepted overlap of their confidence
-#'   intervals (0 to 1). A low overlap is reported only when the two estimates come
-#'   from the same kind of data and differ by at least a quarter of the standard
-#'   error of their difference. Intervals that do not overlap at all are reported
-#'   without these two conditions.
-#' - `overlap_min_diff_smd`, `overlap_min_diff_r`, `overlap_min_diff_logor`,
-#'   `overlap_min_diff_prop`, `overlap_min_diff_rel` (defaults 0.1, 0.03, 0.05,
-#'   0.01, 0.05): smallest difference between the two estimates for their intervals
-#'   to be compared at all, for SMDs, correlations, log ratios, proportions and risk
-#'   differences, and mean differences (as a share of the larger value). With a few
-#'   hundred participants, intervals can overlap little around estimates that differ
-#'   in the second decimal.
-#' - `se_route_ratio_max` (default 2) and `se_route_ratio_max_empty_cell` (default
-#'   3, for a 2x2 table with an empty cell): largest accepted ratio between the
-#'   standard errors of two methods of a row. A standard error entered as an SD, for
-#'   example, leaves a mean difference unchanged and changes its standard error by a
-#'   factor of the square root of n. The ratio is not checked when one of the
-#'   standard errors relies on an assumed pre-post correlation, when the larger one
-#'   comes from a p-value or from an odds ratio entered without the sizes of the two
-#'   groups, between a method based on binary data and one based on continuous data
-#'   (dichotomising an outcome costs precision), when one of the two estimates is
-#'   converted at a fixed baseline risk (a risk difference from an odds or risk ratio,
-#'   the reverse, or an odds ratio and a risk ratio converted into each other with
-#'   `or_to_rr = "grant"` or `rr_to_or = "grant"`), for a proportion with no event or
-#'   with events only, and for nnt, icc and sem. For a mean difference, the part of
-#'   the ratio that comes from unequal SDs in the two groups (a standard error that
-#'   adds the two variances beside one built on the pooled SD) is set aside. With
-#'   `split_adjusted = FALSE`, an adjusted estimate is compared with a crude one only
-#'   when `cov_outcome_r` is known, its standard error being first brought back to the
-#'   scale of the crude one: for a standardized mean difference, and for a correlation,
-#'   a Fisher's z or a log odds ratio converted from one, only the part of its variance
-#'   that does not depend on the effect is divided by \eqn{1 - R^2}{1 - R^2}; for the
-#'   other estimates the whole standard error is divided by
-#'   \eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}. The ratio reported is the one compared with
-#'   the threshold. A confidence interval adjusted for clustering, beside unadjusted
-#'   summary data, can also produce such a ratio.
-#' - `pool_sd_diff_max` (default 0.2, `Inf` to switch it off): with `pool_sd = FALSE`,
-#'   a d or g computed from the pre/post means or the mean changes of two groups
-#'   divides each group's change by its own SD before taking the difference, whereas
-#'   most reviews divide the difference by one SD pooled across the groups
-#'   (`pool_sd = TRUE`). When the two values differ in sign or by more than
-#'   `pool_sd_diff_max`, a note gives both.
-#' - `r_implied_range` (default `c(0, 0.95)`), `r_implied_tolerance` (0.2),
-#'   `r_implied_share` (0.75) and `r_implied_rel_tolerance` (0.10): for a
-#'   within-group effect (dw, gw, mdw) entered in `user_es_crude` beside the pre/post
-#'   means and SDs of its group, the check asks whether a usual standardizer and a
-#'   pre-post correlation within `r_implied_range` reproduce it. A note gives the
-#'   standardizer and the correlation it implies, and a row that nothing reproduces
-#'   is flagged. When at least three rows, and a share `r_implied_share` of the pool,
-#'   follow one convention, a single note states it, and a row more than
-#'   `r_implied_tolerance` away from it in correlation (or `r_implied_rel_tolerance`
-#'   in effect) is flagged. An interval that treats the two time points as two
-#'   independent groups is flagged when most of the pool reads that way. Rows with
-#'   `r_pre_post_exp`, and all rows when both `r_pre_post` and `pre_post_to_smd` are
-#'   passed to [convert_df()], are compared with the effect computed at that
-#'   correlation instead.
-#' - `r_row_range` (default `c(0, 0.99)`) and `r_row_rel_tolerance` (0.05): for a
-#'   within-group row that reports the pre and post SDs and a statistic of the change
-#'   (its SD, SE or CI, a paired t, F or p-value, or a change-score d or g), these
-#'   data give the pre-post correlation of the row. The methods of such a row differ
-#'   only by the correlation each assumes, so they are not compared with one another.
-#'   A statistic that no correlation can produce is flagged (the usual causes are an
-#'   SE entered as an SD, data from another outcome or time point, and a wrong sample
-#'   size), and so, as unusual, is a correlation outside what `r_row_range` allows at
-#'   that sample size. Otherwise a note gives the correlation, which you can enter in
-#'   `r_pre_post_exp`. A p-value of 0.001 or less, or equal to 0.05 or 0.01, may be a
-#'   bound and gives no correlation. An effect in `user_es_crude` within
-#'   `r_row_rel_tolerance` of what the change statistic gives is treated as computed
-#'   from it.
-#' - `direction_disagreement_min` (default 0.1): two estimates are reported as
-#'   pointing in opposite directions only when both are at least this far from the
-#'   null (analysis scale).
-#' - `ignore_sign_reversal` (default `FALSE`): when the smallest and the largest
-#'   estimates of every row are exact sign reversals of each other, read this as a
-#'   difference in the coding of direction and do not report it.
-#'
-#' ### Comparison between rows
-#' - `enable_cross_row` (default `TRUE`): run the checks that compare rows.
-#' - `flag_group` (default `NULL`, the whole dataset): one or more columns (for
-#'   example `"outcome"` or `c("outcome", "subgroup")`) defining the pools within
-#'   which rows are compared. Set it for multi-outcome data, so that a study with
-#'   several outcomes is not flagged as a duplicate and outliers are judged within
-#'   an outcome. The search for statistics identical across studies always covers
-#'   the whole dataset: two studies of one pool sharing them are flagged, two
-#'   studies of different pools only noted, since one trial can appear in two pools
-#'   under two labels. When one sheet holds several meta-analyses, set `flag_group`
-#'   to the column that names each of them.
-#' - `iqr_mult` (default 3): IQR multiplier of the outlier checks, which are not run
-#'   for nnt.
-#' - `outlier_min_deviation` (default `NULL`): smallest deviation from the pool
-#'   median for an effect size to be an outlier. By default 1.0 for the SMDs and the
-#'   log ratios, 0.3 for r, rp and rd, 0.5 for z, zp and the log SEM, and for the
-#'   reliability coefficients 0.5 on the Bonett and Fisher scales, 0.08 on the
-#'   Hakstian-Whalen scale and 0.05 on the raw scale; no minimum for md, mdw and
-#'   proportions.
-#' - `se_outlier_min_ratio` (default 3) and `se_ratio_extreme` (default 10): ratios
-#'   to the pool median above which a standard error, normalised by sample size, is
-#'   an outlier and an extreme one.
-#' - `se_outlier_missing_n` (default `FALSE`) and `se_missing_n_ratio` (default 5):
-#'   a row with a standard error but no sample size is left out of those checks.
-#'   With `se_outlier_missing_n = TRUE`, it is flagged when its standard error is more
-#'   than `se_missing_n_ratio` times below the pool median.
-#' - `sd_outlier_ratio` (default 5) and `sd_outlier_smd` (default `FALSE`): flag an
-#'   SD at least `sd_outlier_ratio` times below the pool median, for md and mdw, and
-#'   also for the SMDs with `sd_outlier_smd = TRUE` (off by default because SMD pools
-#'   mix instruments). In an SMD pool, rows whose `instrument` column names the same
-#'   instrument, three at least, have their SDs compared with each other in the same
-#'   way, whatever the values of `sd_outlier_smd` and `sd_cv_outlier`;
-#'   `sd_outlier_ratio = Inf` turns this comparison off.
-#' - `sd_cv_outlier` (default `TRUE`) and `sd_cv_outlier_ratio` (default 3): in a d or
-#'   g pool, flag an SD that is at least `sd_cv_outlier_ratio` times below the pool
-#'   median both as it is and divided by its mean (the endpoint means). A standard
-#'   error entered as an SD is far too small on both counts, whereas another instrument
-#'   changes only the first. Rows compared within their instrument (see
-#'   `sd_outlier_ratio`) are not flagged by this check.
-#' - `direction_conflict_min` (2), `direction_conflict_pct` (10),
-#'   `direction_conflict_lone_pct` (20) and `direction_conflict_info` (`TRUE`): flag
-#'   a pool holding both significantly positive and significantly negative studies,
-#'   when each side has at least `direction_conflict_min` studies and
-#'   `direction_conflict_pct` percent of the pool, or is a single study making up at
-#'   least `direction_conflict_lone_pct` percent of it (`Inf` disables this case).
-#'   With `direction_conflict_info = TRUE`, the majority side gets an `[INFO]` note
-#'   and the minority side an `[UNUSUAL]` flag; with `FALSE`, only the minority side
-#'   is flagged.
-#'
-#' ### Checks of the input data (pass these to [convert_df()])
-#' - `sd_ratio_max` (default 10): largest accepted ratio between the SDs of two
-#'   arms.
-#' - `sd_ratio_bl_ep_min` (default 0.7): smallest accepted ratio of the baseline SD
-#'   to the endpoint SD.
-#' - `baseline_imbalance_max` (default 0.30): largest accepted standardized
-#'   difference between the arms at baseline.
-#' - `templated_min_match` (default 3): number of non-integer values that a block of
-#'   statistics identical across studies must share to be flagged.
-#' - `identical_es_n_ratio` (default 1.5): two studies reporting the same effect size
-#'   and confidence interval are flagged when their sample sizes differ by at least
-#'   this ratio, or when they belong to one pool and the three values are printed to
-#'   three decimals or more, and noted otherwise. The precision rule does not apply
-#'   to proportions, odds ratios, risk ratios, risk differences and numbers needed to
-#'   treat, whose interval follows from the counts. Two studies reporting the same
-#'   2x2 table are flagged too.
-#' - `paired_as_indep_tol` (default 0.07): tolerance used to detect a within-subject
-#'   CI built with the standard error of two independent groups.
-#' - `range_sd_lo_mult`, `range_sd_hi_mult` (defaults 0.5, 2.5): band, in multiples
-#'   of the range/SD ratio expected for normal data of that sample size, outside
-#'   which a reported range and SD are flagged as inconsistent. The lower limit never
-#'   exceeds 3, the ratio a bounded scale can stay at in a large sample.
-#' - `margin_range_min` (default 0.3): for r or z pools built from 2x2 tables, the
-#'   spread of event rates above which, with rates below 0.10 or above 0.90, a note
-#'   says that the tetrachoric correlation is weakly identified.
-#' - `floor_position_severe`, `floor_position_mild` (defaults 0.20, 0.28): floor
-#'   positions of the scale mean below which the reliability standard error computed
-#'   from n and k is flagged as unreliable (`[UNUSUAL]`, `[INFO]`). The position of
-#'   `scale_mean` is read on the possible range of the score (`score_min_possible`,
-#'   `score_max_possible`) when `scale_metric` is 'sum' (the default) or not reported,
-#'   and otherwise on the range of one item (`item_min` and `item_max`, with `n_items`
-#'   for a sum score). Under 'item_mean', when the range of one item is not given, the
-#'   possible range of the score is read as the range of one item if `scale_mean` lies
-#'   inside it, and the check is not run if it does not. Under '0-100', the position is
-#'   `scale_mean` divided by 100. The distance of that position to the nearer end of the
-#'   range is used, so a mean near the top of the scale counts as a floor effect too.
-#' - `omega_hs_suspect_max` (default 0.40): a total or subscale omega at or below
-#'   this value is flagged as a possible omega_hierarchical_subscale under the wrong
-#'   label (`0` disables the check).
-#' - `overlap_tol` (default 0.02): with a `cohort_id` column (one identifier for each
-#'   set of participants), flags a cohort reported by two papers, and a row whose
-#'   `n_sample` is the sum of other rows of the same cohort within
-#'   `max(2, overlap_tol x n)`.
-#' - `reliability_se_min_ratio` (default 0.5): a reported standard error of alpha,
-#'   omega or an ICC (or of an SEM or SDC under `measure = "sem"`), or the one implied
-#'   by its interval, below this multiple of the one computed from n and k is flagged
-#'   as narrower than the sample size allows.
-#' - Without an option: with `score_min_possible` and `score_max_possible` (the lowest
-#'   and highest score the reported score can take, not the values observed in the
-#'   sample), a mean, a median, a quartile or an observed minimum or maximum outside
-#'   that range, and an SD larger than such a range allows for its mean and sample
-#'   size, are flagged as invalid. When the range of the items (`item_min`,
-#'   `item_max`, `n_items`) is given too, the two are compared.
-#'
-#' ### Optional notes
-#' - `enable_informational` (default `FALSE`): also show the optional `[INFO]` notes:
-#'   small sample, identical SDs or means in both arms, a zero cell in a 2x2 table, a
-#'   possible change score entered as an endpoint, and a user CI whose width matches a
-#'   t but not a z critical value.
-#'
-#' @return
-#' A data frame with, by default, one row per comparison (see `main_es` and
-#' `format_adjusted` in [convert_df()] for the other layouts). Columns marked `*`
-#' below carry the suffix `_crude` or `_adjusted` when crude and adjusted
-#' estimates are shown in separate columns (`split_adjusted = TRUE` with
-#' `format_adjusted = "wide"` in [convert_df()]), and no suffix otherwise.
-#'
-#' ## Row identifiers
-#' The first columns copy the identifiers of each row from the input data. A
-#' column absent from the input is absent from the output.
-#'
-#' \tabular{ll}{
-#'  \code{row_id} \tab Row number in the dataset passed to \code{convert_df()}, once the rows marked in its \code{discard} column are removed. Flag messages that refer to another row ("row 3") give this number.\cr
-#'  \tab \cr
-#'  \code{study_id} \tab Identifier of the study.\cr
-#'  \tab \cr
-#'  \code{author} \tab Name of the author of the study.\cr
-#'  \tab \cr
-#'  \code{year} \tab Year of publication of the study.\cr
-#'  \tab \cr
-#'  \code{predictor} \tab Name of the predictor (intervention, risk factor, etc.).\cr
-#'  \tab \cr
-#'  \code{outcome} \tab Name of the outcome.\cr
-#'  \tab \cr
-#'  \code{info_expected} \tab Types of input data users expect to be used to estimate their effect size measure.\cr
-#'  \tab \cr
-#' }
-#'
-#' ## Information on generated effect sizes
-#' These columns describe the calculations: the measure estimated, the number and
-#' types of input data available for it, and the method that gave the main effect
-#' size.
-#'
-#' \tabular{ll}{
-#'  \code{all_info*} \tab list of input data available in the dataset that was used to estimate any effect size measure.\cr
-#'  \tab \cr
-#'  \code{measure*} \tab effect size measure requested by the user. On a \code{user_input_*} row it is the measure the value was entered as (\code{user_es_original_measure_*}, read as the conversion reads it: 'OR' and 'odds ratio' are or), or the requested measure when that label is empty, which records where the conversion started; the effect size itself is always on the requested scale. A log ratio (logor, logrr, logirr, loghr) is named by its ratio (or, rr, irr, hr) when the effect size is shown on the natural scale.\cr
-#'  \tab \cr
-#'  \code{info_measure*} \tab input data available to estimate the requested effect size measure.\cr
-#'  \tab \cr
-#'  \code{n_estimations*} \tab number of input data available to estimate the requested effect size measure.\cr
-#'  \tab \cr
-#'  \code{es_selected*} \tab method chosen by users to estimate the main effect size when overlapping data are present.\cr
-#'  \tab \cr
-#'  \code{info_used*} \tab type of input data used to estimate the main effect size.\cr
-#'  \tab \cr
-#' }
-#'
-#' ## Main effect size
-#' The main effect size, its standard error and its 95% CI.
-#'
-#' \tabular{ll}{
-#'  \code{es*} \tab main effect size value.\cr
-#'  \tab \cr
-#'  \code{se*} \tab standard error of the effect size.\cr
-#'  \tab \cr
-#'  \code{es_ci_lo*} \tab lower bound of the 95% CI around the effect size.\cr
-#'  \tab \cr
-#'  \code{es_ci_up*} \tab upper bound of the 95% CI around the effect size.\cr
-#'  \tab \cr
-#'  \code{se_source*} \tab for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} and \code{"sem"} only: where the standard error came from, \code{"closed_form"} (computed from the sample size and the number of items or measurements; \code{"df"} for an SEM, computed from its degrees of freedom), \code{"reported_se"}, \code{"reported_ci"} or \code{"user_input"}. Reviews following the COSMIN guidance for systematic reviews of measurement instruments report which estimates rely on a computed standard error.\cr
-#'  \tab \cr
-#' }
-#'
-#' ## Overlapping effect sizes
-#' These columns are useful only when a row has several types of input data for
-#' the requested measure. They identify the smallest and the largest effect size
-#' of the row, with indicators of their agreement.
-#'
-#' \tabular{ll}{
-#'  \code{min_info*} \tab type of input data leading to the smallest effect size for the comparison.\cr
-#'  \tab \cr
-#'  \code{min_es_value*} \tab smallest effect size value for the comparison.\cr
-#'  \tab \cr
-#'  \code{min_es_se*} \tab standard error of the smallest effect size for the comparison.\cr
-#'  \tab \cr
-#'  \code{min_es_ci_lo*} \tab lower bound of the 95% CI of the smallest effect size for the comparison.\cr
-#'  \tab \cr
-#'  \code{min_es_ci_up*} \tab upper bound of the 95% CI of the smallest effect size for the comparison.\cr
-#'  \tab \cr
-#' }
-#'
-#' \tabular{ll}{
-#'  \code{max_info*} \tab type of input data leading to the largest effect size for the comparison.\cr
-#'  \tab \cr
-#'  \code{max_es_value*} \tab largest effect size value for the comparison.\cr
-#'  \tab \cr
-#'  \code{max_es_se*} \tab standard error of the largest effect size for the comparison.\cr
-#'  \tab \cr
-#'  \code{max_es_ci_lo*} \tab lower bound of the 95% CI of the largest effect size for the comparison.\cr
-#'  \tab \cr
-#'  \code{max_es_ci_up*} \tab upper bound of the 95% CI of the largest effect size for the comparison.\cr
-#'  \tab \cr
-#' }
-#'
-#' \tabular{ll}{
-#'  \code{diff_min_max*} \tab difference between the smallest and largest effect size for the comparison.\cr
-#'  \tab \cr
-#'  \code{overlap_min_max*} \tab % of overlap between the 95% CIs of the largest/smallest effect sizes for the comparison.\cr
-#'  \tab \cr
-#'  \code{dispersion_es*} \tab maximum absolute deviation of the effect sizes from their median for the comparison (used by the check of agreement between methods).\cr
-#'  \tab \cr
-#' }
+#' For each row, `summary()` keeps the main effect size chosen by the `es_selected`
+#' argument of [convert_df()]. It also compares the estimates of the calculation methods
+#' of the row and adds the quality flags and the guidance.
 #'
 #' ## Quality flags
-#' When `flags = TRUE` (the default), a `flags*` column lists the issues detected
-#' for the row, separated by semicolons (empty when none).
 #'
-#' \tabular{ll}{
-#'  \code{flags*} \tab quality flags for the effect size in this row.\cr
-#'  \tab \cr
-#' }
+#' Each message starts with its severity
 #'
-#' The checks cover:
-#' - numeric integrity: Inf/NaN values, negative SE, inverted CI, effect size
-#'   outside its CI, a CI whose width does not match the SE (allowing for the
-#'   rounding of the printed values), and a standard error of zero, entered as such
-#'   or implied by a CI with equal bounds or by a correlation of 1 or -1;
-#' - bounds: correlation outside -1 to 1, non-positive OR/RR, NNT between -1 and 1,
-#'   proportion outside 0 to 1, RD outside -1 to 1, and a reported CI bound outside
-#'   the range of its measure;
-#' - plausibility: unusually large SMD, high correlation, large logOR or logRR,
-#'   small sample size;
-#' - outliers: an effect size or SE far from those of the other rows (IQR method);
-#' - agreement between methods: high dispersion, low or zero CI overlap, large
-#'   min-max difference, opposite directions, standard errors that differ by a
-#'   factor of two or more, within-group effects that the pre/post data of their row
-#'   cannot reproduce or that depart from the convention of their pool, and pools
-#'   that mix standardizers or NNT types. When one of the two
-#'   estimates compared is converted from a median, the message says so, and warns
-#'   when the quartiles or the range are skewed;
-#' - standard error versus sample size: an SE implausibly small or large for the
-#'   sample size, and, for an odds ratio or a hazard ratio, an SE below what its
-#'   number of events allows;
-#' - direction conflict: significantly positive and significantly negative studies
-#'   in the same pool;
-#' - duplication: several rows sharing the same `study_id`, and two studies
-#'   reporting the same effect size and CI, or the same 2x2 table;
-#' - columns that are not read: a within-group d or g (`paired_d_exp`,
-#'   `paired_g_exp`) without `paired_d_type`, and a `cohen_d` or `hedges_g` entered
-#'   under a within-group measure (dw, gw or mdw).
+#' | Tag | Meaning |
+#' |---|---|
+#' | `[INVALID]` | The value is arithmetically impossible |
+#' | `[UNUSUAL]` | The value is possible but rare. Check the extraction |
+#' | `[DISCORDANT]` | Two calculation methods of the row disagree |
+#' | `[INFO]` | A note that asks for no correction |
 #'
-#' Every message starts with a severity tag: `[INVALID]` (arithmetically
-#' impossible), `[UNUSUAL]` (verify the extraction), `[DISCORDANT]` (calculation
-#' methods disagree) or `[INFO]` (a disclosure, nothing to fix). Messages from the
-#' checks of the input data, run by [convert_df()], appear in the same column.
+#' The checks of the input data run in [convert_df()], and their messages appear in the
+#' same column
 #'
-#' Two further columns summarise the row in words: `es_summary*` (the selected
-#' estimate and its interval; the method it came from is in `info_used*`) and
-#' `es_consistency*` (the agreement between the calculation methods available for the
-#' row); `digits`
-#' sets their rounding. With `format_adjusted = "long"`, an `adjusted_input`
-#' column (TRUE/FALSE) says whether the row holds the adjusted or the crude
-#' estimate.
+#' | Checks | What they detect |
+#' |---|---|
+#' | Numeric integrity | Inf or NaN values, a negative SE, an inverted CI, an effect size outside its CI, a CI with a width that does not match the SE, and an SE of zero |
+#' | Bounds | A correlation, a proportion or a risk difference outside its range, a ratio of 0 or less, an NNT between -1 and 1, and a CI bound outside the range of its measure |
+#' | Plausibility | A large SMD, correlation or log ratio, and a small sample |
+#' | Outliers | An effect size or an SE far from those of the other rows |
+#' | Agreement between methods | Estimates or SEs of one row that disagree, within-group effects that the pre/post data of their row cannot reproduce, and pools that mix standardizers or NNT types |
+#' | SE and sample size | An SE too small or too large for the sample size, or below what the number of events allows |
+#' | Direction | Significantly positive and significantly negative studies in one pool |
+#' | Duplication | Several rows with one `study_id`, and two studies that report the same results |
+#' | Columns not read | A within-group d or g without `paired_d_type`, and a `cohen_d` or `hedges_g` under dw, gw or mdw |
 #'
-#' ## Missing data guidance
-#' When `guidance = TRUE` (the default), an `es_guidance*` column gives, for rows
-#' without an effect size, the closest calculation methods and the input columns
-#' they still need (empty otherwise).
+#' ## Flag options
 #'
-#' \tabular{ll}{
-#'  \code{es_guidance*} \tab guidance on which columns to add to obtain an effect size.\cr
-#'  \tab \cr
-#' }
+#' `flag_options` is a named list, and an option not given keeps its default. The
+#' options `enable_cross_row`, `enable_informational` and `flag_group` act on the checks
+#' of both functions, so pass them to [convert_df()] to change both.
+#'
+#' ### Plausibility of each effect size
+#'
+#' | Option | Default | Effect |
+#' |---|---|---|
+#' | `smd_max` | 3 | Largest absolute d or g |
+#' | `smd_within_max` | `Inf` | Largest absolute dw or gw. The change of one group over time is often several SDs, so the default checks nothing |
+#' | `r_max` | 0.95 | Largest absolute r |
+#' | `log_or_max` | 5 | Largest absolute logOR, logRR, logIRR or logHR |
+#' | `n_min` | 10 | A smaller sample gets a note with `enable_informational = TRUE` |
+#' | `group_ratio_max` | 10 | Largest ratio of `n_exp` to `n_nexp` |
+#' | `alpha_max`, `icc_max`, `omega_max` | 0.99 | A larger coefficient is flagged as near-perfect |
+#' | `se_event_floor` | `TRUE` | Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its events allow, such as 2/sqrt(E) with E events. The usual cause is an estimate per unit of a continuous exposure, pooled with comparisons of two groups |
+#' | `se_event_floor_margin`, `se_event_floor_min_events`, `se_event_floor_min_n` | 0.75, 10, 20 | Share of that floor below which the SE is flagged, and smallest numbers of events and participants used |
+#' | `se_two_group_floor` | `TRUE` | Compares the SE of a d or g entered by the user with the smallest SE of two independent groups, `J * sqrt(1/n_exp + 1/n_nexp)` with J the correction of Hedges |
+#' | `se_two_group_floor_margin`, `se_two_group_floor_info` | 0.6, 0.8 | Below the first share of that SE the row is flagged. Below the second a note names the designs that give such an SE (an adjusted analysis, change scores, a crossover trial) |
+#'
+#' ### Agreement between the methods of one row
+#'
+#' | Option | Default | Effect |
+#' |---|---|---|
+#' | `dispersion_max_smd`, `dispersion_max_r`, `dispersion_max_logor` | 0.5, 0.15, 1.0 | Largest deviation of the estimates from their median, for the SMDs, r and the log ratios. md, mdw and nnt are not checked, because each study has its own units |
+#' | `diff_max_smd`, `diff_max_r`, `diff_max_logor` | 1.0, 0.3, 2.0 | Largest difference between the smallest and the largest estimate |
+#' | `overlap_min` | 0.85 | Smallest overlap of their confidence intervals. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference |
+#' | `overlap_min_diff_smd`, `overlap_min_diff_r`, `overlap_min_diff_logor`, `overlap_min_diff_prop`, `overlap_min_diff_rel` | 0.1, 0.03, 0.05, 0.01, 0.05 | Smallest difference between two estimates for their intervals to be compared. The last one applies to mean differences, as a share of the larger value |
+#' | `se_route_ratio_max`, `se_route_ratio_max_empty_cell` | 2, 3 | Largest ratio between the SEs of two methods of a row. The second applies to a 2x2 table with an empty cell |
+#' | `pool_sd_diff_max` | 0.2 | With `pool_sd = FALSE`, a note gives the d or g of the pre/post means or mean changes of two groups under both settings of `pool_sd` when they differ in sign or by more than this value. `Inf` switches the note off |
+#' | `r_implied_range`, `r_implied_tolerance`, `r_implied_share`, `r_implied_rel_tolerance` | `c(0, 0.95)`, 0.2, 0.75, 0.10 | Reading of a within-group effect entered by the user (see below) |
+#' | `r_row_range`, `r_row_rel_tolerance` | `c(0, 0.99)`, 0.05 | Pre-post correlation that a within-group row gives itself (see below) |
+#' | `direction_disagreement_min` | 0.1 | Two estimates point in opposite directions only when both are at least this far from the null |
+#' | `ignore_sign_reversal` | `FALSE` | With `TRUE`, when the two estimates of every row are exact sign reversals of each other, the difference is read as a coding of direction and not reported |
+#'
+#' #### Standard errors of two methods
+#'
+#' A standard error entered as an SD leaves a mean difference unchanged, but changes its
+#' standard error by a factor of the square root of n. The ratio of the standard errors
+#' is not checked in these cases
+#'
+#' - One of the standard errors relies on an assumed pre-post correlation
+#' - The larger one comes from a p-value, or from an odds ratio entered without the
+#'   sizes of the two groups
+#' - One method uses binary data and the other continuous data, because dichotomising an
+#'   outcome costs precision
+#' - One estimate is converted at a fixed baseline risk. This covers a risk difference
+#'   from an odds or risk ratio, the reverse, and an odds ratio and a risk ratio
+#'   converted into each other with `or_to_rr = "grant"` or `rr_to_or = "grant"`
+#' - A proportion has no event or events only
+#' - The measure is nnt, icc or sem
+#'
+#' For a mean difference, the part of the ratio that comes from unequal SDs in the two
+#' groups is set aside. This happens when a standard error that adds the two variances
+#' sits beside one built on the pooled SD.
+#'
+#' With `split_adjusted = FALSE`, an adjusted estimate is compared with a crude one only
+#' when `cov_outcome_r` is known. Its standard error is first brought back to the scale
+#' of the crude one.
+#'
+#' For a standardized mean difference, and for a correlation, a Fisher's z or a log odds
+#' ratio converted from one, only the part of its variance that does not depend on the
+#' effect is divided by \eqn{1 - R^2}{1 - R^2}. For the other estimates the whole
+#' standard error is divided by \eqn{\sqrt{1 - R^2}}{sqrt(1 - R^2)}.
+#'
+#' The ratio reported is the one compared with the threshold. A confidence interval
+#' adjusted for clustering, beside unadjusted summary data, can also produce such a
+#' ratio.
+#'
+#' #### Within-group effects
+#'
+#' For a within-group effect (dw, gw, mdw) entered in `user_es_crude` beside the pre/post
+#' means and SDs of its group, the check asks whether a usual standardizer and a pre-post
+#' correlation within `r_implied_range` reproduce it. A note gives the standardizer and
+#' the correlation, and a row that nothing reproduces is flagged.
+#'
+#' When at least three rows and a share `r_implied_share` of the pool follow one
+#' convention, a single note states it. A row more than `r_implied_tolerance` away from
+#' it in correlation, or `r_implied_rel_tolerance` in effect, is flagged.
+#'
+#' A row with `r_pre_post_exp` is compared with the effect computed at that correlation
+#' instead. So are all rows when both `r_pre_post` and `pre_post_to_smd` are passed to
+#' [convert_df()].
+#'
+#' A within-group row that reports its pre and post SDs and a statistic of the change
+#' gives its own pre-post correlation. Its methods differ only by the correlation each
+#' assumes, so they are not compared with one another.
+#'
+#' A statistic that no correlation can produce is flagged, and so is a correlation
+#' outside what `r_row_range` allows at that sample size. Otherwise a note gives the
+#' correlation to enter in `r_pre_post_exp`.
+#'
+#' An effect in `user_es_crude` within `r_row_rel_tolerance` of what the change statistic
+#' gives is read as computed from it
+#'
+#' ### Comparison between rows
+#'
+#' | Option | Default | Effect |
+#' |---|---|---|
+#' | `enable_cross_row` | `TRUE` | Runs the checks that compare rows |
+#' | `flag_group` | `NULL` | Columns that define the pools within which rows are compared, such as `"outcome"` or `c("outcome", "subgroup")`. The whole dataset is one pool by default. Set it when the sheet holds several outcomes or several meta-analyses |
+#' | `iqr_mult` | 3 | Multiplier of the interquartile range in the outlier checks. These checks are not run for nnt |
+#' | `outlier_min_deviation` | `NULL` | Smallest deviation from the median of the pool for an outlier. The default depends on the measure, such as 1.0 for the SMDs and the log ratios, 0.3 for r and rd, and 0.5 for z |
+#' | `se_outlier_min_ratio`, `se_ratio_extreme` | 3, 10 | Ratios to the median of the pool above which a standard error, relative to its sample size, is an outlier or an extreme one |
+#' | `se_outlier_missing_n`, `se_missing_n_ratio` | `FALSE`, 5 | A row with a standard error and no sample size is excluded from the outlier checks. With `TRUE`, it is flagged when its standard error is more than `se_missing_n_ratio` times below the median |
+#' | `sd_outlier_ratio`, `sd_outlier_smd` | 5, `FALSE` | Flags an SD at least `sd_outlier_ratio` times below the median of the pool for md and mdw, and for the SMDs with `sd_outlier_smd = TRUE`. In an SMD pool, the SDs of three rows or more with one `instrument` are always compared with each other. `sd_outlier_ratio = Inf` switches this off |
+#' | `sd_cv_outlier`, `sd_cv_outlier_ratio` | `TRUE`, 3 | In a d or g pool, flags an SD at least `sd_cv_outlier_ratio` times below the median both as it is and divided by its mean. A standard error entered as an SD is too small on both counts, and another instrument changes only the first |
+#' | `direction_conflict_min`, `direction_conflict_pct`, `direction_conflict_lone_pct` | 2, 10, 20 | Flags a pool with significantly positive and significantly negative studies. Each side needs `direction_conflict_min` studies and `direction_conflict_pct` percent of the pool, or one study making up `direction_conflict_lone_pct` percent of it (`Inf` switches this case off) |
+#' | `direction_conflict_info` | `TRUE` | The majority side gets a note and the minority side a flag. With `FALSE`, only the minority side is flagged |
+#'
+#' The search for statistics identical across studies covers the whole dataset. Two
+#' studies of one pool that share them are flagged, and two studies of different pools
+#' are only noted, because one trial can appear in two pools under two labels.
+#'
+#' ### Checks of the input data
+#'
+#' Pass these options to [convert_df()]
+#'
+#' | Option | Default | Effect |
+#' |---|---|---|
+#' | `sd_ratio_max` | 10 | Largest ratio between the SDs of two arms |
+#' | `sd_ratio_bl_ep_min` | 0.7 | Smallest ratio of the SD at baseline to the SD at the end point |
+#' | `baseline_imbalance_max` | 0.30 | Largest standardized difference between the arms at baseline |
+#' | `templated_min_match` | 3 | Number of values with decimals that a block of statistics identical across studies must share to be flagged |
+#' | `identical_es_n_ratio` | 1.5 | Two studies with the same effect size and CI are flagged when their sample sizes differ by this ratio, or when they belong to one pool and the values have three decimals or more. Otherwise they are noted |
+#' | `paired_as_indep_tol` | 0.07 | Tolerance of the check that finds a within-subject CI built with the SE of two independent groups |
+#' | `range_sd_lo_mult`, `range_sd_hi_mult` | 0.5, 2.5 | Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged |
+#' | `margin_range_min` | 0.3 | Spread of event rates above which an r or z pool built from 2x2 tables gets a note on the tetrachoric correlation |
+#' | `floor_position_severe`, `floor_position_mild` | 0.20, 0.28 | Positions of `scale_mean` below which the SE of a reliability computed from n and k is flagged (`[UNUSUAL]`, `[INFO]`). See below |
+#' | `omega_hs_suspect_max` | 0.40 | A total or subscale omega at or below this value is flagged as a possible omega_hierarchical_subscale. `0` switches the check off |
+#' | `overlap_tol` | 0.02 | With a `cohort_id` column, flags a cohort reported by two papers, and a row with an `n_sample` equal to the sum of other rows of the cohort within `max(2, overlap_tol x n)` |
+#' | `reliability_se_min_ratio` | 0.5 | A reported SE of alpha, omega or an ICC, or of an SEM or an SDC, below this multiple of the one computed from n and k is flagged |
+#'
+#' The position of `scale_mean` is read on the possible range of the score
+#' (`score_min_possible`, `score_max_possible`) when `scale_metric` is 'sum' (the
+#' default) or not reported. Otherwise it is read on the range of one item (`item_min`,
+#' `item_max`, with `n_items` for a sum score).
+#'
+#' Under 'item_mean', when the range of one item is not given, the possible range of the
+#' score is read as the range of one item if `scale_mean` lies inside it, and the check
+#' is not run if it does not. Nor is it run when `n_items` is given and `scale_mean`
+#' also lies inside that range divided by `n_items`.
+#'
+#' Under '0-100', the position is `scale_mean` divided by 100. The distance to the
+#' nearer end of the range is used, so a mean near the top of the scale counts as a
+#' floor effect too.
+#'
+#' With `score_min_possible` and `score_max_possible`, a mean, a median, a quartile, a
+#' minimum or a maximum outside that range is flagged as invalid, and so is an SD larger
+#' than the range allows. The range of the items, when given, is compared with it.
+#'
+#' ### Optional notes
+#'
+#' | Option | Default | Effect |
+#' |---|---|---|
+#' | `enable_informational` | `FALSE` | Adds the optional notes. They concern a small sample, identical SDs or means in both arms, a zero cell in a 2x2 table, a possible change score entered as an end point, and a user CI that matches a t but not a z critical value |
+#'
+#' @return
+#' A data frame, by default with one row per comparison (see `main_es` and
+#' `format_adjusted` in [convert_df()]). The columns marked `*` take the suffix `_crude`
+#' or `_adjusted` when crude and adjusted estimates are in separate columns.
+#'
+#' ## Row identifiers
+#'
+#' These columns copy the identifiers of the input data. A column absent from the input
+#' is absent from the output.
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `row_id` | Number of the row in the data passed to [convert_df()], once the rows marked in `discard` are removed. A flag that names another row ("row 3") gives this number |
+#' | `study_id` | Identifier of the study |
+#' | `author` | Author of the study |
+#' | `year` | Year of publication |
+#' | `predictor` | Name of the predictor, such as an intervention or a risk factor |
+#' | `outcome` | Name of the outcome |
+#' | `info_expected` | Types of input data expected for the effect size |
+#'
+#' ## Calculations
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `all_info*` | Input data of the row used to estimate any measure |
+#' | `measure*` | Effect size measure. On a `user_input_*` row it is the measure the value was entered as (`user_es_original_measure_*`), or the requested measure when that label is empty. The effect size itself is always on the requested scale, and a log ratio is named by its ratio (or, rr, irr, hr) when it is shown on the natural scale |
+#' | `info_measure*` | Input data available to estimate the requested measure |
+#' | `n_estimations*` | Number of methods that can estimate it |
+#' | `es_selected*` | Rule that chose the main effect size |
+#' | `info_used*` | Method that gave the main effect size |
+#'
+#' ## Main effect size
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `es*` | Main effect size |
+#' | `se*` | Its standard error |
+#' | `es_ci_lo*`, `es_ci_up*` | Bounds of its 95% CI |
+#' | `se_source*` | For alpha, omega, icc and sem only, the source of the standard error. `"closed_form"` means computed from the sample size and the number of items or measurements (`"df"` for an SEM). The other values are `"reported_se"`, `"reported_ci"` and `"user_input"` |
+#'
+#' ## Comparison of the methods of the row
+#'
+#' These columns matter when several methods give an estimate for the row
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `min_info*`, `max_info*` | Methods that give the smallest and the largest estimate |
+#' | `min_es_value*`, `max_es_value*` | Smallest and largest estimate |
+#' | `min_es_se*`, `max_es_se*` | Their standard errors |
+#' | `min_es_ci_lo*`, `min_es_ci_up*`, `max_es_ci_lo*`, `max_es_ci_up*` | Bounds of their 95% CIs |
+#' | `diff_min_max*` | Difference between the largest and the smallest estimate |
+#' | `overlap_min_max*` | Percentage of overlap of their 95% CIs |
+#' | `dispersion_es*` | Largest absolute deviation of the estimates from their median |
+#'
+#' ## Flags, summaries and guidance
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `flags*` | Messages of the quality flags, separated by semicolons. The column is empty when there is none |
+#' | `es_summary*` | Main estimate and its interval, in words |
+#' | `es_consistency*` | Agreement between the methods of the row, in words |
+#' | `es_guidance*` | For a row without an effect size, the closest methods and the columns they still need |
+#' | `adjusted_input` | With `format_adjusted = "long"`, `TRUE` on rows that hold the adjusted estimate |
 #'
 #' @seealso
 #' \code{\link{data_extraction_sheet}} for the expected format of the dataset\cr
@@ -865,6 +709,9 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     pp_explicit <- attr(object, "pre_post_explicit")
     # the pre-post correlation convert_df() ran with (its argument, 0.8 when not passed)
     r_pp_value <- attr(object, "conversion_args")$r_pre_post
+    # the user values without a usable SE or interval, and what the route gave them (Q6;
+    # NULL on an object of an earlier version)
+    user_no_se_rec <- attr(object, "user_no_se")
 
     # info_used values ranked by the hierarchy actually in force -- the same
     # ordering_crude / ordering_adj this function already uses to select the reported
@@ -883,7 +730,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
-                              r_pre_post_value = r_pp_value, route_d = route_d)
+                              r_pre_post_value = r_pp_value, route_d = route_d,
+                              user_no_se = user_no_se_rec)
       res <- .flag_es_quality(res, measure, exp, "_adjusted", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
                               prop_to_es = prop_method, pre_post_to_smd = pp_method,
@@ -893,7 +741,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
-                              r_pre_post_value = r_pp_value, route_d = route_d)
+                              r_pre_post_value = r_pp_value, route_d = route_d,
+                              user_no_se = user_no_se_rec)
     } else {
       res <- .flag_es_quality(res, measure, exp, "", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
@@ -904,7 +753,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               sem_to_es = sem_method,
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
-                              r_pre_post_value = r_pp_value, route_d = route_d)
+                              r_pre_post_value = r_pp_value, route_d = route_d,
+                              user_no_se = user_no_se_rec)
     }
   }
 
@@ -1176,7 +1026,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
 }
 
 
-#' Print a summary of an object of class \dQuote{metaConvert}
+#' Print a summary of a \dQuote{metaConvert} object
 #'
 #' @param x an object of class \dQuote{metaConvert}
 #' @param digits number of decimal places in the printed summary columns (default 3),
@@ -1210,7 +1060,7 @@ print.metaConvert <- function(x, digits = 3, ...) {
   invisible(x)
 }
 
-#' Convert a \dQuote{metaConvert} object to a dataframe
+#' Convert a \dQuote{metaConvert} object into a data frame
 #'
 #' @param x an object of class \dQuote{metaConvert}
 #' @param ... other arguments passed to \code{\link{summary.metaConvert}}

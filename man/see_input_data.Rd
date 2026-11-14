@@ -2,7 +2,7 @@
 % Please edit documentation in R/data_extraction.R
 \name{see_input_data}
 \alias{see_input_data}
-\title{Overview of effect size measures generated from each type of input data}
+\title{List the effect sizes that each type of input data gives}
 \usage{
 see_input_data(
   measure = c("all", "d", "g", "md", "or", "rr", "nnt", "r", "z", "logvr", "logcvr",

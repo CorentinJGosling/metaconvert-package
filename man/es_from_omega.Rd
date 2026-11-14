@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_OMEGA.R
 \name{es_from_omega}
 \alias{es_from_omega}
-\title{Convert McDonald's omega into an effect size measure}
+\title{Convert a McDonald's omega}
 \usage{
 es_from_omega(
   omega,
@@ -19,59 +19,43 @@ es_from_omega(
 )
 }
 \arguments{
-\item{omega}{McDonald's omega reliability coefficient (natural scale, usually between 0 and 1)}
+\item{omega}{McDonald's omega, usually between 0 and 1}
 
-\item{omega_se}{standard error of omega, on the natural (coefficient) scale}
+\item{omega_se}{Standard error of omega, on the omega scale}
 
-\item{omega_ci_lo}{lower bound of the 95\% confidence interval of omega (natural scale)}
+\item{omega_ci_lo}{Lower bound of the 95\% confidence interval of omega}
 
-\item{omega_ci_up}{upper bound of the 95\% confidence interval of omega (natural scale)}
+\item{omega_ci_up}{Upper bound of the 95\% confidence interval of omega}
 
-\item{n_sample}{the total number of participants who completed the scale. It
-enters the standard error only under \code{omega_se_source = "closed_form"},
-where a row without it gets \code{omega_se = NA}. Otherwise it is carried
-through for reporting and moderator analyses.}
+\item{n_sample}{Number of participants who completed the scale. It enters the standard
+error only under \code{omega_se_source = "closed_form"}}
 
-\item{n_items}{number of items in the scale. Like \code{n_sample}, it enters the
-standard error only under \code{omega_se_source = "closed_form"}.}
+\item{n_items}{Number of items of the scale. It enters the standard error only under
+\code{omega_se_source = "closed_form"}}
 
-\item{omega_type}{which omega is reported: \code{"total"} (default), \code{"hierarchical"},
-\code{"asymptotic"}, \code{"subscale"} (\eqn{\omega_S}, the reliability of a subscale
-score: general plus specific variance) or \code{"hierarchical_subscale"}
-(\eqn{\omega_{HS}}, the specific factor's share of a subscale score once the general
-factor is partialled out). These are different quantities and must not be pooled
-together (see Details).}
+\item{omega_type}{Type of omega reported, \code{"total"} (the default), \code{"hierarchical"},
+\code{"asymptotic"}, \code{"subscale"} or \code{"hierarchical_subscale"}. These quantities differ
+and must not be pooled together (see Details)}
 
-\item{omega_estimator}{how omega was estimated in the primary study: one of
-\code{"cfa_bifactor"}, \code{"cfa_1factor"}, \code{"efa_schmid_leiman"},
-\code{"first_pc"}, \code{"first_pf"} or \code{"unspecified"} (default).
-Case-insensitive, with the common synonyms accepted. It changes no number, but a
-pool that mixes estimators is flagged, because the estimator moves omega far more
-than most moderators do (see Details).}
+\item{omega_estimator}{How the study estimated omega, \code{"cfa_bifactor"},
+\code{"cfa_1factor"}, \code{"efa_schmid_leiman"}, \code{"first_pc"}, \code{"first_pf"} or
+\code{"unspecified"} (the default). It changes no number (see Details)}
 
-\item{omega_to_es}{method used to compute the effect size from omega. One of
-\code{"bonett"} (default), \code{"raw"} or \code{"hakstian_whalen"}, matching
-\code{\link{es_from_cronbach_alpha}}.}
+\item{omega_to_es}{Analysis scale, \code{"bonett"} (the default), \code{"raw"} or
+\code{"hakstian_whalen"}, as in \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}}}
 
-\item{omega_se_source}{what to do when the study reported neither
-\code{omega_se} nor a confidence interval. \code{"reported"} (default) returns
-\code{omega_se = NA}: the row keeps its effect size and stays visible, but
-\code{summary()} leaves it out of the pool. \code{"closed_form"} computes it
-from \code{n_sample} and \code{n_items} with the formula used for alpha, on the
-\code{omega_to_es} scale (see Details).}
+\item{omega_se_source}{What to do when the study reports neither \code{omega_se} nor an
+interval. \code{"reported"} (the default) returns \code{omega_se = NA}, so the row keeps its
+estimate and is not pooled. \code{"closed_form"} computes the standard error from
+\code{n_sample} and \code{n_items} with the formula of alpha}
 
-\item{omega_matrix}{which correlation matrix and metric the omega was computed on:
-\code{"pearson"} (a linear factor model of Pearson covariances or correlations),
-\code{"polychoric"} (ordinal omega: loadings from polychoric or tetrachoric
-correlations, the reliability of latent responses), \code{"categorical"} (Green &
-Yang's categorical omega: a polychoric model carried back to the observed sum-score
-metric) or \code{"unspecified"} (default). Case-insensitive, with common synonyms
-accepted. Like \code{omega_estimator}, it changes no number, but a pool mixing two
-known values is flagged (see Details).}
+\item{omega_matrix}{Correlations the omega was computed on, \code{"pearson"},
+\code{"polychoric"}, \code{"categorical"} or \code{"unspecified"} (the default). It changes no
+number (see Details)}
 }
 \value{
-A data.frame with omega on the \code{omega_to_es} scale, its standard error and
-confidence interval, and the inputs used.
+A data frame with omega on the \code{omega_to_es} scale, its standard error and confidence
+interval, and the inputs used
 
 \tabular{ll}{
 \code{natural effect size measure} \tab omega\cr
@@ -82,104 +66,114 @@ confidence interval, and the inputs used.
 \tab \cr
 }
 
-The \code{omega_se_source} column says where the standard error came from:
-\code{"reported_se"}, \code{"reported_ci"}, \code{"closed_form"}, or \code{NA}
-when there is none (\code{summary(flags = TRUE)} then names the row). A reported
-confidence interval is returned at its own bounds on the analysis scale (swapped
-on the Bonett scale), so the asymmetry of a bootstrap interval is kept.
+The \code{omega_se_source} column gives the source of the standard error, \code{"reported_se"},
+\code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when there is none. A reported confidence
+interval is returned at its own bounds on the analysis scale, swapped on the Bonett
+scale, so a bootstrap interval keeps its asymmetry.
 }
 \description{
-Puts a reported omega on the analysis scale chosen by \code{omega_to_es}. The
-default is the transformed scale of Bonett (2002), \eqn{\ln(1 - \omega)}, called
-the Bonett scale below. The standard error comes from the study: its reported
-standard error or confidence interval. Unlike that of alpha, it is not computed
-from the sample size and the number of items. A row with neither keeps its
-estimate but is not pooled, unless you set \code{omega_se_source = "closed_form"}
-(see Details).
+Puts a reported omega on the analysis scale chosen by \code{omega_to_es}. The default is the
+scale of Bonett (2002), \eqn{\ln(1 - \omega)}, called the Bonett scale below.
+
+The standard error comes from the study, as a reported standard error or confidence
+interval. A row with neither keeps its estimate but is not pooled, unless
+\code{omega_se_source = "closed_form"} (see Details).
 }
 \details{
-The \eqn{(n, k)} formula that gives alpha its standard error was derived for items
-with equal loadings, the assumption omega drops, so it has no theoretical basis for
-omega, although no direction of its error is established. The variance of a
-bifactor \eqn{\omega_h} also depends on the number of group factors rather than on
-k. The recommended
-interval is a bootstrap interval computed from the raw data (Kelley &
-Pornprasertmanit, 2016), so the standard error is taken from the study, in this
-order:
-\enumerate{
-\item \code{omega_se}, on the natural scale, mapped to the analysis scale by the
-delta method: \eqn{SE_T = SE_\omega / (1 - \omega)} on the Bonett scale and
-\eqn{SE_T = SE_\omega / (3 (1 - \omega)^{2/3})} on the Hakstian-Whalen scale;
-\item otherwise the confidence interval, transformed bound by bound, which keeps
-the asymmetry of a bootstrap interval;
-\item otherwise nothing: the row keeps its estimate with \code{omega_se = NA},
-\code{summary()} leaves it out of the pool, and \code{summary(flags = TRUE)}
-names it.
-}
-With \code{omega_se_source = "closed_form"}, the third step uses the formula of
-alpha instead, so \code{n_sample} and \code{n_items} become inputs. Published omega
-reliability generalizations do this (it is what
-\code{metafor::escalc(measure = "ABT")} returns with omega in place of alpha), and
-the option lets you reproduce them. It is off by default because it brings rows
-without a reported uncertainty into the pool.
+\subsection{Standard error}{
 
-\code{"total"} omega is the share of score variance due to all common factors,
-\code{"hierarchical"} the share due to the general factor alone, which is smaller.
-On a bifactor model, \code{"subscale"} (\eqn{\omega_S}) is the reliability of a
-subscale score, and \code{"hierarchical_subscale"} (\eqn{\omega_{HS}}, "omega
-group" in \code{psych::omega()}) the share of that score due to its specific factor
-alone (Rodriguez, Reise & Haviland, 2016). \eqn{\omega_{HS}} typically lies between
-.05 and .30, where \eqn{\omega_S} is around .80: it measures dimensionality, not the
-reliability of a score, and does not belong in a reliability generalization.
-\code{summary(flags = TRUE)} notes a pool that mixes types, and flags a
-\code{"total"} or \code{"subscale"} omega at or below
-\code{flag_options$omega_hs_suspect_max} (default .40) as a possible
-\eqn{\omega_{HS}} under the wrong label.
+The formula that gives alpha its standard error assumes items with equal loadings, and
+omega exists to drop that assumption. The formula therefore has no theoretical basis
+for omega, and the recommended interval is a bootstrap interval computed from the raw
+data (Kelley & Pornprasertmanit, 2016).
+
+The standard error is taken from \code{omega_se}, then from the confidence interval. The
+interval is transformed bound by bound, so a bootstrap interval keeps its asymmetry.
+
+A row with neither keeps its estimate with \code{omega_se = NA}, and
+\code{\link[=summary.metaConvert]{summary.metaConvert()}} does not pool it. Its flags name the row.
+
+\code{omega_se_source = "closed_form"} uses the formula of alpha instead, as the published
+omega reliability generalizations do. It is off by default because it brings rows with
+no reported uncertainty into the pool.
+}
+
+\subsection{Types of omega}{
+
+Total omega is the share of score variance due to all common factors, and hierarchical
+omega the smaller share due to the general factor alone. On a bifactor model,
+\code{"subscale"} (\eqn{\omega_S}) is the reliability of a subscale score, and
+\code{"hierarchical_subscale"} (\eqn{\omega_{HS}}) the share of that score due to its
+specific factor alone (Rodriguez, Reise & Haviland, 2016).
+
+\eqn{\omega_{HS}} typically lies between .05 and .30, where \eqn{\omega_S} is around
+.80. It is an index of dimensionality, not the reliability of a score, so it does not
+belong in a reliability generalization.
+
+\code{\link[=summary.metaConvert]{summary.metaConvert()}} flags a \code{"total"} or \code{"subscale"} omega at or below
+\code{flag_options$omega_hs_suspect_max} (.40 by default) as a possible \eqn{\omega_{HS}}
+under the wrong label
+}
+
+\subsection{Correlations and estimator}{
 
 \code{omega_matrix} records the correlations the omega was fitted to. An omega from
-polychoric correlations ("ordinal omega") is the reliability of the latent responses
-assumed to underlie the categories, and it is higher than an omega from Pearson
-correlations on the same data (Chalmers, 2018). Green & Yang's (2009) categorical
-omega fits the same polychoric model but returns to the observed score, so it
-estimates the same quantity as a Pearson-based omega (Yang & Green, 2015). Both can
-be computed from the same WLSMV fit, so \code{"wlsmv"} is not accepted as a value.
+polychoric correlations, called ordinal omega, is the reliability of the latent
+responses behind the categories, and it is higher than an omega from Pearson
+correlations on the same data (Chalmers, 2018).
 
-The estimator also moves omega. On the same data, Zinbarg et al. (2006) found that
-the first principal component overestimated \eqn{\omega_h} by about 0.40 on
-average, against 0.02 for a bifactor confirmatory factor analysis: more than any
-moderator effect a review is likely to find. Record it in \code{omega_estimator}.
-It can usually be read from the software: \code{psych::omega()} runs an EFA with a
-Schmid-Leiman transformation (\code{"efa_schmid_leiman"}), while
-\code{semTools::compRelSEM()} and \code{MBESS::ci.reliability} fit a CFA
-(\code{"cfa_1factor"} or \code{"cfa_bifactor"}, depending on the model).
+The categorical omega of Green and Yang (2009) fits the same polychoric model but
+returns to the observed score, so it estimates the same quantity as an omega from
+Pearson correlations (Yang & Green, 2015). Both can come from one WLSMV fit, so
+\code{"wlsmv"} is not accepted as a value.
 
-None of \code{omega_type}, \code{omega_matrix} and \code{omega_estimator} changes a
-number. \code{summary(flags = TRUE)} notes a pool in which two known values of one
-of them coexist; \code{"unspecified"} does not count as a value, since most studies
-do not report these details.
+The estimator also moves omega. On the same data, Zinbarg et al. (2006) found that the
+first principal component overestimated \eqn{\omega_h} by about 0.40 on average,
+against 0.02 for a bifactor confirmatory factor analysis.
 
-Do not pool omega with alpha. \eqn{\omega_{total} \ge \alpha}, with equality only
-when the loadings are equal, so their average estimates neither. Here the standard
-errors of alpha are also computed from n and k while those of omega come from
-reported intervals, so the weights would differ by coefficient. Run two pools. If a
-study reports both, estimate their difference within the study.
+The software usually tells the estimator. \code{psych::omega()} runs an exploratory factor
+analysis with a Schmid-Leiman transformation (\code{"efa_schmid_leiman"}), and
+\code{semTools::compRelSEM()} and \code{MBESS::ci.reliability()} fit a confirmatory one
+(\code{"cfa_1factor"} or \code{"cfa_bifactor"}).
 
-Two extraction errors are easy to make. With \code{lavaan}'s \code{std.lv = TRUE},
-the "Estimate" column is not standardized, so recomputing omega from it with
-\eqn{\theta_j = 1 - \lambda_j^2} gives 0.77 for the one-factor example of Flora
-(2020), whose omega is 0.61. On a bifactor model, the row labelled "omega" in
-\code{semTools} for the general factor (0.97 in Flora's bifactor example) leaves the
-specific factors out of its denominator, so it is neither a reliability of the total
-score nor \eqn{\omega_h}; \eqn{\omega_h} is in the rows "omega2" and "omega3" (0.91).
-Do not enter that "omega" row.
+None of \code{omega_type}, \code{omega_matrix} and \code{omega_estimator} changes a number, and all
+three ignore case and accept common synonyms. \code{\link[=summary.metaConvert]{summary.metaConvert()}} notes a pool in
+which two known values of one of them coexist, and \code{"unspecified"} does not count as a
+value.
+}
+
+\subsection{Omega and alpha}{
+
+Do not pool omega with alpha. Total omega is at least alpha, with equality only when
+the loadings are equal, so their average estimates neither.
+
+Run two pools, and estimate the difference of a study that reports both within that
+study
+}
+
+\subsection{Two extraction errors}{
+
+With \code{std.lv = TRUE} in \code{lavaan}, the "Estimate" column is not standardized.
+Recomputing omega from it with \eqn{\theta_j = 1 - \lambda_j^2} gives 0.77 for the
+one-factor example of Flora (2020), where omega is 0.61.
+
+On a bifactor model, the row labelled "omega" in \code{semTools} for the general factor
+(0.97 in the example of Flora) excludes the specific factors from its denominator. It
+is neither a reliability of the total score nor \eqn{\omega_h}, so do not enter it.
+
+\eqn{\omega_h} is in the rows "omega2" and "omega3" (0.91 in that example)
+}
+
+\subsection{Out-of-range values}{
 
 Omega cannot be negative, and a value of 1 or more comes from an improper solution,
-such as a negative error variance. \code{\link{convert_df}} sets an omega outside
-\eqn{[0, 1]} to \code{NA} unless \code{correct_inputs = FALSE}. A direct call keeps
-it: above 1, the Bonett and Hakstian-Whalen scales return \code{NA} and the raw
-scale returns the value. An omega of exactly 1 can be pooled only on the raw scale,
-with a reported standard error, and a confidence limit of 1 gives no standard error
-on the Bonett scale.
+such as a negative error variance. \code{\link[=convert_df]{convert_df()}} sets an omega outside 0 to 1 to \code{NA}
+unless \code{correct_inputs = FALSE}.
+
+A direct call keeps it, and above 1 the Bonett and Hakstian-Whalen scales return \code{NA}
+while the raw scale returns the value. An omega of exactly 1 can be pooled only on the
+raw scale with a reported standard error.
+}
 }
 \examples{
 # from a reported standard error (natural scale)

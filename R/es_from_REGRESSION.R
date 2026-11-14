@@ -1,21 +1,17 @@
-#' Convert a standardized regression coefficient into several effect size measures
+#' Convert a standardized regression coefficient
 #'
 #' @param beta_std a standardized regression coefficient value (binary predictor, no other covariates in the model)
 #' @param sd_dv standard deviation of the dependent variable (optional: it cancels from
 #'   the Cohen's d, so any positive value gives the same result; see Details)
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_beta_std a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_beta_std If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function converts a standardized linear regression coefficient
@@ -32,10 +28,12 @@
 #' so \code{sd_dv} is not needed. A coefficient outside (-1, 1) returns NA.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -105,23 +103,19 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
   return(es)
 }
 
-#' Convert an unstandardized regression coefficient and the standard deviation of the dependent variable into several effect size measures
+#' Convert an unstandardized coefficient and the SD of the outcome
 #'
 #' @param beta_unstd an unstandardized regression coefficient value (binary predictor, no other covariates in the model)
 #' @param sd_dv standard deviation of the dependent variable
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_beta_unstd a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_beta_unstd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function estimates a Cohen's d (D) and Hedges' g (G) from an unstandardized linear regression coefficient (coming from a model with only one binary predictor),
@@ -136,10 +130,12 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -211,7 +207,7 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 }
 
 
-#' Convert a t-statistic from a linear regression model to several effect size measures
+#' Convert the t statistic of a linear regression
 #'
 #' @param linreg_t a t-statistic from a linear regression model
 #' @param n_sample the total number of participants
@@ -225,12 +221,12 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
 #'   (standard deviations of the independent variable). Used only by
 #'   `cor_to_smd = "mathur"`; any other value is an error.
-#' @param n_exp number of participants in the experimental/exposed group (optional)
-#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param n_exp Number of participants in the exposed group, optional
+#' @param n_nexp Number of participants in the non-exposed group, optional
 #' @param cor_to_smd formula used to convert the correlation into a standardized mean
 #'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
 #'   [es_from_pearson_r()].
-#' @param reverse_linreg_t a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_linreg_t If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function converts a t-statistic from a linear regression model into a
@@ -278,10 +274,12 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' 14(3), 520--525.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -456,7 +454,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 }
 
 
-#' Convert an unstandardized regression coefficient and its standard error into several effect size measures
+#' Convert an unstandardized regression coefficient and its standard error
 #'
 #' @param linreg_b unstandardized regression coefficient from a linear regression model
 #' @param linreg_b_se standard error of the regression coefficient
@@ -471,12 +469,12 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
 #'   (standard deviations of the independent variable). Used only by
 #'   `cor_to_smd = "mathur"`; any other value is an error.
-#' @param n_exp number of participants in the experimental/exposed group (optional)
-#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param n_exp Number of participants in the exposed group, optional
+#' @param n_nexp Number of participants in the non-exposed group, optional
 #' @param cor_to_smd formula used to convert the correlation into a standardized mean
 #'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
 #'   [es_from_pearson_r()].
-#' @param reverse_linreg_b a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_linreg_b If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function derives a t-statistic from a regression coefficient and its standard error,
@@ -492,10 +490,12 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #' which converts directly to Cohen's d.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -561,7 +561,7 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 }
 
 
-#' Convert an unstandardized regression coefficient and its confidence interval into several effect size measures
+#' Convert an unstandardized regression coefficient and its 95% CI
 #'
 #' @param linreg_b unstandardized regression coefficient from a linear regression model
 #' @param linreg_b_ci_lo lower bound of the 95% confidence interval of the regression coefficient
@@ -577,12 +577,12 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
 #'   (standard deviations of the independent variable). Used only by
 #'   `cor_to_smd = "mathur"`; any other value is an error.
-#' @param n_exp number of participants in the experimental/exposed group (optional)
-#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param n_exp Number of participants in the exposed group, optional
+#' @param n_nexp Number of participants in the non-exposed group, optional
 #' @param cor_to_smd formula used to convert the correlation into a standardized mean
 #'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
 #'   [es_from_pearson_r()].
-#' @param reverse_linreg_b a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_linreg_b If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function derives the standard error from the 95% confidence interval using a
@@ -593,10 +593,12 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -664,7 +666,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 }
 
 
-#' Convert an unstandardized regression coefficient and its p-value into several effect size measures
+#' Convert an unstandardized regression coefficient and its p-value
 #'
 #' @param linreg_b unstandardized regression coefficient from a linear regression model
 #' @param linreg_b_pval two-sided p-value of the regression coefficient
@@ -679,12 +681,12 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
 #'   (standard deviations of the independent variable). Used only by
 #'   `cor_to_smd = "mathur"`; any other value is an error.
-#' @param n_exp number of participants in the experimental/exposed group (optional)
-#' @param n_nexp number of participants in the non-experimental/non-exposed group (optional)
+#' @param n_exp Number of participants in the exposed group, optional
+#' @param n_nexp Number of participants in the non-exposed group, optional
 #' @param cor_to_smd formula used to convert the correlation into a standardized mean
 #'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
 #'   [es_from_pearson_r()].
-#' @param reverse_linreg_b_pval a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_linreg_b_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function recovers the t-statistic from the two-sided p-value, as the upper-tail
@@ -698,10 +700,12 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 #'  \tab \cr
@@ -756,6 +760,9 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
   # The upper tail directly, as every sibling p-value route does: qt(1 - p / 2, df) rounds
   # 1 - p / 2 to exactly 1 once p is below ~1e-16, so a representable p = 1e-20 became
   # t = Inf, a NaN partial r and a study silently dropped (audit 2026-09-23 #5).
+  # A coefficient that is not a finite number is missing: it only signs the t, and
+  # sign(Inf) = 1 gave d, g and the log OR with their SEs (audit 2026-11-07b, parity sweep).
+  linreg_b <- ifelse(is.na(linreg_b) | is.finite(linreg_b), linreg_b, NA_real_)
   linreg_t <- qt(linreg_b_pval / 2, df, lower.tail = FALSE) * sign(linreg_b)
 
   es <- es_from_linreg_t(

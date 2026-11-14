@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PHI_CHISQ.R
 \name{es_from_chisq_pval}
 \alias{es_from_chisq_pval}
-\title{Convert a p-value of a chi-square to several effect size measures}
+\title{Convert the p-value of a chi-square test}
 \usage{
 es_from_chisq_pval(
   chisq_pval,
@@ -20,7 +20,7 @@ es_from_chisq_pval(
 
 \item{n_cases}{total number of cases/events}
 
-\item{n_exp}{total number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
 \item{yates_chisq}{logical value (or vector of length \code{length(chisq_pval)})
 indicating whether the chi-square has been performed using Yates' correction
@@ -30,10 +30,12 @@ its own setting. Missing values are treated as \code{FALSE}.}
 \item{reverse_chisq_pval}{logical; \code{TRUE} if the association is negative (the exposed group had fewer events than its share of the sample): the table is then rebuilt with a negative association (see \code{\link{es_from_chisq}}).}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -46,7 +48,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a p-value of a chi-square to several effect size measures
+Convert the p-value of a chi-square test
 }
 \details{
 This function converts the p-value of a chi-square test with one degree of freedom

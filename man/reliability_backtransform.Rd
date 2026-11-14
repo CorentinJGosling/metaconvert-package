@@ -2,7 +2,7 @@
 % Please edit documentation in R/psychometric_utils.R
 \name{reliability_backtransform}
 \alias{reliability_backtransform}
-\title{Back-transform a pooled reliability estimate to the coefficient scale}
+\title{Back-transform a pooled reliability coefficient}
 \usage{
 reliability_backtransform(
   x,
@@ -14,99 +14,97 @@ reliability_backtransform(
 )
 }
 \arguments{
-\item{x}{a numeric vector of estimates on the analysis scale, OR an
-\code{rma}/\code{rma.mv} object returned by \code{metafor}, OR the output of
-\code{metafor::predict.rma()}. A fit with one between-study variance per level of a
-factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
-\code{scale}) is refused, as in \code{\link{reliability_heterogeneity}}: it has no
-single prediction interval.}
+\item{x}{Estimates on the analysis scale, as a numeric vector, an \code{rma} or \code{rma.mv}
+object of metafor, or the output of \code{metafor::predict.rma()}. A fit with one
+between-study variance per level of a factor, such as \code{struct = "DIAG"}, or a
+location-scale model is refused, because it has no single prediction interval}
 
-\item{ci_lo}{lower confidence bound(s) on the analysis scale. Ignored when
-\code{x} is an \code{rma} or \code{predict.rma} object.}
+\item{ci_lo}{Lower confidence bounds on the analysis scale, ignored for an \code{rma} or
+\code{predict.rma} object}
 
-\item{ci_up}{upper confidence bound(s) on the analysis scale. Ignored when
-\code{x} is an \code{rma} or \code{predict.rma} object.}
+\item{ci_up}{Upper confidence bounds on the analysis scale, ignored for an \code{rma} or
+\code{predict.rma} object}
 
-\item{method}{the transformation that produced \code{x}, i.e. the value passed
-as \code{alpha_to_es} / \code{icc_to_es} in \code{\link{convert_df}}. Must be
-one of \code{"bonett"} (default), \code{"raw"}, \code{"hakstian_whalen"} or, for an
-ICC, \code{"fisher_tf"}. Only the Bonett scale swaps the confidence bounds; the
-Hakstian-Whalen scale is stored in metafor's increasing orientation and does not,
-nor does the Fisher scale.}
+\item{method}{Transformation that produced \code{x}, the value of \code{alpha_to_es},
+\code{omega_to_es} or \code{icc_to_es} in \code{\link[=convert_df]{convert_df()}}. One of \code{"bonett"} (the default),
+\code{"raw"}, \code{"hakstian_whalen"} or, for an ICC, \code{"fisher_tf"}}
 
-\item{pi_type}{how the prediction interval of an \code{rma} fit is built, passed to
-\code{predict(x, pi.type = )}: \code{"riley"} (default), a t distribution with
-k - 2 degrees of freedom (Higgins, Thompson & Spiegelhalter 2009; Riley et al.
-2011); \code{"default"}, metafor's own (z under \code{test = "z"}, t with k - 1
-degrees of freedom under \code{test = "knha"}); or metafor's \code{"simple"} and
-\code{"t"}. Ignored when \code{x} is numeric or \code{predict()} output, which
-carries its own interval.}
+\item{pi_type}{How the prediction interval of an \code{rma} fit is built, passed to
+\code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution with k - 2
+degrees of freedom (Higgins, Thompson & Spiegelhalter, 2009, and Riley et al.,
+2011), and \code{"default"} the interval of metafor. The \code{"simple"} and \code{"t"} types of
+metafor are accepted too, and the argument is ignored when \code{x} is numeric or the
+output of \code{predict()}}
 
-\item{n_measurements}{the number of measurements k behind the ICCs, required by
-\code{method = "fisher_tf"} only: the inverse of Fisher's transformation is
-\eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}. One number, the k shared by the pool
-(2 for a test-retest ICC), or one per estimate when \code{x} is numeric.}
+\item{n_measurements}{Number k of measurements behind the ICCs, needed by
+\code{method = "fisher_tf"} only. One number for the pool (2 for a test-retest ICC), or
+one per estimate when \code{x} is numeric}
 }
 \value{
-A data.frame with the back-transformed reliability and its interval
-(\code{reliability}, \code{reliability_ci_lo}, \code{reliability_ci_up}).
-When \code{x} is an \code{rma} object or \code{predict.rma} output that
-carries a prediction interval, \code{reliability_pi_lo} and
+A data frame with the reliability and its confidence interval (\code{reliability},
+\code{reliability_ci_lo}, \code{reliability_ci_up}). With an \code{rma} object or the output of
+\code{predict.rma()} that has a prediction interval, \code{reliability_pi_lo} and
 \code{reliability_pi_up} are added.
 }
 \description{
-Maps pooled (or per-study) reliability estimates from the analysis scale back to
-the coefficient scale, with their confidence and prediction intervals, and swaps
-the bounds where the scale requires it. Use it rather than
-\code{metafor::transf.iabt}, which returns a pooled reliability of exactly 0 on this
-package's default scale, the transformed scale of Bonett (2002),
-\eqn{\ln(1 - \rho)} (see Details).
+Maps reliability estimates, pooled or per study, from the analysis scale back to the
+scale of the coefficient, with their confidence and prediction intervals. The bounds
+are swapped where the scale requires it.
+
+Use it rather than \code{metafor::transf.iabt}. On the default scale of this package,
+\code{transf.iabt} returns a pooled reliability of exactly 0 (see Details).
 }
 \details{
-Under the default \code{"bonett"} scale, \code{\link{convert_df}} returns
-\eqn{T = \ln(1 - \rho)}, so the coefficient is recovered with
+\subsection{The Bonett scale}{
 
+Under the default \code{"bonett"} scale, \code{\link[=convert_df]{convert_df()}} returns \eqn{T = \ln(1 - \rho)}, so
+the coefficient is recovered with
 \deqn{\rho = 1 - \exp(T)}
 
-This map is decreasing, so the confidence bounds swap: the upper bound on
-the \eqn{T} scale is the lower bound on the reliability scale. Getting the swap
-wrong is easy and silent: the interval still looks like an interval. This function
-does the swap for you.
+This map is decreasing, so the upper bound on the \eqn{T} scale is the lower bound of
+the reliability. A wrong swap goes unnoticed, because the interval still looks like an
+interval, so this function makes it.
+}
 
-Do not use \code{metafor::transf.iabt} on \code{metaConvert} output: it is not a
-valid back-transformation for it. \code{transf.iabt} computes
-\eqn{1 - \exp(-x)} and then sets negative inputs to zero, because
-\code{metafor}'s \code{measure = "ABT"} stores \eqn{-\ln(1 - \rho)}, whereas
-\code{metaConvert} follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}. The
-standard errors are identical but every sign is opposite. For any coefficient
-between 0 and 1, \code{metaConvert}'s values are negative, so \code{transf.iabt}
-maps the whole pool to exactly 0, with no error, no warning and no \code{NA}.
+\subsection{Why not transf.iabt}{
 
-A negative back-transformed reliability is returned as computed rather than
-clamped. A negative Cronbach's alpha is unusual but mathematically possible
-(negative average inter-item covariance), and flooring it at zero would hide the
-extraction problem worth seeing.
+\code{metafor::transf.iabt} computes \eqn{1 - \exp(-x)} and sets negative inputs to 0,
+because the \code{measure = "ABT"} of metafor stores \eqn{-\ln(1 - \rho)}. This package
+follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}, with the same standard errors
+and every sign opposite.
 
-Under \code{method = "raw"} the analysis scale already is the coefficient scale,
-so values pass through unchanged and the bounds are not swapped. All four methods
-are accepted, so the same reporting code works whichever \code{alpha_to_es} /
-\code{icc_to_es} was used.
+For any coefficient between 0 and 1, the values of this package are negative, so
+\code{transf.iabt} maps the whole pool to exactly 0, with no error, warning or \code{NA}
+}
 
-Under \code{method = "fisher_tf"} (an ICC pooled on Fisher's normalising scale,
-\code{icc_to_es = "fisher_tf"}) the inverse is
-\eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}, increasing, so the bounds keep their
-order, and it needs the k of the pool: the transform depends on k, so a pool on this
-scale should hold one k. At \code{k = 2} it is \code{tanh()}. A prediction interval on
-this scale stays within \eqn{(-1/(k - 1), 1)}, the range of a single-measurement ICC,
-which the Bonett scale does not respect.
+\subsection{Other scales}{
 
-For an \code{rma} fit, the prediction interval is computed with
-\code{pi_type}, t with k - 2 degrees of freedom by default. At the 3 to 10 studies
-of a typical reliability pool this interval is wide, often uninformative below
-k = 5 (t_1 = 12.7, t_2 = 4.3). On the Bonett scale its lower bound can also map
-below the range of the coefficient (an ICC below -1/(k - 1)). The values are
-returned as computed, since a clamped bound would look informative when it is not.
-When k is that small, report the observed range of the coefficients instead.
+Under \code{"raw"} the analysis scale is already the scale of the coefficient, so the values
+pass through and the bounds keep their order. The Hakstian-Whalen scale is stored in the
+increasing orientation of metafor, so its bounds keep their order too.
+
+Under \code{"fisher_tf"}, for an ICC pooled on the Fisher scale, the inverse is
+\eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}. It is increasing, it needs the one k of the
+pool, and at k = 2 it is \code{tanh()}.
+
+On this scale a prediction interval never falls below \eqn{-1/(k - 1)}. On the Bonett
+scale it can, although no single-measurement ICC lies below that value.
+}
+
+\subsection{Negative values and small pools}{
+
+A negative reliability is returned as computed, not set to 0. A negative Cronbach's
+alpha is unusual but possible, with a negative average covariance between items, and a
+floor at 0 would hide an extraction problem.
+
+For an \code{rma} fit, the prediction interval follows \code{pi_type}, a t distribution with
+k - 2 degrees of freedom by default. With the 3 to 10 studies of a typical reliability
+pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}).
+
+On the Bonett scale its lower bound can also fall below the range of the coefficient,
+and it is returned as computed. With so few studies, report the observed range of the
+coefficients instead.
+}
 }
 \examples{
 # A per-study summary() column on the Bonett scale

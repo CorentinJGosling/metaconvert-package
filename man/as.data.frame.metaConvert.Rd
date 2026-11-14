@@ -2,7 +2,7 @@
 % Please edit documentation in R/functions_summary.R
 \name{as.data.frame.metaConvert}
 \alias{as.data.frame.metaConvert}
-\title{Convert a \dQuote{metaConvert} object to a dataframe}
+\title{Convert a \dQuote{metaConvert} object into a data frame}
 \usage{
 \method{as.data.frame}{metaConvert}(x, ...)
 }
@@ -15,7 +15,7 @@
 A dataframe containing the effect size results, diagnostics, and all input data columns.
 }
 \description{
-Convert a \dQuote{metaConvert} object to a dataframe
+Convert a \dQuote{metaConvert} object into a data frame
 }
 \details{
 Convenience wrapper around \code{summary.metaConvert(x, ...)}.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_2x2.R
 \name{es_from_2x2}
 \alias{es_from_2x2}
-\title{Convert a 2x2 table into several effect size measures}
+\title{Convert a 2x2 table}
 \usage{
 es_from_2x2(
   n_cases_exp,
@@ -24,13 +24,15 @@ es_from_2x2(
 
 \item{table_2x2_to_cor}{formula used to obtain a correlation coefficient from the contingency table (see details).}
 
-\item{reverse_2x2}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_2x2}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -43,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a 2x2 table into several effect size measures
+Convert a 2x2 table
 }
 \details{
 This function computes the (log) odds ratio (OR), the (log) risk ratio (RR), the risk

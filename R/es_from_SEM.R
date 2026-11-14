@@ -208,7 +208,7 @@
 
 ## ---- routes -----------------------------------------------------------------------
 
-#' Standard error of measurement (SEM) reported by the study
+#' Convert a standard error of measurement reported by a study
 #'
 #' Puts a reported SEM on the analysis scale of \code{convert_df(measure = "sem")},
 #' by default the log scale \eqn{\ln(SEM) + 1/(2\,df)} with variance
@@ -312,7 +312,7 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
               n_sample = a$n_sample, info_used = "sem")
 }
 
-#' Smallest detectable change (SDC / MDC) reported by the study
+#' Convert a smallest detectable change reported by a study
 #'
 #' Converts a reported SDC (also called MDC or minimal detectable change) back to the
 #' SEM it was computed from, \eqn{SEM = SDC / (z \sqrt{2})}, and hands it to the same
@@ -357,7 +357,7 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
               info_used = "sdc")
 }
 
-#' SEM from the SD of test-retest differences or from Bland-Altman limits of agreement
+#' Convert the SD of test-retest differences or limits of agreement
 #'
 #' \eqn{SEM = SD_{diff} / \sqrt{2}}, the consistency-type SEM of de Vet et al. (2006).
 #' When only the 95% limits of agreement are reported, \eqn{SD_{diff}} is recovered as
@@ -401,73 +401,70 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
               n_sample = a$n_sample, info_used = "sd_diff")
 }
 
-#' SEM from the score SD and a reliability coefficient
+#' Convert the SD of a score and its reliability
 #'
-#' \eqn{SEM = SD \sqrt{1 - \rho}}, with \eqn{\rho} an ICC (test-retest or inter-rater),
-#' Cronbach's alpha or McDonald's omega.
+#' Computes the SEM \eqn{SD \sqrt{1 - \rho}}, with \eqn{\rho} an ICC (test-retest or
+#' inter-rater), a Cronbach's alpha or a McDonald's omega
 #'
 #' @inheritParams es_from_sem
-#' @param scale_sd standard deviation of the scale score in the same sample
-#' @param reliability the reliability coefficient (single-measurement ICC, alpha or
-#'   omega). An average-measures ICC (\code{icc_type} ICC(2,k) / ICC(3,k)) is first
-#'   converted to a single-measurement ICC with the Spearman-Brown formula, since the
-#'   SEM of interest is that of a single score.
-#' @param k number of occasions or raters (ICC) or of items (alpha, omega): the k of
-#'   \code{sem_df = "nk"}, and of the conversion of an average-measures ICC. For an ICC
-#'   whose \code{icc_type} gives the number of measurements (\code{"ICC(2,3)"}), that
-#'   number is used when \code{k} is missing, and a different \code{k} gives \code{NA}. An
-#'   average-measures ICC with no number of measurements gives \code{NA}, with a warning.
-#' @param reliability_type \code{"icc"}, \code{"alpha"} or \code{"omega"} (case and
-#'   surrounding spaces are ignored).
-#' @param icc_type ICC type, as in \code{\link{es_from_icc}} (default agreement).
-#' @param alpha_type,omega_matrix,omega_type the type of coefficient, as in
-#'   \code{\link{es_from_cronbach_alpha}} and \code{\link{es_from_omega}} (optional). A
-#'   coefficient that is not the reliability of the observed score gives no SEM: see
-#'   Details. A value that cannot be read is treated as unspecified, with a warning.
-#' @param retest_mean_diff the mean difference between the two occasions of a test-retest
-#'   ICC (\eqn{\bar d}, either sign), optional. With an absolute-agreement ICC measured on
-#'   two occasions (\code{k = 2} or missing) the SEM becomes
-#'   \eqn{\sqrt{SD^2 + \bar d^2 / 2} \sqrt{1 - ICC}}, the agreement SEM, where
-#'   \eqn{SD \sqrt{1 - ICC}} alone sits below it. \code{scale_sd} is then the SD of one
-#'   occasion or the SDs of the two occasions pooled, not the SD of all the scores of both
-#'   occasions taken together (see Details). Ignored for a consistency ICC, for more than
-#'   two occasions and for alpha and omega.
+#' @param scale_sd SD of the score, in the sample of the reliability
+#' @param reliability Reliability coefficient, a single-measurement ICC, an alpha or an
+#'   omega. An average-measures ICC is first converted to a single-measurement ICC with the
+#'   Spearman-Brown formula, because the SEM of interest is that of a single score
+#' @param k Number of occasions or raters for an ICC, or of items for an alpha or an omega.
+#'   It is the k of `sem_df = "nk"` and of the conversion of an average-measures ICC. A
+#'   label such as `"ICC(2,3)"` gives k when it is missing. A different `k`, or an
+#'   average-measures ICC without any k, gives `NA` with a warning
+#' @param reliability_type `"icc"`, `"alpha"` or `"omega"`, with case and surrounding
+#'   spaces ignored
+#' @param icc_type Type of the ICC, as in [es_from_icc()], absolute agreement by default
+#' @param alpha_type,omega_matrix,omega_type Type of the coefficient, as in
+#'   [es_from_cronbach_alpha()] and [es_from_omega()], optional. A coefficient that is not
+#'   the reliability of the observed score gives no SEM (see Details), and a value that
+#'   cannot be read counts as unspecified, with a warning
+#' @param retest_mean_diff Mean difference between the two occasions of a test-retest ICC,
+#'   of either sign, optional. With an absolute-agreement ICC on two occasions, it gives
+#'   the agreement SEM (see Details). `scale_sd` is then the SD of one occasion or the
+#'   pooled SDs of the two occasions, not the SD of all the scores of both occasions taken
+#'   together. It is ignored for a consistency ICC, for more than two occasions, and for
+#'   alpha and omega
 #'
 #' @details
-#' An ICC-based SEM measures error across occasions or raters. An alpha- or
-#' omega-based SEM uses a single occasion, with the items as replications: it counts
-#' item-specific variance as error and ignores day-to-day error, while a test-retest
-#' SEM does the reverse (Schmidt, Le & Ilies, 2003), so neither is systematically
-#' smaller. The COSMIN
-#' Risk of Bias checklist rates the internal-consistency SEM as inadequate for
-#' measurement error. Both kinds are returned, \code{sem_basis} says which, and
-#' \code{summary(flags = TRUE)} notes internal-consistency SEMs and pools that mix the
-#' two kinds.
+#' ## Two kinds of SEM
+#' An SEM from an ICC measures the error across occasions or raters, and an SEM from an
+#' alpha or an omega the error across items on one occasion. Neither is systematically
+#' smaller, because each counts as error a part of the variance that the other ignores
+#' (Schmidt, Le & Ilies, 2003).
 #'
-#' The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}, computed with an
-#' absolute-agreement ICC and the SD pooled over the test and retest scores, as the
-#' agreement SEM (Mokkink et al., 2024). When the occasions differ systematically, the
-#' product falls short of the agreement SEM whichever SD is used. The SD of one occasion,
-#' or the SDs of the two occasions pooled, leaves out the variance of the systematic
-#' difference between the occasions (7.93 against 8.15 in the example of de Vet et al.,
-#' 2006), and the SD of all the scores of both occasions taken together contains only
-#' half of that variance. For two occasions, give the mean difference between them in
-#' \code{retest_mean_diff}, with \code{scale_sd} the SD of one occasion or the SDs of the
-#' two occasions pooled: the SEM becomes \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}},
-#' the agreement SEM. With the SD of all the scores, which already contains part of the
-#' difference, this correction would overstate the SEM.
-#' Neither form repairs the standard error when the occasions are a random facet: the
-#' occasion variance then rests on a single degree of freedom, and the standard error
-#' is too small, more so as n grows. \code{summary(flags = TRUE)} notes this on
-#' agreement rows.
+#' The COSMIN Risk of Bias checklist rates the SEM from internal consistency as inadequate
+#' for measurement error. Both kinds are returned, and `sem_basis` says which.
 #'
-#' \eqn{SD \sqrt{1 - \rho}} is the SEM of a score only when \eqn{\rho} is the
-#' reliability of that score. No SEM is returned from an ordinal (polychoric) alpha or
-#' omega, which are reliabilities of latent responses (Chalmers, 2018), from
-#' omega_hierarchical or omega_hierarchical_subscale, which count the group factors as
-#' error, or from the asymptotic omega; \code{summary(flags = TRUE)} names each such
-#' row. A categorical omega (Green & Yang, 2009) is on the observed-score metric and is
-#' used. A coefficient outside \eqn{[0, 1)} gives no SEM.
+#' ## The agreement SEM
+#' The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}, with an absolute-agreement ICC and
+#' the SD pooled over the test and retest scores, as the agreement SEM (Mokkink et al.,
+#' 2024). When the occasions differ systematically, this product falls short of the
+#' agreement SEM whichever SD is used.
+#'
+#' The SD of one occasion, or the pooled SDs of the two, excludes the variance of the
+#' systematic difference between occasions (de Vet et al., 2006). The SD of all the scores
+#' of both occasions taken together contains only half of that variance.
+#'
+#' With the mean difference between two occasions in `retest_mean_diff`, the SEM becomes
+#' the agreement SEM \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}. With the SD of all the
+#' scores, this correction would overstate the SEM.
+#'
+#' Neither form repairs the standard error when the occasions are a random facet. The
+#' variance between occasions then rests on one degree of freedom, so the standard error
+#' is too small, more so as n grows.
+#'
+#' ## Coefficients that give no SEM
+#' \eqn{SD \sqrt{1 - \rho}} is the SEM of a score only when \eqn{\rho} is the reliability
+#' of that score. No SEM is returned from an ordinal alpha or omega (Chalmers, 2018), a
+#' hierarchical omega or the asymptotic omega, while a categorical omega (Green & Yang,
+#' 2009) is used.
+#'
+#' A coefficient below 0, or of 1 or more, gives no SEM either. The flags of
+#' [summary.metaConvert()] name each row that gives none.
 #'
 #' @references
 #' Chalmers, R. P. (2018). On misconceptions and the limited usefulness of ordinal alpha.
@@ -489,8 +486,8 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #' the effects of different sources of measurement error on reliability estimates for
 #' measures of individual-differences constructs. Psychological Methods, 8(2), 206-224.
 #'
-#' @return As \code{\link{es_from_sem}}, with \code{info_used} \code{"sd_icc"},
-#'   \code{"sd_alpha"} or \code{"sd_omega"}.
+#' @return As [es_from_sem()], with `info_used` set to `"sd_icc"`, `"sd_alpha"` or
+#'   `"sd_omega"`
 #' @export es_from_sd_reliability
 #' @md
 #' @examples
@@ -594,7 +591,7 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 
 ## ---- back-transformation ------------------------------------------------------
 
-#' Back-transform a pooled SEM and derive the smallest detectable change
+#' Back-transform a pooled SEM and its smallest detectable change
 #'
 #' Maps estimates on the \code{measure = "sem"} analysis scale back to the SEM in score
 #' units, with the confidence and prediction intervals, and derives the smallest
@@ -697,7 +694,7 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
   out
 }
 
-#' Probability that the smallest detectable change is below the minimal important change
+#' Estimate how often the SDC is below the minimal important change
 #'
 #' COSMIN rates measurement error "+" when the smallest detectable change (SDC) is below
 #' the minimal important change (MIC). Comparing the pooled SDC with the MIC answers

@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_SMD.R
 \name{es_from_hedges_g}
 \alias{es_from_hedges_g}
-\title{Convert a Hedges' g value to several effect size measures}
+\title{Convert a Hedges' g}
 \usage{
 es_from_hedges_g(
   hedges_g,
@@ -10,34 +10,39 @@ es_from_hedges_g(
   n_nexp,
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
-  reverse_g
+  reverse_g,
+  n_sample
 )
 }
 \arguments{
 \item{hedges_g}{Hedges' g value}
 
-\item{n_exp}{number of participants in the experimental/exposed group.}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
 \item{reverse_g}{a logical value indicating whether the direction of the \code{hedges_g} value should be flipped.}
+
+\item{n_sample}{total number of participants, used when an arm size is missing, as in
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}: with one arm size, the other arm is \code{n_sample} minus it; with
+\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}, which gives the
+smallest standard error that this total allows.}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -50,7 +55,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a Hedges' g value to several effect size measures
+Convert a Hedges' g
 }
 \details{
 This function estimates the standard error of the Hedges' g and the Cohen's d (D).

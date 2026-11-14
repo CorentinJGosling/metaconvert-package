@@ -756,8 +756,8 @@
 #'
 #' @param or OR
 #' @param var variance
-#' @param n_exp number of exposed participants
-#' @param n_nexp number of non exposed participants
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
 #'
 #' @noRd
 .estimate_n_from_or_and_n_exp <- function(or, var, n_exp, n_nexp,

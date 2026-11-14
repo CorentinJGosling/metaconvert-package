@@ -222,6 +222,13 @@ test_that("nF-03: the help pages of the user routes refer to the Note for the em
   src <- system.file("R", "es_from_USER.R", package = "metaConvert")
   skip_if(!nzchar(src), "package sources not available")
   txt <- paste(sub("^#' ?", "", readLines(src, warn = FALSE)), collapse = " ")
-  expect_equal(lengths(regmatches(txt, gregexpr("logvr and logcvr \\(see\\s+Note\\)", txt))), 2L)
+  # re-pinned 2026-11-14: the help pages were rewritten and have no Note section any more.
+  # The rule is stated in the Details of es_from_user_crude() ("Value with an empty type"),
+  # and es_from_user_adj() says it reads the type as es_from_user_crude() does
+  expect_equal(lengths(regmatches(txt, gregexpr(
+    "Under or, rr, irr, hr, logvr and logcvr it is refused because it may be the ratio or\\s+its log", txt))), 1L)
+  expect_equal(lengths(regmatches(txt, gregexpr(
+    "It reads the type of the value as \\[es_from_user_crude\\(\\)\\] does", txt))), 1L)
   expect_false(grepl("logcvr \\(see\\s+Details\\)", txt))
+  expect_false(grepl("\\(see\\s+Note\\)", txt))
 })

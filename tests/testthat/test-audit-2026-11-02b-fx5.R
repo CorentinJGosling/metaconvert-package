@@ -382,7 +382,7 @@ test_that("Q1: med_to_mean reaches the median methods, pool_arms() and es_formul
   # H-14: the help page attributes each mean to its authors
   pa_src <- .fx5_src("main_pool_arms.R")
   skip_if(is.null(pa_src), "no R sources")
-  expect_match(pa_src, "that of Hozo et al. (2005) from the range", fixed = TRUE)
+  expect_match(pa_src, "uses Hozo et al. (2005) for a range", fixed = TRUE)
   expect_match(pa_src, "Hozo, S. P., Djulbegovic, B., & Hozo, I.", fixed = TRUE)
 })
 
@@ -437,6 +437,8 @@ test_that("G-01 / G-05 / H-15 / B-09 / B-10 / D-11 / H-09 / H-10 / H-11: help pa
   expect_match(cdf, "SMD_paired, SMD_adjusted,\n              #not used\n              IRR, VAR)", fixed = TRUE)
   agg <- .fx5_src("main_aggregate_df.R")
   expect_match(agg, "first-order autoregressive", fixed = TRUE)
-  expect_match(agg, "weights\n#'   can be negative", fixed = TRUE)
+  # re-pinned on 2026-11-14: the rewritten help page states it in a sentence of its own,
+  # so the pin reads the roxygen with its line breaks collapsed
+  expect_match(gsub("\n#'\\s*", " ", agg), "Some weights can be negative", fixed = TRUE)
   expect_false(grepl("the lower bound itself is allowed", agg, fixed = TRUE))
 })

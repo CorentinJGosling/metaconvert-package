@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_REGRESSION.R
 \name{es_from_linreg_b_ci}
 \alias{es_from_linreg_b_ci}
-\title{Convert an unstandardized regression coefficient and its confidence interval into several effect size measures}
+\title{Convert an unstandardized regression coefficient and its 95\% CI}
 \usage{
 es_from_linreg_b_ci(
   linreg_b,
@@ -42,21 +42,23 @@ independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \
 (standard deviations of the independent variable). Used only by
 \code{cor_to_smd = "mathur"}; any other value is an error.}
 
-\item{n_exp}{number of participants in the experimental/exposed group (optional)}
+\item{n_exp}{Number of participants in the exposed group, optional}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group (optional)}
+\item{n_nexp}{Number of participants in the non-exposed group, optional}
 
 \item{cor_to_smd}{formula used to convert the correlation into a standardized mean
 difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
 \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}.}
 
-\item{reverse_linreg_b}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_linreg_b}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 \tabular{ll}{
 \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 \tab \cr
@@ -64,7 +66,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert an unstandardized regression coefficient and its confidence interval into several effect size measures
+Convert an unstandardized regression coefficient and its 95\% CI
 }
 \details{
 This function derives the standard error from the 95\% confidence interval using a

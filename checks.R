@@ -190,7 +190,16 @@ PKG_ROOT <- .check_package_root()
 ## (+3560 : test-audit-2026-11-07-f1 a -f5 et -integration, balayages des options et des tailles
 ## en texte compris ; re-epingles voir CLAUDE.md), archived 7360 (trois blocs V4 de test-flags.R
 ## re-epingles, meme compte) ; sims 1826 une fois regeneres les 41 agregats, tous perimes.
-BASELINE <- c(main = 19479L, archived = 7360L, sims = 1826L)
+## 2026-11-09, corrections de l'audit du diff 079b3b0..0e78fae (non commitees) : main 20335
+## (+856 : test-audit-2026-11-07b-f1 a -f4 et -integration, et les sept balayages permanents
+## test-sweep-*.R ; re-epingles voir CLAUDE.md), archived 7361 (+1, test-V30 re-epingle) ;
+## sims 1826 une fois regeneres les 41 agregats, tous perimes.
+## 2026-11-13, ses quatre reponses (Q-F2-1, questions 1-3 de F3) : main 20355 (+20, le fichier
+## test-audit-2026-11-07b-decisions.R ; quatre blocs re-epingles, voir CLAUDE.md), archived 7361.
+## 2026-11-14, avec les lots 1-4 de reecriture des fiches : main 20360 (+5, trois blocs qui lisent
+## l'aide des routes utilisateur re-epingles sur la nouvelle redaction : C-07 de fx2, nF-03 de
+## p2, kA-10 de 2026-11-07b-f1), archived 7361.
+BASELINE <- c(main = 20360L, archived = 7361L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

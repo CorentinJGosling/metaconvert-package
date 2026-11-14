@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_SEM.R
 \name{es_from_sem}
 \alias{es_from_sem}
-\title{Standard error of measurement (SEM) reported by the study}
+\title{Convert a standard error of measurement reported by a study}
 \usage{
 es_from_sem(
   sem,

@@ -1,0 +1,246 @@
+## Permanent sweep: parity between the Tier-1 validation and the routes (audit of the diff
+## 079b3b0..0e78fae, corrector F3; from audit/2026-11-07-diff-audit/scripts/main/10_tier1_route_parity.R).
+## A value that .validate_input_data() sets to missing must not give, in a direct call of an
+## exported route, a number that the missing value does not give. The rules are read from the
+## code: .positive_columns(), the tables .sd_columns, .se_columns, .bounded_columns and ratio_p
+## of .validate_input_data(), and its for-loops over a literal list of columns that write an
+## [INVALID] "set to missing" message (a loop whose message this file does not know fails the
+## first block, so a new rule cannot escape the sweep). The routes are every exported
+## es_from_* / es_variab_* function taking the column as a formal (the two user routes have
+## their own sweeps). Guard pin: it found nothing undecided on 0e78fae and passes there too.
+
+skip_on_cran()
+
+# valid values for every input a route may take (the defaults of the call)
+.par_V <- list(
+  n_exp = 40, n_nexp = 60, n_sample = 100,
+  mean_exp = 10, mean_nexp = 8, mean_sd_exp = 3, mean_sd_nexp = 3.2, mean_se_exp = .47, mean_se_nexp = .41,
+  mean_ci_lo_exp = 9, mean_ci_up_exp = 11, mean_ci_lo_nexp = 7.2, mean_ci_up_nexp = 8.8, mean_sd_pooled = 3.1,
+  md = 2, md_sd = 3.1, md_se = .63, md_ci_lo = .77, md_ci_up = 3.23, md_pval = .002,
+  student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06, etasq_adj = .07,
+  pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
+  cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
+  ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2,
+  ancova_md_pval = .002, ancova_t = 2.5, ancova_t_pval = .014, ancova_f = 6.25, ancova_f_pval = .014,
+  ancova_mean_exp = 10, ancova_mean_nexp = 8, ancova_mean_sd_exp = 3, ancova_mean_sd_nexp = 3.2,
+  ancova_mean_se_exp = .47, ancova_mean_se_nexp = .41, ancova_mean_ci_lo_exp = 9, ancova_mean_ci_up_exp = 11,
+  ancova_mean_ci_lo_nexp = 7.2, ancova_mean_ci_up_nexp = 8.8, ancova_mean_sd_pooled = 3.1,
+  linreg_b = 2, linreg_b_se = .6, linreg_b_ci_lo = .8, linreg_b_ci_up = 3.2, linreg_b_pval = .002, linreg_t = 3,
+  logreg_t = 2.5, beta_std = .25, beta_unstd = 2, sd_dv = 4, sd_iv = 1.5, unit_increase_iv = 1,
+  or = 2, logor_se = .3, or_ci_lo = 1.11, or_ci_up = 3.6, or_pval = .02,
+  rr = 1.5, logrr_se = .2, rr_ci_lo = 1.01, rr_ci_up = 2.22, rr_pval = .04,
+  rd = .15, rd_se = .05, rd_ci_lo = .05, rd_ci_up = .25, rd_pval = .003, baseline_risk = .3,
+  n_cases_exp = 16, n_cases_nexp = 15, n_controls_exp = 24, n_controls_nexp = 45, n_cases = 31, n_controls = 69,
+  prop_cases_exp = .4, prop_cases_nexp = .25, chisq = 3.2, chisq_pval = .07, phi = .18,
+  pearson_r = .3, fisher_z = .31, spearman_r = .3,
+  mean_pre_exp = 8, mean_pre_nexp = 8, mean_pre_sd_exp = 3, mean_pre_sd_nexp = 3, mean_pre_se_exp = .47,
+  mean_pre_se_nexp = .39, mean_pre_ci_lo_exp = 7, mean_pre_ci_up_exp = 9, mean_pre_ci_lo_nexp = 7.2,
+  mean_pre_ci_up_nexp = 8.8, r_pre_post_exp = .6, r_pre_post_nexp = .6,
+  mean_change_exp = 2, mean_change_nexp = .5, mean_change_sd_exp = 3, mean_change_sd_nexp = 3,
+  mean_change_se_exp = .47, mean_change_se_nexp = .39, mean_change_ci_lo_exp = 1.05, mean_change_ci_up_exp = 2.95,
+  mean_change_ci_lo_nexp = -.27, mean_change_ci_up_nexp = 1.27, mean_change_pval_exp = .001,
+  mean_change_pval_nexp = .3,
+  paired_t_exp = 4.2, paired_t_nexp = 1.1, paired_t_pval_exp = .0002, paired_t_pval_nexp = .28,
+  paired_f_exp = 17.6, paired_f_nexp = 1.2, paired_f_pval_exp = .0002, paired_f_pval_nexp = .28,
+  paired_d_exp = .67, paired_d_nexp = .15, paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
+  med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
+  med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
+  plot_mean_exp = 10, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13, plot_mean_nexp = 8,
+  plot_mean_sd_lo_nexp = 4.8, plot_mean_sd_up_nexp = 11.2,
+  plot_ancova_mean_exp = 10, plot_ancova_mean_sd_lo_exp = 7, plot_ancova_mean_sd_up_exp = 13,
+  plot_ancova_mean_nexp = 8, plot_ancova_mean_sd_lo_nexp = 4.8, plot_ancova_mean_sd_up_nexp = 11.2,
+  prop = .3, time_exp = 100, time_nexp = 120, baseline_rate = .1,
+  cronbach_alpha = .85, n_items = 10, icc = .8, n_measurements = 2, omega = .85, omega_se = .02,
+  sem = 3, sem_se = .3, sdc = 8, sdc_level = 95, sd_diff = 4, scale_sd = 10, small_margin_prop = .3,
+  cronbach_alpha_se = .02, icc_se = .03, logirr_se = .2)
+
+# The messages of the for-loops of .validate_input_data() over a literal list of columns that
+# set a value to missing, and the impossible value each loop names. A loop over the two user
+# scopes ("crude", "adj") is the user routes', not a route column.
+.par_loop_values <- list(
+  "Zero sample size" = function(col) 0,
+  "Zero person-time" = function(col) 0,
+  "Perfect correlation" = function(col) if (col == "fisher_z") 25 else 1,
+  "Out-of-range eta-squared" = function(col) 1)
+# The two single-column rules written as an if () block, found by their message
+.par_if_rules <- list(
+  list(sig = "Degenerate covariate-outcome correlation", col = "cov_outcome_r", value = c(1, -1)),
+  list(sig = "with the group as the only predictor a standardized coefficient", col = "beta_std",
+       value = c(1, 1.2)))
+
+.par_rules <- function() {
+  ns <- asNamespace("metaConvert")
+  b <- body(get(".validate_input_data", envir = ns))
+  tabs <- list(); loops <- list()
+  walk <- function(e) {
+    if (!is.call(e)) return(invisible())
+    h <- e[[1]]
+    if (identical(h, as.name("<-")) && is.name(e[[2]]) &&
+        as.character(e[[2]]) %in% c(".bounded_columns", ".sd_columns", ".se_columns", "ratio_p"))
+      tabs[[as.character(e[[2]])]] <<- eval(e[[3]], baseenv())
+    # the ratio bounds of exactly 0 that Tier 1 keeps beside an estimate (a printed 0.00)
+    if (identical(h, as.name("<-")) && identical(e[[2]], as.name("lo_zero_ok")))
+      tabs[["lo_zero_ok"]] <<- setdiff(names(as.list(e[[3]])), "")
+    if (identical(h, as.name("for"))) {
+      sq <- e[[3]]
+      if (is.call(sq) && identical(sq[[1]], as.name("c")) &&
+          all(vapply(as.list(sq)[-1], is.character, logical(1)))) {
+        txt <- paste(deparse(e[[4]], width.cutoff = 500L), collapse = " ")
+        if (grepl("[INVALID]", txt, fixed = TRUE) && grepl("set to missing", txt, fixed = TRUE))
+          loops[[length(loops) + 1]] <<- list(cols = unlist(as.list(sq)[-1]), txt = txt)
+      }
+    }
+    for (a in as.list(e)[-1]) if (!missing(a)) walk(a)
+    invisible()
+  }
+  walk(b)
+  btxt <- paste(deparse(b, width.cutoff = 500L), collapse = " ")
+  sp <- list()
+  add <- function(col, value, rule) for (v in value) sp[[length(sp) + 1]] <<- list(col = col, value = v, rule = rule)
+  for (c in get(".positive_columns", envir = ns)()) {
+    v0 <- .par_V[[c]]
+    add(c, -abs(if (is.numeric(v0)) v0 else 2) - 1, "negative")
+  }
+  for (c in unique(c(tabs$.sd_columns, tabs$.se_columns))) add(c, 0, "zero SD or SE")
+  for (bc in tabs$.bounded_columns) {
+    if (is.finite(bc$up)) add(bc$col, bc$up + 0.2, paste("above the range of", bc$label))
+    if (is.finite(bc$lo)) {
+      add(bc$col, bc$lo - 0.5, paste("below the range of", bc$label))
+      if (isTRUE(bc$open_lo) && !bc$col %in% tabs$lo_zero_ok) add(bc$col, bc$lo, paste("at the open bound of", bc$label))
+    }
+    if (identical(bc$label, "p-value")) add(bc$col, 0, "p = 0")
+  }
+  for (c in names(tabs$ratio_p)) add(c, 1, "p = 1 where the SE is |estimate| / z")
+  unmapped <- character(0)
+  for (l in loops) {
+    if (all(l$cols %in% c("crude", "adj"))) next
+    key <- names(.par_loop_values)[vapply(names(.par_loop_values), function(k) grepl(k, l$txt, fixed = TRUE),
+                                          logical(1))]
+    if (length(key) != 1) {
+      unmapped <- c(unmapped, paste(l$cols, collapse = ","))
+      next
+    }
+    for (c in l$cols) add(c, .par_loop_values[[key]](c), key)
+  }
+  missing_if <- character(0)
+  for (r in .par_if_rules) {
+    if (!grepl(r$sig, btxt, fixed = TRUE)) { missing_if <- c(missing_if, r$sig); next }
+    add(r$col, r$value, r$sig)
+  }
+  # a non-finite number in any numeric input (V51)
+  for (c in names(.par_V)) if (is.numeric(.par_V[[c]])) add(c, Inf, "non-finite")
+  list(specs = sp, unmapped = unmapped, missing_if = missing_if,
+       tables = setdiff(names(tabs), "lo_zero_ok"))
+}
+
+# Decided or documented exceptions, each a rule rather than a case:
+# - a zero SD (or the SE of a mean) beside a positive one, in the other arm or at the other time
+#   point, is kept, as metafor keeps it (2026-09-13);
+# - an omega outside [0, 1] is kept in a direct call (?es_from_omega: "A direct call keeps it").
+# (A correlation of exactly +-1 keeps r with no standard error, 2026-10-07: not poolable, so
+# the criterion below does not count it.)
+.par_documented <- function(fn, col, value) {
+  fm <- names(formals(get(fn, envir = asNamespace("metaConvert"))))
+  m <- regmatches(col, regexec("^(mean|mean_pre|mean_change|ancova_mean)_(sd|se)_(exp|nexp)$", col))[[1]]
+  if (identical(value, 0) && length(m)) {
+    other_arm <- paste0(m[2], "_", m[3], "_", if (m[4] == "exp") "nexp" else "exp")
+    other_time <- if (m[2] %in% c("mean", "mean_pre"))
+      paste0(if (m[2] == "mean") "mean_pre" else "mean", "_", m[3], "_", m[4]) else NA_character_
+    if (any(c(other_arm, other_time) %in% fm)) return("a zero SD beside a positive one is kept")
+  }
+  if (identical(fn, "es_from_omega") && identical(col, "omega")) return("an omega outside [0, 1] is kept in a direct call")
+  NA_character_
+}
+
+# Gaps this sweep found and that are reported but not yet fixed (a route, a column and the
+# rule): remove an entry once the route refuses the value. The four of the audit of the diff
+# 079b3b0..0e78fae (n_sample = Inf in es_from_prop_single_group(), an infinite control cell in
+# es_from_2x2(), linreg_b = Inf in es_from_linreg_b_pval()) were fixed at the integration of
+# its corrections, so none is left.
+.par_reported <- data.frame(route = character(0), col = character(0), rule = character(0),
+                            stringsAsFactors = FALSE)
+
+.par_sweep <- function() {
+  ns <- asNamespace("metaConvert")
+  rl <- .par_rules()
+  routes <- sort(grep("^es_from_|^es_variab_", getNamespaceExports(ns), value = TRUE))
+  routes <- setdiff(routes, c("es_from_user_crude", "es_from_user_adj"))
+  fms <- lapply(routes, function(f) names(formals(get(f, envir = ns)))); names(fms) <- routes
+  call1 <- function(fn, a) suppressWarnings(suppressMessages(
+    tryCatch(as.data.frame(do.call(get(fn, envir = ns), a)), error = function(e) e)))
+  same <- function(x, y) (is.na(x) && is.na(y)) || (!is.na(x) && !is.na(y) && isTRUE(all.equal(x, y)))
+  echo <- c("n_exp", "n_nexp", "n_sample", "n_cases", "n_controls")
+  bad <- list(); n_checked <- 0L; n_differ <- 0L; err <- list(); loose <- list()
+  for (s in rl$specs) for (fn in routes) {
+    if (!s$col %in% fms[[fn]]) next
+    a <- .par_V[intersect(names(.par_V), fms[[fn]])]
+    a_na <- a; a_na[[s$col]] <- NA_real_
+    a_b <- a; a_b[[s$col]] <- s$value
+    e_na <- call1(fn, a_na); e_b <- call1(fn, a_b); n_checked <- n_checked + 1L
+    if (inherits(e_b, "error") || inherits(e_na, "error")) {
+      if (inherits(e_b, "error") != inherits(e_na, "error"))
+        err[[length(err) + 1]] <- data.frame(route = fn, col = s$col, value = s$value, rule = s$rule,
+                                             what = if (inherits(e_b, "error")) "impossible value: error" else "NA: error")
+      next
+    }
+    kk <- setdiff(intersect(names(e_b)[vapply(e_b, is.numeric, logical(1))],
+                            names(e_na)[vapply(e_na, is.numeric, logical(1))]), echo)
+    diff <- kk[!vapply(kk, function(k) same(e_b[[k]][1], e_na[[k]][1]), logical(1))]
+    if (!length(diff)) next
+    n_differ <- n_differ + 1L
+    # for the record (not enforced): any finite number the missing value does not give
+    fin <- diff[vapply(diff, function(k) is.finite(e_b[[k]][1]), logical(1))]
+    if (length(fin)) loose[[length(loose) + 1]] <- data.frame(route = fn, col = s$col, value = s$value,
+                                                             rule = s$rule, cols = paste(fin, collapse = ","))
+    # what the impossible value gives that the missing one does not: an estimate with a finite
+    # standard error, i.e. a row that would enter a pool (an estimate without an SE does not)
+    est <- kk[paste0(kk, "_se") %in% kk]
+    gives <- est[vapply(est, function(k) {
+      se <- paste0(k, "_se")
+      is.finite(e_b[[k]][1]) && is.finite(e_b[[se]][1]) &&
+        !(same(e_b[[k]][1], e_na[[k]][1]) && same(e_b[[se]][1], e_na[[se]][1]))
+    }, logical(1))]
+    if (!length(gives)) next
+    bad[[length(bad) + 1]] <- data.frame(
+      route = fn, col = s$col, value = s$value, rule = s$rule,
+      what = paste(sprintf("%s = %.4g, SE %.4g (NA gives %s)", gives, vapply(gives, function(k) e_b[[k]][1], 0),
+                           vapply(gives, function(k) e_b[[paste0(k, "_se")]][1], 0),
+                           vapply(gives, function(k) format(e_na[[k]][1], digits = 4), "")), collapse = ", "),
+      documented = .par_documented(fn, s$col, s$value))
+  }
+  list(n_checked = n_checked, n_differ = n_differ,
+       bad = if (length(bad)) do.call(rbind, bad) else
+         data.frame(route = character(0), col = character(0), value = numeric(0), rule = character(0),
+                    what = character(0), documented = character(0)),
+       errors = if (length(err)) do.call(rbind, err) else NULL,
+       loose = if (length(loose)) do.call(rbind, loose) else NULL,
+       unmapped = rl$unmapped, missing_if = rl$missing_if, tables = rl$tables)
+}
+
+.par_res <- NULL
+.par_get <- function() {
+  if (is.null(.par_res)) .par_res <<- .par_sweep()
+  .par_res
+}
+
+test_that("sweep: every Tier-1 rule that sets a single input to missing is read from the code", {
+  r <- .par_get()
+  expect_setequal(r$tables, c(".bounded_columns", ".sd_columns", ".se_columns", "ratio_p"))
+  expect_identical(r$unmapped, character(0))
+  expect_identical(r$missing_if, character(0))
+  expect_gt(r$n_checked, 400L)
+})
+
+test_that("sweep: a value Tier 1 sets to missing gives, in a direct call, no poolable estimate that NA does not give (documented exceptions aside)", {
+  r <- .par_get()
+  und <- r$bad[is.na(r$bad$documented), , drop = FALSE]
+  key <- function(d) paste(d$route, d$col, d$rule)
+  und <- und[!key(und) %in% key(.par_reported), , drop = FALSE]
+  expect_identical(nrow(und), 0L,
+                   info = paste(sprintf("%s(%s = %s) [%s]: %s", und$route, und$col, und$value, und$rule, und$what),
+                                collapse = "\n"))
+  # an error on the impossible value is a refusal (0e78fae stopped on n_cases = Inf in the OR and
+  # RR routes, which the count guard of this round makes missing); the missing value must never
+  # be the one that errors
+  expect_false(any(r$errors$what %in% "NA: error"))
+})

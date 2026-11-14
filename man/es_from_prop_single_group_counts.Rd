@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PROP.R
 \name{es_from_prop_single_group_counts}
 \alias{es_from_prop_single_group_counts}
-\title{Convert single-group case counts into a proportion effect size measure}
+\title{Convert the number of cases and the size of a single group}
 \usage{
 es_from_prop_single_group_counts(
   n_cases,
@@ -26,7 +26,7 @@ This function returns the same output as \code{\link{es_from_prop_single_group}(
 See that function's documentation for details.
 }
 \description{
-Convert single-group case counts into a proportion effect size measure
+Convert the number of cases and the size of a single group
 }
 \details{
 This is a convenience function that converts case counts to proportions

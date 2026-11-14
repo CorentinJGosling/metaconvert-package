@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_SEM.R
 \name{es_from_sd_diff}
 \alias{es_from_sd_diff}
-\title{SEM from the SD of test-retest differences or from Bland-Altman limits of agreement}
+\title{Convert the SD of test-retest differences or limits of agreement}
 \usage{
 es_from_sd_diff(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log")
 }

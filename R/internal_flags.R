@@ -460,7 +460,8 @@
 #'
 #' Used by the CI asymmetry check to estimate rounding precision.
 #' @param x numeric scalar
-#' @return integer, number of decimal places (0 for integers, max 10)
+#' @return integer, number of decimal places (1 for an integer, which is read as printed to
+#'   one decimal, 2 for a missing or non-finite value, max 10)
 #' @noRd
 .count_decimals <- function(x) {
   if (is.na(x) || !is.finite(x)) return(2L)
@@ -884,6 +885,38 @@
     if (correct_inputs) x[[col]][bad] <- NA_real_
   }
 
+  # Margins beside 2x2 cells that describe no table (decided by the maintainer, 2026-11-13,
+  # Q-F2-1 of the corrections of the audit of 2026-11-07b): on a row whose cells show a
+  # negative count or a group of two zero cells, the margins 'n_cases' / 'n_controls' are
+  # set to missing under correct_inputs = TRUE, and said so. The OR and RR routes do not
+  # see the cells: they read the margins, complete the missing arm from their total and
+  # computed J and the df from it (cells -2 / 30 and 10 / 40 beside margins 8 / 70 gave a g
+  # at N = 78, the margin 8 being the sum taken on the wrong cell). Read on the cells as
+  # entered, before the negative check below sets a negative one to missing.
+  if (correct_inputs && any(c("n_cases", "n_controls") %in% colnames(x))) {
+    cell_cols <- c("n_cases_exp", "n_controls_exp", "n_cases_nexp", "n_controls_nexp")
+    cv <- lapply(cell_cols, function(cc) if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n))
+    names(cv) <- cell_cols
+    mg_c <- if ("n_cases" %in% colnames(x)) x$n_cases else rep(NA_real_, n)
+    mg_k <- if ("n_controls" %in% colnames(x)) x$n_controls else rep(NA_real_, n)
+    for (i in which(!is.na(mg_c) | !is.na(mg_k))) {
+      neg <- cell_cols[vapply(cv, function(v) is.finite(v[i]) && v[i] < 0, logical(1))]
+      void <- c(if (isTRUE(cv$n_cases_exp[i] == 0 && cv$n_controls_exp[i] == 0)) "exp",
+                if (isTRUE(cv$n_cases_nexp[i] == 0 && cv$n_controls_nexp[i] == 0)) "nexp")
+      if (!length(neg) && !length(void)) next
+      why <- c(if (length(neg)) sprintf("a negative count (%s)", paste(sprintf("'%s' = %g", neg,
+                                          vapply(neg, function(cc) cv[[cc]][i], numeric(1))), collapse = ", ")),
+               if (length(void)) sprintf("a group of two zero cells (%s)", paste(sprintf(
+                 "'n_cases_%s' = 0 and 'n_controls_%s' = 0", void, void), collapse = ", ")))
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] '%s' and '%s' set to missing: the 2x2 cells of this row show %s, so they ",
+        "describe no table, and margins entered beside them would give a total and a table ",
+        "they cannot confirm"), "n_cases", "n_controls", paste(why, collapse = " and ")))
+      if ("n_cases" %in% colnames(x)) x$n_cases[i] <- NA_real_
+      if ("n_controls" %in% colnames(x)) x$n_controls[i] <- NA_real_
+    }
+  }
+
   for (col in .positive_columns()) {
     if (!col %in% colnames(x)) next
     bad <- which(x[[col]] < 0 & !is.na(x[[col]]) & is.finite(x[[col]]))
@@ -915,7 +948,7 @@
     bad <- which(!is.na(x[[a]]) & !is.na(x[[b]]) & x[[a]] == 0 & x[[b]] == 0 & is.na(nn_v))
     for (i in bad) {
       row_issues[[i]] <- c(row_issues[[i]], sprintf(
-        "[INVALID] Empty group: '%s' = 0 and '%s' = 0, a group with no participant, so the 2x2 table gives no effect size",
+        "[INVALID] Empty group: '%s' = 0 and '%s' = 0, a group with no participant, so the 2x2 table gives no effect size and no margin is taken from its cells",
         a, b))
     }
   }
@@ -967,6 +1000,11 @@
                           "plot_ancova_mean_exp"), colnames(x))
     has_adj <- rep(FALSE, n)
     for (cc in adj_in) has_adj <- has_adj | !is.na(x[[cc]])
+    # user_es_adj is not read here (audit 2026-11-07b, F1 handoff, not applied): whether an
+    # adjusted user d or g with its SE loses its estimate at q >= N - 2 depends on the type
+    # and the measure (a g typed under g keeps its value, a d under g does not), which only
+    # the route knows; the route warning names those rows, and the note convert_df() sets
+    # from the route's record names the rows without an SE.
     bad <- which(has_adj & !is.na(q_a) & !is.na(df_a) & q_a >= df_a)
     for (i in bad) {
       row_issues[[i]] <- c(row_issues[[i]],
@@ -1273,17 +1311,15 @@
     list(type = ut, blank = use_m)
   }
   # the lower bound of a user ICC: V41's floor where the row gives its number of
-  # measurements, -1 otherwise
+  # measurements, -1 otherwise, and never below -1 (audit 2026-11-07b, kB-03, interface I-3
+  # with the user route): the agreement floor -1/(k - 1 - k/n) is below -1 at k = 2 for any n
+  # (-1/(1 - 2/n)), where V41 itself reads only an ICC of -1 or more and V11 bounds the
+  # native column at [-1, 1]; an ICC of -1.05 entered there was refused by the route with no
+  # message, and the bound printed "[-1.071, 1]". One copy of the rule, the route's
+  # (.user_icc_floor(), R/es_from_USER.R; kB-06 is the same bound on the route side).
   .u_num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
-  k_u <- .u_num("n_measurements"); n_u <- .u_num("n_sample")
-  agr_u <- if ("icc_type" %in% colnames(x)) {
-    tt_u <- as.character(x[["icc_type"]]); tt_u[is.na(tt_u)] <- "agreement"
-    !grepl("consistency", .normalise_icc_type(tt_u, warn = FALSE), fixed = TRUE)
-  } else rep(TRUE, n)
-  icc_lo_u <- ifelse(is.finite(k_u) & k_u >= 2,
-                     ifelse(agr_u, ifelse(is.finite(n_u) & (k_u - 1 - k_u / n_u) > 0,
-                                          -1 / (k_u - 1 - k_u / n_u), -1),
-                            -1 / (k_u - 1)), -1)
+  icc_lo_u <- .user_icc_floor(.u_num("n_measurements"), .u_num("n_sample"),
+                              if ("icc_type" %in% colnames(x)) x[["icc_type"]] else rep(NA_character_, n))
   rng_u <- list(r     = list(lab = "correlation",            lo = -1, up = 1),
                 rp    = list(lab = "partial correlation",    lo = -1, up = 1),
                 rd    = list(lab = "risk difference",        lo = -1, up = 1),
@@ -2493,78 +2529,10 @@
   row_issues <- .v_icc_floor_check(row_issues)
   row_issues <- .v31_check(row_issues)
 
-  # A user value with neither a usable standard error nor a usable interval is given by the
-  # user route what the native column gives with the same inputs, under every between-group
-  # measure (decided by the maintainer, 2026-11-07, Q6 = C, mB-01, with the main session's
-  # arbitration of F2's questions): a d or a g the SE of two independent groups computed from
-  # the group sizes, sqrt(1/n_exp + 1/n_nexp + d^2/(2N)), as the 'cohen_d' / 'hedges_g'
-  # columns do, and in the adjusted scope only with 'cov_outcome_r', as 'cohen_d_adj' does;
-  # an r or a z the SE of a Pearson correlation from n_sample, as 'pearson_r' / 'fisher_z' do.
-  # That SE is not the study's, and the row says so. Read on the columns the checks above
-  # have cleaned: a zero SE (V10) or a zero-width interval (V63) set to missing counts as
-  # absent, and their own message stays beside this one, which says what becomes of the row.
-  # The conditions are the route's (F2 handoff of that audit, section 1): a label read as d,
-  # g, r or z, or a blank label under d, g, r or z read as the measure requested; the
-  # measures d, g, r, z, or (none under dw, gw, mdw: no estimate there); an SE that is
-  # missing, zero or less, or not finite; an interval with a bound missing or both bounds
-  # equal (a transposed one is read); for a d or a g both group sizes above 0, or n_sample
-  # above 0 (a g needs N > 3, its correction J; an adjusted one 'cov_outcome_r' inside
-  # (-1, 1) and a residual df N - 2 - q above 0, 'n_cov_ancova' blank counting as 0); for an
-  # r or a z n_sample (else the sum of two groups above 0) above 3 and |r| < 1.
-  q6_between <- !is.na(.m_req) && .m_req %in% c("d", "g", "r", "z", "or", "logor")
-  if (q6_between) {
-    ne6 <- .u_num("n_exp"); nn6 <- .u_num("n_nexp"); ns6 <- .u_num("n_sample")
-    cr6 <- .u_num("cov_outcome_r"); q6 <- .u_num("n_cov_ancova"); q6[is.na(q6)] <- 0
-    both_arms <- is.finite(ne6) & ne6 > 0 & is.finite(nn6) & nn6 > 0
-    one_arm <- is.finite(ns6) & ns6 > 0 &
-      ifelse(is.finite(ne6) & ne6 > 0, ns6 - ne6 > 0, ifelse(is.finite(nn6) & nn6 > 0, ns6 - nn6 > 0, TRUE))
-    N6 <- ifelse(both_arms, ne6 + nn6, ns6)
-    n6 <- ifelse(is.finite(ns6) & ns6 > 0, ns6, ifelse(both_arms, ne6 + nn6, NA_real_))
-    for (sfx in c("crude", "adj")) {
-      ucol <- paste0("user_es_", sfx)
-      lo6 <- .u_num(paste0("user_ci_lo_", sfx)); up6 <- .u_num(paste0("user_ci_up_", sfx))
-      ev6 <- .u_num(ucol)
-      # a value, or the point of a zero-width interval kept under correct_inputs = FALSE
-      ev6 <- ifelse(is.na(ev6) & is.finite(lo6) & is.finite(up6) & lo6 == up6, lo6, ev6)
-      se6 <- .u_num(paste0("user_se_", sfx))
-      no_se <- !(is.finite(se6) & se6 > 0)
-      no_ci <- !(is.finite(lo6) & is.finite(up6) & lo6 != up6)
-      lcol <- paste0("user_es_original_measure_", sfx)
-      ut6 <- .utype(lcol)
-      blank6 <- (if (lcol %in% colnames(x)) .user_normalise_type(x[[lcol]])$blank %in% TRUE else rep(TRUE, n)) &
-        .m_req %in% c("d", "g", "r", "z")
-      ut6[blank6] <- .m_req
-      lab6 <- ifelse(blank6, sprintf("with no type entered, read as '%s',", ut6), sprintf("entered as '%s'", ut6))
-      base6 <- is.finite(ev6) & no_se & no_ci
-      adj6 <- identical(sfx, "adj")
-      df6 <- N6 - 2 - if (adj6) q6 else 0
-      d_ok <- ut6 %in% c("d", "g") & base6 & (both_arms | one_arm) & q6 >= 0 &
-        df6 > (ifelse(ut6 %in% "g", 1, 0)) &
-        (!adj6 | (is.finite(cr6) & abs(cr6) < 1))
-      d_ok[is.na(d_ok)] <- FALSE
-      for (i in which(d_ok)) {
-        row_issues[[i]] <- c(row_issues[[i]], if (adj6) sprintf(paste0(
-          "[INFO] '%s' %s has neither a usable standard error nor a usable confidence interval: ",
-          "SE computed from the group sizes and 'cov_outcome_r', assuming two independent groups ",
-          "(sqrt((1 - R^2)(1/n_exp + 1/n_nexp) + d^2/(2N)), as for 'cohen_d_adj') - supply the ",
-          "study's own standard error or interval if it reports one"), ucol, lab6[i]) else sprintf(paste0(
-          "[INFO] '%s' %s has neither a usable standard error nor a usable confidence interval: ",
-          "SE computed from the group sizes, assuming two independent groups (sqrt(1/n_exp + ",
-          "1/n_nexp + d^2/(2N)), as for 'cohen_d') - supply the study's own standard error or ",
-          "interval if it reports one"), ucol, lab6[i]))
-      }
-      r6 <- ifelse(ut6 %in% "z", tanh(ev6), ev6)
-      r_ok <- ut6 %in% c("r", "z") & base6 & is.finite(n6) & n6 > 3 & abs(r6) < 1
-      r_ok[is.na(r_ok)] <- FALSE
-      for (i in which(r_ok)) {
-        row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
-          "[INFO] '%s' %s has neither a usable standard error nor a usable confidence interval: ",
-          "SE computed from n_sample, as for a Pearson correlation entered in 'pearson_r' ",
-          "((1 - r^2)/sqrt(n - 1) for r, 1/sqrt(n - 3) for z) - supply the study's own standard ",
-          "error or interval if it reports one"), ucol, lab6[i]))
-      }
-    }
-  }
+  # The note on a user value entered with neither a usable standard error nor a usable
+  # interval (Q6 of 2026-11-07) is no longer written here: convert_df() writes it from what
+  # the user route did (attr(, "user_no_se"), .user_no_se_notes()), after the checks below
+  # that clear the group sizes (audit 2026-11-07b, kB-01, kB-02, kM-02, interface I-1).
 
   # V63, continued: the other intervals a route reads a dispersion from, refused just as
   # silently. A plotted error bar is read as the mean of its two half-widths
@@ -2801,12 +2769,29 @@
         # computed J and the df from the total just refused (audit 2026-11-07, mB-04). The
         # two margins go with it when an arm is larger than the total, and the message
         # says so.
-        mg_bad <- integer(0)
+        # Unless the margins and the two arms give the same total (decided by the maintainer,
+        # 2026-11-07, QC, kB-10): then two independent sources agree and the 'n_sample'
+        # entered is the value at odds with them, so the margins are kept (the total the
+        # routes rebuild from them is the one the arms give) and the message says so.
+        mg_bad <- integer(0); mg_keep <- integer(0)
         if (identical(total_col, "n_sample") && part_col %in% c("n_exp", "n_nexp") &&
             all(c("n_cases", "n_controls") %in% colnames(x))) {
           mg_bad <- bad[!is.na(x$n_cases[bad]) & !is.na(x$n_controls[bad])]
+          if (all(c("n_exp", "n_nexp") %in% colnames(x))) {
+            arms_sum <- x$n_exp[mg_bad] + x$n_nexp[mg_bad]
+            agree <- !is.na(arms_sum) &
+              abs(x$n_cases[mg_bad] + x$n_controls[mg_bad] - arms_sum) < 1e-9
+            mg_keep <- mg_bad[agree]
+            mg_bad <- mg_bad[!agree]
+          }
         }
-        x[[part_col]][bad] <- NA_real_
+        ns_entered <- x[[total_col]]
+        mg_total <- if (length(mg_keep)) x$n_cases + x$n_controls else NULL
+        # Where the margins and the two arms agree, only the 'n_sample' entered is set to
+        # missing: two sources against one, the arm is kept as well as the margins
+        # (decided by the maintainer, 2026-11-13, question 1 of F3 on QC), so a route that
+        # reads the arms only (means and SDs on the same row) keeps its estimate.
+        x[[part_col]][setdiff(bad, mg_keep)] <- NA_real_
         x[[total_col]][bad] <- NA_real_
         if (length(mg_bad)) {
           x$n_cases[mg_bad] <- NA_real_
@@ -2814,6 +2799,11 @@
         }
         for (i in bad) {
           row_issues[[i]] <- c(row_issues[[i]],
+            if (i %in% mg_keep) sprintf(paste0(
+              "[INVALID] Inconsistent input: '%s' > '%s', '%s' set to missing. 'n_cases' + ",
+              "'n_controls' = %g = 'n_exp' + 'n_nexp': the margins and the two arms agree, so the ",
+              "'n_sample' entered (%g) is the value at odds with them, and the arms and the margins ",
+              "are kept"), part_col, total_col, total_col, mg_total[i], ns_entered[i]) else
             sprintf("[INVALID] Inconsistent input: '%s' > '%s', both set to missing%s",
                     part_col, total_col,
                     if (i %in% mg_bad) ", as are 'n_cases' and 'n_controls', from which a total would be rebuilt" else ""))
@@ -2878,6 +2868,12 @@
       # chi-squares on a table with an empty cell).
       pad <- .print_pad(v)
       if (stat == "phi") {
+        # A phi stored as an integer is -1, 0 or 1: an association printed 1.00 arrives as 1,
+        # an exact value and not a rounded one, so it keeps the pad of its decimals, as a
+        # proportion of 0 or 1 does in V33a (audit 2026-11-07b, kB-04). With the integer pad
+        # of 0.5 a phi of 1 was compared with the bound + 0.5 >= 1 and could never be called
+        # impossible: 1 at 30 / 50 out of 100 (max 0.655) left the pool with no message.
+        pad <- 0.5 * 10^(-vapply(v, .count_decimals, integer(1)))
         neg <- !is.na(v) & v < 0
         bound <- ifelse(neg, phi_neg, phi_pos)
         bad <- which(ok_m & !is.na(v) & abs(v) <= 1 & abs(v) > bound + pad)
@@ -3428,11 +3424,17 @@
         row_issues[[i]] <- c(row_issues[[i]],
           sprintf("[INVALID] Range/SD ratio arithmetically impossible for '%s': (max - min)/SD = %.3f, but for n = %d it must lie in [%.3f, %.3f] whatever the distribution. One of min, max, SD or n is wrong",
                   arm$sfx, r_obs, as.integer(nv[i]), hard_lo, hard_hi))
-      } else if (r_obs < min(range_sd_lo_mult * xi, 3) || r_obs > hi_mult_n * xi) {
+      } else if (r_max_possible < min(range_sd_lo_mult * xi, 3) ||
+                 r_min_possible > hi_mult_n * xi) {
         # the floor is capped at 3, its value near n = 400: a bounded scale cannot exceed
         # sqrt(12) = 3.46 (uniform data), so a floor still rising with n flagged clean
         # large samples of a 0-100 scale; the errors it targets fall far below 3
         # (proposal P8)
+        # The band is read with the rounding of min, max and SD, as the arithmetic tier
+        # above (decided by the maintainer, 2026-11-13, question 3 of F3): the ratio the
+        # rounding allows that is closest to the band must lie outside it. An SD of 0.55
+        # printed 1 beside a range of 1 at n = 5 gave 1.00 below a floor of 1.16 although
+        # the true ratio, 1.83, is inside the band.
         # The ratio and the band are printed at the precision that keeps the ratio outside
         # the band it crossed (audit 2026-11-07, mD-05): "2.02 ... band 2.0 to 10.2" read
         # as a ratio inside its own band.
@@ -3700,16 +3702,27 @@
     # repeat such an SD by chance (5 to 16% of correct rows at an SD near 1 printed to two
     # decimals). The strong signatures stay [UNUSUAL]: both arms, or the same arm's mean
     # repeated too (a mean moves between two timepoints).
-    lone_mean_tie <- (has_e && !has_n && !is.na(v30_mn_e[i])) ||
-      (has_n && !has_e && !is.na(v30_mn_n[i]))
-    weak30 <- !both_sd && .sig_digits(lone_val) < 3 && !lone_mean_tie
+    # The same rule for a tie on both arms (decided by the maintainer, 2026-11-07, QI = A,
+    # kM-11): [INFO] when every tied SD has fewer than 3 significant digits and no tied arm
+    # repeats its mean. Correct SDs printed as integers tie on both arms by chance (25% of the
+    # rows of a draw where the SD moves little, all [UNUSUAL] before).
+    tied_sd <- c(if (has_e) sd_e, if (has_n) sd_n)
+    # A repeated mean strengthens the tie only when it carries 3 significant digits or more
+    # (decided by the maintainer, 2026-11-13, question 2 of F3): an integer mean (6 -> 6)
+    # repeats by chance like an integer SD, and left 3 correct rows of 100 printed in
+    # integers [UNUSUAL].
+    tied_mean <- (has_e && !is.na(v30_mn_e[i]) && .sig_digits(v30_mn_e[i]) >= 3) ||
+      (has_n && !is.na(v30_mn_n[i]) && .sig_digits(v30_mn_n[i]) >= 3)
+    weak30 <- all(vapply(tied_sd, .sig_digits, integer(1)) < 3) && !tied_mean
     if (weak30) {
+      parts_w <- c(if (has_e) sprintf("'mean_sd_exp' = 'mean_pre_sd_exp' = %s", format(sd_e, scientific = FALSE)),
+                   if (has_n) sprintf("'mean_sd_nexp' = 'mean_pre_sd_nexp' = %s", format(sd_n, scientific = FALSE)))
       row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
-        "[INFO] Baseline SD repeated in the endpoint slot (%s). An SD printed with fewer ",
+        "[INFO] Baseline SD repeated in the endpoint slot (%s). %s with fewer ",
         "than 3 significant digits can repeat by chance between two correlated timepoints, ",
-        "but verify the endpoint (post-treatment) SD was not overwritten with the baseline SD"),
-        if (has_e) sprintf("'mean_sd_exp' = 'mean_pre_sd_exp' = %s", format(sd_e, scientific = FALSE))
-        else sprintf("'mean_sd_nexp' = 'mean_pre_sd_nexp' = %s", format(sd_n, scientific = FALSE))))
+        "but verify the endpoint (post-treatment) %s not overwritten with the baseline %s"),
+        paste(parts_w, collapse = " and "), if (both_sd) "SDs printed" else "An SD printed",
+        if (both_sd) "SDs were" else "SD was", if (both_sd) "SDs" else "SD"))
       next
     }
     # NB: no "; " anywhere in this message - the flag merge in .flag_es_quality
@@ -3858,6 +3871,15 @@
     rng_as_item <- metric == "item_mean" & !(!is.na(smin) & !is.na(imax) & imax > smin) &
       !is.na(s_lo) & !is.na(s_hi) & s_hi > s_lo & !is.na(sm) &
       sm >= s_lo - 1e-12 & sm <= s_hi + 1e-12
+    # Except where the mean lies inside the range divided by n_items too (decided by the
+    # maintainer, 2026-11-07, QG, kB-05): for items starting at 0 every item mean on [0, c]
+    # also lies in the range [0, k c] of their sum, so the range can be either, and V44 stays
+    # silent (a PHQ-9 item mean of 1.0 beside the sum range 0-27 was placed at 0.04, a severe
+    # floor, where its position on 0-3 is 0.33). The item reading stays where the mean falls
+    # outside the divided range, or n_items is not known. One item: both readings coincide.
+    rng_both <- rng_as_item & !is.na(ki) & ki > 1 &
+      sm >= s_lo / ki - 1e-12 & sm <= s_hi / ki + 1e-12
+    rng_as_item <- rng_as_item & !rng_both
     smin[rng_as_item] <- s_lo[rng_as_item]
     imax[rng_as_item] <- s_hi[rng_as_item]
     # What each metric needs to place the mean on the item scale: the sum score its item
@@ -5101,17 +5123,27 @@
     loa56 <- .ci_width(num56("loa_lo"), num56("loa_up")) / (2 * stats::qnorm(0.975))
     from_loa56 <- is.na(sdd56) & !is.na(loa56)
     sdd56[from_loa56] <- loa56[from_loa56]
+    # The rounding of each reported value, carried to the SEM it gives (audit 2026-11-07b,
+    # kM-10): half a unit of its printed precision, 0.5 for a value stored as an integer
+    # (.print_pad(), the rule of nD-01: an SD of 2.3 printed 2 and an SDC of 5.70 printed 6 at
+    # an ICC of 0.2 read as 2 +/- 0.05 and 6 +/- 0.05, an SEM of 2.165 "above" an SD of 2),
+    # divided by what turns the value into an SEM (z sqrt(2) for an SDC, sqrt(2) for the SD of
+    # the differences, 2 x 1.96 x sqrt(2) for each limit of agreement, whose own rounding is
+    # the one printed, not that of the SD derived from them).
+    sdc_z56 <- .sdc_z(lvl56)
+    pad_loa56 <- (.print_pad(num56("loa_lo")) + .print_pad(num56("loa_up"))) / (2 * stats::qnorm(0.975))
+    pad_sdd56 <- ifelse(from_loa56, pad_loa56, .print_pad(sdd56))
     cand56 <- list(
-      list(col = rep("sem", n),     sem = num56("sem"),                             raw = num56("sem")),
-      list(col = rep("sdc", n),     sem = num56("sdc") / (.sdc_z(lvl56) * sqrt(2)), raw = num56("sdc")),
+      list(col = rep("sem", n),     sem = num56("sem"),                       pad = .print_pad(num56("sem"))),
+      list(col = rep("sdc", n),     sem = num56("sdc") / (sdc_z56 * sqrt(2)),
+           pad = .print_pad(num56("sdc")) / (sdc_z56 * sqrt(2))),
       list(col = ifelse(from_loa56, "loa_lo' and 'loa_up", "sd_diff"),
-           sem = sdd56 / sqrt(2), raw = sdd56))
+           sem = sdd56 / sqrt(2), pad = pad_sdd56 / sqrt(2)))
     for (cd in cand56) {
       hit <- which(is.finite(cd$sem) & cd$sem > 0 & is.finite(sd56) & sd56 > 0 & cd$sem > sd56)
       for (i in hit) {
-        # half a unit in the last place of each reported value: an SEM that only rounds
-        # past the SD is not flagged
-        pad <- 0.5 * 10^(-.count_decimals(cd$raw[i])) + 0.5 * 10^(-.count_decimals(sd56[i]))
+        # an SEM that only rounds past the SD is not flagged
+        pad <- cd$pad[i] + .print_pad(sd56[i])
         if (cd$sem[i] <= sd56[i] + pad + 1e-12) next
         row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
           "[UNUSUAL] SEM above the score SD: '%s' %s an SEM of %s, above ",
@@ -5787,6 +5819,9 @@
 #' @param ci_lo numeric vector of CI lower bounds
 #' @param ci_up numeric vector of CI upper bounds
 #' @param info_used character vector of method names (optional, for traceability)
+#' @param route_ci logical vector (optional), TRUE on a user row whose interval the route
+#'   built (a value without a usable SE or interval read as the native column, Q6): A6
+#'   expects that route's width there (kM-13)
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_numeric_integrity <- function(es, se, ci_lo, ci_up, info_used = NULL,
@@ -5798,7 +5833,8 @@
                                      smd_denom = NULL,
                                      n_cov_ancova = NULL,
                                      n_covariates = NULL,
-                                     r_note = NULL) {
+                                     r_note = NULL,
+                                     route_ci = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -5917,8 +5953,14 @@
         t_df <- NA_real_
         n_eff <- n_i
       }
+      # A user value without a usable SE or interval that the route read as the native
+      # column (decision Q6 of the audit of 2026-11-07) carries the interval of that route,
+      # not one the study printed: A6 expects the native route's width, as for the column
+      # itself (audit 2026-11-07b, kM-13: an adjusted d at a residual df of 6 was
+      # [DISCORDANT] where cohen_d_adj with the same inputs was not).
       is_user_es <- !is.null(info_used) && !is.na(info_used[i]) &&
-                    grepl("^user_(es|input)", info_used[i])
+                    grepl("^user_(es|input)", info_used[i]) &&
+                    !(!is.null(route_ci) && length(route_ci) >= i && isTRUE(route_ci[i]))
       # P7: Glass rows (smd_denom = control/control_robust) build their d/g CIs on
       # the control-arm df, following the SMD1 convention, rather than on the pooled
       # N - 2. The Glass df applies only when the selected estimate actually came from
@@ -6002,16 +6044,23 @@
       # of the printed values and at least 2 decimals, because stored values lose their
       # trailing zeros (0.20 arrives as 0.2): a 1-decimal pad hid a CI half the expected
       # width.
+      # A triplet whose three members are stored as integers (5 [2, 9]) is printed in
+      # integers: each bound is known to 0.5, the pad .print_pad() gives an integer, as in
+      # V4 since Q2 = B (decision QK of the audit of 2026-11-07b, kM-08: the two-decimal
+      # floor flagged 26 to 34% of correct integer intervals). The SE keeps the pad of its
+      # own decimals, and a triplet with one decimal keeps the floor of P5.
       if (is_user_es && is.finite(se[i]) && se[i] > 0 && is.finite(ci_width) && ci_width > 0 &&
           expected_width > 0) {
+        int3 <- all(.print_pad(c(es[i], ci_lo[i], ci_up[i])) == 0.5)
         dp_t <- max(2L, .triplet_precision(es[i], ci_lo[i], ci_up[i]))
-        dp_s <- if (log_scale_a6) max(2L, .count_decimals(se[i])) else
+        bound_pad <- if (int3) 0.5 else 0.5 * 10^(-dp_t)
+        dp_s <- if (log_scale_a6 || int3) max(2L, .count_decimals(se[i])) else
           max(dp_t, .count_decimals(se[i]))
         if (log_scale_a6) {
           # the bounds are on the natural scale here, the width on the log scale
-          ci_pad <- 0.5 * 10^(-dp_t) / ci_lo[i] + 0.5 * 10^(-dp_t) / ci_up[i]
+          ci_pad <- bound_pad / ci_lo[i] + bound_pad / ci_up[i]
         } else {
-          ci_pad <- 2 * 0.5 * 10^(-dp_t)
+          ci_pad <- 2 * bound_pad
         }
         tol <- tol + 0.5 * 10^(-dp_s) / se[i] + ci_pad / expected_width
       }
@@ -6328,7 +6377,20 @@
       if (!rate_row[i] && !is.na(br) && br > 0 && br < 1) {
         min_nnt <- if (benefit) 1 / br else 1 / (1 - br)
         side_txt <- if (benefit) "baseline_risk" else "1 - baseline_risk"
-        if (abs(es[i]) < min_nnt * b5_tol) {
+        # A printed NNT and a printed baseline risk are known to half a unit of their last
+        # decimal: an NNT of 4.30 printed 4 beside a risk of 0.24 (floor 4.17) is not
+        # impossible (audit 2026-11-07b, kM-09). An NNT stored as an integer has the pad of
+        # an integer (.print_pad(), 0.5); otherwise, and for the risk, the precision is that
+        # of the stored value with two decimals at least (a stored 0.1 may be a printed 0.10,
+        # P5's rule). The NNT pad is that of an entered value only: a computed one is not
+        # printed. The floor is compared at the end of the risk's rounding interval that
+        # lowers it.
+        dec_pad <- function(v) 0.5 * 10^(-max(2L, .count_decimals(v)))
+        user_i <- !is.null(info_used) && !is.na(info_used[i]) && grepl("^user_", info_used[i])
+        nnt_pad <- if (!user_i) 0 else if (.print_pad(es[i]) == 0.5) 0.5 else dec_pad(es[i])
+        br_pad <- dec_pad(br)
+        min_pad <- if (benefit) 1 / min(1, br + br_pad) else 1 / min(1, 1 - br + br_pad)
+        if (abs(es[i]) + nnt_pad < min_pad * b5_tol) {
           flags[[i]] <- c(flags[[i]],
             paste0("[INVALID] Minimum possible NNT = ", round(min_nnt, 1),
                    " (", side_txt, " = ",
@@ -6932,8 +6994,18 @@
         se_for_iqr[no_data] <- NA_real_
       }
     }
-    # one scale per pool (see solved_row above)
-    if (any(solved_row)) se_for_iqr[!solved_row] <- NA_real_
+    # one scale per pool (see solved_row above). In the adjusted scope, adjusted odds ratios
+    # with a table beside others without one: when fewer rows than the four D2 needs have
+    # their table, excluding the others left no pool and no SE was checked, where sqrt(N)
+    # checked them all (decision QH = A of the audit of 2026-11-07b, kD-02). Every row is
+    # then normalised by sqrt(N), one scale and no exclusion; from four solved rows the
+    # tables are used and the unsolved rows excluded, as in the crude scope.
+    if (any(solved_row) && adj_scope && sum(solved_row) < 4L) {
+      n_sum <- round(n_exp[solved_row]) + round(n_nexp[solved_row])
+      se_for_iqr[solved_row] <- se[solved_row] * sqrt(n_sum) / balanced_se_const
+    } else if (any(solved_row)) {
+      se_for_iqr[!solved_row] <- NA_real_
+    }
   } else if (measure %in% c("r", "rp") && !is.null(n_total)) {
     # The true SE of a correlation is (1 - r^2)/sqrt(n - 1) (metafor COR), the form
     # F1 already uses. Normalising by sqrt(N) alone left the whole (1 - r^2) factor in
@@ -9300,6 +9372,9 @@
 #'   Contains semicolon-separated validation flags from .validate_input_data().
 #' @param route_d NULL, or (measures r and z) a named list of the d and d_se columns of
 #'   every route, rows aligned with raw_data (E10, mE-01)
+#' @param user_no_se NULL, or attr(object, "user_no_se"): the user values without a usable
+#'   SE or interval the user routes examined, with whether the route gave them an estimate
+#'   (Q6; read by A6, kM-13)
 #' @return data.frame with added flags column
 #' @noRd
 .flag_es_quality <- function(res, measure, exp, suffix, raw_data, opts,
@@ -9319,7 +9394,8 @@
                              r_defaulted_exp = NULL,
                              pre_post_explicit = NULL,
                              r_pre_post_value = NULL,
-                             route_d = NULL) {
+                             route_d = NULL,
+                             user_no_se = NULL) {
   n <- nrow(res)
   flag_col <- paste0("flags", suffix)
   if (is.null(pre_post_explicit)) {
@@ -9556,6 +9632,18 @@
     NULL
   }
 
+  # The user rows whose interval the route built from the sizes (Q6, estimate = TRUE in
+  # convert_df()'s record): the scope is the one of the route the row ended with, which
+  # holds in every layout. An object without the record keeps the user rule.
+  route_ci_row <- rep(FALSE, n)
+  if (is.data.frame(user_no_se) && nrow(user_no_se) > 0L && !is.null(info_used) &&
+      all(c("row", "scope", "estimate") %in% names(user_no_se))) {
+    scope_u <- ifelse(info_used %in% "user_input_crude", "crude",
+                      ifelse(info_used %in% "user_input_adj", "adjusted", NA_character_))
+    est_u <- user_no_se$estimate %in% TRUE
+    key_u <- paste(user_no_se$row[est_u], user_no_se$scope[est_u], sep = "\r")
+    route_ci_row <- !is.na(scope_u) & paste(res$row_id, scope_u, sep = "\r") %in% key_u
+  }
   f_a <- .flag_numeric_integrity(es, se, ci_lo, ci_up, info_used,
                                   measure = measure, exp = exp,
                                   n_total = n_total, n_exp = n_exp_vec,
@@ -9566,7 +9654,8 @@
                                   smd_denom = smd_denom_row,
                                   n_cov_ancova = n_cov_row,
                                   n_covariates = n_covariates_row,
-                                  r_note = r_note_txt)
+                                  r_note = r_note_txt,
+                                  route_ci = route_ci_row)
   # where the row's route reversed its estimate (B5's side, D2's table: B-02 / B-06)
   reversed_vec <- if (is.null(info_used)) rep(FALSE, n) else
     .route_reversed(info_used, raw_data, row_idx_map)

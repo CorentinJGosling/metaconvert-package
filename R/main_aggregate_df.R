@@ -1,114 +1,89 @@
-#' Aggregate a dataframe containing dependent effect sizes
+#' Aggregate dependent effect sizes
 #'
-#' Combines dependent effect sizes (several outcomes, time points or subgroups of
-#' the same study) into one effect size per cluster, usually a study, before
-#' meta-analysis.
+#' Combines dependent effect sizes, such as several outcomes, time points or subgroups of
+#' one study, into one effect size per cluster before meta-analysis
 #'
-#' @param x a data frame to aggregate, with a column of effect sizes and a column
-#'   of standard errors.
-#' @param dependence the source of the dependence: `"outcomes"` (default),
-#'   `"times"` or `"subgroups"`. See Details.
-#' @param agg_fact name of the column that holds the clusters: all rows with the
-#'   same `agg_fact` value are aggregated together. Missing cluster IDs are
-#'   refused, with their input row numbers, because their dependence is unknown.
-#'   The result names `es`, `se` and `row_index` are reserved; rename a cluster
-#'   column that uses one of these names first.
-#' @param es name of the column of effect sizes (default `"es"`).
-#' @param se name of the column of standard errors (default `"se"`).
-#' @param cor_unit correlation between effect sizes from the same cluster (default
-#'   0.8): between any two outcomes when `dependence = "outcomes"`; between two time
-#'   points one unit of `time_agg` apart when `dependence = "times"`, where a
-#'   `cor_unit` column of the data takes precedence (see Details); ignored when
-#'   `dependence = "subgroups"`.
-#' @param col_mean names of the columns to summarise by their mean within each
-#'   cluster.
-#' @param col_weighted_mean names of the columns to summarise by their weighted mean
-#'   within each cluster (weights in `weights`).
-#' @param weights name of the column holding the weights of `col_weighted_mean`.
-#'   With `na.rm = TRUE`, each moderator uses only rows with both an observed value
-#'   and an observed weight.
-#' @param col_sum names of the columns to summarise by their sum within each cluster.
-#' @param col_min names of the columns to summarise by their minimum within each
-#'   cluster.
-#' @param col_max names of the columns to summarise by their maximum within each
-#'   cluster.
-#' @param col_fact names of categorical columns: the distinct values of a cluster
-#'   are joined with a "/" character. A cluster whose rows are all missing gets
-#'   `NA`, as a singleton with a missing value does. A factor column is returned as
-#'   a factor with its own levels, in their original order, followed by any
-#'   combined "a / b" labels.
-#' @param na.rm a logical value: whether missing values are ignored when computing
-#'   the `col_mean`, `col_weighted_mean`, `col_sum`, `col_min` and `col_max`
-#'   summaries (default `TRUE`). It does not govern the effect sizes: in every
-#'   dependence mode, a row whose `es` or `se` is missing, or whose `se` is not a
-#'   finite positive number, is dropped from its cluster, from the effect size and
-#'   from these summaries alike, with a warning (a cluster with no usable row returns
-#'   `NA`).
+#' @param x Data frame with a column of effect sizes and a column of standard errors
+#' @param dependence Source of the dependence, `"outcomes"` (the default), `"times"` or
+#'   `"subgroups"` (see Details)
+#' @param agg_fact Name of the column of clusters. Rows with the same value are combined,
+#'   and a missing value is refused because its dependence is unknown. The names `es`,
+#'   `se` and `row_index` are reserved for the result
+#' @param es Name of the column of effect sizes (`"es"` by default)
+#' @param se Name of the column of standard errors (`"se"` by default)
+#' @param cor_unit Correlation between two effect sizes of a cluster (0.8 by default).
+#'   Under `"outcomes"` it applies to any two outcomes, and under `"times"` to two time
+#'   points one unit of `time_agg` apart, where a `cor_unit` column of the data takes
+#'   precedence. It is ignored under `"subgroups"`
+#' @param col_mean Columns summarised by their mean within each cluster
+#' @param col_weighted_mean Columns summarised by their weighted mean within each cluster,
+#'   with the weights in `weights`
+#' @param weights Name of the column of weights of `col_weighted_mean`. With
+#'   `na.rm = TRUE`, each moderator uses the rows with both a value and a weight
+#' @param col_sum Columns summarised by their sum within each cluster
+#' @param col_min Columns summarised by their minimum within each cluster
+#' @param col_max Columns summarised by their maximum within each cluster
+#' @param col_fact Categorical columns. The distinct values of a cluster are joined with
+#'   "/", and a cluster with only missing values gets `NA`. A factor keeps its levels, in
+#'   their order, followed by any joined labels
+#' @param na.rm If `TRUE` (the default), missing values are ignored in the numeric
+#'   summaries of the `col_*` arguments. It does not apply to the effect sizes, because a
+#'   row with a missing `es` or `se` is always dropped from its cluster
 #'
 #' @details
-#' `aggregate_df()` combines the effect sizes of each cluster (all rows sharing the
-#' same `agg_fact` value, usually a study) into one effect size and its standard
-#' error. Choose `dependence` according to where the dependence comes from:
-#' - `"outcomes"`: several effect sizes from the same participants at the same
-#'   time point (e.g. several outcome measures), combined with the correlation
-#'   `cor_unit`;
-#' - `"times"`: effect sizes from the same participants at different time points
-#'   (e.g. an RCT with several follow-up waves), given in a `time_agg` column. They
-#'   are combined by generalized least squares under a first-order autoregressive
-#'   correlation, as metafor's `aggregate()` does with `struct = "CAR"`: two time
-#'   points t units of `time_agg` apart are correlated `cor_unit^t`, and some weights
-#'   can be negative, so the combined value can fall outside the range of the
-#'   cluster's estimates. A `cor_unit` column, constant within each cluster, takes
-#'   precedence over the argument;
-#' - `"subgroups"`: effect sizes from independent subgroups (e.g. one for boys and
-#'   one for girls); `cor_unit` is ignored.
+#' `aggregate_df()` combines the effect sizes of each cluster into one effect size and its
+#' standard error. Choose `dependence` by the source of the dependence.
 #'
-#' If you are working with ratio measures, the column passed to `es` must hold the
-#' effect sizes on the log scale.
+#' | `dependence` | Effect sizes combined |
+#' |---|---|
+#' | `"outcomes"` | Several outcomes of the same participants at one time point, with the correlation `cor_unit` |
+#' | `"times"` | The same participants at several time points, given in a `time_agg` column |
+#' | `"subgroups"` | Independent subgroups, such as boys and girls |
+#'
+#' Under `"times"`, the effect sizes are combined by generalized least squares under a
+#' first-order autoregressive correlation, as `aggregate()` of metafor does with
+#' `struct = "CAR"`. Two time points t units of `time_agg` apart are correlated
+#' `cor_unit^t`.
+#'
+#' Some weights can be negative under this model, so the combined value can fall outside
+#' the range of the estimates of the cluster
+#'
+#' For a ratio measure, the column passed to `es` must hold the logarithms of the effect
+#' sizes
 #'
 #' ## Which columns survive
-#' `aggregate_df()` returns the aggregating factor, the
-#' aggregated effect size and its standard error, and nothing else. Every other
-#' column of the input, including the moderators a meta-regression will need, is
-#' dropped without warning: a 40-column `summary()` frame comes back with four
-#' columns. A column that varies within a cluster has no defined aggregated value,
-#' so the function does not guess one. To keep a moderator, either:
-#' - name it in `col_mean`, `col_weighted_mean`, `col_sum`, `col_min` or `col_max`
-#'   (numeric, summarised across the cluster) or in `col_fact` (categorical); or
-#' - merge it back afterwards on the aggregating factor, which is simpler for
-#'   study-level variables that cannot vary within a study (publication year,
-#'   country, risk-of-bias rating).
+#' `aggregate_df()` returns the `agg_fact` column, the combined effect sizes and their
+#' standard errors, and no other column of the input. A moderator that varies within a
+#' cluster has no combined value, so the function does not guess one.
+#'
+#' To keep a moderator, name it in a `col_*` argument, or merge it back afterwards on the
+#' `agg_fact` column. Merging is simpler for study-level variables such as the year of
+#' publication, the country or the risk of bias.
 #'
 #' ## Checks
-#' A row whose standard error is missing, non-positive or non-finite is dropped
-#' from its cluster with a warning. A cluster whose correlation structure is
-#' invalid gets an `NA` estimate and SE, with a warning. For `"outcomes"`, the
-#' common correlation must be greater than -1/(k-1) and at most 1, k being the
-#' number of outcomes retained. For `"times"`, the
-#' correlation matrix must be finite and positive definite: negative correlations
-#' require integer time differences, and repeated time points or a correlation of
-#' 1 make the matrix singular.
+#' A row with a missing effect size or standard error, or with a standard error that is
+#' not a positive finite number, is dropped from its cluster with a warning. A cluster
+#' with no usable row, or with an invalid correlation structure, gets `NA` with a warning.
 #'
-#' Moderator selectors must not include the clustering column or the reserved
-#' names `es`, `se`, `row_index` or `agg`. Rename such a moderator before
-#' aggregation, or omit a clustering column already returned.
+#' Under `"outcomes"`, the common correlation must lie above \eqn{-1/(k - 1)} and at most
+#' 1, with k the number of outcomes retained. Under `"times"`, the correlation matrix must
+#' be finite and positive definite, so negative correlations need integer time
+#' differences and repeated time points or a correlation of 1 are refused.
+#'
+#' Moderator columns must not include the clustering column or the reserved names `es`,
+#' `se`, `row_index` and `agg`
 #'
 #' @return
-#' A data frame containing the aggregating factor, the aggregated effect size and
-#' its standard error, plus any columns named in the `col_*` arguments, and
-#' no other column of the input. See "Which columns survive" in Details: a
-#' moderator must either be named in a `col_*` argument or merged back afterwards
-#' on the aggregating factor.
-#' \tabular{ll}{
-#'  \code{row_index} \tab the row number in the original dataset.\cr
-#'  \tab \cr
-#'  \code{es} \tab the aggregated effect size value.\cr
-#'  \tab \cr
-#'  \code{se} \tab the standard error of the aggregated effect size.\cr
-#'  \tab \cr
-#'  \code{...} \tab any columns indicated in the \code{col_*} arguments.\cr
-#'  \tab \cr
-#' }
+#' A data frame with the `agg_fact` column, the combined effect size and its standard
+#' error, the columns named in the `col_*` arguments, and no other column of the input
+#' (see "Which columns survive" in Details)
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `row_index` | Row number in the original data |
+#' | `es` | Combined effect size |
+#' | `se` | Standard error of the combined effect size |
+#' | Other columns | Columns named in the `col_*` arguments |
 #'
 #' @export aggregate_df
 #'

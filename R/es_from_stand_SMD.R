@@ -1,18 +1,19 @@
-#' Convert a Cohen's d value to several effect size measures
+#' Convert a Cohen's d
 #'
 #' @param cohen_d Cohen's d (i.e., standardized mean difference) value.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See Details.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_d a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see Details)
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample total number of participants, used when an arm size is missing: with
+#'   one arm size, the other arm is `n_sample` minus it; with `n_sample` alone, the sample
+#'   is read as two groups of `n_sample / 2`, which gives the smallest standard error that
+#'   this total allows.
 #'
 #' @details
 #' This function estimates the standard error of a Cohen's d value and computes a Hedges' g (G).
@@ -99,10 +100,12 @@
 #' Jacobs, P., & Viechtbauer, W. (2017). Estimation of the biserial correlation and its sampling variance for use in meta-analysis. Research synthesis methods, 8(2), 161-180.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -120,25 +123,23 @@
 #'
 #' @examples
 #' es_from_cohen_d(cohen_d = 1, n_exp = 20, n_nexp = 20)
-es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d) {
+es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d,
+                            n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
-  .recycle_present_args(c("cohen_d", "n_exp", "n_nexp", "reverse_d"),
+  .recycle_present_args(c("cohen_d", "n_exp", "n_nexp", "reverse_d", "n_sample"),
                         environment(), "es_from_cohen_d")
-  if (missing(reverse_d)) reverse_d <- rep(FALSE, length(n_exp))
+  if (missing(reverse_d)) reverse_d <- rep(FALSE, length(cohen_d))
   reverse_d[is.na(reverse_d)] <- FALSE
-  # The standard error is built from the arm sizes alone: an arm of 0 gave an SE of Inf,
-  # a negative one a NaN with R's warning, in a direct call or under correct_inputs =
-  # FALSE. A group of 0 or fewer participants is missing, as .check_data() reads it for
-  # a total (S12; audit 2026-11-06, with nA-05).
-  if (!missing(n_exp)) n_exp <- .positive_or_na(n_exp)
-  if (!missing(n_nexp)) n_nexp <- .positive_or_na(n_nexp)
+  # The arms completed from n_sample, then guarded (see .smd_native_arms())
+  .ar <- .smd_native_arms(cohen_d, n_exp, n_nexp, n_sample)
 
   es <- .es_from_d(
-    d = cohen_d, n_exp = n_exp, n_nexp = n_nexp,
+    d = cohen_d, n_exp = .ar$n_exp, n_nexp = .ar$n_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_d
   )
 
@@ -146,7 +147,23 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
   return(es)
 }
 
-#' Convert an adjusted Cohen's d value to several effect size measures
+# The arm sizes the cohen_d, hedges_g and cohen_d_adj columns read (maintainer's answer QA
+# of 2026-11-07, audit kM-01): n_sample with one arm gives the other arm, n_sample alone two
+# groups of n_sample / 2 (.fill_arms(), the rule of the user routes, which read a d or a g
+# entered without a standard error as these columns). The standard error is built from the
+# arm sizes alone, so an arm that is not above 0, entered or derived (n_sample - n_exp), is
+# missing: an arm of 0 gave an SE of Inf, a negative one a NaN with R's warning (S12; audit
+# 2026-11-06, with nA-05). `es` only sets the length when a size is not supplied.
+.smd_native_arms <- function(es, n_exp, n_nexp, n_sample) {
+  len <- length(es)
+  if (missing(n_exp)) n_exp <- rep(NA_real_, len)
+  if (missing(n_nexp)) n_nexp <- rep(NA_real_, len)
+  if (missing(n_sample)) n_sample <- rep(NA_real_, len)
+  ar <- .fill_arms(n_exp, n_nexp, n_sample)
+  list(n_exp = .positive_or_na(ar$n_exp), n_nexp = .positive_or_na(ar$n_nexp))
+}
+
+#' Convert an adjusted Cohen's d
 #'
 #' @param cohen_d_adj adjusted Cohen's d, standardized on the marginal (unadjusted)
 #'   within-group SD, the scale used throughout the \code{es_from_ancova_*} family, so
@@ -154,23 +171,23 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #'   the residual (covariate-adjusted) SD, as software reporting an ANCOVA effect size
 #'   typically does, multiply it by \code{sqrt(1 - cov_outcome_r^2)} first, or use
 #'   \code{\link{es_from_ancova_md_sd}()} instead.
-#' @param n_cov_ancova number of covariates
-#' @param cov_outcome_r pooled within-group correlation between the outcome and the
-#'   covariate(s), or the multiple correlation when the model has several covariates.
-#'   Here it affects the standard error only (see Details).
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_d a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_cov_ancova Number of covariates
+#' @param cov_outcome_r Correlation between the outcome and the covariates within the
+#'   groups, or the multiple correlation when the model has several covariates. Here it
+#'   changes only the standard error (see Details)
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample total number of participants, used when an arm size is missing, as in
+#'   [es_from_cohen_d()]: with one arm size, the other arm is `n_sample` minus it; with
+#'   `n_sample` alone, the sample is read as two groups of `n_sample / 2`, which gives the
+#'   smallest standard error that this total allows.
 #'
 #' @details
 #' This function estimates the standard error of an adjusted Cohen's d value and Hedges' g (G), and
@@ -205,10 +222,12 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -227,26 +246,28 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' @examples
 #' es_from_cohen_d_adj(cohen_d_adj = 1, n_cov_ancova = 4, cov_outcome_r = .30, n_exp = 20, n_nexp = 20)
 es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp, n_nexp,
-                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d) {
+                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d,
+                                n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
-  .recycle_present_args(c("cohen_d_adj", "n_cov_ancova", "cov_outcome_r", "n_exp", "n_nexp", "reverse_d"),
+  .recycle_present_args(c("cohen_d_adj", "n_cov_ancova", "cov_outcome_r", "n_exp", "n_nexp", "reverse_d",
+                          "n_sample"),
                         environment(), "es_from_cohen_d_adj")
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
-  if (missing(reverse_d)) reverse_d <- rep(FALSE, length(n_exp))
+  if (missing(reverse_d)) reverse_d <- rep(FALSE, length(cohen_d_adj))
   reverse_d[is.na(reverse_d)] <- FALSE
-  # an arm of 0 or fewer participants is missing, see es_from_cohen_d()
-  if (!missing(n_exp)) n_exp <- .positive_or_na(n_exp)
-  if (!missing(n_nexp)) n_nexp <- .positive_or_na(n_nexp)
+  # the arms completed from n_sample, an arm of 0 or fewer missing (see .smd_native_arms())
+  .ar <- .smd_native_arms(cohen_d_adj, n_exp, n_nexp, n_sample)
 
   es <- .es_from_d(
     d = cohen_d_adj, adjusted = TRUE, n_cov_ancova = n_cov_ancova,
     cov_outcome_r = cov_outcome_r,
-    n_exp = n_exp, n_nexp = n_nexp,
+    n_exp = .ar$n_exp, n_nexp = .ar$n_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_d
   )
 
@@ -254,21 +275,22 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
   return(es)
 }
 
-#' Convert a Hedges' g value to several effect size measures
+#' Convert a Hedges' g
 #'
 #' @param hedges_g Hedges' g value
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()].
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
 #' @param reverse_g a logical value indicating whether the direction of the \code{hedges_g} value should be flipped.
+#' @param n_sample total number of participants, used when an arm size is missing, as in
+#'   [es_from_cohen_d()]: with one arm size, the other arm is `n_sample` minus it; with
+#'   `n_sample` alone, the sample is read as two groups of `n_sample / 2`, which gives the
+#'   smallest standard error that this total allows.
 #'
 #' @details
 #' This function estimates the standard error of the Hedges' g and the Cohen's d (D).
@@ -291,10 +313,12 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #' Hedges LV (1981): Distribution theory for Glass's estimator of effect size and related estimators. Journal of Educational and Behavioral Statistics, 6, 107-28
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -312,21 +336,25 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #'
 #' @examples
 #' es_from_hedges_g(hedges_g = 0.243, n_exp = 20, n_nexp = 20)
-es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_g) {
+es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_g,
+                             n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
-  .recycle_present_args(c("hedges_g", "n_exp", "n_nexp", "reverse_g"),
+  .recycle_present_args(c("hedges_g", "n_exp", "n_nexp", "reverse_g", "n_sample"),
                         environment(), "es_from_hedges_g")
-  if (missing(reverse_g)) reverse_g <- rep(FALSE, length(n_exp))
+  if (missing(reverse_g)) reverse_g <- rep(FALSE, length(hedges_g))
   reverse_g[is.na(reverse_g)] <- FALSE
   if (length(reverse_g) == 1) reverse_g = c(rep(reverse_g, length(hedges_g)))
   if (length(reverse_g) != length(hedges_g)) stop("The length of the 'reverse_g' argument is incorrectly specified.")
-  # an arm of 0 or fewer participants is missing, see es_from_cohen_d()
-  if (!missing(n_exp)) n_exp <- .positive_or_na(n_exp)
-  if (!missing(n_nexp)) n_nexp <- .positive_or_na(n_nexp)
+  # the arms completed from n_sample, an arm of 0 or fewer missing (see .smd_native_arms()):
+  # Hedges' correction is taken on the df of those arms
+  .ar <- .smd_native_arms(hedges_g, n_exp, n_nexp, n_sample)
+  n_exp <- .ar$n_exp
+  n_nexp <- .ar$n_nexp
 
   df <- n_exp + n_nexp - 2
 

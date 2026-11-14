@@ -2,7 +2,7 @@
 % Please edit documentation in R/functions_summary.R
 \name{print.metaConvert}
 \alias{print.metaConvert}
-\title{Print a summary of an object of class \dQuote{metaConvert}}
+\title{Print a summary of a \dQuote{metaConvert} object}
 \usage{
 \method{print}{metaConvert}(x, digits = 3, ...)
 }
@@ -19,7 +19,7 @@ passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}.}
 \code{\link{summary.metaConvert}} is printed.
 }
 \description{
-Print a summary of an object of class \dQuote{metaConvert}
+Print a summary of a \dQuote{metaConvert} object
 }
 \details{
 Prints the data frame returned by \code{\link[=summary.metaConvert]{summary.metaConvert()}}.

@@ -405,14 +405,44 @@
 # a risk difference of 15 left blank under measure = "rd", an omega of -0.2 under
 # omega_to_es = "raw". The bounds are those of V11 for the native columns: omega in
 # [0, 1], an ICC in [-1, 1] (the user route never steps an average-measures ICC down).
-.user_out_of_domain <- function(type, x) {
+# A ratio entered on its natural scale (or, rr, irr, hr, as typed) is above 0: an IRR or a
+# HR of 0 with its standard error gave log = -Inf with an ordinary SE, and entered the pool
+# at 0 under correct_inputs = FALSE, where an OR of 0 did not (audit 2026-11-07b, kA-01). An
+# ICC is also bounded below by V41's floor when its number of measurements is known
+# (`icc_floor`, see .user_icc_floor(); audit 2026-11-07b, kB-06, interface I-3).
+.user_out_of_domain <- function(type, x, icc_floor = -1) {
   t <- ifelse(is.na(type), "", type)
   v <- ifelse(is.na(x), 0, x)
-  out <- (t %in% c("rd", "r", "rp", "icc") & abs(v) > 1) |
+  icc_floor <- rep_len(icc_floor, length(v))
+  out <- (t %in% c("rd", "r", "rp") & abs(v) > 1) |
+    (t %in% "icc" & (v > 1 | v < icc_floor)) |
     (t %in% c("prop", "omega") & (v < 0 | v > 1)) |
     (t %in% "alpha" & v > 1) |
-    (t %in% "nnt" & abs(v) < 1)
+    (t %in% "nnt" & abs(v) < 1) |
+    (t %in% c("or", "rr", "irr", "hr") & v <= 0)
   out & !is.na(x)
+}
+
+# The lowest value an ICC entered by the user can take: -1, or V41's floor where the row
+# gives its number of measurements k, -1/(k - 1) for a consistency ICC and -1/(k - 1 - k/n)
+# for an agreement ICC (an empty or unread type is agreement, the package's default) when
+# n_sample is known, never below -1 (interface I-3 of the audit of 2026-11-07b: one bound,
+# the same for the input checks and for the route). `icc_type` as convert_df() stores it, or
+# as entered in a direct call (read by .normalise_icc_type()).
+.user_icc_floor <- function(n_measurements, n_sample, icc_type) {
+  len <- max(length(n_measurements), length(n_sample), length(icc_type))
+  k <- suppressWarnings(as.numeric(rep_len(n_measurements, len)))
+  n <- suppressWarnings(as.numeric(rep_len(n_sample, len)))
+  tt <- as.character(rep_len(icc_type, len))
+  tt[is.na(tt)] <- "agreement"
+  # each distinct label read once (the label reader tries several word orders)
+  lab <- unique(tt)
+  agr <- !grepl("consistency", .normalise_icc_type(lab, warn = FALSE), fixed = TRUE)[match(tt, lab)]
+  den_agr <- k - 1 - k / n
+  fl <- ifelse(is.finite(k) & k >= 2,
+               ifelse(agr, ifelse(is.finite(n) & den_agr > 0, -1 / den_agr, -1), -1 / (k - 1)),
+               -1)
+  pmax(-1, fl)
 }
 
 # A correlation of exactly +-1, or a Fisher's z whose correlation is +-1 in double
@@ -425,25 +455,61 @@
     !is.na(x)
 }
 
+# The type a row is read as before the blocks of the two user routes that read an interval
+# (audit 2026-11-07b, kA-07). A value with an empty label is a value of the measure
+# requested, and under nnt, r and rp its interval is read as a typed value's is, on the
+# scale of the risk difference or of Fisher's z: the generic midpoint and half-width are
+# wrong there (NNT 10 [6, 30] took an SE of 6.12 where its risk difference gives 3.40, and an
+# interval alone the point 18 for 10; an r interval read on the r scale gave an SE 7.7% too
+# large at r = 0.9). The rows read so go through the typed branch, as a typed value does.
+.user_type_before_ci <- function(typ, orig_type, target, user_es, user_ci_lo, user_ci_up) {
+  given <- !is.na(user_es) | !is.na(user_ci_lo) | !is.na(user_ci_up)
+  orig_type[typ$blank %in% TRUE & given & target %in% c("nnt", "r", "rp")] <- target
+  orig_type
+}
+
+# A ratio entered on its natural scale (or, rr, irr, hr, as typed) of 0 or less: it has no
+# logarithm, so no block of the routes takes its log, and the range check names it (see
+# .user_out_of_domain(); audit 2026-11-07b, kA-01).
+.user_ratio_nonpos <- function(orig_entered, user_es) {
+  orig_entered %in% c("or", "rr", "irr", "hr") & !is.na(user_es) & user_es <= 0
+}
+
+# The interval a passthrough row hands back: the one entered when both bounds are given
+# and apart, otherwise the Wald interval of the standard error the row is read with (NA
+# without one). A zero-width interval, read as no variance, was rebuilt so (audit 2026-11-07,
+# mB-01); a single bound was handed back beside es + 1.96 SE on the other side, an interval
+# read from nothing that the CI-width check then called inconsistent (audit 2026-11-07b,
+# kA-04), where a typed value with the same cells gets the Wald interval.
+.user_passthrough_ci <- function(es_val, se_val, user_ci_lo, user_ci_up) {
+  read <- !is.na(user_ci_lo) & !is.na(user_ci_up) & user_ci_lo != user_ci_up
+  list(lo = ifelse(read, .ci_lower(user_ci_lo, user_ci_up), es_val - qnorm(.975) * se_val),
+       up = ifelse(read, .ci_upper(user_ci_lo, user_ci_up), es_val + qnorm(.975) * se_val))
+}
+
 .user_domain_label <- c(
   rd = "a risk difference lies in [-1, 1]", r = "a correlation lies in [-1, 1]",
   rp = "a partial correlation lies in [-1, 1]",
   nnt = "an NNT is 1 or more in absolute value", prop = "a proportion lies in [0, 1]",
   alpha = "Cronbach's alpha is at most 1", omega = "McDonald's omega lies in [0, 1]",
-  icc = "an ICC lies in [-1, 1]")
+  icc = paste0("an ICC lies between the lowest value its number of measurements allows, ",
+               "never below -1, and 1"),
+  or = "an odds ratio is above 0", rr = "a risk ratio is above 0",
+  irr = "an incidence rate ratio is above 0", hr = "a hazard ratio is above 0")
 
 # Rows of a user route whose value is outside the range of its measure (`out`, no
 # estimate) or a correlation of +-1 (`edge`, kept without a standard error), among the
 # rows the route would use: the converted types (`has_known_type`) and the passthrough
-# rows that survived the refusals above. One warning names each case.
+# rows that survived the refusals above. One warning names each case. `icc_floor`: see
+# .user_icc_floor().
 .user_domain_rows <- function(orig_type, target, es_val, has_known_type, passthrough_idx,
-                              suffix) {
+                              suffix, icc_floor = -1) {
   len <- length(es_val)
   pt <- seq_len(len) %in% passthrough_idx
   type <- orig_type
   type[pt] <- ifelse(is.na(orig_type[pt]), target, orig_type[pt])
   used <- (has_known_type | pt) & !is.na(es_val)
-  out <- which(used & .user_out_of_domain(type, es_val))
+  out <- which(used & .user_out_of_domain(type, es_val, icc_floor))
   edge <- which(used & .user_cor_edge(type, es_val) & !seq_len(len) %in% out)
   if (length(out) > 0) {
     warning(paste0(
@@ -470,41 +536,59 @@
 # or z entered with neither a usable standard error nor a usable interval (none given, a
 # standard error of 0 or below, a zero-width interval, including those the Tier-1
 # validation sets to missing), typed or with an empty label read as the measure requested:
-#  - a crude d or g is read as the cohen_d / hedges_g column: the standard error its group
-#    sizes give two independent groups, sqrt(1/n_exp + 1/n_nexp + d^2/(2N)) (with J for g,
-#    and smd_var), is .es_from_d()'s default, which the d and g branches compute, and the
-#    r, z and log OR follow from it as they do on that column;
+#  - a crude d or g is read as the cohen_d / hedges_g column, called here with the row's
+#    sizes (n_sample included: one arm and n_sample give the other arm, n_sample alone two
+#    groups of n_sample / 2, maintainer's answer QA of 2026-11-07, kM-01), so that the value
+#    gets what that column gives, guards included;
 #  - an adjusted d or g is read as the cohen_d_adj column: the ANCOVA standard error with
-#    cov_outcome_r and n_cov_ancova (0 when blank), none without cov_outcome_r;
+#    cov_outcome_r and n_cov_ancova (0 when blank), none without cov_outcome_r; a g is read
+#    as the d g / J(N - 2 - q), the df of the model (Borenstein 2009, p. 229);
 #  - an r or z is read as the pearson_r / fisher_z column: (1 - r^2)/sqrt(n - 1) for r,
 #    1/sqrt(n - 3) for z, n the sample size (n_sample, or the two groups), and d, g and
-#    the log OR from es_from_pearson_r() with the row's cor_to_smd and Mathur inputs;
+#    the log OR from es_from_pearson_r() with the row's cor_to_smd and Mathur inputs. An
+#    adjusted r or z with n_cov_ancova above 0 is a partial correlation: its Fisher z takes
+#    the variance 1/(N - 3 - q) (van Aert & Goos 2023, after Fisher 1924), its r the delta
+#    method image, (1 - r^2) times that standard error, and the d its Mathur variance on the
+#    same 1/(N - 3 - q) (maintainer's answer QB of 2026-11-07, kA-06);
 #  - under dw / gw / mdw no variance is invented: a paired value has no two-group standard
 #    error, even typed 'd' or 'g'. .es_from_d() filled a missing d_se with its two-group
 #    default, and the d / g branches mirrored it onto dw and gw, which the review was then
 #    accused of (pre and post as two independent groups). The dw / gw mirrors of a d / g
 #    carry no variance under any measure.
-# The rows of a d or g that leave the pool (under dw / gw, or adjusted without
-# cov_outcome_r) are named by one warning.
+# What the route made of each such row is recorded (interface I-1 of the audit of
+# 2026-11-07b): one line per value, with whether the frame now carries an estimate and a
+# standard error for the measure requested, where that SE comes from, and otherwise why
+# there is none and which columns would give one. convert_df() assembles the two scopes in
+# attr(, "user_no_se"), from which the input note, the guidance and the CI-width check read
+# what the route did: each used to restate the route's conditions, and they drifted from
+# them (kB-01, kB-02, kM-02, kA-05). A value outside the range of its measure (`out`) is not
+# read here. Returns list(res = , rec = ); the rows without an estimate are named by one
+# warning per cause.
 .user_no_se <- function(res, orig_type, es_val, se_val, target, has_known_type,
                         n_exp, n_nexp, n_sample, suffix = "crude",
                         smd_to_cor = "viechtbauer", smd_var = "borenstein",
                         cor_to_smd = "viechtbauer", sd_iv = NA_real_,
                         unit_increase_iv = NA_real_, unit_type = "raw_scale",
-                        cov_outcome_r = NA_real_, n_cov_ancova = NA_real_) {
+                        cov_outcome_r = NA_real_, n_cov_ancova = NA_real_,
+                        blank = FALSE, dom = list(out = integer(0), edge = integer(0))) {
   len <- length(es_val)
   smd_to_cor <- rep_len(smd_to_cor, len); smd_var <- rep_len(smd_var, len)
   cor_to_smd <- rep_len(cor_to_smd, len); sd_iv <- rep_len(sd_iv, len)
   unit_increase_iv <- rep_len(unit_increase_iv, len); unit_type <- rep_len(unit_type, len)
   cov_outcome_r <- rep_len(cov_outcome_r, len); n_cov_ancova <- rep_len(n_cov_ancova, len)
+  blank <- rep_len(blank %in% TRUE, len)
+  adj <- identical(suffix, "adj")
+  # the covariate count of the adjusted scope, a blank one read as 0 (convert_df()'s fill)
+  q <- if (adj) ifelse(is.na(n_cov_ancova), 0, n_cov_ancova) else rep(0, len)
   rows <- which(has_known_type & !is.na(es_val) & is.na(se_val) &
                   orig_type %in% c("d", "g", "r", "z"))
-  if (length(rows) == 0) return(res)
+  if (length(rows) == 0) return(list(res = res, rec = .user_no_se_empty()))
+  work <- setdiff(rows, dom$out)
   var_cols <- grep("_(se|ci_lo|ci_up)$", names(res), value = TRUE)
-  smd_rows <- rows[orig_type[rows] %in% c("d", "g")]
-  cor_rows <- rows[orig_type[rows] %in% c("r", "z")]
-  tgt_se <- paste0(target, "_se")
-  before <- if (tgt_se %in% names(res)) res[[tgt_se]] else rep(NA_real_, nrow(res))
+  smd_rows <- work[orig_type[work] %in% c("d", "g")]
+  cor_rows <- work[orig_type[work] %in% c("r", "z")]
+  # a partial correlation (QB); a negative count is no count, and gives no SE
+  part <- adj & q != 0
   set_cols <- function(res, src, idx) {
     for (v in intersect(.user_native_cols, names(src))) {
       if (!v %in% names(res)) res[[v]] <- rep(NA_real_, nrow(res))
@@ -513,56 +597,349 @@
     res
   }
   if (target %in% c("dw", "gw", "mdw")) {
-    for (v in var_cols) res[[v]][rows] <- NA_real_
+    for (v in var_cols) res[[v]][work] <- NA_real_
   } else {
     # the paired mirrors of a d / g carry no variance of their own
     for (v in grep("^(dw|gw)_", var_cols, value = TRUE)) res[[v]][smd_rows] <- NA_real_
-    if (suffix == "adj" && length(smd_rows) > 0) {
-      # an adjusted d or g: the cohen_d_adj column, on the arms .fill_arms() completes
-      # (n_sample alone is two groups of n_sample / 2, as for the crude d)
-      ar <- .fill_arms(n_exp[smd_rows], n_nexp[smd_rows], n_sample[smd_rows])
-      q <- n_cov_ancova[smd_rows]
-      q[is.na(q)] <- 0                              # convert_df()'s fill of a blank count
-      J <- suppressWarnings(.d_j(ar$n_exp + ar$n_nexp - 2 - q))
-      J <- ifelse(is.na(J), 1, J)                   # as the g branch: no df, no correction
-      d_in <- ifelse(orig_type[smd_rows] %in% "g", es_val[smd_rows] / J, es_val[smd_rows])
-      ad <- suppressWarnings(es_from_cohen_d_adj(
-        cohen_d_adj = d_in, n_cov_ancova = q, cov_outcome_r = cov_outcome_r[smd_rows],
-        n_exp = ar$n_exp, n_nexp = ar$n_nexp, smd_to_cor = smd_to_cor[smd_rows],
-        smd_var = smd_var[smd_rows]))
-      res <- set_cols(res, ad, smd_rows)
+    if (length(smd_rows) > 0) {
+      i <- smd_rows
+      res <- set_cols(res, .user_smd_native(orig_type[i], es_val[i], n_exp[i], n_nexp[i],
+                                            n_sample[i], adj, q[i], cov_outcome_r[i],
+                                            smd_to_cor[i], smd_var[i]), i)
     }
-    if (length(cor_rows) > 0 && "r" %in% names(res)) {
-      # the pearson_r column (fisher_z reads tanh(z) through it) with the row's inputs
-      pr <- suppressWarnings(suppressMessages(es_from_pearson_r(
-        pearson_r = res$r[cor_rows], n_sample = n_sample[cor_rows], n_exp = n_exp[cor_rows],
-        n_nexp = n_nexp[cor_rows], cor_to_smd = cor_to_smd[cor_rows], sd_iv = sd_iv[cor_rows],
-        unit_increase_iv = unit_increase_iv[cor_rows], unit_type = unit_type[cor_rows])))
-      res <- set_cols(res, pr, cor_rows)
+    for (i in list(cor_rows[!part[cor_rows]], cor_rows[part[cor_rows]])) {
+      if (!length(i)) next
+      r_in <- ifelse(orig_type[i] %in% "z", tanh(es_val[i]), es_val[i])
+      src <- if (all(part[i])) {
+        .user_cor_partial(orig_type[i], es_val[i], n_exp[i], n_nexp[i], n_sample[i], q[i],
+                          cor_to_smd[i], sd_iv[i], unit_increase_iv[i], unit_type[i])
+      } else {
+        # the pearson_r column (fisher_z reads tanh(z) through it) with the row's inputs
+        suppressWarnings(suppressMessages(es_from_pearson_r(
+          pearson_r = r_in, n_sample = n_sample[i], n_exp = n_exp[i], n_nexp = n_nexp[i],
+          cor_to_smd = cor_to_smd[i], sd_iv = sd_iv[i], unit_increase_iv = unit_increase_iv[i],
+          unit_type = unit_type[i])))
+      }
+      res <- set_cols(res, src, i)
     }
   }
-  after <- if (tgt_se %in% names(res)) res[[tgt_se]] else rep(NA_real_, nrow(res))
-  lost <- smd_rows[!is.na(before[smd_rows]) & is.na(after[smd_rows])]
-  if (length(lost) > 0) {
-    within <- target %in% c("dw", "gw", "mdw")
-    warning(paste0(
-      length(lost), " user_es_", suffix, " row(s) entered as a d or a g with neither a ",
-      "standard error nor a usable interval give no estimate",
-      if (within) paste0(
-        " under measure = '", target, "': a within-group effect has no standard error ",
-        "that the group sizes alone can give. A within-group d or g reported by the study ",
-        "goes in 'paired_d_exp' or 'paired_g_exp', with 'paired_d_type'.")
-      else paste0(
-        ": the standard error of an adjusted d computed from the group sizes needs ",
-        "'cov_outcome_r' (and 'n_cov_ancova'), as for 'cohen_d_adj'.")),
-      call. = FALSE)
-  }
-  res
+  rec <- .user_no_se_record(res, rows, orig_type, target, blank, n_exp, n_nexp, n_sample,
+                            suffix, q, cov_outcome_r, cor_to_smd, sd_iv, unit_increase_iv,
+                            unit_type, dom)
+  .user_no_se_warn(rec, suffix, target)
+  list(res = res, rec = rec)
 }
 
 # The columns the native d / g / r routes return, copied onto a user row read as one of them
 .user_native_cols <- as.vector(outer(c("d", "g", "r", "z", "logor"),
                                      c("", "_se", "_ci_lo", "_ci_up"), paste0))
+
+# The record of .user_no_se() (interface I-1 of the audit of 2026-11-07b), 0 rows.
+.user_no_se_empty <- function() {
+  data.frame(row = integer(0), scope = character(0), type = character(0),
+             blank = logical(0), estimate = logical(0), source = character(0),
+             reason = character(0), needs = character(0), stringsAsFactors = FALSE)
+}
+
+# The sample size of a correlation, as es_from_pearson_r() reads it: n_sample, else the two
+# groups when both are above 0 (one group and n_sample give the other).
+.user_cor_n <- function(n_exp, n_nexp, n_sample) {
+  n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
+  n_exp <- ifelse(is.na(n_exp) & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
+  .total_from_arms(n_sample, n_exp, n_nexp)
+}
+
+# A d or a g without a usable SE: the frame of the native column with the same inputs. Crude:
+# cohen_d / hedges_g. Adjusted: cohen_d_adj, a g read as the d g / J(N - 2 - q); with sizes
+# whose df is 1 or less J is undefined and the g gives no d, as on the hedges_g column (audit
+# 2026-11-07b, kA-09; J = 1, the value read as it stands, only when no size is known, and the
+# column then has no standard error anyway). The warnings of the native routes are left out:
+# .user_no_se_warn() names the rows by cause.
+.user_smd_native <- function(type, es, n_exp, n_nexp, n_sample, adj, q, cov_outcome_r,
+                             smd_to_cor, smd_var) {
+  suppressWarnings(suppressMessages({
+    if (!adj) {
+      nd <- es_from_cohen_d(cohen_d = es, n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample,
+                            smd_to_cor = smd_to_cor, smd_var = smd_var)
+      ng <- es_from_hedges_g(hedges_g = es, n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample,
+                             smd_to_cor = smd_to_cor, smd_var = smd_var)
+      is_g <- type %in% "g"
+      for (v in .user_native_cols) nd[[v]][is_g] <- ng[[v]][is_g]
+      nd
+    } else {
+      ar <- .smd_native_arms(es, n_exp, n_nexp, n_sample)
+      df <- ar$n_exp + ar$n_nexp - 2 - q
+      J <- .d_j(df)
+      J <- ifelse(is.na(df), 1, J)
+      d_in <- ifelse(type %in% "g", es / J, es)
+      es_from_cohen_d_adj(cohen_d_adj = d_in, n_cov_ancova = q, cov_outcome_r = cov_outcome_r,
+                          n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample,
+                          smd_to_cor = smd_to_cor, smd_var = smd_var)
+    }
+  }))
+}
+
+# An adjusted r or z without a usable SE, with n_cov_ancova = q above 0: a partial
+# correlation (QB of 2026-11-07, kA-06). Its Fisher z has the variance 1/(N - 3 - q) (van
+# Aert & Goos 2023), none when N <= 3 or N - 3 - q <= 0; the value is then converted as a
+# user r or z entered with that standard error (the "r" / "z" branches of
+# .dispatch_user_conversion(): z, the back-transformed r interval, d, g and log OR), the d of
+# cor_to_smd = "mathur" on the same variance of z (C-01 of 2026-11-02).
+.user_cor_partial <- function(type, es, n_exp, n_nexp, n_sample, q, cor_to_smd, sd_iv,
+                              unit_increase_iv, unit_type) {
+  n <- .user_cor_n(n_exp, n_nexp, n_sample)
+  ok <- !is.na(n) & n > 3 & q > 0 & n - 3 - q > 0
+  z_se <- ifelse(ok, 1 / sqrt(ifelse(ok, n - 3 - q, 1)), NA_real_)
+  out <- NULL
+  for (ty in intersect(c("r", "z"), unique(type))) {
+    i <- which(type == ty)
+    r_i <- if (ty == "z") tanh(es[i]) else es[i]
+    fr <- .dispatch_user_conversion(
+      original_type = ty, es_val = es[i],
+      se_val = if (ty == "z") z_se[i] else z_se[i] * (1 - r_i^2),
+      n_exp = n_exp[i], n_nexp = n_nexp[i], n_sample = n_sample[i],
+      n_cases = NA_real_, n_controls = NA_real_, baseline_risk = NA_real_,
+      small_margin_prop = NA_real_, or_to_rr = "metaumbrella_cases", or_to_cor = "bonett",
+      smd_to_cor = "viechtbauer", cor_to_smd = cor_to_smd[i], rr_to_or = "metaumbrella",
+      sd_iv = sd_iv[i], unit_increase_iv = unit_increase_iv[i], unit_type = unit_type[i],
+      var_z = z_se[i]^2)
+    if (is.null(out)) {
+      out <- as.data.frame(matrix(NA_real_, nrow = length(es), ncol = length(.user_native_cols),
+                                  dimnames = list(NULL, .user_native_cols)))
+    }
+    for (v in intersect(.user_native_cols, names(fr))) out[[v]][i] <- fr[[v]]
+  }
+  out
+}
+
+# One line per row of .user_no_se() (interface I-1): `estimate` reads the frame the route
+# returns, on the column summary() reads for the measure requested (under dw and gw the d / g
+# columns, which .user_within_mirror() sets to dw / gw). The cause of a missing estimate is
+# the first that applies: the range of the measure, a correlation of +-1, a within-group
+# measure, a measure the type does not reach (the d / g / r / z of the native columns reach
+# d, g, r, z and the log OR only), then the inputs of the native column.
+.user_no_se_record <- function(res, rows, orig_type, target, blank, n_exp, n_nexp, n_sample,
+                               suffix, q, cov_outcome_r, cor_to_smd, sd_iv, unit_increase_iv,
+                               unit_type, dom) {
+  ty <- orig_type[rows]
+  tse <- paste0(target, "_se")
+  est <- if (all(c(target, tse) %in% names(res))) {
+    is.finite(res[[target]][rows]) & is.finite(res[[tse]][rows])
+  } else rep(FALSE, length(rows))
+  adj <- identical(suffix, "adj")
+  smd <- ty %in% c("d", "g")
+  qq <- q[rows]
+  # d / g: the arms of the native column (.smd_native_arms()), and whether sizes were given
+  # but are impossible (an arm derived as n_sample - n_exp of 0 or less)
+  ne <- n_exp[rows]; nn <- n_nexp[rows]; ns <- n_sample[rows]
+  fa <- .fill_arms(ne, nn, ns)
+  ar <- .smd_native_arms(fa$n_exp, ne, nn, ns)
+  arms_ok <- !is.na(ar$n_exp) & !is.na(ar$n_nexp)
+  arms_bad <- !arms_ok & !is.na(fa$n_exp) & !is.na(fa$n_nexp)
+  df <- ar$n_exp + ar$n_nexp - 2 - qq
+  cov <- cov_outcome_r[rows]
+  cov_ok <- is.finite(cov) & abs(cov) < 1
+  g_in <- ty %in% "g" | target == "g"
+  # r / z: the n of the pearson_r column, and the Mathur inputs a d needs
+  n_c <- .user_cor_n(ne, nn, ns)
+  part <- adj & qq != 0
+  mathur <- target %in% c("d", "g", "logor") & .fold_option(cor_to_smd[rows]) %in% "mathur"
+  inc_ok <- is.finite(unit_increase_iv[rows]) & unit_increase_iv[rows] > 0
+  sdv_ok <- is.finite(sd_iv[rows]) & sd_iv[rows] > 0
+  in_sd <- tolower(trimws(as.character(unit_type[rows]))) %in% "sd"
+  m_need <- ifelse(mathur & !inc_ok, "unit_increase_iv", "")
+  m_need <- ifelse(mathur & !in_sd & !sdv_ok,
+                   ifelse(nzchar(m_need), paste(m_need, "+ sd_iv"), "sd_iv"), m_need)
+  size_need <- ifelse(smd, ifelse(!is.na(ne) & is.na(nn), "n_nexp",
+                                  ifelse(is.na(ne) & !is.na(nn), "n_exp", "n_exp + n_nexp")),
+                      "n_sample")
+  reason_smd <- ifelse(!arms_ok, ifelse(arms_bad, "other", "no_sizes"),
+                ifelse(adj & (qq < 0 | df <= 0), "no_residual_df",
+                ifelse(adj & !cov_ok, "no_cov_outcome_r",
+                ifelse(g_in & df <= 1, "df_le_1", "other"))))
+  reason_cor <- ifelse(!is.finite(n_c), "no_sizes",
+                ifelse(n_c <= 3, "small_n",
+                ifelse(part & (qq < 0 | n_c - 3 - qq <= 0), "no_residual_df",
+                ifelse(nzchar(m_need), "mathur_inputs", "other"))))
+  # (the tests on the measure are vectors: ifelse() takes the length of its test)
+  within <- rep(target %in% c("dw", "gw", "mdw"), length(rows))
+  reach <- rep(target %in% c("d", "g", "r", "z", "logor"), length(rows))
+  reason <- ifelse(rows %in% dom$out, "out_of_domain",
+            ifelse(rows %in% dom$edge, "cor_edge",
+            ifelse(within, "within_measure",
+            ifelse(!reach, "unreachable",
+            ifelse(smd, reason_smd, reason_cor)))))
+  join <- function(a, b) ifelse(nzchar(a) & nzchar(b), paste(a, "+", b), paste0(a, b))
+  needs <- ifelse(reason == "no_sizes",
+                  join(size_need, ifelse(smd, ifelse(adj & !cov_ok, "cov_outcome_r", ""), m_need)),
+           ifelse(reason == "no_cov_outcome_r", "cov_outcome_r",
+           ifelse(reason == "mathur_inputs", m_need, NA_character_)))
+  src <- ifelse(smd, ifelse(adj, "group_sizes_cov", "group_sizes"),
+                ifelse(part & qq > 0, "n_sample_partial", "n_sample"))
+  data.frame(row = as.integer(rows), scope = if (adj) "adjusted" else "crude",
+             type = ty, blank = blank[rows], estimate = est,
+             source = ifelse(est, src, NA_character_),
+             reason = ifelse(est, NA_character_, reason),
+             needs = ifelse(est, NA_character_, needs), stringsAsFactors = FALSE)
+}
+
+# One warning per cause for the values of .user_no_se() without an estimate (audit
+# 2026-11-07b, kA-05: the warning said "needs 'cov_outcome_r'" whatever the cause). Not for
+# a missing size, a measure the type does not reach, the range of the measure or a
+# correlation of +-1: no row leaves the pool there that had an estimate with a standard
+# error, and the guidance, or the warnings of .user_domain_rows(), say what is missing.
+.user_no_se_warn <- function(rec, suffix, target) {
+  if (!nrow(rec)) return(invisible(NULL))
+  lead <- function(k, what) paste0(k, " user_es_", suffix, " row(s) entered as ", what,
+                                   " with neither a standard error nor a usable interval ",
+                                   "give no estimate")
+  smd <- rec$type %in% c("d", "g")
+  say <- function(i, what, why) {
+    if (any(i)) warning(paste0(lead(sum(i), what), why), call. = FALSE)
+  }
+  # a d typed under dw, a g under gw: the types that reach them with the study's own SE
+  say(rec$reason %in% "within_measure" &
+        ((rec$type %in% "d" & target == "dw") | (rec$type %in% "g" & target == "gw")),
+      "a d or a g", paste0(
+        " under measure = '", target, "': a within-group effect has no standard error ",
+        "that the group sizes alone can give. A within-group d or g reported by the study ",
+        "goes in 'paired_d_exp' or 'paired_g_exp', with 'paired_d_type'."))
+  say(rec$reason %in% "no_cov_outcome_r", "a d or a g", paste0(
+    ": the standard error of an adjusted d computed from the group sizes needs ",
+    "'cov_outcome_r' (a correlation strictly between -1 and 1), as for 'cohen_d_adj'."))
+  say(rec$reason %in% "no_residual_df" & smd, "a d or a g", paste0(
+    ": 'n_cov_ancova' is negative or leaves no residual degrees of freedom (n_exp + n_nexp ",
+    "- 2 - n_cov_ancova is 0 or less), as for 'cohen_d_adj'."))
+  say(rec$reason %in% "no_residual_df" & !smd, "an r or a z", paste0(
+    ": 'n_cov_ancova' is negative or leaves no degrees of freedom for the variance of a ",
+    "partial correlation (n_sample - 3 - n_cov_ancova is 0 or less)."))
+  say(rec$reason %in% "df_le_1", "a d or a g", paste0(
+    " under measure = '", target, "': Hedges' correction is undefined when the degrees of ",
+    "freedom (n_exp + n_nexp - 2", if (identical(suffix, "adj")) " - n_cov_ancova" else "",
+    ") are 1 or less, as on the 'cohen_d' and 'hedges_g' columns."))
+  say(rec$reason %in% "small_n", "an r or a z", paste0(
+    ": the standard error of a correlation needs n_sample above 3, as for 'pearson_r'."))
+  say(rec$reason %in% "mathur_inputs", "an r or a z", paste0(
+    " under measure = '", target, "' with cor_to_smd = 'mathur', which needs ",
+    "'unit_increase_iv' and, unless unit_type = 'sd', 'sd_iv', as for 'pearson_r'."))
+  invisible(NULL)
+}
+
+# convert_df(): the records of the two user routes in one frame, attr(, "user_no_se") of the
+# metaConvert object (interface I-1 of the audit of 2026-11-07b), after the rows whose
+# formula-option cell is unreadable have been blanked (such a row has no estimate, whatever
+# the route computed: reason "method_cell"). `in_pool`: per scope, whether the measure reads
+# that user route (the adjusted one is not in the hierarchy of dw, gw, mdw, prop, ...).
+.user_no_se_table <- function(frames, in_pool, bad_row) {
+  parts <- lapply(names(frames), function(sc) {
+    rec <- attr(frames[[sc]], "user_no_se")
+    if (!isTRUE(in_pool[[sc]]) || is.null(rec) || !nrow(rec)) return(NULL)
+    bad <- bad_row[rec$row] %in% TRUE
+    rec$estimate[bad] <- FALSE
+    rec$source[bad] <- NA_character_
+    rec$reason[bad] <- "method_cell"
+    rec$needs[bad] <- NA_character_
+    rec
+  })
+  out <- do.call(rbind, c(list(.user_no_se_empty()), parts))
+  rownames(out) <- NULL
+  out
+}
+
+# convert_df(): the input note of each line of the record (interface I-1), "" for none. On a
+# value given a standard error the note says where it comes from (the source the route used:
+# the 'cohen_d' column for a d, 'hedges_g' for a g, kB-07, 'cohen_d_adj', 'pearson_r', a
+# partial correlation, QB); on a value without one, for a cause a column can name, why it
+# gives no effect size (kM-03). Nothing for a within-group measure (the within-group note and
+# the guidance say it), a measure the type does not reach, the range of the measure, a
+# correlation of +-1 or an unreadable formula cell (their own messages say it). `x` is the
+# data the routes read. The note opens on the quoted column, which summary() routes to its
+# scope, and holds no "; " (the flags are merged on it).
+.user_no_se_notes <- function(rec, x) {
+  if (!nrow(rec)) return(character(0))
+  num <- function(nm) {
+    if (nm %in% names(x)) suppressWarnings(as.numeric(x[[nm]][rec$row])) else rep(NA_real_, nrow(rec))
+  }
+  ne <- num("n_exp"); nn <- num("n_nexp"); ns <- num("n_sample")
+  q <- num("n_cov_ancova"); q[is.na(q)] <- 0
+  cr <- num("cov_outcome_r")
+  fa <- .fill_arms(ne, nn, ns)
+  N <- fa$n_exp + fa$n_nexp
+  n_c <- .user_cor_n(ne, nn, ns)
+  adj <- rec$scope == "adjusted"
+  ucol <- ifelse(adj, "user_es_adj", "user_es_crude")
+  lab <- ifelse(rec$blank %in% TRUE, sprintf("with no type entered, read as '%s',", rec$type),
+                sprintf("entered as '%s'", rec$type))
+  head <- sprintf("[INFO] '%s' %s has neither a usable standard error nor a usable confidence interval",
+                  ucol, lab)
+  own <- " - supply the study's own standard error or interval if it reports one"
+  g <- rec$type %in% "g"
+  # where the group sizes come from
+  how <- ifelse(!is.na(ne) & !is.na(nn), "",
+         ifelse(!is.na(ne) | !is.na(nn), ", the missing group taken as n_sample minus the other",
+                ", read from n_sample as two groups of n_sample / 2"))
+  n_txt <- ifelse(!is.na(ns), "n_sample", "n_sample (n_exp + n_nexp)")
+  src_txt <- ifelse(rec$source %in% "group_sizes", paste0(
+    ": SE computed from the group sizes, assuming two independent groups", how,
+    ifelse(g, ", as for 'hedges_g'", " (sqrt(1/n_exp + 1/n_nexp + d^2/(2N)), as for 'cohen_d')")),
+    ifelse(rec$source %in% "group_sizes_cov", paste0(
+      ": SE computed from the group sizes and 'cov_outcome_r', assuming two independent groups", how,
+      ifelse(g, paste0(", as for 'cohen_d_adj' with the g divided by Hedges' correction on ",
+                       "n_exp + n_nexp - 2 - n_cov_ancova"),
+             " (sqrt((1 - R^2)(1/n_exp + 1/n_nexp) + d^2/(2N)), as for 'cohen_d_adj')")),
+    ifelse(rec$source %in% "n_sample", paste0(
+      ": SE computed from ", n_txt, ", as for a Pearson correlation entered in 'pearson_r' ",
+      "((1 - r^2)/sqrt(n - 1) for r, 1/sqrt(n - 3) for z)"),
+    ifelse(rec$source %in% "n_sample_partial", paste0(
+      ": SE computed from ", n_txt, " and 'n_cov_ancova', as for a partial correlation ",
+      "(1/sqrt(n - 3 - n_cov_ancova) for its Fisher's z, and (1 - r^2) times that for r)"), ""))))
+  none <- ", so it gives no effect size: "
+  smd <- rec$type %in% c("d", "g")
+  why <- ifelse(rec$reason %in% "no_cov_outcome_r", paste0(
+    none, "the standard error of an adjusted d computed from the group sizes needs ",
+    ifelse(is.na(cr), "'cov_outcome_r'",
+           sprintf("a 'cov_outcome_r' strictly between -1 and 1 (it is %g)", cr)),
+    ", as for 'cohen_d_adj' - supply it, or the study's own standard error or interval"),
+    ifelse(rec$reason %in% "no_residual_df", paste0(
+      none, ifelse(q < 0, sprintf("'n_cov_ancova' = %g is not a number of covariates", q),
+             ifelse(smd, sprintf(paste0("'n_cov_ancova' = %g leaves no residual degrees of freedom ",
+                                        "(n_exp + n_nexp - 2 - n_cov_ancova = %g)"), q, N - 2 - q),
+                    sprintf(paste0("'n_cov_ancova' = %g leaves no degrees of freedom for the variance ",
+                                   "of a partial correlation (n_sample - 3 - n_cov_ancova = %g)"),
+                            q, n_c - 3 - q))),
+      ifelse(smd, ", as for 'cohen_d_adj'", "")),
+    ifelse(rec$reason %in% "df_le_1", paste0(
+      none, sprintf("Hedges' correction is undefined when %s is 1 or less (here %g), as on the ",
+                    ifelse(adj, "n_exp + n_nexp - 2 - n_cov_ancova", "n_exp + n_nexp - 2"),
+                    N - 2 - ifelse(adj, q, 0)),
+      "'cohen_d' and 'hedges_g' columns"),
+    ifelse(rec$reason %in% "small_n", paste0(
+      none, sprintf("the standard error of a correlation needs n_sample above 3 (here %g), ", n_c),
+      "as for 'pearson_r'"),
+    ifelse(rec$reason %in% "mathur_inputs", paste0(
+      " under cor_to_smd = 'mathur'", none, "the d of a correlation needs ",
+      gsub(" + ", "' and '", paste0("'", rec$needs, "'"), fixed = TRUE),
+      ", as for 'pearson_r' - supply ",
+      ifelse(grepl("+", rec$needs, fixed = TRUE), "them", "it")), "")))))
+  ifelse(rec$estimate %in% TRUE & nzchar(src_txt), paste0(head, src_txt, own),
+         ifelse(nzchar(why), paste0(head, why), ""))
+}
+
+# Under dw and gw, summary() reads the d / g columns of a route (.extract_es()). The user
+# route writes there exactly the dw / gw it computed (audit 2026-11-07b, kD-01 / kD-11): the
+# passthrough of an empty label wrote dw alone, so a value entered with its standard error
+# gave no estimate, while a g typed under dw, or a d typed under gw, filled d / g with the
+# between-group conversion, J(n_exp + n_nexp - 2), and was pooled against the documentation
+# (an entered d gives dw but not gw, an entered g gives gw but not dw).
+.user_within_mirror <- function(res, target) {
+  if (!target %in% c("dw", "gw")) return(res)
+  dst <- if (target == "dw") "d" else "g"
+  for (sfx in c("", "_se", "_ci_lo", "_ci_up")) {
+    from <- paste0(target, sfx)
+    res[[paste0(dst, sfx)]] <- if (from %in% names(res)) res[[from]] else rep(NA_real_, nrow(res))
+  }
+  res
+}
 
 .dispatch_user_conversion <- function(original_type, es_val, se_val,
                                        n_exp, n_nexp, n_sample,
@@ -572,9 +949,22 @@
                                        cor_to_smd, rr_to_or,
                                        smd_var = "borenstein",
                                        sd_iv = NA_real_, unit_increase_iv = NA_real_,
-                                       unit_type = "raw_scale") {
+                                       unit_type = "raw_scale",
+                                       n_cov_ancova = NULL, var_z = NULL) {
   len <- length(es_val)
   no_reverse <- rep(FALSE, len)
+  # The adjusted scope (n_cov_ancova given, by es_from_user_adj()): a d or a g is read on the
+  # residual df of the model, n_exp + n_nexp - 2 - q, a blank count being 0, as the
+  # cohen_d_adj column and an adjusted d or g without a standard error read it (Borenstein
+  # 2009, p. 229). The d of an adjusted g entered with its SE was taken with J(N - 2), the
+  # one without an SE with J(N - 2 - q), so one row gave two d (audit 2026-11-07b, kA-03).
+  adj_scope <- !is.null(n_cov_ancova)
+  q_adj <- if (adj_scope) {
+    q_in <- rep_len(n_cov_ancova, len)
+    ifelse(is.na(q_in), 0, q_in)
+  } else rep(0, len)
+  # the variance of Fisher's z a partial correlation gives Mathur's d (see .user_cor_partial())
+  if (!is.null(var_z)) var_z <- rep_len(var_z, len)
   # The inputs of cor_to_smd = "mathur", per row (audit 2026-11-02b, C-06): they were
   # passed to .cor_to_smd_vec() as NA, so a user r or z never gave a d under mathur.
   sd_iv <- rep_len(sd_iv, len)
@@ -597,7 +987,8 @@
       # one (Q6, see .user_no_se()), as on the cohen_d column; an entered SE is kept.
       res_d <- .es_from_d(d = es_val, d_se = se_val,
                  n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample,
-                 smd_to_cor = smd_to_cor, reverse = no_reverse, smd_var = smd_var)
+                 smd_to_cor = smd_to_cor, reverse = no_reverse, smd_var = smd_var,
+                 adjusted = adj_scope, n_cov_ancova = q_adj)
       # dw = d for user input
       res_d$dw       <- res_d$d
       res_d$dw_se    <- res_d$d_se
@@ -611,15 +1002,28 @@
       # one arm, used to leave df = NA here, J = 1, and the entered g was then
       # re-corrected by J(n_sample - 2) inside .es_from_d(): 0.5 -> 0.4788).
       .arms <- .fill_arms(n_exp, n_nexp, n_sample)
-      df <- .arms$n_exp + .arms$n_nexp - 2
+      df <- .arms$n_exp + .arms$n_nexp - 2 - q_adj
       J <- suppressWarnings(.d_j(df))
-      # no sample sizes: J = 1
-      J <- ifelse(is.na(J), 1, J)
+      # No sample size: J cannot be formed, and the g goes in as it stands (J = 1). Sizes
+      # whose df is 1 or less: Hedges' correction is undefined there, so the g gives no d,
+      # as on the hedges_g column; J = 1 passed g off as d (audit 2026-11-07b, kA-09, the
+      # rule .user_within_j() writes for the paired branches). The g itself is kept below.
+      J <- ifelse(is.na(df), 1, J)
+      j_undef <- !is.na(df) & df <= 1 & !is.na(es_val) & !is.na(se_val)
+      if (any(j_undef)) {
+        # (an entered g without a standard error is named by .user_no_se_warn())
+        warning(sprintf(paste0(
+          "%d user-entered g value(s) give no Cohen's d, nor a correlation or a log odds ",
+          "ratio converted from it: Hedges' correction is undefined when the degrees of ",
+          "freedom (n_exp + n_nexp - 2%s) are 1 or less."), sum(j_undef),
+          if (adj_scope) " - n_cov_ancova" else ""), call. = FALSE)
+      }
       d <- es_val / J
       d_se <- se_val / J
       res_g <- .es_from_d(d = d, d_se = d_se,
                  n_exp = .arms$n_exp, n_nexp = .arms$n_nexp, n_sample = .arms$n_sample,
-                 smd_to_cor = smd_to_cor, reverse = no_reverse, smd_var = smd_var)
+                 smd_to_cor = smd_to_cor, reverse = no_reverse, smd_var = smd_var,
+                 adjusted = adj_scope, n_cov_ancova = q_adj)
       # keep user g/se when conversion returned NA
       res_g$g <- ifelse(is.na(res_g$g) & !is.na(es_val), es_val, res_g$g)
       res_g$g_se <- ifelse(is.na(res_g$g_se) & !is.na(se_val), se_val, res_g$g_se)
@@ -710,7 +1114,8 @@
           cor_to_smd = cor_to_smd[nn],
           # arms known after the one-arm back-fill only, never the n_s / 2 split
           n_exp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_exp_k[nn], NA_real_),
-          n_nexp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_nexp_k[nn], NA_real_))
+          n_nexp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_nexp_k[nn], NA_real_),
+          var_z = if (is.null(var_z)) NULL else var_z[nn])
         d_val[nn] <- unlist(d_res[, 1])
         d_se_val[nn] <- unlist(d_res[, 2])
       }
@@ -769,7 +1174,8 @@
           cor_to_smd = cor_to_smd[nn],
           # arms known after the one-arm back-fill only, never the n_s / 2 split
           n_exp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_exp_k[nn], NA_real_),
-          n_nexp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_nexp_k[nn], NA_real_))
+          n_nexp = ifelse(!is.na(n_exp_k[nn]) & !is.na(n_nexp_k[nn]), n_nexp_k[nn], NA_real_),
+          var_z = if (is.null(var_z)) NULL else var_z[nn])
         d_val[nn] <- unlist(d_res[, 1])
         d_se_val[nn] <- unlist(d_res[, 2])
       }
@@ -916,7 +1322,7 @@
       # point-biserial and Cox maps both assume two independent groups of size
       # n_exp and n_nexp, so neither is defined here. Without this step an
       # entered dw was dropped from every g-family pool while the numerically
-      # identical d entry converted. See the @note on es_from_user_crude().
+      # identical d entry converted. See the Details of es_from_user_crude().
       J <- .user_within_j(n_exp, n_sample)
       g_val <- es_val * J
       g_se_val <- se_val * J
@@ -969,159 +1375,165 @@
 }
 
 
-#' Enter a reported crude effect size, with optional conversion
+#' Convert a crude effect size reported by a study
 #'
-#' @param user_es_original_measure_crude the type of effect size entered (see details).
-#' @param user_es_crude effect size value. A risk difference is entered as the control
-#'   risk minus the exposed risk, so that a protective effect is positive (the reverse of
-#'   metafor and of most papers), as in \code{\link{es_from_rd_se}}.
-#' @param user_se_crude standard error of the effect size (on the log scale for the or/rr/irr/hr measures)
-#' @param user_ci_lo_crude lower bound of the 95% CI around the effect size value
-#' @param user_ci_up_crude upper bound of the 95% CI around the effect size value
-#' @param user_es_target_measure_crude the effect size measure of the output (automatically set to the \code{measure} argument when called by the \code{\link{convert_df}} function)
-#' @param n_exp number of participants in the exposed group
-#' @param n_nexp number of participants in the non-exposed group
-#' @param n_sample total number of participants in the sample
-#' @param n_cases number of cases/events across exposed/non-exposed groups
-#' @param n_controls number of controls/no-event across exposed/non-exposed groups
-#' @param baseline_risk proportion of cases in the non-exposed group
-#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
-#' @param or_to_rr formula used to convert an odds ratio value into a risk ratio (see \code{\link{es_from_or_se}}).
-#' @param or_to_cor formula used to convert an odds ratio value into a correlation coefficient (see \code{\link{es_from_or_se}}).
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param cor_to_smd formula used to convert a correlation coefficient value into a SMD (see \code{\link{es_from_pearson_r}}).
-#' @param rr_to_or formula used to convert a risk ratio value into an odds ratio (see \code{\link{es_from_rr_se}}).
-#' @param alpha_to_es transformation applied to Cronbach's alpha (see \code{\link{convert_df}}).
-#'   When it is not \code{"raw"}, the analysis scale differs from the coefficient scale,
-#'   so a value entered in \code{user_es_crude} for \code{measure = "alpha"} is refused
-#'   (set to NA with a warning) rather than written unconverted onto the transformed scale.
-#' @param icc_to_es transformation applied to the ICC (see \code{\link{convert_df}}); same rule as
-#'   \code{alpha_to_es}, for \code{measure = "icc"}.
-#' @param prop_to_es transformation applied to a proportion (see \code{\link{convert_df}}); same
-#'   rule as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} is the
-#'   proportion itself, so values are refused only under \code{"logit"} or
-#'   \code{"freeman_tukey"}.
-#' @param omega_to_es transformation applied to McDonald's omega (see \code{\link{convert_df}}); same
-#'   rule as \code{alpha_to_es}, for \code{measure = "omega"}.
-#' @param smd_var sampling-variance formula used when a mean difference entered with its
-#'   standard error or confidence interval is converted into a standardized mean
-#'   difference: `"borenstein"` (default) or `"hedges_olkin"` (see [es_from_md_se()]).
-#'   A d or g entered by the user keeps its own standard error; for a d or g entered
-#'   without one, it is the formula of the standard error computed from the group sizes
-#'   (see Details).
-#' @param sd_iv standard deviation of the independent variable, for an entered r or z
-#'   converted with \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
-#' @param unit_type unit of \code{unit_increase_iv}: \code{"raw_scale"} (default) or
-#'   \code{"sd"}, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
-#' @param measure deprecated alias for \code{user_es_target_measure_crude}, kept for backward compatibility with metaConvert <= 1.0.3.
-#' @param user_es_measure_crude deprecated alias for \code{user_es_original_measure_crude}, kept for backward compatibility with metaConvert <= 1.0.3.
+#' @param user_es_original_measure_crude Type of the effect size entered (see Details)
+#' @param user_es_crude Value of the effect size. A risk difference is entered as the risk
+#'   of the control group minus the risk of the exposed group, as in [es_from_rd_se()].
+#'   A protective effect is then positive. The metafor package and most papers use the
+#'   reverse order
+#' @param user_se_crude Standard error of the effect size. For or, rr, irr and hr it is
+#'   on the log scale
+#' @param user_ci_lo_crude Lower bound of the 95% CI of the effect size
+#' @param user_ci_up_crude Upper bound of the 95% CI of the effect size
+#' @param user_es_target_measure_crude Effect size measure of the output. [convert_df()]
+#'   sets it to its `measure` argument
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_sample Total number of participants
+#' @param n_cases Number of cases (participants with the event) in the two groups together
+#' @param n_controls Number of controls (participants without the event) in the two
+#'   groups together
+#' @param baseline_risk Proportion of cases in the non-exposed group
+#' @param small_margin_prop Smallest of the four proportions given by the margins of the
+#'   2x2 table (see [es_from_or_se()])
+#' @param or_to_rr Formula that converts an odds ratio into a risk ratio (see
+#'   [es_from_or_se()])
+#' @param or_to_cor Formula that converts an odds ratio into a correlation (see
+#'   [es_from_or_se()])
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference (see [es_from_pearson_r()])
+#' @param rr_to_or Formula that converts a risk ratio into an odds ratio (see
+#'   [es_from_rr_se()])
+#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
+#'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
+#'   to `NA` with a warning because the analysis scale then differs from the scale of the
+#'   coefficient
+#' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
+#'   `alpha_to_es` applies for `measure = "icc"`
+#' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
+#'   entered for `measure = "prop"` is refused under `"logit"` and `"freeman_tukey"`
+#' @param omega_to_es Transformation applied to McDonald's omega (see [convert_df()]). The
+#'   rule of `alpha_to_es` applies for `measure = "omega"`
+#' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
+#'   `"hedges_olkin"` (see [es_from_md_se()]). It serves when the function computes the
+#'   standard error of a d or g from a mean difference or from the group sizes
+#' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()])
+#' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
+#'   d describes, for `cor_to_smd = "mathur"`
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
+#'   `cor_to_smd = "mathur"`
+#' @param n_measurements Number of measurements (raters or occasions) behind an ICC
+#'   entered as the value. It serves only to find the lowest value this ICC can take
+#' @param icc_type Definition of an ICC entered as the value, `"agreement"` (the default
+#'   when left blank) or `"consistency"`. It serves only to find the lowest value this ICC
+#'   can take
+#' @param measure Former name of `user_es_target_measure_crude`. It is still accepted
+#' @param user_es_measure_crude Former name of `user_es_original_measure_crude`. It is
+#'   still accepted
 #'
 #' @details
-#' This function takes an effect size reported by a study, with its standard error
-#' or 95% CI. A d, g, r or z entered with neither a standard error nor a usable confidence
-#' interval (none, a standard error of 0, an interval of zero width) is read as the same
-#' value entered in its own column, with the same sample sizes: a d or g as
-#' \code{cohen_d} or \code{hedges_g}, whose standard error is the one its group sizes imply
-#' for two independent groups (see \code{\link{es_from_cohen_d}}), an r or z as
-#' \code{pearson_r} or \code{fisher_z} (see \code{\link{es_from_pearson_r}}); the other
-#' measures are then converted from it as from that column. A value with an empty type is
-#' read as a value of the measure requested. Under the within-group measures (dw, gw and
-#' mdw) such a value gives no estimate: a within-group effect has no standard error that
-#' the group sizes alone can give, since it depends on the pre-post correlation and on the
-#' standard deviation used to standardize. A within-group d or g reported by a study goes
-#' in \code{paired_d_exp} or \code{paired_g_exp}, with \code{paired_d_type} (see
-#' \code{\link{es_from_paired_d_single_group}}).
+#' The function takes an effect size reported by a study, with its standard error or its
+#' 95% CI, and converts it into other measures where it can
 #'
-#' The type entered in \code{user_es_original_measure_crude} is read without
-#' regard to case, spaces or punctuation, and common names are recognised ("odds
-#' ratio", "Hedges' g", "risk ratio", "mean difference", "correlation", ...). When it is
-#' one of d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr, loghr, r, z, rd
-#' or nnt, the value is converted into other measures; which ones depends on the measure
-#' entered (see Note). A partial correlation (rp) and its Fisher's z (zp) are converted
-#' into each other only. A value entered as prop, alpha, omega, icc, sem, logvr or logcvr
-#' is passed through unchanged only when it is the measure requested. Under any other
-#' measure these values are returned as NA with a warning, and so is a value whose type
-#' names no measure ("smd" among them, since it does not say whether the value is a d or
-#' a g). A value with an empty type is passed through unchanged, as a value of the
-#' measure requested, except under or, rr, irr, hr, logvr and logcvr (see Note). The
-#' sample sizes and the baseline risk are used for the conversions and for the standard
-#' errors described above.
+#' ## Type of the value
 #'
-#' For or, rr, irr and hr, the standard error must be on the log scale. If you
-#' enter the 95% CI bounds instead, they are log-transformed automatically.
+#' The type in `user_es_original_measure_crude` is read without regard to case, spaces or
+#' punctuation. Common names are recognised ("odds ratio", "Hedges' g", "risk ratio", ...).
 #'
-#' A correlation of 1 or -1 is kept without a standard error, so it is not pooled (with
-#' a warning), and a value beyond 1 or -1 is returned as NA, as by
-#' \code{\link{es_from_pearson_r}}. With
-#' \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
-#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}, and gives
-#' no Cohen's d when \code{n_sample} is 3 or fewer (with a warning), as the variance of
-#' Fisher's z is not defined there.
+#' A type that names no measure gives `NA` with a warning. This includes "smd" because it
+#' does not say whether the value is a d or a g.
 #'
-#' A value outside the range of the measure it is entered as is returned as NA, with a
-#' warning: a risk difference or a correlation outside -1 to 1 (a risk difference is a
-#' difference of two proportions), an NNT whose absolute value is below 1, a proportion
-#' outside 0 to 1, an alpha, omega or ICC above 1, an omega below 0 or an ICC below -1.
-#' A value with an empty type is checked against the range of the measure requested.
+#' For or, rr, irr and hr, enter the standard error on the log scale and the bounds of the
+#' CI on the natural scale
 #'
-#' @note
-#' The entered measure decides which targets are reachable, and no entered measure
-#' reaches all of them. A target this function cannot build is returned as NA, and
-#' \code{\link{convert_df}} then reports that row in the "Missing ES in input rows"
-#' line of \code{summary()} instead of pooling it (\code{guidance = TRUE} names the
-#' columns that would allow it to be estimated). The combinations that return NA are:
+#' ## Measures given by each type
 #'
-#' \itemize{
-#'  \item \code{d}, \code{g}, \code{md}, \code{r} and \code{z} reach the SMD and correlation families and
-#'    \code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
-#'    \code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
-#'    \code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
-#'    entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
-#'    gives neither.
-#'  \item \code{dw} and \code{gw} (within-subject SMD) reach the SMD family only:
-#'    \code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
-#'    \emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
-#'    \eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
-#'    \code{z}, \code{logor}, \code{logrr}, \code{nnt} and \code{rd} return NA: the
-#'    point-biserial and Cox maps both assume two independent groups of size
-#'    \code{n_exp} and \code{n_nexp}, so neither is defined for a paired SMD.
-#'  \item \code{mdw} (within-subject raw mean difference) reaches \code{mdw} and
-#'    \code{md} only. Standardizing it needs the within-subject standardizer, which is
-#'    not an input here; enter the value as \code{md} with \code{n_exp} and
-#'    \code{n_nexp} if the between-group standardization is what is wanted.
-#'  \item \code{rr} and \code{logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
-#'    only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
-#'  \item \code{rd} and \code{nnt} likewise stay inside the binary family (\code{nnt},
-#'    \code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
-#'  \item \code{irr}, \code{logirr}, \code{hr} and \code{loghr} are carried through unconverted: no other
-#'    measure is identified from a rate or a hazard ratio without the underlying
-#'    time-to-event data.
-#'  \item \code{rp} and \code{zp} reach each other only.
-#'  \item A \code{user_es_original_measure_crude} that names no measure returns NA with a
-#'    warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
-#'    with a warning unless it is the measure requested. Otherwise such a value, and a
-#'    value with an empty type, is passed through unchanged, value and variance. An
-#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"},
-#'    \code{"hr"}, \code{"logvr"} or \code{"logcvr"}, whose analysis scale is the log
-#'    scale (an untyped value may be the ratio or its log), and every passthrough is
-#'    refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
-#'    \code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
-#' }
+#' A measure the function cannot build from the type entered is returned as `NA`. With
+#' `guidance = TRUE`, `summary()` names the columns that would give an estimate.
+#'
+#' | Type entered | Measures given |
+#' |---|---|
+#' | d | d, g, r, z, logor and dw |
+#' | g | d, g, r, z, logor and gw |
+#' | md | md and mdw. Also d, g, r, z and logor when `n_exp` and `n_nexp` are given |
+#' | r, z | d, g, r, z and logor |
+#' | dw, gw | dw, gw, d and g |
+#' | mdw | mdw and md |
+#' | or, logor | or, d, g, r and z. Also rr, nnt and rd with the inputs listed in [es_from_or_se()] |
+#' | rr, logrr | rr. Also or, nnt and rd with the inputs listed in [es_from_rr_se()] |
+#' | rd, nnt | rd and nnt. Also or and rr when `baseline_risk` is given |
+#' | irr, logirr, hr, loghr | The value itself, without conversion |
+#' | rp, zp | rp and zp |
+#' | prop, alpha, omega, icc, sem, logvr, logcvr | The value itself, under the same measure only. Under any other measure it is `NA` with a warning |
+#'
+#' An mdw gives no standardized mean difference. To standardize it between groups, enter
+#' it as md with `n_exp` and `n_nexp`.
+#'
+#' ## Value without a standard error
+#'
+#' A d, g, r or z with no usable standard error or interval is read as the same value
+#' entered in `cohen_d`, `hedges_g`, `pearson_r` or `fisher_z`, with the same sample sizes.
+#' A d or g then gets the standard error of two independent groups of these sizes, and
+#' `n_sample` alone is read as two groups of `n_sample / 2`.
+#'
+#' Under dw, gw and mdw, such a value gives no estimate because the standard error of a
+#' within-group effect depends on the pre-post correlation and on the SD used to
+#' standardize. Enter a within-group d or g reported by a study in `paired_d_exp` or
+#' `paired_g_exp`, with `paired_d_type`.
+#'
+#' ## Value with an empty type
+#'
+#' A value with an empty type is read as a value of the measure requested and checked
+#' against the range of that measure
+#'
+#' - Under or, rr, irr, hr, logvr and logcvr it is refused because it may be the ratio or
+#'   its log
+#' - Under nnt, r and rp, its interval is read on the scale of a risk difference (nnt) or
+#'   of Fisher's z (r, rp)
+#' - Under the other measures, it is passed through unchanged
+#'
+#' ## Correlations
+#'
+#' A correlation of 1 or -1 is kept without a standard error and is therefore not pooled.
+#' A correlation beyond 1 or -1 is returned as `NA`.
+#'
+#' With `cor_to_smd = "mathur"`, an entered r or z needs `n_sample`, `unit_increase_iv`
+#' and `sd_iv`. `sd_iv` is not needed with `unit_type = "sd"`.
+#'
+#' ## Values outside the range of their measure
+#'
+#' A value outside the range of the measure it is entered as is returned as `NA` with a
+#' warning
+#'
+#' | Type | Values returned as `NA` |
+#' |---|---|
+#' | rd, r | Below -1 or above 1 |
+#' | nnt | An absolute value below 1 |
+#' | prop | Below 0 or above 1 |
+#' | alpha | Above 1 |
+#' | omega | Below 0 or above 1 |
+#' | icc | Above 1, or below the lowest value its number of measurements k allows |
+#' | or, rr, irr, hr | 0 or less |
+#'
+#' The lowest value of an ICC is -1/(k - 1) for a consistency ICC and -1/(k - 1 - k/n)
+#' for an agreement ICC of n participants. It is never below -1.
 #'
 #' @md
 #'
 #' @export es_from_user_crude
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr
@@ -1158,6 +1570,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 omega_to_es = "bonett",
                                 smd_var = "borenstein",
                                 sd_iv, unit_increase_iv, unit_type,
+                                n_measurements, icc_type,
                                 measure, user_es_measure_crude) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
@@ -1205,6 +1618,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   if (missing(sd_iv)) sd_iv <- rep(NA_real_, len)
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA_real_, len)
   if (missing(unit_type)) unit_type <- rep(NA_character_, len)
+  # The inputs of the lower bound of an ICC (see .user_icc_floor(); audit 2026-11-07b, kB-06)
+  if (missing(n_measurements)) n_measurements <- rep(NA_real_, len)
+  if (missing(icc_type)) icc_type <- rep(NA_character_, len)
   # The numeric companions were subset by row index without recycling, so a length-1
   # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
   # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
@@ -1212,7 +1628,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   n_row <- .n_rows(user_es_original_measure_crude, user_es_crude, user_se_crude,
                    user_ci_lo_crude, user_ci_up_crude, n_exp, n_nexp, n_sample,
                    n_cases, n_controls, baseline_risk, small_margin_prop,
-                   sd_iv, unit_increase_iv, unit_type)
+                   sd_iv, unit_increase_iv, unit_type, n_measurements, icc_type)
   .a <- .recycle_rows(list(
     user_es_original_measure_crude = user_es_original_measure_crude,
     user_es_crude = user_es_crude, user_se_crude = user_se_crude,
@@ -1220,7 +1636,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample, n_cases = n_cases,
     n_controls = n_controls, baseline_risk = baseline_risk,
     small_margin_prop = small_margin_prop, sd_iv = sd_iv,
-    unit_increase_iv = unit_increase_iv, unit_type = unit_type), n_row, "es_from_user_crude")
+    unit_increase_iv = unit_increase_iv, unit_type = unit_type,
+    n_measurements = n_measurements, icc_type = icc_type), n_row, "es_from_user_crude")
   list2env(.a, environment())
   len <- n_row
   # NA = raw units, as on the native correlation routes; an unreadable value stops
@@ -1275,6 +1692,11 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   orig_type <- typ$type
   orig_entered <- orig_type
   known_types <- .known_es_types()
+  # an empty label read as the measure requested before its interval is read, and a ratio of
+  # 0 or less left on its natural scale (see .user_type_before_ci(), kA-07 / kA-01)
+  orig_type <- .user_type_before_ci(typ, orig_type, target, user_es_crude, user_ci_lo_crude,
+                                    user_ci_up_crude)
+  ratio_nonpos <- .user_ratio_nonpos(orig_entered, user_es_crude)
 
   # or/rr/irr/hr: the estimate and the standard error both belong on the log
   # scale, but they are recovered from the ci under DIFFERENT conditions, so one
@@ -1287,7 +1709,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # estimate is not the centre of its own ci, yet it sits inside it with an se
   # exactly consistent with the interval's width, so neither the ES-outside-CI
   # nor the CI-width-vs-SE check can see it.
-  ratio_ci_ok <- orig_type %in% c("or", "rr", "irr", "hr") &
+  ratio_ci_ok <- orig_type %in% c("or", "rr", "irr", "hr") & !ratio_nonpos &
                   !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude) &
                   user_ci_lo_crude > 0 & user_ci_up_crude > 0
   ratio_from_ci <- which(ratio_ci_ok &
@@ -1408,13 +1830,14 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     target %in% c("d", "g", "r", "z")
   orig_type[blank_no_se] <- target
 
-  irr_with_se <- which(orig_type == "irr" & !is.na(se_val))
+  # (a ratio of 0 or less has no log: it keeps its natural type, see .user_ratio_nonpos())
+  irr_with_se <- which(orig_type == "irr" & !is.na(se_val) & !ratio_nonpos)
   if (length(irr_with_se) > 0) {
     es_val[irr_with_se] <- log(es_val[irr_with_se])
     orig_type[irr_with_se] <- "logirr"
   }
 
-  hr_with_se <- which(orig_type == "hr" & !is.na(se_val))
+  hr_with_se <- which(orig_type == "hr" & !is.na(se_val) & !ratio_nonpos)
   if (length(hr_with_se) > 0) {
     es_val[hr_with_se] <- log(es_val[hr_with_se])
     orig_type[hr_with_se] <- "loghr"
@@ -1513,30 +1936,31 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # the range of the measure each value is read as, an empty label included (audit
   # 2026-11-07, mD-01 / mD-02): see .user_domain_rows()
   dom <- .user_domain_rows(orig_type, target, es_val, has_known_type, passthrough_idx,
-                           "crude")
+                           "crude", .user_icc_floor(n_measurements, n_sample, icc_type))
   passthrough_idx <- setdiff(passthrough_idx, dom$out)
   if (length(passthrough_idx) > 0) {
+    # the interval entered when both bounds are given and apart, else the Wald interval of
+    # the standard error (see .user_passthrough_ci())
+    pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_crude, user_ci_up_crude)
     res[[target]][passthrough_idx] <- es_val[passthrough_idx]
     res[[paste0(target, "_se")]][passthrough_idx] <- se_val[passthrough_idx]
-    res[[paste0(target, "_ci_lo")]][passthrough_idx] <- ci_lo[passthrough_idx]
-    res[[paste0(target, "_ci_up")]][passthrough_idx] <- ci_up[passthrough_idx]
-    # a zero-width interval was not read (it gives no variance) and is not handed back: the
-    # interval is rebuilt from the standard error, as when none is entered (NA without one)
-    zw_pt <- passthrough_idx[!is.na(ci_lo[passthrough_idx]) & !is.na(ci_up[passthrough_idx]) &
-                               ci_lo[passthrough_idx] == ci_up[passthrough_idx]]
-    res[[paste0(target, "_ci_lo")]][zw_pt] <- es_val[zw_pt] - qnorm(.975) * se_val[zw_pt]
-    res[[paste0(target, "_ci_up")]][zw_pt] <- es_val[zw_pt] + qnorm(.975) * se_val[zw_pt]
+    res[[paste0(target, "_ci_lo")]][passthrough_idx] <- pci$lo[passthrough_idx]
+    res[[paste0(target, "_ci_up")]][passthrough_idx] <- pci$up[passthrough_idx]
     edge_pt <- intersect(passthrough_idx, dom$edge)
     for (v in paste0(target, c("_se", "_ci_lo", "_ci_up"))) res[[v]][edge_pt] <- NA_real_
   }
 
+  # a value outside the range of its measure gives no estimate: it reaches its branch as
+  # missing, so that nothing is computed from it (a log of a ratio of 0, kA-01)
+  es_conv <- replace(es_val, dom$out, NA_real_)
+  se_conv <- replace(se_val, dom$out, NA_real_)
   for (es_type in unique(orig_type[has_known_type])) {
     idx <- which(has_known_type & orig_type == es_type)
     if (length(idx) == 0) next
 
     converted <- .dispatch_user_conversion(
       original_type = es_type,
-      es_val = es_val[idx], se_val = se_val[idx],
+      es_val = es_conv[idx], se_val = se_conv[idx],
       n_exp = n_exp[idx], n_nexp = n_nexp[idx],
       n_sample = n_sample[idx],
       n_cases = n_cases[idx], n_controls = n_controls[idx],
@@ -1593,178 +2017,141 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     }
   }
 
-  # a d, g, r or z without a usable standard error (Q6 of 2026-11-07, audit mB-01)
-  res <- .user_no_se(res, orig_type, es_val, se_val, target, has_known_type,
+  # a d, g, r or z without a usable standard error (Q6 of 2026-11-07, audit mB-01), and the
+  # record of what the route made of it (interface I-1 of the audit of 2026-11-07b)
+  nse <- .user_no_se(res, orig_type, es_val, se_val, target, has_known_type,
                      n_exp, n_nexp, n_sample, "crude",
                      smd_to_cor = smd_to_cor, smd_var = smd_var, cor_to_smd = cor_to_smd,
-                     sd_iv = sd_iv, unit_increase_iv = unit_increase_iv, unit_type = unit_type)
+                     sd_iv = sd_iv, unit_increase_iv = unit_increase_iv, unit_type = unit_type,
+                     blank = typ$blank, dom = dom)
+  # under dw / gw the d / g columns that summary() reads carry the dw / gw computed
+  res <- .user_within_mirror(nse$res, target)
 
   # The canonical type the label was read as (.user_normalise_type()), not the label as
   # typed: 'OR', 'odds ratio' and 'log OR' were copied into summary()'s measure column,
   # and 'log OR' was not renamed to 'or' beside a natural-scale OR (audit 2026-11-06,
   # nB-08). NA for an empty or unread label; .generate_df() decides what such a row is.
   attr(res, "measure") <- typ$type
+  attr(res, "user_no_se") <- nse$rec
   return(res)
 }
 
 
-#' Enter a reported adjusted effect size, with optional conversion
+#' Convert an adjusted effect size reported by a study
 #'
-#' @param user_es_original_measure_adj the type of effect size entered (see details).
-#' @param user_es_adj adjusted effect size value. A risk difference is entered as the
-#'   control risk minus the exposed risk, as for \code{user_es_crude}.
-#' @param user_se_adj adjusted standard error of the effect size (on the log scale for the or/rr/irr/hr measures)
-#' @param user_ci_lo_adj adjusted lower bound of the 95% CI around the effect size value
-#' @param user_ci_up_adj adjusted upper bound of the 95% CI around the effect size value
-#' @param user_es_target_measure_adj the effect size measure of the output (automatically set to the \code{measure} argument when called by the \code{\link{convert_df}} function)
-#' @param n_exp number of participants in the exposed group
-#' @param n_nexp number of participants in the non-exposed group
-#' @param n_sample total number of participants in the sample
-#' @param n_cases number of cases/events across exposed/non-exposed groups
-#' @param n_controls number of controls/no-event across exposed/non-exposed groups
-#' @param baseline_risk proportion of cases in the non-exposed group
-#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
-#' @param or_to_rr formula used to convert an odds ratio value into a risk ratio (see \code{\link{es_from_or_se}}).
-#' @param or_to_cor formula used to convert an odds ratio value into a correlation coefficient (see \code{\link{es_from_or_se}}).
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param cor_to_smd formula used to convert a correlation coefficient value into a SMD (see \code{\link{es_from_pearson_r}}).
-#' @param rr_to_or formula used to convert a risk ratio value into an odds ratio (see \code{\link{es_from_rr_se}}).
-#' @param alpha_to_es transformation applied to Cronbach's alpha (see \code{\link{convert_df}}).
-#'   When it is not \code{"raw"}, the analysis scale differs from the coefficient scale,
-#'   so a value entered in \code{user_es_adj} for \code{measure = "alpha"} is refused
-#'   (set to NA with a warning) rather than written unconverted onto the transformed scale.
-#' @param icc_to_es transformation applied to the ICC (see \code{\link{convert_df}}); same rule as
-#'   \code{alpha_to_es}, for \code{measure = "icc"}.
-#' @param prop_to_es transformation applied to a proportion (see \code{\link{convert_df}}); same
-#'   rule as \code{alpha_to_es}, for \code{measure = "prop"}. The default \code{"raw"} is the
-#'   proportion itself, so values are refused only under \code{"logit"} or
-#'   \code{"freeman_tukey"}.
-#' @param omega_to_es transformation applied to McDonald's omega (see \code{\link{convert_df}}); same
-#'   rule as \code{alpha_to_es}, for \code{measure = "omega"}.
-#' @param smd_var sampling-variance formula used when a mean difference entered with its
-#'   standard error or confidence interval is converted into a standardized mean
-#'   difference: `"borenstein"` (default) or `"hedges_olkin"` (see [es_from_md_se()]).
-#'   A d or g entered by the user keeps its own standard error; for a d or g entered
-#'   without one, it is the formula of the standard error computed from the group sizes
-#'   (see Details).
-#' @param sd_iv standard deviation of the independent variable, for an entered r or z
-#'   converted with \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
-#' @param unit_type unit of \code{unit_increase_iv}: \code{"raw_scale"} (default) or
-#'   \code{"sd"}, for \code{cor_to_smd = "mathur"} (see \code{\link{es_from_pearson_r}}).
-#' @param cov_outcome_r correlation between the covariates and the outcome, used only for
-#'   the standard error of a d or g entered without one (as in
-#'   \code{\link{es_from_cohen_d_adj}}).
-#' @param n_cov_ancova number of covariates of the adjusted model, used only with
-#'   \code{cov_outcome_r} (0 when left blank).
-#' @param measure deprecated alias for \code{user_es_target_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.
-#' @param user_es_measure_adj deprecated alias for \code{user_es_original_measure_adj}, kept for backward compatibility with metaConvert <= 1.0.3.
+#' @param user_es_original_measure_adj Type of the adjusted effect size entered (see
+#'   Details)
+#' @param user_es_adj Value of the adjusted effect size. A risk difference is entered as
+#'   the risk of the control group minus the risk of the exposed group, as in
+#'   [es_from_user_crude()]
+#' @param user_se_adj Standard error of the adjusted effect size. For or, rr, irr and hr
+#'   it is on the log scale
+#' @param user_ci_lo_adj Lower bound of the 95% CI of the adjusted effect size
+#' @param user_ci_up_adj Upper bound of the 95% CI of the adjusted effect size
+#' @param user_es_target_measure_adj Effect size measure of the output. [convert_df()]
+#'   sets it to its `measure` argument
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_sample Total number of participants
+#' @param n_cases Number of cases (participants with the event) in the two groups together
+#' @param n_controls Number of controls (participants without the event) in the two
+#'   groups together
+#' @param baseline_risk Proportion of cases in the non-exposed group
+#' @param small_margin_prop Smallest of the four proportions given by the margins of the
+#'   2x2 table (see [es_from_or_se()])
+#' @param or_to_rr Formula that converts an odds ratio into a risk ratio (see
+#'   [es_from_or_se()])
+#' @param or_to_cor Formula that converts an odds ratio into a correlation (see
+#'   [es_from_or_se()])
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference (see [es_from_pearson_r()])
+#' @param rr_to_or Formula that converts a risk ratio into an odds ratio (see
+#'   [es_from_rr_se()])
+#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
+#'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
+#'   to `NA` with a warning because the analysis scale then differs from the scale of the
+#'   coefficient
+#' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
+#'   `alpha_to_es` applies for `measure = "icc"`
+#' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
+#'   entered for `measure = "prop"` is refused under `"logit"` and `"freeman_tukey"`
+#' @param omega_to_es Transformation applied to McDonald's omega (see [convert_df()]). The
+#'   rule of `alpha_to_es` applies for `measure = "omega"`
+#' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
+#'   `"hedges_olkin"` (see [es_from_md_se()]). It serves when the function computes the
+#'   standard error of a d or g from a mean difference or from the group sizes
+#' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()])
+#' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
+#'   d describes, for `cor_to_smd = "mathur"`
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
+#'   `cor_to_smd = "mathur"`
+#' @param cov_outcome_r Correlation between the covariates and the outcome. It serves only
+#'   for the standard error of a d or g entered without one (see [es_from_cohen_d_adj()])
+#' @param n_cov_ancova Number of covariates in the adjusted model. A blank counts as 0. It
+#'   sets the degrees of freedom of a d or g and the variance of a partial correlation
+#'   (see Details)
+#' @param n_measurements Number of measurements (raters or occasions) behind an ICC
+#'   entered as the value. It serves only to find the lowest value this ICC can take
+#' @param icc_type Definition of an ICC entered as the value, `"agreement"` (the default
+#'   when left blank) or `"consistency"`. It serves only to find the lowest value this ICC
+#'   can take
+#' @param measure Former name of `user_es_target_measure_adj`. It is still accepted
+#' @param user_es_measure_adj Former name of `user_es_original_measure_adj`. It is still
+#'   accepted
 #'
 #' @details
-#' This function takes an adjusted effect size reported by a study, with its
-#' standard error or 95% CI. A d, g, r or z entered with neither a standard error nor a
-#' usable confidence interval (none, a standard error of 0, an interval of zero width) is
-#' read as the same value entered in its own column, with the same inputs: a d or g as
-#' \code{cohen_d_adj} (see \code{\link{es_from_cohen_d_adj}}), whose standard error needs
-#' \code{cov_outcome_r} (without it the value gives no estimate, with a warning), an r or
-#' z as \code{pearson_r} or \code{fisher_z} (see \code{\link{es_from_pearson_r}}); the
-#' other measures are then converted from it as from that column. A value with an empty
-#' type is read as a value of the measure requested. Under the within-group measures (dw,
-#' gw and mdw) such a value gives no estimate: a within-group effect has no standard error
-#' that the group sizes alone can give, since it depends on the pre-post correlation and
-#' on the standard deviation used to standardize. A within-group d or g reported by a
-#' study goes in \code{paired_d_exp} or \code{paired_g_exp}, with \code{paired_d_type}
-#' (see \code{\link{es_from_paired_d_single_group}}).
+#' The function takes an adjusted effect size reported by a study, with its standard error
+#' or its 95% CI, and converts it into other measures where it can
 #'
-#' The type entered in \code{user_es_original_measure_adj} is
-#' read without regard to case, spaces or punctuation, and common names are recognised
-#' ("odds ratio", "Hedges' g", "risk ratio", "mean difference", "correlation", ...).
-#' When it is one of d, g, md, mdw, dw, gw, or, logor, rr, logrr, irr, logirr, hr,
-#' loghr, r, z, rd or nnt, the value is converted into other measures; which ones depends
-#' on the measure entered (see Note). A partial correlation (rp) and its Fisher's z (zp)
-#' are converted into each other only. A value entered as prop, alpha, omega, icc, sem,
-#' logvr or logcvr is passed through unchanged only when it is the measure requested.
-#' Under any other measure these values are returned as NA with a warning, and so is a
-#' value whose type names no measure ("smd" among them, since it does not say whether
-#' the value is a d or a g). A value with an empty type is passed through unchanged, as
-#' a value of the measure requested, except under or, rr, irr, hr, logvr and logcvr (see
-#' Note). The sample sizes and the baseline risk are used for the conversions and for the
-#' standard errors described above.
+#' It reads the type of the value as [es_from_user_crude()] does. Each type gives the same
+#' measures, and a value outside the range of its measure is returned as `NA` in the same
+#' way.
 #'
-#' For or, rr, irr and hr, the standard error must be on the log scale. If you
-#' enter the 95% CI bounds instead, they are log-transformed automatically.
+#' ## Degrees of freedom of the adjusted model
 #'
-#' A correlation of 1 or -1 is kept without a standard error, so it is not pooled (with
-#' a warning), and a value beyond 1 or -1 is returned as NA, as by
-#' \code{\link{es_from_pearson_r}}. With
-#' \code{cor_to_smd = "mathur"}, an entered r or z needs \code{n_sample},
-#' \code{unit_increase_iv} and, unless \code{unit_type = "sd"}, \code{sd_iv}, and gives
-#' no Cohen's d when \code{n_sample} is 3 or fewer (with a warning), as the variance of
-#' Fisher's z is not defined there.
+#' The correction for small samples of an entered d or g uses
+#' `n_exp + n_nexp - 2 - n_cov_ancova` degrees of freedom. These are the degrees of
+#' freedom of the adjusted model.
 #'
-#' A value outside the range of the measure it is entered as is returned as NA, with a
-#' warning: a risk difference or a correlation outside -1 to 1 (a risk difference is a
-#' difference of two proportions), an NNT whose absolute value is below 1, a proportion
-#' outside 0 to 1, an alpha, omega or ICC above 1, an omega below 0 or an ICC below -1.
-#' A value with an empty type is checked against the range of the measure requested.
+#' ## Value without a standard error
 #'
-#' @note
-#' The entered measure decides which targets are reachable, and no entered measure
-#' reaches all of them. A target this function cannot build is returned as NA, and
-#' \code{\link{convert_df}} then reports that row in the "Missing ES in input rows"
-#' line of \code{summary()} instead of pooling it (\code{guidance = TRUE} names the
-#' columns that would allow it to be estimated). The combinations that return NA are:
+#' A d or g with no usable standard error or interval is read as the same value entered
+#' in `cohen_d_adj`. Its standard error then needs `cov_outcome_r`, and without it the
+#' value gives no estimate.
 #'
-#' \itemize{
-#'  \item \code{d}, \code{g}, \code{md}, \code{r} and \code{z} reach the SMD and correlation families and
-#'    \code{logor} only: \code{logrr}, \code{nnt} and \code{rd} return NA, as do
-#'    \code{md} and \code{mdw} from a standardized value (\code{d}, \code{g},
-#'    \code{r} or \code{z}). An entered \code{d} gives \code{dw} but not \code{gw}, an
-#'    entered \code{g} gives \code{gw} but not \code{dw}, and an entered \code{md}
-#'    gives neither.
-#'  \item \code{dw} and \code{gw} (within-subject SMD) reach the SMD family only:
-#'    \code{dw}/\code{d} and \code{gw}/\code{g}, related by Hedges' correction on the
-#'    \emph{paired} degrees of freedom \eqn{J(n - 1)} rather than the pooled
-#'    \eqn{J(n_{exp} + n_{nexp} - 2)} an entered \code{d}/\code{g} uses. \code{r},
-#'    \code{z}, \code{logor}, \code{logrr}, \code{nnt} and \code{rd} return NA: the
-#'    point-biserial and Cox maps both assume two independent groups of size
-#'    \code{n_exp} and \code{n_nexp}, so neither is defined for a paired SMD.
-#'  \item \code{mdw} (within-subject raw mean difference) reaches \code{mdw} and
-#'    \code{md} only. Standardizing it needs the within-subject standardizer, which is
-#'    not an input here; enter the value as \code{md} with \code{n_exp} and
-#'    \code{n_nexp} if the between-group standardization is what is wanted.
-#'  \item \code{rr} and \code{logrr} reach the ratio family (\code{or}, \code{nnt}, \code{rd})
-#'    only, never an SMD or a correlation (see \code{\link{es_from_rr_se}}).
-#'  \item \code{rd} and \code{nnt} likewise stay inside the binary family (\code{nnt},
-#'    \code{rd}, and \code{or}/\code{rr} when \code{baseline_risk} is supplied).
-#'  \item \code{irr}, \code{logirr}, \code{hr} and \code{loghr} are carried through unconverted: no other
-#'    measure is identified from a rate or a hazard ratio without the underlying
-#'    time-to-event data.
-#'  \item \code{rp} and \code{zp} reach each other only.
-#'  \item A \code{user_es_original_measure_adj} that names no measure returns NA with a
-#'    warning. A value typed as prop, alpha, omega, icc, sem, logvr or logcvr returns NA
-#'    with a warning unless it is the measure requested. Otherwise such a value, and a
-#'    value with an empty type, is passed through unchanged, value and variance. An
-#'    empty type is refused under \code{measure = "or"}, \code{"rr"}, \code{"irr"},
-#'    \code{"hr"}, \code{"logvr"} or \code{"logcvr"}, whose analysis scale is the log
-#'    scale (an untyped value may be the ratio or its log), and every passthrough is
-#'    refused for \code{measure = "alpha"}, \code{"omega"}, \code{"icc"} or
-#'    \code{"prop"} under a non-identity transform (see \code{alpha_to_es} above).
-#' }
+#' An r or z with no usable standard error or interval is read as the same value entered
+#' in `pearson_r` or `fisher_z`. When `n_cov_ancova` is above 0, it is read as a partial
+#' correlation.
+#'
+#' The Fisher's z of a partial correlation has the variance
+#' `1 / (n_sample - 3 - n_cov_ancova)` given by van Aert and Goos (2023). The standard
+#' error of r follows from it.
+#'
+#' Under dw, gw and mdw, such a value gives no estimate because the standard error of a
+#' within-group effect depends on the pre-post correlation and on the SD used to
+#' standardize. Enter a within-group d or g reported by a study in `paired_d_exp` or
+#' `paired_g_exp`, with `paired_d_type`.
+#'
+#' @references
+#' van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
+#' variance of the partial correlation coefficient. Research Synthesis Methods, 14(3),
+#' 520-525.
 #'
 #' @md
 #'
 #' @export es_from_user_adj
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr
@@ -1802,6 +2189,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               smd_var = "borenstein",
                               sd_iv, unit_increase_iv, unit_type,
                               cov_outcome_r, n_cov_ancova,
+                              n_measurements, icc_type,
                               measure, user_es_measure_adj) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
@@ -1853,6 +2241,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # cohen_d_adj column (Q6 of 2026-11-07, see .user_no_se())
   if (missing(cov_outcome_r)) cov_outcome_r <- rep(NA_real_, len)
   if (missing(n_cov_ancova)) n_cov_ancova <- rep(NA_real_, len)
+  # See es_from_user_crude(): the inputs of the lower bound of an ICC (kB-06)
+  if (missing(n_measurements)) n_measurements <- rep(NA_real_, len)
+  if (missing(icc_type)) icc_type <- rep(NA_character_, len)
   # The numeric companions were subset by row index without recycling, so a length-1
   # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
   # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
@@ -1860,7 +2251,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   n_row <- .n_rows(user_es_original_measure_adj, user_es_adj, user_se_adj,
                    user_ci_lo_adj, user_ci_up_adj, n_exp, n_nexp, n_sample,
                    n_cases, n_controls, baseline_risk, small_margin_prop,
-                   sd_iv, unit_increase_iv, unit_type, cov_outcome_r, n_cov_ancova)
+                   sd_iv, unit_increase_iv, unit_type, cov_outcome_r, n_cov_ancova,
+                   n_measurements, icc_type)
   .a <- .recycle_rows(list(
     user_es_original_measure_adj = user_es_original_measure_adj,
     user_es_adj = user_es_adj, user_se_adj = user_se_adj,
@@ -1869,7 +2261,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     n_controls = n_controls, baseline_risk = baseline_risk,
     small_margin_prop = small_margin_prop, sd_iv = sd_iv,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
-    cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova), n_row, "es_from_user_adj")
+    cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
+    n_measurements = n_measurements, icc_type = icc_type), n_row, "es_from_user_adj")
   list2env(.a, environment())
   len <- n_row
   # NA = raw units, as on the native correlation routes; an unreadable value stops
@@ -1912,12 +2305,16 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   orig_type <- typ$type
   orig_entered <- orig_type
   known_types <- .known_es_types()
+  # See es_from_user_crude(): .user_type_before_ci() (kA-07), .user_ratio_nonpos() (kA-01)
+  orig_type <- .user_type_before_ci(typ, orig_type, target, user_es_adj, user_ci_lo_adj,
+                                    user_ci_up_adj)
+  ratio_nonpos <- .user_ratio_nonpos(orig_entered, user_es_adj)
 
   # See es_from_user_crude() above: the se is derived from the ci only when the
   # user left that cell blank, but the estimate is rebuilt on the log scale
   # whenever it is missing, so that it is the geometric and not the arithmetic
   # centre of the reported bounds.
-  ratio_ci_ok <- orig_type %in% c("or", "rr", "irr", "hr") &
+  ratio_ci_ok <- orig_type %in% c("or", "rr", "irr", "hr") & !ratio_nonpos &
                   !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj) &
                   user_ci_lo_adj > 0 & user_ci_up_adj > 0
   ratio_from_ci <- which(ratio_ci_ok &
@@ -2038,13 +2435,14 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     target %in% c("d", "g", "r", "z")
   orig_type[blank_no_se] <- target
 
-  irr_with_se <- which(orig_type == "irr" & !is.na(se_val))
+  # (a ratio of 0 or less has no log: it keeps its natural type, see .user_ratio_nonpos())
+  irr_with_se <- which(orig_type == "irr" & !is.na(se_val) & !ratio_nonpos)
   if (length(irr_with_se) > 0) {
     es_val[irr_with_se] <- log(es_val[irr_with_se])
     orig_type[irr_with_se] <- "logirr"
   }
 
-  hr_with_se <- which(orig_type == "hr" & !is.na(se_val))
+  hr_with_se <- which(orig_type == "hr" & !is.na(se_val) & !ratio_nonpos)
   if (length(hr_with_se) > 0) {
     es_val[hr_with_se] <- log(es_val[hr_with_se])
     orig_type[hr_with_se] <- "loghr"
@@ -2125,30 +2523,30 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   }
   # See es_from_user_crude(): the range of the measure each value is read as.
   dom <- .user_domain_rows(orig_type, target, es_val, has_known_type, passthrough_idx,
-                           "adj")
+                           "adj", .user_icc_floor(n_measurements, n_sample, icc_type))
   passthrough_idx <- setdiff(passthrough_idx, dom$out)
   if (length(passthrough_idx) > 0) {
+    # See es_from_user_crude() and .user_passthrough_ci() (kA-04).
+    pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_adj, user_ci_up_adj)
     res[[target]][passthrough_idx] <- es_val[passthrough_idx]
     res[[paste0(target, "_se")]][passthrough_idx] <- se_val[passthrough_idx]
-    res[[paste0(target, "_ci_lo")]][passthrough_idx] <- ci_lo[passthrough_idx]
-    res[[paste0(target, "_ci_up")]][passthrough_idx] <- ci_up[passthrough_idx]
-    # a zero-width interval was not read (it gives no variance) and is not handed back: the
-    # interval is rebuilt from the standard error, as when none is entered (NA without one)
-    zw_pt <- passthrough_idx[!is.na(ci_lo[passthrough_idx]) & !is.na(ci_up[passthrough_idx]) &
-                               ci_lo[passthrough_idx] == ci_up[passthrough_idx]]
-    res[[paste0(target, "_ci_lo")]][zw_pt] <- es_val[zw_pt] - qnorm(.975) * se_val[zw_pt]
-    res[[paste0(target, "_ci_up")]][zw_pt] <- es_val[zw_pt] + qnorm(.975) * se_val[zw_pt]
+    res[[paste0(target, "_ci_lo")]][passthrough_idx] <- pci$lo[passthrough_idx]
+    res[[paste0(target, "_ci_up")]][passthrough_idx] <- pci$up[passthrough_idx]
     edge_pt <- intersect(passthrough_idx, dom$edge)
     for (v in paste0(target, c("_se", "_ci_lo", "_ci_up"))) res[[v]][edge_pt] <- NA_real_
   }
 
+  # See es_from_user_crude(): a value outside the range of its measure reaches its branch as
+  # missing (kA-01)
+  es_conv <- replace(es_val, dom$out, NA_real_)
+  se_conv <- replace(se_val, dom$out, NA_real_)
   for (es_type in unique(orig_type[has_known_type])) {
     idx <- which(has_known_type & orig_type == es_type)
     if (length(idx) == 0) next
 
     converted <- .dispatch_user_conversion(
       original_type = es_type,
-      es_val = es_val[idx], se_val = se_val[idx],
+      es_val = es_conv[idx], se_val = se_conv[idx],
       n_exp = n_exp[idx], n_nexp = n_nexp[idx],
       n_sample = n_sample[idx],
       n_cases = n_cases[idx], n_controls = n_controls[idx],
@@ -2164,7 +2562,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       rr_to_or = .user_method_by_row(rr_to_or, idx, len),
       smd_var = .user_method_by_row(smd_var, idx, len),
       sd_iv = sd_iv[idx], unit_increase_iv = unit_increase_iv[idx],
-      unit_type = unit_type[idx]
+      unit_type = unit_type[idx],
+      # a d or a g of the adjusted scope is read on the model's residual df (kA-03)
+      n_cov_ancova = n_cov_ancova[idx]
     )
 
     if (!is.null(converted)) {
@@ -2205,15 +2605,19 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     }
   }
 
-  # See es_from_user_crude(): a d, g, r or z without a usable standard error (Q6)
-  res <- .user_no_se(res, orig_type, es_val, se_val, target, has_known_type,
+  # See es_from_user_crude(): a d, g, r or z without a usable standard error (Q6), its
+  # record (interface I-1), and under dw / gw the d / g columns that summary() reads
+  nse <- .user_no_se(res, orig_type, es_val, se_val, target, has_known_type,
                      n_exp, n_nexp, n_sample, "adj",
                      smd_to_cor = smd_to_cor, smd_var = smd_var, cor_to_smd = cor_to_smd,
                      sd_iv = sd_iv, unit_increase_iv = unit_increase_iv, unit_type = unit_type,
-                     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova)
+                     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
+                     blank = typ$blank, dom = dom)
+  res <- .user_within_mirror(nse$res, target)
 
   # See es_from_user_crude(): the canonical type, NA for an empty or unread label
   # (audit 2026-11-06, nB-08).
   attr(res, "measure") <- typ$type
+  attr(res, "user_no_se") <- nse$rec
   return(res)
 }

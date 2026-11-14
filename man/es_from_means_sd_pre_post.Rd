@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PAIRED_MEANS.R
 \name{es_from_means_sd_pre_post}
 \alias{es_from_means_sd_pre_post}
-\title{Convert pre-post means and standard deviations of two independent groups into several effect size measures}
+\title{Convert the pre-post means and SDs of two groups}
 \usage{
 es_from_means_sd_pre_post(
   mean_pre_exp,
@@ -25,60 +25,57 @@ es_from_means_sd_pre_post(
 )
 }
 \arguments{
-\item{mean_pre_exp}{mean of the experimental/exposed group at baseline}
+\item{mean_pre_exp}{Mean of the exposed group at baseline}
 
-\item{mean_exp}{mean of the experimental/exposed group at follow up}
+\item{mean_exp}{Mean of the exposed group at follow-up}
 
-\item{mean_pre_sd_exp}{standard deviation of the experimental/exposed group at baseline}
+\item{mean_pre_sd_exp}{SD of the exposed group at baseline}
 
-\item{mean_sd_exp}{standard deviation of the experimental/exposed group at follow up}
+\item{mean_sd_exp}{SD of the exposed group at follow-up}
 
-\item{mean_pre_nexp}{mean of the non-experimental/non-exposed group at baseline}
+\item{mean_pre_nexp}{Mean of the non-exposed group at baseline}
 
-\item{mean_nexp}{mean of the non-experimental/non-exposed group at follow up}
+\item{mean_nexp}{Mean of the non-exposed group at follow-up}
 
-\item{mean_pre_sd_nexp}{standard deviation of the non-experimental/non-exposed group at baseline}
+\item{mean_pre_sd_nexp}{SD of the non-exposed group at baseline}
 
-\item{mean_sd_nexp}{standard deviation of the non-experimental/non-exposed group at follow up}
+\item{mean_sd_nexp}{SD of the non-exposed group at follow-up}
 
-\item{n_exp}{number of participants in the experimental/exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{r_pre_post_exp}{correlation between baseline and follow-up scores in the
-experimental/exposed group. If missing, 0.8 is assumed.}
+\item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
+exposed group, 0.8 when missing}
 
-\item{r_pre_post_nexp}{correlation between baseline and follow-up scores in the
-non-experimental/non-exposed group. If missing, 0.8 is assumed.}
+\item{r_pre_post_nexp}{Correlation between the baseline and follow-up scores of the
+non-exposed group, 0.8 when missing}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{pre_post_to_smd}{formula used to standardize the pre-post change: \code{"bonett"}
-(default), \code{"morris_drm"} (alias \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"}.
-See Details.}
+\item{pre_post_to_smd}{Formula that standardizes the pre-post change, \code{"bonett"} (the
+default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
+Details)}
 
-\item{pool_sd}{logical. If \code{FALSE} (default), each arm's change is standardized by
-that arm's own SD and the two standardized changes are subtracted. If \code{TRUE}, the
-difference in mean change is divided by one SD pooled across the two arms. See
-Details.}
+\item{pool_sd}{With \code{FALSE} (the default), the change of each arm is divided by the SD
+of that arm before the difference. With \code{TRUE}, the difference is divided by one SD
+pooled across the arms (see Details)}
 
-\item{reverse_means_pre_post}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_means_pre_post}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -91,60 +88,53 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert pre-post means and standard deviations of two independent groups into several effect size measures
+Convert the pre-post means and SDs of two groups
 }
 \details{
-This function converts pre-post means of two independent groups into a Cohen's d (D) and Hedges' g (G).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function computes the standardized change of each group, from baseline to
+follow-up, and returns their difference as a Cohen's d (D) and a Hedges' g (G). The
+odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d as in
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Standardizers}{
 
-Four approaches can be used to compute the Cohen's d.
-
-In these approaches, the standard deviation of the difference within each group first needs to be obtained:
-\deqn{adj\_exp = 2*r\_pre\_post\_exp*mean\_pre\_sd\_exp*mean\_sd\_exp}
-\deqn{sd\_change\_exp = \sqrt{mean\_pre\_sd\_exp^2 + mean\_sd\_exp^2 - adj\_exp}}
-\deqn{adj\_nexp = 2*r\_pre\_post\_nexp*mean\_pre\_sd\_nexp*mean\_sd\_nexp}
-\deqn{sd\_change\_nexp = \sqrt{mean\_pre\_sd\_nexp^2 + mean\_sd\_nexp^2 - adj\_nexp}}
-\enumerate{
-\item In the approach described by Bonett (\code{pre_post_to_smd = "bonett"}), one Cohen's d per group is obtained by
-standardizing the pre-post mean difference by the standard deviation at baseline (Bonett, 2008):
-\deqn{cohen\_d\_exp = \frac{mean\_exp - mean\_pre\_exp}{mean\_pre\_sd\_exp}}
-\deqn{cohen\_d\_nexp = \frac{mean\_nexp - mean\_pre\_nexp}{mean\_pre\_sd\_nexp}}
-\item In the approach described by Cooper (\code{pre_post_to_smd = "cooper"} or \code{"morris_drm"}), the following
-formulas are used (Cooper et al., 2019; Morris & DeShon, 2002):
-\deqn{cohen\_d\_exp = \frac{mean\_exp - mean\_pre\_exp}{sd\_change\_exp} * \sqrt{2 * (1 - r\_pre\_post\_exp)}}
-\deqn{cohen\_d\_nexp = \frac{mean\_nexp - mean\_pre\_nexp}{sd\_change\_nexp} * \sqrt{2 * (1 - r\_pre\_post\_nexp)}}
-\item In the approach described by Morris & DeShon (\code{pre_post_to_smd = "morris_dz"}), the pre-post mean difference
-is standardized by the standard deviation of the change (Morris & DeShon, 2002):
-\deqn{cohen\_d\_exp = \frac{mean\_exp - mean\_pre\_exp}{sd\_change\_exp}}
-\deqn{cohen\_d\_nexp = \frac{mean\_nexp - mean\_pre\_nexp}{sd\_change\_nexp}}
-\item In the approach described by Morris (\code{pre_post_to_smd = "morris_dav"}), the pre-post mean
-difference is standardized by the average of the baseline and follow up SDs (Morris, 2008).
-Morris (2008, p. 384) advised against this standardizer because he did not know its sampling
-variance; the variance used here is the heteroscedasticity-robust form of Bonett (2008, eq. 10/19):
-\deqn{cohen\_d\_exp = \frac{mean\_exp - mean\_pre\_exp}{\sqrt{(mean\_pre\_sd\_exp^2 + mean\_sd\_exp^2)/2}}}
-\deqn{cohen\_d\_nexp = \frac{mean\_nexp - mean\_pre\_nexp}{\sqrt{(mean\_pre\_sd\_nexp^2 + mean\_sd\_nexp^2)/2}}}
+The four formulas of \code{pre_post_to_smd} divide the change of each group by a different
+SD. Two of them use the SD of the change, computed with the pre-post correlation
+\deqn{sd\_change\_exp = \sqrt{mean\_pre\_sd\_exp^2 + mean\_sd\_exp^2 - 2 * r\_pre\_post\_exp * mean\_pre\_sd\_exp * mean\_sd\_exp}}\tabular{lll}{
+   \code{pre_post_to_smd} \tab The change is divided by \tab Source \cr
+   \code{"bonett"} \tab The SD at baseline \tab Bonett (2008) \cr
+   \code{"morris_drm"}, also \code{"cooper"} \tab The SD of the change divided by \eqn{\sqrt{2(1 - r)}} \tab Morris and DeShon (2002), Cooper et al. (2019) \cr
+   \code{"morris_dz"} \tab The SD of the change \tab Morris and DeShon (2002) \cr
+   \code{"morris_dav"} \tab The square root of the mean of the baseline and follow-up variances \tab Morris (2008) \cr
 }
 
-Last, the two within-group Cohen's d (change from baseline to follow-up) are combined into one Cohen's d:
-\deqn{cohen\_d = d\_exp - d\_nexp}
-\deqn{cohen\_d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 
-The two settings of \code{pool_sd} estimate the same quantity
-when the arms' true SDs are equal, as randomization implies at baseline, and differ
-otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
-Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
-\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes that the two arms' true standardizing SDs are equal.
+Morris (2008, p. 384) advised against \code{"morris_dav"} because its sampling variance was
+not known. The variance used here is the form of Bonett (2008, eq. 10 and 19) that
+allows unequal variances.
+
+The difference of the two standardized changes is the Cohen's d, and its variance is the
+sum of their variances
+\deqn{cohen\_d = d\_exp - d\_nexp \qquad cohen\_d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
+}
+
+\subsection{One SD per arm or one pooled SD}{
+
+The two settings of \code{pool_sd} estimate the same quantity when the true SDs of the arms
+are equal, as randomization implies at baseline. The literature does not agree on which
+to prefer.
+
+\code{pool_sd = FALSE} gives the \eqn{d_{ppc1}} of Morris (2008), from Becker (1988), and
+makes no assumption about the SDs of the arms. Viechtbauer describes it as the more
+broadly applicable of the two (see the metafor-project page on Morris, 2008).
+
+\code{pool_sd = TRUE} gives the \eqn{d_{ppc2}} of Morris (2008, eq. 8-9). Morris recommends
+it because it is more efficient, but it assumes equal true SDs in the two arms.
 
 With \code{pre_post_to_smd = "bonett"}, \code{pool_sd = TRUE} pools only the baseline SD. The
-leading term of the sampling variance is then
+leading term of the variance is then
 \eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-so the two arms may differ in change variance and in size. The point estimate and the
-selected small-sample variance convention are unaffected.
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+so the arms may differ in change variance and in size.
+}
 }
 \examples{
 es_from_means_sd_pre_post(

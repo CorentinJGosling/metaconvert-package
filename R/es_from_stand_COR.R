@@ -29,7 +29,7 @@
 # routes of this file and of the binary family fold their method arguments with
 # .fold_option() (R/internal_guards.R) before validating them.
 
-#' Convert a Pearson's correlation coefficient to several effect size measures
+#' Convert a Pearson correlation coefficient
 #'
 #' @param pearson_r a Pearson's correlation coefficient value
 #' @param n_sample the total number of participants
@@ -42,11 +42,11 @@
 #'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
 #'   (standard deviations of the independent variable). Used only by
 #'   `cor_to_smd = "mathur"`; any other value is an error.
-#' @param n_exp number of participants in the experimental/exposed group
-#' @param n_nexp number of participants in the non-experimental/non-exposed group
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
 #' @param cor_to_smd formula used to convert the correlation into a standardized mean
 #'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See Details.
-#' @param reverse_pearson_r a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_pearson_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function estimates the variance of a Pearson's correlation coefficient, and computes the Fisher's r-to-z
@@ -116,10 +116,12 @@
 #' Viechtbauer (2023). Accessed at https://wviechtb.github.io/metafor/reference/conv.delta.html.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr
@@ -284,7 +286,7 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
   return(es)
 }
 
-#' Convert a Fisher's z (r-to-z transformation) to several effect size measures
+#' Convert a Fisher's z
 #'
 #' @param fisher_z a Fisher's r-to-z transformed correlation coefficient
 #' @param n_sample the total number of participants
@@ -297,9 +299,9 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 #'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
 #'   (standard deviations of the independent variable). Used only by
 #'   `cor_to_smd = "mathur"`; any other value is an error.
-#' @param reverse_fisher_z a logical value indicating whether the direction of the generated effect sizes should be flipped.
-#' @param n_exp number of participants in the experimental/exposed group
-#' @param n_nexp number of participants in the non-experimental/non-exposed group
+#' @param reverse_fisher_z If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
 #' @param cor_to_smd formula used to convert the correlation into a standardized mean
 #'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
 #'   [es_from_pearson_r()].
@@ -322,10 +324,12 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 #' @md
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr

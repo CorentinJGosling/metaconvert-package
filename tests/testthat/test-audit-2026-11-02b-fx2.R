@@ -108,10 +108,12 @@ test_that("C-06: a user r or z gives a Mathur d when its inputs are supplied", {
 })
 
 test_that("C-07: the Note of the user pages says what the code does", {
+  # re-pinned 2026-11-14: the help pages were rewritten and the Note became the Details
+  # subsection "Type of the value"; the sentence says the same thing
   src <- src_lines("es_from_USER.R")
   skip_if(is.null(src))
   expect_false(grepl("outside the list above is exported", src, fixed = TRUE))
-  expect_true(grepl("that names no measure returns NA", src, fixed = TRUE))
+  expect_true(grepl("A type that names no measure gives `NA` with a warning", src, fixed = TRUE))
 })
 
 test_that("C-08: the natural-scale SE warning covers hr and irr", {

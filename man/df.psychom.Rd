@@ -3,7 +3,7 @@
 \docType{data}
 \name{df.psychom}
 \alias{df.psychom}
-\title{Simulated dataset for a COSMIN-based systematic review of patient-reported outcome measures}
+\title{Simulated dataset for a COSMIN systematic review}
 \format{
 An object of class \code{data.frame} with 30 rows and 25 columns.
 }

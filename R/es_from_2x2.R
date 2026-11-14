@@ -1,11 +1,11 @@
-#' Convert a 2x2 table into several effect size measures
+#' Convert a 2x2 table
 #'
 #' @param n_cases_exp number of cases/events in the exposed group
 #' @param n_cases_nexp number of cases/events in the non-exposed group
 #' @param n_controls_exp number of controls/no-event in the exposed group
 #' @param n_controls_nexp number of controls/no-event in the non-exposed group
 #' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
-#' @param reverse_2x2 a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param reverse_2x2 If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function computes the (log) odds ratio (OR), the (log) risk ratio (RR), the risk
@@ -70,10 +70,12 @@
 #' The OR, RR and RD of such a table come from the +0.5-corrected cells and stay finite.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -148,10 +150,13 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
   # whole table is neutralised, not just the offending cell: at least one of the four
   # is wrong and which one cannot be inferred, exactly as V7 treats an inconsistent
   # additive triple.
-  bad_cell <- (!is.na(n_cases_exp) & n_cases_exp < 0) |
-    (!is.na(n_cases_nexp) & n_cases_nexp < 0) |
-    (!is.na(n_controls_exp) & n_controls_exp < 0) |
-    (!is.na(n_controls_nexp) & n_controls_nexp < 0)
+  # A cell that is not a finite number is as impossible as a negative one: an infinite
+  # n_controls_exp gave a risk difference with its SE from 16 / Inf (audit 2026-11-07b,
+  # parity sweep of F3).
+  bad_cell <- (!is.na(n_cases_exp) & (n_cases_exp < 0 | !is.finite(n_cases_exp))) |
+    (!is.na(n_cases_nexp) & (n_cases_nexp < 0 | !is.finite(n_cases_nexp))) |
+    (!is.na(n_controls_exp) & (n_controls_exp < 0 | !is.finite(n_controls_exp))) |
+    (!is.na(n_controls_nexp) & (n_controls_nexp < 0 | !is.finite(n_controls_nexp)))
   # An arm with NO participants (both cells 0, e.g. n_exp = 0 handed to
   # es_from_2x2_sum(), or a blank arm read as 0) is not a study. The +0.5 correction
   # below would turn 0/0 into 0.5/0.5 and return a NULL effect with an ordinary-looking
@@ -328,14 +333,14 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
   return(es)
 }
 
-#' Convert a table with the number of cases and row marginal sums into several effect size measures
+#' Convert the numbers of cases and the sizes of two groups
 #'
 #' @param n_cases_exp number of cases/events in the exposed group
 #' @param n_cases_nexp number of cases/events in the non-exposed group
-#' @param n_exp total number of participants in the exposed group
-#' @param n_nexp total number of participants in the non-exposed group
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
 #' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
-#' @param reverse_2x2 a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param reverse_2x2 If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function rebuilds the 2x2 table from the numbers of cases and the group sizes,
@@ -347,10 +352,12 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 #' 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -395,14 +402,14 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
   return(es)
 }
 
-#' Convert the proportion of occurrence of a binary event in two independent groups into several effect size measures
+#' Convert the proportions of events in two groups
 #'
 #' @param prop_cases_exp proportion of cases/events in the exposed group (ranging from 0 to 1)
 #' @param prop_cases_nexp proportion of cases/events in the non-exposed group (ranging from 0 to 1)
-#' @param n_exp total number of participants in the exposed group
-#' @param n_nexp total number of participants in the non-exposed group
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
 #' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
-#' @param reverse_prop a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param reverse_prop If `TRUE`, the direction of the effect sizes is reversed
 #'
 #'
 #' @details
@@ -423,10 +430,12 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr

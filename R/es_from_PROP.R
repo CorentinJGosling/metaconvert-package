@@ -1,4 +1,4 @@
-#' Convert single-group proportion into an effect size measure
+#' Convert the proportion of a single group
 #'
 #' Puts a single-group proportion on the scale chosen by \code{prop_to_es}: the raw
 #' proportion (default), its logit, or the Freeman-Tukey double arcsine, with a
@@ -75,6 +75,10 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
   .a <- .recycle_rows(list(prop = prop, n_sample = n_sample, reverse_prop = reverse_prop),
                       .n_rows(prop, n_sample, reverse_prop), "es_from_prop_single_group")
   list2env(.a, environment())
+  # a sample size that is not a finite number is missing: n_sample = Inf gave the proportion
+  # with a standard error of 0, an infinite weight (audit 2026-11-07b, parity sweep of F3); a
+  # size of 0 or less is refused further down, with its warning
+  n_sample <- ifelse(is.na(n_sample) | is.finite(n_sample), n_sample, NA_real_)
   reverse_prop[is.na(reverse_prop)] <- FALSE
   if (length(reverse_prop) == 1) reverse_prop <- rep(reverse_prop, length(prop))
   if (length(reverse_prop) != length(prop)) {
@@ -168,7 +172,7 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 }
 
 
-#' Convert single-group case counts into a proportion effect size measure
+#' Convert the number of cases and the size of a single group
 #'
 #' @param n_cases number of cases in the single group
 #' @param n_sample total sample size
