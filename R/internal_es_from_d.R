@@ -214,9 +214,66 @@
 # while the Tier-1 validation sets it to missing (audit 2026-11-07, mM-03). A count of 0
 # is data, zero events (Q-P1-1 of 2026-11-07), so the test is `< 0`, not `<= 0`. A value
 # that is not numeric is returned as given, for the route to refuse.
+# An infinite count is no count either, as for the group sizes (.positive_or_na() requires a
+# finite value): n_cases = Inf reached 0:n_cases in the OR search and stopped every OR route,
+# es_from_rr_se() and, under correct_inputs = FALSE, the whole convert_df() run (audit
+# 2026-11-07b, kA-02). Under convert_df() the Tier-1 non-finite check names such a cell.
 .count_or_na <- function(x) {
   if (is.null(x) || length(x) == 0 || (!is.numeric(x) && !is.logical(x))) return(x)
-  ifelse(!is.na(x) & x < 0, NA_real_, x)
+  ifelse(!is.na(x) & (x < 0 | !is.finite(x)), NA_real_, x)
+}
+
+# Two margins n_cases / n_controls whose total does not exceed the size of a known group
+# describe a table whose other group has 0 or fewer participants: n_cases + n_controls = 30
+# beside n_nexp = 30 leaves the exposed group empty. Such margins give no total and no table
+# (audit 2026-11-07b, kC-01, the rule of mA-05: no total from a table with a group known to be
+# empty or invalid). The OR and RR routes completed the missing arm from them (30 - 30 = 0)
+# and read the total of 30, so a row whose exposed arm was entered as two zero cells kept a
+# risk ratio converted from its odds ratio and a g at N = 30, beside the message that its
+# table gives no effect size. A group size of 0 or fewer is missing (Q-P2-1) and is not read
+# here: entered margins give their total beside it (QD = B of the audit of 2026-11-07b).
+# TRUE where the two margins are known and leave a known group's partner at 0 or less
+# (`below = TRUE`, the routes), or at exactly 0 (`below = FALSE`, .check_data(): margins whose
+# total is SMALLER than a group are an impossible part-total relation, which the input check of
+# convert_df() names and sets aside with the margins, mB-04, so .check_data() derives that total
+# for the check to see; a total EQUAL to a group leaves the other group empty, which no input
+# check names, so it gives no total there either).
+.margins_void <- function(n_cases, n_controls, n_exp, n_nexp, below = TRUE) {
+  tot <- n_cases + n_controls
+  arm_ok <- function(n) !is.na(n) & is.finite(n) & n > 0
+  rest_void <- function(n) if (below) tot - n <= 0 else tot - n == 0
+  !is.na(tot) & ((arm_ok(n_exp) & rest_void(n_exp)) | (arm_ok(n_nexp) & rest_void(n_nexp)))
+}
+
+# The total two margins give: n_cases + n_controls when both are known and not negative, not
+# both 0 (S12 of 2026-11-05) and not void (.margins_void()). NA otherwise. .check_data() and
+# the OR / RR routes read the total of the margins through it, so they cannot disagree.
+.margin_total <- function(n_cases, n_controls, n_exp, n_nexp, below = TRUE) {
+  tot <- n_cases + n_controls
+  ok <- !is.na(tot) & n_cases >= 0 & n_controls >= 0 & tot > 0 &
+    !.margins_void(n_cases, n_controls, n_exp, n_nexp, below = below)
+  ifelse(ok, tot, NA_real_)
+}
+
+# The routes that complete an arm from the margins (es_from_or_se(), es_from_or(),
+# es_from_rr_se()) first set aside margins that leave a group empty or negative, and name
+# the rows that carry a ratio: those rows lose the estimates that need a total or a table
+# (a g, a risk ratio converted from an odds ratio or the reverse), and a direct call shows
+# nothing else (Tier 1 names the empty group only when it is entered as two zero cells).
+# One text whatever the route, so that convert_df() shows it once. Returns the margins, NA on
+# the void rows.
+.drop_void_margins <- function(n_cases, n_controls, n_exp, n_nexp, has_ratio) {
+  void <- .margins_void(n_cases, n_controls, n_exp, n_nexp)
+  named <- which(void & has_ratio %in% TRUE)
+  if (length(named)) {
+    warning("On row(s) ", paste(named, collapse = ", "), ", 'n_cases' + 'n_controls' is not ",
+            "larger than the size of one group, so the other group has 0 or fewer participants. ",
+            "These margins give no total and no 2x2 table, and the estimates converted from ",
+            "the ratio that need one are left missing.", call. = FALSE)
+  }
+  n_cases[void] <- NA_real_
+  n_controls[void] <- NA_real_
+  list(n_cases = n_cases, n_controls = n_controls)
 }
 
 .fill_arms <- function(n_exp, n_nexp, n_sample) {

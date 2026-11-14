@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_RR.R
 \name{es_from_rr_pval}
 \alias{es_from_rr_pval}
-\title{Convert a risk ratio value and its p-value to various effect size measures}
+\title{Convert a risk ratio and its p-value}
 \usage{
 es_from_rr_pval(
   rr,
@@ -37,13 +37,15 @@ es_from_rr_pval(
 \item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
 (default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
 
-\item{reverse_rr_pval}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_rr_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RR\cr
@@ -56,7 +58,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a risk ratio value and its p-value to various effect size measures
+Convert a risk ratio and its p-value
 }
 \details{
 This function uses the p-value of the (log) risk ratio to obtain the standard error (Section 6.3.2 in the Cochrane Handbook).

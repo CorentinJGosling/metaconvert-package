@@ -127,12 +127,19 @@ test_that("mD-04 / mD-06 (Q2 = B): an [INVALID] arithmetic check, and V4, take t
   # (1) scanner: no top-level step of .validate_input_data() that writes an [INVALID]
   # message prices the rounding of a value with .count_decimals() itself, which reads an
   # integer as one decimal (0.05). .print_pad() or .triplet_precision() give the pad. The
-  # proportion check against its counts is the one exception: a proportion stored as an
-  # integer is 0 or 1, an exact value, never a rounded one.
+  # proportion check against its counts is one exception: a proportion stored as an
+  # integer is 0 or 1, an exact value, never a rounded one. The phi of V48 is the other (audit
+  # 2026-11-07b, kB-04, re-pinned): a phi stored as an integer is -1, 0 or 1, and the
+  # chi-square of the same block keeps .print_pad().
   b <- as.list(body(metaConvert:::.validate_input_data))[-1]
   txt <- vapply(b, function(s) paste(deparse(s, width.cutoff = 500L), collapse = "\n"), "")
-  hit <- grepl("[INVALID]", txt, fixed = TRUE) & grepl(".count_decimals(", txt, fixed = TRUE) &
-    !grepl("Proportion inconsistent with counts", txt, fixed = TRUE)
+  v48 <- grepl("exceeds the largest value a 2x2 table with these margins", txt, fixed = TRUE)
+  expect_equal(sum(v48), 1L)
+  expect_true(grepl("pad <- .print_pad(v)", txt[v48], fixed = TRUE))
+  expect_equal(lengths(regmatches(txt[v48], gregexpr(".count_decimals", txt[v48], fixed = TRUE))), 1L)
+  # any use of .count_decimals, called or passed to vapply()
+  hit <- grepl("[INVALID]", txt, fixed = TRUE) & grepl(".count_decimals", txt, fixed = TRUE) &
+    !grepl("Proportion inconsistent with counts", txt, fixed = TRUE) & !v48
   expect_equal(sum(hit), 0L)
   # (2) correct data printed in integers raise no [INVALID] of those checks
   # V48: 2x2 tables, many with an empty cell, the chi-square printed as an integer
@@ -194,7 +201,11 @@ test_that("mD-04 / mD-06 (Q2 = B): an [INVALID] arithmetic check, and V4, take t
 test_that("mD-05: the range/SD ratio and the SD ratio between arms are printed at a precision that keeps them outside the bound they crossed", {
   # xi(30) = 2 qnorm(29.625 / 30.25) = 4.0806, the floor 0.5 xi = 2.0403
   xi <- 2 * stats::qnorm(29.625 / 30.25)
-  iv <- .f4_vid(data.frame(n_exp = 30, mean_exp = 5, mean_sd_exp = 4.95, min_exp = 0, max_exp = 10), "md")
+  # min and max printed to two decimals (re-pinned on 2026-11-13: the band reads the rounding of
+  # min, max and SD since the maintainer's answer to question 3 of F3, and integers 0 / 10 allow a
+  # ratio up to 11 / 4.945 = 2.22, inside the band; at 0.01 / 10.01 the rounding allows at most
+  # 10.01 / 4.945 = 2.024, still below 2.0403)
+  iv <- .f4_vid(data.frame(n_exp = 30, mean_exp = 5, mean_sd_exp = 4.95, min_exp = 0.01, max_exp = 10.01), "md")
   expect_match(iv, sprintf("(max - min)/SD = 2.02 (expected ~4.1 for n = 30, accepted band %.2f to %.2f)",
                            0.5 * xi, 2.5 * xi), fixed = TRUE)
   expect_false(grepl("accepted band 2.0 to", iv, fixed = TRUE))

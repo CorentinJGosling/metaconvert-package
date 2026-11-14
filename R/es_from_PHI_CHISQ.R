@@ -97,13 +97,13 @@
   es
 }
 
-#' Convert a phi value to several effect size measures
+#' Convert a phi coefficient
 #'
 #' @param phi phi value
 #' @param n_sample total number of participants in the sample
 #' @param n_cases total number of cases/events
-#' @param n_exp total number of participants in the exposed group
-#' @param reverse_phi a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param reverse_phi If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function computes an odds ratio (OR), risk ratio (RR), risk difference (RD) and number
@@ -137,10 +137,12 @@
 #' the 2x2 margins and are returned as NA.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -241,12 +243,12 @@ es_from_phi <- function(phi, n_cases, n_exp,
   return(es)
 }
 
-#' Convert a chi-square value to several effect size measures
+#' Convert a chi-square statistic
 #'
 #' @param chisq value of the chi-squared
 #' @param n_sample total number of participants in the sample
 #' @param n_cases total number of cases/events
-#' @param n_exp total number of participants in the exposed group
+#' @param n_exp Number of participants in the exposed group
 #' @param yates_chisq logical value (or vector of length \code{length(chisq)})
 #'   indicating whether the chi-square has been performed using Yates' correction
 #'   for continuity. When a vector is supplied, each row is back-transformed using
@@ -286,10 +288,12 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' Lipsey, M. W., & Wilson, D. B. (2001). Practical meta-analysis. Sage Publications, Inc.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -393,12 +397,12 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   return(es)
 }
 
-#' Convert a p-value of a chi-square to several effect size measures
+#' Convert the p-value of a chi-square test
 #'
 #' @param chisq_pval p-value of a chi-square coefficient
 #' @param n_sample total number of participants in the sample
 #' @param n_cases total number of cases/events
-#' @param n_exp total number of participants in the exposed group
+#' @param n_exp Number of participants in the exposed group
 #' @param yates_chisq logical value (or vector of length \code{length(chisq_pval)})
 #'   indicating whether the chi-square has been performed using Yates' correction
 #'   for continuity. When a vector is supplied, each row is back-transformed using
@@ -424,10 +428,12 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' Lipsey, M. W., & Wilson, D. B. (2001). Practical meta-analysis. Sage Publications, Inc.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr

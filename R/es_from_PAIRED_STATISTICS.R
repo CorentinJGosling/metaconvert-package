@@ -1,27 +1,23 @@
-#' Convert the paired t statistics of two independent groups into several effect size measures
+#' Convert the paired t statistics of two groups
 #'
 #' @param paired_t_exp Paired t-test value of the experimental/exposed group.
 #' @param paired_t_nexp Paired t-test value of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
-#'   experimental/exposed group. If missing, 0.8 is assumed.
-#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
-#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
-#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
-#'   (standardized by the SD of the change; the correlation is not used). See Details.
-#' @param reverse_paired_t a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
+#'   exposed group, 0.8 when missing
+#' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
+#'   non-exposed group, 0.8 when missing
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
+#'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
+#'   and `"morris_dz"` divides by the SD of the change without it (see Details)
+#' @param reverse_paired_t If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
@@ -57,10 +53,12 @@
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -153,30 +151,26 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
   return(es)
 }
 
-#' Convert the p-values of paired t tests of two independent groups into several effect size measures
+#' Convert the p-values of the paired t tests of two groups
 #'
 #' @param paired_t_pval_exp P-value of the paired t-test value of the experimental/exposed group.
 #' @param paired_t_pval_nexp P-value of the paired t-test value of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
-#'   experimental/exposed group. If missing, 0.8 is assumed.
-#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
-#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
-#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
-#'   (standardized by the SD of the change; the correlation is not used). See Details.
-#' @param reverse_paired_t_pval a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
+#'   exposed group, 0.8 when missing
+#' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
+#'   non-exposed group, 0.8 when missing
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
+#'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
+#'   and `"morris_dz"` divides by the SD of the change without it (see Details)
+#' @param reverse_paired_t_pval If `TRUE`, the direction of the effect sizes is reversed
 #' @param reverse_paired_t_pval_exp logical; \code{TRUE} if the experimental/exposed group
 #'   changed in the negative direction. A two-sided p-value has no sign, so this is the
 #'   only way to give that arm's direction (see Details).
@@ -227,10 +221,12 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -307,30 +303,26 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
   return(es)
 }
 
-#' Convert the paired F statistics of two independent groups into several effect size measures
+#' Convert the paired F statistics of two groups
 #'
 #' @param paired_f_exp Paired ANOVA F value of the experimental/exposed group.
 #' @param paired_f_nexp Paired ANOVA F value of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
-#'   experimental/exposed group. If missing, 0.8 is assumed.
-#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
-#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
-#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
-#'   (standardized by the SD of the change; the correlation is not used). See Details.
-#' @param reverse_paired_f a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
+#'   exposed group, 0.8 when missing
+#' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
+#'   non-exposed group, 0.8 when missing
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
+#'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
+#'   and `"morris_dz"` divides by the SD of the change without it (see Details)
+#' @param reverse_paired_f If `TRUE`, the direction of the effect sizes is reversed
 #' @param reverse_paired_f_exp logical; \code{TRUE} if the experimental/exposed group
 #'   changed in the negative direction. A paired F value has no sign, so this is the only
 #'   way to give that arm's direction (see Details).
@@ -377,10 +369,12 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -458,30 +452,26 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
   return(es)
 }
 
-#' Convert the p-values of paired F tests of two independent groups into several effect size measures
+#' Convert the p-values of the paired F tests of two groups
 #'
 #' @param paired_f_pval_exp P-value of the paired ANOVA F of the experimental/exposed group.
 #' @param paired_f_pval_nexp P-value of the paired ANOVA F of the non-experimental/non-exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param r_pre_post_exp correlation between baseline and follow-up scores in the
-#'   experimental/exposed group. If missing, 0.8 is assumed.
-#' @param r_pre_post_nexp correlation between baseline and follow-up scores in the
-#'   non-experimental/non-exposed group. If missing, 0.8 is assumed.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param pre_post_to_smd formula used to standardize the change: `"cooper"` (default,
-#'   an alias of `"morris_drm"`, which uses the pre-post correlation) or `"morris_dz"`
-#'   (standardized by the SD of the change; the correlation is not used). See Details.
-#' @param reverse_paired_f_pval a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
+#'   exposed group, 0.8 when missing
+#' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
+#'   non-exposed group, 0.8 when missing
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
+#'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
+#'   and `"morris_dz"` divides by the SD of the change without it (see Details)
+#' @param reverse_paired_f_pval If `TRUE`, the direction of the effect sizes is reversed
 #' @param reverse_paired_f_pval_exp logical; \code{TRUE} if the experimental/exposed group
 #'   changed in the negative direction. A two-sided p-value has no sign, so this is the
 #'   only way to give that arm's direction (see Details).
@@ -532,10 +522,12 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr

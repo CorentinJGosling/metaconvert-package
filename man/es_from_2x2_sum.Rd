@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_2x2.R
 \name{es_from_2x2_sum}
 \alias{es_from_2x2_sum}
-\title{Convert a table with the number of cases and row marginal sums into several effect size measures}
+\title{Convert the numbers of cases and the sizes of two groups}
 \usage{
 es_from_2x2_sum(
   n_cases_exp,
@@ -16,21 +16,23 @@ es_from_2x2_sum(
 \arguments{
 \item{n_cases_exp}{number of cases/events in the exposed group}
 
-\item{n_exp}{total number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
 \item{n_cases_nexp}{number of cases/events in the non-exposed group}
 
-\item{n_nexp}{total number of participants in the non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
 \item{table_2x2_to_cor}{formula used to obtain a correlation coefficient from the contingency table (see details).}
 
-\item{reverse_2x2}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_2x2}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -43,7 +45,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a table with the number of cases and row marginal sums into several effect size measures
+Convert the numbers of cases and the sizes of two groups
 }
 \details{
 This function rebuilds the 2x2 table from the numbers of cases and the group sizes,

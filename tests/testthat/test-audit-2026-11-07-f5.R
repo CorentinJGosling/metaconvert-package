@@ -232,8 +232,14 @@ test_that("Q6 (mB-01): under dw / gw an entered value without SE points to paire
                fixed = TRUE)
   expect_match(s$es_guidance_crude, ptr_d, fixed = TRUE)
   s <- .f5_sum(q, "gw")
-  expect_match(s$flags_crude, ptr_g, fixed = TRUE)
+  # re-pinned by the audit of 2026-11-07b (kD-11, and kD-10 as revised by its verifier): a d
+  # does not reach gw, with or without an SE (the route no longer fills the g column summary()
+  # reads under gw with the between-group g), so it gets no "Entered effect not used" note; a g
+  # does, and gets the pointer
+  expect_false(grepl("Entered effect not used", s$flags_crude, fixed = TRUE))
   expect_match(s$es_guidance_crude, ptr_g, fixed = TRUE)
+  qg <- q; qg$user_es_original_measure_crude <- "g"
+  expect_match(.f5_sum(qg, "gw")$flags_crude, ptr_g, fixed = TRUE)
   # under mdw nothing more is said
   expect_false(grepl("paired_d_exp", .f5_sum(q, "mdw")$flags_crude, fixed = TRUE))
   # following the advice: a change-score d of 0.5 at n = 30 read on the change-score metric
@@ -267,7 +273,7 @@ test_that("mE-10: ?summary.metaConvert says how E10 brings an adjusted SE back",
   src <- readLines(f, warn = FALSE)
   src <- gsub("\\s+", " ", paste(sub("^#'\\s?", "", src[startsWith(src, "#'")]), collapse = " "))
   expect_false(grepl("its standard error being first divided by", src, fixed = TRUE))
-  expect_match(src, paste0("for a standardized mean difference, and for a correlation, a Fisher's z ",
+  expect_match(src, paste0("For a standardized mean difference, and for a correlation, a Fisher's z ",
                            "or a log odds ratio converted from one, only the part of its variance ",
                            "that does not depend on the effect is divided by"), fixed = TRUE)
   expect_match(src, "The ratio reported is the one compared with the threshold", fixed = TRUE)

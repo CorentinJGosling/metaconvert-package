@@ -1,4 +1,4 @@
-#' Flag the differences between two dataframes
+#' Flag the differences between two data frames
 #'
 #' Compares two datasets extracted independently by two reviewers during a
 #' systematic review and returns the rows that differ.

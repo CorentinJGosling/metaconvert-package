@@ -131,14 +131,17 @@ test_that("E-08 / Q9: a lone-arm SD tie with fewer than 3 significant digits is 
   v <- .validate_input_data(data.frame(
     mean_pre_sd_exp = c(0.85, 1.05, 0.85, 0.85), mean_sd_exp = c(0.85, 1.05, 0.85, 0.85),
     mean_pre_sd_nexp = c(1, 1, 0.92, 1), mean_sd_nexp = c(1.1, 1.1, 0.92, 1.1),
-    mean_pre_exp = c(5, 5, 5, 5), mean_exp = c(4, 4, 4, 5)), verbose = FALSE)$issues
+    # row 4 repeats a mean of 3 significant digits: since the maintainer's answer of 2026-11-13
+    # (question 2 of F3) an integer mean repeating (5 -> 5) no longer strengthens the tie (re-pinned)
+    mean_pre_exp = c(5, 5, 5, 5.12), mean_exp = c(4, 4, 4, 5.12)), verbose = FALSE)$issues
   # 0.85: 2 significant digits, one arm
   expect_true(startsWith(v[1], "[INFO] Baseline SD repeated in the endpoint slot"))
   expect_false(.has4(v[1], "[UNUSUAL]"))
   # 1.05: 3 significant digits
   expect_true(startsWith(v[2], "[UNUSUAL] Baseline SD copied into endpoint slot"))
-  # both arms
-  expect_true(startsWith(v[3], "[UNUSUAL] Baseline SD copied into endpoint slot"))
+  # both arms, 2 significant digits each, the exposed arm's mean moving: [INFO] too since the
+  # maintainer's QI = A (audit 2026-11-07b, kM-11, re-pinned; it was [UNUSUAL] under Q9)
+  expect_true(startsWith(v[3], "[INFO] Baseline SD repeated in the endpoint slot"))
   # the same arm's mean repeated too
   expect_true(startsWith(v[4], "[UNUSUAL] Baseline SD copied into endpoint slot"))
 })

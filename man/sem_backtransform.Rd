@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_SEM.R
 \name{sem_backtransform}
 \alias{sem_backtransform}
-\title{Back-transform a pooled SEM and derive the smallest detectable change}
+\title{Back-transform a pooled SEM and its smallest detectable change}
 \usage{
 sem_backtransform(
   x,
@@ -28,13 +28,12 @@ factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} 
 \item{sem_to_es}{the analysis scale the estimates are on, as passed to
 \code{\link{convert_df}}: \code{"log"} (default) or \code{"raw"}.}
 
-\item{pi_type}{how the prediction interval of an \code{rma} fit is built, passed to
-\code{predict(x, pi.type = )}: \code{"riley"} (default), a t distribution with
-k - 2 degrees of freedom (Higgins, Thompson & Spiegelhalter 2009; Riley et al.
-2011); \code{"default"}, metafor's own (z under \code{test = "z"}, t with k - 1
-degrees of freedom under \code{test = "knha"}); or metafor's \code{"simple"} and
-\code{"t"}. Ignored when \code{x} is numeric or \code{predict()} output, which
-carries its own interval.}
+\item{pi_type}{How the prediction interval of an \code{rma} fit is built, passed to
+\code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution with k - 2
+degrees of freedom (Higgins, Thompson & Spiegelhalter, 2009, and Riley et al.,
+2011), and \code{"default"} the interval of metafor. The \code{"simple"} and \code{"t"} types of
+metafor are accepted too, and the argument is ignored when \code{x} is numeric or the
+output of \code{predict()}}
 
 \item{z}{the critical value behind the SDC multiplier \eqn{z \sqrt{2}}. By default it
 is the normal quantile of \code{level} (1.96, 1.6449, and exactly 1 for the MDC67).

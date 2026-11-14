@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PHI_CHISQ.R
 \name{es_from_phi}
 \alias{es_from_phi}
-\title{Convert a phi value to several effect size measures}
+\title{Convert a phi coefficient}
 \usage{
 es_from_phi(phi, n_cases, n_exp, n_sample, reverse_phi)
 }
@@ -11,17 +11,19 @@ es_from_phi(phi, n_cases, n_exp, n_sample, reverse_phi)
 
 \item{n_cases}{total number of cases/events}
 
-\item{n_exp}{total number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group}
 
 \item{n_sample}{total number of participants in the sample}
 
-\item{reverse_phi}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_phi}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -34,7 +36,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a phi value to several effect size measures
+Convert a phi coefficient
 }
 \details{
 This function computes an odds ratio (OR), risk ratio (RR), risk difference (RD) and number

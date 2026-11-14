@@ -1,11 +1,11 @@
-#' Convert the number of cases and the person-time of disease-free observation in two independent groups into an incidence rate ratio (IRR)
+#' Convert the numbers of cases and the person-time of two groups
 #'
 #' @param n_cases_exp number of cases in the exposed group
 #' @param n_cases_nexp number of cases in the non-exposed group
 #' @param time_exp person-time of disease-free observation in the exposed group
 #' @param time_nexp person-time of disease-free observation in the non-exposed group
 #' @param baseline_rate incidence rate of events (per person-time) in the non-exposed group (n_cases_nexp / time_nexp is used when missing)
-#' @param reverse_irr a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_irr If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function estimates the incidence rate ratio from the number of cases and
@@ -34,10 +34,12 @@
 #' \deqn{ird\_se = baseline\_rate \times IRR \times logirr\_se}
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab IRR + IRD (returned in the \code{rd} columns) + NNT\cr

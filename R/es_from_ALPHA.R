@@ -1,4 +1,4 @@
-#' Convert Cronbach's alpha into an effect size measure
+#' Convert a Cronbach's alpha
 #'
 #' Puts Cronbach's alpha on the analysis scale chosen by \code{alpha_to_es}: the
 #' transformed scale of Bonett (2002), \eqn{\ln(1 - \alpha)} (the default, called the

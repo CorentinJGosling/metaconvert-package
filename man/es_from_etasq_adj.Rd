@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_ETASQ.R
 \name{es_from_etasq_adj}
 \alias{es_from_etasq_adj}
-\title{Convert an adjusted eta-squared value (i.e., from an ANCOVA) to various effect size measures}
+\title{Convert a partial eta-squared from an ANCOVA}
 \usage{
 es_from_etasq_adj(
   etasq_adj,
@@ -21,39 +21,35 @@ es_from_etasq_adj(
 (SPSS, \code{car}, \code{effectsize}) prints for an ANCOVA term. Do not supply the classical
 eta-squared (see Details).}
 
-\item{n_exp}{number of participants in the experimental/exposed group.}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{n_cov_ancova}{number of covariates in the ANCOVA model.}
+\item{n_cov_ancova}{Number of covariates in the ANCOVA model}
 
-\item{cov_outcome_r}{pooled within-group correlation between the outcome and the
-covariate(s), or the multiple correlation when the ANCOVA model has several
-covariates. It is the R in \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not supply the
-total-sample correlation, or the square root of the model R-squared (which also
-absorbs the group effect). Either one biases the effect size and its standard error
-by the same factor; the p-value is unchanged, so no quality flag can detect the
-error.}
+\item{cov_outcome_r}{Correlation between the outcome and the covariates within the
+groups, or the multiple correlation when the model has several covariates. It is the R
+of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
+sample or the square root of the R-squared of the model. Both bias the effect size and
+its standard error without changing the p-value, so no check can detect the error}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{reverse_etasq}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_etasq}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -66,7 +62,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert an adjusted eta-squared value (i.e., from an ANCOVA) to various effect size measures
+Convert a partial eta-squared from an ANCOVA
 }
 \details{
 This function converts the adjusted (partial) eta-squared of a binary predictor

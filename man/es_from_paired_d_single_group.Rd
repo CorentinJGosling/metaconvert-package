@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PAIRED_D.R
 \name{es_from_paired_d_single_group}
 \alias{es_from_paired_d_single_group}
-\title{Convert a within-group Cohen's d of a single group into standard effect size measures}
+\title{Convert the within-group Cohen's d of a single group}
 \usage{
 es_from_paired_d_single_group(
   paired_d_exp,
@@ -16,48 +16,44 @@ es_from_paired_d_single_group(
 )
 }
 \arguments{
-\item{paired_d_exp}{within-group Cohen's d of the group, as reported by the study: its
-mean change from baseline to follow-up divided by a standard deviation (see
-\code{paired_d_type}).}
+\item{paired_d_exp}{Within-group Cohen's d reported by the study, the mean change from
+baseline to follow-up divided by a standard deviation (see \code{paired_d_type})}
 
-\item{n_exp}{number of participants in the group.}
+\item{n_exp}{Number of participants in the group}
 
-\item{paired_d_type}{the standard deviation that standardizes the reported value:
-\code{"change_score"} (the SD of the change scores; this d, often written d_z, is the
-paired t statistic divided by the square root of n) or \code{"raw_score"} (an SD of the
-raw scores: the baseline SD, the follow-up SD, their average or pooled value, or the
-SD of the change rescaled to the raw-score metric, d_rm). There is no default: a
-value without a type gives no effect size. See Details.}
+\item{paired_d_type}{Standard deviation behind the reported value, \code{"change_score"} for
+the SD of the change (a d often written d_z) or \code{"raw_score"} for an SD of the raw
+scores (see Details). There is no default, and a value without a type gives no effect
+size}
 
-\item{r_pre_post_exp}{correlation between baseline and follow-up scores within the
-group. If missing, 0.8 is assumed.}
+\item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
+group, 0.8 when missing}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{pre_post_to_smd}{standardizer of the effect size returned: \code{"cooper"} (default,
-an alias of \code{"morris_drm"}: the raw-score metric) or \code{"morris_dz"} (the SD of the
-change). When it is not the standardizer of the reported value, the value is
-converted with the pre-post correlation. See Details.}
+\item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
+default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
+\code{"cooper"} is also called \code{"morris_drm"}, and a reported value of the other type is
+converted with the pre-post correlation (see Details)}
 
-\item{reverse_paired_d}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_paired_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
-The within-group SMDs (Dw, Gw) are returned in the \code{d} and \code{g} columns, and the
-within-group mean difference, when it can be computed, in the \code{mdw} columns.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
+
+The within-group SMDs (Dw, Gw) are in the \code{d} and \code{g} columns, and the within-group
+mean difference, when it can be computed, in the \code{mdw} columns
 
 \tabular{ll}{
 \code{natural effect size measure} \tab Dw + Gw\cr
@@ -70,52 +66,58 @@ within-group mean difference, when it can be computed, in the \code{mdw} columns
 }
 }
 \description{
-Convert a within-group Cohen's d of a single group into standard effect size measures
+Convert the within-group Cohen's d of a single group
 }
 \details{
-This function reads a within-group Cohen's d reported by a study and returns a
-within-group Cohen's d (dw) and Hedges' g (gw). Use it when the study gives neither
-the pre/post means and SDs nor a paired t statistic; \code{\link[=convert_df]{convert_df()}} prefers those
-when a row has them.
+The function reads a within-group Cohen's d reported by a study and returns a
+within-group Cohen's d (dw) and Hedges' g (gw). \code{\link[=convert_df]{convert_df()}} uses it only for a row
+that gives neither the pre-post means and SDs nor a paired t statistic.
+\subsection{Two kinds of standard deviation}{
 
-Studies divide the mean change by one of two kinds of standard deviation:
+Studies divide the mean change by the SD of the change or by an SD of the raw scores
 \deqn{d\_z = \frac{mean\_change}{SD\_change} \qquad d\_raw = \frac{mean\_change}{SD\_raw}}
-With equal SDs at baseline and follow-up,
-\deqn{d\_z = \frac{d\_raw}{\sqrt{2 (1 - r)}}}
-The two agree only at a pre-post correlation of 0.5. At 0.8, a d_z of 1.0 is 0.63 on
-the raw-score metric. Nothing in the value tells which one a study used, so
-\code{paired_d_type} has no default.
+The SD of the raw scores can be the baseline SD, the follow-up SD, their average or
+pooled value, or the SD of the change rescaled to the raw-score metric (d_rm).
 
-The reported value is converted to the paired t statistic it implies, and the
-calculations of \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}} are applied to that t. Writing d
-for the reported value and n for the group size, the function returns:
-\itemize{
-\item \code{"change_score"} reported, \code{pre_post_to_smd = "morris_dz"}: d itself, with variance
-\eqn{1/n + d^2/(2n)};
-\item \code{"change_score"} reported, \code{pre_post_to_smd = "cooper"}:
-\eqn{d\_rm = d \sqrt{2(1 - r)}}, with variance \eqn{2(1 - r)/n + d\_rm^2/(2n)};
-\item \code{"raw_score"} reported, \code{pre_post_to_smd = "cooper"}: d itself, with variance
-\eqn{2(1 - r)/n + d^2/(2n)};
-\item \code{"raw_score"} reported, \code{pre_post_to_smd = "morris_dz"}:
-\eqn{d\_z = d / \sqrt{2(1 - r)}}, with variance \eqn{1/n + d\_z^2/(2n)}.
+With equal SDs at baseline and follow-up
+\deqn{d\_z = \frac{d\_raw}{\sqrt{2 (1 - r)}}}
+
+The two agree only at a pre-post correlation of 0.5, and at 0.8 a d_z of 1.0 is 0.63
+on the raw-score metric. Nothing in the value tells which one a study used, so
+\code{paired_d_type} has no default.
 }
 
-These are the variances of d under the default \code{smd_var = "borenstein"}; the variance
-of g is \eqn{J^2} times that of d. See \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}} for
-\code{smd_var = "hedges_olkin"}.
+\subsection{Calculations}{
 
-The pre-post correlation enters every case except the first. When
-\code{r_pre_post_exp} is missing, 0.8 is assumed: run sensitivity analyses with other
-plausible values. A \code{"raw_score"} value is treated as d_rm, whichever SD of the raw
-scores the study used, so its conversion to the change-score metric and its
-standard error are exact only when the baseline and follow-up SDs are equal.
+The reported value is converted to the paired t statistic it implies, and the
+calculations of \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}} are applied to that t. With d the
+reported value and n the group size, the estimates and their variances are these.\tabular{llll}{
+   \code{paired_d_type} \tab \code{pre_post_to_smd} \tab Estimate \tab Variance \cr
+   \code{"change_score"} \tab \code{"morris_dz"} \tab d \tab \eqn{1/n + d^2/(2n)} \cr
+   \code{"change_score"} \tab \code{"cooper"} \tab \eqn{d\_rm = d \sqrt{2(1 - r)}} \tab \eqn{2(1 - r)/n + d\_rm^2/(2n)} \cr
+   \code{"raw_score"} \tab \code{"cooper"} \tab d \tab \eqn{2(1 - r)/n + d^2/(2n)} \cr
+   \code{"raw_score"} \tab \code{"morris_dz"} \tab \eqn{d\_z = d / \sqrt{2(1 - r)}} \tab \eqn{1/n + d\_z^2/(2n)} \cr
+}
 
-Hedges' g applies the correction factor J on \eqn{n\_exp - 1} degrees of freedom.
-The raw mean difference cannot be recovered from a standardized value and is
-returned as \code{NA}. The other measures are derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+
+These are the variances of d under the default \code{smd_var = "borenstein"}, and the
+variance of g is \eqn{J^2} times that of d. \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}} gives them
+under \code{smd_var = "hedges_olkin"}.
+
+The pre-post correlation enters every case but the first, and 0.8 is used when
+\code{r_pre_post_exp} is missing. Run sensitivity analyses with other plausible values.
+
+A \code{"raw_score"} value is read as d_rm, whichever SD of the raw scores the study used.
+Its conversion to the change-score metric and its standard error are therefore exact
+only when the baseline and follow-up SDs are equal.
+
+Hedges' g applies the correction J on \eqn{n\_exp - 1} degrees of freedom, and the
+other measures are derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}. The raw mean difference cannot be
+recovered from a standardized value, so it is \code{NA}.
 
 A standardized difference between the change scores of two groups is not a
-within-group d: enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
+within-group d. Enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
+}
 }
 \examples{
 # a d_z of 0.45, returned on the change-score metric

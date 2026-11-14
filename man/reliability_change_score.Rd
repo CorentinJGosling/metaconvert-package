@@ -2,7 +2,7 @@
 % Please edit documentation in R/psychometric_utils.R
 \name{reliability_change_score}
 \alias{reliability_change_score}
-\title{Compute change-score reliability}
+\title{Compute the reliability of a change score}
 \usage{
 reliability_change_score(reliability, r_pre_post)
 }

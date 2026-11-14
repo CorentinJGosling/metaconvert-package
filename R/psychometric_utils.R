@@ -1,4 +1,4 @@
-#' Compute change-score reliability
+#' Compute the reliability of a change score
 #'
 #' Computes the reliability of a change (difference) score from a single-occasion
 #' reliability coefficient and the pre-post correlation of observed scores. Use it to
@@ -85,108 +85,90 @@ reliability_change_score <- function(reliability, r_pre_post) {
 }
 
 
-#' Compute Standard Error of Measurement (SEM) from reliability and SD
+#' Compute a standard error of measurement
 #'
-#' Computes one study's SEM, \eqn{SD \sqrt{1 - \rho}}, with a standard error and a
-#' 95% confidence interval, from the score SD and a reliability coefficient (ICC,
-#' alpha or omega). To pool SEMs across studies, use
-#' \code{convert_df(measure = "sem")} and \code{\link{sem_backtransform}} instead.
+#' @description
+#' Computes the standard error of measurement (SEM) of one study, \eqn{SD \sqrt{1 - \rho}},
+#' with its standard error and 95% confidence interval, from the SD of the scores and a
+#' reliability coefficient (ICC, alpha or omega). To pool SEMs across studies, use
+#' `convert_df(measure = "sem")` and [sem_backtransform()].
 #'
-#' @param sd standard deviation of the PROM/test scores
-#' @param icc reliability coefficient of the scores. Named for the test-retest
-#'   ICC, but \eqn{SEM = SD \sqrt{1 - \rho}} holds for any reliability
-#'   \eqn{\rho} (Cronbach's alpha, McDonald's omega); \code{reliability} is an
-#'   alias of this argument.
-#' @param reliability alias of \code{icc}, for callers whose coefficient is an
-#'   alpha or an omega rather than an ICC. Supply one of the two, not both.
-#' @param reliability_se alias of \code{icc_se}.
-#' @param icc_se_scale the scale \code{icc_se} is on: \code{"raw"} (default, the
-#'   coefficient scale) or \code{"bonett"}, the \eqn{\ln(1 - \rho)} scale that
-#'   \code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} and
-#'   \code{\link{es_from_omega}} return under their default
-#'   \code{*_to_es = "bonett"}. Under \code{"bonett"} the standard error is converted
-#'   here (\code{raw_se = bonett_se * (1 - rho)}), so the \code{*_se} columns of
-#'   those functions can be passed straight through.
-#' @param n_sample sample size. It is needed for the standard error and the interval
-#'   of the SEM in both cases described in Details; without it they are \code{NA}.
-#' @param icc_se standard error of the reliability coefficient (optional), on the
-#'   coefficient scale by default. If it comes from the \code{*_se} column of
-#'   \code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} or
-#'   \code{\link{es_from_omega}} under their default \code{*_to_es = "bonett"}, set
-#'   \code{icc_se_scale = "bonett"}. Supplying it treats the coefficient as an
-#'   external estimate, independent of \code{sd}; leave it out when both come from
-#'   the same sample (see Details).
-#' @param n_measurements k, the number of measurements behind the reliability (at
-#'   least 2), used when \code{icc_se} is not supplied, and to convert an
-#'   average-measures ICC (see \code{icc_type}). For a test-retest or
-#'   inter-rater ICC it is the number of occasions or raters, and the default 2 is
-#'   right. For alpha or omega, set it to the number of items, \code{n_items}: under
-#'   the strict model the residual behind the SEM then has \eqn{(n - 1)(k - 1)}
-#'   degrees of freedom, and the default 2 would give an SEM standard error
-#'   \eqn{\sqrt{k - 1}} times the model's (6.8 times at 47 items). That model is
-#'   optimistic for Likert items (see Details). The SEM itself does not depend on k.
-#' @param icc_type for an ICC, its type, as in \code{\link{es_from_icc}}:
-#'   \code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It
-#'   decides how the check on \code{icc_se} described in Details reads the standard
-#'   error. An average-measures type (\code{"ICC(2,k)"}, \code{"ICC(3,k)"},
-#'   \code{"average measures"}) describes the mean of k measurements: the ICC is first
-#'   converted to a single-measurement ICC with the inverse Spearman-Brown formula
-#'   \eqn{ICC_1 = ICC_k / (k - (k - 1) ICC_k)}, with k = \code{n_measurements}, and
-#'   \code{icc_se} is converted with it, as in \code{\link{es_from_sd_reliability}}.
-#'   \code{sd} is then the SD of a single score, and the SEM that of a single
-#'   measurement. A label that gives the number of measurements, such as
-#'   \code{"ICC(2,3)"}, supplies k when \code{n_measurements} is not given. Without
-#'   either, or when the label and \code{n_measurements} give two different numbers,
-#'   such a row gives \code{NA}, with a warning. Leave \code{icc_type} out for an alpha
-#'   or an omega passed as
-#'   \code{reliability}.
+#' @param sd Standard deviation of the scores
+#' @param icc Reliability coefficient of the scores. The formula holds for any
+#'   reliability, so an alpha or an omega can be given here or as `reliability`
+#' @param reliability Alias of `icc`, for an alpha or an omega. Supply one of the two
+#' @param reliability_se Alias of `icc_se`
+#' @param icc_se_scale Scale of `icc_se`, `"raw"` (the default, the scale of the
+#'   coefficient) or `"bonett"` (the \eqn{\ln(1 - \rho)} scale). With `"bonett"`, the
+#'   standard error that [es_from_icc()], [es_from_cronbach_alpha()] or [es_from_omega()]
+#'   return under their default scale can be passed as it is
+#' @param n_sample Sample size. Without it, the standard error and the interval of the SEM
+#'   are `NA`
+#' @param icc_se Standard error of the reliability coefficient, optional. Supplying it
+#'   treats the coefficient as an estimate independent of `sd`, so leave it out when both
+#'   come from the same sample (see Details)
+#' @param n_measurements Number k of measurements behind the reliability, at least 2. For
+#'   a test-retest or inter-rater ICC it is the number of occasions or raters, and the
+#'   default 2 is right. For an alpha or an omega, set it to the number of items,
+#'   `n_items`, because the residual then has \eqn{(n - 1)(k - 1)} degrees of freedom. The
+#'   SEM itself does not depend on k
+#' @param icc_type Type of an ICC, as in [es_from_icc()], `"agreement"` (the default) or
+#'   `"consistency"`. It sets how the check on `icc_se` reads the standard error, and an
+#'   average-measures type is converted first (see Details). Leave it out for an alpha or
+#'   an omega
 #'
 #' @details
-#' The standard error of measurement is
-#'
+#' ## Standard error of the SEM
+#' The SEM is
 #' \deqn{SEM = SD \times \sqrt{1 - ICC}}
+#' and its variance is computed in one of two ways.
 #'
-#' Its sampling variance is computed in one of two ways:
-#'
-#' 1. When \code{icc_se} is supplied, the ICC is treated as an estimate independent of
-#' the SD, and the delta method is used:
+#' When `icc_se` is supplied, the ICC is treated as independent of the SD, and the delta
+#' method gives
 #' \deqn{Var(SEM) = \frac{SD^2}{4(1 - ICC)} \times Var(ICC) + (1 - ICC) \times Var(SD)}
-#' with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}. The
-#' interval is then the Wald interval \eqn{SEM \pm 1.96 \times SE}, truncated at 0.
+#' with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}. The interval
+#' is the Wald interval, truncated at 0.
 #'
-#' 2. When \code{icc_se} is not supplied, the ICC and the SD are taken to come from the
-#' same sample. The SEM is then the residual root mean square of that sample, on
-#' \eqn{df = (n - 1)(k - 1)} degrees of freedom with k = \code{n_measurements}:
+#' When `icc_se` is not supplied, the ICC and the SD are taken to come from the same
+#' sample, and the SEM is the residual root mean square of that sample. It has
+#' \eqn{df = (n - 1)(k - 1)} degrees of freedom, with k = `n_measurements`, so
 #' \deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}
 #' and the interval is the exact chi-square interval
 #' \deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}
-#' Treating a same-sample SD and ICC as independent, as in case 1, would overstate the
-#' variance.
 #'
+#' ## Absolute-agreement ICCs
 #' The second case is exact for a consistency ICC(3,1). For an absolute-agreement
-#' ICC(2,1), the default of \code{\link{es_from_icc}}, \eqn{SD^2 (1 - ICC)} also
-#' contains the systematic variance between raters or occasions, which rests on only
-#' \eqn{k - 1} degrees of freedom. The standard error and the interval are then too
-#' small, more so as n grows, and are best read as a lower bound on the uncertainty.
+#' ICC(2,1), the default of [es_from_icc()], \eqn{SD^2 (1 - ICC)} also contains the
+#' systematic variance between raters or occasions.
 #'
-#' For an alpha or an omega taken from the same table as the SD, do not pass
-#' \code{icc_se}, although \code{es_from_cronbach_alpha()} and \code{es_from_omega()}
-#' return one: set \code{n_measurements = n_items} instead. The strict model behind it
-#' is optimistic for skewed items (see \code{\link{es_from_sem}}).
+#' That variance rests on only k - 1 degrees of freedom, so the standard error and the
+#' interval are too small, more so as n grows. They are best read as a lower bound on the
+#' uncertainty.
 #'
-#' \code{compute_sem()} warns when a supplied \code{icc_se} looks like a standard error
-#' on a transformed scale: when it is above \eqn{1 - \rho}, or, for an alpha, an omega or
-#' a consistency ICC with \code{n_sample} known, above \eqn{3 (1 - \rho) / \sqrt{n - 2}},
-#' more than their usual standard error formulas give in a sample of that size. An
-#' absolute-agreement ICC, the default \code{icc_type}, is checked against
-#' \eqn{1 - \rho} only: when raters or occasions differ systematically its standard
-#' error stays large however big the sample. The warning can misfire when the
-#' reliability comes from a much smaller sample than \code{sd}. The value is always used
-#' as given.
+#' ## Alpha and omega
+#' For an alpha or an omega taken from the same table as the SD, do not pass the `icc_se`
+#' that [es_from_cronbach_alpha()] and [es_from_omega()] return. Set
+#' `n_measurements = n_items` instead, although the strict model behind it is optimistic
+#' for skewed items (see [es_from_sem()]).
 #'
-#' With \code{n_measurements = 1} the degrees of freedom are zero, and the SE and the
-#' interval are \code{NA}, with a warning. An ICC above 1 gives \code{NA} for the SEM,
-#' its SE and its interval, with a warning.
+#' ## Average-measures ICCs
+#' An average-measures type (`"ICC(2,k)"`, `"ICC(3,k)"`, `"average measures"`) is first
+#' converted to a single-measurement ICC with the inverse Spearman-Brown formula, and
+#' `icc_se` with it. The SD is then that of a single score, and the SEM that of a single
+#' measurement.
+#'
+#' A label such as `"ICC(2,3)"` gives k when `n_measurements` is missing. Without k, or
+#' when the label and `n_measurements` disagree, the result is `NA` with a warning.
+#'
+#' ## Checks
+#' A warning says when `icc_se` looks like a standard error on a transformed scale, above
+#' \eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha, an omega or a
+#' consistency ICC with `n_sample` known. An absolute-agreement ICC is checked against
+#' \eqn{1 - \rho} only, because its standard error stays large in any sample when raters
+#' differ systematically.
+#'
+#' The warning can misfire when the reliability comes from a much smaller sample than
+#' `sd`, and the value is always used as given
 #'
 #' @export compute_sem
 #'
@@ -197,7 +179,8 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' @md
 #'
 #' @return
-#' A data.frame with the SEM, its standard error and 95% CI.
+#' A data frame with the SEM (`sem`), its standard error (`sem_se`) and the bounds of its
+#' 95% confidence interval (`sem_ci_lo`, `sem_ci_up`)
 #'
 #' @examples
 #' compute_sem(sd = 10, icc = 0.85, n_sample = 100)
@@ -415,7 +398,7 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 }
 
 
-#' Compute Smallest Detectable Change (SDC) from SEM
+#' Compute a smallest detectable change
 #'
 #' Computes one study's smallest detectable change, \eqn{SDC = z \sqrt{2} \times SEM},
 #' with a standard error and a confidence interval. For an SDC derived from a pooled
@@ -544,88 +527,80 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
   es
 }
 
-#' Back-transform a pooled reliability estimate to the coefficient scale
+#' Back-transform a pooled reliability coefficient
 #'
-#' Maps pooled (or per-study) reliability estimates from the analysis scale back to
-#' the coefficient scale, with their confidence and prediction intervals, and swaps
-#' the bounds where the scale requires it. Use it rather than
-#' \code{metafor::transf.iabt}, which returns a pooled reliability of exactly 0 on this
-#' package's default scale, the transformed scale of Bonett (2002),
-#' \eqn{\ln(1 - \rho)} (see Details).
+#' @description
+#' Maps reliability estimates, pooled or per study, from the analysis scale back to the
+#' scale of the coefficient, with their confidence and prediction intervals. The bounds
+#' are swapped where the scale requires it.
 #'
-#' @param x a numeric vector of estimates on the analysis scale, OR an
-#'   \code{rma}/\code{rma.mv} object returned by \code{metafor}, OR the output of
-#'   \code{metafor::predict.rma()}. A fit with one between-study variance per level of a
-#'   factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
-#'   \code{scale}) is refused, as in \code{\link{reliability_heterogeneity}}: it has no
-#'   single prediction interval.
-#' @param ci_lo lower confidence bound(s) on the analysis scale. Ignored when
-#'   \code{x} is an \code{rma} or \code{predict.rma} object.
-#' @param ci_up upper confidence bound(s) on the analysis scale. Ignored when
-#'   \code{x} is an \code{rma} or \code{predict.rma} object.
-#' @param method the transformation that produced \code{x}, i.e. the value passed
-#'   as \code{alpha_to_es} / \code{icc_to_es} in \code{\link{convert_df}}. Must be
-#'   one of \code{"bonett"} (default), \code{"raw"}, \code{"hakstian_whalen"} or, for an
-#'   ICC, \code{"fisher_tf"}. Only the Bonett scale swaps the confidence bounds; the
-#'   Hakstian-Whalen scale is stored in metafor's increasing orientation and does not,
-#'   nor does the Fisher scale.
-#' @param n_measurements the number of measurements k behind the ICCs, required by
-#'   \code{method = "fisher_tf"} only: the inverse of Fisher's transformation is
-#'   \eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}. One number, the k shared by the pool
-#'   (2 for a test-retest ICC), or one per estimate when \code{x} is numeric.
-#' @param pi_type how the prediction interval of an \code{rma} fit is built, passed to
-#'   \code{predict(x, pi.type = )}: \code{"riley"} (default), a t distribution with
-#'   k - 2 degrees of freedom (Higgins, Thompson & Spiegelhalter 2009; Riley et al.
-#'   2011); \code{"default"}, metafor's own (z under \code{test = "z"}, t with k - 1
-#'   degrees of freedom under \code{test = "knha"}); or metafor's \code{"simple"} and
-#'   \code{"t"}. Ignored when \code{x} is numeric or \code{predict()} output, which
-#'   carries its own interval.
+#' Use it rather than `metafor::transf.iabt`. On the default scale of this package,
+#' `transf.iabt` returns a pooled reliability of exactly 0 (see Details).
+#'
+#' @param x Estimates on the analysis scale, as a numeric vector, an `rma` or `rma.mv`
+#'   object of metafor, or the output of `metafor::predict.rma()`. A fit with one
+#'   between-study variance per level of a factor, such as `struct = "DIAG"`, or a
+#'   location-scale model is refused, because it has no single prediction interval
+#' @param ci_lo Lower confidence bounds on the analysis scale, ignored for an `rma` or
+#'   `predict.rma` object
+#' @param ci_up Upper confidence bounds on the analysis scale, ignored for an `rma` or
+#'   `predict.rma` object
+#' @param method Transformation that produced `x`, the value of `alpha_to_es`,
+#'   `omega_to_es` or `icc_to_es` in [convert_df()]. One of `"bonett"` (the default),
+#'   `"raw"`, `"hakstian_whalen"` or, for an ICC, `"fisher_tf"`
+#' @param n_measurements Number k of measurements behind the ICCs, needed by
+#'   `method = "fisher_tf"` only. One number for the pool (2 for a test-retest ICC), or
+#'   one per estimate when `x` is numeric
+#' @param pi_type How the prediction interval of an `rma` fit is built, passed to
+#'   `predict(x, pi.type = )`. `"riley"` (the default) uses a t distribution with k - 2
+#'   degrees of freedom (Higgins, Thompson & Spiegelhalter, 2009, and Riley et al.,
+#'   2011), and `"default"` the interval of metafor. The `"simple"` and `"t"` types of
+#'   metafor are accepted too, and the argument is ignored when `x` is numeric or the
+#'   output of `predict()`
 #'
 #' @details
-#' Under the default \code{"bonett"} scale, \code{\link{convert_df}} returns
-#' \eqn{T = \ln(1 - \rho)}, so the coefficient is recovered with
-#'
+#' ## The Bonett scale
+#' Under the default `"bonett"` scale, [convert_df()] returns \eqn{T = \ln(1 - \rho)}, so
+#' the coefficient is recovered with
 #' \deqn{\rho = 1 - \exp(T)}
 #'
-#' This map is decreasing, so the confidence bounds swap: the upper bound on
-#' the \eqn{T} scale is the lower bound on the reliability scale. Getting the swap
-#' wrong is easy and silent: the interval still looks like an interval. This function
-#' does the swap for you.
+#' This map is decreasing, so the upper bound on the \eqn{T} scale is the lower bound of
+#' the reliability. A wrong swap goes unnoticed, because the interval still looks like an
+#' interval, so this function makes it.
 #'
-#' Do not use \code{metafor::transf.iabt} on \code{metaConvert} output: it is not a
-#' valid back-transformation for it. \code{transf.iabt} computes
-#' \eqn{1 - \exp(-x)} and then sets negative inputs to zero, because
-#' \code{metafor}'s \code{measure = "ABT"} stores \eqn{-\ln(1 - \rho)}, whereas
-#' \code{metaConvert} follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}. The
-#' standard errors are identical but every sign is opposite. For any coefficient
-#' between 0 and 1, \code{metaConvert}'s values are negative, so \code{transf.iabt}
-#' maps the whole pool to exactly 0, with no error, no warning and no \code{NA}.
+#' ## Why not transf.iabt
+#' `metafor::transf.iabt` computes \eqn{1 - \exp(-x)} and sets negative inputs to 0,
+#' because the `measure = "ABT"` of metafor stores \eqn{-\ln(1 - \rho)}. This package
+#' follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}, with the same standard errors
+#' and every sign opposite.
 #'
-#' A negative back-transformed reliability is returned as computed rather than
-#' clamped. A negative Cronbach's alpha is unusual but mathematically possible
-#' (negative average inter-item covariance), and flooring it at zero would hide the
-#' extraction problem worth seeing.
+#' For any coefficient between 0 and 1, the values of this package are negative, so
+#' `transf.iabt` maps the whole pool to exactly 0, with no error, warning or `NA`
 #'
-#' Under \code{method = "raw"} the analysis scale already is the coefficient scale,
-#' so values pass through unchanged and the bounds are not swapped. All four methods
-#' are accepted, so the same reporting code works whichever \code{alpha_to_es} /
-#' \code{icc_to_es} was used.
+#' ## Other scales
+#' Under `"raw"` the analysis scale is already the scale of the coefficient, so the values
+#' pass through and the bounds keep their order. The Hakstian-Whalen scale is stored in the
+#' increasing orientation of metafor, so its bounds keep their order too.
 #'
-#' Under \code{method = "fisher_tf"} (an ICC pooled on Fisher's normalising scale,
-#' \code{icc_to_es = "fisher_tf"}) the inverse is
-#' \eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}, increasing, so the bounds keep their
-#' order, and it needs the k of the pool: the transform depends on k, so a pool on this
-#' scale should hold one k. At \code{k = 2} it is \code{tanh()}. A prediction interval on
-#' this scale stays within \eqn{(-1/(k - 1), 1)}, the range of a single-measurement ICC,
-#' which the Bonett scale does not respect.
+#' Under `"fisher_tf"`, for an ICC pooled on the Fisher scale, the inverse is
+#' \eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}. It is increasing, it needs the one k of the
+#' pool, and at k = 2 it is `tanh()`.
 #'
-#' For an \code{rma} fit, the prediction interval is computed with
-#' \code{pi_type}, t with k - 2 degrees of freedom by default. At the 3 to 10 studies
-#' of a typical reliability pool this interval is wide, often uninformative below
-#' k = 5 (t_1 = 12.7, t_2 = 4.3). On the Bonett scale its lower bound can also map
-#' below the range of the coefficient (an ICC below -1/(k - 1)). The values are
-#' returned as computed, since a clamped bound would look informative when it is not.
-#' When k is that small, report the observed range of the coefficients instead.
+#' On this scale a prediction interval never falls below \eqn{-1/(k - 1)}. On the Bonett
+#' scale it can, although no single-measurement ICC lies below that value.
+#'
+#' ## Negative values and small pools
+#' A negative reliability is returned as computed, not set to 0. A negative Cronbach's
+#' alpha is unusual but possible, with a negative average covariance between items, and a
+#' floor at 0 would hide an extraction problem.
+#'
+#' For an `rma` fit, the prediction interval follows `pi_type`, a t distribution with
+#' k - 2 degrees of freedom by default. With the 3 to 10 studies of a typical reliability
+#' pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}).
+#'
+#' On the Bonett scale its lower bound can also fall below the range of the coefficient,
+#' and it is returned as computed. With so few studies, report the observed range of the
+#' coefficients instead.
 #'
 #' @export reliability_backtransform
 #'
@@ -644,11 +619,10 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' @md
 #'
 #' @return
-#' A data.frame with the back-transformed reliability and its interval
-#' (\code{reliability}, \code{reliability_ci_lo}, \code{reliability_ci_up}).
-#' When \code{x} is an \code{rma} object or \code{predict.rma} output that
-#' carries a prediction interval, \code{reliability_pi_lo} and
-#' \code{reliability_pi_up} are added.
+#' A data frame with the reliability and its confidence interval (`reliability`,
+#' `reliability_ci_lo`, `reliability_ci_up`). With an `rma` object or the output of
+#' `predict.rma()` that has a prediction interval, `reliability_pi_lo` and
+#' `reliability_pi_up` are added.
 #'
 #' @examples
 #' # A per-study summary() column on the Bonett scale
@@ -905,7 +879,7 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
   invisible(TRUE)
 }
 
-#' Heterogeneity of a pooled reliability on the coefficient scale
+#' Describe the heterogeneity of a pooled reliability
 #'
 #' Reports what a reliability pool's heterogeneity means in coefficient units: the
 #' spread of the true reliabilities, and the share of populations in which the
@@ -1039,7 +1013,7 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 }
 
 
-#' Stratified alpha of a total score from its subscales
+#' Compute the stratified alpha of a total score from its subscales
 #'
 #' The internal consistency of a total score that is the sum of subscales, from the
 #' subscales' alphas and standard deviations and the total score's standard deviation,
@@ -1177,7 +1151,7 @@ alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NUL
 }
 
 
-#' Caliper diagnostic: reported reliability values bunched just above a cut-off
+#' Check whether reported reliabilities bunch just above a cut-off
 #'
 #' Counts the reported coefficients just below and just above conventional cut-offs
 #' (0.70, 0.80, 0.90) and compares the share above with the share the local density of

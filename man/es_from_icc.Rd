@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_ICC.R
 \name{es_from_icc}
 \alias{es_from_icc}
-\title{Convert an intraclass correlation coefficient (ICC) into an effect size measure}
+\title{Convert an intraclass correlation coefficient}
 \usage{
 es_from_icc(
   icc,
@@ -17,157 +17,167 @@ es_from_icc(
 )
 }
 \arguments{
-\item{icc}{intraclass correlation coefficient value}
+\item{icc}{Intraclass correlation coefficient}
 
-\item{n_sample}{total sample size (number of subjects)}
+\item{n_sample}{Number of subjects}
 
-\item{n_measurements}{number of measurements or raters}
+\item{n_measurements}{Number of measurements or raters, k}
 
-\item{icc_type}{ICC type: \code{"agreement"} (default) for an absolute-agreement ICC
-such as ICC(2,1); \code{"consistency"} for a consistency ICC such as ICC(3,1).
-Matching ignores case and punctuation, so \code{"ICC(2,1)"} and
-\code{"absolute agreement"} are read as the first and \code{"ICC(3,1)"} as the
-second, and a label may combine several such terms, separated by spaces or by
-punctuation (\code{"ICC(3,1) consistency"}). The model (one-way, two-way random or
-two-way mixed effects) and the definition (absolute agreement or consistency) are
-separate choices (McGraw & Wong, 1996), so a label such as \code{"two-way mixed
-effects, absolute agreement, single rater"} is read by its definition. A one-way
-model has absolute agreement only. A two-way model named without its definition is
-flagged and read as absolute agreement, the default. With average measures named
-beside it, the unit still applies and the ICC is converted to a single-measurement
-ICC: \code{"Two-Way Random, Average Measures"} is read as absolute agreement and
-\code{"Two-Way Mixed, Average Measures"} as consistency, the definition most often
-used with a two-way mixed model (Shrout & Fleiss, 1979). Average-measures types
-(\code{"average"}, \code{"ICC(2,k)"}, \code{"ICC(3,k)"}, McGraw & Wong's
-\code{"ICC(k)"}, a code such as \code{"ICC(2,3)"} or \code{"ICC 2,3"} for the mean of
-three ratings, or \code{"multiple raters"} as in Koo & Li, 2016) are also accepted, and
-are converted to a single-measurement ICC with k = \code{n_measurements} (see
-Details). A label that gives the number of measurements as a whole number, such as
-\code{"ICC(2,3)"} or \code{"average of 3 raters"}, supplies k when
-\code{n_measurements} is missing; a range or a decimal (\code{"average of 2-3
-raters"}) supplies none.}
+\item{icc_type}{Type of the ICC, \code{"agreement"} (the default) for an absolute-agreement
+ICC such as ICC(2,1), or \code{"consistency"} for a consistency ICC such as ICC(3,1).
+Labels from papers and software are read too, and an average-measures ICC is
+converted to a single-measurement ICC (see Details)}
 
-\item{icc_se}{standard error of the ICC, on the natural (raw ICC) scale. Optional.
-When supplied, it takes precedence over the \eqn{(n, k)} formula.}
+\item{icc_se}{Standard error of the ICC, on the ICC scale. It takes precedence over the
+interval and the formula}
 
-\item{icc_ci_lo}{lower bound of the 95\% confidence interval of the ICC (natural scale)}
+\item{icc_ci_lo}{Lower bound of the 95\% confidence interval of the ICC}
 
-\item{icc_ci_up}{upper bound of the 95\% confidence interval of the ICC (natural scale)}
+\item{icc_ci_up}{Upper bound of the 95\% confidence interval of the ICC}
 
-\item{icc_to_es}{method used to compute the effect size from ICC: \code{"bonett"}
-(default), \code{"raw"} or \code{"fisher_tf"} (Fisher's normalising transformation,
-see Details).}
+\item{icc_to_es}{Analysis scale, \code{"bonett"} (the default), \code{"raw"} or \code{"fisher_tf"}
+(see Details)}
 
-\item{agreement_se}{what to do with the standard error computed from n and k for
-an absolute-agreement ICC. \code{"compute"} (default) returns it. \code{"drop"}
-returns \code{NA} instead, so that the row is left out of the pool, for example in
-a sensitivity analysis. The effect size, and any standard error that the study
-reported, are kept. See Details for why this standard error is too small.
-\code{\link{convert_df}} offers the same choice as \code{icc_agreement_se}.
-Consistency ICCs are unaffected.}
+\item{agreement_se}{What to do with the standard error that the formula gives an
+absolute-agreement ICC. \code{"compute"} (the default) returns it, and \code{"drop"} returns
+\code{NA} so that the row is not pooled. The estimate and a reported standard error are
+kept either way, and \code{\link[=convert_df]{convert_df()}} offers the same choice as \code{icc_agreement_se}}
 }
 \value{
-A data.frame with the ICC on the \code{icc_to_es} scale, its standard error and
-confidence interval, and the inputs used.
+A data frame with the ICC on the \code{icc_to_es} scale, its standard error and confidence
+interval, and the inputs used
 
 \tabular{ll}{
 \code{natural effect size measure} \tab icc, returned as ln(1 - icc) under the default \code{icc_to_es = "bonett"}, as its Fisher z under \code{"fisher_tf"}\cr
 \tab \cr
 \code{converted effect size measure} \tab N/A\cr
 \tab \cr
-\code{required input data} \tab icc + (icc_se, or icc_ci_lo and icc_ci_up, or n_sample and n_measurements); n_measurements is also needed under icc_to_es = "fisher_tf"\cr
+\code{required input data} \tab icc + (icc_se, or icc_ci_lo and icc_ci_up, or n_sample and n_measurements), and n_measurements under icc_to_es = "fisher_tf"\cr
 \tab \cr
 }
 
-The \code{icc_se_source} column says where the standard error came from:
-\code{"reported_se"}, \code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when
-none could be obtained. A reported confidence interval is returned at its own
-bounds on the analysis scale (in reverse order on the Bonett scale).
+The \code{icc_se_source} column gives the source of the standard error, \code{"reported_se"},
+\code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when there is none. A reported confidence
+interval is returned at its own bounds on the analysis scale, in reverse order on the
+Bonett scale.
 }
 \description{
-Puts an ICC on the analysis scale chosen by \code{icc_to_es}. The default is the
-transformed scale of Bonett (2002), \eqn{\ln(1 - ICC)}, called the Bonett scale
-below. The standard error is taken, in this order, from the reported standard
-error, the reported confidence interval, or a formula in the sample size n and
-the number of measurements k (the \eqn{(n, k)} formula). For an
-absolute-agreement ICC, the default \code{icc_type}, that formula gives a standard
-error that is too small when raters or occasions differ systematically, and more
-so as n grows. No transformation corrects it. Supply the study's own standard
-error or interval when it reports one (see Details).
+Puts an ICC on the analysis scale chosen by \code{icc_to_es}. The default is the scale of
+Bonett (2002), \eqn{\ln(1 - ICC)}, called the Bonett scale below.
+
+The standard error comes from the reported standard error, then from the reported
+interval, then from a formula in the sample size n and the number of measurements k.
+For an absolute-agreement ICC, the default, this formula gives a standard error that is
+too small when raters or occasions differ systematically (see Details).
 }
 \details{
-Three analysis scales are available through \code{icc_to_es}:
-\itemize{
-\item \code{"bonett"} (default): \eqn{T = \ln(1 - ICC)}, with
+\subsection{Analysis scales}{
+
+Three analysis scales are available through \code{icc_to_es}. The default, \code{"bonett"},
+analyses \eqn{T = \ln(1 - ICC)}, with the standard error of Bonett (2002) and of
+Donner and Eliasziw (1987)
 \deqn{T\_se = \sqrt{\frac{2 (1 + (k-1) ICC)^2}{k (k - 1)(n - 1)}}}
-(Bonett, 2002; Donner & Eliasziw, 1987).
-\item \code{"raw"}: the ICC itself, with \eqn{1 - ICC} times that standard error.
-\item \code{"fisher_tf"}: Fisher's transformation of an ICC with k measurements
-per subject (Bhat & Beretvas, 2026),
+
+\code{"raw"} analyses the ICC itself, with \eqn{1 - ICC} times that standard error.
+\code{"fisher_tf"} analyses the Fisher transformation of an ICC with k measurements per
+subject (Bhat & Beretvas, 2026)
 \deqn{Z_F = \frac{1}{2} \ln\frac{1 + (k - 1) ICC}{1 - ICC}}
 \deqn{Z\_se = \sqrt{\frac{1}{2}\left(\frac{1}{n - 1} + \frac{1}{n (k - 1)}\right)}}{Z_se = sqrt((1/(n - 1) + 1/(n (k - 1)))/2)}
-At k = 2 it is \eqn{atanh(ICC)}, the transformation that version 1.0 of the
-COSMIN user manual suggests for pooling ICCs (Mokkink et al., 2018), with a
-slightly different variance. The variance does not depend on the ICC, and Bhat
-and Beretvas found it the most accurate weight for pooling ICCs. For a
-consistency ICC, \eqn{Z_F} is half the logarithm of the ANOVA F ratio, and its
-exact variance, \eqn{(\psi'((n - 1)/2) + \psi'((n - 1)(k - 1)/2))/4} with
-\eqn{\psi'} the trigamma function, is used in place of the large-sample formula
-above, which an agreement ICC keeps. The estimate
-itself needs \code{n_measurements}, and a pool on this scale should hold one k,
-which \code{\link{reliability_backtransform}} and
-\code{\link{reliability_heterogeneity}} take to map a pooled value back.
-}
-Only the Fisher scale keeps a back-transformed interval above \eqn{-1/(k - 1)},
-which matters in pools of few studies.
 
-The standard error comes from \code{icc_se} if given, then from the confidence
-interval (transformed bound by bound, so an asymmetric interval keeps its shape),
-and otherwise from the formula. A study reporting \emph{"ICC 0.94, 95\% CI 0.86 to
-0.98"} can therefore be pooled without its sample size. A row with none of the three
-keeps its estimate with \code{icc_se = NA}, and \code{summary()} leaves it out of the
-pool.
+At k = 2 this transformation is \eqn{atanh(ICC)}, the one that version 1.0 of the
+COSMIN user manual suggests for pooling ICCs (Mokkink et al., 2018). Its variance does
+not depend on the ICC, and Bhat and Beretvas found it the most accurate weight for
+pooling ICCs.
+
+For a consistency ICC, \eqn{Z_F} is half the logarithm of the ANOVA F ratio. Its exact
+variance, \eqn{(\psi'((n - 1)/2) + \psi'((n - 1)(k - 1)/2))/4} with \eqn{\psi'} the
+trigamma function, then replaces the formula above.
+
+The Fisher estimate needs \code{n_measurements}, and a pool on this scale should hold one k
+for \code{\link[=reliability_backtransform]{reliability_backtransform()}} and \code{\link[=reliability_heterogeneity]{reliability_heterogeneity()}} to map it back.
+Only this scale keeps the back-transformed interval of a small pool above
+\eqn{-1/(k - 1)}.
+}
+
+\subsection{Standard error}{
+
+The standard error comes from \code{icc_se}, then from the confidence interval, then from
+the formula. A study that reports "ICC 0.94, 95\% CI 0.86 to 0.98" can therefore be
+pooled without its sample size.
+
+The interval is transformed bound by bound, so an asymmetric interval keeps its shape.
+A row with none of the three keeps its estimate with \code{icc_se = NA}, and
+\code{\link[=summary.metaConvert]{summary.metaConvert()}} does not pool it.
+}
+
+\subsection{Absolute-agreement ICCs}{
 
 The formula is exact at leading order for a consistency ICC(3,1). For an
-absolute-agreement ICC(2,1), the default \code{icc_type}, it assumes that raters or
-occasions do not differ systematically. When they do, the estimator depends on a
-between-rater mean square with only \eqn{k - 1} degrees of freedom, and the standard
-error is too small. Coverage degrades as n grows, because the true sampling error
-barely shrinks while the computed standard error falls like \eqn{1/\sqrt{n}}, so a
-large agreement study gets too much weight. Summary data do not report the rater
-variance, so no scale corrects this. Supply the study's own \code{icc_se} or
-interval when there is one.
-Otherwise \code{agreement_se = "drop"} (\code{icc_agreement_se} in
-\code{\link{convert_df}}) leaves the row out of the pool, for example in a
-sensitivity analysis. \code{summary(flags = TRUE)} adds a note to every agreement
-row. If the raters are known to be exchangeable, the default \code{"compute"} is
-right.
+absolute-agreement ICC(2,1), it assumes that raters or occasions do not differ
+systematically.
 
-An average-measures ICC (ICC(2,k) or ICC(3,k)) describes the mean of k
-measurements. It is converted to a single-measurement ICC with the inverse
-Spearman-Brown formula
+When they do, the estimator depends on a mean square between raters with only k - 1
+degrees of freedom, and the standard error is too small. Coverage degrades as n grows,
+because the computed standard error falls like \eqn{1/\sqrt{n}} while the true sampling
+error barely shrinks.
+
+Summary data do not report the rater variance, so no scale corrects this. Supply the
+standard error or the interval of the study when it reports one.
+
+Otherwise \code{agreement_se = "drop"} excludes the row from the pool, for example in a
+sensitivity analysis. The default \code{"compute"} is right when the raters are
+exchangeable.
+}
+
+\subsection{Labels of \code{icc_type}}{
+
+Matching ignores case and punctuation, and a label may combine several terms. The model
+(one-way, two-way random or two-way mixed) and the definition (absolute agreement or
+consistency) are separate choices (McGraw & Wong, 1996), so a label is read by its
+definition.\tabular{ll}{
+   Label \tab Read as \cr
+   \code{"ICC(2,1)"}, \code{"absolute agreement"}, \code{"two-way mixed, absolute agreement, single rater"} \tab Absolute agreement \cr
+   \code{"ICC(3,1)"}, \code{"consistency"} \tab Consistency \cr
+   A one-way model \tab Absolute agreement, its only definition \cr
+   A two-way model without its definition \tab Absolute agreement, the default, with a flag \cr
+   \code{"Two-Way Random, Average Measures"} \tab Absolute agreement of average measures \cr
+   \code{"Two-Way Mixed, Average Measures"} \tab Consistency of average measures, the definition most often used with this model (Shrout & Fleiss, 1979) \cr
+   A one-way and a two-way model in one label \tab Not read, flagged and read as the default \cr
+   \code{"average"}, \code{"ICC(2,k)"}, \code{"ICC(3,k)"}, \code{"ICC(k)"}, \code{"multiple raters"} (Koo & Li, 2016) \tab Average measures \cr
+   \code{"ICC(2,3)"}, \code{"ICC 2,3"}, \code{"average of 3 raters"} \tab Average of 3 measurements, so k = 3 \cr
+}
+
+}
+
+\subsection{Average-measures ICCs}{
+
+An average-measures ICC describes the mean of k measurements. It is converted to a
+single-measurement ICC with the inverse Spearman-Brown formula
 \deqn{ICC_1 = \frac{ICC_k}{k - (k - 1) ICC_k}}
-which needs k, the number of measurements averaged. It is \code{n_measurements}, or
-the number in a label such as \code{"ICC(2,3)"}, which by definition is the number of
-ratings averaged (Shrout & Fleiss, 1979). Without either, the row is set to \code{NA},
-with a warning (a flag in \code{\link{convert_df}}), and so is a row whose label and
-\code{n_measurements} give two different numbers, since which one is right cannot be
-told. Entered as a single-measurement
-ICC, an ICC(2,k) would overstate the
-reliability by up to 1.9 log units with an almost unchanged standard error, so
-nothing downstream would reveal it. An average-measures estimate or limit can be
-below -1 before the conversion. A single-measurement ICC below the lowest value its
-k allows (\eqn{-1/(k - 1)} for a consistency ICC, slightly lower for an agreement
-ICC) is set to \code{NA}.
 
-Under the default \code{icc_to_es = "bonett"}, the returned \code{icc} and
-\code{icc_se} are on the \eqn{\ln(1 - ICC)} scale: the example below returns
-\code{icc = -1.609} for an ICC of 0.80. To pass this \code{icc_se} to
-\code{\link{compute_sem}}, set \code{icc_se_scale = "bonett"} there and give it the
-single-measurement ICC returned here, \eqn{1 - \exp(icc)}, or multiply \code{icc_se}
-by \eqn{\exp(icc)}, which is 1 minus that ICC. For an average-measures ICC this is
-not the value you entered, since the returned ICC and its standard error are those of
-a single measurement.
+The k of this formula is \code{n_measurements}, or the number in a label such as
+\code{"ICC(2,3)"}. By definition this number counts the ratings averaged (Shrout & Fleiss,
+1979).
+
+Without k, or when the label and \code{n_measurements} give two numbers, the row is set to
+\code{NA} with a warning. Entered as a single-measurement ICC, an ICC(2,k) would overstate
+the reliability by up to 1.9 log units with an almost unchanged standard error.
+
+Before the conversion an average-measures estimate or limit can be below -1, and after
+it a single-measurement ICC below the lowest value its k allows is set to \code{NA}. That
+value is \eqn{-1/(k - 1)} for a consistency ICC and slightly lower for an agreement ICC.
+}
+
+\subsection{Scale of the output}{
+
+Under the default \code{icc_to_es = "bonett"}, the returned \code{icc} and \code{icc_se} are on the
+\eqn{\ln(1 - ICC)} scale. The example below returns \code{icc = -1.609} for an ICC of 0.80.
+
+To pass this \code{icc_se} to \code{\link[=compute_sem]{compute_sem()}}, set \code{icc_se_scale = "bonett"} there and give
+it the single-measurement ICC returned here, \eqn{1 - \exp(icc)}. For an
+average-measures ICC this differs from the value entered, because the returned ICC and
+its standard error are those of a single measurement.
+}
 }
 \examples{
 es_from_icc(

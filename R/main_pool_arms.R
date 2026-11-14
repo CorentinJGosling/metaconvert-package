@@ -1,147 +1,85 @@
-#' Pool or split arms in multi-arm trials
+#' Pool or split the arms of a study with more than two arms
 #'
-#' Removes the dependency created when several arms of a trial share one control
-#' (or experimental) arm, before the effect sizes are computed with
-#' [convert_df()]: the arms are either pooled into one or the shared arm is split
-#' across the comparisons.
+#' @description
+#' In a study with more than two arms, several comparisons can share one control arm
+#' (or one experimental arm). These comparisons are then not independent.
 #'
-#' @param x a data frame in the wide format used by [convert_df()].
-#' @param study_id character string: column name identifying which rows belong
-#'   to the same multi-arm trial.
-#' @param pool_side name of the column that marks each row of a multi-arm trial
-#'   with the side that has several arms: `"exp"` (several experimental arms
-#'   sharing one control arm) or `"nexp"` (several control arms sharing one
-#'   experimental arm). With `method = "pool"`, these arms are combined; with
-#'   `method = "split"`, the shared arm on the other side is divided. Rows with
-#'   `NA` are single comparisons and are left unchanged. Tagged rows must have a
-#'   non-missing `study_id`; otherwise the function stops and reports their row
-#'   numbers. Untagged rows may have missing IDs and pass through independently.
-#' @param method either `"pool"` (default; pools the summary statistics of the
-#'   arms, as the Cochrane Handbook recommends) or `"split"` (divides the shared
-#'   arm's sample size across the comparisons). See Details.
-#' @param verbose logical: whether to print warnings about columns set to NA
-#'   and non-identical shared-side values. Default is \code{TRUE}.
-#' @param med_to_mean estimator of the mean of an arm summarised by its median with
-#'   quartiles and/or range: `"luo"` (default) or `"wan"`, as in [convert_df()]. See
-#'   Details.
+#' `pool_arms()` removes this dependency before [convert_df()] computes the effect
+#' sizes. It either pools the arms into one arm or splits the shared arm between the
+#' comparisons.
+#'
+#' @param x A data frame in the wide format of [convert_df()]
+#' @param study_id Name of the column that identifies the study of each row
+#' @param pool_side Name of the column that gives the side with several arms
+#'   - `"exp"` means that several experimental arms share one control arm
+#'   - `"nexp"` means that several control arms share one experimental arm
+#'   - `NA` marks a single comparison. The function returns it unchanged
+#'
+#'   A row with a value in this column needs a `study_id`
+#' @param method `"pool"` (the default) or `"split"`. The Cochrane Handbook recommends
+#'   pooling. See Details
+#' @param verbose If `TRUE` (the default), the function warns about the columns it sets
+#'   to `NA`
+#' @param med_to_mean Estimator of the mean of an arm reported as a median. `"luo"` (the
+#'   default) uses Luo et al. (2018). `"wan"` uses Hozo et al. (2005) for a range and Wan
+#'   et al. (2014) otherwise. The SD is always that of Wan et al. (2014)
 #'
 #' @details
-#' With \code{method = "pool"} (recommended), the arms to be pooled are combined
-#' into a single composite arm using Cochrane Handbook formulas (Table 6.5.a):
-#' \itemize{
-#'   \item Sample sizes and event counts: summed
-#'   \item Means: weighted average by sample size
-#'   \item SDs: Cochrane pooling formula
-#'   \item SEs: recomputed from pooled SD and pooled n
-#'   \item Proportions: recomputed from the pooled counts, or, when the arms give
-#'     only a proportion and their sample size, averaged with the sample sizes as
-#'     weights
-#'   \item Overall margins \code{n_sample}, \code{n_cases}, \code{n_controls}:
-#'     recomputed from the pooled arms
-#'   \item An SD pooled across the two sides (\code{mean_sd_pooled},
-#'     \code{ancova_mean_sd_pooled}): set to NA, and listed in the warning, since
-#'     it cannot be rebuilt without each arm's own SD
-#'   \item Medians, quartiles and ranges: an arm summarised by them alone is first
-#'     converted to a mean and SD (see below), then pooled like the other arms
-#'   \item CIs, paired statistics, and a within-group d or g reported by a study
-#'     (\code{paired_d_*}, \code{paired_g_*}): set to NA (cannot be pooled)
-#'   \item Pre-post correlation (\code{r_pre_post_*}): computed exactly for the
-#'     composite arm from each arm's sample size, pre and post means and SDs and
-#'     correlation, when every arm reports them; otherwise set to NA
-#'   \item Comparison-level statistics (\code{student_t}, \code{anova_f},
-#'     \code{cohen_d}, \code{md}, \code{or}, \code{rr}, \code{chisq},
-#'     \code{pearson_r}, regression coefficients, ANCOVA statistics, the
-#'     \code{user_es_*} inputs, ...): set to NA, and listed in the warning. Each
-#'     describes one arm against the shared arm, so it cannot go with the pooled
-#'     sample size (the formulas of Cochrane Handbook Table 6.5.a pool summary
-#'     statistics, not test statistics).
-#'   \item A pooled statistic is computed only when every arm reports its input
-#'     (sample size, event count, mean, SD or SE, person-time). Otherwise it is
-#'     \code{NA} and named in the warning: summing the arms that report it would
-#'     treat the others as having none, and one arm's SD is not the SD of the
-#'     composite arm. A missing sample size is first recovered from the arm's own
-#'     2x2 cells when both are known (\code{n = events + non-events}); otherwise
-#'     the pooled sample size, and with it \code{n_sample} and every n-weighted
-#'     statistic, is \code{NA}.
-#'   \item The direction flags (\code{reverse_means}, \code{reverse_2x2},
-#'     \code{reverse_mean_change}, ...) must be the same on the rows pooled. Where one
-#'     differs, the pooled statistics read under it (the means, SDs and SEs for
-#'     \code{reverse_means}, the event counts for \code{reverse_2x2}, ...) are set to
-#'     \code{NA} and named in a warning: arms of one comparison are read in one
-#'     direction, and which row is right cannot be told.
-#' }
-#' Returns one row per multi-arm group.
+#' ## Pooling the arms (`method = "pool"`)
 #'
-#' With `method = "split"`, the shared arm's sample size, and its 2x2 counts, are
-#' divided equally across the comparisons (Cochrane Handbook 23.3.4), so that
-#' `events + non-events = n` in every output row while the column totals are
-#' preserved. Each comparison keeps its own arm data. The shared arm keeps its mean
-#' and SD, so its dispersion inputs are rescaled to imply the same SD:
-#' - standard errors and plot SE bars are multiplied by `sqrt(n_old / n_new)`;
-#' - the half-width h of the arm's mean CI, read on n - 1 df, becomes
-#'   `h * sqrt(n_old / n_new) * qt(.975, n_new - 1) / qt(.975, n_old - 1)`;
-#' - an ANCOVA adjusted-mean CI is read on the model's residual df
-#'   (`n_exp + n_nexp - 2 - n_cov_ancova`), which the split changes for both
-#'   arms: the shared arm's interval is rescaled like its mean CI but with the t
-#'   quantiles at that df, and the other arm's interval by the ratio of those
-#'   quantiles alone;
-#' - the arm's paired t, paired F, their p-values and the p-value of its mean
-#'   change are rescaled so that its standardized change is kept
-#'   (`t_new = t_old * sqrt(n_new / n_old)`);
-#' - a within-group Cohen's d of the arm reported by a study (`paired_d_*`) does
-#'   not depend on n and is kept; its Hedges' g (`paired_g_*`) is multiplied by
-#'   `J(n_new - 1) / J(n_old - 1)`, the ratio of the small-sample corrections, so
-#'   that the d behind it is kept; a Hedges' g between the two groups (`hedges_g`)
-#'   is multiplied in the same way by `J(N_new - 2) / J(N_old - 2)`, N being the
-#'   total of the two groups;
-#' - its median, quartiles and range cannot be rescaled, because the SD estimated
-#'   from them depends on n: they are set to `NA`, after the arm has been
-#'   converted to a mean and SD at its original n (see below).
+#' The function combines the arms with the formulas of the Cochrane Handbook (Table
+#' 6.5.a). It returns one row per study.
 #'
-#' Comparison-level statistics that depend on the shared arm's original n (test
-#' statistics, p-values, and the SEs and confidence limits of a contrast, such as
-#' `student_t`, `md_se`, `or_ci_*` or `chisq`) are set to `NA` and listed in a
-#' warning. So are the point estimates whose conversion reads the group sizes:
-#' `pt_bis_r`, `etasq`, `etasq_adj`, `phi`, `beta_std` and `beta_unstd`. The other
-#' point estimates (`cohen_d`, `md`, `or`, `pearson_r`, ...) are kept, and
-#' [convert_df()] rebuilds their uncertainty from the divided group sizes when their
-#' method needs nothing else. The overall numbers of cases and controls (`n_cases`,
-#' `n_controls`) are recomputed from the divided 2x2 cells; without the cells they are
-#' set to `NA` and listed in the warning, so an odds ratio reported without its cells
-#' or a baseline risk then has no effect size.
-#' Splitting is simpler than pooling but slightly conservative.
+#' - Counts are summed
+#' - Means and proportions are averaged with the sample sizes as weights
+#' - SDs are pooled with the formula of the Cochrane Handbook, and SEs are recomputed
+#'   from the pooled SD
+#' - The pre-post correlation of the pooled arm is computed exactly when every arm
+#'   reports it with its means and SDs
+#' - A statistic is pooled only when every arm reports it. Otherwise it is set to `NA`
+#' - Confidence intervals and paired statistics are set to `NA` because they cannot be
+#'   pooled
+#' - The statistics that compare two arms (`student_t`, `cohen_d`, `or`, ...) are set to
+#'   `NA` because each describes one arm against the shared arm
+#' - Where a direction flag (`reverse_*`) differs between the rows, the statistics it
+#'   governs are set to `NA`
 #'
-#' With either method, an arm summarised by its median with quartiles and/or range, and
-#' reporting neither a mean nor an SD, is first converted to a mean and SD at its own
-#' sample size, with the estimators of the median methods: the mean of Luo et al. (2018)
-#' by default, or with `med_to_mean = "wan"` that of Hozo et al. (2005) from the range
-#' and of Wan et al. (2014) otherwise, and the SD of Wan et al. (2014) either way. The
-#' quartiles are tried first, then the range, then the five-number summary, the order in
-#' which the default hierarchy tries them. The conversion has to come before the split or the pooling,
-#' because these estimates depend on n. Both sides are converted, so that every output
-#' row carries means and SDs, and \code{\link{convert_df}} computes these rows with the
-#' means + SD method (\code{info_used = "means_sd"}). Like the median methods, the
-#' conversion assumes a roughly normal outcome; a warning names the converted arms. An
-#' arm whose quantiles are out of order (a minimum above the first quartile, say) is not
-#' converted. The means + SD method reads the direction of the effect from
-#' `reverse_means`, so a converted row whose `reverse_med` is filled takes that value in
-#' `reverse_means`, and `reverse_med` is set to `FALSE` on it; a blank `reverse_med`
-#' leaves `reverse_means` as it was entered. A warning names the rows where the two
-#' columns were given different values.
+#' ## Splitting the shared arm (`method = "split"`)
 #'
-#' Rows marked in the `discard` column (read as [convert_df()] reads it: `TRUE`, 1,
-#' `"yes"` or `"remove"`) are left out of the pooling and of the split, and returned
-#' unchanged so that [convert_df()] removes them. A warning names them, and another names
-#' the shared arm's values when they are given only on a marked row, since the rows kept
-#' then have none of them.
+#' The sample size and the 2x2 counts of the shared arm are divided equally between the
+#' comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler than pooling
+#' but slightly conservative.
 #'
-#' @return A data.frame suitable for \code{\link{convert_df}}. The
-#'   \code{pool_side} column is removed from the output.
+#' - The shared arm keeps its mean and its SD. Its SEs, confidence intervals and paired
+#'   statistics are rescaled to its new sample size
+#' - Test statistics, p-values and the SEs of a contrast depend on the original sample
+#'   size. They are set to `NA`
+#' - The point estimates converted with the group sizes (`pt_bis_r`, `etasq`, `phi`,
+#'   `beta_std`, ...) are set to `NA` too
+#' - The other point estimates (`cohen_d`, `md`, `or`, ...) are kept. [convert_df()]
+#'   rebuilds their uncertainty from the divided sample sizes
+#'
+#' ## Arms reported as a median
+#'
+#' With either method, an arm reported as a median with quartiles or a range, and with
+#' neither a mean nor an SD, is first converted to a mean and an SD (see `med_to_mean`).
+#' The conversion uses the sample size of the arm before the split or the pooling because
+#' these estimates depend on the sample size.
+#'
+#' The conversion assumes an outcome with a roughly normal distribution. A converted row
+#' takes its direction from `reverse_med` when this column is filled.
+#'
+#' ## Rows marked in `discard`
+#'
+#' The function excludes these rows from the pooling and from the split. It returns them
+#' unchanged, and [convert_df()] then removes them.
+#'
+#' @return A data frame that [convert_df()] can read. The `pool_side` column is removed
 #'
 #' @references
 #' Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA
 #' (editors). Cochrane Handbook for Systematic Reviews of Interventions.
-#' Section 6.5.2.10 and Table 6.5.a (combining groups); section 23.3.4 (studies with
+#' Section 6.5.2.10 and Table 6.5.a (combining groups), and section 23.3.4 (studies with
 #' more than two intervention groups).
 #'
 #' Hozo, S. P., Djulbegovic, B., & Hozo, I. Estimating the mean and variance from the
@@ -304,6 +242,36 @@ pool_arms <- function(x,
     res[[pool_side]] <- NULL
     res[[order_key]] <- NULL
     return(res)
+  }
+
+  # A group size of 0 or fewer (or not finite) is missing, as on every route of convert_df()
+  # (Q-P2-1 of the audit of 2026-11-06, decided on 2026-11-07; S12 for the totals). The pooling
+  # summed the arm sizes as given, so an arm of n = -10 entered the composite with a negative
+  # weight (a pooled mean of 15.33 outside the arms' 12 and 14, md 6.33 with an SE and nothing
+  # left for convert_df() to name), an arm of 0 left it in silence, and under the split a shared
+  # arm of 0 gave n_sample = n_exp, with which a correlation was pooled (audit 2026-11-07b,
+  # kC-03). On the rows pooled or split only: the other rows reach convert_df() as entered,
+  # and its input checks name them. Every arm or nothing then applies as for a size not
+  # reported.
+  bad_n <- character(0)
+  for (nc in intersect(c("n_exp", "n_nexp", "n_sample"), colnames(x_multi))) {
+    v <- x_multi[[nc]]
+    if (!is.numeric(v)) next
+    b <- which(!is.na(v) & (v <= 0 | !is.finite(v)))
+    if (!length(b)) next
+    bad_n <- c(bad_n, paste0("'", nc, "' = ", as.character(v[b]), " (row ",
+                             x_multi[[order_key]][b], ")"))
+    x_multi[[nc]][b] <- NA_real_
+  }
+  if (verbose && length(bad_n)) {
+    warning(paste0("Sample sizes of 0 or fewer participants on the rows to ",
+                   if (method == "pool") "pool" else "split", ": ", paste(bad_n, collapse = ", "),
+                   ". A group of 0 or fewer participants is not a group, so these sizes were ",
+                   "read as missing, as convert_df() reads them: ",
+                   if (method == "pool") {
+                     "the arm is pooled as an arm that does not report its size, and no total is built from it."
+                   } else "a shared arm without a size is not divided, and no total is built from it.",
+                   " Correct the sizes."), call. = FALSE)
   }
 
   # Split on a character key so a factor study_id does not create empty groups.
@@ -1166,7 +1134,8 @@ pool_arms <- function(x,
   }
   if ("n_sample" %in% colnames(result)) {
     if (!is.na(n_pooled) && !is.na(n_other)) {
-      result[["n_sample"]] <- n_pooled + n_other
+      # only from two arms of more than zero participants (S12, kC-03)
+      result[["n_sample"]] <- .total_from_arms(NA_real_, n_pooled, n_other)
     } else {
       # Cannot recompute a consistent total; do not keep the stale first-row
       # value (mirrors the split method, which sets NA in the same situation).
@@ -1229,6 +1198,22 @@ pool_arms <- function(x,
       # Distribute remainder to first rows
       if (remainder > 0) {
         grp[[n_col]][seq_len(remainder)] <- n_each + 1
+      }
+      # A shared arm smaller than the number of comparisons leaves some of them an arm of 0
+      # participants, which is no group (Q-P2-1): its size is set to NA and named, so that no
+      # total and no standard error is built from it (audit 2026-11-07b, kC-03: a shared arm of
+      # 1 split in two gave n_nexp = 0 and n_sample = n_exp, with which a correlation was pooled).
+      empty_rows <- which(grp[[n_col]] <= 0)
+      if (length(empty_rows)) {
+        grp[[n_col]][empty_rows] <- NA_real_
+        if (verbose) {
+          labs0 <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(k)
+          warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's '", n_col,
+                         "' (", n_shared, ") is smaller than the number of comparisons (", k,
+                         "), so the split leaves row(s) ", paste(labs0[empty_rows], collapse = ", "),
+                         " with no participant in that arm: its size was set to NA, and these ",
+                         "comparisons have no total."), call. = FALSE)
+        }
       }
     }
   }
@@ -1489,8 +1474,8 @@ pool_arms <- function(x,
   if ("n_sample" %in% colnames(grp)) {
     n_exp_vals <- if ("n_exp" %in% colnames(grp)) grp[["n_exp"]] else NA_real_
     n_nexp_vals <- if ("n_nexp" %in% colnames(grp)) grp[["n_nexp"]] else NA_real_
-    grp[["n_sample"]] <- ifelse(!is.na(n_exp_vals) & !is.na(n_nexp_vals),
-                                 n_exp_vals + n_nexp_vals, NA_real_)
+    # only from two arms of more than zero participants (S12, kC-03)
+    grp[["n_sample"]] <- .total_from_arms(rep(NA_real_, k), n_exp_vals, n_nexp_vals)
   }
 
   return(grp)

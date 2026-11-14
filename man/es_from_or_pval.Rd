@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_OR.R
 \name{es_from_or_pval}
 \alias{es_from_or_pval}
-\title{Convert an odds ratio value and its p-value to several effect size measures}
+\title{Convert an odds ratio and its p-value}
 \usage{
 es_from_or_pval(
   or,
@@ -50,13 +50,15 @@ the 2x2 table be solved exactly, which is required when \code{n_exp == n_nexp}.}
 \item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
 (default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
 
-\item{reverse_or_pval}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_or_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR\cr
@@ -70,7 +72,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert an odds ratio value and its p-value to several effect size measures
+Convert an odds ratio and its p-value
 }
 \details{
 This function derives the standard error of the log odds ratio from its p-value

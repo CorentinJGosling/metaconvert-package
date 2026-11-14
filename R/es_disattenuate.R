@@ -1,4 +1,4 @@
-#' Disattenuate (correct for unreliability) a correlation coefficient
+#' Correct a correlation for unreliability
 #'
 #' Corrects an observed correlation for measurement error in one or both measures,
 #' \eqn{r_c = r_{obs} / \sqrt{rel_x \times rel_y}}, and returns the corrected

@@ -169,27 +169,23 @@
   list(mean = mean, sd = sd, method = method)
 }
 
-#' Convert median and interquartile range of two independent groups into several effect size measures
+#' Convert the medians and quartiles of two groups
 #'
 #' @param q1_exp first quartile of the experimental/exposed group.
 #' @param med_exp median value of the experimental/exposed group.
 #' @param q3_exp third quartile of the experimental/exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
+#' @param n_exp Number of participants in the exposed group
 #' @param q1_nexp first quartile of the non-experimental/non-exposed group.
 #' @param med_nexp median value of the non-experimental/non-exposed group.
 #' @param q3_nexp third quartile of the non-experimental/non-exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_med a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean estimator of the means recreated from the medians and quartiles:
 #'   `"luo"` (default; Luo et al., 2018) or `"wan"` (Wan et al., 2014). The standard
 #'   deviations do not depend on this choice.
@@ -237,10 +233,12 @@
 #' Wan, X., Wang, W., Liu, J. et al. Estimating the sample mean and standard deviation from the sample size, median, range and/or interquartile range. BMC Med Res Methodol 14, 135 (2014). https://doi.org/10.1186/1471-2288-14-135
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' @export es_from_med_quarts
 #'
@@ -286,31 +284,27 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
   return(es)
 }
 
-#' Convert median, range and interquartile range of two independent groups into several effect size measures
+#' Convert the medians, quartiles and ranges of two groups
 #'
 #' @param min_exp minimum value of the experimental/exposed group.
 #' @param q1_exp first quartile of the experimental/exposed group.
 #' @param med_exp median value of the experimental/exposed group.
 #' @param q3_exp third quartile of the experimental/exposed group.
 #' @param max_exp maximum value of the experimental/exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
+#' @param n_exp Number of participants in the exposed group
 #' @param min_nexp minimum value of the non-experimental/non-exposed group.
 #' @param q1_nexp first quartile of the non-experimental/non-exposed group.
 #' @param med_nexp median value of the non-experimental/non-exposed group.
 #' @param q3_nexp third quartile of the non-experimental/non-exposed group.
 #' @param max_nexp maximum value of the non-experimental/non-exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_med a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean estimator of the means recreated from the five-number summaries:
 #'   `"luo"` (default; Luo et al., 2018) or `"wan"` (Wan et al., 2014). The standard
 #'   deviations do not depend on this choice.
@@ -352,10 +346,12 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab \cr
@@ -418,27 +414,23 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
   return(es)
 }
 
-#' Convert median and range of two independent groups into several effect size measures
+#' Convert the medians and ranges of two groups
 #'
 #' @param min_exp minimum value of the experimental/exposed group.
 #' @param med_exp median value of the experimental/exposed group.
 #' @param max_exp maximum value of the experimental/exposed group.
-#' @param n_exp number of participants in the experimental/exposed group.
+#' @param n_exp Number of participants in the exposed group
 #' @param min_nexp minimum value of the non-experimental/non-exposed group.
 #' @param med_nexp median value of the non-experimental/non-exposed group.
 #' @param max_nexp maximum value of the non-experimental/non-exposed group.
-#' @param n_nexp number of participants in the non-experimental/non-exposed group.
-#' @param smd_to_cor formula used to convert the standardized mean difference into a
-#'   correlation: `"viechtbauer"` (default; biserial correlation) or `"lipsey_cooper"`
-#'   (point-biserial correlation). See [es_from_cohen_d()] for the formulas and for the
-#'   scale of the returned `z`.
-#' @param smd_var sampling-variance formula for the standardized mean difference:
-#'   `"borenstein"` (default) or `"hedges_olkin"` (alias `"viechtbauer"`). The two differ
-#'   by the squared small-sample correction factor J^2 (about 10% on the standard
-#'   error with 10 participants, under 2% from 50),
-#'   `"hedges_olkin"` giving the larger value. Only the standard error changes; the
-#'   effect size is the same.
-#' @param reverse_med a logical value indicating whether the direction of generated effect sizes should be flipped.
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean estimator of the means recreated from the medians and ranges:
 #'   `"luo"` (default; Luo et al., 2018) or `"wan"` (the formula of Hozo et al., 2005;
 #'   Wan et al., 2014, recommend it without its second term, which is negligible in large
@@ -480,10 +472,12 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #' the use of this conversion in sensitivity analyses.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab \cr

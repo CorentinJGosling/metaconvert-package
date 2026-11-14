@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_SEM.R
 \name{es_from_sdc}
 \alias{es_from_sdc}
-\title{Smallest detectable change (SDC / MDC) reported by the study}
+\title{Convert a smallest detectable change reported by a study}
 \usage{
 es_from_sdc(
   sdc,

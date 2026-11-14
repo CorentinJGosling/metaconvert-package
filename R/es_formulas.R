@@ -230,36 +230,28 @@
   rbind(pick("_crude", "crude"), pick("_adjusted", "adjusted"))
 }
 
-#' Sensitivity of effect sizes to alternative conversion formulas
+#' Test the sensitivity of effect sizes to the conversion formulas
 #'
 #' @description
-#' Recomputes the effect sizes of a \dQuote{metaConvert} object under all
-#' alternative conversion formulas, and returns the results side by side, with
-#' one row per comparison per formula.
+#' Recomputes the effect sizes of a `metaConvert` object under every alternative
+#' conversion formula, with one row per comparison and formula. [convert_df()] with
+#' `main_es = FALSE` shows how an effect size varies with the input data, and
+#' `es_formulas()` shows how it varies with the formula applied to the same data.
 #'
-#' [convert_df()] with `main_es = FALSE` shows how an effect size varies with the
-#' input data it is computed from; `es_formulas()` shows how it varies with the
-#' conversion formula applied to the same data. For example, it evaluates the five
-#' formulas available to convert an odds ratio into a risk ratio (`or_to_rr`), or
-#' the four pre-post standardisation methods (`pre_post_to_smd`). Alternative
-#' formulas rest on different statistical assumptions, so a discrepancy between
-#' them reflects methodological uncertainty and does not suggest an extraction
-#' error. For this reason, `summary(formulas = TRUE)` labels it `[FORMULA]`
-#' instead of `[DISCORDANT]`.
+#' For example, it evaluates the five formulas that convert an odds ratio into a risk
+#' ratio (`or_to_rr`). These formulas rest on different assumptions, so a discrepancy
+#' between them is not a sign of an extraction error, and `summary(formulas = TRUE)`
+#' labels it `[FORMULA]` instead of `[DISCORDANT]`.
 #'
-#' @param object an object of class \dQuote{metaConvert} produced by
-#'   \code{\link{convert_df}}.
-#' @param parameters a character vector specifying which conversion parameters to
-#'   vary. The default (\code{NULL}) evaluates every conversion parameter that can
-#'   influence the requested effect size measure. See Details for the available
-#'   parameters.
-#' @param digits an integer specifying the number of decimal places used for
-#'   rounding. Default is 3.
-#' @param verbose a logical value indicating whether a brief computation summary
-#'   should be printed. Default is TRUE.
+#' @param object An object of class `metaConvert` from [convert_df()]
+#' @param parameters Conversion parameters to vary. The default `NULL` varies every
+#'   parameter that can change the requested measure (see Details)
+#' @param digits Number of decimal places used for rounding (3 by default)
+#' @param verbose If `TRUE` (the default), a short summary of the computation is printed
 #'
 #' @details
-#' The conversion parameters that support several methodological formulas are:
+#' ## Parameters
+#' These conversion parameters have several formulas.
 #' \tabular{ll}{
 #'  \code{or_to_rr} \tab metaumbrella_cases, metaumbrella_exp, transpose, grant, dipietrantonj\cr
 #'  \code{rr_to_or} \tab metaumbrella, transpose, grant, dipietrantonj\cr
@@ -280,92 +272,80 @@
 #'  \code{unit_type} \tab raw_scale, sd\cr
 #'  \code{med_to_mean} \tab luo, wan\cr
 #' }
-#' Options documented under two names are evaluated once, under the name listed
-#' above.
+#' An option with two names is evaluated once, under the name listed above
 #'
-#' Each alternative estimate is obtained by re-evaluating \code{\link{convert_df}}
-#' with a single conversion parameter modified, under the \code{split_adjusted}
-#' setting of the original call. For an object built with
-#' \code{split_adjusted = TRUE} (the default) the crude and the adjusted estimate of
-#' a comparison are re-evaluated separately and reported on separate rows, told
-#' apart by the \code{scope} column (\code{"crude"} / \code{"adjusted"};
-#' \code{"all"} for an object built with \code{split_adjusted = FALSE}), so that an
-#' estimate from adjusted input data is never reported as the result of a crude
-#' formula. When
-#' the original call supplied a conversion parameter as a column of the dataset
-#' rather than as a single value, the \code{deviation} of each comparison is
-#' measured against the formula that comparison itself received.
+#' ## How the estimates are computed
+#' Each alternative estimate comes from a new run of [convert_df()] with one parameter
+#' changed, under the `split_adjusted` setting of the original call. With
+#' `split_adjusted = TRUE`, the default, the crude and adjusted estimates of a comparison
+#' are evaluated separately and reported on separate rows, and the `scope` column tells
+#' them apart.
 #'
-#' For each comparison, \code{\link{convert_df}} returns one effect size, derived
-#' from one type of input data, the type selected by the hierarchy and reported
-#' in the \code{info_used} column. A conversion parameter can therefore change the
-#' result only if that particular type of input data is converted through it. A
-#' comparison is reported only if the parameter reached it: at least one formula
-#' must have produced an estimate, and the formulas must differ in the effect
-#' size or in its standard error. For example,
-#' \code{pre_post_to_smd} governs the conversion of pre-post data: if a comparison
-#' also reports endpoint means and standard deviations, and if the hierarchy selects
-#' \code{means_sd}, then no pre-post conversion is performed and
-#' \code{pre_post_to_smd} is absent from the output. To examine its influence,
-#' request the pre-post method explicitly through the \code{es_selected} and
-#' \code{hierarchy} arguments of \code{\link{convert_df}}.
+#' When the original call gave a parameter as a column of the data, the `deviation` of
+#' each comparison is measured against the formula that this comparison received
 #'
-#' Some options leave the effect size untouched and alter only its standard error,
-#' and hence the weight the comparison receives in a meta-analysis:
-#' \code{smd_var} selects the sampling-variance formula, and \code{glass} and
-#' \code{glass_robust} share a standardizer but not a variance. These comparisons
-#' are reported with a \code{deviation} of zero, and the range of standard errors
-#' is given by the \code{se_min} and \code{se_max} columns of the
-#' \code{"summary"} attribute.
+#' ## Which comparisons are reported
+#' [convert_df()] gives each comparison one effect size, from the input data that the
+#' hierarchy selects and that `info_used` names. A parameter can change the result only
+#' when these input data are converted through it.
 #'
-#' Parameters whose options alter the analysis scale rather than the formula
-#' applied on a fixed scale (\code{alpha_to_es}, \code{omega_to_es},
-#' \code{icc_to_es}, \code{prop_to_es}, \code{sem_to_es}) are reported with \code{deviation} set to
-#' \code{NA}, as are the \code{es_min}, \code{es_max} and \code{spread} columns of the
-#' \code{"summary"} attribute. For these parameters, \code{"bonett"} returns a
-#' transformed quantity, such as \eqn{\ln(1 - \alpha)}, whereas \code{"raw"}
-#' returns the coefficient itself, so direct mathematical comparison between the
-#' two is invalid.
+#' A comparison is reported when at least one formula gave an estimate and the formulas
+#' differ in the effect size or in its standard error. For example, a comparison that
+#' reports pre-post data and endpoint means gets no `pre_post_to_smd` rows when the
+#' hierarchy selects the endpoint means (`means_sd`).
 #'
-#' For the ratio measures reported on their natural scale (\code{or}, \code{rr},
-#' \code{irr}, \code{hr}), \code{deviation} and the \code{spread} column of the
-#' \code{"summary"} attribute are differences of ratios, not of their logarithms.
-#' They are comparable across the formulas of one comparison, but not across
-#' comparisons of different magnitude: a given ratio of two risk ratios yields a
-#' larger difference the larger the risk ratios are.
+#' To examine such a parameter, request its method through the `es_selected` and
+#' `hierarchy` arguments of [convert_df()]
 #'
-#' The rows returned by this
-#' function must never be pooled in a meta-analysis. They are structurally
-#' dependent re-evaluations of identical primary study data under different
-#' mathematical assumptions, not independent effect size estimates.
+#' ## Reading the deviation
+#' Some options change only the standard error, and hence the weight of the comparison.
+#' `smd_var` selects the variance formula, and `glass` and `glass_robust` share a
+#' standardizer but not a variance.
+#'
+#' These comparisons have a `deviation` of zero, and the range of their standard errors is
+#' in the `se_min` and `se_max` columns of the `"summary"` attribute
+#'
+#' Some parameters change the analysis scale (`alpha_to_es`, `omega_to_es`, `icc_to_es`,
+#' `prop_to_es`, `sem_to_es`), so their estimates cannot be compared directly. Their
+#' `deviation`, `es_min`, `es_max` and `spread` are `NA`.
+#'
+#' For the ratio measures on their natural scale (`or`, `rr`, `irr`, `hr`), `deviation`
+#' and `spread` are differences of ratios. They compare the formulas of one comparison,
+#' but not comparisons of different magnitude.
+#'
+#' Never pool the rows of this function in a meta-analysis. They re-evaluate the same data
+#' under different assumptions, so they are not independent estimates.
 #'
 #' @return
-#' A dataframe of class \code{metaConvert_formulas} containing one row per
-#' (comparison, parameter, formula) combination:
-#' \tabular{ll}{
-#'  \code{row_id} \tab row index in the original dataset.\cr
-#'  \code{study_id} \tab study identifier, when available.\cr
-#'  \code{scope} \tab \code{"crude"} or \code{"adjusted"} (\code{"all"} when the object was built with \code{split_adjusted = FALSE}).\cr
-#'  \code{parameter} \tab the conversion parameter being varied.\cr
-#'  \code{formula} \tab the formula applied on this row.\cr
-#'  \code{is_active} \tab a logical value indicating whether this formula was the one applied to this comparison in the original \code{convert_df()} call.\cr
-#'  \code{info_used} \tab type of source statistics from which the estimate was derived.\cr
-#'  \code{es}, \code{se}, \code{es_ci_lo}, \code{es_ci_up} \tab the effect size, its standard error and its 95% confidence interval under this formula.\cr
-#'  \code{deviation} \tab the difference between \code{es} and the effect size obtained under the formula applied to this comparison in the original call.\cr
-#'  \code{scale_change} \tab a logical value indicating whether the options of this parameter lie on different analysis scales.\cr
-#' }
-#' One row per (comparison, parameter) combination is attached as the
-#' \code{"summary"} attribute, ordered by decreasing \code{spread}:
-#' \tabular{ll}{
-#'  \code{row_id}, \code{study_id}, \code{scope}, \code{parameter} \tab as above.\cr
-#'  \code{n_formulas} \tab number of formulas evaluated.\cr
-#'  \code{n_estimated} \tab number of these formulas that produced an estimate. The remaining ones require input data the comparison does not report.\cr
-#'  \code{active} \tab the formula applied to this comparison in the original call.\cr
-#'  \code{active_estimated} \tab a logical value indicating whether that formula produced an estimate.\cr
-#'  \code{es_min}, \code{es_max}, \code{spread} \tab the smallest and largest effect size, and their difference.\cr
-#'  \code{se_min}, \code{se_max}, \code{se_spread} \tab the smallest and largest standard error, and their difference.\cr
-#'  \code{scale_change} \tab as above.\cr
-#' }
+#' A data frame of class `metaConvert_formulas`, with one row per comparison, parameter
+#' and formula
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `row_id` | Row of the original data |
+#' | `study_id` | Study identifier, when available |
+#' | `scope` | `"crude"` or `"adjusted"`, or `"all"` for an object built with `split_adjusted = FALSE` |
+#' | `parameter` | Conversion parameter varied |
+#' | `formula` | Formula of the row |
+#' | `is_active` | `TRUE` for the formula of the original call |
+#' | `info_used` | Input data the estimate comes from |
+#' | `es`, `se`, `es_ci_lo`, `es_ci_up` | Effect size, standard error and 95% confidence interval under this formula |
+#' | `deviation` | Difference between `es` and the effect size of the original call |
+#' | `scale_change` | `TRUE` when the options of the parameter are on different analysis scales |
+#'
+#' The `"summary"` attribute has one row per comparison and parameter, by decreasing
+#' `spread`
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `row_id`, `study_id`, `scope`, `parameter` | As above |
+#' | `n_formulas` | Number of formulas evaluated |
+#' | `n_estimated` | Number of formulas that gave an estimate. The others need data the comparison does not report |
+#' | `active` | Formula of the original call |
+#' | `active_estimated` | `TRUE` when that formula gave an estimate |
+#' | `es_min`, `es_max`, `spread` | Smallest and largest effect size, and their difference |
+#' | `se_min`, `se_max`, `se_spread` | Smallest and largest standard error, and their difference |
+#' | `scale_change` | As above |
 #'
 #' @seealso
 #' \code{\link{convert_df}} for the estimation of effect sizes\cr
@@ -676,7 +656,7 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
   res
 }
 
-#' Print the sensitivity of effect sizes to alternative conversion formulas
+#' Print the sensitivity of effect sizes to the conversion formulas
 #'
 #' @param x an object of class \dQuote{metaConvert_formulas}
 #' @param ... not used.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_ALPHA.R
 \name{es_from_cronbach_alpha}
 \alias{es_from_cronbach_alpha}
-\title{Convert Cronbach's alpha into an effect size measure}
+\title{Convert a Cronbach's alpha}
 \usage{
 es_from_cronbach_alpha(
   cronbach_alpha,

@@ -2,7 +2,7 @@
 % Please edit documentation in R/psychometric_utils.R
 \name{compute_sem}
 \alias{compute_sem}
-\title{Compute Standard Error of Measurement (SEM) from reliability and SD}
+\title{Compute a standard error of measurement}
 \usage{
 compute_sem(
   sd,
@@ -17,118 +17,110 @@ compute_sem(
 )
 }
 \arguments{
-\item{sd}{standard deviation of the PROM/test scores}
+\item{sd}{Standard deviation of the scores}
 
-\item{icc}{reliability coefficient of the scores. Named for the test-retest
-ICC, but \eqn{SEM = SD \sqrt{1 - \rho}} holds for any reliability
-\eqn{\rho} (Cronbach's alpha, McDonald's omega); \code{reliability} is an
-alias of this argument.}
+\item{icc}{Reliability coefficient of the scores. The formula holds for any
+reliability, so an alpha or an omega can be given here or as \code{reliability}}
 
-\item{n_sample}{sample size. It is needed for the standard error and the interval
-of the SEM in both cases described in Details; without it they are \code{NA}.}
+\item{n_sample}{Sample size. Without it, the standard error and the interval of the SEM
+are \code{NA}}
 
-\item{icc_se}{standard error of the reliability coefficient (optional), on the
-coefficient scale by default. If it comes from the \code{*_se} column of
-\code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} or
-\code{\link{es_from_omega}} under their default \code{*_to_es = "bonett"}, set
-\code{icc_se_scale = "bonett"}. Supplying it treats the coefficient as an
-external estimate, independent of \code{sd}; leave it out when both come from
-the same sample (see Details).}
+\item{icc_se}{Standard error of the reliability coefficient, optional. Supplying it
+treats the coefficient as an estimate independent of \code{sd}, so leave it out when both
+come from the same sample (see Details)}
 
-\item{n_measurements}{k, the number of measurements behind the reliability (at
-least 2), used when \code{icc_se} is not supplied, and to convert an
-average-measures ICC (see \code{icc_type}). For a test-retest or
-inter-rater ICC it is the number of occasions or raters, and the default 2 is
-right. For alpha or omega, set it to the number of items, \code{n_items}: under
-the strict model the residual behind the SEM then has \eqn{(n - 1)(k - 1)}
-degrees of freedom, and the default 2 would give an SEM standard error
-\eqn{\sqrt{k - 1}} times the model's (6.8 times at 47 items). That model is
-optimistic for Likert items (see Details). The SEM itself does not depend on k.}
+\item{n_measurements}{Number k of measurements behind the reliability, at least 2. For
+a test-retest or inter-rater ICC it is the number of occasions or raters, and the
+default 2 is right. For an alpha or an omega, set it to the number of items,
+\code{n_items}, because the residual then has \eqn{(n - 1)(k - 1)} degrees of freedom. The
+SEM itself does not depend on k}
 
-\item{reliability}{alias of \code{icc}, for callers whose coefficient is an
-alpha or an omega rather than an ICC. Supply one of the two, not both.}
+\item{reliability}{Alias of \code{icc}, for an alpha or an omega. Supply one of the two}
 
-\item{reliability_se}{alias of \code{icc_se}.}
+\item{reliability_se}{Alias of \code{icc_se}}
 
-\item{icc_se_scale}{the scale \code{icc_se} is on: \code{"raw"} (default, the
-coefficient scale) or \code{"bonett"}, the \eqn{\ln(1 - \rho)} scale that
-\code{\link{es_from_icc}}, \code{\link{es_from_cronbach_alpha}} and
-\code{\link{es_from_omega}} return under their default
-\code{*_to_es = "bonett"}. Under \code{"bonett"} the standard error is converted
-here (\code{raw_se = bonett_se * (1 - rho)}), so the \code{*_se} columns of
-those functions can be passed straight through.}
+\item{icc_se_scale}{Scale of \code{icc_se}, \code{"raw"} (the default, the scale of the
+coefficient) or \code{"bonett"} (the \eqn{\ln(1 - \rho)} scale). With \code{"bonett"}, the
+standard error that \code{\link[=es_from_icc]{es_from_icc()}}, \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}} or \code{\link[=es_from_omega]{es_from_omega()}}
+return under their default scale can be passed as it is}
 
-\item{icc_type}{for an ICC, its type, as in \code{\link{es_from_icc}}:
-\code{"agreement"} (the default for \code{icc}) or \code{"consistency"}. It
-decides how the check on \code{icc_se} described in Details reads the standard
-error. An average-measures type (\code{"ICC(2,k)"}, \code{"ICC(3,k)"},
-\code{"average measures"}) describes the mean of k measurements: the ICC is first
-converted to a single-measurement ICC with the inverse Spearman-Brown formula
-\eqn{ICC_1 = ICC_k / (k - (k - 1) ICC_k)}, with k = \code{n_measurements}, and
-\code{icc_se} is converted with it, as in \code{\link{es_from_sd_reliability}}.
-\code{sd} is then the SD of a single score, and the SEM that of a single
-measurement. A label that gives the number of measurements, such as
-\code{"ICC(2,3)"}, supplies k when \code{n_measurements} is not given. Without
-either, or when the label and \code{n_measurements} give two different numbers,
-such a row gives \code{NA}, with a warning. Leave \code{icc_type} out for an alpha
-or an omega passed as
-\code{reliability}.}
+\item{icc_type}{Type of an ICC, as in \code{\link[=es_from_icc]{es_from_icc()}}, \code{"agreement"} (the default) or
+\code{"consistency"}. It sets how the check on \code{icc_se} reads the standard error, and an
+average-measures type is converted first (see Details). Leave it out for an alpha or
+an omega}
 }
 \value{
-A data.frame with the SEM, its standard error and 95\% CI.
+A data frame with the SEM (\code{sem}), its standard error (\code{sem_se}) and the bounds of its
+95\% confidence interval (\code{sem_ci_lo}, \code{sem_ci_up})
 }
 \description{
-Computes one study's SEM, \eqn{SD \sqrt{1 - \rho}}, with a standard error and a
-95\% confidence interval, from the score SD and a reliability coefficient (ICC,
-alpha or omega). To pool SEMs across studies, use
-\code{convert_df(measure = "sem")} and \code{\link{sem_backtransform}} instead.
+Computes the standard error of measurement (SEM) of one study, \eqn{SD \sqrt{1 - \rho}},
+with its standard error and 95\% confidence interval, from the SD of the scores and a
+reliability coefficient (ICC, alpha or omega). To pool SEMs across studies, use
+\code{convert_df(measure = "sem")} and \code{\link[=sem_backtransform]{sem_backtransform()}}.
 }
 \details{
-The standard error of measurement is
+\subsection{Standard error of the SEM}{
 
+The SEM is
 \deqn{SEM = SD \times \sqrt{1 - ICC}}
+and its variance is computed in one of two ways.
 
-Its sampling variance is computed in one of two ways:
-\enumerate{
-\item When \code{icc_se} is supplied, the ICC is treated as an estimate independent of
-the SD, and the delta method is used:
+When \code{icc_se} is supplied, the ICC is treated as independent of the SD, and the delta
+method gives
 \deqn{Var(SEM) = \frac{SD^2}{4(1 - ICC)} \times Var(ICC) + (1 - ICC) \times Var(SD)}
-with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}. The
-interval is then the Wald interval \eqn{SEM \pm 1.96 \times SE}, truncated at 0.
-\item When \code{icc_se} is not supplied, the ICC and the SD are taken to come from the
-same sample. The SEM is then the residual root mean square of that sample, on
-\eqn{df = (n - 1)(k - 1)} degrees of freedom with k = \code{n_measurements}:
+with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}. The interval
+is the Wald interval, truncated at 0.
+
+When \code{icc_se} is not supplied, the ICC and the SD are taken to come from the same
+sample, and the SEM is the residual root mean square of that sample. It has
+\eqn{df = (n - 1)(k - 1)} degrees of freedom, with k = \code{n_measurements}, so
 \deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}
 and the interval is the exact chi-square interval
 \deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}
-Treating a same-sample SD and ICC as independent, as in case 1, would overstate the
-variance.
 }
 
+\subsection{Absolute-agreement ICCs}{
+
 The second case is exact for a consistency ICC(3,1). For an absolute-agreement
-ICC(2,1), the default of \code{\link{es_from_icc}}, \eqn{SD^2 (1 - ICC)} also
-contains the systematic variance between raters or occasions, which rests on only
-\eqn{k - 1} degrees of freedom. The standard error and the interval are then too
-small, more so as n grows, and are best read as a lower bound on the uncertainty.
+ICC(2,1), the default of \code{\link[=es_from_icc]{es_from_icc()}}, \eqn{SD^2 (1 - ICC)} also contains the
+systematic variance between raters or occasions.
 
-For an alpha or an omega taken from the same table as the SD, do not pass
-\code{icc_se}, although \code{es_from_cronbach_alpha()} and \code{es_from_omega()}
-return one: set \code{n_measurements = n_items} instead. The strict model behind it
-is optimistic for skewed items (see \code{\link{es_from_sem}}).
+That variance rests on only k - 1 degrees of freedom, so the standard error and the
+interval are too small, more so as n grows. They are best read as a lower bound on the
+uncertainty.
+}
 
-\code{compute_sem()} warns when a supplied \code{icc_se} looks like a standard error
-on a transformed scale: when it is above \eqn{1 - \rho}, or, for an alpha, an omega or
-a consistency ICC with \code{n_sample} known, above \eqn{3 (1 - \rho) / \sqrt{n - 2}},
-more than their usual standard error formulas give in a sample of that size. An
-absolute-agreement ICC, the default \code{icc_type}, is checked against
-\eqn{1 - \rho} only: when raters or occasions differ systematically its standard
-error stays large however big the sample. The warning can misfire when the
-reliability comes from a much smaller sample than \code{sd}. The value is always used
-as given.
+\subsection{Alpha and omega}{
 
-With \code{n_measurements = 1} the degrees of freedom are zero, and the SE and the
-interval are \code{NA}, with a warning. An ICC above 1 gives \code{NA} for the SEM,
-its SE and its interval, with a warning.
+For an alpha or an omega taken from the same table as the SD, do not pass the \code{icc_se}
+that \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}} and \code{\link[=es_from_omega]{es_from_omega()}} return. Set
+\code{n_measurements = n_items} instead, although the strict model behind it is optimistic
+for skewed items (see \code{\link[=es_from_sem]{es_from_sem()}}).
+}
+
+\subsection{Average-measures ICCs}{
+
+An average-measures type (\code{"ICC(2,k)"}, \code{"ICC(3,k)"}, \code{"average measures"}) is first
+converted to a single-measurement ICC with the inverse Spearman-Brown formula, and
+\code{icc_se} with it. The SD is then that of a single score, and the SEM that of a single
+measurement.
+
+A label such as \code{"ICC(2,3)"} gives k when \code{n_measurements} is missing. Without k, or
+when the label and \code{n_measurements} disagree, the result is \code{NA} with a warning.
+}
+
+\subsection{Checks}{
+
+A warning says when \code{icc_se} looks like a standard error on a transformed scale, above
+\eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha, an omega or a
+consistency ICC with \code{n_sample} known. An absolute-agreement ICC is checked against
+\eqn{1 - \rho} only, because its standard error stays large in any sample when raters
+differ systematically.
+
+The warning can misfire when the reliability comes from a much smaller sample than
+\code{sd}, and the value is always used as given
+}
 }
 \examples{
 compute_sem(sd = 10, icc = 0.85, n_sample = 100)

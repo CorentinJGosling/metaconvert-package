@@ -109,14 +109,17 @@ test_that("mA-05: .check_data() derives no total from the margins of a table wit
                     n_controls_nexp = 50, chisq = 2.5)
   ce <- .f1_quiet(.check_data(emp))
   expect_true(is.na(ce$n_sample))
-  # the margins themselves are kept (a margin of 0 is data)
-  expect_equal(ce$n_cases, 0); expect_equal(ce$n_controls, 50)
+  # re-pinned by the audit of 2026-11-07b (kC-01): no margin is drawn from the cells of a
+  # table with an arm of two zero cells, since the OR and RR routes rebuilt the total from them
+  # (the margins were 0 and 50)
+  expect_true(is.na(ce$n_cases)); expect_true(is.na(ce$n_controls))
   # no estimate, as the row's own message says (it was r = sqrt(2.5 / 50) = 0.2236)
   expect_true(is.na(.f1_summ(emp, "r")$es_crude))
   expect_true(is.na(.f1_summ(emp, "prop")$es_crude))
-  # the same with an arm size of 0 entered beside the margins
+  # re-pinned by the audit of 2026-11-07b (QD = B, kC-02): two margins the user entered give
+  # their total, 5 + 45, beside an arm size entered as 0 (it was NA)
   e2 <- data.frame(study_id = "e", n_exp = 0, n_cases = 5, n_controls = 45, chisq = 2.5)
-  expect_true(is.na(.f1_quiet(.check_data(e2))$n_sample))
+  expect_equal(.f1_quiet(.check_data(e2))$n_sample, 5 + 45)
   e3 <- emp; e3$n_exp <- 0; e3$n_nexp <- 50
   expect_true(is.na(.f1_summ(e3, "r")$es_crude))
   # margins alone, with no group known empty, still give the total

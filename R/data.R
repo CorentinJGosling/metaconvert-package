@@ -44,7 +44,7 @@
 #'
 "df.compare2"
 
-#' Simulated dataset for a COSMIN-based systematic review of patient-reported outcome measures
+#' Simulated dataset for a COSMIN systematic review
 #'
 #' Simulated dataset of a systematic review evaluating measurement properties
 #' of a fictional patient-reported outcome measure (the Mental Health Wellbeing

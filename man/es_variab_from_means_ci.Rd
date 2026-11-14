@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_variability_from_dispersion.R
 \name{es_variab_from_means_ci}
 \alias{es_variab_from_means_ci}
-\title{Convert means and/or 95\% CIs of two independent groups into two effect measures (VR/CVR)}
+\title{Convert means and 95\% CIs into variability ratios}
 \usage{
 es_variab_from_means_ci(
   mean_exp,
@@ -17,9 +17,9 @@ es_variab_from_means_ci(
 )
 }
 \arguments{
-\item{mean_exp}{mean of participants in the experimental/exposed group.}
+\item{mean_exp}{Mean of the exposed group}
 
-\item{mean_nexp}{mean of participants in the non-experimental/non-exposed group.}
+\item{mean_nexp}{Mean of the non-exposed group}
 
 \item{mean_ci_lo_exp}{lower bound of the 95\% CI of the mean of the experimental/exposed group}
 
@@ -29,17 +29,20 @@ es_variab_from_means_ci(
 
 \item{mean_ci_up_nexp}{upper bound of the 95\% CI of the mean of the non-experimental/non-exposed group.}
 
-\item{n_exp}{number of participants in the experimental/exposed group.}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{reverse_means_variability}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_means_variability}{If \code{TRUE}, the direction of the effect sizes is
+reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab VR + CVR\cr
@@ -52,7 +55,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert means and/or 95\% CIs of two independent groups into two effect measures (VR/CVR)
+Convert means and 95\% CIs into variability ratios
 }
 \details{
 This function converts the bounds of the 95\% CI of the means of two independent groups into standard errors.

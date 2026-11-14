@@ -1,4 +1,4 @@
-#' Convert a risk ratio value and standard error to various effect size measures
+#' Convert a risk ratio and its standard error
 #'
 #' @param rr risk ratio value
 #' @param logrr log risk ratio value
@@ -8,7 +8,7 @@
 #' @param n_exp number of participants in the exposed group. With \code{n_nexp} and one of \code{n_cases}/\code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve the 2x2 table exactly.
 #' @param n_nexp number of participants in the non-exposed group (see \code{n_exp})
 #' @param baseline_risk proportion of cases in the non-exposed group (required by \code{rr_to_or = "grant"}, and for the risk difference and the NNT). It is never derived from other columns.
-#' @param reverse_rr a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or formula used to convert the RR into an odds ratio: `"metaumbrella"`
 #'   (default), `"grant"`, `"transpose"` or `"dipietrantonj"`. See Details.
 #'
@@ -41,6 +41,9 @@
 #' standard error is the reported `logrr_se` multiplied by the table's ratio of the Woolf
 #' (log OR) to the Katz (log RR) standard error, so it stays proportional to the reported
 #' precision; it equals the table's Woolf SE when `logrr_se` is the table's own Katz SE.
+#' Numbers of cases and controls whose sum is not larger than the size of one group leave
+#' the other group with no participant: they describe no table and are not used, and a
+#' warning names the rows.
 #'
 #' C. `rr_to_or = "transpose"` needs `rr` and `logrr_se`. The RR approximates the OR
 #' when the baseline risk is small, so the RR and its standard error can simply be
@@ -66,10 +69,12 @@
 #' Zhang, J., & Yu, K. F. (1998). What's the relative risk? A method of correcting the odds ratio in cohort studies of common outcomes. JAMA, 280(19), 1690-1691. https://doi.org/10.1001/jama.280.19.1690
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RR\cr
@@ -148,6 +153,14 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   # table (40, 160, 20, 380) gives 4.75, and the OR then moved with the reported SE
   # (audit 2026-09-23 #3). A derived margin is used only when it is positive, so
   # incoherent margins keep the route's previous reading.
+  # Margins whose total does not exceed a known group leave the other group with 0 or fewer
+  # participants: the enumeration read them as the outcome margins of a table that has no
+  # such group, and gave the RR a converted OR (audit 2026-11-07b, kC-01). They are set
+  # aside, as on the OR routes (.margins_void()).
+  mg <- .drop_void_margins(n_cases, n_controls, n_exp, n_nexp,
+                           has_ratio = !is.na(rr) | !is.na(logrr))
+  n_cases <- mg$n_cases
+  n_controls <- mg$n_controls
   .complete <- function(x, y) ifelse(is.na(x) & !is.na(y) & y > 0, y, x)
   n_controls <- .complete(n_controls, n_exp + n_nexp - n_cases)
   n_cases <- .complete(n_cases, n_exp + n_nexp - n_controls)
@@ -277,7 +290,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 }
 
 
-#' Convert a risk ratio value and 95% confidence interval to various effect size measures
+#' Convert a risk ratio and its 95% CI
 #'
 #' @param rr risk ratio value
 #' @param logrr log risk ratio value
@@ -290,7 +303,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' @param n_exp number of participants in the exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})
 #' @param n_nexp number of participants in the non-exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})
 #' @param baseline_risk proportion of cases in the non-exposed group (required for \code{rr_to_or = "grant"}, and for the risk difference and the NNT)
-#' @param reverse_rr a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
 #' @param rr_to_or formula used to convert the RR into an odds ratio: `"metaumbrella"`
 #'   (default), `"grant"`, `"transpose"` or `"dipietrantonj"`. See [es_from_rr_se()].
@@ -309,10 +322,12 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RR\cr
@@ -414,7 +429,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
   return(es)
 }
 
-#' Convert a risk ratio value and its p-value to various effect size measures
+#' Convert a risk ratio and its p-value
 #'
 #' @param rr risk ratio value
 #' @param logrr log risk ratio value
@@ -424,7 +439,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #' @param n_exp number of participants in the exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})
 #' @param n_nexp number of participants in the non-exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})
 #' @param baseline_risk proportion of cases in the non-exposed group (required for \code{rr_to_or = "grant"}, and for the risk difference and the NNT)
-#' @param reverse_rr_pval a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_rr_pval If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or formula used to convert the RR into an odds ratio: `"metaumbrella"`
 #'   (default), `"grant"`, `"transpose"` or `"dipietrantonj"`. See [es_from_rr_se()].
 #'
@@ -441,10 +456,12 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #' @export es_from_rr_pval
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RR\cr

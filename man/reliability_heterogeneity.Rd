@@ -2,7 +2,7 @@
 % Please edit documentation in R/psychometric_utils.R
 \name{reliability_heterogeneity}
 \alias{reliability_heterogeneity}
-\title{Heterogeneity of a pooled reliability on the coefficient scale}
+\title{Describe the heterogeneity of a pooled reliability}
 \usage{
 reliability_heterogeneity(
   x,

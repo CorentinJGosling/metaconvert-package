@@ -1,0 +1,192 @@
+# Sweep of the direction flags (from the audit of 2026-11-07, scripts/main/05_direction_sweep.R;
+# a permanent test since the audit of 2026-11-07b). A guard pin: nothing was found on 0e78fae.
+#  (1) Every exported route with a reverse_* formal, found by its formals: setting a flag of the
+#      comparison to TRUE gives the mirror estimate (every signed effect negated, its interval
+#      [lo, up] -> [-up, -lo], every SE unchanged); for a proportion, the complement (1 - p).
+#      A flag of one arm (reverse_*_exp / _nexp) reverses that arm's change only, so the two
+#      arms reversed one at a time give opposite estimates with the same SE, and both reversed
+#      give the mirror. One declared exception: reverse_chisq / reverse_chisq_pval sign the
+#      chi-square before the 2x2 table is rebuilt (the maintainer's decision of 2026-09-24),
+#      and with unequal margins the two tables are not mirror images: only the sign is checked.
+#  (2) pool_arms(), by its table of rules (.pool_direction_cols()): a flag that differs between
+#      the rows pooled sets the columns it governs to NA and names them, the same flag on every
+#      row pools them, and the columns it does not govern are untouched.
+skip_on_cran()
+
+q <- function(e) suppressWarnings(suppressMessages(e))
+
+# one value per input column (the inputs of every route, consistent with one another)
+V <- list(
+  n_exp = 40, n_nexp = 60, n_sample = 100,
+  mean_exp = 10, mean_nexp = 8, mean_sd_exp = 3, mean_sd_nexp = 3.2, mean_se_exp = .47, mean_se_nexp = .41,
+  mean_ci_lo_exp = 9, mean_ci_up_exp = 11, mean_ci_lo_nexp = 7.2, mean_ci_up_nexp = 8.8, mean_sd_pooled = 3.1,
+  md = 2, md_sd = 3.1, md_se = .63, md_ci_lo = .77, md_ci_up = 3.23, md_pval = .002,
+  student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06, etasq_adj = .07,
+  pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
+  cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
+  ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2, ancova_md_pval = .002,
+  ancova_t = 2.5, ancova_t_pval = .014, ancova_f = 6.25, ancova_f_pval = .014,
+  ancova_mean_exp = 10, ancova_mean_nexp = 8, ancova_mean_sd_exp = 3, ancova_mean_sd_nexp = 3.2,
+  ancova_mean_se_exp = .47, ancova_mean_se_nexp = .41, ancova_mean_ci_lo_exp = 9, ancova_mean_ci_up_exp = 11,
+  ancova_mean_ci_lo_nexp = 7.2, ancova_mean_ci_up_nexp = 8.8, ancova_mean_sd_pooled = 3.1,
+  linreg_b = 2, linreg_b_se = .6, linreg_b_ci_lo = .8, linreg_b_ci_up = 3.2, linreg_b_pval = .002, linreg_t = 3,
+  logreg_t = 2.5, beta_std = .25, beta_unstd = 2, sd_dv = 4, sd_iv = 1.5, unit_increase_iv = 1,
+  or = 2, logor_se = .3, or_ci_lo = 1.11, or_ci_up = 3.6, or_pval = .02,
+  rr = 1.5, logrr_se = .2, rr_ci_lo = 1.01, rr_ci_up = 2.22, rr_pval = .04,
+  rd = .15, rd_se = .05, rd_ci_lo = .05, rd_ci_up = .25, rd_pval = .003, baseline_risk = .3,
+  n_cases_exp = 16, n_cases_nexp = 15, n_controls_exp = 24, n_controls_nexp = 45, n_cases = 31, n_controls = 69,
+  prop_cases_exp = .4, prop_cases_nexp = .25, chisq = 3.2, chisq_pval = .07, phi = .18,
+  pearson_r = .3, fisher_z = .31, spearman_r = .3,
+  mean_pre_exp = 8, mean_pre_nexp = 8, mean_pre_sd_exp = 3, mean_pre_sd_nexp = 3, mean_pre_se_exp = .47,
+  mean_pre_se_nexp = .39, mean_pre_ci_lo_exp = 7, mean_pre_ci_up_exp = 9, mean_pre_ci_lo_nexp = 7.2,
+  mean_pre_ci_up_nexp = 8.8, r_pre_post_exp = .6, r_pre_post_nexp = .6,
+  mean_change_exp = 2, mean_change_nexp = .5, mean_change_sd_exp = 3, mean_change_sd_nexp = 3,
+  mean_change_se_exp = .47, mean_change_se_nexp = .39, mean_change_ci_lo_exp = 1.05, mean_change_ci_up_exp = 2.95,
+  mean_change_ci_lo_nexp = -.27, mean_change_ci_up_nexp = 1.27, mean_change_pval_exp = .001, mean_change_pval_nexp = .3,
+  paired_t_exp = 4.2, paired_t_nexp = 1.1, paired_t_pval_exp = .0002, paired_t_pval_nexp = .28,
+  paired_f_exp = 17.6, paired_f_nexp = 1.2, paired_f_pval_exp = .0002, paired_f_pval_nexp = .28,
+  paired_d_exp = .67, paired_d_nexp = .15, paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
+  med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
+  med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
+  plot_mean_exp = 10, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13, plot_mean_nexp = 8,
+  plot_mean_sd_lo_nexp = 4.8, plot_mean_sd_up_nexp = 11.2,
+  plot_ancova_mean_exp = 10, plot_ancova_mean_sd_lo_exp = 7, plot_ancova_mean_sd_up_exp = 13,
+  plot_ancova_mean_nexp = 8, plot_ancova_mean_sd_lo_nexp = 4.8, plot_ancova_mean_sd_up_nexp = 11.2,
+  user_es_crude = .5, user_se_crude = .2, user_es_measure_crude = "d", user_es_original_measure_crude = "d",
+  user_es_adj = .5, user_se_adj = .2, user_es_measure_adj = "d", user_es_original_measure_adj = "d",
+  prop = .3, time_exp = 100, time_nexp = 120, baseline_rate = .1)
+
+ns <- asNamespace("metaConvert")
+routes <- sort(grep("^es_from_|^es_variab_", getNamespaceExports(ns), value = TRUE))
+signed <- "^(d|g|md|r|z|logor|logrr|logirr|loghr|rd|nnt|mdw|dw|gw|logvr|logcvr|rp|zp|md_adj)$"
+sign_only <- c("reverse_chisq", "reverse_chisq_pval")
+call1 <- function(fn, a) q(as.data.frame(do.call(fn, a)))
+eqv <- function(x, y) (is.na(x) && is.na(y)) ||
+  (!is.na(x) && !is.na(y) && isTRUE(all.equal(x, y, tolerance = 1e-9)))
+est_of <- function(base) {
+  e <- names(base)[grepl(signed, names(base))]
+  e[vapply(e, function(k) is.numeric(base[[k]]) && !is.na(base[[k]][1]), logical(1))]
+}
+# the problems of `b` against the mirror of `a` (or against `a` itself with sgn = 1)
+mirror_problems <- function(a, b, est, sgn = -1) {
+  out <- character(0)
+  for (k in est) {
+    if (!eqv(sgn * a[[k]][1], b[[k]][1])) out <- c(out, sprintf("%s %.4g -> %.4g", k, a[[k]][1], b[[k]][1]))
+    se <- paste0(k, "_se")
+    if (se %in% names(a) && !eqv(a[[se]][1], b[[se]][1])) out <- c(out, paste(se, "moves"))
+    lo <- paste0(k, "_ci_lo"); up <- paste0(k, "_ci_up")
+    if (lo %in% names(a) && up %in% names(a)) {
+      ok <- if (sgn < 0) eqv(-a[[up]][1], b[[lo]][1]) && eqv(-a[[lo]][1], b[[up]][1]) else
+        eqv(a[[lo]][1], b[[lo]][1]) && eqv(a[[up]][1], b[[up]][1])
+      if (!ok) out <- c(out, paste(k, "interval not mirrored"))
+    }
+  }
+  out
+}
+
+test_that("direction sweep: every reverse_* flag of every exported route gives the mirror estimate", {
+  n_flags <- 0L
+  problems <- character(0)
+  for (fn in routes) {
+    fm <- names(formals(get(fn, envir = ns)))
+    rev <- grep("^reverse", fm, value = TRUE)
+    if (!length(rev)) next
+    a <- V[intersect(names(V), fm)]
+    for (r in rev) a[[r]] <- FALSE
+    base <- call1(fn, a)
+    est <- est_of(base)
+    if (!length(est)) {
+      # a proportion: the complement
+      expect_true("prop" %in% names(base), info = fn)
+      for (r in rev) {
+        a2 <- a; a2[[r]] <- TRUE
+        b <- call1(fn, a2)
+        n_flags <- n_flags + 1L
+        expect_equal(b$prop, 1 - base$prop, tolerance = 1e-9, info = paste(fn, r))
+        expect_equal(b$prop_se, base$prop_se, tolerance = 1e-9, info = paste(fn, r))
+        expect_equal(c(b$prop_ci_lo, b$prop_ci_up), 1 - c(base$prop_ci_up, base$prop_ci_lo),
+                     tolerance = 1e-9, info = paste(fn, r))
+      }
+      next
+    }
+    arm <- rev[grepl("_(exp|nexp)$", rev)]
+    cmp <- setdiff(rev, arm)
+    for (r in cmp) {
+      a2 <- a; a2[[r]] <- TRUE
+      b <- call1(fn, a2)
+      n_flags <- n_flags + 1L
+      if (r %in% sign_only) {
+        for (k in est) expect_true(sign(b[[k]][1]) == -sign(base[[k]][1]), info = paste(fn, r, k))
+      } else {
+        p <- mirror_problems(base, b, est)
+        if (length(p)) problems <- c(problems, paste(fn, r, paste(p, collapse = " | ")))
+      }
+    }
+    for (stem in unique(sub("_(exp|nexp)$", "", arm))) {
+      fe <- paste0(stem, "_exp"); fx <- paste0(stem, "_nexp")
+      if (!all(c(fe, fx) %in% arm)) {
+        problems <- c(problems, paste(fn, stem, "has one arm flag only"))
+        next
+      }
+      ae <- a; ae[[fe]] <- TRUE
+      ax <- a; ax[[fx]] <- TRUE
+      ab <- a; ab[[fe]] <- TRUE; ab[[fx]] <- TRUE
+      be <- call1(fn, ae); bx <- call1(fn, ax); bb <- call1(fn, ab)
+      n_flags <- n_flags + 2L
+      p <- c(mirror_problems(base, bb, est), mirror_problems(be, bx, est))
+      if (length(p)) problems <- c(problems, paste(fn, stem, paste(p, collapse = " | ")))
+    }
+  }
+  expect_gt(n_flags, 90)
+  expect_identical(problems, character(0))
+})
+
+test_that("direction sweep: pool_arms() pools a statistic only when its direction flag agrees across the rows", {
+  fill <- function(col, side) {
+    st <- sub(paste0("_", side, "$"), "", col)
+    if (grepl("^n_cases", st)) return(c(5, 7))
+    if (grepl("^n_controls", st)) return(c(15, 13))
+    if (grepl("^prop_cases", st)) return(c(0.25, 0.35))
+    if (grepl("^time", st)) return(c(100, 120))
+    if (grepl("_sd_lo$", st)) return(c(8, 10))
+    if (grepl("_sd_up$", st)) return(c(12, 14))
+    if (grepl("_se_lo$", st)) return(c(9.6, 11.5))
+    if (grepl("_se_up$", st)) return(c(10.4, 12.5))
+    if (grepl("_ci_lo$", st)) return(c(9, 11))
+    if (grepl("_ci_up$", st)) return(c(11, 13))
+    if (grepl("_sd$", st)) return(c(2, 2.5))
+    if (grepl("_se$", st)) return(c(0.4, 0.5))
+    c(10, 12)
+  }
+  n_rules <- 0L
+  for (side in c("exp", "nexp")) {
+    rules <- .pool_direction_cols(side)
+    other <- if (side == "exp") "nexp" else "exp"
+    for (fl in names(rules)) {
+      x <- data.frame(study_id = "a", pool_side = side, n_exp = c(20, 25), n_nexp = c(20, 25))
+      x[[paste0("n_", other)]] <- 30
+      for (cc in rules[[fl]]) x[[cc]] <- fill(cc, side)
+      x$keep_me <- c(1, 1)            # a column no flag governs
+      same <- x; same[[fl]] <- c(TRUE, TRUE)
+      diffr <- x; diffr[[fl]] <- c(TRUE, FALSE)
+      p_same <- q(pool_arms(same, "study_id", "pool_side", method = "pool"))
+      w <- character(0)
+      p_diff <- withCallingHandlers(pool_arms(diffr, "study_id", "pool_side", method = "pool"),
+                                    warning = function(e) {
+                                      w <<- c(w, conditionMessage(e)); invokeRestart("muffleWarning")
+                                    })
+      n_rules <- n_rules + 1L
+      gov <- intersect(rules[[fl]], names(p_same))
+      pooled <- gov[!is.na(unlist(p_same[1, gov]))]
+      expect_true(length(pooled) > 0, info = paste(side, fl))
+      expect_true(all(is.na(unlist(p_diff[1, gov]))), info = paste(side, fl))
+      expect_true(any(grepl(paste0("'", fl, "' (row 1 = TRUE, row 2 = FALSE)"), w, fixed = TRUE)),
+                  info = paste(side, fl))
+      ungov <- setdiff(names(x), c(gov, fl, "pool_side"))
+      for (cc in intersect(ungov, names(p_same))) {
+        expect_identical(p_diff[[cc]], p_same[[cc]], info = paste(side, fl, cc))
+      }
+    }
+  }
+  expect_equal(n_rules, 2L * length(.pool_direction_cols("exp")))
+})

@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_SMD.R
 \name{es_from_cohen_d_adj}
 \alias{es_from_cohen_d_adj}
-\title{Convert an adjusted Cohen's d value to several effect size measures}
+\title{Convert an adjusted Cohen's d}
 \usage{
 es_from_cohen_d_adj(
   cohen_d_adj,
@@ -12,7 +12,8 @@ es_from_cohen_d_adj(
   n_nexp,
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
-  reverse_d
+  reverse_d,
+  n_sample
 )
 }
 \arguments{
@@ -23,35 +24,38 @@ the residual (covariate-adjusted) SD, as software reporting an ANCOVA effect siz
 typically does, multiply it by \code{sqrt(1 - cov_outcome_r^2)} first, or use
 \code{\link{es_from_ancova_md_sd}()} instead.}
 
-\item{n_cov_ancova}{number of covariates}
+\item{n_cov_ancova}{Number of covariates}
 
-\item{cov_outcome_r}{pooled within-group correlation between the outcome and the
-covariate(s), or the multiple correlation when the model has several covariates.
-Here it affects the standard error only (see Details).}
+\item{cov_outcome_r}{Correlation between the outcome and the covariates within the
+groups, or the multiple correlation when the model has several covariates. Here it
+changes only the standard error (see Details)}
 
-\item{n_exp}{number of participants in the experimental/exposed group.}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{reverse_d}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{n_sample}{total number of participants, used when an arm size is missing, as in
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}: with one arm size, the other arm is \code{n_sample} minus it; with
+\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}, which gives the
+smallest standard error that this total allows.}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -64,7 +68,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert an adjusted Cohen's d value to several effect size measures
+Convert an adjusted Cohen's d
 }
 \details{
 This function estimates the standard error of an adjusted Cohen's d value and Hedges' g (G), and

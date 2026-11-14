@@ -11,17 +11,22 @@
                                      alpha_se_source = "closed_form") {
   list(
     # smd
+    # the two groups, or n_sample, which the route splits in two (decision QA of the audit
+    # of 2026-11-07b, kM-01: one arm and n_sample give the other arm)
     cohen_d = list(
       specific = c("cohen_d"),
-      shared   = c("n_exp", "n_nexp")
+      shared   = character(0),
+      shared_any = list(c("n_exp", "n_nexp"), "n_sample")
     ),
     hedges_g = list(
       specific = c("hedges_g"),
-      shared   = c("n_exp", "n_nexp")
+      shared   = character(0),
+      shared_any = list(c("n_exp", "n_nexp"), "n_sample")
     ),
     cohen_d_adj = list(
       specific = c("cohen_d_adj"),
-      shared   = c("n_exp", "n_nexp", "n_cov_ancova", "cov_outcome_r")
+      shared   = c("n_cov_ancova", "cov_outcome_r"),
+      shared_any = list(c("n_exp", "n_nexp"), "n_sample")
     ),
 
     # or
@@ -1111,6 +1116,14 @@
   # no effect size whatever its inputs, and the guidance says so first.
   cell_bad <- if (is.null(object)) NULL else attr(object, "method_cell_unreadable")
   opt_labels <- tryCatch(.method_option_labels(), error = function(e) NULL)
+  # The user values without a usable SE or interval that the user routes examined, with
+  # what they gave them and why not (convert_df()'s record, I-1 of the audit of
+  # 2026-11-07b): the guidance of those rows reads it rather than a copy of the route's
+  # conditions. NULL on an object of an earlier version, which keeps the search below.
+  u_rec <- if (is.null(object)) NULL else attr(object, "user_no_se")
+  if (!(is.data.frame(u_rec) && all(c("row", "scope", "estimate", "reason") %in% names(u_rec)))) {
+    u_rec <- NULL
+  }
 
   res[[guidance_col]] <- rep("", n)
 
@@ -1156,95 +1169,84 @@
         size_note <- .guidance_size_read_as_missing(row_data)
         row_data <- attr(size_note, "row_data")
         u_typ <- .user_normalise_type(row_data[[paste0("user_es_original_measure_", sfx)]])
-        cols_i <- .row_required_columns(method_cols, row_data, measure, u_typ$type,
+        u <- function(nm) {
+          v <- row_data[[paste0(nm, sfx)]]
+          !is.null(v) && length(v) == 1 && !is.na(v) && nzchar(as.character(v))
+        }
+        has_u <- u("user_es_")
+        has_var <- u("user_se_") || (u("user_ci_lo_") && u("user_ci_up_"))
+        lab_set <- u("user_es_original_measure_")
+        # the measure an entered value is read as: its label, or the measure requested
+        # when the label is empty (the documented passthrough)
+        t_eff <- if (lab_set) u_typ$type else measure
+        cols_i <- .row_required_columns(method_cols, row_data, measure,
+                                        if (has_u && !lab_set) t_eff else u_typ$type,
                                         icc_drop = icc_drop, sfx = sfx)
+        u_meth <- paste0("user_input_", sfx)
+        # An empty label is read as the measure requested: where the user route takes it
+        # so, the label is not asked for (audit 2026-11-07b, kD-03: it was, and adding it
+        # gave no estimate). Where it does not (a natural-scale ratio, logvr), it is.
+        if (has_u && !lab_set && u_meth %in% names(cols_i) && .user_type_reaches(NA, measure)) {
+          cols_i[[u_meth]]$shared <- setdiff(cols_i[[u_meth]]$shared,
+                                             paste0("user_es_original_measure_", sfx))
+        }
         # measure = "sem": a reliability the SD routes refuse (outside [0, 1)) is named,
         # and those routes are not offered with another coefficient (nD-11), also when the
         # input checks set it to missing (mE-08)
         sem_refused <- if (identical(measure, "sem")) .guidance_sem_reliability_refused(row_data, iv_row) else NA_character_
         methods_i <- if (is.na(sem_refused)) methods_to_check else
           setdiff(methods_to_check, c("sd_icc", "sd_alpha", "sd_omega"))
-        res[[guidance_col]][i] <- .diagnose_missing_data(
-          row_data, methods_i, cols_i, descriptions
-        )
-        if (!is.na(sem_refused)) {
-          g0 <- res[[guidance_col]][i]
-          res[[guidance_col]][i] <- if (startsWith(g0, "No partial input data found")) sem_refused else
-            paste0(sem_refused, ". ", g0)
-        }
-        # A complete user-input row that still gives no estimate: say why rather than
-        # "No partial input data found" (audit 2026-10-07). The value entered was refused
-        # by the analysis scale (F-07), its label names no measure (C-02 / C-03), or it is
-        # a measure that cannot be converted to the requested one. A correlation entered
-        # under cor_to_smd = "mathur" is not in that case: the guidance above names the
-        # columns its conversion needs (C-14).
-        u <- function(nm) {
-          v <- row_data[[paste0(nm, sfx)]]
-          !is.null(v) && length(v) == 1 && !is.na(v) && nzchar(as.character(v))
-        }
-        if (u("user_es_") && u("user_es_original_measure_") &&
-            (u("user_se_") || (u("user_ci_lo_") && u("user_ci_up_")))) {
-          raw_lab <- as.character(row_data[[paste0("user_es_original_measure_", sfx)]])
-          mathur_need <- isTRUE(attr(cols_i, "mathur_user"))
-          out_rng <- .guidance_user_out_of_range(u_typ$type, row_data[[paste0("user_es_", sfx)]],
-                                                 raw_lab, sfx)
-          res[[guidance_col]][i] <- if (isTRUE(blocked) && identical(u_typ$type, measure)) {
-            .guidance_scale_blocked(measure, scale_val, raw_lab)
-          } else if (isTRUE(u_typ$unknown)) {
-            .guidance_unread_label(raw_lab, u_typ$refused_kind, sfx)
-          } else if (!is.na(out_rng)) {
-            # a value outside the range of its type, not a conversion missing (nB-03)
-            out_rng
-          } else if (isTRUE(is.finite(attr(cols_i, "mathur_small_n")))) {
-            # Mathur's conversion of a user r or z at n_sample <= 3 (nB-06)
-            paste0("'n_sample' = ", format(attr(cols_i, "mathur_small_n"), trim = TRUE),
-                   " is too small for cor_to_smd = 'mathur' (the variance needs n_sample above 3), ",
-                   "so the value entered as '", raw_lab, "' gives no effect size")
-          } else if (isTRUE(is.finite(attr(cols_i, "cor_small_n"))) &&
-                     startsWith(attr(cols_i, "cor_small_what"), "the value entered")) {
-            # the same at n_sample <= 3 under every conversion (audit 2026-11-07, mE-04)
-            .guidance_cor_small_n(attr(cols_i, "cor_small_n"),
-                                  paste0("the value entered as '", raw_lab, "'"))
-          } else if (mathur_need) {
-            res[[guidance_col]][i]
-          } else {
-            paste0("The value entered as '", raw_lab, "' cannot be converted to '", measure,
-                   "' (see ?es_from_user_", sfx, " for the conversions available)")
+        # The user value of this scope, said by what the route made of it (the record of
+        # convert_df(), Q6) or by what the route can make of its type: NA when the
+        # near-miss search says it (audit 2026-11-07b, I-1).
+        u_txt <- NA_character_
+        if (has_u && (u_meth %in% methods_i || isTRUE(blocked))) {
+          q6 <- NULL
+          if (is.data.frame(u_rec) && nrow(u_rec) > 0L) {
+            hit <- which(u_rec$row == row_id &
+                           u_rec$scope == if (identical(sfx, "adj")) "adjusted" else "crude")
+            if (length(hit)) q6 <- u_rec[hit[1], , drop = FALSE]
           }
-        } else if (u("user_es_") && !u("user_es_original_measure_") &&
-                   (u("user_se_") || (u("user_ci_lo_") && u("user_ci_up_"))) &&
-                   measure %in% c("r", "rp", "rd", "nnt", "prop", "alpha", "omega", "icc") &&
-                   !is.na(.guidance_user_out_of_range(measure, row_data[[paste0("user_es_", sfx)]],
-                                                      NA_character_, sfx))) {
-          # A value with an empty label is read as the measure requested, and refused by the
-          # route when outside its range (mD-01): the guidance asked for the label, which
-          # would not have given an estimate either.
-          res[[guidance_col]][i] <- .guidance_user_out_of_range(
-            measure, row_data[[paste0("user_es_", sfx)]], NA_character_, sfx)
-        } else if (isTRUE(is.finite(attr(cols_i, "cor_small_n")))) {
-          # a correlation whose sample size gives it no standard error (a user r or z
-          # without one under r or z, which takes that of its sample size, or a native
-          # correlation column): the columns asked for are present (mE-04)
-          g0 <- res[[guidance_col]][i]
+          u_txt <- .guidance_user_value(
+            q6 = q6, u_typ = u_typ, t_eff = t_eff, lab_set = lab_set,
+            raw_lab = if (lab_set) as.character(row_data[[paste0("user_es_original_measure_", sfx)]]) else NA_character_,
+            v = row_data[[paste0("user_es_", sfx)]], measure = measure, sfx = sfx,
+            has_var = has_var, row_data = row_data, cols_i = cols_i,
+            blocked = blocked, scale_val = scale_val)
+        }
+        methods_near <- if (is.na(u_txt)) methods_i else setdiff(methods_i, u_meth)
+        res[[guidance_col]][i] <- .guidance_join(u_txt, .diagnose_missing_data(
+          row_data, methods_near, cols_i, descriptions
+        ))
+        if (!is.na(sem_refused)) {
+          res[[guidance_col]][i] <- .guidance_join(sem_refused, res[[guidance_col]][i])
+        }
+        if (is.na(u_txt) && isTRUE(is.finite(attr(cols_i, "cor_small_n")))) {
+          # a correlation whose sample size gives it no standard error (a native correlation
+          # column, or a user r or z the message above did not name): the columns asked for
+          # are present (mE-04)
           sm_txt <- .guidance_cor_small_n(attr(cols_i, "cor_small_n"), attr(cols_i, "cor_small_what"))
-          res[[guidance_col]][i] <- if (startsWith(g0, "No partial input data found")) sm_txt else
-            paste0(sm_txt, ". ", g0)
+          res[[guidance_col]][i] <- .guidance_join(sm_txt, res[[guidance_col]][i])
         }
         # Under dw and gw an entered value without a standard error or an interval gives no
         # estimate: its standard error does not follow from the group sizes. A within-group
         # d or g the study reports has its own columns (decision Q6 of the audit of
         # 2026-11-07, mB-01); under mdw the pre/post routes compute the SE of the change.
-        if (measure %in% c("dw", "gw") && u("user_es_") &&
-            !(u("user_se_") || (u("user_ci_lo_") && u("user_ci_up_"))) &&
+        # Only where this scope reads a user value (kM-05: an adjusted value under dw, a
+        # measure without an adjusted scope, got it beside "No partial input data found").
+        if (measure %in% c("dw", "gw") && has_u && !has_var && u_meth %in% methods_i &&
             !any(vapply(c("paired_d_exp", "paired_g_exp"), function(nm) {
               v <- row_data[[nm]]
               !is.null(v) && length(v) == 1 && !is.na(v)
             }, logical(1)))) {
-          res[[guidance_col]][i] <- paste0(res[[guidance_col]][i], ". Alternatively, ",
-            if (identical(measure, "gw")) paste0(
-              "enter a within-group d or g reported by the study in 'paired_d_exp' or ",
-              "'paired_g_exp' with 'paired_d_type'") else
-              "enter a within-group d reported by the study in 'paired_d_exp' with 'paired_d_type'")
+          alt_txt <- if (identical(measure, "gw")) paste0(
+            "enter a within-group d or g reported by the study in 'paired_d_exp' or ",
+            "'paired_g_exp' with 'paired_d_type'") else
+            "enter a within-group d reported by the study in 'paired_d_exp' with 'paired_d_type'"
+          g0 <- res[[guidance_col]][i]
+          res[[guidance_col]][i] <- if (.guidance_generic(g0)) {
+            paste0(toupper(substr(alt_txt, 1, 1)), substring(alt_txt, 2))
+          } else .guidance_join(g0, paste0("Alternatively, ", alt_txt))
         }
         # The user value itself was set to missing by the input checks (a value outside the
         # range of its type, a perfect correlation): the row is not an empty one, and the
@@ -1279,10 +1281,10 @@
             ": a perfect correlation has no standard error"
           } else ""
           g0 <- res[[guidance_col]][i]
-          u_txt <- paste0("The value entered in ", u_col, " was set to missing by the input ",
-                          "checks (see the flags), so it gives no effect size", why)
-          res[[guidance_col]][i] <- if (startsWith(g0, "No partial input data found")) u_txt else
-            paste0(u_txt, ". ", g0)
+          drop_txt <- paste0("The value entered in ", u_col, " was set to missing by the input ",
+                             "checks (see the flags), so it gives no effect size", why)
+          res[[guidance_col]][i] <- if (startsWith(g0, "No partial input data found")) drop_txt else
+            paste0(drop_txt, ". ", g0)
         }
         # A reliability interval the analysis scale cannot read (a bound of 1 on the Bonett
         # scale) or a single bound gives no standard error, and the near-miss search read
@@ -1312,9 +1314,40 @@
               "converted to a single measurement: correct the label or 'n_measurements'")
           }
         }
-        if (!is.null(cell_bad) && length(cell_bad) >= raw_row_idx &&
-            !is.na(cell_bad[raw_row_idx]) && nzchar(cell_bad[raw_row_idx])) {
+        cell_bad_i <- !is.null(cell_bad) && length(cell_bad) >= raw_row_idx &&
+          !is.na(cell_bad[raw_row_idx]) && nzchar(cell_bad[raw_row_idx])
+        if (cell_bad_i) {
           res[[guidance_col]][i] <- .guidance_unread_option(cell_bad[raw_row_idx], opt_labels)
+        }
+        # A column a route of this measure reads, entered and set to missing by the input
+        # checks, which the guidance does not name: said first (audit 2026-11-07b, kM-07: a
+        # pearson_r of 1.2, removed, left "No partial input data found").
+        gone <- character(0)
+        if (!k_clash_g && !cell_bad_i && length(iv_row)) {
+          # an inverted or zero-width interval names its triplet by the value column but sets
+          # only the interval to missing (mE-06); the user columns are said above
+          v_set <- iv_row[grepl("set to (NA|missing)", iv_row) &
+                            !grepl("^\\[INVALID\\] (Inverted CI|Zero-width CI|Zero-width SE bar) for ", iv_row)]
+          q_cols <- unique(gsub("'", "", unlist(regmatches(v_set, gregexpr("'[A-Za-z0-9_.]+'", v_set))),
+                                fixed = TRUE))
+          q_cols <- q_cols[!startsWith(q_cols, "user_")]
+          app_cols <- unique(unlist(lapply(cols_i[intersect(methods_i, names(cols_i))], function(mc) {
+            c(unlist(mc$specific), mc$shared, unlist(mc$shared_any))
+          })))
+          g0 <- res[[guidance_col]][i]
+          gone <- q_cols[q_cols %in% app_cols & vapply(q_cols, function(cl) {
+            vv <- row_data[[cl]]
+            (is.null(vv) || all(is.na(vv))) && !grepl(paste0("'", cl, "'"), g0, fixed = TRUE)
+          }, logical(1))]
+          if (length(gone)) {
+            s_txt <- paste0("The value", if (length(gone) > 1) "s" else "", " entered in ",
+                            paste0("'", gone, "'", collapse = " and "),
+                            if (length(gone) > 1) " were" else " was",
+                            " set to missing by the input checks (see the flags)")
+            res[[guidance_col]][i] <- if (.guidance_generic(g0)) {
+              paste0(s_txt, ", so this row gives no effect size: correct the value")
+            } else .guidance_join(s_txt, g0)
+          }
         }
         # A column named here may have been entered and then set to missing by the input
         # checks (a negative SD, an inverted interval): say so rather than ask for it as if
@@ -1328,8 +1361,10 @@
           named <- unique(regmatches(g_txt, gregexpr("'[A-Za-z0-9_.]+'", g_txt))[[1]])
           rejected <- named[vapply(named, function(q) any(grepl(q, v_msgs, fixed = TRUE)),
                                    logical(1))]
-          # the user value set to missing is already said above (nB-03)
+          # the user value set to missing is already said above (nB-03), and so are the
+          # columns of the note above (kM-07)
           if (isTRUE(u_dropped)) rejected <- setdiff(rejected, u_col)
+          rejected <- setdiff(rejected, paste0("'", gone, "'"))
           if (length(rejected)) {
             res[[guidance_col]][i] <- paste0(
               g_txt, ". Entered, but set to missing by the input checks (see the flags): ",
@@ -1349,12 +1384,14 @@
   return(res)
 }
 
-#' Group sizes of 0 or fewer and counts below 0, read as missing (audit 2026-11-07, mE-03)
+#' Group sizes of 0 or fewer, counts below 0 and person-times of 0 or fewer, read as
+#' missing (audit 2026-11-07, mE-03; the person-time, audit 2026-11-07b, kD-09)
 #'
 #' Under correct_inputs = FALSE such a value stays in the data, and every route reads it
 #' as missing: a group size through .size_or_na() (Q-P2-1 of 2026-11-06), a margin or a
-#' cell of a 2x2 table through .count_or_na() (mM-03; a count of 0 is data). The guidance
-#' reads the row the same way and names those values.
+#' cell of a 2x2 table through .count_or_na() (mM-03; a count of 0 is data), a person-time
+#' through es_from_cases_time(). The guidance reads the row the same way and names those
+#' values.
 #' @param row_data one row of raw_data, as a list
 #' @return the note ("" when nothing is read as missing), with attr "row_data", the row
 #'   with those values set to NA
@@ -1381,12 +1418,24 @@
       row_data[[nm]] <- NA
     }
   }
+  # a person-time of 0 or below, which es_from_cases_time() reads as missing (audit
+  # 2026-11-07b, kD-09, the case mE-03 left)
+  times <- character(0)
+  for (nm in c("time_exp", "time_nexp")) {
+    v <- num(nm)
+    if (is.finite(v) && v <= 0) {
+      times <- c(times, paste0("'", nm, "' = ", fmt(v)))
+      row_data[[nm]] <- NA
+    }
+  }
   is_are <- function(x) if (length(x) > 1) " are" else " is"
   out <- c(
     if (length(sizes)) paste0(paste(sizes, collapse = " and "), is_are(sizes),
                               " read as missing (a group needs at least one participant)"),
     if (length(counts)) paste0(paste(counts, collapse = " and "), is_are(counts),
-                               " read as missing (a count cannot be negative)"))
+                               " read as missing (a count cannot be negative)"),
+    if (length(times)) paste0(paste(times, collapse = " and "), is_are(times),
+                              " read as missing (a person-time must be positive)"))
   note <- if (length(out)) paste(out, collapse = ". ") else ""
   attr(note, "row_data") <- row_data
   note
@@ -1402,6 +1451,200 @@
   paste0("'n_sample' = ", format(n, trim = TRUE, scientific = FALSE),
          " is too small (a correlation needs n_sample above 3 for its standard error), so ",
          what, " gives no effect size")
+}
+
+#' Guidance that says nothing was found ("No partial input data found ...", or empty)
+#' @noRd
+.guidance_generic <- function(x) {
+  length(x) != 1 || is.na(x) || !nzchar(x) || startsWith(x, "No partial input data found")
+}
+
+#' Two pieces of guidance joined into one (audit 2026-11-07b, kM-05)
+#'
+#' The generic "No partial input data found" is dropped beside another message, and a
+#' message that ends with a full stop does not get a second one ("columns.. Alternatively").
+#' @param a,b character scalars (NA for nothing)
+#' @noRd
+.guidance_join <- function(a, b) {
+  ok <- function(x) length(x) == 1 && !is.na(x) && nzchar(x)
+  if (.guidance_generic(a)) return(if (ok(b)) b else if (ok(a)) a else "")
+  if (.guidance_generic(b)) return(a)
+  paste0(sub("[.]+$", "", a), ". ", b)
+}
+
+# answers of .user_type_reaches(), per session
+.guidance_reach_env <- new.env(parent = emptyenv())
+
+#' Whether a user value of a given type gives the measure requested
+#'
+#' Read on the user route itself, es_from_user_crude(), and on the columns summary() reads
+#' for the measure (.extract_es()), not on a copy of its conversion rules: the guidance asks
+#' for a standard error, a label or a sample size only where adding it gives an estimate
+#' (audit 2026-11-07b, kM-06, kD-10, kD-08, kD-03). The value carries a standard error;
+#' with `sizes = "all"` the row has two groups of 50, n_sample, both margins and a baseline
+#' risk, with "none" no size. The analysis scales are the identity: a value a transformed
+#' scale refuses is said by its own message. The answer depends on the type and the
+#' measure only, and is kept for the session.
+#' @param type canonical type (.user_normalise_type()), NA for an empty label (read as the
+#'   measure requested)
+#' @param measure the measure of the metaConvert object
+#' @param sizes "all" or "none"
+#' @return logical scalar
+#' @noRd
+.user_type_reaches <- function(type, measure, sizes = c("all", "none")) {
+  sizes <- match.arg(sizes)
+  if (length(type) != 1 || length(measure) != 1 || is.na(measure)) return(FALSE)
+  key <- paste(if (is.na(type)) "<blank>" else type, measure, sizes, sep = "\r")
+  hit <- .guidance_reach_env[[key]]
+  if (!is.null(hit)) return(hit)
+  tm <- if (is.na(type)) measure else type
+  v <- if (tm %in% c("or", "rr", "irr", "hr")) 1.5 else if (tm %in% "nnt") 5 else
+    if (tm %in% c("alpha", "omega", "icc")) 0.8 else 0.3
+  a <- list(user_es_original_measure_crude = if (is.na(type)) NA_character_ else type,
+            user_es_crude = v, user_se_crude = 0.1,
+            user_ci_lo_crude = NA_real_, user_ci_up_crude = NA_real_,
+            user_es_target_measure_crude = measure,
+            alpha_to_es = "raw", icc_to_es = "raw", omega_to_es = "raw", prop_to_es = "raw")
+  if (identical(sizes, "all")) {
+    a <- c(a, list(n_exp = 50, n_nexp = 50, n_sample = 100, n_cases = 40, n_controls = 60,
+                   baseline_risk = 0.3))
+  }
+  r <- tryCatch(suppressWarnings(suppressMessages(do.call(es_from_user_crude, a))),
+                error = function(e) NULL)
+  ok <- FALSE
+  if (is.data.frame(r) && nrow(r) > 0L) {
+    e <- tryCatch(.extract_es(r, measure, FALSE), error = function(e) NULL)
+    ok <- !is.null(e) && isTRUE(is.finite(e$value[1]) && is.finite(e$se_value[1]))
+  }
+  assign(key, ok, envir = .guidance_reach_env)
+  ok
+}
+
+#' Guidance for the user value of one scope, on a row without an estimate
+#'
+#' What the route made of the value decides the message: convert_df()'s record of the
+#' values without a usable standard error or interval (`q6`: the reason they give no
+#' estimate and the columns that would give one, I-1 of the audit of 2026-11-07b), the
+#' type and the measure (.user_type_reaches()), the checks of the value. Returns NA where
+#' the near-miss search of .diagnose_missing_data() says what is missing (a standard error
+#' the type can use, the inputs of cor_to_smd = "mathur" on a complete row).
+#' @param q6 NULL, or the row of the record for this row and scope
+#' @param u_typ .user_normalise_type() of the label
+#' @param t_eff the type the value is read as (the measure requested for an empty label)
+#' @param lab_set,has_var whether a label, and a standard error or both bounds, are entered
+#' @param raw_lab the label as entered, `v` the value
+#' @param cols_i .row_required_columns() of the row
+#' @noRd
+.guidance_user_value <- function(q6, u_typ, t_eff, lab_set, raw_lab, v, measure, sfx,
+                                 has_var, row_data, cols_i, blocked = FALSE,
+                                 scale_val = NA_character_) {
+  num <- function(nm) {
+    x <- row_data[[nm]]
+    if (is.null(x) || length(x) != 1) NA_real_ else suppressWarnings(as.numeric(x))
+  }
+  who <- if (lab_set) paste0("the value entered as '", raw_lab, "'") else
+    paste0("the value in 'user_es_", sfx, "' (no type entered, read as '", t_eff,
+           "', the measure requested)")
+  Who <- paste0(toupper(substr(who, 1, 1)), substring(who, 2))
+  unreach <- paste0("The value entered as '", raw_lab, "' cannot be converted to '", measure,
+                    "' (see ?es_from_user_", sfx, " for the conversions available)")
+  no_var <- paste0(Who, " has neither a usable standard error nor a usable confidence interval")
+  # the study's own standard error or interval, where the type gives the measure with it
+  se_add <- function(lead) {
+    if (!is.na(t_eff) && .user_type_reaches(if (lab_set) t_eff else NA, measure, "none")) {
+      paste0(lead, "the standard error ('user_se_", sfx, "') or the interval ('user_ci_lo_", sfx,
+             "' + 'user_ci_up_", sfx, "') the study reports")
+    } else ""
+  }
+  cols_txt <- function(x) {
+    cs <- if (length(x) != 1 || is.na(x) || !nzchar(x)) character(0) else
+      trimws(strsplit(x, "+", fixed = TRUE)[[1]])
+    cs <- cs[nzchar(cs)]
+    if (!length(cs)) NA_character_ else paste0("'", cs, "'", collapse = " + ")
+  }
+  no_size <- !is.finite(num("n_sample")) && !(is.finite(num("n_exp")) && is.finite(num("n_nexp")))
+
+  # a scale that refuses the value (F-07): said for a complete row of the measure itself
+  if (isTRUE(blocked)) {
+    return(if (lab_set && has_var && identical(u_typ$type, measure)) {
+      .guidance_scale_blocked(measure, scale_val, raw_lab)
+    } else NA_character_)
+  }
+  # a label that names no measure (C-02 / C-03), with a standard error or without
+  if (lab_set && isTRUE(u_typ$unknown)) {
+    return(.guidance_unread_label(raw_lab, u_typ$refused_kind, sfx))
+  }
+  # a value outside the range of the measure it is read as, or a correlation of 1 or -1
+  # (nB-03), with a standard error or without (kD-07)
+  out_rng <- .guidance_user_out_of_range(t_eff, v, raw_lab, sfx)
+  if (!is.na(out_rng)) return(out_rng)
+  # Mathur's conversion of a user r or z at n_sample <= 3 (nB-06)
+  if (isTRUE(is.finite(attr(cols_i, "mathur_small_n")))) {
+    return(paste0("'n_sample' = ", format(attr(cols_i, "mathur_small_n"), trim = TRUE),
+                  " is too small for cor_to_smd = 'mathur' (the variance needs n_sample above 3), ",
+                  "so ", who, " gives no effect size"))
+  }
+  # a correlation at n_sample <= 3 (mE-04): no standard error is asked for where it would
+  # give nothing either (kD-04)
+  if (isTRUE(is.finite(attr(cols_i, "cor_small_n"))) &&
+      isTRUE(startsWith(attr(cols_i, "cor_small_what"), "the value entered"))) {
+    return(paste0(.guidance_cor_small_n(attr(cols_i, "cor_small_n"), who),
+                  if (!has_var) se_add(": add ") else ""))
+  }
+  # what the route made of a value without a usable standard error or interval
+  if (!is.null(q6) && !isTRUE(q6$estimate[1])) {
+    reason <- as.character(q6$reason[1])
+    needs <- if ("needs" %in% names(q6)) as.character(q6$needs[1]) else NA_character_
+    reach <- .user_type_reaches(if (lab_set) t_eff else NA, measure)
+    msg <- switch(if (is.na(reason)) "other" else reason,
+      # dw, gw, mdw: a type that gives the measure with a standard error is asked for one
+      # (the search does it); another cannot be converted to it, even with one (kD-10)
+      within_measure = if (lab_set && !reach) unreach else NA_character_,
+      unreachable = if (lab_set) unreach else NA_character_,
+      no_cov_outcome_r = paste0(
+        no_var, ", and its standard error computed from the group sizes needs the ",
+        "correlation between the covariate and the outcome, as for 'cohen_d_adj': add ",
+        if (is.na(cols_txt(needs))) "'cov_outcome_r'" else cols_txt(needs), se_add(", or ")),
+      no_residual_df = paste0(
+        no_var, ", and its standard error computed from the group sizes needs residual ",
+        "degrees of freedom: with 'n_cov_ancova' = ",
+        format(num("n_cov_ancova"), trim = TRUE, scientific = FALSE),
+        " covariates none is left (n_exp + n_nexp - 2 - n_cov_ancova must be above 0). ",
+        "Check 'n_cov_ancova' and the group sizes", se_add(", or add ")),
+      no_sizes = if (is.na(cols_txt(needs))) NA_character_ else paste0(
+        no_var, ", and its standard error is computed from the ",
+        if (t_eff %in% c("r", "z")) "sample size" else "group sizes",
+        ", which the row does not give: add ", cols_txt(needs), se_add(", or ")),
+      mathur_inputs = if (is.na(cols_txt(needs))) NA_character_ else paste0(
+        Who, " is converted to '", measure, "' with cor_to_smd = 'mathur', which needs the ",
+        "unit and the standard deviation of the predictor: add ", cols_txt(needs)),
+      df_le_1 = {
+        ar <- .fill_arms(num("n_exp"), num("n_nexp"), num("n_sample"))
+        df <- ar$n_exp + ar$n_nexp - 2
+        paste0("The group sizes leave ",
+               if (is.finite(df)) paste0(format(df, trim = TRUE), " degree", if (df == 1) "" else "s")
+               else "too few degrees", " of freedom (n_exp + n_nexp - 2), too few for Hedges' ",
+               "correction, so ", who, " gives no effect size: check the group sizes")
+      },
+      small_n = .guidance_cor_small_n(num("n_sample"), who),
+      NA_character_)
+    if (!is.na(msg)) return(msg)
+  }
+  # a type the user route never converts to this measure: a standard error would give no
+  # estimate either (kM-06, kD-10)
+  if (lab_set && !is.na(u_typ$type) && !.user_type_reaches(u_typ$type, measure)) return(unreach)
+  # a complete row converted with cor_to_smd = "mathur": the search names its inputs and
+  # n_sample (C-14, nE-05)
+  if (has_var && lab_set && isTRUE(attr(cols_i, "mathur_user"))) return(NA_character_)
+  # a value with its standard error converted with the sample size, which the row does not
+  # give (kD-08): it can be converted
+  if (has_var && lab_set && no_size && !.user_type_reaches(u_typ$type, measure, "none")) {
+    return(paste0(Who, " is converted to '", measure, "' with the sample size, which the row ",
+                  "does not give: add 'n_sample' (or 'n_exp' + 'n_nexp')"))
+  }
+  # a complete row otherwise not converted, for a reason the route does not record
+  if (has_var && lab_set) return(unreach)
+  NA_character_
 }
 
 
@@ -1600,8 +1843,10 @@
     NULL)
   if (is.null(spec)) return(NA_character_)
   col <- paste0("'user_es_", sfx, "'")
-  # an empty label is read as the measure requested (the route's passthrough, mD-01)
-  val <- paste0(format(signif(v, 4), trim = TRUE, scientific = FALSE),
+  # an empty label is read as the measure requested (the route's passthrough, mD-01). The
+  # value is printed as entered: at four significant digits -1.0001 read "-1", a value
+  # inside the range said to lie outside it (audit 2026-11-07b, kD-06)
+  val <- paste0(format(v, digits = 15, trim = TRUE, scientific = FALSE, drop0trailing = TRUE),
                 if (length(raw_lab) != 1 || is.na(raw_lab) || !nzchar(raw_lab)) {
                   paste0(", with no type entered, read as '", type, "', the measure requested")
                 } else paste0(", entered as '", raw_lab, "'"))

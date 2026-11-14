@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_SEM.R
 \name{sdc_mic_probability}
 \alias{sdc_mic_probability}
-\title{Probability that the smallest detectable change is below the minimal important change}
+\title{Estimate how often the SDC is below the minimal important change}
 \usage{
 sdc_mic_probability(
   x,

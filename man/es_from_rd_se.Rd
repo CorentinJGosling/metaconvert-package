@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_RD.R
 \name{es_from_rd_se}
 \alias{es_from_rd_se}
-\title{Convert a risk difference value and its standard error into several effect size measures}
+\title{Convert a risk difference and its standard error}
 \usage{
 es_from_rd_se(
   rd,
@@ -34,13 +34,15 @@ Required for converting RD to OR and RR.}
 
 \item{n_sample}{total number of participants in the sample (not used in the computation)}
 
-\item{reverse_rd}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_rd}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RD\cr
@@ -52,7 +54,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a risk difference value and its standard error into several effect size measures
+Convert a risk difference and its standard error
 }
 \details{
 This function converts a risk difference (RD) and its standard error into an odds ratio (OR),

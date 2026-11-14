@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PAIRED_D.R
 \name{es_from_paired_d}
 \alias{es_from_paired_d}
-\title{Convert the within-group Cohen's d of two independent groups into several effect size measures}
+\title{Convert the within-group Cohen's d of two groups}
 \usage{
 es_from_paired_d(
   paired_d_exp,
@@ -19,53 +19,48 @@ es_from_paired_d(
 )
 }
 \arguments{
-\item{paired_d_exp}{within-group Cohen's d of the experimental/exposed group, as
-reported by the study: its mean change divided by a standard deviation (see
-\code{paired_d_type}).}
+\item{paired_d_exp}{Within-group Cohen's d of the exposed group reported by the study,
+its mean change divided by a standard deviation (see \code{paired_d_type})}
 
-\item{paired_d_nexp}{within-group Cohen's d of the non-experimental/non-exposed group.}
+\item{paired_d_nexp}{Within-group Cohen's d of the non-exposed group}
 
-\item{n_exp}{number of participants in the experimental/exposed group.}
+\item{n_exp}{Number of participants in the exposed group}
 
-\item{n_nexp}{number of participants in the non-experimental/non-exposed group.}
+\item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{paired_d_type}{the standard deviation that standardizes the two reported values:
-\code{"change_score"} (the SD of the change scores; d_z, the paired t statistic divided by
-the square root of n) or \code{"raw_score"} (an SD of the raw scores: the baseline SD, the
-follow-up SD, their average or pooled value, or the SD of the change rescaled to the
-raw-score metric, d_rm). There is no default: a row without a type gives no effect
-size. See \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}.}
+\item{paired_d_type}{Standard deviation behind the two reported values,
+\code{"change_score"} for the SD of the change or \code{"raw_score"} for an SD of the raw scores
+(see \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}). There is no default, and a row without a
+type gives no effect size}
 
-\item{r_pre_post_exp}{correlation between baseline and follow-up scores in the
-experimental/exposed group. If missing, 0.8 is assumed.}
+\item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
+exposed group, 0.8 when missing}
 
-\item{r_pre_post_nexp}{correlation between baseline and follow-up scores in the
-non-experimental/non-exposed group. If missing, 0.8 is assumed.}
+\item{r_pre_post_nexp}{Correlation between the baseline and follow-up scores of the
+non-exposed group, 0.8 when missing}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{pre_post_to_smd}{standardizer of the effect size returned: \code{"cooper"} (default,
-an alias of \code{"morris_drm"}: the raw-score metric) or \code{"morris_dz"} (the SD of the
-change). When it is not the standardizer of the reported values, they are converted
-with the pre-post correlations. See \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}.}
+\item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
+default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
+\code{"cooper"} is also called \code{"morris_drm"}, and reported values of the other type are
+converted with the pre-post correlations (see \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}})}
 
-\item{reverse_paired_d}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_paired_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -78,27 +73,29 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert the within-group Cohen's d of two independent groups into several effect size measures
+Convert the within-group Cohen's d of two groups
 }
 \details{
-This function reads the within-group Cohen's d that a study reports for each of two
-independent groups and returns a Cohen's d (D) and a Hedges' g (G) comparing them.
-The odds ratio (OR) and the correlations (R/Z) are converted from the Cohen's d.
+The function reads the within-group Cohen's d that a study reports for each of two
+independent groups, and returns a Cohen's d (D) and a Hedges' g (G) comparing them. The
+odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 
 Each value is put on the standardizer requested by \code{pre_post_to_smd}, as in
-\code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}, and the two are subtracted:
-\deqn{cohen\_d = d\_exp - d\_nexp}
-\deqn{d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
-Each group keeps its own SD, as with a paired t statistic: two within-group d values
-do not give the ratio of the SDs, so there is no \code{pool_sd} argument. If the group
-SDs are reported, prefer \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
+\code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}. The two are then subtracted, and their variances
+added
+\deqn{cohen\_d = d\_exp - d\_nexp \qquad d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
+
+Each group keeps its own SD, as with a paired t statistic, because two within-group d
+values do not give the ratio of the SDs. There is therefore no \code{pool_sd} argument, and
+\code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}} are preferable when the SDs
+of the groups are reported.
 
 The pre-post correlations enter the result unless the values are of the
 \code{"change_score"} type and \code{pre_post_to_smd = "morris_dz"}. When they are missing, 0.8
-is assumed: run sensitivity analyses with other plausible values.
+is used, so run sensitivity analyses with other plausible values.
 
 A standardized difference between the change scores of two groups is not a
-within-group d: enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
+within-group d. Enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
 }
 \examples{
 es_from_paired_d(

@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PAIRED_D.R
 \name{es_from_paired_g_single_group}
 \alias{es_from_paired_g_single_group}
-\title{Convert a within-group Hedges' g of a single group into standard effect size measures}
+\title{Convert the within-group Hedges' g of a single group}
 \usage{
 es_from_paired_g_single_group(
   paired_g_exp,
@@ -16,48 +16,45 @@ es_from_paired_g_single_group(
 )
 }
 \arguments{
-\item{paired_g_exp}{within-group Hedges' g of the group, as reported by the study: its
-mean change from baseline to follow-up divided by a standard deviation (see
-\code{paired_d_type}), with the small-sample correction on \eqn{n\_exp - 1} degrees of
-freedom.}
+\item{paired_g_exp}{Within-group Hedges' g reported by the study, the mean change from
+baseline to follow-up divided by a standard deviation (see \code{paired_d_type}) and
+corrected on \eqn{n\_exp - 1} degrees of freedom}
 
-\item{n_exp}{number of participants in the group.}
+\item{n_exp}{Number of participants in the group}
 
-\item{paired_d_type}{the standard deviation that standardizes the reported value:
-\code{"change_score"} (the SD of the change scores; g_z) or \code{"raw_score"} (an SD of the
-raw scores: the baseline SD, the follow-up SD, their average or pooled value, or the
-SD of the change rescaled to the raw-score metric). There is no default: a value
-without a type gives no effect size. See \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}.}
+\item{paired_d_type}{Standard deviation behind the reported value, \code{"change_score"} for
+the SD of the change or \code{"raw_score"} for an SD of the raw scores (see
+\code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}). There is no default, and a value without a type
+gives no effect size}
 
-\item{r_pre_post_exp}{correlation between baseline and follow-up scores within the
-group. If missing, 0.8 is assumed.}
+\item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
+group, 0.8 when missing}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{pre_post_to_smd}{standardizer of the effect size returned: \code{"cooper"} (default,
-an alias of \code{"morris_drm"}: the raw-score metric) or \code{"morris_dz"} (the SD of the
-change). When it is not the standardizer of the reported value, the value is
-converted with the pre-post correlation. See \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}.}
+\item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
+default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
+\code{"cooper"} is also called \code{"morris_drm"}, and a reported value of the other type is
+converted with the pre-post correlation (see \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}})}
 
-\item{reverse_paired_g}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_paired_g}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
-The within-group SMDs (Dw, Gw) are returned in the \code{d} and \code{g} columns, and the
-within-group mean difference, when it can be computed, in the \code{mdw} columns.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
+
+The within-group SMDs (Dw, Gw) are in the \code{d} and \code{g} columns, and the within-group
+mean difference, when it can be computed, in the \code{mdw} columns
 
 \tabular{ll}{
 \code{natural effect size measure} \tab Dw + Gw\cr
@@ -70,24 +67,21 @@ within-group mean difference, when it can be computed, in the \code{mdw} columns
 }
 }
 \description{
-Convert a within-group Hedges' g of a single group into standard effect size measures
+Convert the within-group Hedges' g of a single group
 }
 \details{
-This function reads a within-group Hedges' g reported by a study and returns a
-within-group Cohen's d (dw) and Hedges' g (gw), with standard errors computed from
-the group size.
-
-The reported g is converted to a Cohen's d,
+The function reads a within-group Hedges' g reported by a study and returns a
+within-group Cohen's d (dw) and Hedges' g (gw). The reported g is converted to a
+Cohen's d, and the calculations of \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} are applied
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
-and the calculations of \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} are applied.
 
 The function assumes the correction of a within-group effect, on \eqn{n\_exp - 1}
 degrees of freedom. A study that entered the baseline and the follow-up as two
-independent groups corrected its g on \eqn{2 n\_exp - 2} degrees of freedom; read
-here, such a g gives a d about 5\% too large with 10 participants and 1\% with 30.
+independent groups corrected its g on \eqn{2 n\_exp - 2} degrees of freedom, and such a
+g gives here a d about 5\% too large with 10 participants and 1\% with 30.
 
 A standardized difference between the change scores of two groups is not a
-within-group g: enter it in \code{hedges_g} (see \code{\link[=es_from_hedges_g]{es_from_hedges_g()}}).
+within-group g. Enter it in \code{hedges_g} (see \code{\link[=es_from_hedges_g]{es_from_hedges_g()}}).
 }
 \examples{
 es_from_paired_g_single_group(

@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_PAIRED_SINGLE_GROUP.R
 \name{es_from_means_sd_pre_post_single_group}
 \alias{es_from_means_sd_pre_post_single_group}
-\title{Convert pre-post means of a single group into standard effect size measures}
+\title{Convert the pre-post means and SDs of a single group}
 \usage{
 es_from_means_sd_pre_post_single_group(
   mean_pre_exp,
@@ -18,44 +18,43 @@ es_from_means_sd_pre_post_single_group(
 )
 }
 \arguments{
-\item{mean_pre_exp}{mean of the group at baseline}
+\item{mean_pre_exp}{Mean of the group at baseline}
 
-\item{mean_exp}{mean of the group at follow up}
+\item{mean_exp}{Mean of the group at follow-up}
 
-\item{mean_pre_sd_exp}{standard deviation of the group at baseline}
+\item{mean_pre_sd_exp}{SD of the group at baseline}
 
-\item{mean_sd_exp}{standard deviation of the group at follow up}
+\item{mean_sd_exp}{SD of the group at follow-up}
 
-\item{n_exp}{number of participants in the group}
+\item{n_exp}{Number of participants in the group}
 
-\item{r_pre_post_exp}{correlation between baseline and follow-up scores within the
-group. If missing, 0.8 is assumed.}
+\item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
+group, 0.8 when missing}
 
-\item{pre_post_to_smd}{formula used to standardize the pre-post change: \code{"bonett"}
-(default), \code{"morris_drm"} (alias \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"}.
-See Details.}
+\item{pre_post_to_smd}{Formula that standardizes the pre-post change, \code{"bonett"} (the
+default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
+Details)}
 
-\item{smd_to_cor}{formula used to convert the standardized mean difference into a
-correlation: \code{"viechtbauer"} (default; biserial correlation) or \code{"lipsey_cooper"}
-(point-biserial correlation). See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} for the formulas and for the
-scale of the returned \code{z}.}
+\item{smd_to_cor}{Formula that converts a standardized mean difference into a
+correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
+\code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
-\item{smd_var}{sampling-variance formula for the standardized mean difference:
-\code{"borenstein"} (default) or \code{"hedges_olkin"} (alias \code{"viechtbauer"}). The two differ
-by the squared small-sample correction factor J^2 (about 10\% on the standard
-error with 10 participants, under 2\% from 50),
-\code{"hedges_olkin"} giving the larger value. Only the standard error changes; the
-effect size is the same.}
+\item{smd_var}{Formula of the sampling variance of a standardized mean difference,
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
+only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{reverse_means_pre_post}{a logical value indicating whether the direction of generated effect sizes should be flipped.}
+\item{reverse_means_pre_post}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
-The within-group SMDs (Dw, Gw) are returned in the \code{d} and \code{g} columns, and the
-within-group mean difference, when it can be computed, in the \code{mdw} columns.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
+
+The within-group SMDs (Dw, Gw) are in the \code{d} and \code{g} columns, and the within-group
+mean difference, when it can be computed, in the \code{mdw} columns
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MDw + Dw + Gw\cr
@@ -68,7 +67,7 @@ within-group mean difference, when it can be computed, in the \code{mdw} columns
 }
 }
 \description{
-Convert pre-post means of a single group into standard effect size measures
+Convert the pre-post means and SDs of a single group
 }
 \details{
 This function converts pre-post means of a single group into within-group Cohen's d (dw), Hedges' g (gw), and mean difference (mdw).

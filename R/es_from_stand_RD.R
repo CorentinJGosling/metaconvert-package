@@ -1,4 +1,4 @@
-#' Convert a risk difference value and its standard error into several effect size measures
+#' Convert a risk difference and its standard error
 #'
 #' @param rd risk difference value (control risk minus treatment risk)
 #' @param rd_se standard error of the risk difference
@@ -9,7 +9,7 @@
 #' @param n_sample total number of participants in the sample (not used in the computation)
 #' @param baseline_risk proportion of cases in the non-exposed/control group.
 #'   Required for converting RD to OR and RR.
-#' @param reverse_rd a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_rd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function converts a risk difference (RD) and its standard error into an odds ratio (OR),
@@ -50,10 +50,12 @@
 #' Deeks, J.J. (2002). Issues in the selection of a summary statistic for meta-analysis of clinical trials with binary outcomes. Statistics in Medicine, 21(11), 1575-1600.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -186,7 +188,7 @@ es_from_rd_se <- function(rd, rd_se,
 }
 
 
-#' Convert a risk difference value and its 95% confidence interval to several effect size measures
+#' Convert a risk difference and its 95% CI
 #'
 #' @param rd risk difference value
 #' @param rd_ci_lo lower bound of the 95% CI around the risk difference
@@ -197,7 +199,7 @@ es_from_rd_se <- function(rd, rd_se,
 #' @param n_controls number of controls/no-event across both groups (not used in the computation)
 #' @param n_sample total number of participants in the sample (not used in the computation)
 #' @param baseline_risk proportion of cases in the non-exposed/control group
-#' @param reverse_rd a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_rd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function computes the standard error of the risk difference from its 95% CI
@@ -210,10 +212,12 @@ es_from_rd_se <- function(rd, rd_se,
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -281,7 +285,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 }
 
 
-#' Convert a risk difference value and its p-value to several effect size measures
+#' Convert a risk difference and its p-value
 #'
 #' @param rd risk difference value
 #' @param rd_pval p-value of the risk difference
@@ -291,7 +295,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #' @param n_controls number of controls/no-event across both groups (not used in the computation)
 #' @param n_sample total number of participants in the sample (not used in the computation)
 #' @param baseline_risk proportion of cases in the non-exposed/control group
-#' @param reverse_rd_pval a logical value indicating whether the direction of the generated effect sizes should be flipped.
+#' @param reverse_rd_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' This function uses the p-value of the risk difference to obtain the standard error
@@ -305,10 +309,12 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #' Higgins, J. P., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (Eds.). (2019). Cochrane handbook for systematic reviews of interventions. John Wiley & Sons.
 #'
 #' @return
-#' A data frame with one row per input value. Each effect size measure listed below
-#' comes as four columns: the estimate, its standard error (`_se`) and the bounds of its
-#' 95% confidence interval (`_ci_lo`, `_ci_up`). Ratio measures are on the log scale
-#' (for example `logor`, `logrr`). The column `info_used` names the input that was used.
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr

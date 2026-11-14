@@ -2,7 +2,7 @@
 % Please edit documentation in R/es_from_stand_RR.R
 \name{es_from_rr_se}
 \alias{es_from_rr_se}
-\title{Convert a risk ratio value and standard error to various effect size measures}
+\title{Convert a risk ratio and its standard error}
 \usage{
 es_from_rr_se(
   rr,
@@ -37,13 +37,15 @@ es_from_rr_se(
 \item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
 (default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See Details.}
 
-\item{reverse_rr}{a logical value indicating whether the direction of the generated effect sizes should be flipped.}
+\item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
-A data frame with one row per input value. Each effect size measure listed below
-comes as four columns: the estimate, its standard error (\verb{_se}) and the bounds of its
-95\% confidence interval (\verb{_ci_lo}, \verb{_ci_up}). Ratio measures are on the log scale
-(for example \code{logor}, \code{logrr}). The column \code{info_used} names the input that was used.
+A data frame with one row per input value. Each measure listed below has four columns
+for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
+interval (\verb{_ci_lo}, \verb{_ci_up}).
+
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
+input used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RR\cr
@@ -56,7 +58,7 @@ comes as four columns: the estimate, its standard error (\verb{_se}) and the bou
 }
 }
 \description{
-Convert a risk ratio value and standard error to various effect size measures
+Convert a risk ratio and its standard error
 }
 \details{
 This function converts the (log) risk ratio (RR) value and its standard error
@@ -87,6 +89,9 @@ whose standard error best matches the reported one. The OR is read off that tabl
 standard error is the reported \code{logrr_se} multiplied by the table's ratio of the Woolf
 (log OR) to the Katz (log RR) standard error, so it stays proportional to the reported
 precision; it equals the table's Woolf SE when \code{logrr_se} is the table's own Katz SE.
+Numbers of cases and controls whose sum is not larger than the size of one group leave
+the other group with no participant: they describe no table and are not used, and a
+warning names the rows.
 
 C. \code{rr_to_or = "transpose"} needs \code{rr} and \code{logrr_se}. The RR approximates the OR
 when the baseline risk is small, so the RR and its standard error can simply be

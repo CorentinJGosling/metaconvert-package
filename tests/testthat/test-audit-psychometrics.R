@@ -138,7 +138,7 @@ test_that("AUDIT-psychometrics: compute_sem documents the ICC(2,1)-vs-ICC(3,1) c
 
   # The @details of compute_sem() only; do not let the ICC-type words of some
   # other function in the same file satisfy the check.
-  sem_block <- sub(".*#' Compute Standard Error of Measurement", "", r_txt)
+  sem_block <- sub(".*#' Compute a standard error of measurement", "", r_txt)
   sem_block <- sub("compute_sem <- function.*", "", sem_block)
 
   agree_re  <- "(?i)(absolute[- ]agreement|ICC\\(2, ?1\\))"

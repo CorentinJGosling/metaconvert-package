@@ -2,7 +2,7 @@
 % Please edit documentation in R/psychometric_utils.R
 \name{reliability_caliper}
 \alias{reliability_caliper}
-\title{Caliper diagnostic: reported reliability values bunched just above a cut-off}
+\title{Check whether reported reliabilities bunch just above a cut-off}
 \usage{
 reliability_caliper(
   x,
