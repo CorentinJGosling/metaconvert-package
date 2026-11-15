@@ -95,11 +95,22 @@ error (Cooper et al., 2019)
 
 \subsection{Reconstruction of the table (\code{"metaumbrella_cases"}, \code{"metaumbrella_exp"})}{
 
-The function searches the 2x2 tables that give the odds ratio with these margins. It
-keeps the table where the standard error is closest to the reported one.
+The function searches the 2x2 tables with these margins that give back the odds ratio
+and its precision as entered, each value to the rounding of its decimals. A standard
+error is read as the Woolf one, and a p-value as that of a Wald, Pearson, Fisher or
+likelihood ratio test.
 
-The risk ratio is read off that table. Its standard error is rescaled so that it
-follows the precision that the study reports.
+An interval can come from the Woolf, exact or profile likelihood method. The exact
+interval is read with the sample odds ratio or with the conditional maximum likelihood
+estimate.
+
+When these tables give risk ratios more than 10\% apart, or when no table gives the
+values back, the risk ratio is \code{NA} and a warning says why. No table gives back an
+adjusted odds ratio or one converted from another measure.
+
+Otherwise the function keeps the table where the standard error is closest to the
+reported one. The risk ratio is read off that table, and its standard error is rescaled
+so that it follows the precision that the study reports.
 \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 
 Enter a margin of the other pair whenever the study reports it (\code{n_cases} beside

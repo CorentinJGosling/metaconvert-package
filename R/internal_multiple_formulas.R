@@ -112,8 +112,11 @@
 #
 
 ################### OR to RR ###################
+# `fit` is the row's values as printed (.fit_rec_rows(), R/internal_or_rr_fit.R), read when the
+# metaumbrella branches cannot solve the table exactly; NULL reads `or` and `logor_se` as given.
 .or_to_rr <- function(or, logor_se, or_ci_lo, or_ci_up,
-                      n_cases, n_controls, n_exp, n_nexp, baseline_risk, or_to_rr) {
+                      n_cases, n_controls, n_exp, n_nexp, baseline_risk, or_to_rr,
+                      fit = NULL) {
    if (or_to_rr == "grant") {
     logrr_grant <- suppressWarnings(log(or / (1 - baseline_risk + (baseline_risk * or))))
     logrr_ci_lo_grant_CI <- suppressWarnings(log(or_ci_lo / (1 - baseline_risk + (baseline_risk * or_ci_lo))))
@@ -148,6 +151,19 @@
                    logrr_ci_lo = NA_real_, logrr_ci_up = NA_real_))
     }
 
+    # Not solved: the table is chosen among those that give the printed values back, and
+    # none is chosen when they disagree or when none does (R/internal_or_rr_fit.R). The
+    # search above chose on the variance alone.
+    if (!isTRUE(attr(contingency_meta_cases, "solved"))) {
+      sel <- .fit_or_select(fit, or, logor_se, n_cases, n_controls, orient = "cases")
+      if (sel$status != "ok") {
+        .fit_signal(sel$status, "metaumbrella_cases")
+        return(cbind(logrr = NA_real_, logrr_se = NA_real_,
+                     logrr_ci_lo = NA_real_, logrr_ci_up = NA_real_))
+      }
+      contingency_meta_cases <- sel$table
+    }
+
     calc_meta_cases <- es_from_2x2(
       n_cases_exp = contingency_meta_cases$n_cases_exp,
       n_controls_exp = contingency_meta_cases$n_controls_exp,
@@ -179,6 +195,17 @@
               call. = FALSE)
       return(cbind(logrr = NA_real_, logrr_se = NA_real_,
                    logrr_ci_lo = NA_real_, logrr_ci_up = NA_real_))
+    }
+
+    # Not solved: see the metaumbrella_cases branch above.
+    if (!isTRUE(attr(contingency_meta_exp, "solved"))) {
+      sel <- .fit_or_select(fit, or, logor_se, n_exp, n_nexp, orient = "exp")
+      if (sel$status != "ok") {
+        .fit_signal(sel$status, "metaumbrella_exp")
+        return(cbind(logrr = NA_real_, logrr_se = NA_real_,
+                     logrr_ci_lo = NA_real_, logrr_ci_up = NA_real_))
+      }
+      contingency_meta_exp <- sel$table
     }
 
     calc_meta_exp <- es_from_2x2(
@@ -882,9 +909,10 @@
 }
 
 ################### RR to OR ###################
+# `fit`: as for .or_to_rr()
 .rr_to_or <- function(rr, logrr_se, rr_ci_lo, rr_ci_up,
                       n_cases, n_controls, n_exp, n_nexp,
-                      baseline_risk, rr_to_or) {
+                      baseline_risk, rr_to_or, fit = NULL) {
   if (rr_to_or == "grant") {
     # Grant's transform maps a risk ratio to an odds ratio as
     #   OR = RR (1 - BR) / (1 - RR * BR)
@@ -986,11 +1014,27 @@
       se_tab_or <- calc$logor_se
       se_tab_rr <- calc$logrr_se
     } else {
-      raw_res <- .metaumbrella_rr_se_to_or(rr = rr, logrr_se = logrr_se,
-                                           n_cases = n_cases_use, n_controls = n_controls_use)
-      logor_pt <- log(raw_res$value)
-      se_tab_or <- raw_res$se
-      se_tab_rr <- raw_res$logrr_se_table
+      # With the two numbers of cases and controls only, the table is chosen among those
+      # that give the printed values back, and none is chosen when they disagree or when
+      # none does (R/internal_or_rr_fit.R; .metaumbrella_rr_se_to_or() chose on the Katz
+      # variance alone).
+      if (is.na(n_cases_use) || is.na(n_controls_use) || is.na(rr) || is.na(logrr_se)) {
+        return(cbind(logor = NA_real_, logor_se = NA_real_,
+                     logor_ci_lo = NA_real_, logor_ci_up = NA_real_))
+      }
+      sel <- .fit_rr_select(fit, rr, logrr_se, n_cases_use, n_controls_use)
+      if (sel$status != "ok") {
+        .fit_signal(sel$status, "metaumbrella")
+        return(cbind(logor = NA_real_, logor_se = NA_real_,
+                     logor_ci_lo = NA_real_, logor_ci_up = NA_real_))
+      }
+      calc <- es_from_2x2(
+        n_cases_exp = sel$table$n_cases_exp, n_controls_exp = sel$table$n_controls_exp,
+        n_cases_nexp = sel$table$n_cases_nexp, n_controls_nexp = sel$table$n_controls_nexp
+      )
+      logor_pt <- calc$logor
+      se_tab_or <- calc$logor_se
+      se_tab_rr <- calc$logrr_se
     }
     se <- se_tab_or
     if (length(logrr_se) == 1L && is.finite(logrr_se) && logrr_se > 0 &&
@@ -1113,6 +1157,9 @@
   }
 }
 
+# Not called since 2026-11-15: it chose the table on the Katz variance alone, and rr_to_or =
+# "metaumbrella" now chooses among the tables that give the printed values back
+# (.fit_rr_select(), R/internal_or_rr_fit.R). Kept beside its mirror in R/estimate_n_from_es.R.
 .metaumbrella_rr_se_to_or <- function(rr, logrr, logrr_se, n_cases, n_controls) {
   # logrr_se_table is the selected table's own Katz SE, which .rr_to_or() needs to
   # rescale the reported logrr_se onto the OR scale (Woolf / Katz at that table).

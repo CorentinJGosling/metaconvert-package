@@ -294,6 +294,14 @@ test_that("es_from_or_se() end-to-end: metaumbrella_exp recovers the right RR", 
 .case_or <- with(.case, .tab_or(a, b, c, d))
 .case_se <- with(.case, sqrt(.tab_var(a, b, c, d)))
 .case_rr <- with(.case, (a / n) / (c / n))
+# The same table with one more participant (and non-event) in the control arm. The untied
+# rows below carry its own odds ratio and SE: since 2026-11-15 a searched table must give
+# back the values entered (R/internal_or_rr_fit.R), and no 50/51 table gives back the 50/50
+# values these rows used to carry, so they are refused rather than given an arbitrary RR.
+.case51 <- list(a = 1, b = 49, c = 25, d = 26)
+.case51_or <- with(.case51, .tab_or(a, b, c, d))
+.case51_se <- with(.case51, sqrt(.tab_var(a, b, c, d)))
+.case51_rr <- with(.case51, (a / (a + b)) / (c / (c + d)))
 
 # --- the "solved" marker ---------------------------------------------------
 
@@ -438,12 +446,19 @@ test_that("each recovery path returns the TRUE risk ratio, silently", {
 
 test_that("unequal arms are untouched and silent", {
   # One participant of imbalance is enough: the rotation is inadmissible, so the
-  # search is not tied and today's behaviour stands.
+  # search is not tied, and the table that gives the values back is returned.
   res <- .catch_warnings(
+    es_from_or_se(or = .case51_or, logor_se = .case51_se, n_exp = 50, n_nexp = 51,
+                  or_to_rr = "metaumbrella_exp"))
+  expect_equal(exp(res$value$logrr), .case51_rr, tolerance = 1e-8)
+  expect_length(res$warnings, 0)
+  # the 50/50 values beside arms of 50 and 51: no table gives them back, so no RR
+  res2 <- .catch_warnings(
     es_from_or_se(or = .case_or, logor_se = .case_se, n_exp = 50, n_nexp = 51,
                   or_to_rr = "metaumbrella_exp"))
-  expect_false(is.na(res$value$logrr))
-  expect_length(res$warnings, 0)
+  expect_true(is.na(res2$value$logrr))
+  expect_length(res2$warnings, 1)
+  expect_match(res2$warnings, "no 2x2 table with these group sizes", fixed = TRUE)
 })
 
 test_that("solved rows at EQUAL arms are not gated", {
@@ -510,7 +525,8 @@ test_that("the mirror recovers from n_exp and leaves unbalanced case margins alo
 
 test_that("in a mixed vector the NA lands on the gated row only", {
   res <- .catch_warnings(
-    es_from_or_se(or = rep(.case_or, 4), logor_se = rep(.case_se, 4),
+    es_from_or_se(or = c(.case_or, .case51_or, .case_or, .case_or),
+                  logor_se = c(.case_se, .case51_se, .case_se, .case_se),
                   n_exp = c(50, 50, 50, 50), n_nexp = c(50, 51, 50, 50),
                   n_cases = c(NA, NA, 26, NA), n_controls = c(NA, NA, 74, NA),
                   or_to_rr = "metaumbrella_exp"))
@@ -580,7 +596,7 @@ test_that("the other or_to_rr methods are untouched at equal margins", {
 # --- convert_df() ----------------------------------------------------------
 
 test_that("convert_df() propagates the gate to the summary output", {
-  df <- data.frame(or = rep(.case_or, 2), logor_se = rep(.case_se, 2),
+  df <- data.frame(or = c(.case_or, .case51_or), logor_se = c(.case_se, .case51_se),
                    n_exp = c(50, 50), n_nexp = c(50, 51))
   res <- suppressWarnings(summary(suppressWarnings(
     convert_df(df, measure = "rr", or_to_rr = "metaumbrella_exp"))))
@@ -596,8 +612,11 @@ test_that("convert_df() propagates the gate to the summary output", {
 
 test_that("convert_df() at the default or_to_rr gates on balanced case margins", {
   # The package default is metaumbrella_cases, so the tied configuration there is
-  # n_cases == n_controls.
-  df <- data.frame(or = c(2, 2), logor_se = c(0.3, 0.3),
+  # n_cases == n_controls. Row 2 is the table 36/40 against 24/50 (60 cases, 90 controls),
+  # entered with its own odds ratio and SE: an odds ratio of 2 with an SE of 0.3, which no
+  # table of 60 cases and 90 controls gives back, is refused since 2026-11-15.
+  df <- data.frame(or = c(2, 36 * 50 / (40 * 24)),
+                   logor_se = c(0.3, sqrt(1 / 36 + 1 / 40 + 1 / 24 + 1 / 50)),
                    n_cases = c(60, 60), n_controls = c(60, 90))
   res <- suppressWarnings(summary(suppressWarnings(convert_df(df, measure = "rr"))))
   expect_true(is.na(res$es_crude[1]))
@@ -624,10 +643,11 @@ test_that("the gate is deterministic: every tied row is withheld, none other is"
     tied_na <- tied_na + is.na(r_tied$value$logrr)
     tied_warn <- tied_warn + (length(r_tied$warnings) == 1L)
 
-    # same table, one extra participant in the control arm -> no longer tied
+    # one extra participant (a non-event) in the control arm -> no longer tied; the row
+    # carries that table's own odds ratio and SE (see .case51)
     r_untied <- .catch_warnings(
-      es_from_or_se(or = or, logor_se = se, n_exp = n, n_nexp = n + 1,
-                    or_to_rr = "metaumbrella_exp"))
+      es_from_or_se(or = .tab_or(a, b, c, d + 1), logor_se = sqrt(.tab_var(a, b, c, d + 1)),
+                    n_exp = n, n_nexp = n + 1, or_to_rr = "metaumbrella_exp"))
     untied_n <- untied_n + 1L
     untied_na <- untied_na + is.na(r_untied$value$logrr)
     untied_warn <- untied_warn + length(r_untied$warnings)

@@ -81,10 +81,17 @@ With the group sizes and \code{n_cases} or \code{n_controls}, \code{"metaumbrell
 exactly, without the reported variance
 \deqn{a = \frac{rr \times n\_exp \times n\_cases}{n\_nexp + rr \times n\_exp}}
 
-Otherwise it searches the tables compatible with the RR for the one with the standard
-error closest to the reported one. The OR is read from that table, and its standard
-error is the reported one times the ratio of the Woolf to the Katz standard error of the
-table, so it stays proportional to the reported precision.
+Otherwise it searches the tables with these numbers of cases and controls that give back
+the RR and its precision as entered, each value to the rounding of its decimals. The RR
+and its interval or standard error are read with the Katz method.
+
+When these tables give odds ratios more than 10\% apart, or when no table gives the
+values back, the OR is \code{NA} and a warning says why. No table gives back an adjusted RR
+or one converted from another measure.
+
+Otherwise the OR is read from the table where the standard error is closest to the
+reported one. Its standard error is the reported one times the ratio of the Woolf to the
+Katz standard error of the table, so it stays proportional to the reported precision.
 
 When the numbers of cases and controls add up to no more than the size of one group,
 the other group is empty. Such a row describes no table and is not used, and a warning
@@ -103,8 +110,10 @@ The NNT needs \code{baseline_risk} (br)
 }
 }
 \examples{
-es_from_rr_se(rr = 2.12, logrr_se = 0.242, n_cases = 120, n_controls = 44,
-              baseline_risk = 0.20)
+# With 40 cases and 360 controls, one 2x2 table (29 of 200 against 11 of 200) gives back
+# this risk ratio and standard error, and the odds ratio is read off it
+es_from_rr_se(rr = 2.64, logrr_se = 0.34, n_cases = 40, n_controls = 360,
+              baseline_risk = 0.055)
 }
 \references{
 Di Pietrantonj C. (2006). Four-fold table cell frequencies imputation in meta analysis. Statistics in medicine, 25(13), 2299-2322. https://doi.org/10.1002/sim.2287

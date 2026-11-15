@@ -1958,7 +1958,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     idx <- which(has_known_type & orig_type == es_type)
     if (length(idx) == 0) next
 
-    converted <- .dispatch_user_conversion(
+    # an odds ratio or a risk ratio as entered, for the table reconstructions of or_to_rr =
+    # "metaumbrella_*" and rr_to_or = "metaumbrella" (R/internal_or_rr_fit.R)
+    converted <- .with_fit_rec(
+      .fit_slot_of(es_type),
+      .fit_rec_user(orig_entered[idx], user_es_crude[idx], user_ci_lo_crude[idx],
+                    user_ci_up_crude[idx], user_se_crude[idx]),
+      .dispatch_user_conversion(
       original_type = es_type,
       es_val = es_conv[idx], se_val = se_conv[idx],
       n_exp = n_exp[idx], n_nexp = n_nexp[idx],
@@ -1977,7 +1983,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       smd_var = .user_method_by_row(smd_var, idx, len),
       sd_iv = sd_iv[idx], unit_increase_iv = unit_increase_iv[idx],
       unit_type = unit_type[idx]
-    )
+    ))
 
     if (!is.null(converted)) {
       for (col in names(converted)) {
@@ -2544,7 +2550,12 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     idx <- which(has_known_type & orig_type == es_type)
     if (length(idx) == 0) next
 
-    converted <- .dispatch_user_conversion(
+    # as in es_from_user_crude(): the ratio as entered, for the table reconstructions
+    converted <- .with_fit_rec(
+      .fit_slot_of(es_type),
+      .fit_rec_user(orig_entered[idx], user_es_adj[idx], user_ci_lo_adj[idx],
+                    user_ci_up_adj[idx], user_se_adj[idx]),
+      .dispatch_user_conversion(
       original_type = es_type,
       es_val = es_conv[idx], se_val = se_conv[idx],
       n_exp = n_exp[idx], n_nexp = n_nexp[idx],
@@ -2565,7 +2576,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       unit_type = unit_type[idx],
       # a d or a g of the adjusted scope is read on the model's residual df (kA-03)
       n_cov_ancova = n_cov_ancova[idx]
-    )
+    ))
 
     if (!is.null(converted)) {
       for (col in names(converted)) {

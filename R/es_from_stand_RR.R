@@ -33,10 +33,17 @@
 #' exactly, without the reported variance
 #' \deqn{a = \frac{rr \times n\_exp \times n\_cases}{n\_nexp + rr \times n\_exp}}
 #'
-#' Otherwise it searches the tables compatible with the RR for the one with the standard
-#' error closest to the reported one. The OR is read from that table, and its standard
-#' error is the reported one times the ratio of the Woolf to the Katz standard error of the
-#' table, so it stays proportional to the reported precision.
+#' Otherwise it searches the tables with these numbers of cases and controls that give back
+#' the RR and its precision as entered, each value to the rounding of its decimals. The RR
+#' and its interval or standard error are read with the Katz method.
+#'
+#' When these tables give odds ratios more than 10% apart, or when no table gives the
+#' values back, the OR is `NA` and a warning says why. No table gives back an adjusted RR
+#' or one converted from another measure.
+#'
+#' Otherwise the OR is read from the table where the standard error is closest to the
+#' reported one. Its standard error is the reported one times the ratio of the Woolf to the
+#' Katz standard error of the table, so it stays proportional to the reported precision.
 #'
 #' When the numbers of cases and controls add up to no more than the size of one group,
 #' the other group is empty. Such a row describes no table and is not used, and a warning
@@ -85,8 +92,10 @@
 #' @md
 #'
 #' @examples
-#' es_from_rr_se(rr = 2.12, logrr_se = 0.242, n_cases = 120, n_controls = 44,
-#'               baseline_risk = 0.20)
+#' # With 40 cases and 360 controls, one 2x2 table (29 of 200 against 11 of 200) gives back
+#' # this risk ratio and standard error, and the odds ratio is read off it
+#' es_from_rr_se(rr = 2.64, logrr_se = 0.34, n_cases = 40, n_controls = 360,
+#'               baseline_risk = 0.055)
 es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls,
                           rr_to_or = "metaumbrella",
@@ -139,6 +148,15 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   reverse_rr[is.na(reverse_rr)] <- FALSE
   if (length(reverse_rr) == 1) reverse_rr = c(rep(reverse_rr, length(rr)))
   if (length(reverse_rr) != length(rr)) stop("The length of the 'reverse_rr' argument is incorrectly specified.")
+
+  # The values as printed, for the table reconstruction of rr_to_or = "metaumbrella": those
+  # a calling route recorded, else this route's own risk ratio and standard error
+  # (R/internal_or_rr_fit.R)
+  fit_rec <- .fit_rec_take("rr", length(rr))
+  if (is.null(fit_rec)) {
+    fit_rec <- .fit_rec("se", est = ifelse(!is.na(rr), rr, logrr),
+                        est_log = is.na(rr) & !is.na(logrr), se = logrr_se)
+  }
 
   # Three margins determine the fourth, as on the OR routes (AUDIT-2026-09-07). The exact
   # solve below needs both arms, so a missing arm beside n_cases + n_controls used to
@@ -208,7 +226,8 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 
 
   if (length(nn_miss) != 0) {
-    res_or <- t(mapply(.rr_to_or,
+    # one warning per cause for the rows whose table could not be chosen
+    res_or <- .fit_mapply(.rr_to_or, nn_miss,
       rr = dat_or$rr[nn_miss],
       logrr_se = dat_or$logrr_se[nn_miss],
       rr_ci_lo = dat_or$rr_ci_lo[nn_miss],
@@ -218,8 +237,11 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
       n_exp = dat_or$n_exp[nn_miss],
       n_nexp = dat_or$n_nexp[nn_miss],
       baseline_risk = dat_or$baseline_risk[nn_miss],
-      rr_to_or = dat_or$rr_to_or[nn_miss]
-    ))
+      rr_to_or = dat_or$rr_to_or[nn_miss],
+      fit = .fit_rec_rows(fit_rec)[nn_miss]
+    )
+    .fit_warn(attr(res_or, "fit_hits"), "rr_to_or")
+    attr(res_or, "fit_hits") <- NULL
 
     es$logor[nn_miss] <- ifelse(reverse_rr[nn_miss], -res_or[, 1], res_or[, 1])
     es$logor_se[nn_miss] <- res_or[, 2]
@@ -348,6 +370,8 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'   rr = 1, rr_ci_lo = 0.5, rr_ci_up = 2,
 #'   n_cases = 42, n_controls = 38, baseline_risk = 0.08
 #' )
+#' # No 2x2 table of 42 cases and 38 controls gives back this risk ratio and interval, so the
+#' # odds ratio is NA and a warning says so
 es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_up, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, rr_to_or = "metaumbrella",
                           max_asymmetry = 10, reverse_rr) {
@@ -404,6 +428,16 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
     reverse_rr <- rep(FALSE, length(rr))
   }
   reverse_rr[is.na(reverse_rr)] <- FALSE
+
+  # the risk ratio and its interval as printed, for the table reconstruction of rr_to_or =
+  # "metaumbrella" (R/internal_or_rr_fit.R)
+  old_rec <- .fit_rec_set("rr", .fit_rec(
+    "ci", est = ifelse(!is.na(rr), rr, logrr), est_log = is.na(rr) & !is.na(logrr),
+    lo = ifelse(!is.na(rr_ci_lo), rr_ci_lo, logrr_ci_lo),
+    lo_log = is.na(rr_ci_lo) & !is.na(logrr_ci_lo),
+    up = ifelse(!is.na(rr_ci_up), rr_ci_up, logrr_ci_up),
+    up_log = is.na(rr_ci_up) & !is.na(logrr_ci_up)))
+  on.exit(.fit_rec_set("rr", old_rec), add = TRUE)
 
   rr <- ifelse(is.na(rr) & !is.na(logrr), exp(logrr), rr)
   # A lower bound printed as 0 is a small positive bound rounded to zero: the upper
@@ -484,6 +518,8 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #'   rr = 3.51, rr_pval = 0.001,
 #'   n_cases = 12, n_controls = 68
 #' )
+#' # No 2x2 table of 12 cases and 68 controls gives back this risk ratio and p-value, so the
+#' # odds ratio is NA and a warning says so
 #' # the risk difference and the NNT are NA here: they need baseline_risk
 es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
@@ -523,6 +559,12 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
   }
   if (missing(reverse_rr_pval)) reverse_rr_pval <- rep(FALSE, length(rr))
   reverse_rr_pval[is.na(reverse_rr_pval)] <- FALSE
+
+  # the risk ratio and its p-value as printed, for the table reconstruction of rr_to_or =
+  # "metaumbrella" (R/internal_or_rr_fit.R)
+  old_rec <- .fit_rec_set("rr", .fit_rec("pval", est = ifelse(!is.na(rr), rr, logrr),
+                                         est_log = is.na(rr) & !is.na(logrr), stat = rr_pval))
+  on.exit(.fit_rec_set("rr", old_rec), add = TRUE)
 
   rr <- ifelse(is.na(rr) & !is.na(logrr), exp(logrr), rr)
   # Mirror es_from_or_pval: take the positive critical value and the absolute

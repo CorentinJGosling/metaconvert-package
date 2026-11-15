@@ -64,11 +64,22 @@
 #'
 #' ### Reconstruction of the table (`"metaumbrella_cases"`, `"metaumbrella_exp"`)
 #'
-#' The function searches the 2x2 tables that give the odds ratio with these margins. It
-#' keeps the table where the standard error is closest to the reported one.
+#' The function searches the 2x2 tables with these margins that give back the odds ratio
+#' and its precision as entered, each value to the rounding of its decimals. A standard
+#' error is read as the Woolf one, and a p-value as that of a Wald, Pearson, Fisher or
+#' likelihood ratio test.
 #'
-#' The risk ratio is read off that table. Its standard error is rescaled so that it
-#' follows the precision that the study reports.
+#' An interval can come from the Woolf, exact or profile likelihood method. The exact
+#' interval is read with the sample odds ratio or with the conditional maximum likelihood
+#' estimate.
+#'
+#' When these tables give risk ratios more than 10% apart, or when no table gives the
+#' values back, the risk ratio is `NA` and a warning says why. No table gives back an
+#' adjusted odds ratio or one converted from another measure.
+#'
+#' Otherwise the function keeps the table where the standard error is closest to the
+#' reported one. The risk ratio is read off that table, and its standard error is rescaled
+#' so that it follows the precision that the study reports.
 #' \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 #'
 #' Enter a margin of the other pair whenever the study reports it (`n_cases` beside
@@ -313,6 +324,15 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
   if (length(reverse_or) == 1) reverse_or = c(rep(reverse_or, length(or)))
   if (length(reverse_or) != length(or)) stop("The length of the 'reverse_or' argument is incorrectly specified.")
 
+  # The values as printed, for the table reconstruction of or_to_rr = "metaumbrella_*": those
+  # a calling route recorded (its interval, p-value or statistic), else this route's own odds
+  # ratio and standard error (R/internal_or_rr_fit.R)
+  fit_rec <- .fit_rec_take("or", length(or))
+  if (is.null(fit_rec)) {
+    fit_rec <- .fit_rec("se", est = ifelse(!is.na(or), or, logor),
+                        est_log = is.na(or) & !is.na(logor), se = logor_se)
+  }
+
   or <- ifelse(is.na(or) & !is.na(logor), exp(logor), or)
 
   # Margins whose total does not exceed a known group leave the other group with 0 or fewer
@@ -402,7 +422,8 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 
 
   if (length(nn_miss) != 0) {
-    res_rr <- data.frame(t(mapply(.or_to_rr,
+    # one warning per method and cause for the rows whose table could not be chosen
+    res_rr <- .fit_mapply(.or_to_rr, nn_miss,
       or = dat_rr$or[nn_miss],
       logor_se = dat_rr$logor_se[nn_miss],
       or_ci_lo = dat_rr$or_ci_lo[nn_miss],
@@ -412,8 +433,11 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
       n_exp = dat_rr$n_exp[nn_miss],
       n_nexp = dat_rr$n_nexp[nn_miss],
       baseline_risk = dat_rr$baseline_risk[nn_miss],
-      or_to_rr = dat_rr$or_to_rr[nn_miss]
-    )))
+      or_to_rr = dat_rr$or_to_rr[nn_miss],
+      fit = .fit_rec_rows(fit_rec)[nn_miss]
+    )
+    .fit_warn(attr(res_rr, "fit_hits"), "or_to_rr")
+    res_rr <- data.frame(res_rr)
     # Columns come out of t(mapply(...)) positionally as logrr / logrr_se /
     # logrr_ci_lo / logrr_ci_up. .mapply_col() forces each to a plain numeric
     # vector of the right length; the previous unlist()-based extraction was a
@@ -704,6 +728,10 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' Use `or_to_rr = "transpose"` there for a rare outcome, or `"grant"` with the risk of the
 #' outcome among the non-exposed in the source population (`baseline_risk`).
 #'
+#' With the numbers of cases and controls alone, the table is searched from the odds ratio
+#' only, because its standard error is imputed. Several tables usually give it back with
+#' different risk ratios, so the risk ratio is often `NA`, with a warning.
+#'
 #' @references
 #' Gosling, C. J., Solanes, A., Fusar-Poli, P., & Radua, J. (2023). metaumbrella: the first comprehensive suite to perform data analysis in umbrella reviews with stratification of the evidence. BMJ mental health, 26(1), e300534. https://doi.org/10.1136/bmjment-2022-300534
 #'
@@ -735,6 +763,8 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' es_or <- es_from_or_se(or = 0.5, logor_se = 0.4, n_cases = 210, n_controls = 220)
 #' es_or_guess$logor_se # standard error imputed from the margins (too wide, see Note)
 #' es_or$logor_se # standard error reported by the source study (here an invented value)
+#' # Several 2x2 tables of 210 cases and 220 controls give back these values with different
+#' # risk ratios, so the risk ratio is NA in both calls and a warning says so
 #' # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
 #' # says so), and the risk difference and the NNT are NA without baseline_risk.
 es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
@@ -792,6 +822,8 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
   }
   reverse_or[is.na(reverse_or)] <- FALSE
 
+  or_printed <- ifelse(!is.na(or), or, logor)
+  or_printed_log <- is.na(or) & !is.na(logor)
   or <- ifelse(is.na(or) & !is.na(logor), exp(logor), or)
 
   # margins that leave a known group empty or negative give no table, so neither the
@@ -826,6 +858,11 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
     sqrt(sum(1 / unlist(tab)))
   }, or, n_exp, n_nexp, n_cases_use)
   log_or_se$se <- ifelse(is.finite(se_exact) & se_exact > 0, se_exact, log_or_se$se)
+
+  # the odds ratio alone was printed: the standard error above is imputed, so the table
+  # reconstruction of or_to_rr = "metaumbrella_*" reads the estimate only (R/internal_or_rr_fit.R)
+  old_rec <- .fit_rec_set("or", .fit_rec("or", est = or_printed, est_log = or_printed_log))
+  on.exit(.fit_rec_set("or", old_rec), add = TRUE)
 
   es <- es_from_or_se(
     or = or, logor_se = log_or_se$se,
@@ -987,6 +1024,16 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   }
   reverse_or[is.na(reverse_or)] <- FALSE
 
+  # the odds ratio and its interval as printed, for the table reconstruction of or_to_rr =
+  # "metaumbrella_*" (R/internal_or_rr_fit.R)
+  old_rec <- .fit_rec_set("or", .fit_rec(
+    "ci", est = ifelse(!is.na(or), or, logor), est_log = is.na(or) & !is.na(logor),
+    lo = ifelse(!is.na(or_ci_lo), or_ci_lo, logor_ci_lo),
+    lo_log = is.na(or_ci_lo) & !is.na(logor_ci_lo),
+    up = ifelse(!is.na(or_ci_up), or_ci_up, logor_ci_up),
+    up_log = is.na(or_ci_up) & !is.na(logor_ci_up)))
+  on.exit(.fit_rec_set("or", old_rec), add = TRUE)
+
   or <- ifelse(is.na(or) & !is.na(logor), exp(logor), or)
 
 
@@ -1081,6 +1128,8 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
 #'   or = 3.51, or_pval = 0.001,
 #'   n_cases = 12, n_controls = 68
 #' )
+#' # No 2x2 table of 12 cases and 68 controls gives back this odds ratio and p-value, so the
+#' # risk ratio is NA and a warning says so
 #' # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
 #' # says so), and the risk difference and the NNT are NA without baseline_risk.
 es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop,
@@ -1137,6 +1186,12 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
     n_sample <- rep(NA_real_, length(or))
   }
   reverse_or_pval[is.na(reverse_or_pval)] <- FALSE
+
+  # the odds ratio and its p-value as printed, for the table reconstruction of or_to_rr =
+  # "metaumbrella_*" (R/internal_or_rr_fit.R)
+  old_rec <- .fit_rec_set("or", .fit_rec("pval", est = ifelse(!is.na(or), or, logor),
+                                         est_log = is.na(or) & !is.na(logor), stat = or_pval))
+  on.exit(.fit_rec_set("or", old_rec), add = TRUE)
 
   or <- ifelse(is.na(or) & !is.na(logor), exp(logor), or)
   logOR <- suppressWarnings(log(or))
@@ -1234,6 +1289,8 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #'   rr = 1.5, logreg_t = 2.8,
 #'   n_exp = 100, n_nexp = 100
 #' )
+#' # In the first call no 2x2 table of 50 cases and 150 controls gives back the odds ratio
+#' # and its statistic, so the risk ratio is NA and a warning says so
 #' # In the first call, R and Z fall back on or_to_cor = "digby" without the size of one
 #' # arm (a message says so); in both, the risk difference and the NNT need baseline_risk.
 es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
@@ -1280,11 +1337,20 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   has_or <- !is.na(or) | !is.na(logor)
   has_rr <- !is.na(rr) | !is.na(logrr)
 
+  # the ratio and its statistic as printed, for the table reconstructions of or_to_rr =
+  # "metaumbrella_*" and rr_to_or = "metaumbrella" (R/internal_or_rr_fit.R)
+  rec_or <- .fit_rec("t", est = ifelse(!is.na(or), or, logor),
+                     est_log = is.na(or) & !is.na(logor), stat = logreg_t)
+  rec_rr <- .fit_rec("t", est = ifelse(!is.na(rr), rr, logrr),
+                     est_log = is.na(rr) & !is.na(logrr), stat = logreg_t)
+
   # OR -------
   or <- ifelse(is.na(or) & !is.na(logor), exp(logor), or)
   logOR <- suppressWarnings(log(or))
   logor_se <- abs(logOR / logreg_t)
 
+  old_rec <- .fit_rec_set("or", rec_or)
+  on.exit(.fit_rec_set("or", old_rec), add = TRUE)
   es_or <- es_from_or_se(
     or = or, logor_se = logor_se,
     baseline_risk = baseline_risk, small_margin_prop = small_margin_prop,
@@ -1299,6 +1365,8 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   logRR <- suppressWarnings(log(rr))
   logrr_se <- abs(logRR / logreg_t)
 
+  old_rec_rr <- .fit_rec_set("rr", rec_rr)
+  on.exit(.fit_rec_set("rr", old_rec_rr), add = TRUE)
   es_rr <- es_from_rr_se(
     rr = rr, logrr_se = logrr_se,
     baseline_risk = baseline_risk,
