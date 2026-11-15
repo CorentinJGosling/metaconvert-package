@@ -93,6 +93,8 @@ es_from_rr_ci(
   rr = 1, rr_ci_lo = 0.5, rr_ci_up = 2,
   n_cases = 42, n_controls = 38, baseline_risk = 0.08
 )
+# No 2x2 table of 42 cases and 38 controls gives back this risk ratio and interval, so the
+# odds ratio is NA and a warning says so
 }
 \references{
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.

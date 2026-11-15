@@ -109,6 +109,8 @@ es_rr <- es_from_logreg_t(
   rr = 1.5, logreg_t = 2.8,
   n_exp = 100, n_nexp = 100
 )
+# In the first call no 2x2 table of 50 cases and 150 controls gives back the odds ratio
+# and its statistic, so the risk ratio is NA and a warning says so
 # In the first call, R and Z fall back on or_to_cor = "digby" without the size of one
 # arm (a message says so); in both, the risk difference and the NNT need baseline_risk.
 }

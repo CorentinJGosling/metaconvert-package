@@ -92,6 +92,8 @@ es_or <- es_from_or_pval(
   or = 3.51, or_pval = 0.001,
   n_cases = 12, n_controls = 68
 )
+# No 2x2 table of 12 cases and 68 controls gives back this odds ratio and p-value, so the
+# risk ratio is NA and a warning says so
 # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
 # says so), and the risk difference and the NNT are NA without baseline_risk.
 }

@@ -199,7 +199,10 @@ PKG_ROOT <- .check_package_root()
 ## 2026-11-14, avec les lots 1-4 de reecriture des fiches : main 20360 (+5, trois blocs qui lisent
 ## l'aide des routes utilisateur re-epingles sur la nouvelle redaction : C-07 de fx2, nF-03 de
 ## p2, kA-10 de 2026-11-07b-f1), archived 7361.
-BASELINE <- c(main = 20360L, archived = 7361L, sims = 1826L)
+## 2026-11-15, la table 2x2 derriere un OR ou un RR imprime : main 20414 (+54, le fichier
+## test-or-to-rr-table-fit.R, 42, et les blocs re-epingles de quatre fichiers, voir CLAUDE.md),
+## archived 7361.
+BASELINE <- c(main = 20414L, archived = 7361L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

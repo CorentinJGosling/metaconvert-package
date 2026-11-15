@@ -154,7 +154,11 @@ test_that("B-05 / F-08: guidance names what a conversion between binary families
   g <- g_of(data.frame(rr = 2, logrr_se = 0.3), measure = "or")
   expect_true(grepl("Risk ratio + standard error [complete input]: only add 'n_cases' + 'n_controls'",
                     g, fixed = TRUE))
-  expect_false(is.na(.run4(data.frame(rr = 2, logrr_se = 0.3, n_cases = 60, n_controls = 140),
+  # following it: the RR and Katz SE of 40/60 against 20/80 (60 cases, 140 controls). Re-pinned
+  # 2026-11-15: an RR of 2 with an SE of 0.3 is given back by tables of these margins whose odds
+  # ratios disagree, so it now gives no OR (R/internal_or_rr_fit.R)
+  expect_false(is.na(.run4(data.frame(rr = 2, logrr_se = sqrt(1 / 40 - 1 / 100 + 1 / 20 - 1 / 100),
+                                      n_cases = 60, n_controls = 140),
                            measure = "or")$es_crude))
   # RD + SE under 'or' and 'rr': baseline_risk
   for (m in c("or", "rr")) {

@@ -76,6 +76,8 @@ es_rr <- es_from_rr_pval(
   rr = 3.51, rr_pval = 0.001,
   n_cases = 12, n_controls = 68
 )
+# No 2x2 table of 12 cases and 68 controls gives back this risk ratio and p-value, so the
+# odds ratio is NA and a warning says so
 # the risk difference and the NNT are NA here: they need baseline_risk
 }
 \references{

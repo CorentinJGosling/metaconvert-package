@@ -101,6 +101,10 @@ sets the numbers of cases and controls, so only the odds ratio is estimable.
 
 Use \code{or_to_rr = "transpose"} there for a rare outcome, or \code{"grant"} with the risk of the
 outcome among the non-exposed in the source population (\code{baseline_risk}).
+
+With the numbers of cases and controls alone, the table is searched from the odds ratio
+only, because its standard error is imputed. Several tables usually give it back with
+different risk ratios, so the risk ratio is often \code{NA}, with a warning.
 }
 }
 \examples{
@@ -108,6 +112,8 @@ es_or_guess <- es_from_or(or = 0.5, n_cases = 210, n_controls = 220)
 es_or <- es_from_or_se(or = 0.5, logor_se = 0.4, n_cases = 210, n_controls = 220)
 es_or_guess$logor_se # standard error imputed from the margins (too wide, see Note)
 es_or$logor_se # standard error reported by the source study (here an invented value)
+# Several 2x2 tables of 210 cases and 220 controls give back these values with different
+# risk ratios, so the risk ratio is NA in both calls and a warning says so
 # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
 # says so), and the risk difference and the NNT are NA without baseline_risk.
 }

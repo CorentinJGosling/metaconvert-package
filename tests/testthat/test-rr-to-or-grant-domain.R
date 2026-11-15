@@ -99,10 +99,13 @@ test_that("an in-domain conversion emits no warning", {
 })
 
 test_that("the other rr_to_or methods are untouched by this guard", {
-  # They have no domain restriction, so the same inputs must still convert.
+  # They have no domain restriction, so the same inputs must still convert. The risk ratio
+  # and SE are those of the table 36/64 against 24/76 (60 cases, 140 controls): since
+  # 2026-11-15 'metaumbrella' needs a table that gives them back (R/internal_or_rr_fit.R),
+  # and an RR of 1.5 with an SE of 0.25 is given back by several tables that disagree.
   for (m in c("metaumbrella", "transpose")) {
     res <- suppressWarnings(es_from_rr_se(
-      rr = 1.5, logrr_se = 0.25, baseline_risk = 0.5,
+      rr = 1.5, logrr_se = sqrt(1 / 36 - 1 / 100 + 1 / 24 - 1 / 100), baseline_risk = 0.5,
       n_cases = 60, n_controls = 140, rr_to_or = m))
     expect_true(is.finite(res$logor),
                 info = paste0("rr_to_or = '", m, "' must still produce an estimate"))

@@ -44,27 +44,49 @@ test_that("rr_to_or = 'metaumbrella': logor_se is linear in the reported logrr_s
                               n_controls = b + d))
   expect_equal(oth$logor_se, woolf, tolerance = 1e-8)
 
-  # two margins only (searched table): the SE follows the reported one instead of
-  # sitting at the enumeration's floor (0.05, 0.067 and 0.10 all gave 0.1218). The
-  # table is still selected by the reported variance, so the Woolf / Katz ratio is
-  # exactly constant only across values that select the same table: the three below
-  # the smallest Katz SE any table admits (0.1095) do, and are strictly proportional.
-  s_in <- c(0.05, 0.067, 0.10, 0.20)
-  r <- sapply(s_in, function(s)
-    .quiet(es_from_rr_se(rr = 0.8, logrr_se = s, n_cases = 300, n_controls = 2700))$logor_se)
-  expect_equal(r[1:3] / s_in[1:3], rep(r[1] / s_in[1], 3), tolerance = 1e-6)
-  expect_true(all(diff(r) > 0))
-  expect_true(all(r / s_in > 0.9 & r / s_in < 1.3))
-  expect_lt(r[1], 0.1)   # was 0.1218, the enumeration's floor
+  # two margins only (searched table). Re-pinned 2026-11-15: the table must give back the
+  # risk ratio and SE entered (R/internal_or_rr_fit.R). An SE below the smallest Katz SE
+  # any table of 300 cases and 2700 controls admits (0.1095) comes from no such table, and
+  # an RR of 0.8 with an SE of 0.1 or 0.2 (one decimal each) is given back by tables whose
+  # odds ratios disagree: no odds ratio either way, where the search returned one from a
+  # table that did not have the SE entered.
+  for (s in c(0.05, 0.067, 0.10, 0.20)) {
+    got <- .quiet(es_from_rr_se(rr = 0.8, logrr_se = s, n_cases = 300, n_controls = 2700))
+    expect_true(is.na(got$logor), info = paste("se =", s))
+    expect_true(is.na(got$logor_se), info = paste("se =", s))
+  }
+  w <- tryCatch(es_from_rr_se(rr = 0.8, logrr_se = 0.05, n_cases = 300, n_controls = 2700),
+                warning = function(w) conditionMessage(w))
+  expect_match(w, "no 2x2 table with these numbers of cases and controls", fixed = TRUE)
+  # a table of those margins, entered with its own RR and SE: its OR, and the SE of the
+  # route scales with the SE entered (Woolf / Katz at that table)
+  a <- 100; cc <- 200; b <- 1250; d <- 1450
+  rr_t <- (a / (a + b)) / (cc / (cc + d)); katz_t <- sqrt(1 / a - 1 / (a + b) + 1 / cc - 1 / (cc + d))
+  got <- .quiet(es_from_rr_se(rr = rr_t, logrr_se = katz_t, n_cases = 300, n_controls = 2700))
+  expect_equal(got$logor, log(a * d / (b * cc)), tolerance = 1e-10)
+  expect_equal(got$logor_se, sqrt(1 / a + 1 / b + 1 / cc + 1 / d), tolerance = 1e-8)
 })
 
 test_that("through convert_df(measure = 'or'), a tight and a loose RR no longer share one OR SE", {
+  # Re-pinned 2026-11-15: neither row's SE comes from a table of 300 cases and 2700
+  # controls with that RR (0.067 is below the smallest such SE; 0.10 is given back by
+  # tables that disagree), so neither row gets an odds ratio, where the search gave the two
+  # rows one OR read off tables that did not have their SEs (see the block above).
   d <- data.frame(study_id = c("tight", "loose"), rr = 0.8, logrr_se = c(0.067, 0.10),
                   n_cases = 300, n_controls = 2700)
   s <- .smry(d, "or")
-  expect_equal(as.character(s$info_used_crude), c("rr_se", "rr_se"))
-  expect_equal(s$es_crude[1], s$es_crude[2])
-  expect_equal(s$se_crude[2] / s$se_crude[1], 0.10 / 0.067, tolerance = 1e-6)
+  expect_true(all(is.na(s$es_crude)))
+  # two tables of those margins with one RR of 0.8 entered at full precision: each row keeps
+  # its own table's odds ratio and SE
+  tabs <- list(c(100, 1250, 200, 1450), c(150, 1206, 150, 1494))
+  d2 <- data.frame(study_id = c("t1", "t2"),
+                   rr = vapply(tabs, function(t) (t[1] / (t[1] + t[2])) / (t[3] / (t[3] + t[4])), 1),
+                   logrr_se = vapply(tabs, function(t) sqrt(1 / t[1] - 1 / (t[1] + t[2]) +
+                                                              1 / t[3] - 1 / (t[3] + t[4])), 1),
+                   n_cases = 300, n_controls = 2700)
+  s2 <- .smry(d2, "or")
+  expect_equal(as.character(s2$info_used_crude), c("rr_se", "rr_se"))
+  expect_equal(s2$se_crude, vapply(tabs, function(t) sqrt(sum(1 / t)), 1), tolerance = 1e-8)
 })
 
 test_that("es_from_or() takes the exact SE of the identified table, and the enumeration otherwise", {
