@@ -1,59 +1,41 @@
 #' Correct a correlation for unreliability
 #'
-#' Corrects an observed correlation for measurement error in one or both measures,
-#' \eqn{r_c = r_{obs} / \sqrt{rel_x \times rel_y}}, and returns the corrected
-#' correlation with its standard error and confidence interval, and its Fisher's z.
-#' To correct for one measure only, set the other reliability to 1.
+#' Corrects an observed correlation for the measurement error of one or both measures, and
+#' returns the corrected correlation with its standard error, its confidence interval and
+#' its Fisher's z. To correct for one measure only, set the other reliability to 1.
 #'
-#' @param r observed correlation coefficient (values outside \eqn{[-1, 1]}
-#'   trigger a warning; the arithmetic is still applied so the inputs can be
-#'   inspected)
-#' @param r_se standard error of the observed correlation. Optional: when omitted,
-#'   it is derived from \code{n_sample} (see Details).
-#' @param reliability_x reliability of measure X (e.g., the target patient-reported
-#'   outcome measure, PROM)
-#' @param reliability_y reliability of measure Y (e.g., comparator instrument)
-#' @param n_sample sample size. Used only to derive \code{r_se} when \code{r_se}
-#'   is not supplied; otherwise unused.
+#' @param r Observed correlation. A value outside -1 to 1 raises a warning, and the
+#'   arithmetic is still applied so the inputs can be inspected
+#' @param r_se Standard error of the observed correlation (optional). Without it, it is
+#'   derived from `n_sample` (see Details)
+#' @param reliability_x Reliability of measure X, such as the instrument under review
+#' @param reliability_y Reliability of measure Y, such as the comparator instrument
+#' @param n_sample Sample size, used only to derive `r_se` when it is not given
 #'
 #' @details
-#' Corrects an observed correlation for attenuation due to measurement error
-#' in both measures, using the classical disattenuation formula
-#' (Hunter & Schmidt, 2004; Spearman, 1904):
+#' The corrected correlation is the classical disattenuation formula (Spearman, 1904, and
+#' Hunter and Schmidt, 2004)
+#' \deqn{r_c = \frac{r_{obs}}{\sqrt{rel_x \times rel_y}} \qquad r_c\_se = \frac{r\_se}{\sqrt{rel_x \times rel_y}}}
 #'
-#' \deqn{r_c = \frac{r_{obs}}{\sqrt{rel_x \times rel_y}}}
+#' The standard error treats the reliabilities as known constants. It and the interval are
+#' therefore a lower bound when the reliabilities are themselves estimated (Hunter and
+#' Schmidt, 2004, chapter 3).
 #'
-#' where \eqn{rel_x} and \eqn{rel_y} are reliability coefficients for the
-#' two measures (e.g., Cronbach's alpha, test-retest ICC).
+#' Without `r_se`, the standard error of r comes from the sample size as for a Pearson
+#' correlation, \eqn{\sqrt{(1 - r^2)^2 / (n - 1)}} (Cooper et al., 2019).
 #'
-#' The standard error of the corrected correlation is approximated as:
-#' \deqn{r_c\_se = \frac{r\_se}{\sqrt{rel_x \times rel_y}}}
+#' ## Fisher's z
+#' The Fisher's z of the corrected correlation has the standard error
+#' \eqn{SE(r_c) / (1 - r_c^2)} of the delta method. The interval of the corrected
+#' correlation is the back-transformed interval of z, so it lies between -1 and 1.
 #'
-#' This approximation treats the reliabilities as known constants, so the SE
-#' and CI are a lower bound when the reliabilities are themselves estimated
-#' (Hunter & Schmidt, 2004, Ch. 3).
+#' When \eqn{|r_c| > 0.999}, including the impossible \eqn{|r_c| \ge 1} that inconsistent
+#' inputs give, there is no meaningful z or interval. The interval of r and every z column
+#' are then `NA` with a warning, and the estimate and its standard error are kept so the
+#' inputs can be inspected.
 #'
-#' When \code{r_se} is not supplied, it is first obtained from the sample size as
-#' the large-sample Pearson correlation SE \eqn{\sqrt{(1 - r^2)^2 / (n - 1)}}
-#' (Cooper et al., 2019).
-#'
-#' The function also provides Fisher's z transformation of the corrected
-#' correlation for use in meta-analysis, with
-#' \eqn{SE(z_c) = SE(r_c) / (1 - r_c^2)} (delta method). The corrected-r
-#' confidence interval is obtained by back-transforming the Fisher-z interval
-#' (\eqn{\tanh}), so it always lies within (-1, 1).
-#'
-#' When the corrected correlation is extreme (\eqn{|r_c| > 0.999}, including
-#' the mathematically impossible \eqn{|r_c| \ge 1} that inconsistent inputs
-#' produce), no meaningful Fisher's z or CI exists: the corrected-r CI and all
-#' Fisher's z outputs (\code{z_corrected}, \code{z_corrected_se} and its CI
-#' bounds) are set to \code{NA} and a warning is emitted. The corrected point
-#' estimate and its first-order standard error are always returned as
-#' computed, so the offending inputs can be inspected.
-#'
-#' This function is typically applied to the results of
-#' \code{summary(convert_df(..., measure = "r"))}:
-#'
+#' ## Typical use
+#' The function is usually applied to the results of `summary(convert_df(..., measure = "r"))`
 #' \preformatted{
 #' res <- summary(convert_df(my_data, measure = "r"))
 #' corrected <- es_disattenuate(
@@ -79,9 +61,8 @@
 #' @md
 #'
 #' @return
-#' A data.frame with the corrected correlation and its Fisher's z
-#' transformation (with their standard errors and 95% CIs), and the
-#' attenuation factor.
+#' A data frame with the corrected correlation and its Fisher's z, with their standard
+#' errors and 95% CIs, and the attenuation factor.
 #'
 #' @examples
 #' es_disattenuate(r = 0.50, r_se = 0.05,

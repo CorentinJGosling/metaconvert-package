@@ -20,9 +20,9 @@ es_from_paired_t_pval(
 )
 }
 \arguments{
-\item{paired_t_pval_exp}{P-value of the paired t-test value of the experimental/exposed group.}
+\item{paired_t_pval_exp}{Two-sided p-value of the paired t test of the exposed group}
 
-\item{paired_t_pval_nexp}{P-value of the paired t-test value of the non-experimental/non-exposed group.}
+\item{paired_t_pval_nexp}{Two-sided p-value of the paired t test of the non-exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -48,12 +48,12 @@ and \code{"morris_dz"} divides by the SD of the change without it (see Details)}
 
 \item{reverse_paired_t_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{reverse_paired_t_pval_exp}{logical; \code{TRUE} if the experimental/exposed group
-changed in the negative direction. A two-sided p-value has no sign, so this is the
-only way to give that arm's direction (see Details).}
+\item{reverse_paired_t_pval_exp}{If \code{TRUE}, the exposed group changed in the negative
+direction. A two-sided p-value has no sign, so this flag is the only way to give the
+direction of that group (see Details)}
 
-\item{reverse_paired_t_pval_nexp}{logical; \code{TRUE} if the non-experimental/non-exposed
-group changed in the negative direction (see Details).}
+\item{reverse_paired_t_pval_nexp}{If \code{TRUE}, the non-exposed group changed in the
+negative direction (see Details)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -77,42 +77,27 @@ input used.
 Convert the p-values of the paired t tests of two groups
 }
 \details{
-This function converts the p-values of the paired t tests of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function converts the p-value of each paired t test into a t statistic, then
+computes the effect sizes as \code{\link[=es_from_paired_t]{es_from_paired_t()}} (Borenstein, 2009, table 12.2)
+\deqn{paired\_t = qt(p / 2, n - 1, lower.tail = FALSE)}
+\subsection{Direction of the change}{
 
-To estimate Cohen's d, the p-values are first converted into paired t-test values:
-\deqn{paired\_t\_exp = qt(\frac{paired\_t\_pval\_exp}{2}, df = n\_exp - 1, lower.tail = FALSE)}
-\deqn{paired\_t\_nexp = qt(\frac{paired\_t\_pval\_nexp}{2}, df = n\_nexp - 1, lower.tail = FALSE)}
+A two-sided p-value has no sign, so only the size of the change of each arm is
+recovered. The function assumes that both arms moved in the same direction, and no check
+of the package can detect when they did not.
 
-which are then converted into a Cohen's d (Borenstein, 2009, table 12.2):
-\deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
-\deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
-
-A two-sided p-value carries no sign: the quantile above returns \eqn{|t|}, so only
-the size of each arm's change is recovered, and the function assumes that both arms
-moved in the same direction. The between-group estimate is
-\eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the other way (it
-deteriorated while the treatment arm improved, an ordinary trial result), the correct
-contrast is \eqn{|d\_exp| + |d\_nexp|}, and the function returns
-\eqn{\frac{|d\_exp| - |d\_nexp|}{|d\_exp| + |d\_nexp|}}{(|d_exp| - |d_nexp|)/(|d_exp| + |d_nexp|)}
-of it: zero when the two arms changed by the same amount, and the wrong sign when the
-control arm changed more. The reported statistics cannot reveal this, and no quality
-flag detects it.
+If the control arm moved the other way, the correct contrast is
+\eqn{|d\_exp| + |d\_nexp|} and the function returns \eqn{|d\_exp| - |d\_nexp|}. This is
+0 when the two arms changed by the same amount, and of the wrong sign when the control
+arm changed more.
 
 Mark an arm that moved down with \code{reverse_paired_t_pval_exp} or
-\code{reverse_paired_t_pval_nexp}: they flip the sign of that arm's t before the contrast is
-formed, on a direct call as in \code{\link[=convert_df]{convert_df()}}. \code{reverse_paired_t_pval} flips the whole
-contrast instead, so it cannot express two arms moving apart. When signed t values are
-reported, use \code{\link[=es_from_paired_t]{es_from_paired_t()}}; the \code{\link[=es_from_mean_change_pval]{es_from_mean_change_pval()}} family carries the
-direction in the sign of the mean change.
+\code{reverse_paired_t_pval_nexp}. These flags flip the sign of the t of that arm before the
+difference, in a direct call as in \code{\link[=convert_df]{convert_df()}}.
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\code{reverse_paired_t_pval} flips the whole contrast, so it cannot express two arms moving
+apart. When signed t statistics are reported, use \code{\link[=es_from_paired_t]{es_from_paired_t()}}.
 }
-\note{
-Both arms are assumed to have changed in the same direction, and a two-sided p-value can neither
-confirm nor refute that. Use \code{\link{es_from_paired_t}()} with signed t values, the
-\code{es_from_mean_change_*} family, or the per-arm \code{reverse_paired_t_pval_exp} /
-\code{reverse_paired_t_pval_nexp} flags when the arms diverge.
 }
 \examples{
 es_from_paired_t_pval(paired_t_pval_exp = 0.4, paired_t_pval_nexp = 0.01, n_exp = 19, n_nexp = 22)

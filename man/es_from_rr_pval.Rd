@@ -18,24 +18,30 @@ es_from_rr_pval(
 )
 }
 \arguments{
-\item{rr}{risk ratio value}
+\item{rr}{Risk ratio}
 
-\item{logrr}{log risk ratio value}
+\item{logrr}{Log risk ratio}
 
-\item{rr_pval}{p-value of the risk ratio}
+\item{rr_pval}{P-value of the risk ratio}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group (required for \code{rr_to_or = "grant"}, and for the risk difference and the NNT)}
+\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
+\code{rr_to_or = "grant"}, the risk difference and the NNT}
 
-\item{n_exp}{number of participants in the exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})}
+\item{n_exp}{Number of participants in the exposed group, needed by \code{rr_to_or =
+"dipietrantonj"} (see also \code{n_cases})}
 
-\item{n_nexp}{number of participants in the non-exposed group (required for \code{rr_to_or = "dipietrantonj"}; see also \code{n_cases})}
+\item{n_nexp}{Number of participants in the non-exposed group, needed by \code{rr_to_or
+= "dipietrantonj"} (see also \code{n_cases})}
 
-\item{n_cases}{number of cases/events. With \code{n_controls}, or with \code{n_exp}, \code{n_nexp} and one of the two, it lets \code{rr_to_or = "metaumbrella"} (the default) rebuild the 2x2 table.}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together.
+With \code{n_controls}, or with \code{n_exp}, \code{n_nexp} and one of the two, it
+lets \code{rr_to_or = "metaumbrella"} (the default) rebuild the 2x2 table}
 
-\item{n_controls}{number of controls/no-event (see \code{n_cases})}
+\item{n_controls}{Number of controls (participants without the event) in the two groups
+together (see \code{n_cases})}
 
-\item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
-(default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
+\item{rr_to_or}{Formula that converts a risk ratio into an odds ratio, \code{"metaumbrella"}
+(the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
 \item{reverse_rr_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -61,11 +67,9 @@ input used.
 Convert a risk ratio and its p-value
 }
 \details{
-This function uses the p-value of the (log) risk ratio to obtain the standard error (Section 6.3.2 in the Cochrane Handbook).
-\deqn{logrr\_z = qnorm(rr\_pval/2, lower.tail=FALSE)}
-\deqn{logrr\_se = |\frac{\log(rr)}{logrr\_z}|}
-
-Then, calculations of \code{\link{es_from_rr_se}} are applied.
+The function computes the standard error of the log risk ratio from its p-value
+(Cochrane Handbook, section 6.3.2), then the effect sizes as \code{\link[=es_from_rr_se]{es_from_rr_se()}}
+\deqn{logrr\_se = \left|\frac{\log(rr)}{qnorm(rr\_pval / 2, lower.tail = FALSE)}\right|}
 }
 \examples{
 es_rr <- es_from_rr_pval(

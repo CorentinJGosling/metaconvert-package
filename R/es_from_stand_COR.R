@@ -31,78 +31,70 @@
 
 #' Convert a Pearson correlation coefficient
 #'
-#' @param pearson_r a Pearson's correlation coefficient value
-#' @param n_sample the total number of participants
-#' @param sd_iv standard deviation of the independent variable (used only by
-#'   `cor_to_smd = "mathur"`).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, in the unit set by `unit_type` (used only by
-#'   `cor_to_smd = "mathur"`; see Details).
-#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
-#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
-#'   (standard deviations of the independent variable). Used only by
-#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param pearson_r Value of the Pearson correlation
+#' @param n_sample Total number of participants
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see Details)
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param cor_to_smd formula used to convert the correlation into a standardized mean
-#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See Details.
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see Details)
 #' @param reverse_pearson_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function estimates the variance of a Pearson's correlation coefficient, and computes the Fisher's r-to-z
-#' transformation.
-#' Cohen's d (D), Hedges' g (G) are converted from the Pearson's r, and odds ratio (OR)
-#' are converted from the Cohen's d.
+#' The function computes the standard error of the Pearson correlation (R) and its Fisher's
+#' z (Z). The Cohen's d (D) and the Hedges' g (G) are converted from the correlation, and
+#' the odds ratio (OR) from the Cohen's d as in [es_from_cohen_d()].
 #'
-#' 1. Standard error and 95% CI of Pearson's r (Borenstein, 2009, formula 12.27):
+#' ## Correlation and Fisher's z
+#' The standard error of r is that of Borenstein (2009, formula 12.27), and Fisher's z
+#' follows his formulas 12.28 and 12.29
 #' \deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
-#' \deqn{R\_lo = tanh(Z\_ci\_lo)}
-#' \deqn{R\_up = tanh(Z\_ci\_up)}
-#' The confidence interval of r is the back-transformed Fisher's z interval (the
-#' construction used by \code{cor.test()} and by 'metafor'), so it always lies within
-#' \eqn{[-1, 1]}; a symmetric \eqn{r \pm t \times R\_se} interval does not at small n.
-#'
-#' 2. Fisher's z (Borenstein, 2009, formulas 12.28 and 12.29):
 #' \deqn{Z = atanh(r)}
 #' \deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
-#' \deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
-#' \deqn{Z\_ci\_up = Z + qnorm(.975) * Z\_se}
 #'
-#' 3. Several approaches can be used to convert a correlation coefficient to a SMD.
+#' The interval of r is the back-transformed interval of Fisher's z, as in `cor.test()` and
+#' metafor, so it always lies between -1 and 1.
 #'
-#' A. Mathur proposes to use this formula (Formula 1.2 in Mathur, \code{cor_to_smd = "mathur"}):
+#' ## `cor_to_smd = "viechtbauer"` (the default)
+#' The correlation is read as a biserial correlation, and the delta method gives the Cohen's
+#' d (Viechtbauer, 2023). This d is the standardized difference between the two groups
+#' formed by splitting the independent variable at the proportion `n_exp / (n_exp + n_nexp)`,
+#' or at its median when only `n_sample` is known.
+#'
+#' A point-biserial correlation, computed with a variable that is itself binary, goes in
+#' `pt_bis_r` instead. Read as a biserial correlation it gives a d that is too small, the
+#' more so as the two groups differ in size.
+#'
+#' ## `cor_to_smd = "cooper"`
+#' Formulas 12.38 and 12.39 of Borenstein (2009) read the correlation as a point-biserial
+#' one. The d returned is the standardized difference between two groups that lie two SDs
+#' of the independent variable apart
+#' \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
+#' \deqn{d\_se = \sqrt{\frac{4 * R\_se^2}{(1 - r^2)^3}}}
+#'
+#' This formula does not use `unit_increase_iv`, `unit_type` or `sd_iv`. It equals the
+#' result of `"mathur"` only with `unit_type = "sd"` and `unit_increase_iv = 2`.
+#'
+#' ## `cor_to_smd = "mathur"`
+#' Formula 1.2 of Mathur and VanderWeele (2020) gives the average increase in the dependent
+#' variable for an increase of `unit_increase_iv` in the independent variable
 #' \deqn{increase = ifelse(unit\_type == "sd", unit\_increase\_iv * sd\_iv, unit\_increase\_iv)}
 #' \deqn{d = \frac{r * increase}{sd\_iv * \sqrt{1 - r^2}}}
 #' \deqn{d\_se = abs(d) * \sqrt{\frac{1}{r^2 * (n\_sample - 3)} + \frac{1}{2*(n\_sample - 1)}}}
-#' The standard error is evaluated in an algebraically equivalent form that remains
-#' finite at \eqn{r = 0}. At zero correlation its continuous limit is
-#' \eqn{abs(increase/sd\_iv)/\sqrt{n\_sample - 3}}, so precision still depends on
-#' the chosen exposure contrast.
-#' The second term is the sampling variance of \code{sd_iv}. With \code{unit_type = "sd"},
-#' \code{sd_iv} cancels from d, which no longer depends on it, and the term is omitted, as
-#' Mathur & VanderWeele (2020) state for a standard deviation of X that is not estimated.
-#' The resulting Cohen's d is the average increase in the dependent variable associated with an increase of x units in the independent variable (with x = \code{unit_increase_iv}).
 #'
-#' B. Viechtbauer proposes to use the delta method to derive a Cohen's d from a correlation coefficient (Viechtbauer, 2023, \code{cor_to_smd = "viechtbauer"}).
-#' The correlation is read as a biserial correlation: the d returned is the standardized
-#' difference between the two groups formed by splitting the independent variable at the
-#' proportion \code{n_exp / (n_exp + n_nexp)} (at its median when only \code{n_sample} is
-#' known). A point-biserial correlation, computed with a variable that is itself binary,
-#' should be entered in \code{pt_bis_r} instead: read as a biserial correlation it gives a d
-#' that is too small, the more so as the two groups differ in size.
+#' The standard error is computed in an equivalent form that stays finite at r = 0, where it
+#' equals \eqn{abs(increase/sd\_iv)/\sqrt{n\_sample - 3}}. Its second term is the sampling
+#' variance of `sd_iv`.
 #'
-#' C. Borenstein (2009, formulas 12.38 and 12.39) converts a point-biserial correlation
-#' to Cohen's d with the fixed per-2-SD transformation (\code{cor_to_smd = "cooper"}).
-#' Unlike the \code{"mathur"} option, this branch does not use \code{unit_increase_iv},
-#' \code{unit_type} or \code{sd_iv}; it always returns the standardized mean difference
-#' between two groups lying two predictor standard deviations apart:
-#' \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
-#' \deqn{d\_se = \sqrt{\frac{4 * R\_se^2}{(1 - r^2)^3}}}
-#' where \eqn{R\_se} is the standard error of the correlation. It therefore coincides
-#' with the \code{cor_to_smd = "mathur"} result only in the special case
-#' \code{unit_type = "sd"} and \code{unit_increase_iv = 2}.
-#'
-#' To know how the Cohen's d value is converted to other effect measures (G/OR), see details of the \code{\link{es_from_cohen_d}} function.
+#' With `unit_type = "sd"`, `sd_iv` cancels from d and the second term is omitted, as
+#' Mathur and VanderWeele (2020) state for an SD of the independent variable that is not
+#' estimated.
 #'
 #' @export es_from_pearson_r
 #'
@@ -288,29 +280,26 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 
 #' Convert a Fisher's z
 #'
-#' @param fisher_z a Fisher's r-to-z transformed correlation coefficient
-#' @param n_sample the total number of participants
-#' @param sd_iv standard deviation of the independent variable (used only by
-#'   `cor_to_smd = "mathur"`).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, in the unit set by `unit_type` (used only by
-#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
-#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
-#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
-#'   (standard deviations of the independent variable). Used only by
-#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param fisher_z Fisher's z of a correlation
+#' @param n_sample Total number of participants
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see [es_from_pearson_r()])
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param reverse_fisher_z If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param cor_to_smd formula used to convert the correlation into a standardized mean
-#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
-#'   [es_from_pearson_r()].
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
+#'   [es_from_pearson_r()])
 #'
 #' @details
-#' This function estimates the standard error of the Fisher's z and performs the z-to-r Fisher's transformation.
-#'
-#' Last, it converts this r value into a Cohen's d and OR (see details in \code{\link{es_from_pearson_r}()}).
-#'
+#' The function computes the standard error of the Fisher's z and the correlation it
+#' implies, \eqn{r = \tanh(z)}. It then converts the correlation into a Cohen's d, a Hedges'
+#' g and an odds ratio as [es_from_pearson_r()] does.
 #'
 #' @export es_from_fisher_z
 #'

@@ -1,8 +1,9 @@
 #' Convert a standardized regression coefficient
 #'
-#' @param beta_std a standardized regression coefficient value (binary predictor, no other covariates in the model)
-#' @param sd_dv standard deviation of the dependent variable (optional: it cancels from
-#'   the Cohen's d, so any positive value gives the same result; see Details)
+#' @param beta_std Standardized coefficient of a binary predictor, in a model without other
+#'   covariates
+#' @param sd_dv SD of the dependent variable (optional). It cancels from the Cohen's d, so
+#'   any positive value gives the same result
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -14,18 +15,17 @@
 #' @param reverse_beta_std If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts a standardized linear regression coefficient
-#' (coming from a model with only one binary predictor), into an
-#' unstandardized linear regression coefficient.
-#'
+#' The function converts the standardized coefficient of a model with one binary predictor
+#' into an unstandardized one (Lipsey and Wilson, 2001), then computes the effect sizes as
+#' [es_from_beta_unstd()]
 #' \deqn{sd\_dummy = \sqrt{\frac{n_exp - (n_exp^2 / (n_exp + n_nexp))}{(n_exp + n_nexp - 1)}}}
 #' \deqn{unstd\_beta = beta\_std * \frac{sd\_dv}{sd\_dummy}}
 #'
-#' Calculations of the \code{\link{es_from_beta_unstd}} functions are then used.
-#' The standard deviation of the dependent variable cancels in these calculations
-#' (with \eqn{N = n\_exp + n\_nexp}):
+#' The SD of the dependent variable cancels in the result, so `sd_dv` is not needed, with
+#' \eqn{N = n\_exp + n\_nexp}
 #' \deqn{d = \frac{beta\_std}{sd\_dummy \sqrt{(N - 1)(1 - beta\_std^2)/(N - 2)}}}
-#' so \code{sd_dv} is not needed. A coefficient outside (-1, 1) returns NA.
+#'
+#' A coefficient outside -1 to 1 gives `NA`.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -105,8 +105,9 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 
 #' Convert an unstandardized coefficient and the SD of the outcome
 #'
-#' @param beta_unstd an unstandardized regression coefficient value (binary predictor, no other covariates in the model)
-#' @param sd_dv standard deviation of the dependent variable
+#' @param beta_unstd Unstandardized coefficient of a binary predictor, in a model without
+#'   other covariates
+#' @param sd_dv SD of the dependent variable
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -118,16 +119,13 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #' @param reverse_beta_unstd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function estimates a Cohen's d (D) and Hedges' g (G) from an unstandardized linear regression coefficient (coming from a model with only one binary predictor),
-#' and the standard deviation of the dependent variable.
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-#'
-#' Cohen's d is obtained with:
+#' The function computes a Cohen's d (D) and a Hedges' g (G) from the unstandardized
+#' coefficient of a binary predictor and the SD of the dependent variable (Lipsey and
+#' Wilson, 2001). The odds ratio (OR) and the correlations (R, Z) are converted from the
+#' Cohen's d as in [es_from_cohen_d()]
 #' \deqn{N = n\_exp + n\_nexp}
 #' \deqn{sd\_pooled = \sqrt{\frac{sd\_dv^2 * (N - 1) - unstd\_beta^2 * \frac{n\_exp * n\_nexp}{N}}{N - 2}}}
 #' \deqn{cohen\_d = \frac{unstd\_beta}{sd\_pooled}}
-#'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -209,52 +207,48 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 
 #' Convert the t statistic of a linear regression
 #'
-#' @param linreg_t a t-statistic from a linear regression model
-#' @param n_sample the total number of participants
-#' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv standard deviation of the independent variable (optional; used only by
-#'   `cor_to_smd = "mathur"`).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
-#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
-#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
-#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
-#'   (standard deviations of the independent variable). Used only by
-#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param linreg_t t statistic of the predictor in a linear regression
+#' @param n_sample Total number of participants
+#' @param n_covariates Number of covariates in the model, not counting the predictor of
+#'   interest
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see [es_from_pearson_r()])
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group, optional
 #' @param n_nexp Number of participants in the non-exposed group, optional
-#' @param cor_to_smd formula used to convert the correlation into a standardized mean
-#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
-#'   [es_from_pearson_r()].
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
+#'   [es_from_pearson_r()])
 #' @param reverse_linreg_t If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts a t-statistic from a linear regression model into a
-#' partial correlation coefficient (Rp) and its Fisher's z transformation (Zp).
-#'
-#' The partial correlation is obtained as (Aloe & Thompson, 2013, Eq. 2; Gustafson, 1961):
+#' The function converts the t statistic of the predictor into a partial correlation (Rp)
+#' and its Fisher's z (Zp). The partial correlation is that of Aloe and Thompson (2013,
+#' eq. 2) and Gustafson (1961), on the residual degrees of freedom of the model
 #' \deqn{r_p = \frac{t}{\sqrt{t^2 + df}}}
-#' where \eqn{df = n\_sample - n\_covariates - 2} is the residual degrees of freedom
-#' of the regression model (i.e. \eqn{n} minus the intercept, the focal predictor,
-#' and the \code{n_covariates} covariates).
+#' \deqn{df = n\_sample - n\_covariates - 2}
 #'
-#' Its sampling variance is estimated as recommended by van Aert & Goos (2023, Eq. 5):
+#' Its sampling variance is the one recommended by van Aert and Goos (2023, eq. 5), and
+#' the Fisher's z has the variance of a correlation corrected for the covariates
 #' \deqn{var(r_p) = \frac{(1 - r_p^2)^2}{df}}
-#'
-#' The Fisher's z transformation and its variance are:
-#' \deqn{z_p = atanh(r_p)}
 #' \deqn{var(z_p) = \frac{1}{n - n\_covariates - 3}}
-#' The 95% confidence interval for the partial correlation is the back-transformed
-#' Fisher-z interval, \eqn{\tanh(z_p \pm 1.96\sqrt{var(z_p)})}. It stays within
-#' \code{[-1, 1]}; the sampling variance of \eqn{r_p} above is retained for meta-analysis.
 #'
-#' Cohen's d, Hedges' g and odds ratio are then converted from the partial correlation
-#' using the calculations of the \code{\link{es_from_pearson_r}} function.
-#' A partial correlation controls for covariates, so it measures a different quantity
-#' from a two-group comparison or a bivariate correlation (Aloe & Thompson, 2013): do not
-#' pool the converted d, g or OR with such effect sizes.
-#' For meta-analyses of regression results, use \code{measure = "rp"} or
-#' \code{measure = "zp"} in \code{\link{convert_df}}.
+#' The interval of the partial correlation is the back-transformed interval of z, so it
+#' stays between -1 and 1. The variance of \eqn{r_p} above is the one kept for
+#' meta-analysis.
+#'
+#' ## Conversion to a Cohen's d
+#' The Cohen's d, the Hedges' g and the odds ratio are converted from the partial
+#' correlation as in [es_from_pearson_r()]. A partial correlation controls for covariates,
+#' so it measures a different quantity from a two-group comparison or a bivariate
+#' correlation (Aloe and Thompson, 2013).
+#'
+#' Do not pool the converted d, g or OR with such effect sizes. For a meta-analysis of
+#' regression results, use `measure = "rp"` or `measure = "zp"` in [convert_df()].
 #'
 #' @export es_from_linreg_t
 #'
@@ -456,38 +450,32 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 
 #' Convert an unstandardized regression coefficient and its standard error
 #'
-#' @param linreg_b unstandardized regression coefficient from a linear regression model
-#' @param linreg_b_se standard error of the regression coefficient
-#' @param n_sample the total number of participants
-#' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv standard deviation of the independent variable (optional; used only by
-#'   `cor_to_smd = "mathur"`).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
-#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
-#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
-#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
-#'   (standard deviations of the independent variable). Used only by
-#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param linreg_b Unstandardized coefficient of the predictor in a linear regression
+#' @param linreg_b_se Standard error of the coefficient
+#' @param n_sample Total number of participants
+#' @param n_covariates Number of covariates in the model, not counting the predictor of
+#'   interest
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see [es_from_pearson_r()])
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group, optional
 #' @param n_nexp Number of participants in the non-exposed group, optional
-#' @param cor_to_smd formula used to convert the correlation into a standardized mean
-#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
-#'   [es_from_pearson_r()].
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
+#'   [es_from_pearson_r()])
 #' @param reverse_linreg_b If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function derives a t-statistic from a regression coefficient and its standard error,
-#' then converts it into a partial correlation and other effect size measures.
-#'
-#' The Wald t-statistic is computed as:
+#' The function computes the Wald t statistic of the coefficient, then the effect sizes as
+#' [es_from_linreg_t()]
 #' \deqn{t = \frac{b}{SE(b)}}
 #'
-#' Once the t-statistic is obtained, all subsequent conversions follow the same formulas as
-#' in \code{\link{es_from_linreg_t}}.
-#'
-#' For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead,
-#' which converts directly to Cohen's d.
+#' For a binary predictor without covariates, [es_from_beta_unstd()] gives the Cohen's d
+#' directly.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -563,34 +551,33 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 
 #' Convert an unstandardized regression coefficient and its 95% CI
 #'
-#' @param linreg_b unstandardized regression coefficient from a linear regression model
-#' @param linreg_b_ci_lo lower bound of the 95% confidence interval of the regression coefficient
-#' @param linreg_b_ci_up upper bound of the 95% confidence interval of the regression coefficient
-#' @param n_sample the total number of participants
-#' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv standard deviation of the independent variable (optional; used only by
-#'   `cor_to_smd = "mathur"`).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
-#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
-#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
-#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
-#'   (standard deviations of the independent variable). Used only by
-#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param linreg_b Unstandardized coefficient of the predictor in a linear regression
+#' @param linreg_b_ci_lo Lower bound of the 95% CI of the coefficient
+#' @param linreg_b_ci_up Upper bound of the 95% CI of the coefficient
+#' @param n_sample Total number of participants
+#' @param n_covariates Number of covariates in the model, not counting the predictor of
+#'   interest
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see [es_from_pearson_r()])
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group, optional
 #' @param n_nexp Number of participants in the non-exposed group, optional
-#' @param cor_to_smd formula used to convert the correlation into a standardized mean
-#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
-#'   [es_from_pearson_r()].
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
+#'   [es_from_pearson_r()])
 #' @param reverse_linreg_b If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function derives the standard error from the 95% confidence interval using a
-#' t-distribution with \eqn{df = n\_sample - n\_covariates - 2} degrees of freedom:
-#' \deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(.975, df)}}
+#' The function computes the standard error of the coefficient from its 95% CI, with the t
+#' distribution on \eqn{n\_sample - n\_covariates - 2} degrees of freedom. It then computes
+#' the effect sizes as [es_from_linreg_b_se()]
+#' \deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, df)}}
 #'
-#' Then, calculations of the \code{\link{es_from_linreg_b_se}} function are applied.
-#' For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead.
+#' For a binary predictor without covariates, use [es_from_beta_unstd()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -668,36 +655,33 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 
 #' Convert an unstandardized regression coefficient and its p-value
 #'
-#' @param linreg_b unstandardized regression coefficient from a linear regression model
-#' @param linreg_b_pval two-sided p-value of the regression coefficient
-#' @param n_sample the total number of participants
-#' @param n_covariates the number of covariates in the model (excluding the predictor of interest).
-#' @param sd_iv standard deviation of the independent variable (optional; used only by
-#'   `cor_to_smd = "mathur"`).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, in the unit set by `unit_type` (optional; used only by
-#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
-#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
-#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
-#'   (standard deviations of the independent variable). Used only by
-#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param linreg_b Unstandardized coefficient of the predictor in a linear regression
+#' @param linreg_b_pval Two-sided p-value of the coefficient
+#' @param n_sample Total number of participants
+#' @param n_covariates Number of covariates in the model, not counting the predictor of
+#'   interest
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see [es_from_pearson_r()])
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group, optional
 #' @param n_nexp Number of participants in the non-exposed group, optional
-#' @param cor_to_smd formula used to convert the correlation into a standardized mean
-#'   difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
-#'   [es_from_pearson_r()].
+#' @param cor_to_smd Formula that converts a correlation into a standardized mean
+#'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
+#'   [es_from_pearson_r()])
 #' @param reverse_linreg_b_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function recovers the t-statistic from the two-sided p-value, as the upper-tail
-#' quantile:
-#' \deqn{t = qt(pval/2, df, lower.tail = FALSE) \times sign(b)}
-#' where \eqn{df = n\_sample - n\_covariates - 2}.
+#' The function recovers the t statistic from the two-sided p-value, on
+#' \eqn{n\_sample - n\_covariates - 2} degrees of freedom, then computes the effect sizes as
+#' [es_from_linreg_t()]. The p-value has no sign, so the sign of the coefficient gives the
+#' direction
+#' \deqn{t = qt(p / 2, df, lower.tail = FALSE) \times sign(b)}
 #'
-#' The sign of the regression coefficient gives the direction, which the two-tailed
-#' p-value does not carry.
-#' Then, calculations of the \code{\link{es_from_linreg_t}} function are applied.
-#' For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead.
+#' For a binary predictor without covariates, use [es_from_beta_unstd()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

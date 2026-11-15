@@ -657,42 +657,52 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 
 #' Convert an odds ratio
 #'
-#' @param or odds ratio value
-#' @param logor log odds ratio value
-#' @param n_cases number of cases/events
-#' @param n_controls number of controls/no-event
+#' @param or Odds ratio
+#' @param logor Log odds ratio
+#' @param n_cases Number of cases (participants with the event) in the two groups together
+#' @param n_controls Number of controls (participants without the event) in the two groups
+#'   together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param n_sample total number of participants in the sample
-#' @param baseline_risk proportion of cases in the non-exposed group. Required by
-#'   \code{or_to_rr = "grant"}, and for the risk difference and the NNT. With
-#'   \code{or_to_rr = "metaumbrella_exp"}, it also lets the 2x2 table be solved exactly,
-#'   which is required when \code{n_exp == n_nexp}. It is never derived from other columns.
-#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
+#' @param n_sample Total number of participants
+#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
+#'   \code{or_to_rr = "grant"}, the risk difference and the NNT, and with \code{or_to_rr =
+#'   "metaumbrella_exp"} it lets the 2x2 table be solved exactly, as needed when
+#'   \code{n_exp == n_nexp}. It is never derived from other columns
+#' @param small_margin_prop Smallest of the four proportions given by the margins of the
+#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
-#' @param or_to_rr formula used to convert the OR into a risk ratio:
-#'   `"metaumbrella_cases"` (default), `"metaumbrella_exp"`, `"grant"`, `"transpose"` or
-#'   `"dipietrantonj"`. See [es_from_or_se()].
-#' @param or_to_cor formula used to convert the OR into a correlation: `"bonett"`
-#'   (default), `"pearson"`, `"digby"` or `"lipsey_cooper"`. See [es_from_or_se()].
+#' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
+#'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"grant"`, `"transpose"`
+#'   or `"dipietrantonj"` (see [es_from_or_se()])
+#' @param or_to_cor Formula that converts an odds ratio into a correlation, `"bonett"` (the
+#'   default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
 #'
 #' @details
-#' This function computes the standard error of the log odds ratio.
-#' Risk ratio (RR), Cohen's d (D), Hedges' g (G) and correlation coefficients (R/Z)
-#' are converted from the odds ratio value.
+#' The function computes the standard error of the log odds ratio, then the risk ratio
+#' (RR), the Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) as
+#' [es_from_or_se()].
 #'
-#' To obtain the standard error of the log OR, the function enumerates every 2x2 table
-#' compatible with the OR and the numbers of cases and controls, and takes the mean of their log-OR
-#' variances; the returned standard error is the square root of that mean. This is an
-#' approximation: ask the study authors for the standard error, or for the raw counts,
-#' before relying on it (see Note).
+#' ## Standard error
+#' With `n_exp` and `n_nexp` beside `n_cases` or `n_controls`, the four margins determine
+#' the 2x2 table, and the standard error is the Woolf standard error of that table.
 #'
-#' The remaining effect size measures are then derived as in [es_from_or_se()].
-#' The risk ratio read from a reconstructed table assumes that its margins were observed
-#' (a cohort study, a trial or a cross-sectional sample). For a case-control study, whose
-#' numbers of cases and controls are set by the design, only the OR is estimable: use
-#' `or_to_rr = "transpose"` for a rare outcome, or `"grant"` with the risk of the outcome
-#' among the non-exposed in the source population (`baseline_risk`).
+#' Otherwise the function averages the variance of the log odds ratio over every 2x2 table
+#' compatible with the odds ratio and the numbers of cases and controls (Gosling et al.,
+#' 2023). Near-empty tables, with a very large variance, count as much as plausible ones,
+#' so this standard error is too wide and the study gets too little weight.
+#'
+#' Prefer [es_from_or_se()], [es_from_or_ci()] or [es_from_or_pval()] whenever the study
+#' reports a standard error, a confidence interval or a p-value. [convert_df()] skips this
+#' function on any row that reports an SE or a CI.
+#'
+#' ## Risk ratio
+#' The risk ratio read from a rebuilt table assumes that its margins were observed, as in a
+#' cohort study, a trial or a cross-sectional sample. In a case-control study the design
+#' sets the numbers of cases and controls, so only the odds ratio is estimable.
+#'
+#' Use `or_to_rr = "transpose"` there for a rare outcome, or `"grant"` with the risk of the
+#' outcome among the non-exposed in the source population (`baseline_risk`).
 #'
 #' @references
 #' Gosling, C. J., Solanes, A., Fusar-Poli, P., & Radua, J. (2023). metaumbrella: the first comprehensive suite to perform data analysis in umbrella reviews with stratification of the evidence. BMJ mental health, 26(1), e300534. https://doi.org/10.1136/bmjment-2022-300534
@@ -719,18 +729,6 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' }
 #'
 #' @md
-#'
-#' @note
-#' When `n_exp` and `n_nexp` are supplied beside `n_cases` (or `n_controls`), the four
-#' margins determine the 2x2 table, and the standard error is the Woolf SE of that table.
-#' Otherwise the standard error is imputed, and it is too wide. The function averages the
-#' log-OR variance over every table compatible with the OR and the case/control margins,
-#' and near-empty tables, whose variance is very large, count as much as plausible ones.
-#' Such a study gets too little weight in the pool.
-#'
-#' Prefer [es_from_or_se()], [es_from_or_ci()] or [es_from_or_pval()] whenever the source
-#' reports a standard error, a confidence interval or a p-value. [convert_df()] does this
-#' automatically: it skips this function for any row that reports an SE or a CI.
 #'
 #' @examples
 #' es_or_guess <- es_from_or(or = 0.5, n_cases = 210, n_controls = 220)
@@ -846,39 +844,46 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 
 #' Convert an odds ratio and its 95% CI
 #'
-#' @param or odds ratio value
-#' @param logor log odds ratio value
-#' @param or_ci_lo lower bound of the 95% CI around the odds ratio value
-#' @param or_ci_up upper bound of the 95% CI around the odds ratio value
-#' @param logor_ci_lo lower bound of the 95% CI around the log odds ratio value
-#' @param logor_ci_up upper bound of the 95% CI around the log odds ratio value
-#' @param n_cases number of cases/events
-#' @param n_controls number of controls/no-event
-#' @param n_exp number of participants in the exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})
-#' @param n_nexp number of participants in the non-exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})
-#' @param n_sample total number of participants in the sample
-#' @param baseline_risk proportion of cases in the non-exposed group. Required by
-#'   \code{or_to_rr = "grant"}. With \code{or_to_rr = "metaumbrella_exp"}, it also lets
-#'   the 2x2 table be solved exactly, which is required when \code{n_exp == n_nexp}.
-#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
+#' @param or Odds ratio
+#' @param logor Log odds ratio
+#' @param or_ci_lo Lower bound of the 95% CI of the odds ratio
+#' @param or_ci_up Upper bound of the 95% CI of the odds ratio
+#' @param logor_ci_lo Lower bound of the 95% CI of the log odds ratio
+#' @param logor_ci_up Upper bound of the 95% CI of the log odds ratio
+#' @param n_cases Number of cases (participants with the event) in the two groups together
+#' @param n_controls Number of controls (participants without the event) in the two groups
+#'   together
+#' @param n_exp Number of participants in the exposed group. It is needed by \code{or_to_rr
+#'   = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets \code{or_to_rr =
+#'   "metaumbrella_cases"} solve the 2x2 table exactly, as needed when \code{n_cases ==
+#'   n_controls}
+#' @param n_nexp Number of participants in the non-exposed group. It is needed by
+#'   \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets
+#'   \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, as needed when
+#'   \code{n_cases == n_controls}
+#' @param n_sample Total number of participants
+#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
+#'   \code{or_to_rr = "grant"}, and with \code{or_to_rr = "metaumbrella_exp"} it lets the
+#'   2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}
+#' @param small_margin_prop Smallest of the four proportions given by the margins of the
+#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
-#' @param or_to_cor formula used to convert the OR into a correlation: `"bonett"`
-#'   (default), `"pearson"`, `"digby"` or `"lipsey_cooper"`. See [es_from_or_se()].
-#' @param or_to_rr formula used to convert the OR into a risk ratio:
-#'   `"metaumbrella_cases"` (default), `"metaumbrella_exp"`, `"grant"`, `"transpose"` or
-#'   `"dipietrantonj"`. See [es_from_or_se()].
-#' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
+#' @param or_to_cor Formula that converts an odds ratio into a correlation, `"bonett"` (the
+#'   default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
+#' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
+#'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"grant"`, `"transpose"`
+#'   or `"dipietrantonj"` (see [es_from_or_se()])
+#' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
+#'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #'
 #' @details
-#' This function derives the standard error of the log odds ratio from its 95% confidence
-#' interval (Cochrane Handbook, Section 6.3.2):
-#' \deqn{logor\_se =\frac{\log{or\_ci\_up} - \log{or\_ci\_lo}}{2 * qnorm(.975)}}
+#' The function computes the standard error of the log odds ratio from its 95% CI
+#' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_or_se()]
+#' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or\_ci\_lo)}{2 \times qnorm(0.975)}}
 #'
-#' A lower bound of exactly 0 is read as a small positive bound rounded to zero (a table
-#' printing 0.00): the standard error is then taken from the upper half of the interval,
-#' \eqn{(\log(or\_ci\_up) - \log(or)) / qnorm(.975)}, which requires the odds ratio itself.
-#'
-#' Then, calculations of \code{\link{es_from_or_se}} are applied.
+#' A lower bound of exactly 0 is read as a small bound printed as 0.00. The standard error
+#' then comes from the upper half of the interval and needs the odds ratio itself
+#' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or)}{qnorm(0.975)}}
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -1013,32 +1018,37 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
 
 #' Convert an odds ratio and its p-value
 #'
-#' @param or odds ratio value
-#' @param logor log odds ratio value
-#' @param or_pval p-value of the (log) odds ratio
-#' @param n_cases number of cases/events
-#' @param n_controls number of controls/no-event
-#' @param n_exp number of participants in the exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})
-#' @param n_nexp number of participants in the non-exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})
-#' @param n_sample total number of participants in the sample
-#' @param baseline_risk proportion of cases in the non-exposed group. Required by
-#'   \code{or_to_rr = "grant"}. With \code{or_to_rr = "metaumbrella_exp"}, it also lets
-#'   the 2x2 table be solved exactly, which is required when \code{n_exp == n_nexp}.
-#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
+#' @param or Odds ratio
+#' @param logor Log odds ratio
+#' @param or_pval P-value of the odds ratio
+#' @param n_cases Number of cases (participants with the event) in the two groups together
+#' @param n_controls Number of controls (participants without the event) in the two groups
+#'   together
+#' @param n_exp Number of participants in the exposed group. It is needed by \code{or_to_rr
+#'   = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets \code{or_to_rr =
+#'   "metaumbrella_cases"} solve the 2x2 table exactly, as needed when \code{n_cases ==
+#'   n_controls}
+#' @param n_nexp Number of participants in the non-exposed group. It is needed by
+#'   \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets
+#'   \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, as needed when
+#'   \code{n_cases == n_controls}
+#' @param n_sample Total number of participants
+#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
+#'   \code{or_to_rr = "grant"}, and with \code{or_to_rr = "metaumbrella_exp"} it lets the
+#'   2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}
+#' @param small_margin_prop Smallest of the four proportions given by the margins of the
+#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
 #' @param reverse_or_pval If `TRUE`, the direction of the effect sizes is reversed
-#' @param or_to_cor formula used to convert the OR into a correlation: `"bonett"`
-#'   (default), `"pearson"`, `"digby"` or `"lipsey_cooper"`. See [es_from_or_se()].
-#' @param or_to_rr formula used to convert the OR into a risk ratio:
-#'   `"metaumbrella_cases"` (default), `"metaumbrella_exp"`, `"grant"`, `"transpose"` or
-#'   `"dipietrantonj"`. See [es_from_or_se()].
+#' @param or_to_cor Formula that converts an odds ratio into a correlation, `"bonett"` (the
+#'   default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
+#' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
+#'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"grant"`, `"transpose"`
+#'   or `"dipietrantonj"` (see [es_from_or_se()])
 #'
 #' @details
-#' This function derives the standard error of the log odds ratio from its p-value
-#' (Cochrane Handbook, Section 6.3.2):
-#' \deqn{logor\_z = qnorm(or\_pval/2, lower.tail=FALSE)}
-#' \deqn{logor\_se = |\frac{\log(or)}{logor\_z}|}
-#'
-#' Then, calculations of \code{\link{es_from_or_se}()} are applied.
+#' The function computes the standard error of the log odds ratio from its p-value
+#' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_or_se()]
+#' \deqn{logor\_se = \left|\frac{\log(or)}{qnorm(or\_pval / 2, lower.tail = FALSE)}\right|}
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -1153,44 +1163,47 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 
 #' Convert an odds ratio or risk ratio and its Wald t statistic
 #'
-#' @param or odds ratio value (from logistic regression)
-#' @param logor log odds ratio value
-#' @param rr risk ratio value (from log-binomial or modified Poisson regression)
-#' @param logrr log risk ratio value
-#' @param logreg_t a t-statistic (Wald statistic) from a logistic, log-binomial, or modified Poisson regression model
-#' @param n_cases number of cases/events across exposed/non-exposed groups
-#' @param n_controls number of controls/no-event across exposed/non-exposed groups
+#' @param or Odds ratio, from a logistic regression
+#' @param logor Log odds ratio
+#' @param rr Risk ratio, from a log-binomial or modified Poisson regression
+#' @param logrr Log risk ratio
+#' @param logreg_t Wald t statistic of a logistic, log-binomial or modified Poisson
+#'   regression
+#' @param n_cases Number of cases (participants with the event) in the two groups together
+#' @param n_controls Number of controls (participants without the event) in the two groups
+#'   together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param n_sample total number of participants in the sample
-#' @param baseline_risk proportion of cases in the non-exposed group (required by \code{or_to_rr = "grant"}, and for the risk difference and the NNT). It is never derived from other columns.
-#' @param small_margin_prop smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank
+#' @param n_sample Total number of participants
+#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
+#'   \code{or_to_rr = "grant"}, the risk difference and the NNT. It is never derived from
+#'   other columns
+#' @param small_margin_prop Smallest of the four proportions given by the margins of the
+#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
 #' @param reverse_logreg_t If `TRUE`, the direction of the effect sizes is reversed
-#' @param or_to_rr formula used to convert the OR into a risk ratio:
-#'   `"metaumbrella_cases"` (default), `"metaumbrella_exp"`, `"grant"`, `"transpose"` or
-#'   `"dipietrantonj"`. See [es_from_or_se()].
-#' @param or_to_cor formula used to convert the OR into a correlation: `"bonett"`
-#'   (default), `"pearson"`, `"digby"` or `"lipsey_cooper"`. See [es_from_or_se()].
-#' @param rr_to_or formula used to convert the RR into an odds ratio: `"metaumbrella"`
-#'   (default), `"grant"`, `"transpose"` or `"dipietrantonj"`. See [es_from_rr_se()].
+#' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
+#'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"grant"`, `"transpose"`
+#'   or `"dipietrantonj"` (see [es_from_or_se()])
+#' @param or_to_cor Formula that converts an odds ratio into a correlation, `"bonett"` (the
+#'   default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
+#' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
+#'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see [es_from_rr_se()])
 #'
 #' @details
-#' This function derives the standard error of the log odds ratio (or log risk ratio) from a
-#' Wald t-statistic reported in a regression model.
-#'
-#' The standard error of the log OR (or log RR) is obtained with:
-#' \deqn{t = \frac{\beta}{SE(\beta)}}
+#' The function computes the standard error of the log odds ratio, or of the log risk
+#' ratio, from the Wald statistic of the regression, with \eqn{\beta} the log OR or the
+#' log RR
 #' \deqn{SE(\beta) = \frac{|\beta|}{|t|}}
-#' where \eqn{\beta} is \eqn{\log(OR)} or \eqn{\log(RR)} depending on the model.
 #'
-#' Then, if an OR (or logOR) is entered, calculations of \code{\link{es_from_or_se}()} are applied.
-#' If a RR (or logRR) is entered, calculations of \code{\link{es_from_rr_se}()} are applied.
+#' An odds ratio then goes through [es_from_or_se()], and a risk ratio through
+#' [es_from_rr_se()].
 #'
-#' D, G, R and Z are produced for OR inputs only. An RR input yields the RR, OR, NNT and
-#' RD, because converting an RR to a standardized mean difference or a correlation would
-#' require going through the OR and the baseline risk (see [es_from_rr_se()]). To obtain
-#' them from an RR, convert it to an OR first (supplying the baseline risk) and use the
-#' OR input.
+#' The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come only from an odds
+#' ratio, because from a risk ratio they would need the OR and the baseline risk (see
+#' [es_from_rr_se()]).
+#'
+#' To obtain them from a risk ratio, convert it to an odds ratio first, with the baseline
+#' risk, and enter the odds ratio.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -1199,15 +1212,13 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #'
 #' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
 #' input used.
+#'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR \cr
 #'  \tab \cr
-#'  \code{converted effect size measure} \tab OR inputs: D + G + R + Z (+ RR + NNT + RD); RR inputs: OR + NNT + RD \cr
+#'  \code{converted effect size measure} \tab From an OR, D + G + R + Z + RR + NNT + RD \cr
+#'  \tab From an RR, OR + NNT + RD \cr
 #' }
-#'
-#' @references
-#' Sanchez-Meca, J., Marin-Martinez, F., & Chacon-Moscoso, S. (2003). Effect-size indices for
-#' dichotomized outcomes in meta-analysis. \emph{Psychological Methods}, 8(4), 448--467.
 #'
 #' @md
 #'

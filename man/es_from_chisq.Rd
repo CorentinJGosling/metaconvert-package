@@ -16,22 +16,22 @@ es_from_chisq(
 )
 }
 \arguments{
-\item{chisq}{value of the chi-squared}
+\item{chisq}{Chi-square statistic, with one degree of freedom}
 
-\item{n_sample}{total number of participants in the sample}
+\item{n_sample}{Total number of participants}
 
-\item{n_cases}{total number of cases/events}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
 \item{n_exp}{Number of participants in the exposed group}
 
-\item{yates_chisq}{logical value (or vector of length \code{length(chisq)})
-indicating whether the chi-square has been performed using Yates' correction
-for continuity. When a vector is supplied, each row is back-transformed using
-its own setting. Missing values are treated as \code{FALSE}.}
+\item{yates_chisq}{Whether the chi-square used the Yates continuity correction, one
+logical value or one per row. Missing values are read as \code{FALSE}}
 
-\item{reverse_chisq}{logical; \code{TRUE} if the association is negative (the exposed group had fewer events than its share of the sample). A chi-square has no sign, so this is how the direction enters: the table is then rebuilt with a negative association (see Details).}
+\item{reverse_chisq}{If \code{TRUE}, the association is negative, with fewer events among the
+exposed than their share of the sample. A chi-square has no sign, so this flag gives
+the direction (see Details)}
 
-\item{.caller, .info}{for internal use; leave them at their defaults.}
+\item{.caller, .info}{For internal use. Leave them at their defaults}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -55,32 +55,32 @@ input used.
 Convert a chi-square statistic
 }
 \details{
-This function converts a chi-square value (with one degree of freedom)
-into a phi coefficient (Lipsey and Wilson, 2001):
+The function converts the chi-square into a phi coefficient (Lipsey and Wilson, 2001),
+then computes the effect sizes as \code{\link[=es_from_phi]{es_from_phi()}}
 \deqn{phi = \sqrt{\frac{chisq}{n\_sample}}}
-and then converts it to other effect size measures exactly as in
-\code{\link{es_from_phi}()} (including the correlation-based R/Z/D/G fallback with
-standard sampling variances when the 2x2 table cannot be reconstructed).
 
-If \code{yates_chisq = TRUE}, the chi-square value is read as Yates-corrected when the
-2x2 table is rebuilt; with a vector, this is applied row by row.
+With \code{yates_chisq = TRUE}, the chi-square is read as Yates-corrected when the 2x2 table
+is rebuilt.
+\subsection{Direction}{
 
-As in \code{\link[=es_from_phi]{es_from_phi()}}, the tetrachoric correlation of the rebuilt table requires the
-suggested package 'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
+A chi-square has no sign, so with the margins it matches two tables, one with a positive
+association and one with a negative association. The positive one is rebuilt by default.
 
-A chi-square has no sign, so with the margins it
-matches two tables: one with a positive association (more events among the exposed
-than their share of the sample) and one with a negative association. By default the
-positive one is rebuilt. \code{reverse_chisq = TRUE} gives the chi-square a negative sign
-before the table is rebuilt (as \code{metafor::conv.2x2()} reads a signed \code{x2i}), so the
-negative-association table is used and its effect sizes are reported as they are.
+\code{reverse_chisq = TRUE} gives the chi-square a negative sign before the table is rebuilt,
+as \code{metafor::conv.2x2()} reads a signed \code{x2i}. The table of the negative association is
+then used, and its effect sizes are reported as they are.
+
 With balanced margins the two tables mirror each other, and this equals flipping the
-effect sizes; with unequal margins it does not. For example, with \code{n_exp = 50} and
-\code{n_cases = 80}, \code{chisq = 40.1} with \code{reverse_chisq = TRUE} rebuilds the table
-(1, 49, 79, 71) and returns its OR of 0.018, whereas flipping the positive table
-(39, 11, 41, 109) would give 0.106, the OR of a study whose 50-person arm had 78\%
-events rather than 2\%. A signed phi, \code{phi = -sqrt(chisq / n_sample)}, entered with the
-same margins in \code{\link[=es_from_phi]{es_from_phi()}}, gives the same table.
+effect sizes. With unequal margins it does not.
+
+For example, with \code{n_exp = 50} and \code{n_cases = 80}, \code{chisq = 40.1} with
+\code{reverse_chisq = TRUE} rebuilds the table (1, 49, 79, 71), with an OR of 0.018. Flipping
+the positive table (39, 11, 41, 109) would give 0.106, as if the group of 50 had 78\%
+events rather than 2\%.
+
+A signed phi, \code{phi = -sqrt(chisq / n_sample)}, entered with the same margins in
+\code{\link[=es_from_phi]{es_from_phi()}}, gives the same table.
+}
 }
 \examples{
 es_from_chisq(chisq = 4.21, n_sample = 78, n_cases = 51, n_exp = 50)

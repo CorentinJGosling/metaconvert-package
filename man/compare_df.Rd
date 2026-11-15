@@ -15,51 +15,50 @@ compare_df(
 )
 }
 \arguments{
-\item{df_extractor_1}{a first dataset. Differences with the second dataset will be flagged in green.}
+\item{df_extractor_1}{First dataset. Its differences with the second are shown in green}
 
-\item{df_extractor_2}{a second dataset. Differences with the first dataset will be flagged in red.}
+\item{df_extractor_2}{Second dataset. Its differences with the first are shown in red}
 
-\item{ordering_columns}{names of the columns used to reorder the two datasets
-before the comparison.}
+\item{ordering_columns}{Names of the columns used to reorder the two datasets before the
+comparison}
 
-\item{tolerance}{numeric differences within this tolerance are not flagged
-(default 0: every difference is flagged). It does not apply to categorical
-columns.}
+\item{tolerance}{Numeric differences within this tolerance are not flagged (default 0,
+every difference is flagged). It does not apply to categorical columns}
 
-\item{tolerance_type}{how \code{tolerance} is read: \code{"ratio"} (default; relative to
-the value) or \code{"difference"} (as an absolute difference).}
+\item{tolerance_type}{How \code{tolerance} is read. \code{"ratio"} (the default) reads it relative
+to the value, and \code{"difference"} as an absolute difference}
 
-\item{output}{type of object returned (see the Value section): \code{"html"}
-(default), \code{"html2"}, \code{"wide"}, \code{"long"} or \code{"xlsx"}.}
+\item{output}{Type of object returned (see the Value section), \code{"html"} (the default),
+\code{"html2"}, \code{"wide"}, \code{"long"} or \code{"xlsx"}}
 
-\item{file_name}{name of the Excel file created when \code{output = "xlsx"}
-(default \code{"comparison.xlsx"}).}
+\item{file_name}{Name of the Excel file created when \code{output = "xlsx"} (default
+\code{"comparison.xlsx"})}
 }
 \value{
-The rows that include a difference (all identical rows are removed), in one
-of several forms:
-\enumerate{
-\item \code{output="xlsx"} writes an Excel file (a message gives its location) and returns whatever \code{compareDF::create_output_table()} returns for that type, not the difference frame.
-\item \code{output="html"} (the default) returns an \code{htmlTable} object (a character string of html, displayed in the viewer pane); no file is written.
-\item \code{output="html2"} displays the same table through the RStudio viewer (only useful when \code{"html"} did not make the pane appear).
-\item \code{output="wide"} returns a wide dataframe, one row per differing row of the sheets, with each compared column duplicated as \code{<column>_new} (the value in \code{df_extractor_1}) and \code{<column>_old} (the value in \code{df_extractor_2}).
-\item \code{output="long"} returns a long dataframe, two rows per differing row (one per extractor, named in \code{chng_type}), with the differing cells shown.
+The rows that include a difference, identical rows being removed, in one of several
+forms.\tabular{ll}{
+   \code{output} \tab Returns \cr
+   \code{"html"} (the default) \tab An \code{htmlTable} object, a character string of html shown in the viewer pane. No file is written \cr
+   \code{"html2"} \tab The same table through the RStudio viewer, useful only when \code{"html"} did not open the pane \cr
+   \code{"wide"} \tab A wide data frame with one row per differing row, each compared column duplicated as \verb{<column>_new} (the value in \code{df_extractor_1}) and \verb{<column>_old} (the value in \code{df_extractor_2}) \cr
+   \code{"long"} \tab A long data frame with two rows per differing row, one per extractor (named in \code{chng_type}), with the differing cells shown \cr
+   \code{"xlsx"} \tab An Excel file, with a message giving its location. The function returns what \code{compareDF::create_output_table()} returns for that type, not the difference frame \cr
 }
 
-When the two sheets agree (exactly, or within \code{tolerance}), a message says
-so and an empty \code{data.frame()} is returned invisibly.
 
-The row key created for the comparison is named \code{rowname}, and a
-multi-column \code{ordering_columns} key is stored as \code{ID_metaConvert}; sheets
-carrying columns with either name are refused. \code{ordering_columns} must not
-contain missing values and must identify each row uniquely.
+When the two sheets agree, exactly or within \code{tolerance}, a message says so and an empty
+\code{data.frame()} is returned invisibly.
+
+The row key created for the comparison is named \code{rowname}, and a key of several
+\code{ordering_columns} is stored as \code{ID_metaConvert}. Sheets with a column of either name are
+refused, and \code{ordering_columns} must have no missing value and identify each row.
 }
 \description{
 Compares two datasets extracted independently by two reviewers during a
 systematic review and returns the rows that differ.
 }
 \details{
-\code{compare_df()} is a wrapper of several functions of the 'compareDF' package.
+\code{compare_df()} wraps several functions of the compareDF package.
 }
 \examples{
 df.compare1 = df.compare1[order(df.compare1$author), ]

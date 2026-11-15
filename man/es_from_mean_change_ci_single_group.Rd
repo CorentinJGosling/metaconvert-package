@@ -18,20 +18,20 @@ es_from_mean_change_ci_single_group(
 )
 }
 \arguments{
-\item{mean_change_exp}{mean change of participants in the group.}
+\item{mean_change_exp}{Mean change of the group}
 
-\item{mean_change_ci_lo_exp}{lower bound of the 95\% CI around the mean change.}
+\item{mean_change_ci_lo_exp}{Lower bound of the 95\% CI of the mean change}
 
-\item{mean_change_ci_up_exp}{upper bound of the 95\% CI around the mean change.}
+\item{mean_change_ci_up_exp}{Upper bound of the 95\% CI of the mean change}
 
 \item{n_exp}{Number of participants in the group}
 
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
 group, 0.8 when missing}
 
-\item{max_asymmetry}{tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning; the computation is
-unchanged.}
+\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
+around its mean (default 10). A larger asymmetry raises a warning and does not change
+the computation}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
 correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
@@ -72,21 +72,12 @@ mean difference, when it can be computed, in the \code{mdw} columns
 Convert the mean change and 95\% CI of a single group
 }
 \details{
-This function converts the mean change and 95\% CI of a single group
-into within-group Cohen's d, Hedges' g, and mean difference. The effect sizes are then converted to other measures.
+The function converts the 95\% CI of the mean change into a standard error, then
+computes the effect sizes as \code{\link[=es_from_mean_change_se_single_group]{es_from_mean_change_se_single_group()}}
+\deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 
-The effect size (d_rm) depends directly on the pre-post correlation (0.8 assumed when
-\code{r_pre_post_exp} is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
-
-Internally, this function calls \code{\link[=es_from_means_ci_pre_post_single_group]{es_from_means_ci_pre_post_single_group()}} with:
-\deqn{mean\_pre\_exp = 0}
-\deqn{mean\_pre\_ci\_lo\_exp = 0}
-\deqn{mean\_pre\_ci\_up\_exp = 0}
-\deqn{mean\_exp = mean\_change\_exp}
-\deqn{mean\_ci\_lo\_exp = mean\_change\_ci\_lo\_exp}
-\deqn{mean\_ci\_up\_exp = mean\_change\_ci\_up\_exp}
-
-To know more about the calculations, see \code{\link{es_from_means_sd_pre_post_single_group}} function.
+The two formulas of \code{pre_post_to_smd} (Morris and DeShon, 2002) are described in
+\code{\link[=es_from_mean_change_sd_single_group]{es_from_mean_change_sd_single_group()}}.
 }
 \examples{
 es_from_mean_change_ci_single_group(
@@ -97,9 +88,5 @@ es_from_mean_change_ci_single_group(
 )
 }
 \references{
-Bonett, D. G. (2008). Confidence intervals for standardized linear contrasts of means. Psychological Methods, 13(2), 99-109.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386.
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

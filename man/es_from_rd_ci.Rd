@@ -18,23 +18,26 @@ es_from_rd_ci(
 )
 }
 \arguments{
-\item{rd}{risk difference value}
+\item{rd}{Risk difference, the risk of the non-exposed group minus that of the exposed
+group}
 
-\item{rd_ci_lo}{lower bound of the 95\% CI around the risk difference}
+\item{rd_ci_lo}{Lower bound of the 95\% CI of the risk difference}
 
-\item{rd_ci_up}{upper bound of the 95\% CI around the risk difference}
+\item{rd_ci_up}{Upper bound of the 95\% CI of the risk difference}
 
-\item{baseline_risk}{proportion of cases in the non-exposed/control group}
+\item{baseline_risk}{Proportion of cases in the non-exposed group}
 
-\item{n_exp}{number of participants in the exposed/treatment group (not used in the computation)}
+\item{n_exp}{Number of participants in the exposed group, not used in the computation}
 
-\item{n_nexp}{number of participants in the non-exposed/control group (not used in the computation)}
+\item{n_nexp}{Number of participants in the non-exposed group, not used in the
+computation}
 
-\item{n_cases}{number of cases/events across both groups (not used in the computation)}
+\item{n_cases}{Number of cases in the two groups together, not used in the computation}
 
-\item{n_controls}{number of controls/no-event across both groups (not used in the computation)}
+\item{n_controls}{Number of controls in the two groups together, not used in the
+computation}
 
-\item{n_sample}{total number of participants in the sample (not used in the computation)}
+\item{n_sample}{Total number of participants, not used in the computation}
 
 \item{reverse_rd}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -59,11 +62,9 @@ input used.
 Convert a risk difference and its 95\% CI
 }
 \details{
-This function computes the standard error of the risk difference from its 95\% CI
-(Section 6.3.1 in the Cochrane Handbook):
+The function computes the standard error of the risk difference from its 95\% CI
+(Cochrane Handbook, section 6.3.1), then the effect sizes as \code{\link[=es_from_rd_se]{es_from_rd_se()}}
 \deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}
-
-Then, calculations of \code{\link{es_from_rd_se}()} are applied.
 }
 \examples{
 es_from_rd_ci(

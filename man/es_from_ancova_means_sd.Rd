@@ -23,13 +23,13 @@ es_from_ancova_means_sd(
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{ancova_mean_exp}{adjusted mean of participants in the experimental/exposed group.}
+\item{ancova_mean_exp}{Adjusted mean of the exposed group}
 
-\item{ancova_mean_nexp}{adjusted mean of participants in the non-experimental/non-exposed group.}
+\item{ancova_mean_nexp}{Adjusted mean of the non-exposed group}
 
-\item{ancova_mean_sd_exp}{covariate-adjusted standard deviation in the experimental/exposed group.}
+\item{ancova_mean_sd_exp}{Adjusted (residual) SD of the exposed group}
 
-\item{ancova_mean_sd_nexp}{covariate-adjusted standard deviation in the non-experimental/non-exposed group.}
+\item{ancova_mean_sd_nexp}{Adjusted (residual) SD of the non-exposed group}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -71,33 +71,33 @@ input used.
 Convert the ANCOVA means and SDs of two groups
 }
 \details{
-This function first computes an "adjusted" mean difference (MD),
-Cohen's d (D) and Hedges' g (G) from the adjusted means and standard deviations.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function computes an adjusted mean difference (MD), Cohen's d (D) and Hedges' g (G)
+from the adjusted means and SDs of two groups. The odds ratio (OR) and the correlations
+(R, Z) are converted from the Cohen's d as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
+\subsection{Mean difference}{
 
-This function starts by estimating the non-adjusted standard deviation of the two groups (Borenstein, 2009, eq. 12.24):
-\deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
-\deqn{mean\_sd\_nexp = \frac{ancova\_mean\_sd\_nexp}{\sqrt{1 - cov\_outcome\_r^2}}}
-
-The mean difference and its standard error are (authors' calculations):
+The mean difference uses the adjusted SDs. Its interval uses the t distribution with
+\eqn{n\_exp + n\_nexp - 2 - n\_cov\_ancova} degrees of freedom, as do those of D and G
 \deqn{md = ancova\_mean\_exp - ancova\_mean\_nexp}
 \deqn{md\_se = \sqrt{\frac{ancova\_mean\_sd\_exp^2}{n\_exp} + \frac{ancova\_mean\_sd\_nexp^2}{n\_nexp}}}
-\deqn{md\_ci\_lo = md - md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
-\deqn{md\_ci\_up = md + md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
+}
 
-Cohen's d and its standard error are (Borenstein, 2009, table 12.3):
+\subsection{Standardized effect sizes}{
+
+The adjusted SDs are brought back to the unadjusted scale (Borenstein, 2009, eq. 12.24),
+and the Cohen's d is standardized by their pooled value (Borenstein, 2009, table 12.3)
+\deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
 \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * mean\_sd\_exp^2 + (n\_nexp - 1) * mean\_sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 \deqn{cohen\_d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
 \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)*(1-cov\_outcome\_r^2)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
-\deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
-\deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
 }
-\note{
-The standard error assumes the two groups were balanced on the covariate; when they
-were not, it is slightly too small and the study carries a little too much weight.
-The effect size itself is unaffected. See Lai and Kelley (2012).
+
+\subsection{Balance on the covariate}{
+
+The standard error assumes that the groups were balanced on the covariate. When they were
+not, it is slightly too small and the study gets a little too much weight, while the
+effect size is unaffected (Lai and Kelley, 2012).
+}
 }
 \examples{
 es_from_ancova_means_sd(

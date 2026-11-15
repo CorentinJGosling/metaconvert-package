@@ -15,7 +15,7 @@ es_from_cohen_d(
 )
 }
 \arguments{
-\item{cohen_d}{Cohen's d (i.e., standardized mean difference) value.}
+\item{cohen_d}{Value of the Cohen's d}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -31,10 +31,10 @@ only the standard error, by about 10\% with 10 participants and less than 2\% fr
 
 \item{reverse_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{total number of participants, used when an arm size is missing: with
-one arm size, the other arm is \code{n_sample} minus it; with \code{n_sample} alone, the sample
-is read as two groups of \code{n_sample / 2}, which gives the smallest standard error that
-this total allows.}
+\item{n_sample}{Total number of participants, used when a group size is missing. With
+one group size, the other is \code{n_sample} minus it. With \code{n_sample} alone, the sample is
+read as two groups of \code{n_sample / 2}. This split gives the smallest standard error
+that the total allows}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -58,33 +58,36 @@ input used.
 Convert a Cohen's d
 }
 \details{
-This function estimates the standard error of a Cohen's d value and computes a Hedges' g (G).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function computes the standard error of the Cohen's d (D) and the Hedges' g (G).
+The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 
-The standard error of Cohen's d is (Borenstein, 2009, formula 12.13):
+The intervals of D and G use the t distribution with \eqn{n\_exp + n\_nexp - 2} degrees
+of freedom. Those of the log odds ratio and of Z use the normal distribution.
+\subsection{Standard error and Hedges' g}{
+
+The standard error is that of Borenstein (2009, formula 12.13). The Hedges' g is the
+Cohen's d times the correction J of Hedges (1981)
 \deqn{cohen\_d\_se =\sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2*(n\_exp+n\_nexp)}}}
-\deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp+n\_nexp-2)}
-\deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp+n\_nexp-2)}
-
-Hedges' g and its standard error are (Hedges, 1981):
 \deqn{df = n\_exp + n\_nexp - 2}
 \deqn{J = exp(lgamma(\frac{df}{2}) - 0.5 * \log(\frac{df}{2}) - lgamma(\frac{df - 1}{2}))}
 \deqn{hedges\_g = cohen\_d * J}
 \deqn{hedges\_g\_se = \sqrt{cohen\_d\_se^2 * J^2}}
-\deqn{hedges\_g\_ci\_lo = hedges\_g - hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
-\deqn{hedges\_g\_ci\_up = hedges\_g + hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
+}
 
-The log odds ratio and its standard error are (Borenstein, 2009, formulas 12.34 and 12.35):
+\subsection{Odds ratio}{
+
+The log odds ratio is that of Borenstein (2009, formulas 12.34 and 12.35). It assumes
+that the responses in the two groups follow logistic distributions
 \deqn{logor = \frac{cohen\_d * \pi}{\sqrt{3}}}
 \deqn{logor\_se = \sqrt{\frac{cohen\_d\_se^2 * \pi^2}{3}}}
-\deqn{logor\_lo = logor - logor\_se * qnorm(.975)}
-\deqn{logor\_up = logor + logor\_se * qnorm(.975)}
-This conversion assumes that responses within the two groups follow logistic distributions.
+}
 
-Two formulas are available for the correlation coefficient and its standard error.
+\subsection{Biserial correlation}{
 
-A. The biserial correlation (\code{smd_to_cor = "viechtbauer"}) is obtained with
-formulas 5, 8, 12, 17, 18 and 19 of Jacobs and Viechtbauer (2017):
+\code{smd_to_cor = "viechtbauer"} gives the biserial correlation of Jacobs and Viechtbauer
+(2017, formulas 5, 8, 12, 17, 18 and 19). It estimates the correlation with the
+continuous variable assumed to underlie the two groups, so it is comparable with a
+product-moment correlation
 \deqn{df = n\_exp + n\_nexp - 2}
 \deqn{h = \frac{df}{n\_exp} + \frac{df}{n\_nexp}}
 \deqn{r.pb = \frac{cohen\_d}{\sqrt{cohen\_d^2 + h}}}
@@ -94,29 +97,29 @@ formulas 5, 8, 12, 17, 18 and 19 of Jacobs and Viechtbauer (2017):
 \deqn{R = \frac{\sqrt{p*q}}{f} * r.pb}
 \deqn{R\_var = \frac{1}{n\_exp + n\_nexp - 1} * (\frac{p*q}{f^2} - (\frac{3}{2} + (1 - \frac{p*qnorm(1-p)}{f})(1 + \frac{q*qnorm(1-p)}{f})) R^2 + R^4)}
 \deqn{R\_se = \sqrt{R\_var}}
-The confidence interval of \eqn{R} is built on the variance-stabilizing transform
-\eqn{W} of Jacobs and Viechtbauer (2017), whose variance is \eqn{1/(n - 1)}, and
-back-transformed:
+
+The interval of R is built on the variance-stabilizing transform W of Jacobs and
+Viechtbauer (2017), with variance \eqn{1/(n - 1)}, and back-transformed
 \deqn{a = \frac{\sqrt{f}}{(p*q)^\frac{1}{4}}}
 \deqn{W = \frac{a}{2} * \log(\frac{1+a*R}{1-a*R})}
 \deqn{W\_lo = W - \frac{qnorm(.975)}{\sqrt{n\_exp + n\_nexp - 1}}, \quad W\_up = W + \frac{qnorm(.975)}{\sqrt{n\_exp + n\_nexp - 1}}}
 \deqn{R\_ci\_lo = \frac{1}{a} * tanh(\frac{W\_lo}{a})}
 \deqn{R\_ci\_up = \frac{1}{a} * tanh(\frac{W\_up}{a})}
-The Z column is Fisher's z of the biserial correlation, with the delta-method standard
-error (as metafor's measure "ZBIS"):
+
+The Z column is the Fisher's z of R, with the standard error of the delta method, as the
+measure \code{"ZBIS"} of metafor
 \deqn{Z = atanh(R)}
 \deqn{Z\_se = \frac{R\_se}{1 - R^2}}
-\deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
-\deqn{Z\_ci\_up = Z + qnorm(.975) * Z\_se}
-A biserial correlation estimates the correlation with the continuous variable assumed
-to underlie the two groups, so it is comparable with a product-moment correlation
-(Jacobs and Viechtbauer, 2017). For a very large d it can fall outside -1 to 1; it is
-then kept, without an interval, and Z is \code{NA}. \code{smd_to_cor = "lipsey_cooper"}
-(B below) gives the point-biserial correlation, which stays within -1 to 1.
 
-B. The point-biserial correlation (\code{smd_to_cor = "lipsey_cooper"}) is obtained
-with formulas 12.40 to 12.42 of Borenstein (2009), also given in chapter 7 of
-Borenstein et al. (2009):
+For a very large d, R can fall outside -1 to 1. It is then kept without an interval, and
+Z is \code{NA}.
+}
+
+\subsection{Point-biserial correlation}{
+
+\code{smd_to_cor = "lipsey_cooper"} gives the point-biserial correlation of formulas 12.40 to
+12.42 of Borenstein (2009), also given in chapter 7 of
+Borenstein et al. (2009). It stays within -1 to 1
 \deqn{p = \frac{n\_exp}{n\_exp + n\_nexp}}
 \deqn{R = \frac{cohen\_d}{\sqrt{cohen\_d^2 + 1 / (p * (1 - p))}}}
 \deqn{a = \frac{(n\_exp + n\_nexp)^2}{(n\_exp*n\_nexp)}}
@@ -125,12 +128,11 @@ Borenstein et al. (2009):
 \deqn{Z = atanh(R)}
 \deqn{Z\_var = \frac{cohen\_d\_se^2}{cohen\_d^2 + 1 / (p * (1 - p))}}
 \deqn{Z\_se = \sqrt{Z\_var}}
-\deqn{Z\_ci\_lo = Z - qnorm(.975) * Z\_se}
-\deqn{Z\_ci\_up = Z + qnorm(.975) * Z\_se}
-The interval of \eqn{R} is the back-transformed interval of \eqn{Z}, so it stays
-between -1 and 1:
+
+The interval of R is the back-transformed interval of Z
 \deqn{R\_ci\_lo = tanh(Z\_ci\_lo)}
 \deqn{R\_ci\_up = tanh(Z\_ci\_up)}
+}
 }
 \examples{
 es_from_cohen_d(cohen_d = 1, n_exp = 20, n_nexp = 20)

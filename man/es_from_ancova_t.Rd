@@ -16,7 +16,7 @@ es_from_ancova_t(
 )
 }
 \arguments{
-\item{ancova_t}{a t-statistic from an ANCOVA (binary predictor)}
+\item{ancova_t}{t statistic of the group effect in an ANCOVA}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -62,23 +62,19 @@ input used.
 Convert the t statistic of an ANCOVA
 }
 \details{
-This function first computes an "adjusted" Cohen's d (D), and
-Hedges' g (G) from the t-value of an ANCOVA (binary predictor).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-
-Cohen's d is (Borenstein, 2009, table 12.3):
+The function computes an adjusted Cohen's d (D) and Hedges' g (G) from the t statistic of
+the group effect in an ANCOVA (Borenstein, 2009, table 12.3). The odds ratio (OR) and
+the correlations (R, Z) are converted from the Cohen's d as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}
 \deqn{cohen\_d =  ancova\_t* \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}\sqrt{1 - cov\_outcome\_r^2}}
+\subsection{Balance on the covariate}{
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
+A test statistic says nothing about how far apart the groups were on the covariate, so
+the function assumes that they were balanced. When they were not, the effect size and its
+standard error are both attenuated (Lai and Kelley, 2012).
+
+\code{\link[=es_from_ancova_means_sd]{es_from_ancova_means_sd()}} and \code{\link[=es_from_ancova_md_sd]{es_from_ancova_md_sd()}} are not affected. Prefer them
+when adjusted means, or an adjusted mean difference with the residual SD, are reported.
 }
-\note{
-A test statistic says nothing about how far apart the two groups were on the
-covariate, so this function assumes they were balanced. When they were not, the
-effect size and its standard error are both attenuated.
-
-\code{\link{es_from_ancova_means_sd}()} and \code{\link{es_from_ancova_md_sd}()} are
-unaffected; prefer them when adjusted means, or an adjusted mean difference with
-the residual standard deviation, are reported. See Lai and Kelley (2012).
 }
 \examples{
 es_from_ancova_t(ancova_t = 2, cov_outcome_r = 0.2, n_cov_ancova = 3, n_exp = 20, n_nexp = 20)

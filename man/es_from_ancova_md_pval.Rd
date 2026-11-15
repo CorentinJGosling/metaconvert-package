@@ -17,9 +17,9 @@ es_from_ancova_md_pval(
 )
 }
 \arguments{
-\item{ancova_md}{adjusted mean difference between two independent groups}
+\item{ancova_md}{Adjusted mean difference between the two groups}
 
-\item{ancova_md_pval}{p-value (two-tailed) of the adjusted mean difference}
+\item{ancova_md_pval}{Two-sided p-value of the adjusted mean difference}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -65,20 +65,18 @@ input used.
 Convert an ANCOVA mean difference and its p-value
 }
 \details{
-This function converts the mean difference (MD) p-value into a standard error,
-and then relies on the calculations of the \code{\link{es_from_ancova_md_se}()} function.
-
-The p-value is converted into a t statistic on the error degrees of freedom of the
-ANCOVA (Borenstein, 2009, table 12.3), and then into a standard error:
+The function converts the p-value into a t statistic on the error degrees of freedom of
+the ANCOVA (Borenstein, 2009, table 12.3), and the t statistic into a standard error. It
+then computes the effect sizes as \code{\link[=es_from_ancova_md_se]{es_from_ancova_md_se()}}
 \deqn{t = qt(p = \frac{ancova\_md\_pval}{2}, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 \deqn{ancova\_md\_se = | \frac{ancova\_md}{t} |}
-Calculations of the \code{\link{es_from_ancova_md_se}()} are then applied.
+\subsection{Balance on the covariate}{
+
+The function has to assume that the groups were balanced on the covariate. When they were
+not, the effect size and its standard error are both attenuated.
+
+Prefer \code{\link[=es_from_ancova_md_sd]{es_from_ancova_md_sd()}} when the residual SD is reported.
 }
-\note{
-This function has to assume that the two groups were balanced on the covariate; when
-they were not, the effect size and its standard error are both attenuated. Prefer
-\code{\link{es_from_ancova_md_sd}()} when the residual standard deviation is
-reported.
 }
 \examples{
 es_from_ancova_md_pval(

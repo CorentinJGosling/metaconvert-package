@@ -18,11 +18,11 @@ es_from_ancova_means_sd_pooled_crude(
 )
 }
 \arguments{
-\item{ancova_mean_exp}{adjusted mean of participants in the experimental/exposed group.}
+\item{ancova_mean_exp}{Adjusted mean of the exposed group}
 
-\item{ancova_mean_nexp}{adjusted mean of participants in the non-experimental/non-exposed group.}
+\item{ancova_mean_nexp}{Adjusted mean of the non-exposed group}
 
-\item{mean_sd_pooled}{crude pooled standard deviation.}
+\item{mean_sd_pooled}{Unadjusted SD pooled across the two groups}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -68,30 +68,20 @@ input used.
 Convert the ANCOVA means and the crude pooled SD of two groups
 }
 \details{
-This function first computes an "adjusted" mean difference (MD) and Cohen's d (D)
-from the adjusted means and crude pooled standard deviation of two independent groups.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-
-Cohen's d is:
+The function computes an adjusted mean difference (MD), Cohen's d (D) and Hedges' g (G)
+from the adjusted means and an unadjusted pooled SD. The odds ratio (OR) and the
+correlations (R, Z) are converted from the Cohen's d as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}
 \deqn{d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
-
-The mean difference and its standard error are:
-\deqn{md =  ancova\_mean\_exp - ancova\_mean\_nexp}
 \deqn{md\_se =  \sqrt{\frac{n\_exp + n\_nexp}{n\_exp * n\_nexp} * (1 - cov\_outcome\_r^2) * mean\_sd\_pooled^2}}
+\subsection{The role of \code{cov_outcome_r}}{
 
-Here you supply an SD that is already marginal
-(\code{mean_sd_pooled}), so \code{cov_outcome_r} does not rescale it. It enters the sampling
-variance only, through the \eqn{(1 - R^2)} factor of eq. 12.26 of Borenstein (2009). A misspecified
-value therefore leaves the effect size exactly unchanged but changes its standard
-error; nothing cancels, so the p-value moves. Supplying 0.9 where the truth is 0
-multiplies \code{d_se} by 0.48 and the t statistic by 2.07, a roughly 4-fold inflation of
-the study's inverse-variance weight. In the residual-SD \verb{es_from_ancova_*} functions,
-by contrast, the estimate and the SE move by the same factor and the p-value is
-unaffected. \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}} is the only other function that works this way.
-The input check of \code{\link[=convert_df]{convert_df()}} warns when \code{cov_outcome_r} is missing, not when it
-is wrong.
+The SD is already unadjusted, so \code{cov_outcome_r} does not rescale it. It enters only the
+variance, through the factor \eqn{(1 - R^2)} of eq. 12.26 of Borenstein (2009).
 
-Then, calculations of the \code{\link{es_from_ancova_means_sd}()} and \code{\link{es_from_cohen_d_adj}()} are applied.
+A wrong \code{cov_outcome_r} therefore leaves the effect size unchanged but changes its
+standard error, its p-value and its weight. \code{\link[=convert_df]{convert_df()}} warns when \code{cov_outcome_r} is
+missing, not when it is wrong.
+}
 }
 \examples{
 es_from_ancova_means_sd_pooled_crude(

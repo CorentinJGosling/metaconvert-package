@@ -14,15 +14,18 @@ es_from_2x2_prop(
 )
 }
 \arguments{
-\item{prop_cases_exp}{proportion of cases/events in the exposed group (ranging from 0 to 1)}
+\item{prop_cases_exp}{Proportion of cases or events in the exposed group, between 0 and
+1}
 
-\item{prop_cases_nexp}{proportion of cases/events in the non-exposed group (ranging from 0 to 1)}
+\item{prop_cases_nexp}{Proportion of cases or events in the non-exposed group, between 0
+and 1}
 
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{table_2x2_to_cor}{formula used to obtain a correlation coefficient from the contingency table (see details).}
+\item{table_2x2_to_cor}{Formula that gives a correlation from a 2x2 table. Only
+\code{"tetrachoric"} is available (see \code{\link[=es_from_2x2]{es_from_2x2()}})}
 
 \item{reverse_prop}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -48,21 +51,14 @@ input used.
 Convert the proportions of events in two groups
 }
 \details{
-This function uses the proportions and sample size to
-recreate the 2x2 table, and
-then relies on the calculations of the \code{\link{es_from_2x2}()} function.
-
-The formulas used to obtain the 2x2 table are
+The function rebuilds the 2x2 table from the proportions and the group sizes, then
+computes the effect sizes as \code{\link[=es_from_2x2]{es_from_2x2()}}
 \deqn{n\_cases\_exp = round(prop\_cases\_exp * n\_exp)}
 \deqn{n\_cases\_nexp = round(prop\_cases\_nexp * n\_nexp)}
-\deqn{n\_controls\_exp = n\_exp - n\_cases\_exp}
-\deqn{n\_controls\_nexp = n\_nexp - n\_cases\_nexp}
-The numbers of cases are rounded to integers so that the reconstructed table is a
-genuine contingency table. The resulting effect sizes therefore differ slightly from
-those obtained from the unrounded cell counts.
 
-As in \code{\link[=es_from_2x2]{es_from_2x2()}}, the tetrachoric correlation requires the suggested package
-'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
+The numbers of cases are rounded to whole numbers, so that the table is a real
+contingency table. The effect sizes therefore differ a little from those of the unrounded
+counts.
 }
 \examples{
 es_from_2x2_prop(prop_cases_exp = 0.80, prop_cases_nexp = 0.60, n_exp = 10, n_nexp = 20)

@@ -20,7 +20,7 @@ es_from_means_sd_pooled(
 
 \item{mean_nexp}{Mean of the non-exposed group}
 
-\item{mean_sd_pooled}{pooled standard deviation across both groups.}
+\item{mean_sd_pooled}{SD pooled across the two groups}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -58,27 +58,17 @@ input used.
 Convert the means and the pooled SD of two groups
 }
 \details{
-This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
-from the means of two independent groups and the pooled standard deviation across the groups.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function computes the mean difference (MD), the Cohen's d (D) and the Hedges' g (G)
+from the means of two groups and their pooled SD. The odds ratio (OR) and the
+correlations (R, Z) are converted from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-Under the default \code{smd_to_cor = "viechtbauer"}, the \code{r} column holds the biserial
-correlation and the \code{z} column its Fisher's z; \code{smd_to_cor = "lipsey_cooper"} gives the
-point-biserial correlation and its Fisher's z. See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
-
-The mean difference and its standard error are (Borenstein, 2009, formulas 12.1 to 12.6):
+The mean difference follows Borenstein (2009, formulas 12.1 to 12.6) and the Cohen's d
+formulas 12.10 to 12.18 of the same chapter. Their intervals use
+\eqn{n\_exp + n\_nexp - 2} degrees of freedom
 \deqn{md = mean\_exp - mean\_nexp}
 \deqn{md\_se = \sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * mean\_sd\_pooled^2}}
-\deqn{md\_ci\_lo = md - md\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-\deqn{md\_ci\_up = md + md\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-
-Cohen's d and its standard error are (Borenstein, 2009, formulas 12.10 to 12.18):
 \deqn{cohen\_d =  \frac{mean\_exp - mean\_nexp}{mean\_sd\_pooled}}
 \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
-\deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-\deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_means_sd_pooled(

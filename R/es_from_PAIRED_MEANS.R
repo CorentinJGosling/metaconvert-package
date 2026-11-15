@@ -274,13 +274,13 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #' Convert the pre-post means and standard errors of two groups
 #'
 #' @param mean_pre_exp Mean of the exposed group at baseline
-#' @param mean_pre_se_exp standard error of the experimental/exposed group at baseline
+#' @param mean_pre_se_exp Standard error of the mean of the exposed group at baseline
 #' @param mean_exp Mean of the exposed group at follow-up
-#' @param mean_se_exp standard error of the experimental/exposed group at follow up
+#' @param mean_se_exp Standard error of the mean of the exposed group at follow-up
 #' @param mean_pre_nexp Mean of the non-exposed group at baseline
-#' @param mean_pre_se_nexp standard error of the non-experimental/non-exposed group at baseline
+#' @param mean_pre_se_nexp Standard error of the mean of the non-exposed group at baseline
 #' @param mean_nexp Mean of the non-exposed group at follow-up
-#' @param mean_se_nexp standard error of the non-experimental/non-exposed group at follow up
+#' @param mean_se_nexp Standard error of the mean of the non-exposed group at follow-up
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -302,32 +302,15 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the pre/post standard errors of two independent groups into standard deviations (Section 6.5.2.2 in the Cochrane Handbook).
-#' \deqn{mean\_pre\_sd\_exp = mean\_pre\_se\_exp * \sqrt{n\_exp}}
-#' \deqn{mean\_pre\_sd\_nexp = mean\_pre\_se\_nexp * \sqrt{n\_nexp}}
-#' \deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
-#' \deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
+#' The function converts the standard error of each mean into an SD (Cochrane Handbook,
+#' section 6.5.2.2), then computes the effect sizes as [es_from_means_sd_pre_post()]
+#' \deqn{SD = SE \times \sqrt{n}}
 #'
-#' Then, calculations of the \code{\link{es_from_means_sd_pre_post}()} are applied.
-#'
-#' The two settings of `pool_sd` estimate the same quantity
-#' when the arms' true SDs are equal, as randomization implies at baseline, and differ
-#' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
-#' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-#' arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-#' as the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
-#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#' assumes that the two arms' true standardizing SDs are equal.
-#'
-#' With `pre_post_to_smd = "bonett"`, `pool_sd = TRUE` pools only the baseline SD. The
-#' leading term of the sampling variance is then
-#' \eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-#' so the two arms may differ in change variance and in size. The point estimate and the
-#' selected small-sample variance convention are unaffected.
+#' The four formulas of `pre_post_to_smd` and the two settings of `pool_sd` are described
+#' in [es_from_means_sd_pre_post()]. With `pool_sd = FALSE` the effect size is the
+#' \eqn{d_{ppc1}} of Morris (2008), and with `pool_sd = TRUE` his \eqn{d_{ppc2}}.
 #'
 #' @references
-#' Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-#'
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
 #' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
@@ -432,14 +415,22 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' @param mean_exp Mean of the exposed group at follow-up
 #' @param mean_pre_nexp Mean of the non-exposed group at baseline
 #' @param mean_nexp Mean of the non-exposed group at follow-up
-#' @param mean_pre_ci_lo_exp lower bound of the 95% CI of the mean of the experimental/exposed group at baseline
-#' @param mean_pre_ci_up_exp upper bound of the 95% CI of the mean of the experimental/exposed group at baseline
-#' @param mean_ci_lo_exp lower bound of the 95% CI of the mean of the experimental/exposed group at follow up
-#' @param mean_ci_up_exp upper bound of the 95% CI of the mean of the experimental/exposed group at follow up
-#' @param mean_pre_ci_lo_nexp lower bound of the 95% CI of the mean of the non-experimental/non-exposed group at baseline
-#' @param mean_pre_ci_up_nexp upper bound of the 95% CI of the mean of the non-experimental/non-exposed group at baseline
-#' @param mean_ci_lo_nexp lower bound of the 95% CI of the mean of the non-experimental/non-exposed group at follow up
-#' @param mean_ci_up_nexp upper bound of the 95% CI of the mean of the non-experimental/non-exposed group at follow up
+#' @param mean_pre_ci_lo_exp Lower bound of the 95% CI of the mean of the exposed group at
+#'   baseline
+#' @param mean_pre_ci_up_exp Upper bound of the 95% CI of the mean of the exposed group at
+#'   baseline
+#' @param mean_ci_lo_exp Lower bound of the 95% CI of the mean of the exposed group at
+#'   follow-up
+#' @param mean_ci_up_exp Upper bound of the 95% CI of the mean of the exposed group at
+#'   follow-up
+#' @param mean_pre_ci_lo_nexp Lower bound of the 95% CI of the mean of the non-exposed
+#'   group at baseline
+#' @param mean_pre_ci_up_nexp Upper bound of the 95% CI of the mean of the non-exposed
+#'   group at baseline
+#' @param mean_ci_lo_nexp Lower bound of the 95% CI of the mean of the non-exposed group at
+#'   follow-up
+#' @param mean_ci_up_nexp Upper bound of the 95% CI of the mean of the non-exposed group at
+#'   follow-up
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -449,9 +440,9 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' @param pre_post_to_smd Formula that standardizes the pre-post change, `"bonett"` (the
 #'   default), `"morris_drm"` (also `"cooper"`), `"morris_dz"` or `"morris_dav"` (see
 #'   Details)
-#' @param max_asymmetry tolerance, in percent, for the asymmetry of a reported 95% CI
-#'   around its mean (default 10). A larger asymmetry raises a warning; the computation is
-#'   unchanged.
+#' @param max_asymmetry Tolerance, in percent, for the asymmetry of a reported 95% CI
+#'   around its mean (default 10). A larger asymmetry raises a warning and does not change
+#'   the computation
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
@@ -464,32 +455,15 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the bounds of the 95% CI of the pre/post means of two independent groups into standard errors (Section 6.5.2.2 in the Cochrane Handbook).
-#' \deqn{mean\_pre\_se\_exp = \frac{mean\_pre\_ci\_up\_exp - mean\_pre\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-#' \deqn{mean\_pre\_se\_nexp = \frac{mean\_pre\_ci\_up\_nexp - mean\_pre\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
-#' \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-#' \deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
+#' The function converts the 95% CI of each mean into a standard error (Cochrane Handbook,
+#' section 6.5.2.2), then computes the effect sizes as [es_from_means_se_pre_post()]
+#' \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 #'
-#' Then, calculations of the \code{\link{es_from_means_se_pre_post}} are applied.
-#'
-#' The two settings of `pool_sd` estimate the same quantity
-#' when the arms' true SDs are equal, as randomization implies at baseline, and differ
-#' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
-#' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-#' arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-#' as the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
-#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#' assumes that the two arms' true standardizing SDs are equal.
-#'
-#' With `pre_post_to_smd = "bonett"`, `pool_sd = TRUE` pools only the baseline SD. The
-#' leading term of the sampling variance is then
-#' \eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-#' so the two arms may differ in change variance and in size. The point estimate and the
-#' selected small-sample variance convention are unaffected.
+#' The four formulas of `pre_post_to_smd` and the two settings of `pool_sd` are described
+#' in [es_from_means_sd_pre_post()]. With `pool_sd = FALSE` the effect size is the
+#' \eqn{d_{ppc1}} of Morris (2008), and with `pool_sd = TRUE` his \eqn{d_{ppc2}}.
 #'
 #' @references
-#' Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-#'
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 #'
 #' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059

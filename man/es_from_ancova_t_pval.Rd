@@ -16,7 +16,7 @@ es_from_ancova_t_pval(
 )
 }
 \arguments{
-\item{ancova_t_pval}{a two-tailed p-value of a t-test in an ANCOVA (binary predictor)}
+\item{ancova_t_pval}{Two-sided p-value of the t test of the group effect in an ANCOVA}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -62,18 +62,17 @@ input used.
 Convert the p-value of an ANCOVA t test
 }
 \details{
-This function converts the p-value of an ANCOVA (binary predictor) into a t value,
-and then relies on the calculations of the \code{\link{es_from_ancova_t}()} function.
-
-The p-value is converted into a t-value with (Borenstein, 2009, table 12.3):
+The function converts the p-value into a t statistic (Borenstein, 2009, table 12.3), then
+computes the effect sizes as \code{\link[=es_from_ancova_t]{es_from_ancova_t()}}
 \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
 \deqn{t = | qt(ancova\_t\_pval/2, df = df) |}
-Then, calculations of the \code{\link{es_from_ancova_t}()} are applied.
+\subsection{Balance on the covariate}{
+
+The function has to assume that the groups were balanced on the covariate. When they were
+not, the effect size and its standard error are both attenuated.
+
+Prefer \code{\link[=es_from_ancova_means_sd]{es_from_ancova_means_sd()}} when adjusted means are reported.
 }
-\note{
-This function has to assume that the two groups were balanced on the covariate; when
-they were not, the effect size and its standard error are both attenuated. Prefer
-\code{\link{es_from_ancova_means_sd}()} when adjusted means are reported.
 }
 \examples{
 es_from_ancova_t_pval(

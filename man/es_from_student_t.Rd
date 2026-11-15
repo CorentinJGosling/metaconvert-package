@@ -14,7 +14,8 @@ es_from_student_t(
 )
 }
 \arguments{
-\item{student_t}{Student's t-test value.}
+\item{student_t}{Student's t statistic of the comparison, with equal variances (see
+Details)}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -52,24 +53,23 @@ input used.
 Convert a Student's t statistic
 }
 \details{
-This function converts the Student's t-test value into a Cohen's d (D) and Hedges' g (G),
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-
-Cohen's d is (Borenstein, 2009, table 12.1):
+The function converts the Student's t statistic into a Cohen's d (D) and a Hedges' g (G)
+(Borenstein, 2009, table 12.1). The odds ratio (OR) and the correlations (R, Z) are
+converted from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}
 \deqn{cohen\_d = student\_t * \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}}
+\subsection{Student's t, not Welch's t}{
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+The formula inverts the t test with pooled variance, so \code{student_t} must be the t with
+equal variances, not the Welch t that \code{t.test()} gives by default. A Welch t uses
+\eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} in place of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}.
 
-This formula inverts the pooled-variance (Student)
-t-test, so \code{student_t} must be the equal-variance t, not Welch's t. Do not use it with a Welch
-(unequal-variance) t, the default of R's \code{t.test()}. A Welch t uses
-\eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} instead of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so
-when both the group sizes and the variances differ, it gives a biased Cohen's d. The
-bias can exceed 50\%, upwards or downwards depending on which arm has the larger
-variance (the sign of d is not affected); it vanishes when \eqn{n_1 = n_2} or when the
-two variances are equal. A Welch t cannot be converted from
-\verb{(t, n_exp, n_nexp)} alone: recovering the pooled SD requires the two arm SDs, and then
-\code{\link[=es_from_means_sd]{es_from_means_sd()}} should be used directly.
+When both the group sizes and the variances differ, a Welch t gives a biased d, upwards or
+downwards depending on the arm with the larger variance. The bias vanishes with equal
+groups or equal variances.
+
+A Welch t cannot be converted from the t and the group sizes alone, because the pooled SD
+needs the SDs of the two arms. Use \code{\link[=es_from_means_sd]{es_from_means_sd()}} with them.
+}
 }
 \examples{
 es_from_student_t(student_t = 2.1, n_exp = 20, n_nexp = 22)

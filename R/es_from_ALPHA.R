@@ -1,78 +1,82 @@
 #' Convert a Cronbach's alpha
 #'
-#' Puts Cronbach's alpha on the analysis scale chosen by \code{alpha_to_es}: the
-#' transformed scale of Bonett (2002), \eqn{\ln(1 - \alpha)} (the default, called the
-#' Bonett scale below), the Hakstian-Whalen scale, or the raw coefficient, which is
-#' not recommended for pooling. The standard error is taken from the standard error
-#' or the confidence interval that the study reported, when there is one. Otherwise
-#' it is computed from the sample size n and the number of items k (the \eqn{(n, k)}
-#' formula), unless \code{alpha_se_source = "reported"}.
+#' Puts Cronbach's alpha on the analysis scale chosen by `alpha_to_es`. The standard error
+#' comes from the standard error or the interval that the study reported, and otherwise
+#' from the sample size n and the number of items k, unless
+#' `alpha_se_source = "reported"`.
 #'
-#' @param cronbach_alpha Cronbach's alpha reliability coefficient
-#' @param n_sample the total number of participants who completed the scale
-#' @param n_items number of items in the scale
-#' @param cronbach_alpha_se standard error of alpha, on the natural (coefficient)
-#'   scale. Optional. When supplied, it takes precedence over the \eqn{(n, k)} formula.
-#' @param cronbach_alpha_ci_lo lower bound of the 95% confidence interval of alpha (natural scale)
-#' @param cronbach_alpha_ci_up upper bound of the 95% confidence interval of alpha (natural scale)
-#' @param alpha_se_source what to do when the study reported neither
-#'   \code{cronbach_alpha_se} nor a confidence interval. \code{"closed_form"}
-#'   (default) computes the standard error with the \eqn{(n, k)} formula of the
-#'   selected \code{alpha_to_es} scale. \code{"reported"} does not, and returns
-#'   \code{alpha_se = NA}, so the row stays visible but is not pooled. See Details for
-#'   when the formula can be trusted.
-#' @param alpha_to_es method used to compute the effect size from Cronbach's alpha.
-#'   Must be one of \code{"bonett"} (default), \code{"raw"} or \code{"hakstian_whalen"}.
+#' @param cronbach_alpha Value of the Cronbach's alpha
+#' @param n_sample Number of participants who completed the scale
+#' @param n_items Number of items of the scale
+#' @param cronbach_alpha_se Standard error of alpha, on the scale of the coefficient. It
+#'   takes precedence over the \eqn{(n, k)} formula
+#' @param cronbach_alpha_ci_lo,cronbach_alpha_ci_up Bounds of the 95% confidence interval
+#'   of alpha, on the scale of the coefficient
+#' @param alpha_se_source Source of the standard error when the study reported neither a
+#'   standard error nor an interval. `"closed_form"` (the default) computes it with the
+#'   \eqn{(n, k)} formula of the scale, and `"reported"` leaves it `NA`, so the row is
+#'   visible but not pooled (see Details)
+#' @param alpha_to_es Analysis scale, `"bonett"` (the default), `"hakstian_whalen"` or
+#'   `"raw"` (see Details)
 #'
 #' @details
-#' Three analysis scales are available through \code{alpha_to_es}:
-#' \itemize{
-#'   \item \code{"bonett"} (default): \eqn{T = \ln(1 - \alpha)}, with
-#'     \eqn{T\_se = \sqrt{2k / ((k - 1)(n - 2))}} (Bonett, 2002).
-#'   \item \code{"hakstian_whalen"}: \eqn{T = 1 - (1 - \alpha)^{1/3}}, with
-#'     \eqn{T\_var = 18k(n - 1)(1 - \alpha)^{2/3} / ((k - 1)(9n - 11)^2)}
-#'     (Hakstian & Whalen, 1976). Rodriguez & Maeda (2006) recommend it, and most
-#'     published reliability generalizations use it. It matches
-#'     \code{metafor::escalc(measure = "AHW")}, so \code{metafor::transf.iahw()}
-#'     back-transforms it.
-#'   \item \code{"raw"}: alpha itself, with
-#'     \eqn{\alpha\_se = (1 - \alpha)\sqrt{2k / ((k - 1)(n - 2))}}, as \code{metafor}'s
-#'     \code{measure = "ARAW"}. Its sampling distribution is skewed near 1, so it is
-#'     not recommended for pooling.
-#' }
-#' The Bonett standard error does not depend on alpha: two studies with the same n and
-#' k get the same weight whether their alpha is .85 or .98. The Hakstian-Whalen
-#' variance does depend on alpha. Choose \code{"hakstian_whalen"} to reproduce a
-#' published reliability generalization, and keep the default otherwise.
-#' \code{\link{reliability_backtransform}} returns a pooled estimate to the alpha scale
-#' on all three.
+#' ## Analysis scales
+#' | `alpha_to_es` | Estimate | Variance | Source |
+#' |---|---|---|---|
+#' | `"bonett"` | \eqn{\ln(1 - \alpha)} | \eqn{2k / ((k - 1)(n - 2))} | Bonett (2002) |
+#' | `"hakstian_whalen"` | \eqn{1 - (1 - \alpha)^{1/3}} | \eqn{18k(n - 1)(1 - \alpha)^{2/3} / ((k - 1)(9n - 11)^2)} | Hakstian and Whalen (1976) |
+#' | `"raw"` | \eqn{\alpha} | \eqn{(1 - \alpha)^2 \times 2k / ((k - 1)(n - 2))} | `"ARAW"` in metafor |
 #'
-#' The standard error comes from \code{cronbach_alpha_se} if given, then from the
-#' confidence interval (transformed bound by bound, so an asymmetric interval keeps its
-#' shape), and otherwise from the formula above. \code{n_sample} and \code{n_items} are
-#' needed only for the formula, so an alpha reported with its interval but no item count
-#' can still be pooled. A row with none of the three keeps its estimate with
-#' \code{alpha_se = NA}, and \code{summary()} leaves it out of the pool.
+#' The Bonett variance does not depend on alpha, so two studies with the same n and k get
+#' the same weight whether their alpha is .85 or .98. The Hakstian-Whalen variance does
+#' depend on alpha.
+#'
+#' Rodriguez and Maeda (2006) recommend the Hakstian-Whalen scale, and most published
+#' reliability generalizations use it. It matches `metafor::escalc(measure = "AHW")`, so
+#' `metafor::transf.iahw()` back-transforms it.
+#'
+#' Choose `"hakstian_whalen"` to reproduce a published reliability generalization, and keep
+#' the default otherwise. The raw scale is not recommended for pooling, because the
+#' sampling distribution of alpha is skewed near 1.
+#'
+#' [reliability_backtransform()] returns a pooled estimate to the alpha scale on all three.
+#'
+#' ## Standard error
+#' The standard error comes from `cronbach_alpha_se`, then from the interval, and otherwise
+#' from the formula above. The interval is transformed bound by bound, so an asymmetric
+#' interval keeps its shape.
+#'
+#' `n_sample` and `n_items` serve only the formula, so an alpha reported with its interval
+#' but no item count can still be pooled. A row with none of the three keeps its estimate
+#' with `alpha_se = NA`, and `summary()` does not pool it.
 #'
 #' The formula assumes normally distributed items, and it is too small for skewed or
-#' dichotomous items (Maydeu-Olivares et al., 2007). With \code{scale_mean} and the
-#' range of the items (\code{item_min}, \code{item_max}) or of the score
-#' (\code{score_min_possible}, \code{score_max_possible}) in the data,
-#' \code{summary(flags = TRUE)} flags the rows at risk.
+#' dichotomous items (Maydeu-Olivares et al., 2007).
 #'
-#' The \code{alpha_type} column, read by \code{\link{convert_df}}, records which alpha
-#' the study reported: \code{"covariance"} (raw alpha, \code{raw_alpha} in
-#' \code{psych::alpha()}), \code{"correlation"} (standardized alpha, \code{std.alpha}),
-#' \code{"polychoric"} (ordinal alpha; Zumbo, Gadermann & Zeisser, 2007) or
-#' \code{"observed"} (raw or standardized, not stated). Raw and standardized alpha
-#' differ when the item variances differ. Ordinal alpha is the reliability of the latent
-#' responses, not of the observed score, and it is higher (Chalmers, 2018); its standard
-#' error is not the formula above, so enter the one the study reports. The type changes
-#' no estimate, but \code{summary(flags = TRUE)} notes a pool that mixes types, and the
-#' column can serve as a moderator.
+#' With `scale_mean` and the range of the items (`item_min`, `item_max`) or of the score
+#' (`score_min_possible`, `score_max_possible`), `summary(flags = TRUE)` flags the rows at
+#' risk.
 #'
-#' An alpha of exactly 1 is not pooled on a transformed scale, and a confidence limit
-#' of 1 gives no standard error on the Bonett scale.
+#' An alpha of exactly 1 is not pooled on a transformed scale, and a confidence limit of 1
+#' gives no standard error on the Bonett scale.
+#'
+#' ## Types of alpha
+#' The column `alpha_type`, read by [convert_df()], records which alpha the study
+#' reported. Raw and standardized alpha differ when the item variances differ.
+#'
+#' | `alpha_type` | Alpha reported |
+#' |---|---|
+#' | `"covariance"` | Raw alpha, `raw_alpha` in `psych::alpha()` |
+#' | `"correlation"` | Standardized alpha, `std.alpha` in `psych::alpha()` |
+#' | `"polychoric"` | Ordinal alpha (Zumbo et al., 2007) |
+#' | `"observed"` | Raw or standardized, not stated |
+#'
+#' Ordinal alpha is the reliability of the latent responses, not of the observed score, and
+#' it is higher (Chalmers, 2018). Its standard error is not the formula above, so enter the
+#' one the study reports.
+#'
+#' The type changes no estimate. `summary(flags = TRUE)` notes a pool that mixes types, and
+#' the column can serve as a moderator.
 #'
 #' @export es_from_cronbach_alpha
 #'
@@ -100,8 +104,8 @@
 #' @md
 #'
 #' @return
-#' A data.frame with alpha on the \code{alpha_to_es} scale, its standard error and
-#' confidence interval, and the inputs used.
+#' A data frame with alpha on the scale of `alpha_to_es`, its standard error, its
+#' confidence interval and the inputs used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab alpha\cr
@@ -112,10 +116,9 @@
 #'  \tab \cr
 #' }
 #'
-#' The \code{alpha_se_source} column says where the standard error came from:
-#' \code{"reported_se"}, \code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when
-#' there is none. A reported confidence interval is returned at its own bounds on the
-#' analysis scale (in reverse order on the Bonett scale).
+#' The column `alpha_se_source` says where the standard error came from, `"reported_se"`,
+#' `"reported_ci"`, `"closed_form"`, or `NA` when there is none. A reported interval is
+#' returned at its bounds on the analysis scale, in reverse order on the Bonett scale.
 #'
 #' @examples
 #' es_from_cronbach_alpha(

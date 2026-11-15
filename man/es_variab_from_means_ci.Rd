@@ -21,13 +21,13 @@ es_variab_from_means_ci(
 
 \item{mean_nexp}{Mean of the non-exposed group}
 
-\item{mean_ci_lo_exp}{lower bound of the 95\% CI of the mean of the experimental/exposed group}
+\item{mean_ci_lo_exp}{Lower bound of the 95\% CI of the mean of the exposed group}
 
-\item{mean_ci_up_exp}{upper bound of the 95\% CI of the mean of the experimental/exposed group}
+\item{mean_ci_up_exp}{Upper bound of the 95\% CI of the mean of the exposed group}
 
-\item{mean_ci_lo_nexp}{lower bound of the 95\% CI of the mean of the non-experimental/non-exposed group.}
+\item{mean_ci_lo_nexp}{Lower bound of the 95\% CI of the mean of the non-exposed group}
 
-\item{mean_ci_up_nexp}{upper bound of the 95\% CI of the mean of the non-experimental/non-exposed group.}
+\item{mean_ci_up_nexp}{Upper bound of the 95\% CI of the mean of the non-exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -58,11 +58,9 @@ input used.
 Convert means and 95\% CIs into variability ratios
 }
 \details{
-This function converts the bounds of the 95\% CI of the means of two independent groups into standard errors.
-\deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-\deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
-
-Then, calculations of the \code{\link{es_variab_from_means_se}} are applied.
+The function converts the 95\% CI of each mean into a standard error, then computes the
+effect sizes as \code{\link[=es_variab_from_means_se]{es_variab_from_means_se()}}
+\deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 }
 \examples{
 es_variab_from_means_ci(

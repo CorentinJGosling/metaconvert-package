@@ -17,20 +17,19 @@ data_extraction_sheet(
 \arguments{
 \item{measure}{Target effect size measure. One of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" to obtain every column. Default is "d".}
 
-\item{type_of_measure}{which input data to include: \code{"natural"} (default; the
-input data from which \code{measure} is estimated directly) or
-\code{"natural+converted"} (also the input data that metaConvert converts into
-\code{measure}, such as a 2x2 table or an odds ratio for \code{measure = "d"}).}
+\item{type_of_measure}{Input data to include. \code{"natural"} (the default) includes the input
+data from which \code{measure} is estimated directly, and \code{"natural+converted"} also those
+that metaConvert converts into \code{measure}, such as a 2x2 table or an odds ratio for
+\code{measure = "d"}}
 
-\item{name}{name of the file to create, without its extension (default
-\code{"mcv_data_extraction"}). Ignored when \code{extension = "data.frame"}.}
+\item{name}{Name of the file to create, without its extension (default
+\code{"mcv_data_extraction"}). It is ignored when \code{extension = "data.frame"}}
 
 \item{extension}{\code{"data.frame"} (default) returns the sheet in R. A file
 extension, such as \code{".xlsx"}, \code{".csv"} or \code{".txt"}, writes the sheet to a file
 of that format in the working directory. See Details.}
 
-\item{verbose}{whether to print the location of the file created (default
-\code{TRUE}).}
+\item{verbose}{Whether to print the location of the file created (default \code{TRUE})}
 }
 \value{
 With \code{extension = "data.frame"}, a data frame with one column per input and
@@ -38,27 +37,25 @@ one row describing what to enter in each column. With another extension, the
 sheet is written to a file in the working directory.
 }
 \description{
-Creates an empty data extraction sheet whose columns have the names that
-\code{\link[=convert_df]{convert_df()}} recognises, with a description of what to enter in each. Fill
+Creates an empty data extraction sheet with the column names that \code{\link[=convert_df]{convert_df()}}
+recognises, and a description of what to enter in each. Fill
 in one row per comparison, then pass the sheet to \code{\link[=convert_df]{convert_df()}}.
 }
 \details{
-With a specific measure (e.g. \code{measure = "g"}), the sheet contains only the
-columns most commonly used to estimate it. For example, a sheet for
-\code{measure = "d"} has no contingency-table columns: \code{\link[=convert_df]{convert_df()}} can convert a
-contingency table into a "d", but only by converting the odds ratio that the
-table estimates directly. Use \code{type_of_measure = "natural+converted"} to include
-such columns, and \code{measure = "all"} to obtain every column.
+With a specific measure, such as \code{measure = "g"}, the sheet holds only the columns most
+often used to estimate it. A sheet for \code{measure = "d"}, for example, has no columns for a
+2x2 table, because \code{\link[=convert_df]{convert_df()}} converts such a table into a d only through the odds
+ratio it estimates.
 
-The sheet is designed to be used with the tables listing the input data needed
-for each effect size measure (\url{https://metaconvert.org/input.html}).
+Use \code{type_of_measure = "natural+converted"} to include such columns, and \code{measure = "all"}
+to obtain every column. The sheet is designed to be used with the tables of input data for
+each measure (\url{https://metaconvert.org/input.html}).
 \subsection{Extension}{
 
-With the default \code{extension = "data.frame"}, the sheet is returned in R and no
-file is written. With a file extension, the sheet is written to the working
-directory as \code{name} followed by the extension: for example,
-\code{extension = ".xlsx"} writes \code{mcv_data_extraction.xlsx} unless you give
-another \code{name}.
+With the default \code{extension = "data.frame"}, the sheet is returned in R and no file is
+written. With a file extension, the sheet is written to the working directory as \code{name}
+followed by the extension, so \code{extension = ".xlsx"} writes \code{mcv_data_extraction.xlsx}
+unless you give another \code{name}.
 }
 }
 \examples{

@@ -13,35 +13,33 @@
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
 #'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
 #'   The standardizer is set by `smd_denom`
-#' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
+#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
+#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
+#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
+#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
+#'   variance
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
-#' from the means and standard deviations of two independent groups.
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+#' The function computes the mean difference (MD), the Cohen's d (D) and the Hedges' g (G)
+#' of two groups. The odds ratio (OR) and the correlations (R, Z) are converted from the
+#' Cohen's d as in [es_from_cohen_d()].
 #'
-#' Under the default `smd_to_cor = "viechtbauer"`, the `r` column holds the biserial
-#' correlation and the `z` column its Fisher's z; `smd_to_cor = "lipsey_cooper"` gives the
-#' point-biserial correlation and its Fisher's z. See [es_from_cohen_d()].
-#'
-#' The mean difference and its standard error are (Borenstein, 2009, formulas 12.1 to 12.6):
+#' ## Mean difference
+#' The mean difference and its standard error follow Borenstein (2009, formulas 12.1 to 12.6)
 #' \deqn{md = mean\_exp - mean\_nexp}
 #' \deqn{md\_se = \sqrt{\frac{mean\_sd\_exp^2}{n\_exp} + \frac{mean\_sd\_nexp^2}{n\_nexp}}}
-#' The confidence interval uses the unequal-variance (Welch-Satterthwaite) degrees of freedom
-#' that match this standard error (as in \code{stats::t.test(var.equal = FALSE)}):
-#' \deqn{df = \frac{(s_e^2/n\_exp + s_n^2/n\_nexp)^2}{(s_e^2/n\_exp)^2/(n\_exp - 1) + (s_n^2/n\_nexp)^2/(n\_nexp - 1)}}
-#' \deqn{md\_ci\_lo = md - md\_se * qt(.975, df)}
-#' \deqn{md\_ci\_up = md + md\_se * qt(.975, df)}
 #'
-#' Cohen's d and its standard error are (Borenstein, 2009, formulas 12.10 to 12.18):
+#' Its interval uses the Welch-Satterthwaite degrees of freedom that match this standard
+#' error, as `stats::t.test(var.equal = FALSE)` does
+#' \deqn{df = \frac{(s_e^2/n\_exp + s_n^2/n\_nexp)^2}{(s_e^2/n\_exp)^2/(n\_exp - 1) + (s_n^2/n\_nexp)^2/(n\_nexp - 1)}}
+#'
+#' ## Cohen's d
+#' The Cohen's d and its standard error follow Borenstein (2009, formulas 12.10 to 12.18),
+#' and its interval uses \eqn{n\_exp + n\_nexp - 2} degrees of freedom
 #' \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * sd\_exp^2 + (n\_nexp - 1) * sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 #' \deqn{cohen\_d =  \frac{mean\_exp - mean\_nexp}{mean\_sd\_pooled}}
 #' \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
-#' \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-#' \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-#'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -192,8 +190,8 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'
 #' @param mean_exp Mean of the exposed group
 #' @param mean_nexp Mean of the non-exposed group
-#' @param mean_se_exp standard error of the mean of the experimental/exposed group.
-#' @param mean_se_nexp standard error of the mean of the non-experimental/non-exposed group.
+#' @param mean_se_exp Standard error of the mean of the exposed group
+#' @param mean_se_nexp Standard error of the mean of the non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -203,19 +201,17 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
 #'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
 #'   The standardizer is set by `smd_denom`
-#' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
+#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
+#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
+#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
+#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
+#'   variance
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the standard errors of two independent groups into standard deviations,
-#' and then relies on the calculations of the \code{\link{es_from_means_sd}()} function.
-#'
-#' The standard errors are converted into standard deviations with:
+#' The function converts the standard error of each mean into an SD (Cochrane Handbook,
+#' section 6.5.2.2), then computes the effect sizes as [es_from_means_sd()]
 #' \deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
-#' \deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
-#' Then, calculations of the \code{\link{es_from_means_sd}()} are applied.
-#'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -284,7 +280,7 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #'
 #' @param mean_exp Mean of the exposed group
 #' @param mean_nexp Mean of the non-exposed group
-#' @param mean_sd_pooled pooled standard deviation across both groups.
+#' @param mean_sd_pooled SD pooled across the two groups
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -296,27 +292,17 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
-#' from the means of two independent groups and the pooled standard deviation across the groups.
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+#' The function computes the mean difference (MD), the Cohen's d (D) and the Hedges' g (G)
+#' from the means of two groups and their pooled SD. The odds ratio (OR) and the
+#' correlations (R, Z) are converted from the Cohen's d as in [es_from_cohen_d()].
 #'
-#' Under the default `smd_to_cor = "viechtbauer"`, the `r` column holds the biserial
-#' correlation and the `z` column its Fisher's z; `smd_to_cor = "lipsey_cooper"` gives the
-#' point-biserial correlation and its Fisher's z. See [es_from_cohen_d()].
-#'
-#' The mean difference and its standard error are (Borenstein, 2009, formulas 12.1 to 12.6):
+#' The mean difference follows Borenstein (2009, formulas 12.1 to 12.6) and the Cohen's d
+#' formulas 12.10 to 12.18 of the same chapter. Their intervals use
+#' \eqn{n\_exp + n\_nexp - 2} degrees of freedom
 #' \deqn{md = mean\_exp - mean\_nexp}
 #' \deqn{md\_se = \sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * mean\_sd\_pooled^2}}
-#' \deqn{md\_ci\_lo = md - md\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-#' \deqn{md\_ci\_up = md + md\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-#'
-#' Cohen's d and its standard error are (Borenstein, 2009, formulas 12.10 to 12.18):
 #' \deqn{cohen\_d =  \frac{mean\_exp - mean\_nexp}{mean\_sd\_pooled}}
 #' \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
-#' \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-#' \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-#'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -394,10 +380,10 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #'
 #' @param mean_exp Mean of the exposed group
 #' @param mean_nexp Mean of the non-exposed group
-#' @param mean_ci_lo_exp lower bound of the 95% CI of the mean of the experimental/exposed group
-#' @param mean_ci_up_exp upper bound of the 95% CI of the mean of the experimental/exposed group
-#' @param mean_ci_lo_nexp lower bound of the 95% CI of the mean of the non-experimental/non-exposed group.
-#' @param mean_ci_up_nexp upper bound of the 95% CI of the mean of the non-experimental/non-exposed group.
+#' @param mean_ci_lo_exp Lower bound of the 95% CI of the mean of the exposed group
+#' @param mean_ci_up_exp Upper bound of the 95% CI of the mean of the exposed group
+#' @param mean_ci_lo_nexp Lower bound of the 95% CI of the mean of the non-exposed group
+#' @param mean_ci_up_nexp Upper bound of the 95% CI of the mean of the non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -407,19 +393,21 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
 #'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
 #'   The standardizer is set by `smd_denom`
-#' @param smd_denom standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.
-#' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
+#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
+#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
+#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
+#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
+#'   variance
+#' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
+#'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the 95% CI of two independent groups into a standard error,
-#' and then relies on the calculations of the \code{\link{es_from_means_se}()} function.
-#'
-#' The 95% CIs are converted into standard errors with the t distribution on n - 1
-#' degrees of freedom in each group (Cochrane Handbook, section 6.5.2.2):
-#' \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-#' \deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
-#' Calculations of the \code{\link{es_from_means_se}()} are then applied.
+#' The function converts the 95% CI of each mean into a standard error, with the t
+#' distribution on n - 1 degrees of freedom in each group
+#' (Cochrane Handbook, section 6.5.2.2). It then computes the effect sizes as
+#' [es_from_means_se()]
+#' \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

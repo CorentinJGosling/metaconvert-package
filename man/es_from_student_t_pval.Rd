@@ -14,7 +14,8 @@ es_from_student_t_pval(
 )
 }
 \arguments{
-\item{student_t_pval}{p-value (two-tailed) from a Student's t-test. If your p-value is one-tailed, simply multiply it by two.}
+\item{student_t_pval}{Two-sided p-value of a Student's t test. A one-sided p-value must
+first be multiplied by 2}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -52,18 +53,15 @@ input used.
 Convert the p-value of a Student's t test
 }
 \details{
-This function converts the Student's t-test p-value into a t-value,
-and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
-
-The p-value is converted into a t-value (Borenstein, 2009, table 12.1),
-taking the upper tail so that the recovered t is positive:
+The function converts the two-sided p-value into a t statistic on
+\eqn{n\_exp + n\_nexp - 2} degrees of freedom (Borenstein, 2009, table 12.1), then
+computes the effect sizes as \code{\link[=es_from_student_t]{es_from_student_t()}}
 \deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
-Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 
-A two-sided p-value carries no direction, so the recovered t (and hence the
-generated effect sizes) are always non-negative. Use \code{reverse_student_t_pval} to
-encode the correct sign for effects that favour the non-experimental group. The same
-equal-variance (Student, not Welch) assumption as \code{\link{es_from_student_t}} applies.
+A two-sided p-value has no direction, so the t and the effect sizes are positive. Use
+\code{reverse_student_t_pval} for an effect that favours the non-exposed group.
+
+The t must come from a Student's t test with equal variances, as in \code{\link[=es_from_student_t]{es_from_student_t()}}.
 }
 \examples{
 es_from_student_t_pval(student_t_pval = 0.24, n_exp = 20, n_nexp = 22)

@@ -16,10 +16,10 @@ es_from_etasq_adj(
 )
 }
 \arguments{
-\item{etasq_adj}{partial eta-squared of the group effect in the ANCOVA,
-\eqn{\eta_p^2 = SS_{group} / (SS_{group} + SS_{error})}, the value most software
-(SPSS, \code{car}, \code{effectsize}) prints for an ANCOVA term. Do not supply the classical
-eta-squared (see Details).}
+\item{etasq_adj}{Partial eta-squared of the group effect in the ANCOVA,
+\eqn{\eta_p^2 = SS_{group} / (SS_{group} + SS_{error})}, the value most software prints
+for an ANCOVA term (SPSS, \code{car}, \code{effectsize}). Do not enter the classical eta-squared
+(see Details)}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -65,40 +65,32 @@ input used.
 Convert a partial eta-squared from an ANCOVA
 }
 \details{
-This function converts the adjusted (partial) eta-squared of a binary predictor
-(ANCOVA model) into the ANCOVA F-statistic it implies, and then relies on the
-calculations of the \code{\link{es_from_ancova_f}()} function. The returned
-Cohen's d (D) and Hedges' g (G) are therefore on the marginal (unadjusted) SD scale,
-like those of the other \verb{es_from_ancova_*} functions, and not on the residual
-(covariate-adjusted) SD scale on which a partial eta-squared is defined.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function converts the partial eta-squared into the ANCOVA F statistic it implies,
+then computes the effect sizes as \code{\link[=es_from_ancova_f]{es_from_ancova_f()}}
+\deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova \qquad ancova\_f = \frac{etasq\_adj \times df}{1 - etasq\_adj}}
 
-To convert the adjusted eta-squared into an ANCOVA F-statistic,
-the partial-eta-squared identity \eqn{\eta_p^2 = F / (F + df)} is inverted
-(this is why a partial eta-squared, not a classical one, is required):
-\deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
-\deqn{ancova\_f = \frac{etasq\_adj * df}{1 - etasq\_adj}}
-
-In an ANCOVA, the classical eta-squared \eqn{SS_{group} / SS_{total}} is smaller than
-the partial one, because the total sum of squares also contains the covariate
-variance. Inverted, it gives too small an F and biases the effect size toward zero. In
-a one-way ANOVA without covariates the two coincide (see \code{\link[=es_from_etasq]{es_from_etasq()}}).
-
-Cohen's d is then (Borenstein, 2009, table 12.3):
+The Cohen's d (D) and the Hedges' g (G) are on the scale of the unadjusted SD, like
+those of the other \verb{es_from_ancova_*} functions, not on the residual SD scale of the
+partial eta-squared (Borenstein, 2009, table 12.3)
 \deqn{cohen\_d = \sqrt{ancova\_f * \frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}} * \sqrt{1 - cov\_outcome\_r^2}}
 
-The back-transformation to the marginal SD scale requires \code{cov_outcome_r}: when it is
-missing, the effect size estimates are returned as NA, because the adjusted
-eta-squared alone does not give the marginal scale.
+Without \code{cov_outcome_r} the estimates are \code{NA}, because the partial eta-squared alone
+does not give the unadjusted scale.
+\subsection{Partial, not classical}{
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
+In an ANCOVA the classical eta-squared \eqn{SS_{group} / SS_{total}} is smaller than the
+partial one, because the total sum of squares also contains the covariate variance.
+Inverted, it gives too small an F and pulls the effect size toward 0.
+
+In a one-way ANOVA without covariates the two coincide (see \code{\link[=es_from_etasq]{es_from_etasq()}}).
 }
-\note{
-\code{etasq_adj} must be the partial eta-squared: a classical eta-squared pulls the effect
-size toward zero. A partial eta-squared is a direct function of the t statistic, so
-this function behaves exactly like \code{\link[=es_from_ancova_t]{es_from_ancova_t()}}: it has to assume that the two
-groups were balanced on the covariate. Prefer \code{\link[=es_from_ancova_means_sd]{es_from_ancova_means_sd()}} when
-adjusted means are reported.
+
+\subsection{Balance on the covariate}{
+
+A partial eta-squared is a function of the t statistic, so this function behaves like
+\code{\link[=es_from_ancova_t]{es_from_ancova_t()}} and assumes that the groups were balanced on the covariate (Lai and
+Kelley, 2012). Prefer \code{\link[=es_from_ancova_means_sd]{es_from_ancova_means_sd()}} when adjusted means are reported.
+}
 }
 \examples{
 es_from_etasq_adj(etasq_adj = 0.28, n_cov_ancova = 3, cov_outcome_r = 0.2, n_exp = 20, n_nexp = 22)

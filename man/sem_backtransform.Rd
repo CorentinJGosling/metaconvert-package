@@ -15,18 +15,18 @@ sem_backtransform(
 )
 }
 \arguments{
-\item{x}{estimates on the analysis scale, an intercept-only \code{metafor::rma} fit, or
-\code{predict()} output from one. A fit with one between-study variance per level of a
-factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
-\code{scale}) is refused, as in \code{\link{sdc_mic_probability}}.}
+\item{x}{Estimates on the analysis scale, an intercept-only \code{metafor::rma()} fit, or the
+\code{predict()} output of one. A fit with one between-study variance per level of a factor
+(such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with \code{scale}) is
+refused, as in \code{\link[=sdc_mic_probability]{sdc_mic_probability()}}}
 
-\item{ci_lo, ci_up}{confidence bounds on the analysis scale, when \code{x} is numeric.}
+\item{ci_lo, ci_up}{Confidence bounds on the analysis scale, when \code{x} is numeric}
 
-\item{level}{confidence level of the SDC: 0.95 (default), 0.90, or 0.67 for the MDC67
-(\eqn{\sqrt{2} \times SEM}); percentages are accepted.}
+\item{level}{Confidence level of the SDC, 0.95 (the default), 0.90, or 0.67 for the MDC67
+(\eqn{\sqrt{2} \times SEM}). Percentages are accepted}
 
-\item{sem_to_es}{the analysis scale the estimates are on, as passed to
-\code{\link{convert_df}}: \code{"log"} (default) or \code{"raw"}.}
+\item{sem_to_es}{Analysis scale of the estimates, as passed to \code{\link[=convert_df]{convert_df()}}, \code{"log"}
+(the default) or \code{"raw"}}
 
 \item{pi_type}{How the prediction interval of an \code{rma} fit is built, passed to
 \code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution with k - 2
@@ -35,33 +35,33 @@ degrees of freedom (Higgins, Thompson & Spiegelhalter, 2009, and Riley et al.,
 metafor are accepted too, and the argument is ignored when \code{x} is numeric or the
 output of \code{predict()}}
 
-\item{z}{the critical value behind the SDC multiplier \eqn{z \sqrt{2}}. By default it
-is the normal quantile of \code{level} (1.96, 1.6449, and exactly 1 for the MDC67).
-Give it explicitly to reproduce a report that rounds it, such as an MDC90 computed
-with 1.64; \code{level} is then returned as the level that \code{z} implies.}
+\item{z}{Critical value behind the SDC multiplier \eqn{z \sqrt{2}}. By default it is the
+normal quantile of \code{level} (1.96, 1.6449, and exactly 1 for the MDC67). Give it to
+reproduce a report that rounds it, such as an MDC90 computed with 1.64, and \code{level} is
+then returned as the level that \code{z} implies}
 }
 \value{
-A data.frame: \code{sem}, \code{sem_ci_lo}, \code{sem_ci_up}, \code{sdc},
-\code{sdc_ci_lo}, \code{sdc_ci_up}, and, when \code{x} carries them, the prediction
-bounds \code{sem_pi_lo}, \code{sem_pi_up}, \code{sdc_pi_lo}, \code{sdc_pi_up}.
+A data frame with \code{sem}, \code{sem_ci_lo}, \code{sem_ci_up}, \code{sdc}, \code{sdc_ci_lo} and
+\code{sdc_ci_up}, and, when \code{x} carries them, the prediction bounds \code{sem_pi_lo},
+\code{sem_pi_up}, \code{sdc_pi_lo} and \code{sdc_pi_up}
 }
 \description{
-Maps estimates on the \code{measure = "sem"} analysis scale back to the SEM in score
-units, with the confidence and prediction intervals, and derives the smallest
-detectable change \eqn{SDC = z \sqrt{2} \times SEM} at the requested level. The SDC is a
-known multiple of the SEM, so its intervals are the SEM intervals rescaled: SDC95,
-SDC90 and SDC67 need one meta-analysis, not three.
+Brings estimates of the analysis scale of \code{measure = "sem"} back to the SEM in score
+units, with the confidence and prediction intervals. It also gives the smallest
+detectable change \eqn{SDC = z \sqrt{2} \times SEM} at the requested level.
 }
 \details{
-To reproduce a published meta-analysis of the MDC95 on the raw scale, with Wald
-intervals and a normal prediction interval (for example Wang et al., 2026, on the
-PHQ-9), enter each study's SDC and interval (\code{sdc}, \code{sdc_level},
-\code{sdc_ci_lo}, \code{sdc_ci_up}) in
-\code{convert_df(measure = "sem", sem_to_es = "raw")}, fit
-\code{metafor::rma(method = "REML", test = "z")}, and call this function with
-\code{sem_to_es = "raw"} and \code{pi_type = "default"} (and \code{z = 1.64} for an
-MDC90 computed with 1.64). A standard error that a study bootstrapped from its own
-data cannot be reproduced without that study's interval.
+The SDC is a known multiple of the SEM, so its intervals are the SEM intervals rescaled.
+SDC95, SDC90 and SDC67 therefore need one meta-analysis, not three.
+
+To reproduce a meta-analysis of the MDC95 on the raw scale with Wald intervals and a
+normal prediction interval, such as that of Wang et al. (2026) on the PHQ-9, enter the
+SDC of each study and its interval in \code{convert_df(measure = "sem", sem_to_es = "raw")}.
+Fit \code{metafor::rma(method = "REML", test = "z")}, then call this function with
+\code{sem_to_es = "raw"} and \code{pi_type = "default"}.
+
+An MDC90 computed with 1.64 also needs \code{z = 1.64}. A standard error that a study
+bootstrapped from its own data cannot be reproduced without the interval of that study.
 }
 \examples{
 sem_backtransform(log(2.1), log(1.9), log(2.3))

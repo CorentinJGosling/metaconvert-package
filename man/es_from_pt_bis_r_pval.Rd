@@ -14,7 +14,7 @@ es_from_pt_bis_r_pval(
 )
 }
 \arguments{
-\item{pt_bis_r_pval}{p-value of a point-biserial correlation coefficient}
+\item{pt_bis_r_pval}{Two-sided p-value of a point-biserial correlation}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -52,16 +52,12 @@ input used.
 Convert the p-value of a point-biserial correlation
 }
 \details{
-This function converts the p-value of a point biserial correlation into a Student's t-value.
-
-The Student's t-value is obtained with:
+The function converts the two-sided p-value into a Student's t (Lipsey and Wilson, 2001),
+then computes the effect sizes as \code{\link[=es_from_student_t]{es_from_student_t()}}
 \deqn{t = qt(\frac{pt\_bis\_r\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 
-Calculations of the \code{\link{es_from_student_t}} function are then applied.
-
-Because a two-sided p-value carries no direction, the recovered t (and hence the
-generated effect sizes) are always non-negative; use \code{reverse_pt_bis_r_pval} to
-encode the correct sign.
+The p-value has no direction, so the effect sizes are positive. Use
+\code{reverse_pt_bis_r_pval} to give the sign.
 }
 \examples{
 es_from_pt_bis_r_pval(pt_bis_r_pval = 0.2, n_exp = 121, n_nexp = 121)

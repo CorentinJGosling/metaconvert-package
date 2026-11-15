@@ -19,9 +19,9 @@ es_variab_from_means_se(
 
 \item{mean_nexp}{Mean of the non-exposed group}
 
-\item{mean_se_exp}{standard error of the mean of the experimental/exposed group.}
+\item{mean_se_exp}{Standard error of the mean of the exposed group}
 
-\item{mean_se_nexp}{standard error of the mean of the non-experimental/non-exposed group.}
+\item{mean_se_nexp}{Standard error of the mean of the non-exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -52,12 +52,9 @@ input used.
 Convert means and standard errors into variability ratios
 }
 \details{
-This function converts the standard errors into standard deviations
-(\eqn{SE = SD / \sqrt{n}}, so \eqn{SD = SE \times \sqrt{n}}).
-\deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
-\deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
-
-Then, calculations of the \code{\link{es_variab_from_means_sd}} are applied.
+The function converts the standard error of each mean into an SD, then computes the
+effect sizes as \code{\link[=es_variab_from_means_sd]{es_variab_from_means_sd()}}
+\deqn{SD = SE \times \sqrt{n}}
 }
 \examples{
 es_variab_from_means_se(

@@ -18,11 +18,11 @@ es_from_ancova_means_sd_pooled_adj(
 )
 }
 \arguments{
-\item{ancova_mean_exp}{adjusted mean of participants in the experimental/exposed group.}
+\item{ancova_mean_exp}{Adjusted mean of the exposed group}
 
-\item{ancova_mean_nexp}{adjusted mean of participants in the non-experimental/non-exposed group.}
+\item{ancova_mean_nexp}{Adjusted mean of the non-exposed group}
 
-\item{ancova_mean_sd_pooled}{adjusted pooled standard deviation.}
+\item{ancova_mean_sd_pooled}{Adjusted (residual) SD pooled across the two groups}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -68,19 +68,13 @@ input used.
 Convert the ANCOVA means and the adjusted pooled SD of two groups
 }
 \details{
-This function converts the adjusted pooled standard deviations of two independent groups
-into a crude pooled standard deviation,
-and then relies on the calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} function.
-
-The adjusted pooled SD is converted into a crude pooled SD with eq. 12.24 of
-Borenstein (2009):
+The function brings the adjusted pooled SD back to the unadjusted scale (Borenstein, 2009,
+eq. 12.24), then computes the effect sizes as \code{\link[=es_from_ancova_means_sd_pooled_crude]{es_from_ancova_means_sd_pooled_crude()}}
 \deqn{mean\_sd\_pooled =  \frac{ancova\_mean\_sd\_pooled}{\sqrt{1 - cov\_outcome\_r^2}}}
 
-Calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} are then applied.
-
-The mean difference does not need the correlation: its standard error is the adjusted
-pooled SD times \eqn{\sqrt{1/n\_exp + 1/n\_nexp}}, so it is returned when
-\code{cov_outcome_r} is missing. Only the standardized effect sizes need it.
+The mean difference does not need the correlation. Its standard error is the adjusted
+pooled SD times \eqn{\sqrt{1/n\_exp + 1/n\_nexp}}, so it is returned when \code{cov_outcome_r}
+is missing, and only the standardized effect sizes need it.
 }
 \examples{
 es_from_ancova_means_sd_pooled_adj(

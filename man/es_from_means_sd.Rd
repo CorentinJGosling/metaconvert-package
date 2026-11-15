@@ -39,7 +39,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 only the standard error, by about 10\% with 10 participants and less than 2\% from 50.
 The standardizer is set by \code{smd_denom}}
 
-\item{smd_denom}{standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.}
+\item{smd_denom}{SD that standardizes the mean difference. \code{"pooled"} (the default) uses
+the pooled SD and gives the Cohen's d and Hedges' g. \code{"glass"} (also \code{"control"}) uses
+the SD of the non-exposed group and gives Glass's delta, and \code{"glass_robust"} (also
+\code{"control_robust"}) gives Glass's delta with a heteroscedasticity-consistent sampling
+variance}
 
 \item{reverse_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -65,31 +69,28 @@ input used.
 Convert the means and SDs of two groups
 }
 \details{
-This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
-from the means and standard deviations of two independent groups.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function computes the mean difference (MD), the Cohen's d (D) and the Hedges' g (G)
+of two groups. The odds ratio (OR) and the correlations (R, Z) are converted from the
+Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Mean difference}{
 
-Under the default \code{smd_to_cor = "viechtbauer"}, the \code{r} column holds the biserial
-correlation and the \code{z} column its Fisher's z; \code{smd_to_cor = "lipsey_cooper"} gives the
-point-biserial correlation and its Fisher's z. See \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
-
-The mean difference and its standard error are (Borenstein, 2009, formulas 12.1 to 12.6):
+The mean difference and its standard error follow Borenstein (2009, formulas 12.1 to 12.6)
 \deqn{md = mean\_exp - mean\_nexp}
 \deqn{md\_se = \sqrt{\frac{mean\_sd\_exp^2}{n\_exp} + \frac{mean\_sd\_nexp^2}{n\_nexp}}}
-The confidence interval uses the unequal-variance (Welch-Satterthwaite) degrees of freedom
-that match this standard error (as in \code{stats::t.test(var.equal = FALSE)}):
-\deqn{df = \frac{(s_e^2/n\_exp + s_n^2/n\_nexp)^2}{(s_e^2/n\_exp)^2/(n\_exp - 1) + (s_n^2/n\_nexp)^2/(n\_nexp - 1)}}
-\deqn{md\_ci\_lo = md - md\_se * qt(.975, df)}
-\deqn{md\_ci\_up = md + md\_se * qt(.975, df)}
 
-Cohen's d and its standard error are (Borenstein, 2009, formulas 12.10 to 12.18):
+Its interval uses the Welch-Satterthwaite degrees of freedom that match this standard
+error, as \code{stats::t.test(var.equal = FALSE)} does
+\deqn{df = \frac{(s_e^2/n\_exp + s_n^2/n\_nexp)^2}{(s_e^2/n\_exp)^2/(n\_exp - 1) + (s_n^2/n\_nexp)^2/(n\_nexp - 1)}}
+}
+
+\subsection{Cohen's d}{
+
+The Cohen's d and its standard error follow Borenstein (2009, formulas 12.10 to 12.18),
+and its interval uses \eqn{n\_exp + n\_nexp - 2} degrees of freedom
 \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * sd\_exp^2 + (n\_nexp - 1) * sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 \deqn{cohen\_d =  \frac{mean\_exp - mean\_nexp}{mean\_sd\_pooled}}
 \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
-\deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-\deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, df = n\_exp + n\_nexp - 2)}
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+}
 }
 \examples{
 es_from_means_sd(

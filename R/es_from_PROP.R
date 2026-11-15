@@ -1,40 +1,30 @@
 #' Convert the proportion of a single group
 #'
-#' Puts a single-group proportion on the scale chosen by \code{prop_to_es}: the raw
-#' proportion (default), its logit, or the Freeman-Tukey double arcsine, with a
-#' standard error and a 95% confidence interval.
+#' Puts the proportion of a single group on the scale chosen by `prop_to_es`, with a standard
+#' error and a 95% confidence interval. The scale is the raw proportion (the default), its
+#' logit or the Freeman-Tukey double arcsine.
 #'
-#' @param prop proportion of cases in the single group (0-1)
-#' @param n_sample total sample size
-#' @param prop_to_es method used to compute the effect size from the proportion.
-#'   Must be \code{"raw"} (default), \code{"logit"}, or \code{"freeman_tukey"}.
-#' @param reverse_prop a logical value; if \code{TRUE}, the complement \code{1 - prop} (the proportion of non-cases) is analysed.
+#' @param prop Proportion of cases in the group, between 0 and 1
+#' @param n_sample Total number of participants
+#' @param prop_to_es Scale of the proportion, \code{"raw"} (the default), \code{"logit"} or
+#'   \code{"freeman_tukey"} (see Details)
+#' @param reverse_prop If `TRUE`, the proportion of non-cases, \code{1 - prop}, is analysed
 #'
 #' @details
-#' 1. When \code{prop_to_es = "raw"} (default), the proportion is used as the effect size
-#' and its standard error is:
-#' \deqn{prop\_se = \sqrt{\frac{prop \times (1 - prop)}{n}}}
+#' | `prop_to_es` | Estimate | Standard error |
+#' |---|---|---|
+#' | `"raw"` (the default) | The proportion p | \eqn{\sqrt{p(1 - p)/n}} |
+#' | `"logit"` | \eqn{\log(p/(1 - p))} | \eqn{\sqrt{1/(n p (1 - p))}} |
+#' | `"freeman_tukey"` | The double arcsine (Barendregt et al., 2013) | \eqn{1/\sqrt{4n + 2}} |
 #'
-#' 2. When \code{prop_to_es = "logit"}, the proportion is converted to a log odds:
-#' \deqn{logit = \log\left(\frac{prop}{1 - prop}\right)}{logit = log(prop/(1 - prop))}
-#' \deqn{logit\_se = \sqrt{\frac{1}{n \times prop \times (1 - prop)}}}
-#'
-#' 3. When \code{prop_to_es = "freeman_tukey"}, the Freeman-Tukey double arcsine
-#' transformation is applied (Barendregt et al., 2013):
+#' The double arcsine, with \eqn{x = n \times p}, is
 #' \deqn{FT = \frac{1}{2}\left[\arcsin\left(\sqrt{\frac{x}{n+1}}\right) + \arcsin\left(\sqrt{\frac{x+1}{n+1}}\right)\right]}
-#' with \eqn{x = n \times prop}, and:
-#' \deqn{FT\_se = \frac{1}{\sqrt{4n + 2}}}
 #'
-#' When prop is 0 or 1, the raw and logit methods apply a 0.5 correction,
-#' \eqn{prop\_corrected = \frac{x + 0.5}{n + 1}}, as \code{metafor} does for
-#' \code{measure = "PR"} and \code{"PLO"}. For the raw method this moves the reported
-#' estimate itself toward the interior. For both methods, \eqn{n + 1} replaces \eqn{n}
-#' in the standard error of these boundary rows:
-#' \eqn{\sqrt{p_c (1 - p_c) / (n + 1)}} (raw) and
-#' \eqn{\sqrt{1 / ((n + 1) \times p_c \times (1 - p_c))}} (logit).
+#' A proportion of 0 or 1 is corrected to \eqn{(x + 0.5)/(n + 1)} under `"raw"` and
+#' `"logit"`, as metafor does for `"PR"` and `"PLO"`. The corrected value is the estimate
+#' under `"raw"`, and \eqn{n + 1} replaces n in the standard error of both.
 #'
-#' Proportions outside \eqn{[0, 1]} are set to NA with a warning (the affected
-#' rows return NA, but do not abort the run).
+#' A proportion outside 0 to 1 is set to `NA` with a warning, without stopping the run.
 #'
 #' @references
 #' Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013).
@@ -174,31 +164,26 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 
 #' Convert the number of cases and the size of a single group
 #'
-#' @param n_cases number of cases in the single group
-#' @param n_sample total sample size
-#' @param prop_to_es method used to compute the effect size from the proportion.
-#'   Must be \code{"raw"} (default), \code{"logit"}, or \code{"freeman_tukey"}.
-#' @param reverse_prop a logical value; if \code{TRUE}, the complement \code{1 - prop} (the proportion of non-cases) is analysed.
+#' @param n_cases Number of cases in the group
+#' @param n_sample Total number of participants
+#' @param prop_to_es Scale of the proportion, \code{"raw"} (the default), \code{"logit"} or
+#'   \code{"freeman_tukey"} (see Details)
+#' @param reverse_prop If `TRUE`, the proportion of non-cases, \code{1 - prop}, is analysed
 #'
 #' @details
-#' This is a convenience function that converts case counts to proportions
-#' and then calls \code{\link{es_from_prop_single_group}()}.
-#'
-#' The proportion is calculated as:
+#' The function computes the proportion from the numbers of cases and participants, then
+#' the effect sizes as [es_from_prop_single_group()]
 #' \deqn{prop = \frac{n\_cases}{n\_sample}}
 #'
-#' The effect size is then derived as in \code{\link{es_from_prop_single_group}()}.
-#'
-#' Rows where \code{n_cases > n_sample} are set to NA (both values) with a
-#' warning; the affected rows return NA, but do not abort the run.
+#' A row with `n_cases` above `n_sample` has both values set to `NA` with a warning, without
+#' stopping the run.
 #'
 #' @references
 #' Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013).
 #' Meta-analysis of prevalence. Journal of Epidemiology and Community Health, 67(11), 974-978.
 #'
 #' @return
-#' This function returns the same output as \code{\link{es_from_prop_single_group}()}.
-#' See that function's documentation for details.
+#' The same output as [es_from_prop_single_group()]
 #'
 #' @export es_from_prop_single_group_counts
 #'

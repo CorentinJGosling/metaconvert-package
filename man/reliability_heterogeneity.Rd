@@ -13,76 +13,84 @@ reliability_heterogeneity(
 )
 }
 \arguments{
-\item{x}{an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of
-reliability estimates from \code{\link{convert_df}} (\code{measure = "alpha"},
-\code{"omega"} or \code{"icc"}). The variances of nested random effects of an
-\code{rma.mv()} fit are added; a fit with one between-study variance per level of a
-factor (such as \code{struct = "DIAG"}) is refused, since each level then has its
-own distribution of true values, and so is a location-scale model (\code{rma()}
-with \code{scale}), which gives each study its own between-study variance.}
+\item{x}{Intercept-only \code{metafor::rma()} or \code{rma.mv()} fit of reliability estimates from
+\code{\link[=convert_df]{convert_df()}} (\code{measure = "alpha"}, \code{"omega"} or \code{"icc"}). The variances of nested
+random effects of an \code{rma.mv()} fit are added (see Details)}
 
-\item{threshold}{the coefficient value to reach, on the coefficient scale (default
-0.70).}
+\item{threshold}{Value to reach, on the scale of the coefficient (default 0.70, the
+COSMIN criterion for internal consistency and reliability)}
 
-\item{method}{the scale the estimates are on, as passed to \code{alpha_to_es} /
-\code{omega_to_es} / \code{icc_to_es}: \code{"bonett"} (default),
-\code{"hakstian_whalen"}, \code{"raw"} or, for an ICC, \code{"fisher_tf"}.}
+\item{method}{Scale of the estimates, as passed to \code{alpha_to_es}, \code{omega_to_es} or
+\code{icc_to_es}. \code{"bonett"} (the default), \code{"hakstian_whalen"}, \code{"raw"} or, for an ICC,
+\code{"fisher_tf"}}
 
-\item{pi_type}{the prediction interval, as in \code{\link{reliability_backtransform}}:
-\code{"riley"} (default, t with k - 2 degrees of freedom) or metafor's
-\code{"default"}, \code{"simple"} or \code{"t"}. \code{p_above_new} uses a t
-distribution with k - 2 degrees of freedom under \code{"riley"}, and the normal
-distribution otherwise, whatever interval metafor builds for the other choices.}
+\item{pi_type}{Prediction interval, as in \code{\link[=reliability_backtransform]{reliability_backtransform()}}. \code{"riley"} (the
+default) uses a t distribution with k - 2 degrees of freedom, and \code{"default"},
+\code{"simple"} or \code{"t"} are those of metafor}
 
-\item{n_measurements}{the number of measurements behind the ICCs (one number), required
-by \code{method = "fisher_tf"}, whose transformation depends on it (2 for a test-retest
-ICC).}
+\item{n_measurements}{Number of measurements behind the ICCs, one number for the pool (2
+for a test-retest ICC). It is needed by \code{method = "fisher_tf"}, because the
+transformation depends on it}
 }
 \value{
-A one-row data.frame: \code{k}, the back-transformed \code{reliability},
-  \code{reliability_ci_lo}, \code{reliability_ci_up}, \code{reliability_pi_lo},
-  \code{reliability_pi_up}, \code{tau}, \code{tau_reliability}, \code{threshold},
-  \code{p_above}, \code{p_above_new} and \code{p_above_calibrated}.
+A data frame of one row with \code{k}, the back-transformed \code{reliability},
+\code{reliability_ci_lo}, \code{reliability_ci_up}, \code{reliability_pi_lo}, \code{reliability_pi_up},
+\code{tau}, \code{tau_reliability}, \code{threshold}, \code{p_above}, \code{p_above_new} and
+\code{p_above_calibrated}
 }
 \description{
-Reports what a reliability pool's heterogeneity means in coefficient units: the
-spread of the true reliabilities, and the share of populations in which the
-coefficient reaches a threshold (0.70, the COSMIN criterion for internal consistency
-and reliability), with the pooled estimate, its confidence interval and its
-prediction interval.
+Reports what the heterogeneity of a reliability pool means in coefficient units. It gives
+the spread of the true reliabilities and the share of populations in which the
+coefficient reaches a threshold, with the pooled estimate and its confidence and
+prediction intervals.
 }
 \details{
-Three estimates of the share at or above \code{threshold} are returned. They answer
-different questions and can disagree:
-\itemize{
-  \item \code{p_above}: the proportion of populations whose true coefficient reaches
-  the threshold, with the true values normal on the analysis scale (Mathur and
-  VanderWeele 2019). Parametric, and sensitive to one extreme study, which inflates
-  tau.
-  \item \code{p_above_new}: the probability that a new population reaches it, which
-  adds the uncertainty of the pooled mean (t with k - 2 degrees of freedom under
-  \code{pi_type = "riley"}, normal otherwise).
-  \item \code{p_above_calibrated}: the share of calibrated study estimates at or above
-  it (Wang and Lee 2019; Mathur and VanderWeele 2020): each estimate is shrunk towards
-  the pooled mean by \eqn{\sqrt{\tau^2/(\tau^2 + v_i)}}. It does not assume normality
-  but moves in steps of 1/k, so do not interpret it below about ten studies. Its
-  confidence interval needs a bootstrap (\code{MetaUtility::prop_stronger()}). NA for
-  an \code{rma.mv} fit. The calibration uses the fit's own tau^2, whereas
-  \code{MetaUtility::prop_stronger()} re-estimates it (DerSimonian-Laird by default):
-  fit with \code{method = "DL"} to reproduce its point estimate.
-}
-One study far from the others widens tau under the normal model and pulls
-\code{p_above} down, while \code{p_above_calibrated} is less affected. None of the
-three is precise in a small pool, and \code{p_above_new} is pulled towards 0.5 by
-the uncertainty of the pooled mean.
+\subsection{Three shares above the threshold}{
 
-\code{tau} is the between-study SD on the analysis scale. \code{tau_reliability} is
-that SD carried to the coefficient scale by the delta method at the pooled value:
-\eqn{(1 - \rho)\tau} on the Bonett scale, \eqn{\ln(1 - \rho)}, and
-\eqn{(1 - \rho)(1 + (k - 1)\rho)\tau \cdot 2/k} on the Fisher scale. I-squared is
-not returned: on the Bonett scale the within-study variance does not depend on the
-coefficient, so I-squared tracks the sample sizes rather than the heterogeneity (see
-the Psychometrics vignette).
+They answer different questions and can disagree.\tabular{lll}{
+   Column \tab Share \tab Notes \cr
+   \code{p_above} \tab Populations in which the true coefficient reaches the threshold \tab True values normal on the analysis scale (Mathur and VanderWeele, 2019). One extreme study inflates tau and lowers this share \cr
+   \code{p_above_new} \tab Probability that a new population reaches it, with the uncertainty of the pooled mean \tab t with k - 2 degrees of freedom under \code{pi_type = "riley"}, normal otherwise \cr
+   \code{p_above_calibrated} \tab Calibrated study estimates at or above the threshold \tab No normality assumed, but steps of 1/k, so not to be read below about ten studies (Wang and Lee, 2019, and Mathur and VanderWeele, 2020) \cr
+}
+
+
+The calibrated estimates are shrunk towards the pooled mean by
+\eqn{\sqrt{\tau^2/(\tau^2 + v_i)}}, with the tau^2 of the fit. \code{MetaUtility::prop_stronger()}
+re-estimates tau^2 (DerSimonian-Laird by default), so fit with \code{method = "DL"} to
+reproduce its point estimate.
+
+\code{p_above_calibrated} is \code{NA} for an \code{rma.mv()} fit, and its confidence interval needs a
+bootstrap (\code{MetaUtility::prop_stronger()}).
+
+None of the three is precise in a small pool, and \code{p_above_new} is pulled towards 0.5 by
+the uncertainty of the pooled mean.
+}
+
+\subsection{Between-study SD}{
+
+\code{tau} is the between-study SD on the analysis scale. \code{tau_reliability} carries it to the
+coefficient scale by the delta method at the pooled value.\tabular{ll}{
+   Scale \tab \code{tau_reliability} \cr
+   \code{"bonett"} \tab \eqn{(1 - \rho)\tau} \cr
+   \code{"hakstian_whalen"} \tab \eqn{3(1 - T)^2\tau}, with T the pooled value on that scale \cr
+   \code{"raw"} \tab \eqn{\tau} \cr
+   \code{"fisher_tf"} \tab \eqn{(1 - \rho)(1 + (k - 1)\rho)\tau \times 2/k} \cr
+}
+
+
+I-squared is not returned. On the Bonett scale the within-study variance does not depend
+on the coefficient, so I-squared tracks the sample sizes rather than the heterogeneity
+(see the Psychometrics vignette).
+}
+
+\subsection{Models refused}{
+
+An \code{rma.mv()} fit with one between-study variance per level of a factor, such as
+\code{struct = "DIAG"}, is refused, because each level then has its own distribution of true
+values. So is a location-scale model (\code{rma()} with \code{scale}), because it gives each study
+its own between-study variance.
+}
 }
 \examples{
 \donttest{

@@ -1037,8 +1037,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
 #' Prints the data frame returned by [summary.metaConvert()].
 #'
 #' @return
-#' \code{x}, invisibly. Called for its side effect: the summary produced by
-#' \code{\link{summary.metaConvert}} is printed.
+#' \code{x}, invisibly. The function prints the summary of
+#' \code{\link{summary.metaConvert}}.
 #'
 #' @export
 #'

@@ -17,21 +17,24 @@ es_from_rd_pval(
 )
 }
 \arguments{
-\item{rd}{risk difference value}
+\item{rd}{Risk difference, the risk of the non-exposed group minus that of the exposed
+group}
 
-\item{rd_pval}{p-value of the risk difference}
+\item{rd_pval}{P-value of the risk difference}
 
-\item{baseline_risk}{proportion of cases in the non-exposed/control group}
+\item{baseline_risk}{Proportion of cases in the non-exposed group}
 
-\item{n_exp}{number of participants in the exposed/treatment group (not used in the computation)}
+\item{n_exp}{Number of participants in the exposed group, not used in the computation}
 
-\item{n_nexp}{number of participants in the non-exposed/control group (not used in the computation)}
+\item{n_nexp}{Number of participants in the non-exposed group, not used in the
+computation}
 
-\item{n_cases}{number of cases/events across both groups (not used in the computation)}
+\item{n_cases}{Number of cases in the two groups together, not used in the computation}
 
-\item{n_controls}{number of controls/no-event across both groups (not used in the computation)}
+\item{n_controls}{Number of controls in the two groups together, not used in the
+computation}
 
-\item{n_sample}{total number of participants in the sample (not used in the computation)}
+\item{n_sample}{Total number of participants, not used in the computation}
 
 \item{reverse_rd_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -56,12 +59,9 @@ input used.
 Convert a risk difference and its p-value
 }
 \details{
-This function uses the p-value of the risk difference to obtain the standard error
-(Section 6.3.1 in the Cochrane Handbook):
-\deqn{z = qnorm(rd\_pval / 2, lower.tail = FALSE)}
-\deqn{rd\_se = |\frac{rd}{z}|}
-
-Then, calculations of \code{\link{es_from_rd_se}()} are applied.
+The function computes the standard error of the risk difference from its p-value
+(Cochrane Handbook, section 6.3.1), then the effect sizes as \code{\link[=es_from_rd_se]{es_from_rd_se()}}
+\deqn{rd\_se = \left|\frac{rd}{qnorm(rd\_pval / 2, lower.tail = FALSE)}\right|}
 }
 \examples{
 es_from_rd_pval(

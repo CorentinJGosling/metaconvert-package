@@ -21,34 +21,42 @@ es_from_or_pval(
 )
 }
 \arguments{
-\item{or}{odds ratio value}
+\item{or}{Odds ratio}
 
-\item{logor}{log odds ratio value}
+\item{logor}{Log odds ratio}
 
-\item{or_pval}{p-value of the (log) odds ratio}
+\item{or_pval}{P-value of the odds ratio}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group. Required by
-\code{or_to_rr = "grant"}. With \code{or_to_rr = "metaumbrella_exp"}, it also lets
-the 2x2 table be solved exactly, which is required when \code{n_exp == n_nexp}.}
+\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
+\code{or_to_rr = "grant"}, and with \code{or_to_rr = "metaumbrella_exp"} it lets the
+2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}}
 
-\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
+\item{small_margin_prop}{Smallest of the four proportions given by the margins of the
+2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
 
-\item{n_exp}{number of participants in the exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})}
+\item{n_exp}{Number of participants in the exposed group. It is needed by \code{or_to_rr
+= "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets \code{or_to_rr =
+"metaumbrella_cases"} solve the 2x2 table exactly, as needed when \code{n_cases ==
+n_controls}}
 
-\item{n_nexp}{number of participants in the non-exposed group (needed by \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}; it also lets \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, which is required when \code{n_cases == n_controls})}
+\item{n_nexp}{Number of participants in the non-exposed group. It is needed by
+\code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets
+\code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, as needed when
+\code{n_cases == n_controls}}
 
-\item{n_cases}{number of cases/events}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
-\item{n_controls}{number of controls/no-event}
+\item{n_controls}{Number of controls (participants without the event) in the two groups
+together}
 
-\item{n_sample}{total number of participants in the sample}
+\item{n_sample}{Total number of participants}
 
-\item{or_to_rr}{formula used to convert the OR into a risk ratio:
-\code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"} or
-\code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
+\item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
+\code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
+or \code{"dipietrantonj"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
-(default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
+\item{or_to_cor}{Formula that converts an odds ratio into a correlation, \code{"bonett"} (the
+default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
 \item{reverse_or_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -75,12 +83,9 @@ input used.
 Convert an odds ratio and its p-value
 }
 \details{
-This function derives the standard error of the log odds ratio from its p-value
-(Cochrane Handbook, Section 6.3.2):
-\deqn{logor\_z = qnorm(or\_pval/2, lower.tail=FALSE)}
-\deqn{logor\_se = |\frac{\log(or)}{logor\_z}|}
-
-Then, calculations of \code{\link{es_from_or_se}()} are applied.
+The function computes the standard error of the log odds ratio from its p-value
+(Cochrane Handbook, section 6.3.2), then the effect sizes as \code{\link[=es_from_or_se]{es_from_or_se()}}
+\deqn{logor\_se = \left|\frac{\log(or)}{qnorm(or\_pval / 2, lower.tail = FALSE)}\right|}
 }
 \examples{
 es_or <- es_from_or_pval(

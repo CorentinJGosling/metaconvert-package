@@ -1,73 +1,70 @@
 #' Convert a 2x2 table
 #'
-#' @param n_cases_exp number of cases/events in the exposed group
-#' @param n_cases_nexp number of cases/events in the non-exposed group
-#' @param n_controls_exp number of controls/no-event in the exposed group
-#' @param n_controls_nexp number of controls/no-event in the non-exposed group
-#' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
+#' @param n_cases_exp Number of cases or events in the exposed group
+#' @param n_cases_nexp Number of cases or events in the non-exposed group
+#' @param n_controls_exp Number of controls or participants without the event in the
+#'   exposed group
+#' @param n_controls_nexp Number of controls or participants without the event in the
+#'   non-exposed group
+#' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
+#'   `"tetrachoric"` is available (see Details)
 #' @param reverse_2x2 If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function computes the (log) odds ratio (OR), the (log) risk ratio (RR), the risk
-#' difference (RD) and the number needed to treat (NNT) from the 2x2 table. If a cell is
-#' 0, 0.5 is added to all cells (for the RD, exactly as `metafor::escalc(measure = "RD")`
-#' does by default). This correction is used for the OR, RR, RD and NNT, and for Cohen's
-#' d (D) and Hedges' g (G), which are derived from the OR. It is not used for the
-#' correlation coefficients (R/Z): these are the tetrachoric correlation of the raw table
-#' (see below), not a conversion of the OR, and they give a different value.
+#' The function computes the odds ratio (OR), the risk ratio (RR), the risk difference (RD)
+#' and the number needed to treat (NNT) of the table. The Cohen's d (D) and the Hedges' g
+#' (G) are converted from the OR as in [es_from_or_se()], and the correlations (R, Z) are
+#' the tetrachoric correlation of the table.
 #'
-#' The OR and its standard error are (Box 6.4.a in the Cochrane Handbook):
+#' When a cell is 0, 0.5 is added to every cell, as `metafor::escalc()` does by default.
+#' The OR, RR, RD, NNT, D and G use the corrected table, and the tetrachoric correlation
+#' uses the raw counts.
+#'
+#' ## Odds ratio and risk ratio
+#' Both follow Box 6.4.a of the Cochrane Handbook
 #' \deqn{logor = log(\frac{n\_cases\_exp / n\_cases\_nexp}{n\_controls\_exp / n\_controls\_nexp})}
 #' \deqn{logor\_se = \sqrt{\frac{1}{n\_cases\_exp} + \frac{1}{n\_cases\_nexp} + \frac{1}{n\_controls\_exp} + \frac{1}{n\_controls\_nexp}}}
-#'
-#' The RR and its standard error are (Box 6.4.a in the Cochrane Handbook):
 #' \deqn{logrr = log(\frac{n\_cases\_exp / n\_exp}{n\_cases\_nexp / n\_nexp})}
 #' \deqn{logrr\_se = \sqrt{\frac{1}{n\_cases\_exp} - \frac{1}{n\_exp} + \frac{1}{n\_cases\_nexp} - \frac{1}{n\_nexp}}}
 #'
-#' The risk difference (RD) and the NNT are (Wen et al., 2005; Altman, 1998):
+#' ## Risk difference and NNT
+#' The RD and the NNT follow Wen et al. (2005) and Altman (1998)
 #' \deqn{pt = \frac{n\_cases\_exp}{n\_cases\_exp + n\_controls\_exp}}
 #' \deqn{pc = \frac{n\_cases\_nexp}{n\_cases\_nexp + n\_controls\_nexp}}
 #' \deqn{rd = pc - pt}
 #' \deqn{rd\_se = \sqrt{\frac{pt(1-pt)}{n\_exp} + \frac{pc(1-pc)}{n\_nexp}}}
 #' \deqn{nnt = \frac{1}{rd}}
 #' \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
-#' NNT confidence intervals are set to NA when the RD confidence interval crosses zero
-#' (discontinuous CI; Altman, 1998).
 #'
-#' The risk difference is defined as \eqn{rd = pc - pt}
-#' (control risk minus exposed risk), so a positive RD means the control group has the
-#' higher risk. This is the opposite direction to the OR and RR produced from the same
-#' 2x2 table, which are exposed-over-non-exposed (an OR/RR \eqn{> 1} means the exposed
-#' group has the higher risk). Consequently, for the same table, a protective exposure
-#' yields \eqn{OR < 1}, \eqn{RR < 1} but \eqn{RD > 0}; keep this in mind when pooling RD
-#' alongside OR/RR, and use \code{reverse_2x2} if you need to align the directions.
+#' The interval of the NNT is `NA` when the interval of the RD crosses 0, because the NNT
+#' interval is then made of two separate parts (Altman, 1998).
 #'
-#' To convert the 2x2 table into a SMD,
-#' the function estimates an OR value from the 2x2 table (formula above)
-#' that is then converted to a SMD
-#' (see formula in \code{\link{es_from_or_se}()}).
+#' The RD is the risk of the non-exposed group minus that of the exposed group, so a
+#' protective exposure gives a positive RD. The same table gives an OR and an RR below 1,
+#' because they divide the exposed group by the non-exposed one.
 #'
-#' To convert the 2x2 table into a correlation coefficient, only the tetrachoric
-#' correlation is available (`table_2x2_to_cor = "tetrachoric"`). It is computed with
-#' metafor (`escalc(measure = "RTET")`, see
-#' https://wviechtb.github.io/metafor/reference/escalc.html#-b-measures-for-two-dichotomous-variables)
-#' on the raw cell counts, without the +0.5 correction, so it matches metafor on every
-#' table. The tetrachoric correlation requires the suggested package 'mvtnorm'. Without it,
-#' R and Z are returned as `NA` with a message; the other measures are unaffected.
+#' Keep this in mind when the RD is pooled beside ORs or RRs. `reverse_2x2` aligns the
+#' directions when needed.
 #'
-#' On a table with a zero cell, the estimate lies on the boundary (r = -1 or 1) and its
-#' standard error is very large, because these counts cannot determine the correlation. For example,
+#' ## Tetrachoric correlation
+#' The correlation is the tetrachoric correlation of metafor (`escalc(measure = "RTET")`),
+#' computed on the raw counts. It matches metafor on every table.
+#'
+#' It needs the suggested package mvtnorm, and without it R and Z are `NA` with a message.
+#'
+#' On a table with a zero cell, r lies at -1 or 1 with a very large standard error, because
+#' such counts cannot determine the correlation. For example,
 #' `es_from_2x2(n_cases_exp = 0, n_controls_exp = 20, n_cases_nexp = 10, n_controls_nexp = 10)`
-#' returns r = -1 with SE = 149.03, as metafor does. Because z = atanh(r) is then
-#' infinite, all Z columns and both the R and the Z confidence bounds are `NA`; r and its
-#' SE are kept, so the row stays visible. Do not pool such an r: pool the OR, RR or RD of
-#' the same table, which remain defined. On some zero-cell tables metafor returns no
-#' variance at all; r is then returned as `NA` as well.
+#' returns r = -1 with SE = 149.03, as metafor does.
 #'
-#' A table with a perfect association (both off-diagonal cells zero) gives r = 1, for
-#' which metafor reports a variance of exactly 0, that is, an infinite weight.
-#' metaConvert keeps r = 1 and returns `r_se`, both R bounds and all Z columns as `NA`.
-#' The OR, RR and RD of such a table come from the +0.5-corrected cells and stay finite.
+#' The Z columns and the bounds of R are then `NA`, because z = atanh(r) is infinite. Pool
+#' the OR, RR or RD of such a table, not its r.
+#'
+#' On some such tables metafor gives no variance, and r is then `NA` too.
+#'
+#' A table with both off-diagonal cells at 0 gives r = 1, with a variance of exactly 0 in
+#' metafor. metaConvert keeps r = 1 with `r_se`, the bounds of R and the Z columns set to
+#' `NA`, and the OR, RR and RD come from the corrected cells.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -92,13 +89,7 @@
 #' @export es_from_2x2
 #'
 #' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-#'
 #' Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Available from www.training.cochrane.org/handbook.
-#'
-#' Lipsey, M. W., & Wilson, D. B. (2001). Practical meta-analysis. Sage Publications, Inc.
-#'
-#' Sedgwick, P. (2013). What is number needed to treat (NNT)? Bmj, 347.
 #'
 #' Altman, D. G. (1998). Confidence intervals for the number needed to treat. BMJ, 317(7168), 1309-1312.
 #'
@@ -335,21 +326,19 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 
 #' Convert the numbers of cases and the sizes of two groups
 #'
-#' @param n_cases_exp number of cases/events in the exposed group
-#' @param n_cases_nexp number of cases/events in the non-exposed group
+#' @param n_cases_exp Number of cases or events in the exposed group
+#' @param n_cases_nexp Number of cases or events in the non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
+#' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
+#'   `"tetrachoric"` is available (see [es_from_2x2()])
 #' @param reverse_2x2 If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function rebuilds the 2x2 table from the numbers of cases and the group sizes,
-#' then applies [es_from_2x2()]:
+#' The function rebuilds the 2x2 table from the numbers of cases and the group sizes, then
+#' computes the effect sizes as [es_from_2x2()]
 #' \deqn{n\_controls\_exp = n\_exp - n\_cases\_exp}
 #' \deqn{n\_controls\_nexp = n\_nexp - n\_cases\_nexp}
-#'
-#' As in [es_from_2x2()], the tetrachoric correlation requires the suggested package
-#' 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -404,30 +393,26 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 
 #' Convert the proportions of events in two groups
 #'
-#' @param prop_cases_exp proportion of cases/events in the exposed group (ranging from 0 to 1)
-#' @param prop_cases_nexp proportion of cases/events in the non-exposed group (ranging from 0 to 1)
+#' @param prop_cases_exp Proportion of cases or events in the exposed group, between 0 and
+#'   1
+#' @param prop_cases_nexp Proportion of cases or events in the non-exposed group, between 0
+#'   and 1
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param table_2x2_to_cor formula used to obtain a correlation coefficient from the contingency table (see details).
+#' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
+#'   `"tetrachoric"` is available (see [es_from_2x2()])
 #' @param reverse_prop If `TRUE`, the direction of the effect sizes is reversed
 #'
 #'
 #' @details
-#' This function uses the proportions and sample size to
-#' recreate the 2x2 table, and
-#' then relies on the calculations of the \code{\link{es_from_2x2}()} function.
-#'
-#' The formulas used to obtain the 2x2 table are
+#' The function rebuilds the 2x2 table from the proportions and the group sizes, then
+#' computes the effect sizes as [es_from_2x2()]
 #' \deqn{n\_cases\_exp = round(prop\_cases\_exp * n\_exp)}
 #' \deqn{n\_cases\_nexp = round(prop\_cases\_nexp * n\_nexp)}
-#' \deqn{n\_controls\_exp = n\_exp - n\_cases\_exp}
-#' \deqn{n\_controls\_nexp = n\_nexp - n\_cases\_nexp}
-#' The numbers of cases are rounded to integers so that the reconstructed table is a
-#' genuine contingency table. The resulting effect sizes therefore differ slightly from
-#' those obtained from the unrounded cell counts.
 #'
-#' As in [es_from_2x2()], the tetrachoric correlation requires the suggested package
-#' 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
+#' The numbers of cases are rounded to whole numbers, so that the table is a real
+#' contingency table. The effect sizes therefore differ a little from those of the unrounded
+#' counts.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

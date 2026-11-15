@@ -99,42 +99,29 @@
 
 #' Convert a phi coefficient
 #'
-#' @param phi phi value
-#' @param n_sample total number of participants in the sample
-#' @param n_cases total number of cases/events
+#' @param phi Value of the phi coefficient
+#' @param n_sample Total number of participants
+#' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param reverse_phi If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function computes an odds ratio (OR), risk ratio (RR), risk difference (RD) and number
-#' needed to treat (NNT) from the phi coefficient, the total number of participants,
-#' the total number of cases and the total number of people exposed.
-#' Cohen's d (D), Hedges' g (G) and the correlation coefficients (R/Z) are then derived
-#' from the reconstructed 2x2 table (see \code{\link{es_from_2x2}()}); the R/Z are
-#' therefore tetrachoric correlations, not the phi coefficient itself. When the table
-#' cannot be reconstructed, D, G, R and Z are obtained by treating the phi coefficient
-#' as a Pearson correlation (see below).
+#' The function rebuilds the 2x2 table from the phi coefficient and the margins (Viechtbauer,
+#' 2023), then computes the effect sizes as [es_from_2x2()]. The odds ratio (OR), risk
+#' ratio (RR), risk difference (RD) and number needed to treat (NNT) come from that table.
 #'
-#' The tetrachoric correlation of the rebuilt table requires the suggested package
-#' 'mvtnorm'. Without it, R and Z are returned as `NA` with a message; the other measures
-#' are unaffected.
+#' The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come from the rebuilt
+#' table too, so R and Z are tetrachoric correlations, not the phi coefficient. The
+#' tetrachoric correlation needs the suggested package mvtnorm, and without it R and Z are
+#' `NA` with a message.
 #'
-#' To estimate the OR, RR and NNT,
-#' this function reconstructs a 2x2 table (using the approach proposed by Viechtbauer, 2023).
+#' ## Without the margins
+#' When the table cannot be rebuilt, for example without `n_cases` or `n_exp`, the phi
+#' coefficient is read as a Pearson correlation and passed to [es_from_pearson_r()]
+#' \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 #'
-#' Then, the calculations of the \code{\link{es_from_2x2}()} function are applied.
-#'
-#' To estimate D, G and the correlation coefficients (R/Z) when the 2x2 table cannot be
-#' reconstructed (e.g., the number of cases or exposed participants is missing), the phi
-#' coefficient, which is the Pearson correlation of the two binary variables, is
-#' treated directly as a correlation coefficient and passed to
-#' \code{\link{es_from_pearson_r}()}. This yields R and Z with their standard large-sample
-#' sampling variances,
-#' \deqn{r = phi, \quad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}}}
-#' \deqn{z = atanh(r), \quad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
-#' and D and G are then obtained from R exactly as in \code{\link{es_from_pearson_r}()}
-#' (the R to D step assumes balanced groups). In this situation the OR, RR and NNT require
-#' the 2x2 margins and are returned as NA.
+#' D and G then come from R as in [es_from_pearson_r()], with the groups read as balanced.
+#' The OR, RR, RD and NNT are `NA`.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -156,7 +143,6 @@
 #'
 #' @references
 #' Viechtbauer (2023). Accessed at https://wviechtb.github.io/metafor/reference/conv.2x2.html.
-#' Lipsey, M. W., & Wilson, D. B. (2001). Practical meta-analysis. Sage Publications, Inc.
 #'
 #' @export es_from_phi
 #'
@@ -245,44 +231,43 @@ es_from_phi <- function(phi, n_cases, n_exp,
 
 #' Convert a chi-square statistic
 #'
-#' @param chisq value of the chi-squared
-#' @param n_sample total number of participants in the sample
-#' @param n_cases total number of cases/events
+#' @param chisq Chi-square statistic, with one degree of freedom
+#' @param n_sample Total number of participants
+#' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
-#' @param yates_chisq logical value (or vector of length \code{length(chisq)})
-#'   indicating whether the chi-square has been performed using Yates' correction
-#'   for continuity. When a vector is supplied, each row is back-transformed using
-#'   its own setting. Missing values are treated as \code{FALSE}.
-#' @param reverse_chisq logical; \code{TRUE} if the association is negative (the exposed group had fewer events than its share of the sample). A chi-square has no sign, so this is how the direction enters: the table is then rebuilt with a negative association (see Details).
-#' @param .caller,.info for internal use; leave them at their defaults.
+#' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
+#'   logical value or one per row. Missing values are read as `FALSE`
+#' @param reverse_chisq If `TRUE`, the association is negative, with fewer events among the
+#'   exposed than their share of the sample. A chi-square has no sign, so this flag gives
+#'   the direction (see Details)
+#' @param .caller,.info For internal use. Leave them at their defaults
 #'
 #' @details
-#' This function converts a chi-square value (with one degree of freedom)
-#' into a phi coefficient (Lipsey and Wilson, 2001):
+#' The function converts the chi-square into a phi coefficient (Lipsey and Wilson, 2001),
+#' then computes the effect sizes as [es_from_phi()]
 #' \deqn{phi = \sqrt{\frac{chisq}{n\_sample}}}
-#' and then converts it to other effect size measures exactly as in
-#' \code{\link{es_from_phi}()} (including the correlation-based R/Z/D/G fallback with
-#' standard sampling variances when the 2x2 table cannot be reconstructed).
 #'
-#' If \code{yates_chisq = TRUE}, the chi-square value is read as Yates-corrected when the
-#' 2x2 table is rebuilt; with a vector, this is applied row by row.
+#' With `yates_chisq = TRUE`, the chi-square is read as Yates-corrected when the 2x2 table
+#' is rebuilt.
 #'
-#' As in [es_from_phi()], the tetrachoric correlation of the rebuilt table requires the
-#' suggested package 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
+#' ## Direction
+#' A chi-square has no sign, so with the margins it matches two tables, one with a positive
+#' association and one with a negative association. The positive one is rebuilt by default.
 #'
-#' A chi-square has no sign, so with the margins it
-#' matches two tables: one with a positive association (more events among the exposed
-#' than their share of the sample) and one with a negative association. By default the
-#' positive one is rebuilt. `reverse_chisq = TRUE` gives the chi-square a negative sign
-#' before the table is rebuilt (as `metafor::conv.2x2()` reads a signed `x2i`), so the
-#' negative-association table is used and its effect sizes are reported as they are.
+#' `reverse_chisq = TRUE` gives the chi-square a negative sign before the table is rebuilt,
+#' as `metafor::conv.2x2()` reads a signed `x2i`. The table of the negative association is
+#' then used, and its effect sizes are reported as they are.
+#'
 #' With balanced margins the two tables mirror each other, and this equals flipping the
-#' effect sizes; with unequal margins it does not. For example, with `n_exp = 50` and
-#' `n_cases = 80`, `chisq = 40.1` with `reverse_chisq = TRUE` rebuilds the table
-#' (1, 49, 79, 71) and returns its OR of 0.018, whereas flipping the positive table
-#' (39, 11, 41, 109) would give 0.106, the OR of a study whose 50-person arm had 78%
-#' events rather than 2%. A signed phi, `phi = -sqrt(chisq / n_sample)`, entered with the
-#' same margins in [es_from_phi()], gives the same table.
+#' effect sizes. With unequal margins it does not.
+#'
+#' For example, with `n_exp = 50` and `n_cases = 80`, `chisq = 40.1` with
+#' `reverse_chisq = TRUE` rebuilds the table (1, 49, 79, 71), with an OR of 0.018. Flipping
+#' the positive table (39, 11, 41, 109) would give 0.106, as if the group of 50 had 78%
+#' events rather than 2%.
+#'
+#' A signed phi, `phi = -sqrt(chisq / n_sample)`, entered with the same margins in
+#' [es_from_phi()], gives the same table.
 #'
 #' @references
 #' Lipsey, M. W., & Wilson, D. B. (2001). Practical meta-analysis. Sage Publications, Inc.
@@ -399,30 +384,23 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 
 #' Convert the p-value of a chi-square test
 #'
-#' @param chisq_pval p-value of a chi-square coefficient
-#' @param n_sample total number of participants in the sample
-#' @param n_cases total number of cases/events
+#' @param chisq_pval P-value of a chi-square test with one degree of freedom
+#' @param n_sample Total number of participants
+#' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
-#' @param yates_chisq logical value (or vector of length \code{length(chisq_pval)})
-#'   indicating whether the chi-square has been performed using Yates' correction
-#'   for continuity. When a vector is supplied, each row is back-transformed using
-#'   its own setting. Missing values are treated as \code{FALSE}.
-#' @param reverse_chisq_pval logical; \code{TRUE} if the association is negative (the exposed group had fewer events than its share of the sample): the table is then rebuilt with a negative association (see \code{\link{es_from_chisq}}).
+#' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
+#'   logical value or one per row. Missing values are read as `FALSE`
+#' @param reverse_chisq_pval If `TRUE`, the association is negative, with fewer events among
+#'   the exposed than their share of the sample (see [es_from_chisq()])
 #'
 #' @details
-#' This function converts the p-value of a chi-square test with one degree of freedom
-#' into the chi-square value it implies (Section 3.12 in Lipsey and Wilson, 2001):
+#' The function converts the p-value into the chi-square it implies (Lipsey and Wilson,
+#' 2001, section 3.12), then computes the effect sizes as [es_from_chisq()]
 #' \deqn{chisq = qchisq(chisq\_pval, df = 1, lower.tail = FALSE)}
 #'
-#' If \code{yates_chisq = TRUE}, the chi-square value is read as Yates-corrected when the
-#' 2x2 table is rebuilt; with a vector, this is applied row by row.
-#'
-#' Then, the chisq coefficient is converted to other effect size measures (see \code{\link{es_from_chisq}}).
-#' As in [es_from_phi()], the tetrachoric correlation of the rebuilt table requires the
-#' suggested package 'mvtnorm'; without it, R and Z are returned as `NA` with a message.
-#' As there, \code{reverse_chisq_pval = TRUE} gives the chi-square a negative sign before
-#' the 2x2 table is reconstructed, so a negative association with unequal margins yields
-#' its own table rather than the mirror image of the positive one.
+#' With `yates_chisq = TRUE`, the chi-square is read as Yates-corrected when the 2x2 table
+#' is rebuilt. `reverse_chisq_pval = TRUE` gives the chi-square a negative sign before the
+#' table is rebuilt, as `reverse_chisq` does in [es_from_chisq()].
 #'
 #' @references
 #' Lipsey, M. W., & Wilson, D. B. (2001). Practical meta-analysis. Sage Publications, Inc.

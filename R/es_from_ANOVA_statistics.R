@@ -1,6 +1,7 @@
 #' Convert a Student's t statistic
 #'
-#' @param student_t Student's t-test value.
+#' @param student_t Student's t statistic of the comparison, with equal variances (see
+#'   Details)
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -12,24 +13,22 @@
 #' @param reverse_student_t If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the Student's t-test value into a Cohen's d (D) and Hedges' g (G),
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-#'
-#' Cohen's d is (Borenstein, 2009, table 12.1):
+#' The function converts the Student's t statistic into a Cohen's d (D) and a Hedges' g (G)
+#' (Borenstein, 2009, table 12.1). The odds ratio (OR) and the correlations (R, Z) are
+#' converted from the Cohen's d as in [es_from_cohen_d()]
 #' \deqn{cohen\_d = student\_t * \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}}
 #'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
+#' ## Student's t, not Welch's t
+#' The formula inverts the t test with pooled variance, so `student_t` must be the t with
+#' equal variances, not the Welch t that `t.test()` gives by default. A Welch t uses
+#' \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} in place of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}.
 #'
-#' This formula inverts the pooled-variance (Student)
-#' t-test, so `student_t` must be the equal-variance t, not Welch's t. Do not use it with a Welch
-#' (unequal-variance) t, the default of R's `t.test()`. A Welch t uses
-#' \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} instead of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}, so
-#' when both the group sizes and the variances differ, it gives a biased Cohen's d. The
-#' bias can exceed 50%, upwards or downwards depending on which arm has the larger
-#' variance (the sign of d is not affected); it vanishes when \eqn{n_1 = n_2} or when the
-#' two variances are equal. A Welch t cannot be converted from
-#' `(t, n_exp, n_nexp)` alone: recovering the pooled SD requires the two arm SDs, and then
-#' [es_from_means_sd()] should be used directly.
+#' When both the group sizes and the variances differ, a Welch t gives a biased d, upwards or
+#' downwards depending on the arm with the larger variance. The bias vanishes with equal
+#' groups or equal variances.
+#'
+#' A Welch t cannot be converted from the t and the group sizes alone, because the pooled SD
+#' needs the SDs of the two arms. Use [es_from_means_sd()] with them.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -83,7 +82,8 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 
 #' Convert the p-value of a Student's t test
 #'
-#' @param student_t_pval p-value (two-tailed) from a Student's t-test. If your p-value is one-tailed, simply multiply it by two.
+#' @param student_t_pval Two-sided p-value of a Student's t test. A one-sided p-value must
+#'   first be multiplied by 2
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -95,18 +95,15 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #' @param reverse_student_t_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the Student's t-test p-value into a t-value,
-#' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
-#'
-#' The p-value is converted into a t-value (Borenstein, 2009, table 12.1),
-#' taking the upper tail so that the recovered t is positive:
+#' The function converts the two-sided p-value into a t statistic on
+#' \eqn{n\_exp + n\_nexp - 2} degrees of freedom (Borenstein, 2009, table 12.1), then
+#' computes the effect sizes as [es_from_student_t()]
 #' \deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
-#' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 #'
-#' A two-sided p-value carries no direction, so the recovered t (and hence the
-#' generated effect sizes) are always non-negative. Use \code{reverse_student_t_pval} to
-#' encode the correct sign for effects that favour the non-experimental group. The same
-#' equal-variance (Student, not Welch) assumption as \code{\link{es_from_student_t}} applies.
+#' A two-sided p-value has no direction, so the t and the effect sizes are positive. Use
+#' `reverse_student_t_pval` for an effect that favours the non-exposed group.
+#'
+#' The t must come from a Student's t test with equal variances, as in [es_from_student_t()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -164,7 +161,7 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 
 #' Convert the F statistic of a one-way ANOVA
 #'
-#' @param anova_f ANOVA F-value (one-way, binary predictor).
+#' @param anova_f F statistic of a one-way ANOVA of two groups
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -176,20 +173,16 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' @param reverse_anova_f If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the F-value (one-way, binary predictor) into a t-value,
-#' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
-#'
-#' The F-value is converted into a t-value with (Borenstein, 2009, table 12.1):
+#' The function converts the F statistic into a t statistic (Borenstein, 2009, table 12.1),
+#' then computes the effect sizes as [es_from_student_t()]
 #' \deqn{student\_t = \sqrt{anova\_f}}
-#' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 #'
-#' The identity
-#' \eqn{\sqrt{F} = |t|} holds only when the F-test has a single numerator degree of freedom,
-#' i.e. a one-way ANOVA comparing exactly two groups (a binary predictor). Supplying an
-#' omnibus F from a factor with three or more levels (numerator df > 1) produces a
-#' meaningless effect size and is not detected by the function. In addition, \eqn{\sqrt{F}}
-#' discards the sign of the effect, so the generated effect sizes are always non-negative;
-#' use \code{reverse_anova_f} to encode direction.
+#' The identity \eqn{\sqrt{F} = |t|} holds only for an F test with one numerator degree of
+#' freedom, a one-way ANOVA of exactly two groups. An omnibus F of a factor with three or
+#' more levels gives a meaningless effect size, and the function cannot detect it.
+#'
+#' The square root drops the sign of the effect, so the effect sizes are positive. Use
+#' `reverse_anova_f` to give the direction.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -243,7 +236,8 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 
 #' Convert the p-value of a one-way ANOVA
 #'
-#' @param anova_f_pval p-value (two-tailed) from an ANOVA (binary predictor). If your p-value is one-tailed, simply multiply it by two.
+#' @param anova_f_pval P-value of a one-way ANOVA of two groups. A one-sided p-value must
+#'   first be multiplied by 2
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -255,20 +249,17 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' @param reverse_anova_f_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the p-value from the F-value of an ANOVA (one-way, binary predictor) into a t-value,
-#' and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
-#'
-#' The p-value is converted into a t-value (Borenstein, 2009, table 12.1),
-#' taking the upper tail so that the recovered t is positive:
+#' The function converts the p-value into a t statistic on \eqn{n\_exp + n\_nexp - 2}
+#' degrees of freedom (Borenstein, 2009, table 12.1), then computes the effect sizes as
+#' [es_from_student_t()]
 #' \deqn{student\_t = qt(\frac{anova\_f\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
-#' Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 #'
-#' As for \code{\link{es_from_anova_f}}, this conversion is valid only for an F-test with a
-#' single numerator degree of freedom (a two-group comparison): the p-value of a
-#' multi-level (numerator df > 1) omnibus F is inverted here as if it were a two-sided
-#' two-group t p-value, which is incorrect. The two-sided p-value also carries no
-#' direction, so the generated effect sizes are always non-negative; use
-#' \code{reverse_anova_f_pval} to encode the correct sign.
+#' As in [es_from_anova_f()], the conversion holds only for an F test with one numerator
+#' degree of freedom. The p-value of an omnibus F of a factor with three or more levels is
+#' read here as that of a two-group comparison, and the result is wrong.
+#'
+#' The p-value has no direction, so the effect sizes are positive. Use
+#' `reverse_anova_f_pval` to give the sign.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

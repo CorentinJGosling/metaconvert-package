@@ -18,48 +18,43 @@ es_from_sdc(
 )
 }
 \arguments{
-\item{sdc}{smallest detectable change, in the instrument's units}
+\item{sdc}{Smallest detectable change, in the units of the instrument}
 
-\item{sdc_level}{its confidence level: 95, 90 or 67 (or 0.95, 0.90, 0.67). The MDC67
-convention is \eqn{\sqrt{2} \times SEM}, so 67/68 read as z = 1. A missing level is
-read as 95\%, and \code{summary(flags = TRUE)} says so
-(\code{[INFO] 'sdc' reported without 'sdc_level'}).}
+\item{sdc_level}{Confidence level of the SDC, 95, 90 or 67 (or 0.95, 0.90, 0.67). The
+MDC67 is \eqn{\sqrt{2} \times SEM}, so 67 and 68 are read as z = 1. A missing level is
+read as 95\%, and \code{summary(flags = TRUE)} says so}
 
-\item{sdc_ci_lo, sdc_ci_up}{95\% confidence interval of the SDC (optional), rescaled
-with it.}
+\item{sdc_ci_lo, sdc_ci_up}{Bounds of the 95\% confidence interval of the SDC (optional),
+rescaled with it}
 
-\item{n_sample}{number of participants the SEM was estimated on}
+\item{n_sample}{Number of participants the SEM was estimated on}
 
-\item{n_measurements}{number of occasions or raters (k) behind a test-retest or
-inter-rater SEM; used only under \code{sem_df = "nk"}. Default 2 when missing.}
+\item{n_measurements}{Number of occasions or raters (k) behind a test-retest or
+inter-rater SEM, 2 when missing. It is used only under \code{sem_df = "nk"}}
 
-\item{n_items}{number of items; used as k under \code{sem_df = "nk"} when
-\code{sem_basis} says the SEM came from internal consistency.}
+\item{n_items}{Number of items, used as k under \code{sem_df = "nk"} when \code{sem_basis} says
+that the SEM comes from internal consistency}
 
-\item{sem_basis}{how the study obtained its SEM: \code{"test_retest"} (across
-occasions or raters: ICC, SD of differences, limits of agreement) or
-\code{"internal_consistency"} (SD x sqrt(1 - alpha or omega)); anything else, or
-blank, is \code{"unspecified"}. Under the default \code{sem_df = "n"} it changes no
-number; under \code{sem_df = "nk"} it decides which k enters the degrees of freedom
-(\code{n_items} for an internal-consistency SEM, \code{n_measurements} otherwise). A
-pool mixing the two bases is flagged by \code{summary(flags = TRUE)}
-(\code{[INFO] Pool mixes SEM bases}).}
+\item{sem_basis}{How the study obtained its SEM, \code{"test_retest"} (across occasions or
+raters) or \code{"internal_consistency"} (from alpha or omega). Anything else, or a blank,
+is \code{"unspecified"}. It changes no number under the default \code{sem_df = "n"}, and under
+\code{"nk"} it decides which k enters the degrees of freedom}
 
-\item{sem_to_es}{\code{"log"} (default): the analysis scale is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)} (metafor's \code{"SDLN"} at
-\eqn{df = n - 1}); \code{"raw"}: the SEM itself, with the delta-method SE
-\eqn{SEM/\sqrt{2\,df}}, kept for reproducing raw-scale pools.}
+\item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
+\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
+\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
+\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
 
-\item{sem_df}{degrees of freedom behind the SEM's sampling variance: \code{"n"}
-(default) \eqn{df = n - 1}; \code{"nk"} \eqn{df = (n - 1)(k - 1)}. See Details.}
+\item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
+for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see Details)}
 }
 \value{
-As \code{\link{es_from_sem}}, with \code{info_used = "sdc"}.
+As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used = "sdc"}
 }
 \description{
-Converts a reported SDC (also called MDC or minimal detectable change) back to the
-SEM it was computed from, \eqn{SEM = SDC / (z \sqrt{2})}, and hands it to the same
-analysis scale as \code{\link{es_from_sem}}.
+Converts a reported SDC, also called MDC or minimal detectable change, back to the SEM it
+was computed from, then puts it on the analysis scale of \code{\link[=es_from_sem]{es_from_sem()}}
+\deqn{SEM = \frac{SDC}{z \sqrt{2}}}
 }
 \examples{
 es_from_sdc(sdc = 5.7, sdc_level = 95, n_sample = 400)

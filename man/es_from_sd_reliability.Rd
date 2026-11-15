@@ -26,7 +26,7 @@ es_from_sd_reliability(
 omega. An average-measures ICC is first converted to a single-measurement ICC with the
 Spearman-Brown formula, because the SEM of interest is that of a single score}
 
-\item{n_sample}{number of participants the SEM was estimated on}
+\item{n_sample}{Number of participants the SEM was estimated on}
 
 \item{k}{Number of occasions or raters for an ICC, or of items for an alpha or an omega.
 It is the k of \code{sem_df = "nk"} and of the conversion of an average-measures ICC. A
@@ -50,13 +50,13 @@ pooled SDs of the two occasions, not the SD of all the scores of both occasions 
 together. It is ignored for a consistency ICC, for more than two occasions, and for
 alpha and omega}
 
-\item{sem_to_es}{\code{"log"} (default): the analysis scale is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)} (metafor's \code{"SDLN"} at
-\eqn{df = n - 1}); \code{"raw"}: the SEM itself, with the delta-method SE
-\eqn{SEM/\sqrt{2\,df}}, kept for reproducing raw-scale pools.}
+\item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
+\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
+\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
+\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
 
-\item{sem_df}{degrees of freedom behind the SEM's sampling variance: \code{"n"}
-(default) \eqn{df = n - 1}; \code{"nk"} \eqn{df = (n - 1)(k - 1)}. See Details.}
+\item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
+for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see Details)}
 }
 \value{
 As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used} set to \code{"sd_icc"}, \code{"sd_alpha"} or

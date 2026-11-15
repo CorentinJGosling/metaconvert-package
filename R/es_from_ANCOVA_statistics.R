@@ -1,6 +1,6 @@
 #' Convert the t statistic of an ANCOVA
 #'
-#' @param ancova_t a t-statistic from an ANCOVA (binary predictor)
+#' @param ancova_t t statistic of the group effect in an ANCOVA
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -18,14 +18,18 @@
 #' @param reverse_ancova_t If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first computes an "adjusted" Cohen's d (D), and
-#' Hedges' g (G) from the t-value of an ANCOVA (binary predictor).
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-#'
-#' Cohen's d is (Borenstein, 2009, table 12.3):
+#' The function computes an adjusted Cohen's d (D) and Hedges' g (G) from the t statistic of
+#' the group effect in an ANCOVA (Borenstein, 2009, table 12.3). The odds ratio (OR) and
+#' the correlations (R, Z) are converted from the Cohen's d as in [es_from_cohen_d_adj()]
 #' \deqn{cohen\_d =  ancova\_t* \sqrt{\frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}}\sqrt{1 - cov\_outcome\_r^2}}
 #'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
+#' ## Balance on the covariate
+#' A test statistic says nothing about how far apart the groups were on the covariate, so
+#' the function assumes that they were balanced. When they were not, the effect size and its
+#' standard error are both attenuated (Lai and Kelley, 2012).
+#'
+#' [es_from_ancova_means_sd()] and [es_from_ancova_md_sd()] are not affected. Prefer them
+#' when adjusted means, or an adjusted mean difference with the residual SD, are reported.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -44,15 +48,6 @@
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
-#'
-#' @note
-#' A test statistic says nothing about how far apart the two groups were on the
-#' covariate, so this function assumes they were balanced. When they were not, the
-#' effect size and its standard error are both attenuated.
-#'
-#' \code{\link{es_from_ancova_means_sd}()} and \code{\link{es_from_ancova_md_sd}()} are
-#' unaffected; prefer them when adjusted means, or an adjusted mean difference with
-#' the residual standard deviation, are reported. See Lai and Kelley (2012).
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -94,7 +89,7 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 
 #' Convert the F statistic of an ANCOVA
 #'
-#' @param ancova_f a F-statistic from an ANCOVA (binary predictor)
+#' @param ancova_f F statistic of the group effect in an ANCOVA
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -112,14 +107,16 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #' @param reverse_ancova_f If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first computes an "adjusted" Cohen's d (D), and
-#' Hedges' g (G) from the F-value of an ANCOVA (binary predictor).
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-#'
-#' Cohen's d is (Borenstein, 2009, table 12.3):
+#' The function computes an adjusted Cohen's d (D) and Hedges' g (G) from the F statistic of
+#' the group effect in an ANCOVA (Borenstein, 2009, table 12.3). The odds ratio (OR) and
+#' the correlations (R, Z) are converted from the Cohen's d as in [es_from_cohen_d_adj()]
 #' \deqn{cohen\_d =  \sqrt{ancova\_f * \frac{(n\_exp+n\_nexp)}{n\_exp*n\_nexp}} * \sqrt{1 - cov\_outcome\_r^2}}
 #'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated.
+#'
+#' Prefer [es_from_ancova_means_sd()] when adjusted means are reported.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -141,11 +138,6 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
-#'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated. Prefer
-#' \code{\link{es_from_ancova_means_sd}()} when adjusted means are reported.
 #'
 #' @export es_from_ancova_f
 #'
@@ -183,7 +175,7 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 
 #' Convert the p-value of an ANCOVA t test
 #'
-#' @param ancova_t_pval a two-tailed p-value of a t-test in an ANCOVA (binary predictor)
+#' @param ancova_t_pval Two-sided p-value of the t test of the group effect in an ANCOVA
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -201,13 +193,16 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #' @param reverse_ancova_t_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the p-value of an ANCOVA (binary predictor) into a t value,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_t}()} function.
-#'
-#' The p-value is converted into a t-value with (Borenstein, 2009, table 12.3):
+#' The function converts the p-value into a t statistic (Borenstein, 2009, table 12.3), then
+#' computes the effect sizes as [es_from_ancova_t()]
 #' \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
 #' \deqn{t = | qt(ancova\_t\_pval/2, df = df) |}
-#' Then, calculations of the \code{\link{es_from_ancova_t}()} are applied.
+#'
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated.
+#'
+#' Prefer [es_from_ancova_means_sd()] when adjusted means are reported.
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -229,11 +224,6 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
-#'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated. Prefer
-#' \code{\link{es_from_ancova_means_sd}()} when adjusted means are reported.
 #'
 #' @export es_from_ancova_t_pval
 #'
@@ -279,7 +269,7 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
 
 #' Convert the p-value of an ANCOVA F test
 #'
-#' @param ancova_f_pval a two-tailed p-value of an F-test in an ANCOVA (binary predictor)
+#' @param ancova_f_pval P-value of the F test of the group effect in an ANCOVA
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -297,13 +287,16 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
 #' @param reverse_ancova_f_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the p-value of an ANCOVA (binary predictor) into a t value,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_t}()} function.
-#'
-#' The p-value is converted into a t-value with (Borenstein, 2009, table 12.3):
+#' The function converts the p-value into a t statistic (Borenstein, 2009, table 12.3), then
+#' computes the effect sizes as [es_from_ancova_t()]
 #' \deqn{df = n\_exp + n\_nexp - 2 - n\_cov\_ancova}
 #' \deqn{t = | qt(ancova\_f\_pval/2, df = df) |}
-#' Then, calculations of the \code{\link{es_from_ancova_t}()} are applied.
+#'
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated.
+#'
+#' Prefer [es_from_ancova_means_sd()] when adjusted means are reported.
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -325,11 +318,6 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
-#'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated. Prefer
-#' \code{\link{es_from_ancova_means_sd}()} when adjusted means are reported.
 #'
 #' @export es_from_ancova_f_pval
 #'

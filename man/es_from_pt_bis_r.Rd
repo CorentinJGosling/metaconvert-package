@@ -14,7 +14,7 @@ es_from_pt_bis_r(
 )
 }
 \arguments{
-\item{pt_bis_r}{value of a point-biserial correlation coefficient}
+\item{pt_bis_r}{Point-biserial correlation}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -52,16 +52,12 @@ input used.
 Convert a point-biserial correlation
 }
 \details{
-This function uses a point-biserial correlation coefficient to estimate a
-Cohen's d (D) and Hedges' g (G).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-
-The Cohen's d is obtained as follows (Viechtbauer, 2021):
+The function converts the point-biserial correlation into a Cohen's d (D) and a Hedges' g
+(G), with the group sizes (Viechtbauer, 2021). The odds ratio (OR) and the correlations
+(R, Z) are converted from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}
 \deqn{m = n\_exp + n\_nexp - 2}
 \deqn{h = \frac{m}{n\_exp} + \frac{m}{n\_nexp}}
 \deqn{d = \frac{pt\_bis\_r * \sqrt{h}}{\sqrt{1 - pt\_bis\_r^2}}}
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_pt_bis_r(pt_bis_r = 0.2, n_exp = 121, n_nexp = 121)

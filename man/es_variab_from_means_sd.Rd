@@ -52,23 +52,21 @@ input used.
 Convert means and SDs into variability ratios
 }
 \details{
-This function converts the means and standard deviations of two independent groups into a log variability ratio (VR) and a log coefficient of variation ratio (CVR).
+The function computes the log variability ratio (VR) and the log coefficient of variation
+ratio (CVR) of two groups (Senior et al., 2020, formulas 5, 6, 15 and 16). Their intervals
+use the normal distribution.
 
-The formulas used to obtain the log VR are (formulas 5 and 15, Senior et al. 2020):
+The log VR and its standard error are
 \deqn{logvr = log(\frac{mean\_sd\_exp}{mean\_sd\_nexp}) + \frac{1}{2 * (n\_exp - 1)} - \frac{1}{2 * (n\_nexp - 1)}}
 \deqn{logvr\_se = \sqrt{\frac{1}{2} * (\frac{n\_nexp}{(n\_nexp - 1)^2} + \frac{n\_exp}{(n\_exp - 1)^2})}}
-\deqn{logvr\_ci\_lo = logvr - qnorm(.975) * logvr\_se}
-\deqn{logvr\_ci\_up = logvr + qnorm(.975) * logvr\_se}
 
-The formulas used to obtain the log CVR are (formulas 6 and 16, Senior et al. 2020):
+The log CVR uses the coefficients of variation of the two groups
 \deqn{cvt = mean\_sd\_exp / mean\_exp}
 \deqn{cvc = mean\_sd\_nexp / mean\_nexp}
 \deqn{logcvr = log(\frac{cvt}{cvc}) + \frac{1}{2} * (\frac{1}{n\_exp - 1} - \frac{1}{n\_nexp - 1}) + \frac{1}{2} * (\frac{mean\_sd\_nexp^2}{n\_nexp * mean\_nexp^2} - \frac{mean\_sd\_exp^2}{n\_exp * mean\_exp^2})}
 \deqn{vt\_exp = \frac{mean\_sd\_exp^2}{n\_exp * mean\_exp^2} + \frac{mean\_sd\_exp^4}{2 * n\_exp^2 * mean\_exp^4} + \frac{n\_exp}{2 * (n\_exp - 1)^2}}
 \deqn{vt\_nexp = \frac{mean\_sd\_nexp^2}{n\_nexp * mean\_nexp^2} + \frac{mean\_sd\_nexp^4}{2 * n\_nexp^2 * mean\_nexp^4} + \frac{n\_nexp}{2 * (n\_nexp - 1)^2}}
 \deqn{logcvr\_se = \sqrt{vt\_exp + vt\_nexp}}
-\deqn{logcvr\_ci\_lo = logcvr - qnorm(.975) * logcvr\_se}
-\deqn{logcvr\_ci\_up = logcvr + qnorm(.975) * logcvr\_se}
 }
 \examples{
 es_variab_from_means_sd(

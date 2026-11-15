@@ -16,9 +16,9 @@ es_from_mean_change_sd_single_group(
 )
 }
 \arguments{
-\item{mean_change_exp}{mean change of participants in the group.}
+\item{mean_change_exp}{Mean change of the group}
 
-\item{mean_change_sd_exp}{standard deviation of the mean change for participants in the group.}
+\item{mean_change_sd_exp}{SD of the change scores of the group}
 
 \item{n_exp}{Number of participants in the group}
 
@@ -64,23 +64,30 @@ mean difference, when it can be computed, in the \code{mdw} columns
 Convert the mean change and SD of a single group
 }
 \details{
-This function computes within-group Cohen's d (dw), Hedges' g (gw), and mean difference (mdw)
-from the mean change (MC) and standard deviation of a single group.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from Cohen's d.
+The function computes a within-group Cohen's d (Dw), Hedges' g (Gw) and mean difference
+(MDw) from the mean change of one group and the SD of its change scores. The odds ratio
+(OR) and the correlations (R, Z) are converted from the Cohen's d as in
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Standardizers}{
 
-The effect size (d_rm) depends directly on the pre-post correlation:
-\deqn{d\_rm = (mean\_change\_exp / sd\_change) \times \sqrt{2 \times (1 - r\_pre\_post\_exp)}}
-If \code{r_pre_post_exp} is not provided, a value of 0.8 is assumed. A misspecified correlation
-biases the point estimate, not only its precision; when the correlation is not reported,
-a sensitivity analysis using several plausible values (e.g., 0.3, 0.5, 0.7) is advisable.
+Change data give no separate baseline and follow-up SDs, so only two formulas of
+\code{pre_post_to_smd} are available (Morris and DeShon, 2002)
+\deqn{d_z = \frac{mean\_change}{sd\_change} \qquad d_{rm} = d_z \times \sqrt{2(1 - r\_pre\_post)}}
 
-Internally, this function calls \code{\link[=es_from_means_sd_pre_post_single_group]{es_from_means_sd_pre_post_single_group()}} with:
-\deqn{mean\_pre\_exp = 0}
-\deqn{mean\_pre\_sd\_exp = 0}
-\deqn{mean\_exp = mean\_change\_exp}
-\deqn{mean\_sd\_exp = mean\_change\_sd\_exp}
+\code{"cooper"} (the default, also \code{"morris_drm"}) gives \eqn{d_{rm}}, so the effect size
+depends directly on the pre-post correlation. A wrong correlation biases the effect size
+itself, not only its standard error.
 
-To know more about the calculations, see \code{\link{es_from_means_sd_pre_post_single_group}} function.
+When the correlation is not reported, use \code{"morris_dz"} or a sensitivity analysis over
+several plausible values, such as 0.3, 0.5 and 0.7. The two formulas are not on the same
+scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
+}
+
+\subsection{Computation}{
+
+The mean change and its SD are passed to \code{\link[=es_from_means_sd_pre_post_single_group]{es_from_means_sd_pre_post_single_group()}} as a
+follow-up mean and SD, with a baseline mean and SD of 0.
+}
 }
 \examples{
 es_from_mean_change_sd_single_group(
@@ -90,9 +97,5 @@ es_from_mean_change_sd_single_group(
 )
 }
 \references{
-Bonett, D. G. (2008). Confidence intervals for standardized linear contrasts of means. Psychological Methods, 13(2), 99-109.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386.
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

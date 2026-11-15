@@ -1,36 +1,32 @@
 #' Convert the numbers of cases and the person-time of two groups
 #'
-#' @param n_cases_exp number of cases in the exposed group
-#' @param n_cases_nexp number of cases in the non-exposed group
-#' @param time_exp person-time of disease-free observation in the exposed group
-#' @param time_nexp person-time of disease-free observation in the non-exposed group
-#' @param baseline_rate incidence rate of events (per person-time) in the non-exposed group (n_cases_nexp / time_nexp is used when missing)
+#' @param n_cases_exp Number of cases in the exposed group
+#' @param n_cases_nexp Number of cases in the non-exposed group
+#' @param time_exp Disease-free person-time of observation in the exposed group
+#' @param time_nexp Disease-free person-time of observation in the non-exposed group
+#' @param baseline_rate Incidence rate of events per person-time in the non-exposed group.
+#'   When it is missing, n_cases_nexp / time_nexp is used
 #' @param reverse_irr If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function estimates the incidence rate ratio from the number of cases and
-#' the person-time of disease-free observation in two independent groups.
-#'
-#' The IRR and its standard error are (Cochrane Handbook, section 6.7.1):
+#' The function computes the incidence rate ratio (IRR) of two groups from their numbers of
+#' cases and their disease-free person-time (Cochrane Handbook, section 6.7.1)
 #' \deqn{logirr = log(\frac{n\_cases\_exp / time\_exp}{n\_cases\_nexp / time\_nexp})}
 #' \deqn{logirr\_se = \sqrt{\frac{1}{n\_cases\_exp} + \frac{1}{n\_cases\_nexp}}}
-#' When either arm has zero events, 0.5 is added to both counts before the ratio and
-#' its standard error are computed (the \code{metafor::escalc(measure = "IRR")}
-#' default, and the rate analogue of the correction applied to a 2x2 table with an
-#' empty cell). The incidence rate difference and the person-time NNT below use the
-#' same corrected counts (the \code{metafor::escalc(measure = "IRD")} default).
 #'
-#' A person-time NNT is estimated with (Mayne et al., 2006):
+#' When an arm has no event, 0.5 is added to both counts, as
+#' `metafor::escalc(measure = "IRR")` does by default. The incidence rate difference and the
+#' NNT below use the same corrected counts.
+#'
+#' ## Incidence rate difference and NNT
+#' The person-time NNT follows Mayne et al. (2006), with `baseline_rate` the incidence rate of
+#' the non-exposed group. The incidence rate difference is in the `rd` columns
 #' \deqn{ird = baseline\_rate \times (1 - irr)}
 #' \deqn{nnt = \frac{1}{ird}}
-#' where \code{ird} is the incidence rate difference and \code{baseline_rate} is the
-#' incidence rate in the control group. The incidence rate difference is returned in the
-#' \code{rd}, \code{rd_se}, \code{rd_ci_lo} and \code{rd_ci_up} columns.
 #'
-#' Two formulas are used for the standard error of the IRD.
-#' When \code{baseline_rate} is missing:
+#' Without `baseline_rate`, the standard error of the rate difference comes from the two
+#' observed rates. With a `baseline_rate` entered by the user, it comes from the delta method
 #' \deqn{ird\_se = \sqrt{\frac{n\_cases\_exp}{time\_exp^2} + \frac{n\_cases\_nexp}{time\_nexp^2}}}
-#' When \code{baseline_rate} is entered by users, the delta method is used:
 #' \deqn{ird\_se = baseline\_rate \times IRR \times logirr\_se}
 #'
 #' @return

@@ -18,31 +18,30 @@ es_from_linreg_t(
 )
 }
 \arguments{
-\item{linreg_t}{a t-statistic from a linear regression model}
+\item{linreg_t}{t statistic of the predictor in a linear regression}
 
-\item{n_sample}{the total number of participants}
+\item{n_sample}{Total number of participants}
 
-\item{n_covariates}{the number of covariates in the model (excluding the predictor of interest).}
+\item{n_covariates}{Number of covariates in the model, not counting the predictor of
+interest}
 
-\item{sd_iv}{standard deviation of the independent variable (optional; used only by
-\code{cor_to_smd = "mathur"}).}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
 
-\item{unit_increase_iv}{size of the increase in the independent variable that the
-Cohen's d describes, in the unit set by \code{unit_type} (optional; used only by
-\code{cor_to_smd = "mathur"}; see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}).}
+\item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
+describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default; raw units of the
-independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \code{"sd"}
-(standard deviations of the independent variable). Used only by
-\code{cor_to_smd = "mathur"}; any other value is an error.}
+\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
+its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{n_exp}{Number of participants in the exposed group, optional}
 
 \item{n_nexp}{Number of participants in the non-exposed group, optional}
 
-\item{cor_to_smd}{formula used to convert the correlation into a standardized mean
-difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}.}
+\item{cor_to_smd}{Formula that converts a correlation into a standardized mean
+difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
 \item{reverse_linreg_t}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -63,32 +62,30 @@ input used.
 Convert the t statistic of a linear regression
 }
 \details{
-This function converts a t-statistic from a linear regression model into a
-partial correlation coefficient (Rp) and its Fisher's z transformation (Zp).
-
-The partial correlation is obtained as (Aloe & Thompson, 2013, Eq. 2; Gustafson, 1961):
+The function converts the t statistic of the predictor into a partial correlation (Rp)
+and its Fisher's z (Zp). The partial correlation is that of Aloe and Thompson (2013,
+eq. 2) and Gustafson (1961), on the residual degrees of freedom of the model
 \deqn{r_p = \frac{t}{\sqrt{t^2 + df}}}
-where \eqn{df = n\_sample - n\_covariates - 2} is the residual degrees of freedom
-of the regression model (i.e. \eqn{n} minus the intercept, the focal predictor,
-and the \code{n_covariates} covariates).
+\deqn{df = n\_sample - n\_covariates - 2}
 
-Its sampling variance is estimated as recommended by van Aert & Goos (2023, Eq. 5):
+Its sampling variance is the one recommended by van Aert and Goos (2023, eq. 5), and
+the Fisher's z has the variance of a correlation corrected for the covariates
 \deqn{var(r_p) = \frac{(1 - r_p^2)^2}{df}}
-
-The Fisher's z transformation and its variance are:
-\deqn{z_p = atanh(r_p)}
 \deqn{var(z_p) = \frac{1}{n - n\_covariates - 3}}
-The 95\% confidence interval for the partial correlation is the back-transformed
-Fisher-z interval, \eqn{\tanh(z_p \pm 1.96\sqrt{var(z_p)})}. It stays within
-\code{[-1, 1]}; the sampling variance of \eqn{r_p} above is retained for meta-analysis.
 
-Cohen's d, Hedges' g and odds ratio are then converted from the partial correlation
-using the calculations of the \code{\link{es_from_pearson_r}} function.
-A partial correlation controls for covariates, so it measures a different quantity
-from a two-group comparison or a bivariate correlation (Aloe & Thompson, 2013): do not
-pool the converted d, g or OR with such effect sizes.
-For meta-analyses of regression results, use \code{measure = "rp"} or
-\code{measure = "zp"} in \code{\link{convert_df}}.
+The interval of the partial correlation is the back-transformed interval of z, so it
+stays between -1 and 1. The variance of \eqn{r_p} above is the one kept for
+meta-analysis.
+\subsection{Conversion to a Cohen's d}{
+
+The Cohen's d, the Hedges' g and the odds ratio are converted from the partial
+correlation as in \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}. A partial correlation controls for covariates,
+so it measures a different quantity from a two-group comparison or a bivariate
+correlation (Aloe and Thompson, 2013).
+
+Do not pool the converted d, g or OR with such effect sizes. For a meta-analysis of
+regression results, use \code{measure = "rp"} or \code{measure = "zp"} in \code{\link[=convert_df]{convert_df()}}.
+}
 }
 \examples{
 es_from_linreg_t(linreg_t = 2.5, n_sample = 100, n_covariates = 2)

@@ -17,29 +17,27 @@ es_from_fisher_z(
 )
 }
 \arguments{
-\item{fisher_z}{a Fisher's r-to-z transformed correlation coefficient}
+\item{fisher_z}{Fisher's z of a correlation}
 
-\item{n_sample}{the total number of participants}
+\item{n_sample}{Total number of participants}
 
-\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default; raw units of the
-independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \code{"sd"}
-(standard deviations of the independent variable). Used only by
-\code{cor_to_smd = "mathur"}; any other value is an error.}
+\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
+its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{cor_to_smd}{formula used to convert the correlation into a standardized mean
-difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}.}
+\item{cor_to_smd}{Formula that converts a correlation into a standardized mean
+difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{sd_iv}{standard deviation of the independent variable (used only by
-\code{cor_to_smd = "mathur"}).}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
 
-\item{unit_increase_iv}{size of the increase in the independent variable that the
-Cohen's d describes, in the unit set by \code{unit_type} (used only by
-\code{cor_to_smd = "mathur"}; see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}).}
+\item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
+describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
 \item{reverse_fisher_z}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -65,9 +63,9 @@ input used.
 Convert a Fisher's z
 }
 \details{
-This function estimates the standard error of the Fisher's z and performs the z-to-r Fisher's transformation.
-
-Last, it converts this r value into a Cohen's d and OR (see details in \code{\link{es_from_pearson_r}()}).
+The function computes the standard error of the Fisher's z and the correlation it
+implies, \eqn{r = \tanh(z)}. It then converts the correlation into a Cohen's d, a Hedges'
+g and an odds ratio as \code{\link[=es_from_pearson_r]{es_from_pearson_r()}} does.
 }
 \examples{
 es_from_fisher_z(fisher_z = .21, n_sample = 44)

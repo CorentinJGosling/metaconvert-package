@@ -210,65 +210,70 @@
 
 #' Convert a standard error of measurement reported by a study
 #'
-#' Puts a reported SEM on the analysis scale of \code{convert_df(measure = "sem")},
-#' by default the log scale \eqn{\ln(SEM) + 1/(2\,df)} with variance
-#' \eqn{1/(2\,df)}. The standard error comes from the reported \code{sem_se} or
-#' confidence interval when there is one, otherwise from the degrees of freedom set
-#' by \code{sem_df}.
+#' Puts a reported SEM on the analysis scale of `convert_df(measure = "sem")`, with its
+#' standard error.
 #'
-#' @param sem standard error of measurement, in the instrument's units (natural scale)
-#' @param sem_se standard error of the SEM, natural scale (optional)
-#' @param sem_ci_lo,sem_ci_up 95% confidence interval of the SEM, natural scale (optional)
-#' @param n_sample number of participants the SEM was estimated on
-#' @param n_measurements number of occasions or raters (k) behind a test-retest or
-#'   inter-rater SEM; used only under \code{sem_df = "nk"}. Default 2 when missing.
-#' @param n_items number of items; used as k under \code{sem_df = "nk"} when
-#'   \code{sem_basis} says the SEM came from internal consistency.
-#' @param sem_basis how the study obtained its SEM: \code{"test_retest"} (across
-#'   occasions or raters: ICC, SD of differences, limits of agreement) or
-#'   \code{"internal_consistency"} (SD x sqrt(1 - alpha or omega)); anything else, or
-#'   blank, is \code{"unspecified"}. Under the default \code{sem_df = "n"} it changes no
-#'   number; under \code{sem_df = "nk"} it decides which k enters the degrees of freedom
-#'   (\code{n_items} for an internal-consistency SEM, \code{n_measurements} otherwise). A
-#'   pool mixing the two bases is flagged by \code{summary(flags = TRUE)}
-#'   (\code{[INFO] Pool mixes SEM bases}).
-#' @param sem_to_es \code{"log"} (default): the analysis scale is
-#'   \eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)} (metafor's \code{"SDLN"} at
-#'   \eqn{df = n - 1}); \code{"raw"}: the SEM itself, with the delta-method SE
-#'   \eqn{SEM/\sqrt{2\,df}}, kept for reproducing raw-scale pools.
-#' @param sem_df degrees of freedom behind the SEM's sampling variance: \code{"n"}
-#'   (default) \eqn{df = n - 1}; \code{"nk"} \eqn{df = (n - 1)(k - 1)}. See Details.
+#' @param sem Standard error of measurement, in the units of the instrument
+#' @param sem_se Standard error of the SEM, in the units of the instrument
+#' @param sem_ci_lo,sem_ci_up Bounds of the 95% confidence interval of the SEM, in the units
+#'   of the instrument
+#' @param n_sample Number of participants the SEM was estimated on
+#' @param n_measurements Number of occasions or raters (k) behind a test-retest or
+#'   inter-rater SEM, 2 when missing. It is used only under `sem_df = "nk"`
+#' @param n_items Number of items, used as k under `sem_df = "nk"` when `sem_basis` says
+#'   that the SEM comes from internal consistency
+#' @param sem_basis How the study obtained its SEM, `"test_retest"` (across occasions or
+#'   raters) or `"internal_consistency"` (from alpha or omega). Anything else, or a blank,
+#'   is `"unspecified"`. It changes no number under the default `sem_df = "n"`, and under
+#'   `"nk"` it decides which k enters the degrees of freedom
+#' @param sem_to_es Analysis scale, `"log"` (the default) or `"raw"`. `"log"` is
+#'   \eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as `"SDLN"` in metafor at
+#'   \eqn{df = n - 1}. `"raw"` is the SEM itself with the standard error
+#'   \eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale
+#' @param sem_df Degrees of freedom of the sampling variance of the SEM, `"n"` (the default)
+#'   for \eqn{n - 1} or `"nk"` for \eqn{(n - 1)(k - 1)} (see Details)
 #'
 #' @details
-#' An SEM is a standard deviation, so it is pooled on the log scale, where its sampling
-#' variance does not depend on the SEM itself (Nakagawa et al., 2015). On the raw scale
-#' the standard error is proportional to the SEM, and an inverse-variance pool leans
-#' towards the studies with the smallest SEMs. \code{\link{sem_backtransform}} returns a
-#' pooled log SEM to score units and gives the smallest detectable change at any level:
-#' SDC95, SDC90 and SDC67 are the same pooled SEM times 1.96 sqrt(2), 1.645 sqrt(2) and
-#' sqrt(2), so one meta-analysis is enough.
+#' An SEM is a standard deviation, in the units of the instrument (de Vet et al., 2006). It
+#' is pooled on the log scale, where its sampling variance does not depend on the SEM
+#' itself (Nakagawa et al., 2015).
 #'
-#' For a test-retest SEM on two occasions, both \code{sem_df} options give
-#' \eqn{df = n - 1}. They differ for an SEM from more occasions or raters, and above all
+#' On the raw scale the standard error is proportional to the SEM, so an inverse-variance
+#' pool leans towards the studies with the smallest SEMs.
+#'
+#' [sem_backtransform()] returns a pooled log SEM to score units and gives the smallest
+#' detectable change (SDC) at any level. SDC95, SDC90 and SDC67 are the same pooled SEM
+#' times \eqn{1.96\sqrt{2}}, \eqn{1.645\sqrt{2}} and \eqn{\sqrt{2}}, so one meta-analysis
+#' is enough.
+#'
+#' ## Degrees of freedom
+#' For a test-retest SEM on two occasions, both settings of `sem_df` give \eqn{n - 1}
+#' degrees of freedom. They differ for an SEM from more occasions or raters, and above all
 #' for one from alpha or omega, where the strict parallel-items model gives
-#' \eqn{df = (n - 1)(k - 1)} with k the number of items. That model is optimistic for
-#' skewed or binary items, where \code{"nk"} gives too small a standard error and can
-#' inflate the heterogeneity of a pool. The default \code{"n"} is conservative for
-#' Likert-type items, but it too can give too small a standard error for binary items
-#' that few respondents endorse, whose score distribution is strongly skewed.
-#' \code{"nk"} reproduces the strict model, as does
-#' \code{\link{compute_sem}(n_measurements = n_items)}.
+#' \eqn{(n - 1)(k - 1)} with k the number of items.
 #'
-#' The standard error comes from a reported \code{sem_se}, then from a reported
-#' interval (returned at its bounds), and otherwise from the degrees of freedom;
-#' \code{sem_se_source} says which, and \code{sem_natural} keeps the SEM in score
-#' units. On the log scale, the bounds of a reported interval take the same
-#' \eqn{1/(2\,df)} correction as the SEM, so the estimate stays inside the interval and
-#' the weight is unchanged.
+#' That model is optimistic for skewed or binary items, where `"nk"` gives too small a
+#' standard error and can inflate the heterogeneity of a pool. The default `"n"` is
+#' conservative for Likert-type items, but it too can give too small a standard error for
+#' binary items that few respondents endorse.
 #'
+#' `"nk"` reproduces the strict model, as does [compute_sem()] with
+#' `n_measurements = n_items`.
+#'
+#' ## Standard error
+#' The standard error comes from a reported `sem_se`, then from a reported interval, and
+#' otherwise from the degrees of freedom. The column `sem_se_source` says which, and
+#' `sem_natural` keeps the SEM in score units.
+#'
+#' A reported interval is returned at its bounds. On the log scale they take the same
+#' correction \eqn{1/(2\,df)} as the SEM, so the estimate stays inside the interval and the
+#' weight is unchanged.
+#'
+#' ## One instrument per pool
 #' An SEM is in the units of the instrument, so a pool must hold one version and one
-#' scoring of it (raw scores and T-scores cannot be pooled). The package cannot check
-#' this: split the analysis by version and scoring.
+#' scoring of it. Raw scores and T-scores, for example, cannot be pooled.
+#'
+#' The package cannot check this, so split the analysis by version and scoring.
 #'
 #' @references
 #' de Vet, H. C. W., Terwee, C. B., Knol, D. L., & Bouter, L. M. (2006). When to use
@@ -279,10 +284,9 @@
 #' ecological and evolutionary applications and beyond. Methods in Ecology and
 #' Evolution, 6(2), 143-152.
 #'
-#' @return A data.frame with the analysis-scale \code{sem}, \code{sem_se},
-#'   \code{sem_ci_lo}, \code{sem_ci_up}, the natural-scale \code{sem_natural}, the
-#'   \code{sem_df} used, \code{sem_se_source}, \code{sem_basis}, \code{sem_type},
-#'   \code{n_sample} and \code{info_used}.
+#' @return A data frame with the SEM on the analysis scale (`sem`, `sem_se`, `sem_ci_lo`,
+#'   `sem_ci_up`), the SEM in score units (`sem_natural`), the degrees of freedom used
+#'   (`sem_df`), `sem_se_source`, `sem_basis`, `sem_type`, `n_sample` and `info_used`
 #' @export es_from_sem
 #' @md
 #' @examples
@@ -314,19 +318,18 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
 
 #' Convert a smallest detectable change reported by a study
 #'
-#' Converts a reported SDC (also called MDC or minimal detectable change) back to the
-#' SEM it was computed from, \eqn{SEM = SDC / (z \sqrt{2})}, and hands it to the same
-#' analysis scale as \code{\link{es_from_sem}}.
+#' Converts a reported SDC, also called MDC or minimal detectable change, back to the SEM it
+#' was computed from, then puts it on the analysis scale of [es_from_sem()]
+#' \deqn{SEM = \frac{SDC}{z \sqrt{2}}}
 #'
 #' @inheritParams es_from_sem
-#' @param sdc smallest detectable change, in the instrument's units
-#' @param sdc_level its confidence level: 95, 90 or 67 (or 0.95, 0.90, 0.67). The MDC67
-#'   convention is \eqn{\sqrt{2} \times SEM}, so 67/68 read as z = 1. A missing level is
-#'   read as 95%, and \code{summary(flags = TRUE)} says so
-#'   (\code{[INFO] 'sdc' reported without 'sdc_level'}).
-#' @param sdc_ci_lo,sdc_ci_up 95% confidence interval of the SDC (optional), rescaled
-#'   with it.
-#' @return As \code{\link{es_from_sem}}, with \code{info_used = "sdc"}.
+#' @param sdc Smallest detectable change, in the units of the instrument
+#' @param sdc_level Confidence level of the SDC, 95, 90 or 67 (or 0.95, 0.90, 0.67). The
+#'   MDC67 is \eqn{\sqrt{2} \times SEM}, so 67 and 68 are read as z = 1. A missing level is
+#'   read as 95%, and `summary(flags = TRUE)` says so
+#' @param sdc_ci_lo,sdc_ci_up Bounds of the 95% confidence interval of the SDC (optional),
+#'   rescaled with it
+#' @return As [es_from_sem()], with `info_used = "sdc"`
 #' @export es_from_sdc
 #' @md
 #' @examples
@@ -359,12 +362,15 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
 
 #' Convert the SD of test-retest differences or limits of agreement
 #'
-#' \eqn{SEM = SD_{diff} / \sqrt{2}}, the consistency-type SEM of de Vet et al. (2006).
+#' Converts the SD of the differences between two occasions into the consistency SEM (de
+#' Vet et al., 2006)
+#' \deqn{SEM = \frac{SD_{diff}}{\sqrt{2}}}
+#'
 #' When only the 95% limits of agreement are reported, \eqn{SD_{diff}} is recovered as
-#' \eqn{(LoA_{up} - LoA_{lo}) / (2 \times 1.96)}; the limits' centre, the mean
-#' difference, is the systematic bias between occasions and does not enter the SEM
-#' (the width of the limits does not depend on it).
-#' Two occasions, so \eqn{df = n - 1} whatever \code{sem_df} says.
+#' \eqn{(LoA_{up} - LoA_{lo}) / (2 \times 1.96)}. The centre of the limits, the mean
+#' difference, is the systematic bias between occasions and does not enter the SEM.
+#'
+#' With two occasions, \eqn{df = n - 1} whatever `sem_df` says.
 #'
 #' @references
 #' de Vet, H. C. W., Terwee, C. B., Knol, D. L., & Bouter, L. M. (2006). When to use
@@ -372,10 +378,10 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
 #' 1033-1039.
 #'
 #' @inheritParams es_from_sem
-#' @param sd_diff standard deviation of the test-retest differences
+#' @param sd_diff SD of the differences between the two occasions
 #' @param loa_lo,loa_up 95% Bland-Altman limits of agreement of the differences
-#' @return As \code{\link{es_from_sem}}, with \code{info_used = "sd_diff"},
-#'   \code{sem_basis = "test_retest"} and \code{sem_type = "consistency"}.
+#' @return As [es_from_sem()], with `info_used = "sd_diff"`, `sem_basis = "test_retest"` and
+#'   `sem_type = "consistency"`
 #' @export es_from_sd_diff
 #' @md
 #' @examples
@@ -593,39 +599,39 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 
 #' Back-transform a pooled SEM and its smallest detectable change
 #'
-#' Maps estimates on the \code{measure = "sem"} analysis scale back to the SEM in score
-#' units, with the confidence and prediction intervals, and derives the smallest
-#' detectable change \eqn{SDC = z \sqrt{2} \times SEM} at the requested level. The SDC is a
-#' known multiple of the SEM, so its intervals are the SEM intervals rescaled: SDC95,
-#' SDC90 and SDC67 need one meta-analysis, not three.
+#' Brings estimates of the analysis scale of `measure = "sem"` back to the SEM in score
+#' units, with the confidence and prediction intervals. It also gives the smallest
+#' detectable change \eqn{SDC = z \sqrt{2} \times SEM} at the requested level.
 #'
-#' @param x estimates on the analysis scale, an intercept-only \code{metafor::rma} fit, or
-#'   \code{predict()} output from one. A fit with one between-study variance per level of a
-#'   factor (such as \code{struct = "DIAG"}) or a location-scale model (\code{rma()} with
-#'   \code{scale}) is refused, as in \code{\link{sdc_mic_probability}}.
-#' @param ci_lo,ci_up confidence bounds on the analysis scale, when \code{x} is numeric.
-#' @param level confidence level of the SDC: 0.95 (default), 0.90, or 0.67 for the MDC67
-#'   (\eqn{\sqrt{2} \times SEM}); percentages are accepted.
-#' @param sem_to_es the analysis scale the estimates are on, as passed to
-#'   \code{\link{convert_df}}: \code{"log"} (default) or \code{"raw"}.
+#' The SDC is a known multiple of the SEM, so its intervals are the SEM intervals rescaled.
+#' SDC95, SDC90 and SDC67 therefore need one meta-analysis, not three.
+#'
+#' @param x Estimates on the analysis scale, an intercept-only `metafor::rma()` fit, or the
+#'   `predict()` output of one. A fit with one between-study variance per level of a factor
+#'   (such as `struct = "DIAG"`) or a location-scale model (`rma()` with `scale`) is
+#'   refused, as in [sdc_mic_probability()]
+#' @param ci_lo,ci_up Confidence bounds on the analysis scale, when `x` is numeric
+#' @param level Confidence level of the SDC, 0.95 (the default), 0.90, or 0.67 for the MDC67
+#'   (\eqn{\sqrt{2} \times SEM}). Percentages are accepted
+#' @param sem_to_es Analysis scale of the estimates, as passed to [convert_df()], `"log"`
+#'   (the default) or `"raw"`
 #' @inheritParams reliability_backtransform
-#' @param z the critical value behind the SDC multiplier \eqn{z \sqrt{2}}. By default it
-#'   is the normal quantile of \code{level} (1.96, 1.6449, and exactly 1 for the MDC67).
-#'   Give it explicitly to reproduce a report that rounds it, such as an MDC90 computed
-#'   with 1.64; \code{level} is then returned as the level that \code{z} implies.
-#' @return A data.frame: \code{sem}, \code{sem_ci_lo}, \code{sem_ci_up}, \code{sdc},
-#'   \code{sdc_ci_lo}, \code{sdc_ci_up}, and, when \code{x} carries them, the prediction
-#'   bounds \code{sem_pi_lo}, \code{sem_pi_up}, \code{sdc_pi_lo}, \code{sdc_pi_up}.
+#' @param z Critical value behind the SDC multiplier \eqn{z \sqrt{2}}. By default it is the
+#'   normal quantile of `level` (1.96, 1.6449, and exactly 1 for the MDC67). Give it to
+#'   reproduce a report that rounds it, such as an MDC90 computed with 1.64, and `level` is
+#'   then returned as the level that `z` implies
+#' @return A data frame with `sem`, `sem_ci_lo`, `sem_ci_up`, `sdc`, `sdc_ci_lo` and
+#'   `sdc_ci_up`, and, when `x` carries them, the prediction bounds `sem_pi_lo`,
+#'   `sem_pi_up`, `sdc_pi_lo` and `sdc_pi_up`
 #' @details
-#' To reproduce a published meta-analysis of the MDC95 on the raw scale, with Wald
-#' intervals and a normal prediction interval (for example Wang et al., 2026, on the
-#' PHQ-9), enter each study's SDC and interval (\code{sdc}, \code{sdc_level},
-#' \code{sdc_ci_lo}, \code{sdc_ci_up}) in
-#' \code{convert_df(measure = "sem", sem_to_es = "raw")}, fit
-#' \code{metafor::rma(method = "REML", test = "z")}, and call this function with
-#' \code{sem_to_es = "raw"} and \code{pi_type = "default"} (and \code{z = 1.64} for an
-#' MDC90 computed with 1.64). A standard error that a study bootstrapped from its own
-#' data cannot be reproduced without that study's interval.
+#' To reproduce a meta-analysis of the MDC95 on the raw scale with Wald intervals and a
+#' normal prediction interval, such as that of Wang et al. (2026) on the PHQ-9, enter the
+#' SDC of each study and its interval in `convert_df(measure = "sem", sem_to_es = "raw")`.
+#' Fit `metafor::rma(method = "REML", test = "z")`, then call this function with
+#' `sem_to_es = "raw"` and `pi_type = "default"`.
+#'
+#' An MDC90 computed with 1.64 also needs `z = 1.64`. A standard error that a study
+#' bootstrapped from its own data cannot be reproduced without the interval of that study.
 #' @references
 #' Higgins, J. P. T., Thompson, S. G., & Spiegelhalter, D. J. (2009). A re-evaluation of
 #' random-effects meta-analysis. Journal of the Royal Statistical Society: Series A,
@@ -697,46 +703,47 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 #' Estimate how often the SDC is below the minimal important change
 #'
 #' COSMIN rates measurement error "+" when the smallest detectable change (SDC) is below
-#' the minimal important change (MIC). Comparing the pooled SDC with the MIC answers
-#' that for the average population only. This function reads the whole distribution of
-#' true SEMs in a pool of SEMs from \code{\link{convert_df}} (\code{measure = "sem"}),
-#' and returns, for each MIC, the share of populations whose true SDC is below it.
+#' the minimal important change (MIC). Comparing the pooled SDC with the MIC answers that
+#' for the average population only.
 #'
-#' @param x an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of SEM
-#'   estimates from \code{convert_df(measure = "sem")}. As in
-#'   \code{\link{reliability_heterogeneity}}, the variances of nested random effects are
-#'   added, and a fit with one between-study variance per level of a factor, or a
-#'   location-scale model (\code{rma()} with \code{scale}), is refused.
-#' @param mic one or more minimal important changes, in score units (the metric of the
-#'   SEM: raw score, not a T-score, unless the SEMs are).
-#' @param level,z the confidence level of the SDC and its critical value, as in
-#'   \code{\link{sem_backtransform}} (\code{level = 0.95} gives the SDC95; \code{z}
-#'   overrides the quantile, for example 1.64 for an MDC90).
-#' @param sem_to_es the analysis scale of \code{x}: \code{"log"} (default) or \code{"raw"}.
-#' @param pi_type the prediction interval, as in \code{\link{sem_backtransform}}
-#'   (\code{"riley"} by default: t with k - 2 degrees of freedom). \code{p_below_new}
-#'   uses a t distribution with k - 2 degrees of freedom under \code{"riley"}, and the
-#'   normal distribution otherwise.
+#' This function reads the whole distribution of true SEMs in a pool of SEMs from
+#' [convert_df()] (`measure = "sem"`). For each MIC, it returns the share of populations in
+#' which the true SDC is below it.
+#'
+#' @param x Intercept-only `metafor::rma()` or `rma.mv()` fit of SEM estimates from
+#'   `convert_df(measure = "sem")`. As in [reliability_heterogeneity()], the variances of
+#'   nested random effects are added, and a fit with one between-study variance per level
+#'   of a factor, or a location-scale model (`rma()` with `scale`), is refused
+#' @param mic One or more minimal important changes, in the units of the SEMs (raw scores,
+#'   not T-scores, unless the SEMs are)
+#' @param level,z Confidence level of the SDC and its critical value, as in
+#'   [sem_backtransform()]. `level = 0.95` gives the SDC95, and `z` overrides the quantile,
+#'   for example 1.64 for an MDC90
+#' @param sem_to_es Analysis scale of `x`, `"log"` (the default) or `"raw"`
+#' @param pi_type Prediction interval, as in [sem_backtransform()]. `"riley"` (the default)
+#'   uses a t distribution with k - 2 degrees of freedom. `p_below_new` uses that t
+#'   distribution under `"riley"` and the normal distribution otherwise
 #'
 #' @details
-#' With the true log SEMs normal around the pooled \eqn{\mu} with SD \eqn{\tau}, the
-#' share of populations whose true SDC is below the MIC is
+#' With the true log SEMs normal around the pooled \eqn{\mu} with SD \eqn{\tau}, the share
+#' of populations in which the true SDC is below the MIC is (Mathur and VanderWeele, 2019)
 #' \deqn{\Phi\{(\ln(MIC / (z\sqrt{2})) - \mu) / \tau\}}
-#' (Mathur and VanderWeele 2019). \code{p_below_new} adds the uncertainty of \eqn{\mu}
-#' for a new population (t with k - 2 degrees of freedom under \code{pi_type =
-#' "riley"}), and \code{p_below_calibrated} counts the calibrated study estimates (Wang
-#' and Lee 2019), which do not assume normality but move in steps of 1/k and use the
-#' fit's own tau^2. As for \code{\link{reliability_heterogeneity}}, do not interpret the
-#' calibrated share below about ten studies.
 #'
-#' The MIC has to come from anchor-based studies of the same instrument, version and
-#' metric, in a comparable population; the package cannot supply it.
+#' `p_below_new` adds the uncertainty of \eqn{\mu} for a new population, with t on k - 2
+#' degrees of freedom under `pi_type = "riley"`. `p_below_calibrated` counts the calibrated
+#' study estimates (Wang and Lee, 2019).
 #'
-#' @return A data.frame with one row per MIC: \code{mic}, \code{k}, the pooled
-#'   \code{sdc} with \code{sdc_ci_lo}, \code{sdc_ci_up}, \code{sdc_pi_lo},
-#'   \code{sdc_pi_up}, \code{level}, \code{pooled_below} (the COSMIN comparison of the
-#'   pooled SDC with the MIC), \code{p_below}, \code{p_below_new} and
-#'   \code{p_below_calibrated}.
+#' The calibrated share does not assume normality, but it moves in steps of 1/k and uses the
+#' tau^2 of the fit. As for [reliability_heterogeneity()], do not read it below about ten
+#' studies.
+#'
+#' The MIC must come from anchor-based studies of the same instrument, version and metric,
+#' in a comparable population. The package cannot supply it.
+#'
+#' @return A data frame with one row per MIC, with `mic`, `k`, the pooled `sdc` and its
+#'   `sdc_ci_lo`, `sdc_ci_up`, `sdc_pi_lo` and `sdc_pi_up`, `level`, `pooled_below` (the
+#'   COSMIN comparison of the pooled SDC with the MIC), `p_below`, `p_below_new` and
+#'   `p_below_calibrated`
 #'
 #' @references
 #' Mathur, M. B., & VanderWeele, T. J. (2019). New metrics for meta-analyses of
@@ -746,6 +753,7 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 #' and predictive distributions: summarizing meta-analyses beyond means and confidence
 #' intervals. Research Synthesis Methods, 10(2), 255-266.
 #'
+#' @md
 #' @export sdc_mic_probability
 #' @examples
 #' \donttest{

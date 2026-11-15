@@ -7,28 +7,32 @@
 es_from_sd_diff(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log")
 }
 \arguments{
-\item{sd_diff}{standard deviation of the test-retest differences}
+\item{sd_diff}{SD of the differences between the two occasions}
 
 \item{loa_lo, loa_up}{95\% Bland-Altman limits of agreement of the differences}
 
-\item{n_sample}{number of participants the SEM was estimated on}
+\item{n_sample}{Number of participants the SEM was estimated on}
 
-\item{sem_to_es}{\code{"log"} (default): the analysis scale is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)} (metafor's \code{"SDLN"} at
-\eqn{df = n - 1}); \code{"raw"}: the SEM itself, with the delta-method SE
-\eqn{SEM/\sqrt{2\,df}}, kept for reproducing raw-scale pools.}
+\item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
+\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
+\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
+\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
 }
 \value{
-As \code{\link{es_from_sem}}, with \code{info_used = "sd_diff"},
-\code{sem_basis = "test_retest"} and \code{sem_type = "consistency"}.
+As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used = "sd_diff"}, \code{sem_basis = "test_retest"} and
+\code{sem_type = "consistency"}
 }
 \description{
-\eqn{SEM = SD_{diff} / \sqrt{2}}, the consistency-type SEM of de Vet et al. (2006).
+Converts the SD of the differences between two occasions into the consistency SEM (de
+Vet et al., 2006)
+\deqn{SEM = \frac{SD_{diff}}{\sqrt{2}}}
+}
+\details{
 When only the 95\% limits of agreement are reported, \eqn{SD_{diff}} is recovered as
-\eqn{(LoA_{up} - LoA_{lo}) / (2 \times 1.96)}; the limits' centre, the mean
-difference, is the systematic bias between occasions and does not enter the SEM
-(the width of the limits does not depend on it).
-Two occasions, so \eqn{df = n - 1} whatever \code{sem_df} says.
+\eqn{(LoA_{up} - LoA_{lo}) / (2 \times 1.96)}. The centre of the limits, the mean
+difference, is the systematic bias between occasions and does not enter the SEM.
+
+With two occasions, \eqn{df = n - 1} whatever \code{sem_df} says.
 }
 \examples{
 es_from_sd_diff(sd_diff = 3.0, n_sample = 80)

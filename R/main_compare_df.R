@@ -3,39 +3,40 @@
 #' Compares two datasets extracted independently by two reviewers during a
 #' systematic review and returns the rows that differ.
 #'
-#' @param df_extractor_1 a first dataset. Differences with the second dataset will be flagged in green.
-#' @param df_extractor_2 a second dataset. Differences with the first dataset will be flagged in red.
-#' @param tolerance numeric differences within this tolerance are not flagged
-#'   (default 0: every difference is flagged). It does not apply to categorical
-#'   columns.
-#' @param tolerance_type how `tolerance` is read: `"ratio"` (default; relative to
-#'   the value) or `"difference"` (as an absolute difference).
-#' @param output type of object returned (see the Value section): `"html"`
-#'   (default), `"html2"`, `"wide"`, `"long"` or `"xlsx"`.
-#' @param file_name name of the Excel file created when `output = "xlsx"`
-#'   (default `"comparison.xlsx"`).
-#' @param ordering_columns names of the columns used to reorder the two datasets
-#'   before the comparison.
+#' @param df_extractor_1 First dataset. Its differences with the second are shown in green
+#' @param df_extractor_2 Second dataset. Its differences with the first are shown in red
+#' @param tolerance Numeric differences within this tolerance are not flagged (default 0,
+#'   every difference is flagged). It does not apply to categorical columns
+#' @param tolerance_type How `tolerance` is read. `"ratio"` (the default) reads it relative
+#'   to the value, and `"difference"` as an absolute difference
+#' @param output Type of object returned (see the Value section), `"html"` (the default),
+#'   `"html2"`, `"wide"`, `"long"` or `"xlsx"`
+#' @param file_name Name of the Excel file created when `output = "xlsx"` (default
+#'   `"comparison.xlsx"`)
+#' @param ordering_columns Names of the columns used to reorder the two datasets before the
+#'   comparison
 #'
 #' @details
-#' `compare_df()` is a wrapper of several functions of the 'compareDF' package.
+#' `compare_df()` wraps several functions of the compareDF package.
 #'
 #' @return
-#' The rows that include a difference (all identical rows are removed), in one
-#' of several forms:
-#' 1. \code{output="xlsx"} writes an Excel file (a message gives its location) and returns whatever \code{compareDF::create_output_table()} returns for that type, not the difference frame.
-#' 1. \code{output="html"} (the default) returns an \code{htmlTable} object (a character string of html, displayed in the viewer pane); no file is written.
-#' 1. \code{output="html2"} displays the same table through the RStudio viewer (only useful when \code{"html"} did not make the pane appear).
-#' 1. \code{output="wide"} returns a wide dataframe, one row per differing row of the sheets, with each compared column duplicated as \code{<column>_new} (the value in \code{df_extractor_1}) and \code{<column>_old} (the value in \code{df_extractor_2}).
-#' 1. \code{output="long"} returns a long dataframe, two rows per differing row (one per extractor, named in \code{chng_type}), with the differing cells shown.
+#' The rows that include a difference, identical rows being removed, in one of several
+#' forms.
 #'
-#' When the two sheets agree (exactly, or within \code{tolerance}), a message says
-#' so and an empty \code{data.frame()} is returned invisibly.
+#' | `output` | Returns |
+#' |---|---|
+#' | `"html"` (the default) | An `htmlTable` object, a character string of html shown in the viewer pane. No file is written |
+#' | `"html2"` | The same table through the RStudio viewer, useful only when `"html"` did not open the pane |
+#' | `"wide"` | A wide data frame with one row per differing row, each compared column duplicated as `<column>_new` (the value in `df_extractor_1`) and `<column>_old` (the value in `df_extractor_2`) |
+#' | `"long"` | A long data frame with two rows per differing row, one per extractor (named in `chng_type`), with the differing cells shown |
+#' | `"xlsx"` | An Excel file, with a message giving its location. The function returns what `compareDF::create_output_table()` returns for that type, not the difference frame |
 #'
-#' The row key created for the comparison is named \code{rowname}, and a
-#' multi-column \code{ordering_columns} key is stored as \code{ID_metaConvert}; sheets
-#' carrying columns with either name are refused. \code{ordering_columns} must not
-#' contain missing values and must identify each row uniquely.
+#' When the two sheets agree, exactly or within `tolerance`, a message says so and an empty
+#' `data.frame()` is returned invisibly.
+#'
+#' The row key created for the comparison is named `rowname`, and a key of several
+#' `ordering_columns` is stored as `ID_metaConvert`. Sheets with a column of either name are
+#' refused, and `ordering_columns` must have no missing value and identify each row.
 #'
 #' @md
 #'
@@ -53,7 +54,6 @@
 #'   df_extractor_2 = df.compare2,
 #'   ordering_columns = c("author", "year")
 #' )
-
 compare_df <- function(df_extractor_1, df_extractor_2,
                        ordering_columns = NULL,
                        tolerance = 0,

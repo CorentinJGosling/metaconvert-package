@@ -20,33 +20,35 @@ es_from_or(
 )
 }
 \arguments{
-\item{or}{odds ratio value}
+\item{or}{Odds ratio}
 
-\item{logor}{log odds ratio value}
+\item{logor}{Log odds ratio}
 
-\item{n_cases}{number of cases/events}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
-\item{n_controls}{number of controls/no-event}
+\item{n_controls}{Number of controls (participants without the event) in the two groups
+together}
 
-\item{n_sample}{total number of participants in the sample}
+\item{n_sample}{Total number of participants}
 
-\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
+\item{small_margin_prop}{Smallest of the four proportions given by the margins of the
+2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group. Required by
-\code{or_to_rr = "grant"}, and for the risk difference and the NNT. With
-\code{or_to_rr = "metaumbrella_exp"}, it also lets the 2x2 table be solved exactly,
-which is required when \code{n_exp == n_nexp}. It is never derived from other columns.}
+\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
+\code{or_to_rr = "grant"}, the risk difference and the NNT, and with \code{or_to_rr =
+"metaumbrella_exp"} it lets the 2x2 table be solved exactly, as needed when
+\code{n_exp == n_nexp}. It is never derived from other columns}
 
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
-(default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
+\item{or_to_cor}{Formula that converts an odds ratio into a correlation, \code{"bonett"} (the
+default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{or_to_rr}{formula used to convert the OR into a risk ratio:
-\code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"} or
-\code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
+\item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
+\code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
+or \code{"dipietrantonj"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
 \item{reverse_or}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -73,34 +75,33 @@ input used.
 Convert an odds ratio
 }
 \details{
-This function computes the standard error of the log odds ratio.
-Risk ratio (RR), Cohen's d (D), Hedges' g (G) and correlation coefficients (R/Z)
-are converted from the odds ratio value.
+The function computes the standard error of the log odds ratio, then the risk ratio
+(RR), the Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) as
+\code{\link[=es_from_or_se]{es_from_or_se()}}.
+\subsection{Standard error}{
 
-To obtain the standard error of the log OR, the function enumerates every 2x2 table
-compatible with the OR and the numbers of cases and controls, and takes the mean of their log-OR
-variances; the returned standard error is the square root of that mean. This is an
-approximation: ask the study authors for the standard error, or for the raw counts,
-before relying on it (see Note).
+With \code{n_exp} and \code{n_nexp} beside \code{n_cases} or \code{n_controls}, the four margins determine
+the 2x2 table, and the standard error is the Woolf standard error of that table.
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_or_se]{es_from_or_se()}}.
-The risk ratio read from a reconstructed table assumes that its margins were observed
-(a cohort study, a trial or a cross-sectional sample). For a case-control study, whose
-numbers of cases and controls are set by the design, only the OR is estimable: use
-\code{or_to_rr = "transpose"} for a rare outcome, or \code{"grant"} with the risk of the outcome
-among the non-exposed in the source population (\code{baseline_risk}).
+Otherwise the function averages the variance of the log odds ratio over every 2x2 table
+compatible with the odds ratio and the numbers of cases and controls (Gosling et al.,
+2023). Near-empty tables, with a very large variance, count as much as plausible ones,
+so this standard error is too wide and the study gets too little weight.
+
+Prefer \code{\link[=es_from_or_se]{es_from_or_se()}}, \code{\link[=es_from_or_ci]{es_from_or_ci()}} or \code{\link[=es_from_or_pval]{es_from_or_pval()}} whenever the study
+reports a standard error, a confidence interval or a p-value. \code{\link[=convert_df]{convert_df()}} skips this
+function on any row that reports an SE or a CI.
 }
-\note{
-When \code{n_exp} and \code{n_nexp} are supplied beside \code{n_cases} (or \code{n_controls}), the four
-margins determine the 2x2 table, and the standard error is the Woolf SE of that table.
-Otherwise the standard error is imputed, and it is too wide. The function averages the
-log-OR variance over every table compatible with the OR and the case/control margins,
-and near-empty tables, whose variance is very large, count as much as plausible ones.
-Such a study gets too little weight in the pool.
 
-Prefer \code{\link[=es_from_or_se]{es_from_or_se()}}, \code{\link[=es_from_or_ci]{es_from_or_ci()}} or \code{\link[=es_from_or_pval]{es_from_or_pval()}} whenever the source
-reports a standard error, a confidence interval or a p-value. \code{\link[=convert_df]{convert_df()}} does this
-automatically: it skips this function for any row that reports an SE or a CI.
+\subsection{Risk ratio}{
+
+The risk ratio read from a rebuilt table assumes that its margins were observed, as in a
+cohort study, a trial or a cross-sectional sample. In a case-control study the design
+sets the numbers of cases and controls, so only the odds ratio is estimable.
+
+Use \code{or_to_rr = "transpose"} there for a rare outcome, or \code{"grant"} with the risk of the
+outcome among the non-exposed in the source population (\code{baseline_risk}).
+}
 }
 \examples{
 es_or_guess <- es_from_or(or = 0.5, n_cases = 210, n_controls = 220)

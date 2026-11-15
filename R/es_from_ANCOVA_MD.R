@@ -1,7 +1,7 @@
 #' Convert an ANCOVA mean difference and its adjusted SD
 #'
-#' @param ancova_md adjusted mean difference between two independent groups
-#' @param ancova_md_sd covariate-adjusted pooled within-group standard deviation
+#' @param ancova_md Adjusted mean difference between the two groups
+#' @param ancova_md_sd Adjusted (residual) SD pooled within the groups
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -19,23 +19,25 @@
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first computes an "adjusted" Cohen's d (D), Hedges' g (G)
-#' from the adjusted mean difference (MD).
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+#' The function computes an adjusted Cohen's d (D) and Hedges' g (G) from the adjusted mean
+#' difference (MD). The odds ratio (OR) and the correlations (R, Z) are converted from the
+#' Cohen's d as in [es_from_cohen_d_adj()].
 #'
-#' The standard error of the adjusted MD and its confidence interval are:
+#' ## Mean difference
+#' The interval of the mean difference uses the t distribution with
+#' \eqn{n\_exp + n\_nexp - 2 - n\_cov\_ancova} degrees of freedom
 #' \deqn{md\_se = ancova\_md\_sd * \sqrt{\frac{1}{n\_exp} + \frac{1}{n\_nexp}}}
-#' \deqn{md\_lo = md - md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
-#' \deqn{md\_up = md + md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
 #'
-#' Cohen's d is standardized on the unadjusted pooled SD, recovered with eq. 12.24 of
-#' Borenstein (2009):
+#' ## Cohen's d
+#' The unadjusted pooled SD is recovered with eq. 12.24 of Borenstein (2009), and the
+#' Cohen's d is standardized by it (Borenstein, 2009, table 12.3)
 #' \deqn{md\_sd = \frac{ancova\_md\_sd}{\sqrt{1 - cov\_outcome\_r^2}}}
-#'
-#' Cohen's d is then (Borenstein, 2009, table 12.3):
 #' \deqn{d = \frac{ancova\_md}{md\_sd}}
 #'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
+#' ## Balance on the covariate
+#' The standard error assumes that the groups were balanced on the covariate. When they were
+#' not, it is slightly too small and the study gets a little too much weight, while the
+#' effect size is unaffected (Lai and Kelley, 2012).
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -54,11 +56,6 @@
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
-#'
-#' @note
-#' The standard error assumes the two groups were balanced on the covariate; when they
-#' were not, it is slightly too small and the study carries a little too much weight.
-#' The effect size itself is unaffected. See Lai and Kelley (2012).
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -132,8 +129,8 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 
 #' Convert an ANCOVA mean difference and its standard error
 #'
-#' @param ancova_md adjusted mean difference between two independent groups
-#' @param ancova_md_se covariate-adjusted standard error of the mean difference
+#' @param ancova_md Adjusted mean difference between the two groups
+#' @param ancova_md_se Standard error of the adjusted mean difference
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -151,12 +148,15 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the mean difference (MD) standard error into a standard deviation,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_md_sd}} function.
-#'
-#' The standard error is converted into a standard deviation with:
+#' The function converts the standard error of the adjusted mean difference into an SD, then
+#' computes the effect sizes as [es_from_ancova_md_sd()]
 #' \deqn{ancova\_md\_sd =\frac{ancova\_md\_se}{\sqrt{1 / n\_exp + 1 / n\_nexp}}}
-#' Calculations of the \code{\link{es_from_ancova_md_sd}()} are then applied.
+#'
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated.
+#'
+#' Prefer [es_from_ancova_md_sd()] when the residual SD is reported.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -175,12 +175,6 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
-#'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated. Prefer
-#' \code{\link{es_from_ancova_md_sd}()} when the residual standard deviation is
-#' reported.
 #'
 #' @export es_from_ancova_md_se
 #'
@@ -230,9 +224,9 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 
 #' Convert an ANCOVA mean difference and its 95% CI
 #'
-#' @param ancova_md adjusted mean difference between two independent groups
-#' @param ancova_md_ci_lo lower bound of the covariate-adjusted 95% CI of the mean difference
-#' @param ancova_md_ci_up upper bound of the covariate-adjusted 95% CI of the mean difference
+#' @param ancova_md Adjusted mean difference between the two groups
+#' @param ancova_md_ci_lo Lower bound of the 95% CI of the adjusted mean difference
+#' @param ancova_md_ci_up Upper bound of the 95% CI of the adjusted mean difference
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -250,19 +244,16 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the mean difference (MD) 95% CI into a standard error,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_md_se}} function.
-#'
-#' The 95% CI is converted into a standard error with the t distribution on the error
-#' degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3):
+#' The function converts the 95% CI of the adjusted mean difference into a standard error,
+#' with the t distribution on the error degrees of freedom of the ANCOVA (Borenstein, 2009,
+#' table 12.3). It then computes the effect sizes as [es_from_ancova_md_se()]
 #' \deqn{md\_se = \frac{ancova\_md\_ci\_up - ancova\_md\_ci\_lo}{(2 * qt(0.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova))}}
-#' Calculations of the \code{\link{es_from_ancova_md_se}()} are then applied.
 #'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated. Prefer
-#' \code{\link{es_from_ancova_md_sd}()} when the residual standard deviation is
-#' reported.
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated.
+#'
+#' Prefer [es_from_ancova_md_sd()] when the residual SD is reported.
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -342,8 +333,8 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 
 #' Convert an ANCOVA mean difference and its p-value
 #'
-#' @param ancova_md adjusted mean difference between two independent groups
-#' @param ancova_md_pval p-value (two-tailed) of the adjusted mean difference
+#' @param ancova_md Adjusted mean difference between the two groups
+#' @param ancova_md_pval Two-sided p-value of the adjusted mean difference
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -361,14 +352,17 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the mean difference (MD) p-value into a standard error,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_md_se}()} function.
-#'
-#' The p-value is converted into a t statistic on the error degrees of freedom of the
-#' ANCOVA (Borenstein, 2009, table 12.3), and then into a standard error:
+#' The function converts the p-value into a t statistic on the error degrees of freedom of
+#' the ANCOVA (Borenstein, 2009, table 12.3), and the t statistic into a standard error. It
+#' then computes the effect sizes as [es_from_ancova_md_se()]
 #' \deqn{t = qt(p = \frac{ancova\_md\_pval}{2}, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 #' \deqn{ancova\_md\_se = | \frac{ancova\_md}{t} |}
-#' Calculations of the \code{\link{es_from_ancova_md_se}()} are then applied.
+#'
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated.
+#'
+#' Prefer [es_from_ancova_md_sd()] when the residual SD is reported.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -387,12 +381,6 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
-#'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated. Prefer
-#' \code{\link{es_from_ancova_md_sd}()} when the residual standard deviation is
-#' reported.
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.

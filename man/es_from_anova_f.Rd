@@ -14,7 +14,7 @@ es_from_anova_f(
 )
 }
 \arguments{
-\item{anova_f}{ANOVA F-value (one-way, binary predictor).}
+\item{anova_f}{F statistic of a one-way ANOVA of two groups}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -52,20 +52,16 @@ input used.
 Convert the F statistic of a one-way ANOVA
 }
 \details{
-This function converts the F-value (one-way, binary predictor) into a t-value,
-and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
-
-The F-value is converted into a t-value with (Borenstein, 2009, table 12.1):
+The function converts the F statistic into a t statistic (Borenstein, 2009, table 12.1),
+then computes the effect sizes as \code{\link[=es_from_student_t]{es_from_student_t()}}
 \deqn{student\_t = \sqrt{anova\_f}}
-Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 
-The identity
-\eqn{\sqrt{F} = |t|} holds only when the F-test has a single numerator degree of freedom,
-i.e. a one-way ANOVA comparing exactly two groups (a binary predictor). Supplying an
-omnibus F from a factor with three or more levels (numerator df > 1) produces a
-meaningless effect size and is not detected by the function. In addition, \eqn{\sqrt{F}}
-discards the sign of the effect, so the generated effect sizes are always non-negative;
-use \code{reverse_anova_f} to encode direction.
+The identity \eqn{\sqrt{F} = |t|} holds only for an F test with one numerator degree of
+freedom, a one-way ANOVA of exactly two groups. An omnibus F of a factor with three or
+more levels gives a meaningless effect size, and the function cannot detect it.
+
+The square root drops the sign of the effect, so the effect sizes are positive. Use
+\code{reverse_anova_f} to give the direction.
 }
 \examples{
 es_from_anova_f(anova_f = 2.01, n_exp = 20, n_nexp = 22)

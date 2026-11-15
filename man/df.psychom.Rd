@@ -18,7 +18,7 @@ measurement instruments. Designed to demonstrate the psychometric functions of
 the metaConvert package.
 }
 \details{
-The dataset contains studies reporting:
+The dataset contains studies that report
 \itemize{
   \item Internal consistency (Cronbach's alpha)
   \item Test-retest reliability (ICC)

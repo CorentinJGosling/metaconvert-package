@@ -15,7 +15,7 @@ es_from_paired_t_single_group(
 )
 }
 \arguments{
-\item{paired_t_exp}{paired t-test statistic (pre-post comparison) for the group.}
+\item{paired_t_exp}{Paired t statistic of the group, comparing baseline and follow-up}
 
 \item{n_exp}{Number of participants in the group}
 
@@ -61,41 +61,29 @@ mean difference, when it can be computed, in the \code{mdw} columns
 Convert the paired t statistic of a single group
 }
 \details{
-This function converts a paired t-test statistic from a single group
-into a within-group Cohen's d (dw) and Hedges' g (gw).
+The function converts the paired t statistic of one group into a within-group Cohen's d
+(Dw) and Hedges' g (Gw). The odds ratio (OR) and the correlations (R, Z) are converted
+from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Standardizers}{
 
-The paired t-test statistic is related to the mean difference and standard error of difference:
-\deqn{t\_paired = \frac{mean\_diff}{SE\_diff}}
+With \code{"cooper"} (the default, also \code{"morris_drm"}), the change is standardized on the
+raw-score metric (Morris and DeShon, 2002). The estimate depends on the pre-post
+correlation, 0.8 when missing
+\deqn{d\_rm = paired\_t\_exp \times \sqrt{\frac{2(1 - r)}{n\_exp}} \qquad var(d\_rm) = \frac{2(1 - r)}{n\_exp} + \frac{d\_rm^2}{2 n\_exp}}
 
-where:
-\deqn{SE\_diff = \frac{SD\_diff}{\sqrt{n}}}
-\deqn{SD\_diff = \sqrt{SD\_pre^2 + SD\_post^2 - 2 \times r \times SD\_pre \times SD\_post}}
+With \code{"morris_dz"}, the change is divided by the SD of the change, and the pre-post
+correlation is not used
+\deqn{d\_z = \frac{paired\_t\_exp}{\sqrt{n\_exp}} \qquad var(d\_z) = \frac{1}{n\_exp} + \frac{d\_z^2}{2 n\_exp}}
 
-With the default \code{pre_post_to_smd = "cooper"} (alias \code{"morris_drm"}), the change is
-standardized on the raw score metric (Morris & DeShon, 2002):
-\deqn{d\_rm = t\_paired \times \sqrt{\frac{2 \times (1 - r)}{n}}}
-\deqn{var(d\_rm) = \frac{2 \times (1 - r)}{n} + \frac{d\_rm^2}{2 \times n}}
+The Hedges' g is the Cohen's d times the small-sample correction J. These variances are
+those of the default \code{smd_var}, and \code{"hedges_olkin"} builds them on the g instead.
+}
 
-This estimate depends on the pre-post correlation (0.8 assumed when \code{r_pre_post_exp}
-is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
+\subsection{Mean difference}{
 
-With \code{pre_post_to_smd = "morris_dz"}, the change is standardized by the standard deviation
-of the change score and the pre-post correlation is not used (Morris & DeShon, 2002):
-\deqn{d\_z = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
-\deqn{var(d\_z) = \frac{1}{n\_exp} + \frac{d\_z^2}{2 \times n\_exp}, \quad var(g\_z) = J^2 \, var(d\_z)}
-That is the default \code{smd_var = "borenstein"}. With \code{smd_var = "hedges_olkin"}
-the variance is built on the bias-corrected g instead, following the metafor SMCC
-convention: \eqn{var(g\_z) = 1/n\_exp + g\_z^2/(2 n\_exp)} and
-\eqn{var(d\_z) = var(g\_z) / J^2}. The same choice applies to \code{"cooper"} above,
-whose \eqn{var(d\_rm)} is the default's.
-
-The within-group Hedges' g is obtained by applying a bias correction factor J to d.
-
-The raw mean difference cannot be recovered from the t statistic alone and is returned as \code{NA}.
-Use \code{\link{es_from_mean_change_sd_single_group}()} when the mean change and its standard
-deviation are reported.
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+The t statistic alone does not give the mean change, so \code{mdw} is \code{NA}. Use
+\code{\link[=es_from_mean_change_sd_single_group]{es_from_mean_change_sd_single_group()}} when the mean change and its SD are reported.
+}
 }
 \examples{
 es_from_paired_t_single_group(
@@ -106,6 +94,4 @@ es_from_paired_t_single_group(
 }
 \references{
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125.
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 }

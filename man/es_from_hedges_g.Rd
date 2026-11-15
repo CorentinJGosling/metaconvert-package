@@ -15,7 +15,7 @@ es_from_hedges_g(
 )
 }
 \arguments{
-\item{hedges_g}{Hedges' g value}
+\item{hedges_g}{Value of the Hedges' g}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -29,12 +29,12 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
 only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{reverse_g}{a logical value indicating whether the direction of the \code{hedges_g} value should be flipped.}
+\item{reverse_g}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{total number of participants, used when an arm size is missing, as in
-\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}: with one arm size, the other arm is \code{n_sample} minus it; with
-\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}, which gives the
-smallest standard error that this total allows.}
+\item{n_sample}{Total number of participants, used when a group size is missing, as in
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}. With one group size, the other is \code{n_sample} minus it. With
+\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}. This split gives
+the smallest standard error that the total allows}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -58,21 +58,15 @@ input used.
 Convert a Hedges' g
 }
 \details{
-This function estimates the standard error of the Hedges' g and the Cohen's d (D).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function recovers the Cohen's d (D) from the Hedges' g (G) and computes their
+standard errors. The odds ratio (OR) and the correlations (R, Z) are converted from the
+Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-The standard error of Hedges' g is (Hedges, 1981):
+The Cohen's d is the Hedges' g divided by the correction J of Hedges (1981), and the
+standard errors are those of \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}
 \deqn{df = n\_exp + n\_nexp - 2}
-\deqn{hedges\_g\_se = \sqrt{cohen\_d\_se^2 * J^2}}
-\deqn{hedges\_g\_ci\_lo = hedges\_g - hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
-\deqn{hedges\_g\_ci\_up = hedges\_g + hedges\_g\_se * qt(.975, df = n\_exp+n\_nexp-2)}
-
-Cohen's d is recovered with (Hedges, 1981):
 \deqn{J = exp(lgamma(\frac{df}{2}) - 0.5 * \log(\frac{df}{2}) - lgamma(\frac{df - 1}{2}))}
-\deqn{cohen\_d = \frac{hedges\_g}{J}}
-\deqn{cohen\_d\_se = \sqrt{(\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2*(n\_exp+n\_nexp)})}}
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\deqn{cohen\_d = \frac{hedges\_g}{J} \qquad hedges\_g\_se = cohen\_d\_se \times J}
 }
 \examples{
 es_from_hedges_g(hedges_g = 0.243, n_exp = 20, n_nexp = 20)

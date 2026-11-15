@@ -21,13 +21,14 @@ es_from_mean_change_pval(
 )
 }
 \arguments{
-\item{mean_change_exp}{mean change of participants in the experimental/exposed group.}
+\item{mean_change_exp}{Mean change of the exposed group}
 
-\item{mean_change_pval_exp}{p-value of the mean change for participants in the experimental/exposed group.}
+\item{mean_change_pval_exp}{Two-sided p-value of the mean change of the exposed group}
 
-\item{mean_change_nexp}{mean change of participants in the non-experimental/non-exposed group.}
+\item{mean_change_nexp}{Mean change of the non-exposed group}
 
-\item{mean_change_pval_nexp}{p-value of the mean change for participants in the non-experimental/non-exposed group.}
+\item{mean_change_pval_nexp}{Two-sided p-value of the mean change of the non-exposed
+group}
 
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
 exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the default). It is 0.8
@@ -81,35 +82,12 @@ input used.
 Convert the mean changes and p-values of two groups
 }
 \details{
-This function converts the mean change and associated p-values of two independent groups into a Cohen's d.
-The Cohen's d is then converted to other effect size measures.
+The function converts the p-value of each mean change into a standard error, then
+computes the effect sizes as \code{\link[=es_from_mean_change_se]{es_from_mean_change_se()}}
+\deqn{t = qt(p / 2, n - 1, lower.tail = FALSE) \qquad SE = |mean\_change / t|}
 
-To start, this function estimates the mean change standard errors from the p-values:
-\deqn{t\_exp <- qt(p = mean\_change\_pval\_exp / 2, df = n\_exp - 1, lower.tail = FALSE)}
-\deqn{t\_nexp <- qt(p = mean\_change\_pval\_nexp / 2, df = n\_nexp - 1, lower.tail = FALSE)}
-\deqn{mean\_change\_se\_exp <- |\frac{mean\_change\_exp}{t\_exp}|}
-\deqn{mean\_change\_se\_nexp <- |\frac{mean\_change\_nexp}{t\_nexp}|}
-
-It then calls \code{\link[=es_from_means_se_pre_post]{es_from_means_se_pre_post()}} with:
-\deqn{mean\_pre\_exp = 0}
-\deqn{mean\_pre\_se\_exp = 0}
-\deqn{mean\_exp = mean\_change\_exp}
-\deqn{mean\_se\_exp = mean\_change\_se\_exp}
-\deqn{mean\_pre\_nexp = 0}
-\deqn{mean\_pre\_se\_nexp = 0}
-\deqn{mean\_nexp = mean\_change\_nexp}
-\deqn{mean\_se\_nexp = mean\_change\_se\_nexp}
-
-To know more about other calculations, see \code{\link{es_from_means_sd_pre_post}} function.
-
-The two settings of \code{pool_sd} estimate the same quantity
-when the arms' true SDs are equal, as randomization implies at baseline, and differ
-otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
-Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
-\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes that the two arms' true standardizing SDs are equal.
+The two formulas of \code{pre_post_to_smd} (Morris and DeShon, 2002) and the two settings of
+\code{pool_sd} are described in \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
 }
 \examples{
 es_from_mean_change_pval(
@@ -120,11 +98,5 @@ es_from_mean_change_pval(
 )
 }
 \references{
-Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }
