@@ -24,39 +24,44 @@ es_from_logreg_t(
 )
 }
 \arguments{
-\item{or}{odds ratio value (from logistic regression)}
+\item{or}{Odds ratio, from a logistic regression}
 
-\item{logor}{log odds ratio value}
+\item{logor}{Log odds ratio}
 
-\item{rr}{risk ratio value (from log-binomial or modified Poisson regression)}
+\item{rr}{Risk ratio, from a log-binomial or modified Poisson regression}
 
-\item{logrr}{log risk ratio value}
+\item{logrr}{Log risk ratio}
 
-\item{logreg_t}{a t-statistic (Wald statistic) from a logistic, log-binomial, or modified Poisson regression model}
+\item{logreg_t}{Wald t statistic of a logistic, log-binomial or modified Poisson
+regression}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group (required by \code{or_to_rr = "grant"}, and for the risk difference and the NNT). It is never derived from other columns.}
+\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
+\code{or_to_rr = "grant"}, the risk difference and the NNT. It is never derived from
+other columns}
 
-\item{small_margin_prop}{smallest of the four marginal proportions of the 2x2 table (exposed, non-exposed, cases, non-cases), in (0, 0.5]; derived from the margins when left blank}
+\item{small_margin_prop}{Smallest of the four proportions given by the margins of the
+2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
 
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{n_cases}{number of cases/events across exposed/non-exposed groups}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
-\item{n_controls}{number of controls/no-event across exposed/non-exposed groups}
+\item{n_controls}{Number of controls (participants without the event) in the two groups
+together}
 
-\item{n_sample}{total number of participants in the sample}
+\item{n_sample}{Total number of participants}
 
-\item{or_to_rr}{formula used to convert the OR into a risk ratio:
-\code{"metaumbrella_cases"} (default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"} or
-\code{"dipietrantonj"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
+\item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
+\code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
+or \code{"dipietrantonj"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{or_to_cor}{formula used to convert the OR into a correlation: \code{"bonett"}
-(default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"}. See \code{\link[=es_from_or_se]{es_from_or_se()}}.}
+\item{or_to_cor}{Formula that converts an odds ratio into a correlation, \code{"bonett"} (the
+default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
-(default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See \code{\link[=es_from_rr_se]{es_from_rr_se()}}.}
+\item{rr_to_or}{Formula that converts a risk ratio into an odds ratio, \code{"metaumbrella"}
+(the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
 \item{reverse_logreg_t}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -67,32 +72,32 @@ interval (\verb{_ci_lo}, \verb{_ci_up}).
 
 Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
 input used.
+
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR \cr
 \tab \cr
-\code{converted effect size measure} \tab OR inputs: D + G + R + Z (+ RR + NNT + RD); RR inputs: OR + NNT + RD \cr
+\code{converted effect size measure} \tab From an OR, D + G + R + Z + RR + NNT + RD \cr
+\tab From an RR, OR + NNT + RD \cr
 }
 }
 \description{
 Convert an odds ratio or risk ratio and its Wald t statistic
 }
 \details{
-This function derives the standard error of the log odds ratio (or log risk ratio) from a
-Wald t-statistic reported in a regression model.
-
-The standard error of the log OR (or log RR) is obtained with:
-\deqn{t = \frac{\beta}{SE(\beta)}}
+The function computes the standard error of the log odds ratio, or of the log risk
+ratio, from the Wald statistic of the regression, with \eqn{\beta} the log OR or the
+log RR
 \deqn{SE(\beta) = \frac{|\beta|}{|t|}}
-where \eqn{\beta} is \eqn{\log(OR)} or \eqn{\log(RR)} depending on the model.
 
-Then, if an OR (or logOR) is entered, calculations of \code{\link{es_from_or_se}()} are applied.
-If a RR (or logRR) is entered, calculations of \code{\link{es_from_rr_se}()} are applied.
+An odds ratio then goes through \code{\link[=es_from_or_se]{es_from_or_se()}}, and a risk ratio through
+\code{\link[=es_from_rr_se]{es_from_rr_se()}}.
 
-D, G, R and Z are produced for OR inputs only. An RR input yields the RR, OR, NNT and
-RD, because converting an RR to a standardized mean difference or a correlation would
-require going through the OR and the baseline risk (see \code{\link[=es_from_rr_se]{es_from_rr_se()}}). To obtain
-them from an RR, convert it to an OR first (supplying the baseline risk) and use the
-OR input.
+The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come only from an odds
+ratio, because from a risk ratio they would need the OR and the baseline risk (see
+\code{\link[=es_from_rr_se]{es_from_rr_se()}}).
+
+To obtain them from a risk ratio, convert it to an odds ratio first, with the baseline
+risk, and enter the odds ratio.
 }
 \examples{
 es_or <- es_from_logreg_t(
@@ -106,8 +111,4 @@ es_rr <- es_from_logreg_t(
 )
 # In the first call, R and Z fall back on or_to_cor = "digby" without the size of one
 # arm (a message says so); in both, the risk difference and the NNT need baseline_risk.
-}
-\references{
-Sanchez-Meca, J., Marin-Martinez, F., & Chacon-Moscoso, S. (2003). Effect-size indices for
-dichotomized outcomes in meta-analysis. \emph{Psychological Methods}, 8(4), 448--467.
 }

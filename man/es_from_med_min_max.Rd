@@ -20,19 +20,19 @@ es_from_med_min_max(
 )
 }
 \arguments{
-\item{min_exp}{minimum value of the experimental/exposed group.}
+\item{min_exp}{Minimum of the exposed group}
 
-\item{med_exp}{median value of the experimental/exposed group.}
+\item{med_exp}{Median of the exposed group}
 
-\item{max_exp}{maximum value of the experimental/exposed group.}
+\item{max_exp}{Maximum of the exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
-\item{min_nexp}{minimum value of the non-experimental/non-exposed group.}
+\item{min_nexp}{Minimum of the non-exposed group}
 
-\item{med_nexp}{median value of the non-experimental/non-exposed group.}
+\item{med_nexp}{Median of the non-exposed group}
 
-\item{max_nexp}{maximum value of the non-experimental/non-exposed group.}
+\item{max_nexp}{Maximum of the non-exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
@@ -46,10 +46,8 @@ only the standard error, by about 10\% with 10 participants and less than 2\% fr
 
 \item{reverse_med}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{med_to_mean}{estimator of the means recreated from the medians and ranges:
-\code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (the formula of Hozo et al., 2005;
-Wan et al., 2014, recommend it without its second term, which is negligible in large
-samples). The standard deviations do not depend on this choice.}
+\item{med_to_mean}{Estimator of the means, \code{"luo"} (the default) or \code{"wan"} (see
+Details). The SDs do not depend on it}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -73,39 +71,34 @@ input used.
 Convert the medians and ranges of two groups
 }
 \details{
-This function first computes a Cohen's d (D), Hedges' g (G)
-and mean difference (MD) from the medians and ranges of two independent groups.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function recreates the mean and the SD of each group from its median and range, then
+computes the mean difference (MD), the Cohen's d (D) and the Hedges' g (G) as
+\code{\link[=es_from_means_sd]{es_from_means_sd()}}. The odds ratio (OR) and the correlations (R, Z) are converted from
+the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-This function first recreates the means and SDs of the two groups. By default
-(\code{med_to_mean = "luo"}), the means are those of Luo et al. (2018), whose weight depends
-on the group size:
-\deqn{mean\_exp = w\_exp * \frac{min\_exp + max\_exp}{2} + (1 - w\_exp) * med\_exp}
-\deqn{w\_exp = \frac{4}{4 + n\_exp^{0.75}}}
-and likewise for the non-experimental group. With \code{med_to_mean = "wan"}, the means are
-those of Hozo et al. (2005):
-\deqn{mean\_exp = \frac{min\_exp + 2*med\_exp + max\_exp}{4} + \frac{min\_exp - 2*med\_exp + max\_exp}{4*n\_exp}}
-\deqn{mean\_nexp = \frac{min\_nexp + 2*med\_nexp + max\_nexp}{4} + \frac{min\_nexp - 2*med\_nexp + max\_nexp}{4*n\_nexp}}
-The standard deviations are those of Wan et al. (2014) in both cases:
-\deqn{mean\_sd\_exp = \frac{max\_exp - min\_exp}{2*qnorm((n\_exp-0.375) / (n\_exp+0.25))}}
-\deqn{mean\_sd\_nexp = \frac{max\_nexp - min\_nexp}{2*qnorm((n\_nexp-0.375) / (n\_nexp+0.25))}}
+A group with its minimum, median and maximum out of order gives no mean and no SD.
 
-The denominator shown above is a large-sample approximation. For group sample sizes
-no greater than 50, the tabulated constant of Wan et al. (2014) is used in its place.
+The Cochrane Handbook (section 6.5.2.6) recommends, as a general rule, not to estimate
+SDs from ranges. A sensitivity analysis without these rows is advisable.
+\subsection{Means}{
 
-A group whose minimum, median and maximum are out of order gives no mean and no SD, so
-no effect size.
+With \code{med_to_mean = "luo"}, the mean is that of Luo et al. (2018), with a weight that
+depends on the size n of the group. With \code{"wan"}, it is the formula of Hozo et al. (2005)
+\deqn{mean_{luo} = w \times \frac{min + max}{2} + (1 - w) \times med \qquad w = \frac{4}{4 + n^{0.75}}}
+\deqn{mean_{hozo} = \frac{min + 2 med + max}{4} + \frac{min - 2 med + max}{4 n}}
 
-From these means and SDs, the function computes MD, D and G with the formulas
-described in \code{\link{es_from_means_sd}()}.
+Wan et al. (2014) recommend the formula of Hozo et al. without its second term. That
+term is negligible in large samples.
+}
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{SDs}{
 
-The authors of the Cochrane Handbook stated
-"As a general rule, we recommend that ranges should not be used
-to estimate SDs." (see section 6.5.2.6).
-It is thus a good practice to explore the consequences of
-the use of this conversion in sensitivity analyses.
+The SD is that of Wan et al. (2014) under both settings
+\deqn{sd = \frac{max - min}{2 \times qnorm(\frac{n - 0.375}{n + 0.25})}}
+
+Up to 50 participants per group, a constant tabulated by Wan et al. (2014) replaces the
+denominator.
+}
 }
 \examples{
 es_from_med_min_max(

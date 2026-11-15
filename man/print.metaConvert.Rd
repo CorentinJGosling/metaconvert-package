@@ -15,8 +15,8 @@ passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}.}
 \item{...}{further arguments passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}.}
 }
 \value{
-\code{x}, invisibly. Called for its side effect: the summary produced by
-\code{\link{summary.metaConvert}} is printed.
+\code{x}, invisibly. The function prints the summary of
+\code{\link{summary.metaConvert}}.
 }
 \description{
 Print a summary of a \dQuote{metaConvert} object

@@ -23,13 +23,13 @@ es_from_ancova_means_se(
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{ancova_mean_exp}{adjusted mean of participants in the experimental/exposed group.}
+\item{ancova_mean_exp}{Adjusted mean of the exposed group}
 
-\item{ancova_mean_nexp}{adjusted mean of participants in the non-experimental/non-exposed group.}
+\item{ancova_mean_nexp}{Adjusted mean of the non-exposed group}
 
-\item{ancova_mean_se_exp}{standard error of the adjusted mean of the experimental/exposed group.}
+\item{ancova_mean_se_exp}{Standard error of the adjusted mean of the exposed group}
 
-\item{ancova_mean_se_nexp}{standard error of the adjusted mean of the non-experimental/non-exposed group.}
+\item{ancova_mean_se_nexp}{Standard error of the adjusted mean of the non-exposed group}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -71,21 +71,17 @@ input used.
 Convert the ANCOVA means and standard errors of two groups
 }
 \details{
-This function converts the adjusted means standard errors of two independent groups
-into standard deviations,
-and then relies on the calculations of the \code{\link{es_from_ancova_means_sd}} function.
-
-The standard errors are converted into standard deviations with:
+The function converts the standard error of each adjusted mean into an SD (Cochrane
+Handbook, section 6.5.2.2), then computes the effect sizes as \code{\link[=es_from_ancova_means_sd]{es_from_ancova_means_sd()}}
 \deqn{ancova\_mean\_sd\_exp = ancova\_mean\_se\_exp * \sqrt{n\_exp}}
-\deqn{ancova\_mean\_sd\_nexp = ancova\_mean\_se\_nexp * \sqrt{n\_nexp}}
-Calculations of the \code{\link{es_from_ancova_means_sd}()} are then applied.
+\subsection{Balance on the covariate}{
+
+The function has to assume that the groups were balanced on the covariate. When they were
+not, the effect size and its standard error are both attenuated, though less than in the
+functions built from a test statistic.
+
+Prefer \code{\link[=es_from_ancova_means_sd]{es_from_ancova_means_sd()}} when the adjusted SDs are reported.
 }
-\note{
-This function has to assume that the two groups were balanced on the covariate; when
-they were not, the effect size and its standard error are both attenuated, though less
-than in the functions built from a test statistic. Prefer
-\code{\link{es_from_ancova_means_sd}()} when the adjusted standard deviations are
-reported.
 }
 \examples{
 es_from_ancova_means_se(

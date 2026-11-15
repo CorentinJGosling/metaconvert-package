@@ -24,17 +24,21 @@ es_from_mean_change_ci(
 )
 }
 \arguments{
-\item{mean_change_exp}{mean change of participants in the experimental/exposed group.}
+\item{mean_change_exp}{Mean change of the exposed group}
 
-\item{mean_change_ci_lo_exp}{lower bound of the 95\% CI around the mean change of the experimental/exposed group.}
+\item{mean_change_ci_lo_exp}{Lower bound of the 95\% CI of the mean change of the exposed
+group}
 
-\item{mean_change_ci_up_exp}{upper bound of the 95\% CI around the mean change of the experimental/exposed group.}
+\item{mean_change_ci_up_exp}{Upper bound of the 95\% CI of the mean change of the exposed
+group}
 
-\item{mean_change_nexp}{mean change of participants in the non-experimental/non-exposed group.}
+\item{mean_change_nexp}{Mean change of the non-exposed group}
 
-\item{mean_change_ci_lo_nexp}{lower bound of the 95\% CI around the mean change of the non-experimental/non-exposed group.}
+\item{mean_change_ci_lo_nexp}{Lower bound of the 95\% CI of the mean change of the
+non-exposed group}
 
-\item{mean_change_ci_up_nexp}{upper bound of the 95\% CI around the mean change of the non-experimental/non-exposed group.}
+\item{mean_change_ci_up_nexp}{Upper bound of the 95\% CI of the mean change of the
+non-exposed group}
 
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
 exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the default). It is 0.8
@@ -48,9 +52,9 @@ non-exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the d
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{max_asymmetry}{tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning; the computation is
-unchanged.}
+\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
+around its mean (default 10). A larger asymmetry raises a warning and does not change
+the computation}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
 correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
@@ -92,36 +96,12 @@ input used.
 Convert the mean changes and 95\% CIs of two groups
 }
 \details{
-This function converts the mean change and 95\% CI of two independent groups into a Cohen's d.
-The Cohen's d is then converted to other effect size measures.
+The function converts the 95\% CI of each mean change into a standard error, then
+computes the effect sizes as \code{\link[=es_from_mean_change_se]{es_from_mean_change_se()}}
+\deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 
-Internally, this function calls \code{\link[=es_from_means_ci_pre_post]{es_from_means_ci_pre_post()}} with:
-\deqn{mean\_pre\_exp = 0}
-\deqn{mean\_pre\_ci\_lo\_exp = 0}
-\deqn{mean\_pre\_ci\_up\_exp = 0}
-
-\deqn{mean\_exp = mean\_change\_exp}
-\deqn{mean\_ci\_lo\_exp = mean\_change\_ci\_lo\_exp}
-\deqn{mean\_ci\_up\_exp = mean\_change\_ci\_up\_exp}
-
-\deqn{mean\_pre\_nexp = 0}
-\deqn{mean\_pre\_ci\_lo\_nexp = 0}
-\deqn{mean\_pre\_ci\_up\_nexp = 0}
-
-\deqn{mean\_nexp = mean\_change\_nexp}
-\deqn{mean\_ci\_lo\_nexp = mean\_change\_ci\_lo\_nexp}
-\deqn{mean\_ci\_up\_nexp = mean\_change\_ci\_up\_nexp}
-
-To know more about the calculations, see \code{\link{es_from_means_sd_pre_post}} function.
-
-The two settings of \code{pool_sd} estimate the same quantity
-when the arms' true SDs are equal, as randomization implies at baseline, and differ
-otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
-Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
-\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes that the two arms' true standardizing SDs are equal.
+The two formulas of \code{pre_post_to_smd} (Morris and DeShon, 2002) and the two settings of
+\code{pool_sd} are described in \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
 }
 \examples{
 es_from_mean_change_ci(
@@ -134,11 +114,5 @@ es_from_mean_change_ci(
 )
 }
 \references{
-Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

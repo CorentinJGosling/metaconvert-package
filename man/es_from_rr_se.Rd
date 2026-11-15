@@ -18,24 +18,29 @@ es_from_rr_se(
 )
 }
 \arguments{
-\item{rr}{risk ratio value}
+\item{rr}{Risk ratio}
 
-\item{logrr}{log risk ratio value}
+\item{logrr}{Log risk ratio}
 
-\item{logrr_se}{standard error of the log risk ratio}
+\item{logrr_se}{Standard error of the log risk ratio}
 
-\item{baseline_risk}{proportion of cases in the non-exposed group (required by \code{rr_to_or = "grant"}, and for the risk difference and the NNT). It is never derived from other columns.}
+\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
+\code{rr_to_or = "grant"}, the risk difference and the NNT. It is never derived from
+other columns}
 
-\item{n_exp}{number of participants in the exposed group. With \code{n_nexp} and one of \code{n_cases}/\code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve the 2x2 table exactly.}
+\item{n_exp}{Number of participants in the exposed group. With \code{n_nexp} and
+\code{n_cases} or \code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve
+the 2x2 table exactly}
 
-\item{n_nexp}{number of participants in the non-exposed group (see \code{n_exp})}
+\item{n_nexp}{Number of participants in the non-exposed group (see \code{n_exp})}
 
-\item{n_cases}{number of cases/events}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
-\item{n_controls}{number of controls/no-event}
+\item{n_controls}{Number of controls (participants without the event) in the two groups
+together}
 
-\item{rr_to_or}{formula used to convert the RR into an odds ratio: \code{"metaumbrella"}
-(default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"}. See Details.}
+\item{rr_to_or}{Formula that converts a risk ratio into an odds ratio, \code{"metaumbrella"}
+(the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see Details)}
 
 \item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -61,49 +66,41 @@ input used.
 Convert a risk ratio and its standard error
 }
 \details{
-This function converts the (log) risk ratio (RR) value and its standard error
-to odds ratio (OR) and number needed to treat.
+The function converts the risk ratio (RR) and its standard error into an odds ratio (OR)
+and a number needed to treat (NNT).
+\subsection{Odds ratio}{\tabular{lll}{
+   \code{rr_to_or} \tab Method \tab Needs \cr
+   \code{"metaumbrella"} (the default) \tab Rebuilds the 2x2 table, as the metaumbrella package does (Gosling et al., 2023) \tab \code{n_cases} and \code{n_controls}, or \code{n_exp}, \code{n_nexp} and one of the two \cr
+   \code{"grant"} \tab Inverse of the OR-to-RR formula of Zhang and Yu (1998), restated by Grant (2014) \tab \code{baseline_risk} \cr
+   \code{"transpose"} \tab Takes the RR and its standard error as the OR, a good approximation for a rare outcome \tab Nothing more \cr
+   \code{"dipietrantonj"} \tab Rebuilds the 2x2 table with the formulas of Di Pietrantonj (2006), discussed by Veroniki et al. (2013) \tab \code{n_exp} and \code{n_nexp} \cr
+}
 
-Several formulas can be used to estimate the odds ratio and its standard error.
 
-A. \code{rr_to_or = "grant"} applies the inverse of the OR-to-RR formula of Zhang and Yu
-(1998), restated by Grant (2014), after whom the option is named. Neither paper gives
-a variance, so the formula is applied to the bounds of the 95\% CI of the RR, and the
-standard error is recovered from the converted bounds.
+With the group sizes and \code{n_cases} or \code{n_controls}, \code{"metaumbrella"} solves the table
+exactly, without the reported variance
+\deqn{a = \frac{rr \times n\_exp \times n\_cases}{n\_nexp + rr \times n\_exp}}
 
-This option needs \code{rr}, \code{logrr_se} and \code{baseline_risk}. The 95\% CI of the RR is
-obtained internally from \code{rr} and \code{logrr_se}.
-The following formulas are used (br = baseline_risk):
-\deqn{or = \frac{rr * (1 - br)}{1 - rr * br}}
-\deqn{or\_ci\_lo = \frac{rr\_ci\_lo * (1 - br)}{1 - rr\_ci\_lo * br}}
-\deqn{or\_ci\_up = \frac{rr\_ci\_up * (1 - br)}{1 - rr\_ci\_up * br}}
-\deqn{logor\_se = \frac{log(or\_ci\_up) - log(or\_ci\_lo)}{2 * qnorm(.975)}}
+Otherwise it searches the tables compatible with the RR for the one with the standard
+error closest to the reported one. The OR is read from that table, and its standard
+error is the reported one times the ratio of the Woolf to the Katz standard error of the
+table, so it stays proportional to the reported precision.
 
-B. \code{rr_to_or = "metaumbrella"} (the default) reconstructs the 2x2 table, as in the
-metaumbrella package. It needs \code{rr} and \code{logrr_se}, plus either \code{n_cases} and
-\code{n_controls}, or \code{n_exp}, \code{n_nexp} and one of \code{n_cases}/\code{n_controls}. With the group
-sizes and \code{n_cases} (or \code{n_controls}), the table is solved exactly, without using the
-reported variance: \eqn{a = rr \cdot n\_exp \cdot n\_cases / (n\_nexp + rr \cdot n\_exp)}.
-Otherwise the function enumerates every table compatible with the RR and keeps the one
-whose standard error best matches the reported one. The OR is read off that table. Its
-standard error is the reported \code{logrr_se} multiplied by the table's ratio of the Woolf
-(log OR) to the Katz (log RR) standard error, so it stays proportional to the reported
-precision; it equals the table's Woolf SE when \code{logrr_se} is the table's own Katz SE.
-Numbers of cases and controls whose sum is not larger than the size of one group leave
-the other group with no participant: they describe no table and are not used, and a
-warning names the rows.
+When the numbers of cases and controls add up to no more than the size of one group,
+the other group is empty. Such a row describes no table and is not used, and a warning
+names it.
 
-C. \code{rr_to_or = "transpose"} needs \code{rr} and \code{logrr_se}. The RR approximates the OR
-when the baseline risk is small, so the RR and its standard error can simply be
-carried over as the OR:
-\deqn{or = rr}
-\deqn{logor\_se = logrr\_se}
+Zhang and Yu (1998) and Grant (2014) give no variance, so \code{"grant"} converts the bounds
+of the 95\% CI of the RR, and the standard error comes from the converted bounds
+(br = \code{baseline_risk})
+\deqn{or = \frac{rr \times (1 - br)}{1 - rr \times br}}
+}
 
-D. \code{rr_to_or = "dipietrantonj"} rebuilds the 2x2 table with the formulas of
-Di Pietrantonj (2006). This option needs \code{rr}, \code{logrr_se}, \code{n_exp} and \code{n_nexp}.
+\subsection{Number needed to treat}{
 
-The NNT is estimated with the following formula, which needs \code{baseline_risk} (br):
-\deqn{nnt = \frac{1}{br * (1 - rr)}}
+The NNT needs \code{baseline_risk} (br)
+\deqn{nnt = \frac{1}{br \times (1 - rr)}}
+}
 }
 \examples{
 es_from_rr_se(rr = 2.12, logrr_se = 0.242, n_cases = 120, n_controls = 44,

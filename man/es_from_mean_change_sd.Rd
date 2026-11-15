@@ -21,15 +21,13 @@ es_from_mean_change_sd(
 )
 }
 \arguments{
-\item{mean_change_exp}{mean change of participants in the experimental/exposed group.}
+\item{mean_change_exp}{Mean change of the exposed group}
 
-\item{mean_change_sd_exp}{standard deviation of the mean change (i.e., SD of the difference scores)
-for participants in the experimental/exposed group.}
+\item{mean_change_sd_exp}{SD of the change scores of the exposed group}
 
-\item{mean_change_nexp}{mean change of participants in the non-experimental/non-exposed group.}
+\item{mean_change_nexp}{Mean change of the non-exposed group}
 
-\item{mean_change_sd_nexp}{standard deviation of the mean change for participants in the
-non-experimental/non-exposed group.}
+\item{mean_change_sd_nexp}{SD of the change scores of the non-exposed group}
 
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
 exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the default). It is 0.8
@@ -83,41 +81,30 @@ input used.
 Convert the mean changes and SDs of two groups
 }
 \details{
-This function computes a Cohen's d (D) and Hedges' g (G) from the mean change and standard deviation
-of change scores of two independent groups. Odds ratio (OR) and correlation coefficients (R/Z) are
-then converted from Cohen's d.
+The function computes a Cohen's d (D) and a Hedges' g (G) from the mean changes of two
+groups and the SDs of their change scores. The odds ratio (OR) and the correlations (R,
+Z) are converted from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Standardizers}{
 
-Two formulas can be used to obtain the SMD (Morris & DeShon, 2002):
-\deqn{d_{z} = \frac{mean\_change}{sd\_change}}
-\deqn{d_{rm} = d_{z} \times \sqrt{2 \times (1 - r\_pre\_post)}}
-The \code{"morris_drm"} formula (default, alias \code{"cooper"}) requires the pre-post
-correlation; \code{"morris_dz"} does not. d_rm and d_z are not on the same scale and should
-not be combined in the same meta-analysis (Morris & DeShon, 2002). Under
-\code{"morris_drm"}, the effect size depends directly on the pre-post correlation entered,
-and 0.8 is assumed when it is missing; if the correlation is unknown, \code{"morris_dz"}
-can be used instead. The \code{"bonett"} and \code{"morris_dav"} formulas require separate
-pre/post SDs, so they are not available for mean change data.
+Change data give no separate baseline and follow-up SDs, so only two formulas of
+\code{pre_post_to_smd} are available (Morris and DeShon, 2002)
+\deqn{d_z = \frac{mean\_change}{sd\_change} \qquad d_{rm} = d_z \times \sqrt{2(1 - r\_pre\_post)}}
 
-Internally, this function calls \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} with:
-\deqn{mean\_pre\_exp = 0}
-\deqn{mean\_pre\_sd\_exp = 0}
-\deqn{mean\_exp = mean\_change\_exp}
-\deqn{mean\_sd\_exp = mean\_change\_sd\_exp}
-\deqn{mean\_pre\_nexp = 0}
-\deqn{mean\_pre\_sd\_nexp = 0}
-\deqn{mean\_nexp = mean\_change\_nexp}
-\deqn{mean\_sd\_nexp = mean\_change\_sd\_nexp}
+\code{"cooper"} (the default, also \code{"morris_drm"}) gives \eqn{d_{rm}}, so the effect size
+depends directly on the pre-post correlation. A wrong correlation biases the effect size
+itself, not only its standard error.
 
-To know more about the calculations, see \code{\link{es_from_means_sd_pre_post}} function.
+When the correlation is not reported, use \code{"morris_dz"} or a sensitivity analysis over
+several plausible values, such as 0.3, 0.5 and 0.7. The two formulas are not on the same
+scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
+}
 
-The two settings of \code{pool_sd} estimate the same quantity
-when the arms' true SDs are equal, as randomization implies at baseline, and differ
-otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
-Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
-\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes that the two arms' true standardizing SDs are equal.
+\subsection{Computation}{
+
+The mean changes and their SDs are passed to \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} as follow-up
+means and SDs, with baseline means and SDs of 0. The two settings of \code{pool_sd} are the
+\eqn{d_{ppc1}} and \eqn{d_{ppc2}} of Morris (2008), described on that page.
+}
 }
 \examples{
 es_from_mean_change_sd(
@@ -128,11 +115,7 @@ es_from_mean_change_sd(
 )
 }
 \references{
-Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-
 Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

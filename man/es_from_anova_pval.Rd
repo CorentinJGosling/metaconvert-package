@@ -14,7 +14,8 @@ es_from_anova_pval(
 )
 }
 \arguments{
-\item{anova_f_pval}{p-value (two-tailed) from an ANOVA (binary predictor). If your p-value is one-tailed, simply multiply it by two.}
+\item{anova_f_pval}{P-value of a one-way ANOVA of two groups. A one-sided p-value must
+first be multiplied by 2}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -52,20 +53,17 @@ input used.
 Convert the p-value of a one-way ANOVA
 }
 \details{
-This function converts the p-value from the F-value of an ANOVA (one-way, binary predictor) into a t-value,
-and then relies on the calculations of the \code{\link{es_from_student_t}()} function.
-
-The p-value is converted into a t-value (Borenstein, 2009, table 12.1),
-taking the upper tail so that the recovered t is positive:
+The function converts the p-value into a t statistic on \eqn{n\_exp + n\_nexp - 2}
+degrees of freedom (Borenstein, 2009, table 12.1), then computes the effect sizes as
+\code{\link[=es_from_student_t]{es_from_student_t()}}
 \deqn{student\_t = qt(\frac{anova\_f\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
-Then, calculations of the \code{\link{es_from_student_t}()} are applied.
 
-As for \code{\link{es_from_anova_f}}, this conversion is valid only for an F-test with a
-single numerator degree of freedom (a two-group comparison): the p-value of a
-multi-level (numerator df > 1) omnibus F is inverted here as if it were a two-sided
-two-group t p-value, which is incorrect. The two-sided p-value also carries no
-direction, so the generated effect sizes are always non-negative; use
-\code{reverse_anova_f_pval} to encode the correct sign.
+As in \code{\link[=es_from_anova_f]{es_from_anova_f()}}, the conversion holds only for an F test with one numerator
+degree of freedom. The p-value of an omnibus F of a factor with three or more levels is
+read here as that of a two-group comparison, and the result is wrong.
+
+The p-value has no direction, so the effect sizes are positive. Use
+\code{reverse_anova_f_pval} to give the sign.
 }
 \examples{
 es_from_anova_pval(anova_f_pval = 0.0012, n_exp = 20, n_nexp = 22)

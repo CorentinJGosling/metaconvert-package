@@ -29,17 +29,17 @@ es_from_means_se_pre_post(
 
 \item{mean_exp}{Mean of the exposed group at follow-up}
 
-\item{mean_pre_se_exp}{standard error of the experimental/exposed group at baseline}
+\item{mean_pre_se_exp}{Standard error of the mean of the exposed group at baseline}
 
-\item{mean_se_exp}{standard error of the experimental/exposed group at follow up}
+\item{mean_se_exp}{Standard error of the mean of the exposed group at follow-up}
 
 \item{mean_pre_nexp}{Mean of the non-exposed group at baseline}
 
 \item{mean_nexp}{Mean of the non-exposed group at follow-up}
 
-\item{mean_pre_se_nexp}{standard error of the non-experimental/non-exposed group at baseline}
+\item{mean_pre_se_nexp}{Standard error of the mean of the non-exposed group at baseline}
 
-\item{mean_se_nexp}{standard error of the non-experimental/non-exposed group at follow up}
+\item{mean_se_nexp}{Standard error of the mean of the non-exposed group at follow-up}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -91,28 +91,13 @@ input used.
 Convert the pre-post means and standard errors of two groups
 }
 \details{
-This function converts the pre/post standard errors of two independent groups into standard deviations (Section 6.5.2.2 in the Cochrane Handbook).
-\deqn{mean\_pre\_sd\_exp = mean\_pre\_se\_exp * \sqrt{n\_exp}}
-\deqn{mean\_pre\_sd\_nexp = mean\_pre\_se\_nexp * \sqrt{n\_nexp}}
-\deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
-\deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
+The function converts the standard error of each mean into an SD (Cochrane Handbook,
+section 6.5.2.2), then computes the effect sizes as \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}
+\deqn{SD = SE \times \sqrt{n}}
 
-Then, calculations of the \code{\link{es_from_means_sd_pre_post}()} are applied.
-
-The two settings of \code{pool_sd} estimate the same quantity
-when the arms' true SDs are equal, as randomization implies at baseline, and differ
-otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
-Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
-\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes that the two arms' true standardizing SDs are equal.
-
-With \code{pre_post_to_smd = "bonett"}, \code{pool_sd = TRUE} pools only the baseline SD. The
-leading term of the sampling variance is then
-\eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-so the two arms may differ in change variance and in size. The point estimate and the
-selected small-sample variance convention are unaffected.
+The four formulas of \code{pre_post_to_smd} and the two settings of \code{pool_sd} are described
+in \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. With \code{pool_sd = FALSE} the effect size is the
+\eqn{d_{ppc1}} of Morris (2008), and with \code{pool_sd = TRUE} his \eqn{d_{ppc2}}.
 }
 \examples{
 es_from_means_se_pre_post(
@@ -125,8 +110,6 @@ es_from_means_se_pre_post(
 )
 }
 \references{
-Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 
 Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059

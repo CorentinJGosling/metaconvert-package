@@ -7,35 +7,29 @@
 reliability_change_score(reliability, r_pre_post)
 }
 \arguments{
-\item{reliability}{single-occasion reliability coefficient (e.g., Cronbach's alpha or ICC)}
+\item{reliability}{Reliability of one occasion, such as Cronbach's alpha or an ICC}
 
-\item{r_pre_post}{pre-post correlation of observed scores}
+\item{r_pre_post}{Pre-post correlation of the observed scores}
 }
 \value{
 A data.frame containing the change-score reliability (\code{rel_change}).
 }
 \description{
-Computes the reliability of a change (difference) score from a single-occasion
-reliability coefficient and the pre-post correlation of observed scores. Use it to
-disattenuate change-score correlations, which need the reliability of the change
-score rather than the single-occasion reliability (see
-\code{\link{es_disattenuate}}).
+Computes the reliability of a change score from the reliability of one occasion and the
+pre-post correlation of the observed scores. A change-score correlation is disattenuated
+with this reliability, not with that of one occasion (see \code{\link[=es_disattenuate]{es_disattenuate()}}).
 }
 \details{
-The formula assumes equal variances and equal reliabilities at pre and post
-(Lord, 1963; Cronbach & Furby, 1970):
-
+The formula assumes equal variances and equal reliabilities at the two occasions (Lord,
+1963, and Cronbach and Furby, 1970)
 \deqn{rel_{change} = \frac{rel - r_{12}}{1 - r_{12}}}
 
-This is the equal-variance, equal-reliability special case of the general
-Lord (1963) formula. When the pre and post variances (or reliabilities)
-differ materially, use the general formula instead.
+It is a special case of the general formula of Lord (1963). When the variances or the
+reliabilities of the two occasions differ much, use the general formula.
 
-A negative result (which occurs when \code{r_pre_post} exceeds
-\code{reliability}) is population-impossible under classical test theory
-and signals inconsistent inputs; it is returned as computed but triggers a
-warning, since a negative value fed to \code{\link{es_disattenuate}} as a
-reliability would produce \code{NaN} (square root of a negative number).
+A negative result, when \code{r_pre_post} exceeds \code{reliability}, is impossible under classical
+test theory and points to inconsistent inputs. It is returned with a warning, because
+\code{\link[=es_disattenuate]{es_disattenuate()}} would give \code{NaN} with it.
 }
 \examples{
 reliability_change_score(reliability = 0.85, r_pre_post = 0.60)

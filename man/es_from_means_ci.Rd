@@ -23,15 +23,15 @@ es_from_means_ci(
 \arguments{
 \item{mean_exp}{Mean of the exposed group}
 
-\item{mean_ci_lo_exp}{lower bound of the 95\% CI of the mean of the experimental/exposed group}
+\item{mean_ci_lo_exp}{Lower bound of the 95\% CI of the mean of the exposed group}
 
-\item{mean_ci_up_exp}{upper bound of the 95\% CI of the mean of the experimental/exposed group}
+\item{mean_ci_up_exp}{Upper bound of the 95\% CI of the mean of the exposed group}
 
 \item{mean_nexp}{Mean of the non-exposed group}
 
-\item{mean_ci_lo_nexp}{lower bound of the 95\% CI of the mean of the non-experimental/non-exposed group.}
+\item{mean_ci_lo_nexp}{Lower bound of the 95\% CI of the mean of the non-exposed group}
 
-\item{mean_ci_up_nexp}{upper bound of the 95\% CI of the mean of the non-experimental/non-exposed group.}
+\item{mean_ci_up_nexp}{Upper bound of the 95\% CI of the mean of the non-exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -46,9 +46,14 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 only the standard error, by about 10\% with 10 participants and less than 2\% from 50.
 The standardizer is set by \code{smd_denom}}
 
-\item{smd_denom}{standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.}
+\item{smd_denom}{SD that standardizes the mean difference. \code{"pooled"} (the default) uses
+the pooled SD and gives the Cohen's d and Hedges' g. \code{"glass"} (also \code{"control"}) uses
+the SD of the non-exposed group and gives Glass's delta, and \code{"glass_robust"} (also
+\code{"control_robust"}) gives Glass's delta with a heteroscedasticity-consistent sampling
+variance}
 
-\item{max_asymmetry}{not used by this function; asymmetry of the 95\% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).}
+\item{max_asymmetry}{Not used by this function. The asymmetry of the intervals is
+checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)}
 
 \item{reverse_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -74,14 +79,11 @@ input used.
 Convert the means and 95\% CIs of two groups
 }
 \details{
-This function converts the 95\% CI of two independent groups into a standard error,
-and then relies on the calculations of the \code{\link{es_from_means_se}()} function.
-
-The 95\% CIs are converted into standard errors with the t distribution on n - 1
-degrees of freedom in each group (Cochrane Handbook, section 6.5.2.2):
-\deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-\deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
-Calculations of the \code{\link{es_from_means_se}()} are then applied.
+The function converts the 95\% CI of each mean into a standard error, with the t
+distribution on n - 1 degrees of freedom in each group
+(Cochrane Handbook, section 6.5.2.2). It then computes the effect sizes as
+\code{\link[=es_from_means_se]{es_from_means_se()}}
+\deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 }
 \examples{
 es_from_means_ci(

@@ -17,9 +17,9 @@ es_from_ancova_md_sd(
 )
 }
 \arguments{
-\item{ancova_md}{adjusted mean difference between two independent groups}
+\item{ancova_md}{Adjusted mean difference between the two groups}
 
-\item{ancova_md_sd}{covariate-adjusted pooled within-group standard deviation}
+\item{ancova_md_sd}{Adjusted (residual) SD pooled within the groups}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -65,28 +65,30 @@ input used.
 Convert an ANCOVA mean difference and its adjusted SD
 }
 \details{
-This function first computes an "adjusted" Cohen's d (D), Hedges' g (G)
-from the adjusted mean difference (MD).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function computes an adjusted Cohen's d (D) and Hedges' g (G) from the adjusted mean
+difference (MD). The odds ratio (OR) and the correlations (R, Z) are converted from the
+Cohen's d as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
+\subsection{Mean difference}{
 
-The standard error of the adjusted MD and its confidence interval are:
+The interval of the mean difference uses the t distribution with
+\eqn{n\_exp + n\_nexp - 2 - n\_cov\_ancova} degrees of freedom
 \deqn{md\_se = ancova\_md\_sd * \sqrt{\frac{1}{n\_exp} + \frac{1}{n\_nexp}}}
-\deqn{md\_lo = md - md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
-\deqn{md\_up = md + md\_se * qt(.975, n\_exp + n\_nexp-2-n\_cov\_ancova)}
-
-Cohen's d is standardized on the unadjusted pooled SD, recovered with eq. 12.24 of
-Borenstein (2009):
-\deqn{md\_sd = \frac{ancova\_md\_sd}{\sqrt{1 - cov\_outcome\_r^2}}}
-
-Cohen's d is then (Borenstein, 2009, table 12.3):
-\deqn{d = \frac{ancova\_md}{md\_sd}}
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}.
 }
-\note{
-The standard error assumes the two groups were balanced on the covariate; when they
-were not, it is slightly too small and the study carries a little too much weight.
-The effect size itself is unaffected. See Lai and Kelley (2012).
+
+\subsection{Cohen's d}{
+
+The unadjusted pooled SD is recovered with eq. 12.24 of Borenstein (2009), and the
+Cohen's d is standardized by it (Borenstein, 2009, table 12.3)
+\deqn{md\_sd = \frac{ancova\_md\_sd}{\sqrt{1 - cov\_outcome\_r^2}}}
+\deqn{d = \frac{ancova\_md}{md\_sd}}
+}
+
+\subsection{Balance on the covariate}{
+
+The standard error assumes that the groups were balanced on the covariate. When they were
+not, it is slightly too small and the study gets a little too much weight, while the
+effect size is unaffected (Lai and Kelley, 2012).
+}
 }
 \examples{
 es_from_ancova_md_sd(

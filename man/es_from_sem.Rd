@@ -18,80 +18,89 @@ es_from_sem(
 )
 }
 \arguments{
-\item{sem}{standard error of measurement, in the instrument's units (natural scale)}
+\item{sem}{Standard error of measurement, in the units of the instrument}
 
-\item{sem_se}{standard error of the SEM, natural scale (optional)}
+\item{sem_se}{Standard error of the SEM, in the units of the instrument}
 
-\item{sem_ci_lo, sem_ci_up}{95\% confidence interval of the SEM, natural scale (optional)}
+\item{sem_ci_lo, sem_ci_up}{Bounds of the 95\% confidence interval of the SEM, in the units
+of the instrument}
 
-\item{n_sample}{number of participants the SEM was estimated on}
+\item{n_sample}{Number of participants the SEM was estimated on}
 
-\item{n_measurements}{number of occasions or raters (k) behind a test-retest or
-inter-rater SEM; used only under \code{sem_df = "nk"}. Default 2 when missing.}
+\item{n_measurements}{Number of occasions or raters (k) behind a test-retest or
+inter-rater SEM, 2 when missing. It is used only under \code{sem_df = "nk"}}
 
-\item{n_items}{number of items; used as k under \code{sem_df = "nk"} when
-\code{sem_basis} says the SEM came from internal consistency.}
+\item{n_items}{Number of items, used as k under \code{sem_df = "nk"} when \code{sem_basis} says
+that the SEM comes from internal consistency}
 
-\item{sem_basis}{how the study obtained its SEM: \code{"test_retest"} (across
-occasions or raters: ICC, SD of differences, limits of agreement) or
-\code{"internal_consistency"} (SD x sqrt(1 - alpha or omega)); anything else, or
-blank, is \code{"unspecified"}. Under the default \code{sem_df = "n"} it changes no
-number; under \code{sem_df = "nk"} it decides which k enters the degrees of freedom
-(\code{n_items} for an internal-consistency SEM, \code{n_measurements} otherwise). A
-pool mixing the two bases is flagged by \code{summary(flags = TRUE)}
-(\code{[INFO] Pool mixes SEM bases}).}
+\item{sem_basis}{How the study obtained its SEM, \code{"test_retest"} (across occasions or
+raters) or \code{"internal_consistency"} (from alpha or omega). Anything else, or a blank,
+is \code{"unspecified"}. It changes no number under the default \code{sem_df = "n"}, and under
+\code{"nk"} it decides which k enters the degrees of freedom}
 
-\item{sem_to_es}{\code{"log"} (default): the analysis scale is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)} (metafor's \code{"SDLN"} at
-\eqn{df = n - 1}); \code{"raw"}: the SEM itself, with the delta-method SE
-\eqn{SEM/\sqrt{2\,df}}, kept for reproducing raw-scale pools.}
+\item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
+\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
+\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
+\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
 
-\item{sem_df}{degrees of freedom behind the SEM's sampling variance: \code{"n"}
-(default) \eqn{df = n - 1}; \code{"nk"} \eqn{df = (n - 1)(k - 1)}. See Details.}
+\item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
+for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see Details)}
 }
 \value{
-A data.frame with the analysis-scale \code{sem}, \code{sem_se},
-\code{sem_ci_lo}, \code{sem_ci_up}, the natural-scale \code{sem_natural}, the
-\code{sem_df} used, \code{sem_se_source}, \code{sem_basis}, \code{sem_type},
-\code{n_sample} and \code{info_used}.
+A data frame with the SEM on the analysis scale (\code{sem}, \code{sem_se}, \code{sem_ci_lo},
+\code{sem_ci_up}), the SEM in score units (\code{sem_natural}), the degrees of freedom used
+(\code{sem_df}), \code{sem_se_source}, \code{sem_basis}, \code{sem_type}, \code{n_sample} and \code{info_used}
 }
 \description{
-Puts a reported SEM on the analysis scale of \code{convert_df(measure = "sem")},
-by default the log scale \eqn{\ln(SEM) + 1/(2\,df)} with variance
-\eqn{1/(2\,df)}. The standard error comes from the reported \code{sem_se} or
-confidence interval when there is one, otherwise from the degrees of freedom set
-by \code{sem_df}.
+Puts a reported SEM on the analysis scale of \code{convert_df(measure = "sem")}, with its
+standard error.
 }
 \details{
-An SEM is a standard deviation, so it is pooled on the log scale, where its sampling
-variance does not depend on the SEM itself (Nakagawa et al., 2015). On the raw scale
-the standard error is proportional to the SEM, and an inverse-variance pool leans
-towards the studies with the smallest SEMs. \code{\link{sem_backtransform}} returns a
-pooled log SEM to score units and gives the smallest detectable change at any level:
-SDC95, SDC90 and SDC67 are the same pooled SEM times 1.96 sqrt(2), 1.645 sqrt(2) and
-sqrt(2), so one meta-analysis is enough.
+An SEM is a standard deviation, in the units of the instrument (de Vet et al., 2006). It
+is pooled on the log scale, where its sampling variance does not depend on the SEM
+itself (Nakagawa et al., 2015).
 
-For a test-retest SEM on two occasions, both \code{sem_df} options give
-\eqn{df = n - 1}. They differ for an SEM from more occasions or raters, and above all
+On the raw scale the standard error is proportional to the SEM, so an inverse-variance
+pool leans towards the studies with the smallest SEMs.
+
+\code{\link[=sem_backtransform]{sem_backtransform()}} returns a pooled log SEM to score units and gives the smallest
+detectable change (SDC) at any level. SDC95, SDC90 and SDC67 are the same pooled SEM
+times \eqn{1.96\sqrt{2}}, \eqn{1.645\sqrt{2}} and \eqn{\sqrt{2}}, so one meta-analysis
+is enough.
+\subsection{Degrees of freedom}{
+
+For a test-retest SEM on two occasions, both settings of \code{sem_df} give \eqn{n - 1}
+degrees of freedom. They differ for an SEM from more occasions or raters, and above all
 for one from alpha or omega, where the strict parallel-items model gives
-\eqn{df = (n - 1)(k - 1)} with k the number of items. That model is optimistic for
-skewed or binary items, where \code{"nk"} gives too small a standard error and can
-inflate the heterogeneity of a pool. The default \code{"n"} is conservative for
-Likert-type items, but it too can give too small a standard error for binary items
-that few respondents endorse, whose score distribution is strongly skewed.
-\code{"nk"} reproduces the strict model, as does
-\code{\link{compute_sem}(n_measurements = n_items)}.
+\eqn{(n - 1)(k - 1)} with k the number of items.
 
-The standard error comes from a reported \code{sem_se}, then from a reported
-interval (returned at its bounds), and otherwise from the degrees of freedom;
-\code{sem_se_source} says which, and \code{sem_natural} keeps the SEM in score
-units. On the log scale, the bounds of a reported interval take the same
-\eqn{1/(2\,df)} correction as the SEM, so the estimate stays inside the interval and
-the weight is unchanged.
+That model is optimistic for skewed or binary items, where \code{"nk"} gives too small a
+standard error and can inflate the heterogeneity of a pool. The default \code{"n"} is
+conservative for Likert-type items, but it too can give too small a standard error for
+binary items that few respondents endorse.
+
+\code{"nk"} reproduces the strict model, as does \code{\link[=compute_sem]{compute_sem()}} with
+\code{n_measurements = n_items}.
+}
+
+\subsection{Standard error}{
+
+The standard error comes from a reported \code{sem_se}, then from a reported interval, and
+otherwise from the degrees of freedom. The column \code{sem_se_source} says which, and
+\code{sem_natural} keeps the SEM in score units.
+
+A reported interval is returned at its bounds. On the log scale they take the same
+correction \eqn{1/(2\,df)} as the SEM, so the estimate stays inside the interval and the
+weight is unchanged.
+}
+
+\subsection{One instrument per pool}{
 
 An SEM is in the units of the instrument, so a pool must hold one version and one
-scoring of it (raw scores and T-scores cannot be pooled). The package cannot check
-this: split the analysis by version and scoring.
+scoring of it. Raw scores and T-scores, for example, cannot be pooled.
+
+The package cannot check this, so split the analysis by version and scoring.
+}
 }
 \examples{
 es_from_sem(sem = 2.1, n_sample = 120)

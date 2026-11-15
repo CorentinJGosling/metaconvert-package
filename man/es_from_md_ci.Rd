@@ -17,11 +17,11 @@ es_from_md_ci(
 )
 }
 \arguments{
-\item{md}{mean difference between two independent groups}
+\item{md}{Mean difference between the two groups}
 
-\item{md_ci_lo}{lower bound of the 95\% CI of the mean difference}
+\item{md_ci_lo}{Lower bound of the 95\% CI of the mean difference}
 
-\item{md_ci_up}{upper bound of the 95\% CI of the mean difference}
+\item{md_ci_up}{Upper bound of the 95\% CI of the mean difference}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -35,7 +35,8 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
 only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{max_asymmetry}{not used by this function; asymmetry of the 95\% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).}
+\item{max_asymmetry}{Not used by this function. The asymmetry of the intervals is
+checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)}
 
 \item{reverse_md}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -61,12 +62,9 @@ input used.
 Convert a mean difference and its 95\% CI
 }
 \details{
-This function converts 95\% CI of a mean difference into a standard error
-(Cochrane Handbook section 6.5.2.3):
+The function converts the 95\% CI of the mean difference into a standard error (Cochrane
+Handbook, section 6.5.2.3), then computes the effect sizes as \code{\link[=es_from_md_se]{es_from_md_se()}}
 \deqn{md\_se = \frac{md\_ci\_up - md\_ci\_lo}{2 * qt(0.975, df = n\_exp + n\_nexp - 2)}}
-
-Calculations of the \code{\link{es_from_md_se}()} function are
-then used to estimate the Cohen's d and other effect size measures.
 }
 \examples{
 es_from_md_ci(md = 4, md_ci_lo = 2, md_ci_up = 6, n_exp = 20, n_nexp = 22)

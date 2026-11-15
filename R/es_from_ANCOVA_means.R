@@ -1,9 +1,9 @@
 #' Convert the ANCOVA means and SDs of two groups
 #'
-#' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
-#' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
-#' @param ancova_mean_sd_exp covariate-adjusted standard deviation in the experimental/exposed group.
-#' @param ancova_mean_sd_nexp covariate-adjusted standard deviation in the non-experimental/non-exposed group.
+#' @param ancova_mean_exp Adjusted mean of the exposed group
+#' @param ancova_mean_nexp Adjusted mean of the non-exposed group
+#' @param ancova_mean_sd_exp Adjusted (residual) SD of the exposed group
+#' @param ancova_mean_sd_nexp Adjusted (residual) SD of the non-exposed group
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -21,28 +21,28 @@
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first computes an "adjusted" mean difference (MD),
-#' Cohen's d (D) and Hedges' g (G) from the adjusted means and standard deviations.
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+#' The function computes an adjusted mean difference (MD), Cohen's d (D) and Hedges' g (G)
+#' from the adjusted means and SDs of two groups. The odds ratio (OR) and the correlations
+#' (R, Z) are converted from the Cohen's d as in [es_from_cohen_d_adj()].
 #'
-#' This function starts by estimating the non-adjusted standard deviation of the two groups (Borenstein, 2009, eq. 12.24):
-#' \deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
-#' \deqn{mean\_sd\_nexp = \frac{ancova\_mean\_sd\_nexp}{\sqrt{1 - cov\_outcome\_r^2}}}
-#'
-#' The mean difference and its standard error are (authors' calculations):
+#' ## Mean difference
+#' The mean difference uses the adjusted SDs. Its interval uses the t distribution with
+#' \eqn{n\_exp + n\_nexp - 2 - n\_cov\_ancova} degrees of freedom, as do those of D and G
 #' \deqn{md = ancova\_mean\_exp - ancova\_mean\_nexp}
 #' \deqn{md\_se = \sqrt{\frac{ancova\_mean\_sd\_exp^2}{n\_exp} + \frac{ancova\_mean\_sd\_nexp^2}{n\_nexp}}}
-#' \deqn{md\_ci\_lo = md - md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
-#' \deqn{md\_ci\_up = md + md\_se * qt(.975, n\_exp+n\_nexp-2-n\_cov\_ancova)}
 #'
-#' Cohen's d and its standard error are (Borenstein, 2009, table 12.3):
+#' ## Standardized effect sizes
+#' The adjusted SDs are brought back to the unadjusted scale (Borenstein, 2009, eq. 12.24),
+#' and the Cohen's d is standardized by their pooled value (Borenstein, 2009, table 12.3)
+#' \deqn{mean\_sd\_exp = \frac{ancova\_mean\_sd\_exp}{\sqrt{1 - cov\_outcome\_r^2}}}
 #' \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * mean\_sd\_exp^2 + (n\_nexp - 1) * mean\_sd\_nexp^2}{n\_exp+n\_nexp-2}}}
 #' \deqn{cohen\_d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
 #' \deqn{cohen\_d\_se = \sqrt{\frac{(n\_exp+n\_nexp)*(1-cov\_outcome\_r^2)}{n\_exp*n\_nexp} + \frac{cohen\_d^2}{2(n\_exp+n\_nexp)}}}
-#' \deqn{cohen\_d\_ci\_lo = cohen\_d - cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
-#' \deqn{cohen\_d\_ci\_up = cohen\_d + cohen\_d\_se * qt(.975, n\_exp + n\_nexp - 2 - n\_cov\_ancova)}
 #'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d_adj()].
+#' ## Balance on the covariate
+#' The standard error assumes that the groups were balanced on the covariate. When they were
+#' not, it is slightly too small and the study gets a little too much weight, while the
+#' effect size is unaffected (Lai and Kelley, 2012).
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -61,11 +61,6 @@
 #'  \tab https://metaconvert.org/input.html\cr
 #'  \tab \cr
 #' }
-#'
-#' @note
-#' The standard error assumes the two groups were balanced on the covariate; when they
-#' were not, it is slightly too small and the study carries a little too much weight.
-#' The effect size itself is unaffected. See Lai and Kelley (2012).
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -143,10 +138,10 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 }
 #' Convert the ANCOVA means and standard errors of two groups
 #'
-#' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
-#' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
-#' @param ancova_mean_se_exp standard error of the adjusted mean of the experimental/exposed group.
-#' @param ancova_mean_se_nexp standard error of the adjusted mean of the non-experimental/non-exposed group.
+#' @param ancova_mean_exp Adjusted mean of the exposed group
+#' @param ancova_mean_nexp Adjusted mean of the non-exposed group
+#' @param ancova_mean_se_exp Standard error of the adjusted mean of the exposed group
+#' @param ancova_mean_se_nexp Standard error of the adjusted mean of the non-exposed group
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -164,14 +159,16 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the adjusted means standard errors of two independent groups
-#' into standard deviations,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_means_sd}} function.
-#'
-#' The standard errors are converted into standard deviations with:
+#' The function converts the standard error of each adjusted mean into an SD (Cochrane
+#' Handbook, section 6.5.2.2), then computes the effect sizes as [es_from_ancova_means_sd()]
 #' \deqn{ancova\_mean\_sd\_exp = ancova\_mean\_se\_exp * \sqrt{n\_exp}}
-#' \deqn{ancova\_mean\_sd\_nexp = ancova\_mean\_se\_nexp * \sqrt{n\_nexp}}
-#' Calculations of the \code{\link{es_from_ancova_means_sd}()} are then applied.
+#'
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated, though less than in the
+#' functions built from a test statistic.
+#'
+#' Prefer [es_from_ancova_means_sd()] when the adjusted SDs are reported.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -193,13 +190,6 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
-#'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated, though less
-#' than in the functions built from a test statistic. Prefer
-#' \code{\link{es_from_ancova_means_sd}()} when the adjusted standard deviations are
-#' reported. 
 #'
 #' @export es_from_ancova_means_se
 #'
@@ -250,12 +240,16 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 }
 #' Convert the ANCOVA means and 95% CIs of two groups
 #'
-#' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
-#' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
-#' @param ancova_mean_ci_lo_exp lower bound of the adjusted 95% CI of the mean of the experimental/exposed group
-#' @param ancova_mean_ci_up_exp upper bound of the adjusted 95% CI of the mean of the experimental/exposed group
-#' @param ancova_mean_ci_lo_nexp lower bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group.
-#' @param ancova_mean_ci_up_nexp upper bound of the adjusted 95% CI of the mean of the non-experimental/non-exposed group.
+#' @param ancova_mean_exp Adjusted mean of the exposed group
+#' @param ancova_mean_nexp Adjusted mean of the non-exposed group
+#' @param ancova_mean_ci_lo_exp Lower bound of the 95% CI of the adjusted mean of the
+#'   exposed group
+#' @param ancova_mean_ci_up_exp Upper bound of the 95% CI of the adjusted mean of the
+#'   exposed group
+#' @param ancova_mean_ci_lo_nexp Lower bound of the 95% CI of the adjusted mean of the
+#'   non-exposed group
+#' @param ancova_mean_ci_up_nexp Upper bound of the 95% CI of the adjusted mean of the
+#'   non-exposed group
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -273,15 +267,17 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the adjusted means 95% CI of two independent groups
-#' into a standard error,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_means_se}()} function.
-#'
-#' The 95% CIs are converted into standard errors with the t distribution on the error
-#' degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3):
+#' The function converts the 95% CI of each adjusted mean into a standard error, with the t
+#' distribution on the error degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3).
+#' It then computes the effect sizes as [es_from_ancova_means_se()]
 #' \deqn{ancova\_mean\_se\_exp = \frac{ancova\_mean\_ci\_up\_exp - ancova\_mean\_ci\_lo\_exp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
-#' \deqn{ancova\_mean\_se\_nexp = \frac{ancova\_mean\_ci\_up\_nexp - ancova\_mean\_ci\_lo\_nexp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
-#' Calculations of the \code{\link{es_from_ancova_means_se}()} are then applied.
+#'
+#' ## Balance on the covariate
+#' The function has to assume that the groups were balanced on the covariate. When they were
+#' not, the effect size and its standard error are both attenuated, though less than in the
+#' functions built from a test statistic.
+#'
+#' Prefer [es_from_ancova_means_sd()] when the adjusted SDs are reported.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -303,13 +299,6 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
-#'
-#' @note
-#' This function has to assume that the two groups were balanced on the covariate; when
-#' they were not, the effect size and its standard error are both attenuated, though less
-#' than in the functions built from a test statistic. Prefer
-#' \code{\link{es_from_ancova_means_sd}()} when the adjusted standard deviations are
-#' reported.
 #'
 #' @export es_from_ancova_means_ci
 #'
@@ -363,9 +352,9 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 }
 #' Convert the ANCOVA means and the adjusted pooled SD of two groups
 #'
-#' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
-#' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
-#' @param ancova_mean_sd_pooled adjusted pooled standard deviation.
+#' @param ancova_mean_exp Adjusted mean of the exposed group
+#' @param ancova_mean_nexp Adjusted mean of the non-exposed group
+#' @param ancova_mean_sd_pooled Adjusted (residual) SD pooled across the two groups
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -383,19 +372,13 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the adjusted pooled standard deviations of two independent groups
-#' into a crude pooled standard deviation,
-#' and then relies on the calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} function.
-#'
-#' The adjusted pooled SD is converted into a crude pooled SD with eq. 12.24 of
-#' Borenstein (2009):
+#' The function brings the adjusted pooled SD back to the unadjusted scale (Borenstein, 2009,
+#' eq. 12.24), then computes the effect sizes as [es_from_ancova_means_sd_pooled_crude()]
 #' \deqn{mean\_sd\_pooled =  \frac{ancova\_mean\_sd\_pooled}{\sqrt{1 - cov\_outcome\_r^2}}}
 #'
-#' Calculations of the \code{\link{es_from_ancova_means_sd_pooled_crude}()} are then applied.
-#'
-#' The mean difference does not need the correlation: its standard error is the adjusted
-#' pooled SD times \eqn{\sqrt{1/n\_exp + 1/n\_nexp}}, so it is returned when
-#' \code{cov_outcome_r} is missing. Only the standardized effect sizes need it.
+#' The mean difference does not need the correlation. Its standard error is the adjusted
+#' pooled SD times \eqn{\sqrt{1/n\_exp + 1/n\_nexp}}, so it is returned when `cov_outcome_r`
+#' is missing, and only the standardized effect sizes need it.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -488,9 +471,9 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 
 #' Convert the ANCOVA means and the crude pooled SD of two groups
 #'
-#' @param ancova_mean_exp adjusted mean of participants in the experimental/exposed group.
-#' @param ancova_mean_nexp adjusted mean of participants in the non-experimental/non-exposed group.
-#' @param mean_sd_pooled crude pooled standard deviation.
+#' @param ancova_mean_exp Adjusted mean of the exposed group
+#' @param ancova_mean_nexp Adjusted mean of the non-exposed group
+#' @param mean_sd_pooled Unadjusted SD pooled across the two groups
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. It is the R
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
@@ -508,30 +491,19 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first computes an "adjusted" mean difference (MD) and Cohen's d (D)
-#' from the adjusted means and crude pooled standard deviation of two independent groups.
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-#'
-#' Cohen's d is:
+#' The function computes an adjusted mean difference (MD), Cohen's d (D) and Hedges' g (G)
+#' from the adjusted means and an unadjusted pooled SD. The odds ratio (OR) and the
+#' correlations (R, Z) are converted from the Cohen's d as in [es_from_cohen_d_adj()]
 #' \deqn{d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
-#'
-#' The mean difference and its standard error are:
-#' \deqn{md =  ancova\_mean\_exp - ancova\_mean\_nexp}
 #' \deqn{md\_se =  \sqrt{\frac{n\_exp + n\_nexp}{n\_exp * n\_nexp} * (1 - cov\_outcome\_r^2) * mean\_sd\_pooled^2}}
 #'
-#' Here you supply an SD that is already marginal
-#' (`mean_sd_pooled`), so `cov_outcome_r` does not rescale it. It enters the sampling
-#' variance only, through the \eqn{(1 - R^2)} factor of eq. 12.26 of Borenstein (2009). A misspecified
-#' value therefore leaves the effect size exactly unchanged but changes its standard
-#' error; nothing cancels, so the p-value moves. Supplying 0.9 where the truth is 0
-#' multiplies `d_se` by 0.48 and the t statistic by 2.07, a roughly 4-fold inflation of
-#' the study's inverse-variance weight. In the residual-SD `es_from_ancova_*` functions,
-#' by contrast, the estimate and the SE move by the same factor and the p-value is
-#' unaffected. [es_from_cohen_d_adj()] is the only other function that works this way.
-#' The input check of [convert_df()] warns when `cov_outcome_r` is missing, not when it
-#' is wrong.
+#' ## The role of `cov_outcome_r`
+#' The SD is already unadjusted, so `cov_outcome_r` does not rescale it. It enters only the
+#' variance, through the factor \eqn{(1 - R^2)} of eq. 12.26 of Borenstein (2009).
 #'
-#' Then, calculations of the \code{\link{es_from_ancova_means_sd}()} and \code{\link{es_from_cohen_d_adj}()} are applied.
+#' A wrong `cov_outcome_r` therefore leaves the effect size unchanged but changes its
+#' standard error, its p-value and its weight. [convert_df()] warns when `cov_outcome_r` is
+#' missing, not when it is wrong.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

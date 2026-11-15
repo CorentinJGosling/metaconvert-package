@@ -20,9 +20,9 @@ es_from_paired_f(
 )
 }
 \arguments{
-\item{paired_f_exp}{Paired ANOVA F value of the experimental/exposed group.}
+\item{paired_f_exp}{F statistic of the paired ANOVA of the exposed group}
 
-\item{paired_f_nexp}{Paired ANOVA F value of the non-experimental/non-exposed group.}
+\item{paired_f_nexp}{F statistic of the paired ANOVA of the non-exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -48,12 +48,12 @@ and \code{"morris_dz"} divides by the SD of the change without it (see Details)}
 
 \item{reverse_paired_f}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{reverse_paired_f_exp}{logical; \code{TRUE} if the experimental/exposed group
-changed in the negative direction. A paired F value has no sign, so this is the only
-way to give that arm's direction (see Details).}
+\item{reverse_paired_f_exp}{If \code{TRUE}, the exposed group changed in the negative
+direction. A paired F statistic has no sign, so this flag is the only way to give the
+direction of that group (see Details)}
 
-\item{reverse_paired_f_nexp}{logical; \code{TRUE} if the non-experimental/non-exposed
-group changed in the negative direction (see Details).}
+\item{reverse_paired_f_nexp}{If \code{TRUE}, the non-exposed group changed in the negative
+direction (see Details)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -77,38 +77,27 @@ input used.
 Convert the paired F statistics of two groups
 }
 \details{
-This function converts the paired F statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function converts the F statistic of each paired ANOVA into a t statistic, then
+computes the effect sizes as \code{\link[=es_from_paired_t]{es_from_paired_t()}} (Borenstein, 2009, table 12.2)
+\deqn{paired\_t = \sqrt{paired\_f}}
+\subsection{Direction of the change}{
 
-To estimate Cohen's d, the paired F values are first converted into paired t-test values:
-\deqn{paired\_t\_exp = \sqrt{paired\_f\_exp}}
-\deqn{paired\_t\_nexp = \sqrt{paired\_f\_nexp}}
+A paired F statistic is the square of the paired t and has no sign, so only the size of
+the change of each arm is recovered. The function assumes that both arms moved in the
+same direction, and no check of the package can detect when they did not.
 
-A paired F value carries no sign: it is the square of the paired t, so the square
-roots above return \eqn{|t|}: only the size of each arm's change is recovered, and the
-function assumes that both arms moved in the same direction. The between-group
-estimate is \eqn{cohen\_d = d\_exp - d\_nexp}. If the control arm in fact moved the
-other way (it deteriorated while the treatment arm improved, an ordinary trial result),
-the correct contrast is \eqn{|d\_exp| + |d\_nexp|}, and the function returns
-\eqn{\frac{|d\_exp| - |d\_nexp|}{|d\_exp| + |d\_nexp|}}{(|d_exp| - |d_nexp|)/(|d_exp| + |d_nexp|)}
-of it: zero when the two arms changed by the same amount, and the wrong sign when the
-control arm changed more. The reported statistics cannot reveal this, and no quality
-flag detects it.
+If the control arm moved the other way, the correct contrast is
+\eqn{|d\_exp| + |d\_nexp|} and the function returns \eqn{|d\_exp| - |d\_nexp|}. This is
+0 when the two arms changed by the same amount, and of the wrong sign when the control
+arm changed more.
 
-Mark an arm that moved down with \code{reverse_paired_f_exp} or \code{reverse_paired_f_nexp}:
-they flip the sign of that arm's t before the contrast is formed, on a direct call as
-in \code{\link[=convert_df]{convert_df()}}. \code{reverse_paired_f} flips the whole contrast instead, so it cannot
-express two arms moving apart. When signed t values are reported, use
-\code{\link[=es_from_paired_t]{es_from_paired_t()}}; the \verb{es_from_mean_change_*} family carries the direction in the
-sign of the mean change.
+Mark an arm that moved down with \code{reverse_paired_f_exp} or \code{reverse_paired_f_nexp}.
+These flags flip the sign of the t of that arm before the difference, in a direct call
+as in \code{\link[=convert_df]{convert_df()}}.
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_paired_t]{es_from_paired_t()}}.
+\code{reverse_paired_f} flips the whole contrast, so it cannot express two arms moving apart.
+When signed t statistics are reported, use \code{\link[=es_from_paired_t]{es_from_paired_t()}}.
 }
-\note{
-Both arms are assumed to have changed in the same direction, and a paired F value can neither
-confirm nor refute that. Use \code{\link{es_from_paired_t}()} with signed t values, the
-\code{es_from_mean_change_*} family, or the per-arm \code{reverse_paired_f_exp} /
-\code{reverse_paired_f_nexp} flags when the arms diverge.
 }
 \examples{
 es_from_paired_f(paired_f_exp = 2.1, paired_f_nexp = 4.2, n_exp = 20, n_nexp = 22)

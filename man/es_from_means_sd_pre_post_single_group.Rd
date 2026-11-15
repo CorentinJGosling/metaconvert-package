@@ -70,54 +70,35 @@ mean difference, when it can be computed, in the \code{mdw} columns
 Convert the pre-post means and SDs of a single group
 }
 \details{
-This function converts pre-post means of a single group into within-group Cohen's d (dw), Hedges' g (gw), and mean difference (mdw).
-These within-group effect sizes quantify the standardized change from baseline to follow-up within one group.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from Cohen's d.
+The function computes the standardized change of one group, from baseline to follow-up,
+as a within-group Cohen's d (Dw) and Hedges' g (Gw). The odds ratio (OR) and the
+correlations (R, Z) are converted from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Standardizers}{
 
-Four formulas can be used to convert the pre/post means into a SMD (\code{pre_post_to_smd} argument).
-The variances shown for \code{"bonett"}, \code{"morris_dz"} and \code{"morris_dav"} are not those of
-the default \code{smd_var}; see "Which variance is shown" below.
-\enumerate{
-\item \code{"bonett"}: baseline SD standardizer (Bonett, 2008; equivalent to the SMCRH measure in metafor)
-\deqn{d\_w = \frac{mean\_exp - mean\_pre\_exp}{mean\_pre\_sd\_exp}}
-\deqn{var(g\_w) = \frac{sd\_change^2}{sd\_pre^2(n-1)} + \frac{g\_w^2}{2(n-1)}}
-where \deqn{sd\_change = \sqrt{sd\_pre^2 + sd\_post^2 - 2r\,sd\_pre\,sd\_post}}
-\item \code{"cooper"} (alias: "morris_drm"): raw score standardizer (Cooper et al., 2019; Morris & DeShon, 2002)
-\deqn{d\_rm = \frac{mean\_exp - mean\_pre\_exp}{sd\_change} * \sqrt{2 * (1 - r\_pre\_post\_exp)}}
-\deqn{var(d\_rm) = \frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_rm^2}{2 * n\_exp}}
-\item \code{"morris_dz"}: change score standardizer (Morris & DeShon, 2002; equivalent to the SMCC measure in metafor)
-\deqn{d\_z = \frac{mean\_exp - mean\_pre\_exp}{sd\_change}}
-\deqn{var(g\_z) = \frac{1}{n} + \frac{g\_z^2}{2n}}
-\item \code{"morris_dav"}: average SD standardizer (Bonett, 2008, eq. 10; equivalent to the SMCRPH measure in metafor)
-\deqn{sd\_av = \sqrt{(sd\_pre^2 + sd\_post^2)/2}}
-\deqn{d\_av = \frac{mean\_exp - mean\_pre\_exp}{sd\_av}}
-\deqn{g\_av = d\_av \times J(mi), \quad mi = \frac{2(n\_exp - 1)}{1 + r\_pre\_post\_exp^2}}
-\deqn{var(g\_av) = \frac{sd\_change^2}{sd\_av^2 (n - 1)} + \frac{g\_av^2 (sd\_pre^4 + sd\_post^4 + 2 r^2 sd\_pre^2 sd\_post^2)}{8\, sd\_av^4 (n - 1)}}
+The four formulas of \code{pre_post_to_smd} divide the change by a different SD. Two of them
+use the SD of the change, computed with the pre-post correlation
+\deqn{sd\_change = \sqrt{mean\_pre\_sd\_exp^2 + mean\_sd\_exp^2 - 2 * r\_pre\_post\_exp * mean\_pre\_sd\_exp * mean\_sd\_exp}}\tabular{llll}{
+   \code{pre_post_to_smd} \tab The change is divided by \tab Source \tab Same as metafor \cr
+   \code{"bonett"} \tab The SD at baseline \tab Bonett (2008) \tab \code{"SMCRH"} \cr
+   \code{"morris_drm"}, also \code{"cooper"} \tab The SD of the change divided by \eqn{\sqrt{2(1 - r)}} \tab Morris and DeShon (2002), Cooper et al. (2019) \tab None \cr
+   \code{"morris_dz"} \tab The SD of the change \tab Morris and DeShon (2002) \tab \code{"SMCC"} \cr
+   \code{"morris_dav"} \tab The square root of the mean of the baseline and follow-up variances \tab Bonett (2008, eq. 10) \tab \code{"SMCRPH"} \cr
 }
 
-This heteroscedasticity-robust variance is used in preference to the homoscedastic
-form \eqn{2(1 - r)/n + g\_av^2(1 + r^2)/(4n)} (metafor's SMCRP), which assumes
-\eqn{sd\_pre = sd\_post} and understates \eqn{var(g\_av)} when the two differ.
 
-The within-group Hedges' g is obtained by applying a bias correction factor J to d:
-\deqn{g\_w = d\_w * J(n\_exp-1)}
+The variance used for \code{"morris_dav"} allows unequal baseline and follow-up SDs. The form
+that assumes equal SDs (\code{"SMCRP"} in metafor) understates the variance when the two
+differ.
 
-Which variance is shown: each variance is a leading term \eqn{L} plus a
-coefficient \eqn{C} times the squared effect size, and \code{smd_var} decides which effect
-size enters it. For \code{"bonett"}, \code{"morris_dz"} and \code{"morris_dav"}, the \code{var(g)} shown
-above is the \code{smd_var = "hedges_olkin"} form (metafor's): \eqn{var(g) = L + g^2 C},
-with \eqn{var(d) = var(g) / J^2}. Under the default \code{smd_var = "borenstein"},
-\eqn{var(d) = L + d^2 C} and \eqn{var(g) = J^2 var(d)}, so the default \code{var(g)} is
-smaller by about \eqn{J^2} (for example 0.1233 rather than 0.1497 for \code{"morris_dz"} at
-n = 8 and a paired t of 2). The \code{"morris_drm"} formula is written as \eqn{var(d)} and
-is the default's.
+The Hedges' g is the Cohen's d times the small-sample correction J, on \eqn{n - 1}
+degrees of freedom, or on \eqn{2(n - 1)/(1 + r^2)} for \code{"morris_dav"}.
+}
 
-The within-group mean difference is simply:
-\deqn{md\_w = mean\_exp - mean\_pre\_exp}
-\deqn{var(md\_w) = \frac{sd\_change^2}{n\_exp}}
+\subsection{Mean difference}{
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}},
-treating the single group as a matched design.
+The within-group mean difference (MDw) is the follow-up mean minus the baseline mean
+\deqn{md\_w = mean\_exp - mean\_pre\_exp \qquad var(md\_w) = sd\_change^2 / n\_exp}
+}
 }
 \examples{
 es_from_means_sd_pre_post_single_group(
@@ -129,8 +110,6 @@ es_from_means_sd_pre_post_single_group(
 }
 \references{
 Bonett, D. G. (2008). Confidence intervals for standardized linear contrasts of means. Psychological Methods, 13(2), 99-109.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
 
 Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 

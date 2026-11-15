@@ -25,17 +25,21 @@ es_from_ancova_means_ci(
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{ancova_mean_exp}{adjusted mean of participants in the experimental/exposed group.}
+\item{ancova_mean_exp}{Adjusted mean of the exposed group}
 
-\item{ancova_mean_ci_lo_exp}{lower bound of the adjusted 95\% CI of the mean of the experimental/exposed group}
+\item{ancova_mean_ci_lo_exp}{Lower bound of the 95\% CI of the adjusted mean of the
+exposed group}
 
-\item{ancova_mean_ci_up_exp}{upper bound of the adjusted 95\% CI of the mean of the experimental/exposed group}
+\item{ancova_mean_ci_up_exp}{Upper bound of the 95\% CI of the adjusted mean of the
+exposed group}
 
-\item{ancova_mean_nexp}{adjusted mean of participants in the non-experimental/non-exposed group.}
+\item{ancova_mean_nexp}{Adjusted mean of the non-exposed group}
 
-\item{ancova_mean_ci_lo_nexp}{lower bound of the adjusted 95\% CI of the mean of the non-experimental/non-exposed group.}
+\item{ancova_mean_ci_lo_nexp}{Lower bound of the 95\% CI of the adjusted mean of the
+non-exposed group}
 
-\item{ancova_mean_ci_up_nexp}{upper bound of the adjusted 95\% CI of the mean of the non-experimental/non-exposed group.}
+\item{ancova_mean_ci_up_nexp}{Upper bound of the 95\% CI of the adjusted mean of the
+non-exposed group}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -77,22 +81,18 @@ input used.
 Convert the ANCOVA means and 95\% CIs of two groups
 }
 \details{
-This function converts the adjusted means 95\% CI of two independent groups
-into a standard error,
-and then relies on the calculations of the \code{\link{es_from_ancova_means_se}()} function.
-
-The 95\% CIs are converted into standard errors with the t distribution on the error
-degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3):
+The function converts the 95\% CI of each adjusted mean into a standard error, with the t
+distribution on the error degrees of freedom of the ANCOVA (Borenstein, 2009, table 12.3).
+It then computes the effect sizes as \code{\link[=es_from_ancova_means_se]{es_from_ancova_means_se()}}
 \deqn{ancova\_mean\_se\_exp = \frac{ancova\_mean\_ci\_up\_exp - ancova\_mean\_ci\_lo\_exp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
-\deqn{ancova\_mean\_se\_nexp = \frac{ancova\_mean\_ci\_up\_nexp - ancova\_mean\_ci\_lo\_nexp}{2 * qt(0.975, df = n\_exp + n\_nexp - 2 - n\_cov\_ancova)}}
-Calculations of the \code{\link{es_from_ancova_means_se}()} are then applied.
+\subsection{Balance on the covariate}{
+
+The function has to assume that the groups were balanced on the covariate. When they were
+not, the effect size and its standard error are both attenuated, though less than in the
+functions built from a test statistic.
+
+Prefer \code{\link[=es_from_ancova_means_sd]{es_from_ancova_means_sd()}} when the adjusted SDs are reported.
 }
-\note{
-This function has to assume that the two groups were balanced on the covariate; when
-they were not, the effect size and its standard error are both attenuated, though less
-than in the functions built from a test statistic. Prefer
-\code{\link{es_from_ancova_means_sd}()} when the adjusted standard deviations are
-reported.
 }
 \examples{
 es_from_ancova_means_ci(

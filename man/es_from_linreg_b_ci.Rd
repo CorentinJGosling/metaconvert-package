@@ -20,35 +20,34 @@ es_from_linreg_b_ci(
 )
 }
 \arguments{
-\item{linreg_b}{unstandardized regression coefficient from a linear regression model}
+\item{linreg_b}{Unstandardized coefficient of the predictor in a linear regression}
 
-\item{linreg_b_ci_lo}{lower bound of the 95\% confidence interval of the regression coefficient}
+\item{linreg_b_ci_lo}{Lower bound of the 95\% CI of the coefficient}
 
-\item{linreg_b_ci_up}{upper bound of the 95\% confidence interval of the regression coefficient}
+\item{linreg_b_ci_up}{Upper bound of the 95\% CI of the coefficient}
 
-\item{n_sample}{the total number of participants}
+\item{n_sample}{Total number of participants}
 
-\item{n_covariates}{the number of covariates in the model (excluding the predictor of interest).}
+\item{n_covariates}{Number of covariates in the model, not counting the predictor of
+interest}
 
-\item{sd_iv}{standard deviation of the independent variable (optional; used only by
-\code{cor_to_smd = "mathur"}).}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
 
-\item{unit_increase_iv}{size of the increase in the independent variable that the
-Cohen's d describes, in the unit set by \code{unit_type} (optional; used only by
-\code{cor_to_smd = "mathur"}; see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}).}
+\item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
+describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{unit_type}{unit of \code{unit_increase_iv}: \code{"raw_scale"} (default; raw units of the
-independent variable, also accepted as \code{"value"} or \code{"raw_data"}) or \code{"sd"}
-(standard deviations of the independent variable). Used only by
-\code{cor_to_smd = "mathur"}; any other value is an error.}
+\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
+its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{n_exp}{Number of participants in the exposed group, optional}
 
 \item{n_nexp}{Number of participants in the non-exposed group, optional}
 
-\item{cor_to_smd}{formula used to convert the correlation into a standardized mean
-difference: \code{"viechtbauer"} (default), \code{"cooper"} or \code{"mathur"}. See
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}.}
+\item{cor_to_smd}{Formula that converts a correlation into a standardized mean
+difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
 \item{reverse_linreg_b}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -69,12 +68,12 @@ input used.
 Convert an unstandardized regression coefficient and its 95\% CI
 }
 \details{
-This function derives the standard error from the 95\% confidence interval using a
-t-distribution with \eqn{df = n\_sample - n\_covariates - 2} degrees of freedom:
-\deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(.975, df)}}
+The function computes the standard error of the coefficient from its 95\% CI, with the t
+distribution on \eqn{n\_sample - n\_covariates - 2} degrees of freedom. It then computes
+the effect sizes as \code{\link[=es_from_linreg_b_se]{es_from_linreg_b_se()}}
+\deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, df)}}
 
-Then, calculations of the \code{\link{es_from_linreg_b_se}} function are applied.
-For binary predictors without covariates, use \code{\link{es_from_beta_unstd}} instead.
+For a binary predictor without covariates, use \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}}.
 }
 \examples{
 es_from_linreg_b_ci(

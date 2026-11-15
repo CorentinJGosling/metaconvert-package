@@ -16,9 +16,9 @@ es_from_mean_change_pval_single_group(
 )
 }
 \arguments{
-\item{mean_change_exp}{mean change of participants in the group.}
+\item{mean_change_exp}{Mean change of the group}
 
-\item{mean_change_pval_exp}{p-value of the mean change for participants in the group.}
+\item{mean_change_pval_exp}{Two-sided p-value of the mean change of the group}
 
 \item{n_exp}{Number of participants in the group}
 
@@ -64,23 +64,12 @@ mean difference, when it can be computed, in the \code{mdw} columns
 Convert the mean change and p-value of a single group
 }
 \details{
-This function converts the mean change and associated p-value of a single group
-into within-group Cohen's d, Hedges' g, and mean difference. The effect sizes are then converted to other measures.
+The function converts the p-value of the mean change into a standard error, then
+computes the effect sizes as \code{\link[=es_from_mean_change_se_single_group]{es_from_mean_change_se_single_group()}}
+\deqn{t = qt(p / 2, n - 1, lower.tail = FALSE) \qquad SE = |mean\_change / t|}
 
-The effect size (d_rm) depends directly on the pre-post correlation (0.8 assumed when
-\code{r_pre_post_exp} is missing); see \code{\link{es_from_mean_change_sd_single_group}}.
-
-To start, this function estimates the mean change standard error from the p-value:
-\deqn{t <- qt(p = mean\_change\_pval\_exp / 2, df = n\_exp - 1, lower.tail = FALSE)}
-\deqn{mean\_change\_se\_exp <- |\frac{mean\_change\_exp}{t}|}
-
-It then calls \code{\link[=es_from_means_se_pre_post_single_group]{es_from_means_se_pre_post_single_group()}} with:
-\deqn{mean\_pre\_exp = 0}
-\deqn{mean\_pre\_se\_exp = 0}
-\deqn{mean\_exp = mean\_change\_exp}
-\deqn{mean\_se\_exp = mean\_change\_se\_exp}
-
-To know more about other calculations, see \code{\link{es_from_means_sd_pre_post_single_group}} function.
+The two formulas of \code{pre_post_to_smd} (Morris and DeShon, 2002) are described in
+\code{\link[=es_from_mean_change_sd_single_group]{es_from_mean_change_sd_single_group()}}.
 }
 \examples{
 es_from_mean_change_pval_single_group(
@@ -90,9 +79,5 @@ es_from_mean_change_pval_single_group(
 )
 }
 \references{
-Bonett, D. G. (2008). Confidence intervals for standardized linear contrasts of means. Psychological Methods, 13(2), 99-109.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386.
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
+Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

@@ -15,9 +15,9 @@ es_from_md_pval(
 )
 }
 \arguments{
-\item{md}{mean difference between two independent groups}
+\item{md}{Mean difference between the two groups}
 
-\item{md_pval}{p-value of the mean difference}
+\item{md_pval}{Two-sided p-value of the mean difference}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -55,11 +55,11 @@ input used.
 Convert a mean difference and its p-value
 }
 \details{
-This function converts the p-value of a mean difference
-into a standard error (Cochrane Handbook section 6.5.2.3):
+The function converts the two-sided p-value into a t statistic, and the t statistic into
+a standard error (Cochrane Handbook, section 6.5.2.3). It then computes the effect sizes
+as \code{\link[=es_from_md_se]{es_from_md_se()}}
 \deqn{t = qt(\frac{md\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 \deqn{md\_se = |\frac{md}{t}|}
-Calculations of the \code{\link{es_from_md_se}} function are then used to estimate the Cohen's d and other effect size measures.
 }
 \examples{
 es_from_md_pval(md = 4, md_pval = 0.024, n_exp = 20, n_nexp = 22)

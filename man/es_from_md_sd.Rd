@@ -15,10 +15,10 @@ es_from_md_sd(
 )
 }
 \arguments{
-\item{md}{mean difference between two independent groups}
+\item{md}{Mean difference between the two groups}
 
-\item{md_sd}{pooled standard deviation of the outcome in the two groups (the SD that
-standardizes the mean difference)}
+\item{md_sd}{Pooled SD of the outcome in the two groups. It standardizes the mean
+difference}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -56,14 +56,13 @@ input used.
 Convert a mean difference and the pooled SD of two groups
 }
 \details{
-This function converts the mean difference and its standard deviation into a Cohen's d (D) and Hedges' g (G).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-
-Cohen's d is obtained with:
+The function divides the mean difference by the pooled SD to give a Cohen's d (D) and a
+Hedges' g (G). The odds ratio (OR) and the correlations (R, Z) are converted from the
+Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}
 \deqn{d = \frac{md}{md\_sd}}
-This formula is exact only if \code{md_sd} was estimated assuming equal variances in the two groups.
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+The formula is exact only when \code{md_sd} was estimated with equal variances in the two
+groups.
 }
 \examples{
 es_from_md_sd(md = 4, md_sd = 2, n_exp = 20, n_nexp = 22)

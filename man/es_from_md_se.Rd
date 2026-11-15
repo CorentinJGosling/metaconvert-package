@@ -15,9 +15,9 @@ es_from_md_se(
 )
 }
 \arguments{
-\item{md}{mean difference between two independent groups}
+\item{md}{Mean difference between the two groups}
 
-\item{md_se}{standard error of the mean difference}
+\item{md_se}{Standard error of the mean difference}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -55,13 +55,9 @@ input used.
 Convert a mean difference and its standard error
 }
 \details{
-This function converts the standard error of the mean difference into a
-standard deviation:
-\deqn{inv\_n = \frac{1}{n\_exp} + \frac{1}{n\_nexp}}
-\deqn{md\_sd = \frac{md\_se}{\sqrt{inv\_n}}}
-
-Calculations of the \code{\link{es_from_md_sd}} function are then used to estimate
-the Cohen's d and other effect size measures.
+The function converts the standard error of the mean difference into an SD (Cochrane
+Handbook, section 6.5.2.3), then computes the effect sizes as \code{\link[=es_from_md_sd]{es_from_md_sd()}}
+\deqn{md\_sd = \frac{md\_se}{\sqrt{1/n\_exp + 1/n\_nexp}}}
 }
 \examples{
 es_from_md_se(md = 4, md_se = 2, n_exp = 20, n_nexp = 22)

@@ -14,28 +14,26 @@ see_input_data(
 )
 }
 \arguments{
-\item{measure}{effect size measure whose input data are listed: \code{"all"}
-(default), \code{"d"}, \code{"g"}, \code{"md"}, \code{"or"}, \code{"rr"}, \code{"nnt"}, \code{"r"}, \code{"z"},
-\code{"irr"}, \code{"logvr"} or \code{"logcvr"}. The table is built from the \code{measure = "d"}
-hierarchy, so it does not cover the twelve other measures: the within-group
-measures (dw, gw, mdw), the partial correlations (rp, zp), the hazard ratio,
-the risk difference and the psychometric measures (prop, alpha, omega, icc,
-sem). Use \code{\link[=data_extraction_sheet]{data_extraction_sheet()}} for those.}
+\item{measure}{Effect size measure of the input data to list, \code{"all"} (the default),
+\code{"d"}, \code{"g"}, \code{"md"}, \code{"or"}, \code{"rr"}, \code{"nnt"}, \code{"r"}, \code{"z"}, \code{"irr"}, \code{"logvr"} or
+\code{"logcvr"}. The table is built from the hierarchy of \code{measure = "d"} and does not cover
+the twelve other measures. These are the within-group measures (dw, gw, mdw), the
+partial correlations (rp, zp), the hazard ratio, the risk difference and the
+psychometric measures (prop, alpha, omega, icc, sem), for which
+\code{\link[=data_extraction_sheet]{data_extraction_sheet()}} serves}
 
-\item{type_of_measure}{which input data to include: \code{"natural"} (default; the
-input data from which \code{measure} is estimated directly) or
-\code{"natural+converted"} (also the input data that metaConvert converts into
-\code{measure}).}
+\item{type_of_measure}{Input data to include. \code{"natural"} (the default) includes the input
+data from which \code{measure} is estimated directly, and \code{"natural+converted"} also those
+that metaConvert converts into \code{measure}}
 
-\item{name}{name of the file to create, without its extension (default
-\code{"mcv_input_data"}). Ignored when \code{extension = "data.frame"}.}
+\item{name}{Name of the file to create, without its extension (default
+\code{"mcv_input_data"}). It is ignored when \code{extension = "data.frame"}}
 
 \item{extension}{\code{"data.frame"} (default) returns the table in R. A file
 extension, such as \code{".xlsx"}, \code{".csv"} or \code{".txt"}, writes the table to a file
 of that format in the working directory. See Details.}
 
-\item{verbose}{whether to print the location of the file created (default
-\code{TRUE}).}
+\item{verbose}{Whether to print the location of the file created (default \code{TRUE})}
 }
 \value{
 With \code{extension = "data.frame"}, a data frame with one row per type of input
@@ -53,16 +51,15 @@ Lists the types of input data that \code{\link[=convert_df]{convert_df()}} can u
 measures estimated or converted from each.
 }
 \details{
-Each row of the table is one type of input data. The table is designed to be
-used with the tables at \url{https://metaconvert.org/input.html}, which give the
-exact combination of input data that each method requires.
+Each row of the table is one type of input data. The table is designed to be used with
+the tables at \url{https://metaconvert.org/input.html}. These give the exact combination of
+input data that each method requires.
 \subsection{Extension}{
 
-With the default \code{extension = "data.frame"}, the table is returned in R and no
-file is written. With a file extension, the table is written to the working
-directory as \code{name} followed by the extension: for example,
-\code{extension = ".xlsx"} writes \code{mcv_input_data.xlsx} unless you give another
-\code{name}.
+With the default \code{extension = "data.frame"}, the table is returned in R and no file is
+written. With a file extension, the table is written to the working directory as \code{name}
+followed by the extension, so \code{extension = ".xlsx"} writes \code{mcv_input_data.xlsx} unless
+you give another \code{name}.
 }
 }
 \examples{

@@ -10,23 +10,21 @@
 #'   reversed
 #'
 #' @details
-#' This function converts the means and standard deviations of two independent groups into a log variability ratio (VR) and a log coefficient of variation ratio (CVR).
+#' The function computes the log variability ratio (VR) and the log coefficient of variation
+#' ratio (CVR) of two groups (Senior et al., 2020, formulas 5, 6, 15 and 16). Their intervals
+#' use the normal distribution.
 #'
-#' The formulas used to obtain the log VR are (formulas 5 and 15, Senior et al. 2020):
+#' The log VR and its standard error are
 #' \deqn{logvr = log(\frac{mean\_sd\_exp}{mean\_sd\_nexp}) + \frac{1}{2 * (n\_exp - 1)} - \frac{1}{2 * (n\_nexp - 1)}}
 #' \deqn{logvr\_se = \sqrt{\frac{1}{2} * (\frac{n\_nexp}{(n\_nexp - 1)^2} + \frac{n\_exp}{(n\_exp - 1)^2})}}
-#' \deqn{logvr\_ci\_lo = logvr - qnorm(.975) * logvr\_se}
-#' \deqn{logvr\_ci\_up = logvr + qnorm(.975) * logvr\_se}
 #'
-#' The formulas used to obtain the log CVR are (formulas 6 and 16, Senior et al. 2020):
+#' The log CVR uses the coefficients of variation of the two groups
 #' \deqn{cvt = mean\_sd\_exp / mean\_exp}
 #' \deqn{cvc = mean\_sd\_nexp / mean\_nexp}
 #' \deqn{logcvr = log(\frac{cvt}{cvc}) + \frac{1}{2} * (\frac{1}{n\_exp - 1} - \frac{1}{n\_nexp - 1}) + \frac{1}{2} * (\frac{mean\_sd\_nexp^2}{n\_nexp * mean\_nexp^2} - \frac{mean\_sd\_exp^2}{n\_exp * mean\_exp^2})}
 #' \deqn{vt\_exp = \frac{mean\_sd\_exp^2}{n\_exp * mean\_exp^2} + \frac{mean\_sd\_exp^4}{2 * n\_exp^2 * mean\_exp^4} + \frac{n\_exp}{2 * (n\_exp - 1)^2}}
 #' \deqn{vt\_nexp = \frac{mean\_sd\_nexp^2}{n\_nexp * mean\_nexp^2} + \frac{mean\_sd\_nexp^4}{2 * n\_nexp^2 * mean\_nexp^4} + \frac{n\_nexp}{2 * (n\_nexp - 1)^2}}
 #' \deqn{logcvr\_se = \sqrt{vt\_exp + vt\_nexp}}
-#' \deqn{logcvr\_ci\_lo = logcvr - qnorm(.975) * logcvr\_se}
-#' \deqn{logcvr\_ci\_up = logcvr + qnorm(.975) * logcvr\_se}
 #'
 #' @references
 #' Senior, A. M., Viechtbauer, W., & Nakagawa, S. (2020). Revisiting and expanding the meta-analysis of variation: The log coefficient of variation ratio. Research Synthesis Methods, 11(4), 553-567. https://doi.org/10.1002/jrsm.1423
@@ -141,20 +139,17 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #'
 #' @param mean_exp Mean of the exposed group
 #' @param mean_nexp Mean of the non-exposed group
-#' @param mean_se_exp standard error of the mean of the experimental/exposed group.
-#' @param mean_se_nexp standard error of the mean of the non-experimental/non-exposed group.
+#' @param mean_se_exp Standard error of the mean of the exposed group
+#' @param mean_se_nexp Standard error of the mean of the non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param reverse_means_variability If `TRUE`, the direction of the effect sizes is
 #'   reversed
 #'
 #' @details
-#' This function converts the standard errors into standard deviations
-#' (\eqn{SE = SD / \sqrt{n}}, so \eqn{SD = SE \times \sqrt{n}}).
-#' \deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
-#' \deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
-#'
-#' Then, calculations of the \code{\link{es_variab_from_means_sd}} are applied.
+#' The function converts the standard error of each mean into an SD, then computes the
+#' effect sizes as [es_variab_from_means_sd()]
+#' \deqn{SD = SE \times \sqrt{n}}
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -220,21 +215,19 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
 #'
 #' @param mean_exp Mean of the exposed group
 #' @param mean_nexp Mean of the non-exposed group
-#' @param mean_ci_lo_exp lower bound of the 95% CI of the mean of the experimental/exposed group
-#' @param mean_ci_up_exp upper bound of the 95% CI of the mean of the experimental/exposed group
-#' @param mean_ci_lo_nexp lower bound of the 95% CI of the mean of the non-experimental/non-exposed group.
-#' @param mean_ci_up_nexp upper bound of the 95% CI of the mean of the non-experimental/non-exposed group.
+#' @param mean_ci_lo_exp Lower bound of the 95% CI of the mean of the exposed group
+#' @param mean_ci_up_exp Upper bound of the 95% CI of the mean of the exposed group
+#' @param mean_ci_lo_nexp Lower bound of the 95% CI of the mean of the non-exposed group
+#' @param mean_ci_up_nexp Upper bound of the 95% CI of the mean of the non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param reverse_means_variability If `TRUE`, the direction of the effect sizes is
 #'   reversed
 #'
 #' @details
-#' This function converts the bounds of the 95% CI of the means of two independent groups into standard errors.
-#' \deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-#' \deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
-#'
-#' Then, calculations of the \code{\link{es_variab_from_means_se}} are applied.
+#' The function converts the 95% CI of each mean into a standard error, then computes the
+#' effect sizes as [es_variab_from_means_se()]
+#' \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 #'
 #' @references
 #' Senior, A. M., Viechtbauer, W., & Nakagawa, S. (2020). Revisiting and expanding the meta-analysis of variation: The log coefficient of variation ratio. Research Synthesis Methods, 11(4), 553-567. https://doi.org/10.1002/jrsm.1423

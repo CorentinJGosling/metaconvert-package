@@ -14,20 +14,19 @@ es_from_chisq_pval(
 )
 }
 \arguments{
-\item{chisq_pval}{p-value of a chi-square coefficient}
+\item{chisq_pval}{P-value of a chi-square test with one degree of freedom}
 
-\item{n_sample}{total number of participants in the sample}
+\item{n_sample}{Total number of participants}
 
-\item{n_cases}{total number of cases/events}
+\item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
 \item{n_exp}{Number of participants in the exposed group}
 
-\item{yates_chisq}{logical value (or vector of length \code{length(chisq_pval)})
-indicating whether the chi-square has been performed using Yates' correction
-for continuity. When a vector is supplied, each row is back-transformed using
-its own setting. Missing values are treated as \code{FALSE}.}
+\item{yates_chisq}{Whether the chi-square used the Yates continuity correction, one
+logical value or one per row. Missing values are read as \code{FALSE}}
 
-\item{reverse_chisq_pval}{logical; \code{TRUE} if the association is negative (the exposed group had fewer events than its share of the sample): the table is then rebuilt with a negative association (see \code{\link{es_from_chisq}}).}
+\item{reverse_chisq_pval}{If \code{TRUE}, the association is negative, with fewer events among
+the exposed than their share of the sample (see \code{\link[=es_from_chisq]{es_from_chisq()}})}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -51,19 +50,13 @@ input used.
 Convert the p-value of a chi-square test
 }
 \details{
-This function converts the p-value of a chi-square test with one degree of freedom
-into the chi-square value it implies (Section 3.12 in Lipsey and Wilson, 2001):
+The function converts the p-value into the chi-square it implies (Lipsey and Wilson,
+2001, section 3.12), then computes the effect sizes as \code{\link[=es_from_chisq]{es_from_chisq()}}
 \deqn{chisq = qchisq(chisq\_pval, df = 1, lower.tail = FALSE)}
 
-If \code{yates_chisq = TRUE}, the chi-square value is read as Yates-corrected when the
-2x2 table is rebuilt; with a vector, this is applied row by row.
-
-Then, the chisq coefficient is converted to other effect size measures (see \code{\link{es_from_chisq}}).
-As in \code{\link[=es_from_phi]{es_from_phi()}}, the tetrachoric correlation of the rebuilt table requires the
-suggested package 'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
-As there, \code{reverse_chisq_pval = TRUE} gives the chi-square a negative sign before
-the 2x2 table is reconstructed, so a negative association with unequal margins yields
-its own table rather than the mirror image of the positive one.
+With \code{yates_chisq = TRUE}, the chi-square is read as Yates-corrected when the 2x2 table
+is rebuilt. \code{reverse_chisq_pval = TRUE} gives the chi-square a negative sign before the
+table is rebuilt, as \code{reverse_chisq} does in \code{\link[=es_from_chisq]{es_from_chisq()}}.
 }
 \examples{
 es_from_chisq_pval(chisq_pval = 0.2, n_sample = 42, n_exp = 25, n_cases = 13)

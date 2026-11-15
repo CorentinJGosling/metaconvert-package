@@ -14,53 +14,54 @@ sdc_mic_probability(
 )
 }
 \arguments{
-\item{x}{an intercept-only \code{metafor::rma()} (or \code{rma.mv()}) fit of SEM
-estimates from \code{convert_df(measure = "sem")}. As in
-\code{\link{reliability_heterogeneity}}, the variances of nested random effects are
-added, and a fit with one between-study variance per level of a factor, or a
-location-scale model (\code{rma()} with \code{scale}), is refused.}
+\item{x}{Intercept-only \code{metafor::rma()} or \code{rma.mv()} fit of SEM estimates from
+\code{convert_df(measure = "sem")}. As in \code{\link[=reliability_heterogeneity]{reliability_heterogeneity()}}, the variances of
+nested random effects are added, and a fit with one between-study variance per level
+of a factor, or a location-scale model (\code{rma()} with \code{scale}), is refused}
 
-\item{mic}{one or more minimal important changes, in score units (the metric of the
-SEM: raw score, not a T-score, unless the SEMs are).}
+\item{mic}{One or more minimal important changes, in the units of the SEMs (raw scores,
+not T-scores, unless the SEMs are)}
 
-\item{level, z}{the confidence level of the SDC and its critical value, as in
-\code{\link{sem_backtransform}} (\code{level = 0.95} gives the SDC95; \code{z}
-overrides the quantile, for example 1.64 for an MDC90).}
+\item{level, z}{Confidence level of the SDC and its critical value, as in
+\code{\link[=sem_backtransform]{sem_backtransform()}}. \code{level = 0.95} gives the SDC95, and \code{z} overrides the quantile,
+for example 1.64 for an MDC90}
 
-\item{sem_to_es}{the analysis scale of \code{x}: \code{"log"} (default) or \code{"raw"}.}
+\item{sem_to_es}{Analysis scale of \code{x}, \code{"log"} (the default) or \code{"raw"}}
 
-\item{pi_type}{the prediction interval, as in \code{\link{sem_backtransform}}
-(\code{"riley"} by default: t with k - 2 degrees of freedom). \code{p_below_new}
-uses a t distribution with k - 2 degrees of freedom under \code{"riley"}, and the
-normal distribution otherwise.}
+\item{pi_type}{Prediction interval, as in \code{\link[=sem_backtransform]{sem_backtransform()}}. \code{"riley"} (the default)
+uses a t distribution with k - 2 degrees of freedom. \code{p_below_new} uses that t
+distribution under \code{"riley"} and the normal distribution otherwise}
 }
 \value{
-A data.frame with one row per MIC: \code{mic}, \code{k}, the pooled
-  \code{sdc} with \code{sdc_ci_lo}, \code{sdc_ci_up}, \code{sdc_pi_lo},
-  \code{sdc_pi_up}, \code{level}, \code{pooled_below} (the COSMIN comparison of the
-  pooled SDC with the MIC), \code{p_below}, \code{p_below_new} and
-  \code{p_below_calibrated}.
+A data frame with one row per MIC, with \code{mic}, \code{k}, the pooled \code{sdc} and its
+\code{sdc_ci_lo}, \code{sdc_ci_up}, \code{sdc_pi_lo} and \code{sdc_pi_up}, \code{level}, \code{pooled_below} (the
+COSMIN comparison of the pooled SDC with the MIC), \code{p_below}, \code{p_below_new} and
+\code{p_below_calibrated}
 }
 \description{
 COSMIN rates measurement error "+" when the smallest detectable change (SDC) is below
-the minimal important change (MIC). Comparing the pooled SDC with the MIC answers
-that for the average population only. This function reads the whole distribution of
-true SEMs in a pool of SEMs from \code{\link{convert_df}} (\code{measure = "sem"}),
-and returns, for each MIC, the share of populations whose true SDC is below it.
+the minimal important change (MIC). Comparing the pooled SDC with the MIC answers that
+for the average population only.
 }
 \details{
-With the true log SEMs normal around the pooled \eqn{\mu} with SD \eqn{\tau}, the
-share of populations whose true SDC is below the MIC is
-\deqn{\Phi\{(\ln(MIC / (z\sqrt{2})) - \mu) / \tau\}}
-(Mathur and VanderWeele 2019). \code{p_below_new} adds the uncertainty of \eqn{\mu}
-for a new population (t with k - 2 degrees of freedom under \code{pi_type =
-"riley"}), and \code{p_below_calibrated} counts the calibrated study estimates (Wang
-and Lee 2019), which do not assume normality but move in steps of 1/k and use the
-fit's own tau^2. As for \code{\link{reliability_heterogeneity}}, do not interpret the
-calibrated share below about ten studies.
+This function reads the whole distribution of true SEMs in a pool of SEMs from
+\code{\link[=convert_df]{convert_df()}} (\code{measure = "sem"}). For each MIC, it returns the share of populations in
+which the true SDC is below it.
 
-The MIC has to come from anchor-based studies of the same instrument, version and
-metric, in a comparable population; the package cannot supply it.
+With the true log SEMs normal around the pooled \eqn{\mu} with SD \eqn{\tau}, the share
+of populations in which the true SDC is below the MIC is (Mathur and VanderWeele, 2019)
+\deqn{\Phi\{(\ln(MIC / (z\sqrt{2})) - \mu) / \tau\}}
+
+\code{p_below_new} adds the uncertainty of \eqn{\mu} for a new population, with t on k - 2
+degrees of freedom under \code{pi_type = "riley"}. \code{p_below_calibrated} counts the calibrated
+study estimates (Wang and Lee, 2019).
+
+The calibrated share does not assume normality, but it moves in steps of 1/k and uses the
+tau^2 of the fit. As for \code{\link[=reliability_heterogeneity]{reliability_heterogeneity()}}, do not read it below about ten
+studies.
+
+The MIC must come from anchor-based studies of the same instrument, version and metric,
+in a comparable population. The package cannot supply it.
 }
 \examples{
 \donttest{

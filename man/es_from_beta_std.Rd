@@ -15,10 +15,11 @@ es_from_beta_std(
 )
 }
 \arguments{
-\item{beta_std}{a standardized regression coefficient value (binary predictor, no other covariates in the model)}
+\item{beta_std}{Standardized coefficient of a binary predictor, in a model without other
+covariates}
 
-\item{sd_dv}{standard deviation of the dependent variable (optional: it cancels from
-the Cohen's d, so any positive value gives the same result; see Details)}
+\item{sd_dv}{SD of the dependent variable (optional). It cancels from the Cohen's d, so
+any positive value gives the same result}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -56,18 +57,17 @@ input used.
 Convert a standardized regression coefficient
 }
 \details{
-This function converts a standardized linear regression coefficient
-(coming from a model with only one binary predictor), into an
-unstandardized linear regression coefficient.
-
+The function converts the standardized coefficient of a model with one binary predictor
+into an unstandardized one (Lipsey and Wilson, 2001), then computes the effect sizes as
+\code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}}
 \deqn{sd\_dummy = \sqrt{\frac{n_exp - (n_exp^2 / (n_exp + n_nexp))}{(n_exp + n_nexp - 1)}}}
 \deqn{unstd\_beta = beta\_std * \frac{sd\_dv}{sd\_dummy}}
 
-Calculations of the \code{\link{es_from_beta_unstd}} functions are then used.
-The standard deviation of the dependent variable cancels in these calculations
-(with \eqn{N = n\_exp + n\_nexp}):
+The SD of the dependent variable cancels in the result, so \code{sd_dv} is not needed, with
+\eqn{N = n\_exp + n\_nexp}
 \deqn{d = \frac{beta\_std}{sd\_dummy \sqrt{(N - 1)(1 - beta\_std^2)/(N - 2)}}}
-so \code{sd_dv} is not needed. A coefficient outside (-1, 1) returns NA.
+
+A coefficient outside -1 to 1 gives \code{NA}.
 }
 \examples{
 es_from_beta_std(beta_std = 0.35, sd_dv = 0.98, n_exp = 20, n_nexp = 22)

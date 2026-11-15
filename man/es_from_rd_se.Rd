@@ -17,22 +17,25 @@ es_from_rd_se(
 )
 }
 \arguments{
-\item{rd}{risk difference value (control risk minus treatment risk)}
+\item{rd}{Risk difference, the risk of the non-exposed group minus that of the exposed
+group}
 
-\item{rd_se}{standard error of the risk difference}
+\item{rd_se}{Standard error of the risk difference}
 
-\item{baseline_risk}{proportion of cases in the non-exposed/control group.
-Required for converting RD to OR and RR.}
+\item{baseline_risk}{Proportion of cases in the non-exposed group, needed to convert the
+risk difference into an odds ratio and a risk ratio}
 
-\item{n_exp}{number of participants in the exposed/treatment group (not used in the computation)}
+\item{n_exp}{Number of participants in the exposed group, not used in the computation}
 
-\item{n_nexp}{number of participants in the non-exposed/control group (not used in the computation)}
+\item{n_nexp}{Number of participants in the non-exposed group, not used in the
+computation}
 
-\item{n_cases}{number of cases/events across both groups (not used in the computation)}
+\item{n_cases}{Number of cases in the two groups together, not used in the computation}
 
-\item{n_controls}{number of controls/no-event across both groups (not used in the computation)}
+\item{n_controls}{Number of controls in the two groups together, not used in the
+computation}
 
-\item{n_sample}{total number of participants in the sample (not used in the computation)}
+\item{n_sample}{Total number of participants, not used in the computation}
 
 \item{reverse_rd}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -57,43 +60,39 @@ input used.
 Convert a risk difference and its standard error
 }
 \details{
-This function converts a risk difference (RD) and its standard error into an odds ratio (OR),
-risk ratio (RR), and number needed to treat (NNT).
-Per-row arguments may be vectors or scalars. Scalars are recycled to the longest
-argument before calculation; other unequal lengths are rejected. The same rule
-applies to \code{\link{es_from_rd_ci}} and \code{\link{es_from_rd_pval}}.
+The function converts the risk difference (RD) and its standard error into a number
+needed to treat (NNT). With \code{baseline_risk}, it also gives an odds ratio (OR) and a risk
+ratio (RR).
+\subsection{Number needed to treat}{
 
-A risk difference is not converted to a standardized mean difference (D/G) or a
-correlation (R/Z). That would require reconstructing an odds ratio from an assumed
-baseline risk, which the risk difference alone does not determine; and because that
-baseline risk would be treated as a known constant, the resulting standard errors
-would be too small. metaConvert reaches D, G, R and Z only through an odds ratio or a
-2x2 table (the Cox transform \eqn{d = \log(or)\sqrt{3}/\pi}), which need no assumed
-baseline risk. To obtain them from a risk difference, convert it to an OR first
-(supplying the baseline risk), then use \code{\link[=es_from_or_se]{es_from_or_se()}}.
-
-The NNT is always computed from the RD:
 \deqn{nnt = \frac{1}{rd}}
 \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
+}
 
-When \code{baseline_risk} is available, the RD is also converted into an odds ratio
-and a risk ratio.
+\subsection{Odds ratio and risk ratio}{
 
-The odds ratio is obtained as follows. Let \eqn{pt = baseline\_risk - rd} (treatment group risk). Then:
+With \eqn{pt = baseline\_risk - rd}, the risk of the exposed group, the standard errors
+come from the delta method, with the baseline risk taken as a fixed constant
 \deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}
 \deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}
-where the SE is derived via the delta method from \eqn{\frac{d(\log OR)}{d(RD)} = \frac{-1}{pt \times (1 - pt)}}.
-
-The risk ratio is:
 \deqn{rr =1 - \frac{rd}{baseline\_risk}}
 \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
-where the SE is derived via the delta method from \eqn{\frac{d(\log RR)}{d(RD)} = \frac{-1}{baseline\_risk - rd}}.
+}
 
-The conversions to OR and RR assume that the baseline risk is a fixed constant.
+\subsection{No standardized mean difference or correlation}{
+
+A risk difference is not converted into a Cohen's d, a Hedges' g or a correlation. That
+would need an odds ratio rebuilt from an assumed baseline risk, and with that risk taken
+as known the standard errors would be too small.
+
+The package reaches D, G, R and Z only through an odds ratio or a 2x2 table. To obtain
+them from a risk difference, convert it to an odds ratio first, with the baseline risk,
+and use \code{\link[=es_from_or_se]{es_from_or_se()}}.
+
+Scalar arguments are recycled to the longest argument, and other unequal lengths are
+refused, here and in \code{\link[=es_from_rd_ci]{es_from_rd_ci()}} and \code{\link[=es_from_rd_pval]{es_from_rd_pval()}}.
+}
 }
 \examples{
 es_from_rd_se(rd = 0.15, rd_se = 0.05, baseline_risk = 0.30)
-}
-\references{
-Deeks, J.J. (2002). Issues in the selection of a summary statistic for meta-analysis of clinical trials with binary outcomes. Statistics in Medicine, 21(11), 1575-1600.
 }

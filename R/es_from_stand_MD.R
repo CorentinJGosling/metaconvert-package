@@ -1,8 +1,8 @@
 #' Convert a mean difference and the pooled SD of two groups
 #'
-#' @param md mean difference between two independent groups
-#' @param md_sd pooled standard deviation of the outcome in the two groups (the SD that
-#'   standardizes the mean difference)
+#' @param md Mean difference between the two groups
+#' @param md_sd Pooled SD of the outcome in the two groups. It standardizes the mean
+#'   difference
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -14,14 +14,13 @@
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the mean difference and its standard deviation into a Cohen's d (D) and Hedges' g (G).
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-#'
-#' Cohen's d is obtained with:
+#' The function divides the mean difference by the pooled SD to give a Cohen's d (D) and a
+#' Hedges' g (G). The odds ratio (OR) and the correlations (R, Z) are converted from the
+#' Cohen's d as in [es_from_cohen_d()]
 #' \deqn{d = \frac{md}{md\_sd}}
-#' This formula is exact only if \code{md_sd} was estimated assuming equal variances in the two groups.
 #'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
+#' The formula is exact only when `md_sd` was estimated with equal variances in the two
+#' groups.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -88,8 +87,8 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 
 #' Convert a mean difference and its standard error
 #'
-#' @param md mean difference between two independent groups
-#' @param md_se standard error of the mean difference
+#' @param md Mean difference between the two groups
+#' @param md_se Standard error of the mean difference
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -101,13 +100,9 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the standard error of the mean difference into a
-#' standard deviation:
-#' \deqn{inv\_n = \frac{1}{n\_exp} + \frac{1}{n\_nexp}}
-#' \deqn{md\_sd = \frac{md\_se}{\sqrt{inv\_n}}}
-#'
-#' Calculations of the \code{\link{es_from_md_sd}} function are then used to estimate
-#' the Cohen's d and other effect size measures.
+#' The function converts the standard error of the mean difference into an SD (Cochrane
+#' Handbook, section 6.5.2.3), then computes the effect sizes as [es_from_md_sd()]
+#' \deqn{md\_sd = \frac{md\_se}{\sqrt{1/n\_exp + 1/n\_nexp}}}
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -163,9 +158,9 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 
 #' Convert a mean difference and its 95% CI
 #'
-#' @param md mean difference between two independent groups
-#' @param md_ci_lo lower bound of the 95% CI of the mean difference
-#' @param md_ci_up upper bound of the 95% CI of the mean difference
+#' @param md Mean difference between the two groups
+#' @param md_ci_lo Lower bound of the 95% CI of the mean difference
+#' @param md_ci_up Upper bound of the 95% CI of the mean difference
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -174,16 +169,14 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
 #'   only the standard error, by about 10% with 10 participants and less than 2% from 50
-#' @param max_asymmetry not used by this function; asymmetry of the 95% CI bounds is checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument).
+#' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
+#'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts 95% CI of a mean difference into a standard error
-#' (Cochrane Handbook section 6.5.2.3):
+#' The function converts the 95% CI of the mean difference into a standard error (Cochrane
+#' Handbook, section 6.5.2.3), then computes the effect sizes as [es_from_md_se()]
 #' \deqn{md\_se = \frac{md\_ci\_up - md\_ci\_lo}{2 * qt(0.975, df = n\_exp + n\_nexp - 2)}}
-#'
-#' Calculations of the \code{\link{es_from_md_se}()} function are
-#' then used to estimate the Cohen's d and other effect size measures.
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -245,8 +238,8 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
 
 #' Convert a mean difference and its p-value
 #'
-#' @param md mean difference between two independent groups
-#' @param md_pval p-value of the mean difference
+#' @param md Mean difference between the two groups
+#' @param md_pval Two-sided p-value of the mean difference
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -258,11 +251,11 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the p-value of a mean difference
-#' into a standard error (Cochrane Handbook section 6.5.2.3):
+#' The function converts the two-sided p-value into a t statistic, and the t statistic into
+#' a standard error (Cochrane Handbook, section 6.5.2.3). It then computes the effect sizes
+#' as [es_from_md_se()]
 #' \deqn{t = qt(\frac{md\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #' \deqn{md\_se = |\frac{md}{t}|}
-#' Calculations of the \code{\link{es_from_md_se}} function are then used to estimate the Cohen's d and other effect size measures.
 #'
 #' @references
 #' Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.

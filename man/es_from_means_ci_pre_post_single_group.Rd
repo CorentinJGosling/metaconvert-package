@@ -25,13 +25,13 @@ es_from_means_ci_pre_post_single_group(
 
 \item{mean_exp}{Mean of the group at follow-up}
 
-\item{mean_pre_ci_lo_exp}{lower bound of the 95\% CI of the mean at baseline}
+\item{mean_pre_ci_lo_exp}{Lower bound of the 95\% CI of the mean at baseline}
 
-\item{mean_pre_ci_up_exp}{upper bound of the 95\% CI of the mean at baseline}
+\item{mean_pre_ci_up_exp}{Upper bound of the 95\% CI of the mean at baseline}
 
-\item{mean_ci_lo_exp}{lower bound of the 95\% CI of the mean at follow up}
+\item{mean_ci_lo_exp}{Lower bound of the 95\% CI of the mean at follow-up}
 
-\item{mean_ci_up_exp}{upper bound of the 95\% CI of the mean at follow up}
+\item{mean_ci_up_exp}{Upper bound of the 95\% CI of the mean at follow-up}
 
 \item{n_exp}{Number of participants in the group}
 
@@ -50,9 +50,9 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
 only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{max_asymmetry}{tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning; the computation is
-unchanged.}
+\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
+around its mean (default 10). A larger asymmetry raises a warning and does not change
+the computation}
 
 \item{reverse_means_pre_post}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -81,11 +81,13 @@ mean difference, when it can be computed, in the \code{mdw} columns
 Convert the pre-post means and 95\% CIs of a single group
 }
 \details{
-This function converts the bounds of the 95\% CI of the pre/post means of a single group into standard errors (Section 6.5.2.2 in the Cochrane Handbook).
-\deqn{mean\_pre\_se\_exp = \frac{mean\_pre\_ci\_up\_exp - mean\_pre\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-\deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
+The function converts the 95\% CI of each mean into a standard error (Cochrane Handbook,
+section 6.5.2.2), then computes the effect sizes as
+\code{\link[=es_from_means_se_pre_post_single_group]{es_from_means_se_pre_post_single_group()}}
+\deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 
-Then, calculations of the \code{\link{es_from_means_se_pre_post_single_group}()} are applied.
+The four formulas of \code{pre_post_to_smd} are described in
+\code{\link[=es_from_means_sd_pre_post_single_group]{es_from_means_sd_pre_post_single_group()}}.
 }
 \examples{
 es_from_means_ci_pre_post_single_group(
@@ -99,10 +101,4 @@ es_from_means_ci_pre_post_single_group(
 }
 \references{
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022.
-
-Bonett, D. G. (2008). Confidence intervals for standardized linear contrasts of means. Psychological Methods, 13(2), 99-109.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386.
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 }

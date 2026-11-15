@@ -1,6 +1,6 @@
 #' Convert a point-biserial correlation
 #'
-#' @param pt_bis_r value of a point-biserial correlation coefficient
+#' @param pt_bis_r Point-biserial correlation
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -12,16 +12,12 @@
 #' @param reverse_pt_bis_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function uses a point-biserial correlation coefficient to estimate a
-#' Cohen's d (D) and Hedges' g (G).
-#' Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-#'
-#' The Cohen's d is obtained as follows (Viechtbauer, 2021):
+#' The function converts the point-biserial correlation into a Cohen's d (D) and a Hedges' g
+#' (G), with the group sizes (Viechtbauer, 2021). The odds ratio (OR) and the correlations
+#' (R, Z) are converted from the Cohen's d as in [es_from_cohen_d()]
 #' \deqn{m = n\_exp + n\_nexp - 2}
 #' \deqn{h = \frac{m}{n\_exp} + \frac{m}{n\_nexp}}
 #' \deqn{d = \frac{pt\_bis\_r * \sqrt{h}}{\sqrt{1 - pt\_bis\_r^2}}}
-#'
-#' The remaining effect size measures are then derived as in [es_from_cohen_d()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -85,7 +81,7 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 
 #' Convert the p-value of a point-biserial correlation
 #'
-#' @param pt_bis_r_pval p-value of a point-biserial correlation coefficient
+#' @param pt_bis_r_pval Two-sided p-value of a point-biserial correlation
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -97,16 +93,12 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #' @param reverse_pt_bis_r_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the p-value of a point biserial correlation into a Student's t-value.
-#'
-#' The Student's t-value is obtained with:
+#' The function converts the two-sided p-value into a Student's t (Lipsey and Wilson, 2001),
+#' then computes the effect sizes as [es_from_student_t()]
 #' \deqn{t = qt(\frac{pt\_bis\_r\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #'
-#' Calculations of the \code{\link{es_from_student_t}} function are then applied.
-#'
-#' Because a two-sided p-value carries no direction, the recovered t (and hence the
-#' generated effect sizes) are always non-negative; use \code{reverse_pt_bis_r_pval} to
-#' encode the correct sign.
+#' The p-value has no direction, so the effect sizes are positive. Use
+#' `reverse_pt_bis_r_pval` to give the sign.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

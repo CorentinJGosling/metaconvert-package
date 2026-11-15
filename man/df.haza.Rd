@@ -16,7 +16,7 @@ df.haza
 \description{
 Dataset of a meta-analysis exploring the specificity of social functioning of children with ADHD (compared to healthy controls) in case-control studies.
 Most of its columns use the names of \code{\link{data_extraction_sheet}()}, so it can be passed directly to \code{\link{convert_df}()}.
-This dataset contains:
+This dataset contains
 \enumerate{
   \item several effect sizes coming from the same participants (due to the completion of multiple outcomes).
   \item several effect sizes coming from the same study (due to the presence of multiple subgroups).

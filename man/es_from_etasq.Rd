@@ -14,8 +14,8 @@ es_from_etasq(
 )
 }
 \arguments{
-\item{etasq}{eta-squared of the group effect in a one-way, two-group ANOVA,
-\eqn{SS_{effect} / SS_{total}} (see Details).}
+\item{etasq}{Eta-squared of the group effect in a one-way ANOVA of two groups,
+\eqn{SS_{effect} / SS_{total}} (see Details)}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -53,33 +53,30 @@ input used.
 Convert an eta-squared
 }
 \details{
-This function first computes a Cohen's d (D) and Hedges' g (G)
-from the eta squared of a binary predictor (ANOVA model).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function computes a Cohen's d (D) and a Hedges' g (G) from the eta-squared of a
+two-group ANOVA. The odds ratio (OR) and the correlations (R, Z) are converted from the
+Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-In a one-way, two-group ANOVA, eta-squared equals the partial eta-squared
-\eqn{SS_{effect} / (SS_{effect} + SS_{error})}, so either label is correct here. The
-model must be one-way: a partial eta-squared from a factorial ANOVA has fewer error
-degrees of freedom than \eqn{n\_exp + n\_nexp - 2} and is defined on that model's
-residual SD, so it would be overstated here. Use the group means and SDs instead. For
-an ANCOVA, use \code{\link[=es_from_etasq_adj]{es_from_etasq_adj()}}, which requires the partial form.
-
-To estimate Cohen's d, the exact one-way, two-group identity
-\eqn{\eta^2 = F / (F + df_{err})} is inverted (with \eqn{df_{err} = n\_exp + n\_nexp - 2})
-and the result fed to Cohen's d from F (Borenstein, 2009, table 12.1):
+The identity \eqn{\eta^2 = F / (F + df)}, with \eqn{df = n\_exp + n\_nexp - 2}, is
+inverted, and the F is converted into a d (Borenstein, 2009, table 12.1)
 \deqn{d = \sqrt{\frac{etasq}{1 - etasq} * (n\_exp + n\_nexp - 2) * (\frac{1}{n\_exp} + \frac{1}{n\_nexp})}}
 
-Because this expression carries both arm sizes it is exact for unequal groups, and
-returns the same value as \code{\link{es_from_anova_f}()} and
-\code{\link{es_from_pt_bis_r}()} applied to the same study.
+The expression carries both group sizes, so it is exact for unequal groups. It gives the
+same value as \code{\link[=es_from_anova_f]{es_from_anova_f()}} and \code{\link[=es_from_pt_bis_r]{es_from_pt_bis_r()}}.
+\subsection{One-way model only}{
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+In a one-way ANOVA of two groups, eta-squared equals the partial eta-squared, so either
+label is correct here. A partial eta-squared from a factorial ANOVA has fewer error
+degrees of freedom and is defined on the residual SD of that model, so it would be
+overstated here.
+
+Use the group means and SDs instead, and for an ANCOVA use \code{\link[=es_from_etasq_adj]{es_from_etasq_adj()}} with the
+partial form.
+}
 }
 \examples{
 es_from_etasq(etasq = 0.28, n_exp = 20, n_nexp = 22)
 }
 \references{
 Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
-
-Cohen, J. (1988). Statistical power analysis for the behavioral sciences. Routledge.
 }

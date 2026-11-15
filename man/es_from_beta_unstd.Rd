@@ -15,9 +15,10 @@ es_from_beta_unstd(
 )
 }
 \arguments{
-\item{beta_unstd}{an unstandardized regression coefficient value (binary predictor, no other covariates in the model)}
+\item{beta_unstd}{Unstandardized coefficient of a binary predictor, in a model without
+other covariates}
 
-\item{sd_dv}{standard deviation of the dependent variable}
+\item{sd_dv}{SD of the dependent variable}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -55,16 +56,13 @@ input used.
 Convert an unstandardized coefficient and the SD of the outcome
 }
 \details{
-This function estimates a Cohen's d (D) and Hedges' g (G) from an unstandardized linear regression coefficient (coming from a model with only one binary predictor),
-and the standard deviation of the dependent variable.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
-
-Cohen's d is obtained with:
+The function computes a Cohen's d (D) and a Hedges' g (G) from the unstandardized
+coefficient of a binary predictor and the SD of the dependent variable (Lipsey and
+Wilson, 2001). The odds ratio (OR) and the correlations (R, Z) are converted from the
+Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}
 \deqn{N = n\_exp + n\_nexp}
 \deqn{sd\_pooled = \sqrt{\frac{sd\_dv^2 * (N - 1) - unstd\_beta^2 * \frac{n\_exp * n\_nexp}{N}}{N - 2}}}
 \deqn{cohen\_d = \frac{unstd\_beta}{sd\_pooled}}
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_beta_unstd(beta_unstd = 0.7, sd_dv = 0.98, n_exp = 20, n_nexp = 22)

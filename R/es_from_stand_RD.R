@@ -1,53 +1,47 @@
 #' Convert a risk difference and its standard error
 #'
-#' @param rd risk difference value (control risk minus treatment risk)
-#' @param rd_se standard error of the risk difference
-#' @param n_exp number of participants in the exposed/treatment group (not used in the computation)
-#' @param n_nexp number of participants in the non-exposed/control group (not used in the computation)
-#' @param n_cases number of cases/events across both groups (not used in the computation)
-#' @param n_controls number of controls/no-event across both groups (not used in the computation)
-#' @param n_sample total number of participants in the sample (not used in the computation)
-#' @param baseline_risk proportion of cases in the non-exposed/control group.
-#'   Required for converting RD to OR and RR.
+#' @param rd Risk difference, the risk of the non-exposed group minus that of the exposed
+#'   group
+#' @param rd_se Standard error of the risk difference
+#' @param n_exp Number of participants in the exposed group, not used in the computation
+#' @param n_nexp Number of participants in the non-exposed group, not used in the
+#'   computation
+#' @param n_cases Number of cases in the two groups together, not used in the computation
+#' @param n_controls Number of controls in the two groups together, not used in the
+#'   computation
+#' @param n_sample Total number of participants, not used in the computation
+#' @param baseline_risk Proportion of cases in the non-exposed group, needed to convert the
+#'   risk difference into an odds ratio and a risk ratio
 #' @param reverse_rd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts a risk difference (RD) and its standard error into an odds ratio (OR),
-#' risk ratio (RR), and number needed to treat (NNT).
-#' Per-row arguments may be vectors or scalars. Scalars are recycled to the longest
-#' argument before calculation; other unequal lengths are rejected. The same rule
-#' applies to \code{\link{es_from_rd_ci}} and \code{\link{es_from_rd_pval}}.
+#' The function converts the risk difference (RD) and its standard error into a number
+#' needed to treat (NNT). With `baseline_risk`, it also gives an odds ratio (OR) and a risk
+#' ratio (RR).
 #'
-#' A risk difference is not converted to a standardized mean difference (D/G) or a
-#' correlation (R/Z). That would require reconstructing an odds ratio from an assumed
-#' baseline risk, which the risk difference alone does not determine; and because that
-#' baseline risk would be treated as a known constant, the resulting standard errors
-#' would be too small. metaConvert reaches D, G, R and Z only through an odds ratio or a
-#' 2x2 table (the Cox transform \eqn{d = \log(or)\sqrt{3}/\pi}), which need no assumed
-#' baseline risk. To obtain them from a risk difference, convert it to an OR first
-#' (supplying the baseline risk), then use [es_from_or_se()].
-#'
-#' The NNT is always computed from the RD:
+#' ## Number needed to treat
 #' \deqn{nnt = \frac{1}{rd}}
 #' \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
 #'
-#' When \code{baseline_risk} is available, the RD is also converted into an odds ratio
-#' and a risk ratio.
-#'
-#' The odds ratio is obtained as follows. Let \eqn{pt = baseline\_risk - rd} (treatment group risk). Then:
+#' ## Odds ratio and risk ratio
+#' With \eqn{pt = baseline\_risk - rd}, the risk of the exposed group, the standard errors
+#' come from the delta method, with the baseline risk taken as a fixed constant
 #' \deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}
 #' \deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}
-#' where the SE is derived via the delta method from \eqn{\frac{d(\log OR)}{d(RD)} = \frac{-1}{pt \times (1 - pt)}}.
-#'
-#' The risk ratio is:
 #' \deqn{rr =1 - \frac{rd}{baseline\_risk}}
 #' \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
-#' where the SE is derived via the delta method from \eqn{\frac{d(\log RR)}{d(RD)} = \frac{-1}{baseline\_risk - rd}}.
 #'
-#' The conversions to OR and RR assume that the baseline risk is a fixed constant.
+#' ## No standardized mean difference or correlation
+#' A risk difference is not converted into a Cohen's d, a Hedges' g or a correlation. That
+#' would need an odds ratio rebuilt from an assumed baseline risk, and with that risk taken
+#' as known the standard errors would be too small.
 #'
-#' @references
-#' Deeks, J.J. (2002). Issues in the selection of a summary statistic for meta-analysis of clinical trials with binary outcomes. Statistics in Medicine, 21(11), 1575-1600.
+#' The package reaches D, G, R and Z only through an odds ratio or a 2x2 table. To obtain
+#' them from a risk difference, convert it to an odds ratio first, with the baseline risk,
+#' and use [es_from_or_se()].
+#'
+#' Scalar arguments are recycled to the longest argument, and other unequal lengths are
+#' refused, here and in [es_from_rd_ci()] and [es_from_rd_pval()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -190,23 +184,24 @@ es_from_rd_se <- function(rd, rd_se,
 
 #' Convert a risk difference and its 95% CI
 #'
-#' @param rd risk difference value
-#' @param rd_ci_lo lower bound of the 95% CI around the risk difference
-#' @param rd_ci_up upper bound of the 95% CI around the risk difference
-#' @param n_exp number of participants in the exposed/treatment group (not used in the computation)
-#' @param n_nexp number of participants in the non-exposed/control group (not used in the computation)
-#' @param n_cases number of cases/events across both groups (not used in the computation)
-#' @param n_controls number of controls/no-event across both groups (not used in the computation)
-#' @param n_sample total number of participants in the sample (not used in the computation)
-#' @param baseline_risk proportion of cases in the non-exposed/control group
+#' @param rd Risk difference, the risk of the non-exposed group minus that of the exposed
+#'   group
+#' @param rd_ci_lo Lower bound of the 95% CI of the risk difference
+#' @param rd_ci_up Upper bound of the 95% CI of the risk difference
+#' @param n_exp Number of participants in the exposed group, not used in the computation
+#' @param n_nexp Number of participants in the non-exposed group, not used in the
+#'   computation
+#' @param n_cases Number of cases in the two groups together, not used in the computation
+#' @param n_controls Number of controls in the two groups together, not used in the
+#'   computation
+#' @param n_sample Total number of participants, not used in the computation
+#' @param baseline_risk Proportion of cases in the non-exposed group
 #' @param reverse_rd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function computes the standard error of the risk difference from its 95% CI
-#' (Section 6.3.1 in the Cochrane Handbook):
+#' The function computes the standard error of the risk difference from its 95% CI
+#' (Cochrane Handbook, section 6.3.1), then the effect sizes as [es_from_rd_se()]
 #' \deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}
-#'
-#' Then, calculations of \code{\link{es_from_rd_se}()} are applied.
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -287,23 +282,23 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 
 #' Convert a risk difference and its p-value
 #'
-#' @param rd risk difference value
-#' @param rd_pval p-value of the risk difference
-#' @param n_exp number of participants in the exposed/treatment group (not used in the computation)
-#' @param n_nexp number of participants in the non-exposed/control group (not used in the computation)
-#' @param n_cases number of cases/events across both groups (not used in the computation)
-#' @param n_controls number of controls/no-event across both groups (not used in the computation)
-#' @param n_sample total number of participants in the sample (not used in the computation)
-#' @param baseline_risk proportion of cases in the non-exposed/control group
+#' @param rd Risk difference, the risk of the non-exposed group minus that of the exposed
+#'   group
+#' @param rd_pval P-value of the risk difference
+#' @param n_exp Number of participants in the exposed group, not used in the computation
+#' @param n_nexp Number of participants in the non-exposed group, not used in the
+#'   computation
+#' @param n_cases Number of cases in the two groups together, not used in the computation
+#' @param n_controls Number of controls in the two groups together, not used in the
+#'   computation
+#' @param n_sample Total number of participants, not used in the computation
+#' @param baseline_risk Proportion of cases in the non-exposed group
 #' @param reverse_rd_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function uses the p-value of the risk difference to obtain the standard error
-#' (Section 6.3.1 in the Cochrane Handbook):
-#' \deqn{z = qnorm(rd\_pval / 2, lower.tail = FALSE)}
-#' \deqn{rd\_se = |\frac{rd}{z}|}
-#'
-#' Then, calculations of \code{\link{es_from_rd_se}()} are applied.
+#' The function computes the standard error of the risk difference from its p-value
+#' (Cochrane Handbook, section 6.3.1), then the effect sizes as [es_from_rd_se()]
+#' \deqn{rd\_se = \left|\frac{rd}{qnorm(rd\_pval / 2, lower.tail = FALSE)}\right|}
 #'
 #' @references
 #' Higgins, J. P., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (Eds.). (2019). Cochrane handbook for systematic reviews of interventions. John Wiley & Sons.

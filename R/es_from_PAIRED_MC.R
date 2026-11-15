@@ -1,11 +1,9 @@
 #' Convert the mean changes and SDs of two groups
 #'
-#' @param mean_change_exp mean change of participants in the experimental/exposed group.
-#' @param mean_change_sd_exp standard deviation of the mean change (i.e., SD of the difference scores)
-#'   for participants in the experimental/exposed group.
-#' @param mean_change_nexp mean change of participants in the non-experimental/non-exposed group.
-#' @param mean_change_sd_nexp standard deviation of the mean change for participants in the
-#'   non-experimental/non-exposed group.
+#' @param mean_change_exp Mean change of the exposed group
+#' @param mean_change_sd_exp SD of the change scores of the exposed group
+#' @param mean_change_nexp Mean change of the non-exposed group
+#' @param mean_change_sd_nexp SD of the change scores of the non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -29,48 +27,30 @@
 #' @param reverse_mean_change If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function computes a Cohen's d (D) and Hedges' g (G) from the mean change and standard deviation
-#' of change scores of two independent groups. Odds ratio (OR) and correlation coefficients (R/Z) are
-#' then converted from Cohen's d.
+#' The function computes a Cohen's d (D) and a Hedges' g (G) from the mean changes of two
+#' groups and the SDs of their change scores. The odds ratio (OR) and the correlations (R,
+#' Z) are converted from the Cohen's d as in [es_from_cohen_d()].
 #'
-#' Two formulas can be used to obtain the SMD (Morris & DeShon, 2002):
-#' \deqn{d_{z} = \frac{mean\_change}{sd\_change}}
-#' \deqn{d_{rm} = d_{z} \times \sqrt{2 \times (1 - r\_pre\_post)}}
-#' The `"morris_drm"` formula (default, alias `"cooper"`) requires the pre-post
-#' correlation; `"morris_dz"` does not. d_rm and d_z are not on the same scale and should
-#' not be combined in the same meta-analysis (Morris & DeShon, 2002). Under
-#' `"morris_drm"`, the effect size depends directly on the pre-post correlation entered,
-#' and 0.8 is assumed when it is missing; if the correlation is unknown, `"morris_dz"`
-#' can be used instead. The `"bonett"` and `"morris_dav"` formulas require separate
-#' pre/post SDs, so they are not available for mean change data.
+#' ## Standardizers
+#' Change data give no separate baseline and follow-up SDs, so only two formulas of
+#' `pre_post_to_smd` are available (Morris and DeShon, 2002)
+#' \deqn{d_z = \frac{mean\_change}{sd\_change} \qquad d_{rm} = d_z \times \sqrt{2(1 - r\_pre\_post)}}
 #'
-#' Internally, this function calls [es_from_means_sd_pre_post()] with:
-#' \deqn{mean\_pre\_exp = 0}
-#' \deqn{mean\_pre\_sd\_exp = 0}
-#' \deqn{mean\_exp = mean\_change\_exp}
-#' \deqn{mean\_sd\_exp = mean\_change\_sd\_exp}
-#' \deqn{mean\_pre\_nexp = 0}
-#' \deqn{mean\_pre\_sd\_nexp = 0}
-#' \deqn{mean\_nexp = mean\_change\_nexp}
-#' \deqn{mean\_sd\_nexp = mean\_change\_sd\_nexp}
+#' `"cooper"` (the default, also `"morris_drm"`) gives \eqn{d_{rm}}, so the effect size
+#' depends directly on the pre-post correlation. A wrong correlation biases the effect size
+#' itself, not only its standard error.
 #'
-#' To know more about the calculations, see \code{\link{es_from_means_sd_pre_post}} function.
+#' When the correlation is not reported, use `"morris_dz"` or a sensitivity analysis over
+#' several plausible values, such as 0.3, 0.5 and 0.7. The two formulas are not on the same
+#' scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
 #'
-#' The two settings of `pool_sd` estimate the same quantity
-#' when the arms' true SDs are equal, as randomization implies at baseline, and differ
-#' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
-#' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-#' arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-#' as the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
-#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#' assumes that the two arms' true standardizing SDs are equal.
+#' ## Computation
+#' The mean changes and their SDs are passed to [es_from_means_sd_pre_post()] as follow-up
+#' means and SDs, with baseline means and SDs of 0. The two settings of `pool_sd` are the
+#' \eqn{d_{ppc1}} and \eqn{d_{ppc2}} of Morris (2008), described on that page.
 #'
 #' @references
-#' Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-#'
 #' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
@@ -162,10 +142,10 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
 }
 #' Convert the mean changes and standard errors of two groups
 #'
-#' @param mean_change_exp mean change of participants in the experimental/exposed group.
-#' @param mean_change_se_exp standard error of the mean change for participants in the experimental/exposed group.
-#' @param mean_change_nexp mean change of participants in the non-experimental/non-exposed group.
-#' @param mean_change_se_nexp standard error of the mean change for participants in the non-experimental/non-exposed group.
+#' @param mean_change_exp Mean change of the exposed group
+#' @param mean_change_se_exp Standard error of the mean change of the exposed group
+#' @param mean_change_nexp Mean change of the non-exposed group
+#' @param mean_change_se_nexp Standard error of the mean change of the non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -189,37 +169,14 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
 #' @param reverse_mean_change If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function converts the mean change and standard errors of two independent groups into a Cohen's d.
-#' The Cohen's d is then converted to other effect size measures.
+#' The function converts the standard error of each mean change into an SD, then computes
+#' the effect sizes as [es_from_mean_change_sd()]
+#' \deqn{SD = SE \times \sqrt{n}}
 #'
-#' Internally, this function calls [es_from_means_se_pre_post()] with:
-#' \deqn{mean\_pre\_exp = 0}
-#' \deqn{mean\_pre\_se\_exp = 0}
-#' \deqn{mean\_exp = mean\_change\_exp}
-#' \deqn{mean\_se\_exp = mean\_change\_se\_exp}
-#' \deqn{mean\_pre\_nexp = 0}
-#' \deqn{mean\_pre\_se\_nexp = 0}
-#' \deqn{mean\_nexp = mean\_change\_nexp}
-#' \deqn{mean\_se\_nexp = mean\_change\_se\_nexp}
-#'
-#' To know more about the calculations, see \code{\link{es_from_means_se_pre_post}} function.
-#'
-#' The two settings of `pool_sd` estimate the same quantity
-#' when the arms' true SDs are equal, as randomization implies at baseline, and differ
-#' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
-#' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-#' arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-#' as the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
-#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#' assumes that the two arms' true standardizing SDs are equal.
+#' The two formulas of `pre_post_to_smd` (Morris and DeShon, 2002) and the two settings of
+#' `pool_sd` are described in [es_from_mean_change_sd()].
 #'
 #' @references
-#' Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-#'
-#' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-#'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
@@ -308,12 +265,16 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 }
 #' Convert the mean changes and 95% CIs of two groups
 #'
-#' @param mean_change_exp mean change of participants in the experimental/exposed group.
-#' @param mean_change_ci_lo_exp lower bound of the 95% CI around the mean change of the experimental/exposed group.
-#' @param mean_change_ci_up_exp upper bound of the 95% CI around the mean change of the experimental/exposed group.
-#' @param mean_change_nexp mean change of participants in the non-experimental/non-exposed group.
-#' @param mean_change_ci_lo_nexp lower bound of the 95% CI around the mean change of the non-experimental/non-exposed group.
-#' @param mean_change_ci_up_nexp upper bound of the 95% CI around the mean change of the non-experimental/non-exposed group.
+#' @param mean_change_exp Mean change of the exposed group
+#' @param mean_change_ci_lo_exp Lower bound of the 95% CI of the mean change of the exposed
+#'   group
+#' @param mean_change_ci_up_exp Upper bound of the 95% CI of the mean change of the exposed
+#'   group
+#' @param mean_change_nexp Mean change of the non-exposed group
+#' @param mean_change_ci_lo_nexp Lower bound of the 95% CI of the mean change of the
+#'   non-exposed group
+#' @param mean_change_ci_up_nexp Upper bound of the 95% CI of the mean change of the
+#'   non-exposed group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -328,9 +289,9 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
 #'   only the standard error, by about 10% with 10 participants and less than 2% from 50
-#' @param max_asymmetry tolerance, in percent, for the asymmetry of a reported 95% CI
-#'   around its mean (default 10). A larger asymmetry raises a warning; the computation is
-#'   unchanged.
+#' @param max_asymmetry Tolerance, in percent, for the asymmetry of a reported 95% CI
+#'   around its mean (default 10). A larger asymmetry raises a warning and does not change
+#'   the computation
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
@@ -340,44 +301,14 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
 #'
 #' @details
-#' This function converts the mean change and 95% CI of two independent groups into a Cohen's d.
-#' The Cohen's d is then converted to other effect size measures.
+#' The function converts the 95% CI of each mean change into a standard error, then
+#' computes the effect sizes as [es_from_mean_change_se()]
+#' \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 #'
-#' Internally, this function calls [es_from_means_ci_pre_post()] with:
-#' \deqn{mean\_pre\_exp = 0}
-#' \deqn{mean\_pre\_ci\_lo\_exp = 0}
-#' \deqn{mean\_pre\_ci\_up\_exp = 0}
-#'
-#' \deqn{mean\_exp = mean\_change\_exp}
-#' \deqn{mean\_ci\_lo\_exp = mean\_change\_ci\_lo\_exp}
-#' \deqn{mean\_ci\_up\_exp = mean\_change\_ci\_up\_exp}
-#'
-#' \deqn{mean\_pre\_nexp = 0}
-#' \deqn{mean\_pre\_ci\_lo\_nexp = 0}
-#' \deqn{mean\_pre\_ci\_up\_nexp = 0}
-#'
-#' \deqn{mean\_nexp = mean\_change\_nexp}
-#' \deqn{mean\_ci\_lo\_nexp = mean\_change\_ci\_lo\_nexp}
-#' \deqn{mean\_ci\_up\_nexp = mean\_change\_ci\_up\_nexp}
-#'
-#' To know more about the calculations, see \code{\link{es_from_means_sd_pre_post}} function.
-#'
-#' The two settings of `pool_sd` estimate the same quantity
-#' when the arms' true SDs are equal, as randomization implies at baseline, and differ
-#' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
-#' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-#' arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-#' as the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
-#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#' assumes that the two arms' true standardizing SDs are equal.
+#' The two formulas of `pre_post_to_smd` (Morris and DeShon, 2002) and the two settings of
+#' `pool_sd` are described in [es_from_mean_change_sd()].
 #'
 #' @references
-#' Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-#'
-#' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-#'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @export es_from_mean_change_ci
@@ -474,10 +405,11 @@ es_from_mean_change_ci <- function(mean_change_exp,
 
 #' Convert the mean changes and p-values of two groups
 #'
-#' @param mean_change_exp mean change of participants in the experimental/exposed group.
-#' @param mean_change_pval_exp p-value of the mean change for participants in the experimental/exposed group.
-#' @param mean_change_nexp mean change of participants in the non-experimental/non-exposed group.
-#' @param mean_change_pval_nexp p-value of the mean change for participants in the non-experimental/non-exposed group.
+#' @param mean_change_exp Mean change of the exposed group
+#' @param mean_change_pval_exp Two-sided p-value of the mean change of the exposed group
+#' @param mean_change_nexp Mean change of the non-exposed group
+#' @param mean_change_pval_nexp Two-sided p-value of the mean change of the non-exposed
+#'   group
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -501,43 +433,14 @@ es_from_mean_change_ci <- function(mean_change_exp,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
 #'
 #' @details
-#' This function converts the mean change and associated p-values of two independent groups into a Cohen's d.
-#' The Cohen's d is then converted to other effect size measures.
+#' The function converts the p-value of each mean change into a standard error, then
+#' computes the effect sizes as [es_from_mean_change_se()]
+#' \deqn{t = qt(p / 2, n - 1, lower.tail = FALSE) \qquad SE = |mean\_change / t|}
 #'
-#' To start, this function estimates the mean change standard errors from the p-values:
-#' \deqn{t\_exp <- qt(p = mean\_change\_pval\_exp / 2, df = n\_exp - 1, lower.tail = FALSE)}
-#' \deqn{t\_nexp <- qt(p = mean\_change\_pval\_nexp / 2, df = n\_nexp - 1, lower.tail = FALSE)}
-#' \deqn{mean\_change\_se\_exp <- |\frac{mean\_change\_exp}{t\_exp}|}
-#' \deqn{mean\_change\_se\_nexp <- |\frac{mean\_change\_nexp}{t\_nexp}|}
-#'
-#' It then calls [es_from_means_se_pre_post()] with:
-#' \deqn{mean\_pre\_exp = 0}
-#' \deqn{mean\_pre\_se\_exp = 0}
-#' \deqn{mean\_exp = mean\_change\_exp}
-#' \deqn{mean\_se\_exp = mean\_change\_se\_exp}
-#' \deqn{mean\_pre\_nexp = 0}
-#' \deqn{mean\_pre\_se\_nexp = 0}
-#' \deqn{mean\_nexp = mean\_change\_nexp}
-#' \deqn{mean\_se\_nexp = mean\_change\_se\_nexp}
-#'
-#' To know more about other calculations, see \code{\link{es_from_means_sd_pre_post}} function.
-#'
-#' The two settings of `pool_sd` estimate the same quantity
-#' when the arms' true SDs are equal, as randomization implies at baseline, and differ
-#' otherwise; the literature does not agree on which to prefer. `pool_sd = FALSE` is
-#' Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-#' arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-#' as the more broadly applicable of the two. `pool_sd = TRUE` is Morris's (2008)
-#' \eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-#' assumes that the two arms' true standardizing SDs are equal.
+#' The two formulas of `pre_post_to_smd` (Morris and DeShon, 2002) and the two settings of
+#' `pool_sd` are described in [es_from_mean_change_sd()].
 #'
 #' @references
-#' Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-#'
-#' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-#'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @export es_from_mean_change_pval

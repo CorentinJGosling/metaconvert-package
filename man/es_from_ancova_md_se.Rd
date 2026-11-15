@@ -17,9 +17,9 @@ es_from_ancova_md_se(
 )
 }
 \arguments{
-\item{ancova_md}{adjusted mean difference between two independent groups}
+\item{ancova_md}{Adjusted mean difference between the two groups}
 
-\item{ancova_md_se}{covariate-adjusted standard error of the mean difference}
+\item{ancova_md_se}{Standard error of the adjusted mean difference}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R
@@ -65,18 +65,16 @@ input used.
 Convert an ANCOVA mean difference and its standard error
 }
 \details{
-This function converts the mean difference (MD) standard error into a standard deviation,
-and then relies on the calculations of the \code{\link{es_from_ancova_md_sd}} function.
-
-The standard error is converted into a standard deviation with:
+The function converts the standard error of the adjusted mean difference into an SD, then
+computes the effect sizes as \code{\link[=es_from_ancova_md_sd]{es_from_ancova_md_sd()}}
 \deqn{ancova\_md\_sd =\frac{ancova\_md\_se}{\sqrt{1 / n\_exp + 1 / n\_nexp}}}
-Calculations of the \code{\link{es_from_ancova_md_sd}()} are then applied.
+\subsection{Balance on the covariate}{
+
+The function has to assume that the groups were balanced on the covariate. When they were
+not, the effect size and its standard error are both attenuated.
+
+Prefer \code{\link[=es_from_ancova_md_sd]{es_from_ancova_md_sd()}} when the residual SD is reported.
 }
-\note{
-This function has to assume that the two groups were balanced on the covariate; when
-they were not, the effect size and its standard error are both attenuated. Prefer
-\code{\link{es_from_ancova_md_sd}()} when the residual standard deviation is
-reported.
 }
 \examples{
 es_from_ancova_md_se(

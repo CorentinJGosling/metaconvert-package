@@ -24,27 +24,27 @@ es_from_med_min_max_quarts(
 )
 }
 \arguments{
-\item{q1_exp}{first quartile of the experimental/exposed group.}
+\item{q1_exp}{First quartile of the exposed group}
 
-\item{med_exp}{median value of the experimental/exposed group.}
+\item{med_exp}{Median of the exposed group}
 
-\item{q3_exp}{third quartile of the experimental/exposed group.}
+\item{q3_exp}{Third quartile of the exposed group}
 
-\item{min_exp}{minimum value of the experimental/exposed group.}
+\item{min_exp}{Minimum of the exposed group}
 
-\item{max_exp}{maximum value of the experimental/exposed group.}
+\item{max_exp}{Maximum of the exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
-\item{q1_nexp}{first quartile of the non-experimental/non-exposed group.}
+\item{q1_nexp}{First quartile of the non-exposed group}
 
-\item{med_nexp}{median value of the non-experimental/non-exposed group.}
+\item{med_nexp}{Median of the non-exposed group}
 
-\item{q3_nexp}{third quartile of the non-experimental/non-exposed group.}
+\item{q3_nexp}{Third quartile of the non-exposed group}
 
-\item{min_nexp}{minimum value of the non-experimental/non-exposed group.}
+\item{min_nexp}{Minimum of the non-exposed group}
 
-\item{max_nexp}{maximum value of the non-experimental/non-exposed group.}
+\item{max_nexp}{Maximum of the non-exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
@@ -58,9 +58,8 @@ only the standard error, by about 10\% with 10 participants and less than 2\% fr
 
 \item{reverse_med}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{med_to_mean}{estimator of the means recreated from the five-number summaries:
-\code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (Wan et al., 2014). The standard
-deviations do not depend on this choice.}
+\item{med_to_mean}{Estimator of the means, \code{"luo"} (the default) or \code{"wan"} (see
+Details). The SDs do not depend on it}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -84,40 +83,36 @@ input used.
 Convert the medians, quartiles and ranges of two groups
 }
 \details{
-This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
-from the medians, ranges, and interquartile ranges of two independent groups.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function recreates the mean and the SD of each group from its five-number summary,
+then computes the mean difference (MD), the Cohen's d (D) and the Hedges' g (G) as
+\code{\link[=es_from_means_sd]{es_from_means_sd()}}. The odds ratio (OR) and the correlations (R, Z) are converted from
+the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-This function first recreates the means and SDs of the two groups. By default
-(\code{med_to_mean = "luo"}), the means are those of Luo et al. (2018), whose weights depend
-on the group size:
-\deqn{mean\_exp = w_1 * \frac{min\_exp + max\_exp}{2} + w_2 * \frac{q1\_exp + q3\_exp}{2} + (1 - w_1 - w_2) * med\_exp}
-\deqn{w_1 = \frac{2.2}{2.2 + n\_exp^{0.75}}, \quad w_2 = 0.7 - \frac{0.72}{n\_exp^{0.55}}}
-and likewise for the non-experimental group. With \code{med_to_mean = "wan"}, the means are
-those of Wan et al. (2014):
-\deqn{mean\_exp = \frac{min\_exp + 2*q1\_exp + 2*med\_exp + 2*q3\_exp + max\_exp}{8}}
-\deqn{mean\_nexp = \frac{min\_nexp + 2*q1\_nexp + 2*med\_nexp + 2*q3\_nexp + max\_nexp}{8}}
-The standard deviations are those of Wan et al. (2014) in both cases:
-\deqn{mean\_sd\_exp = \frac{max\_exp - min\_exp}{4*qnorm(\frac{n\_exp-0.375}{n\_exp+0.25})} + \frac{q3\_exp-q1\_exp}{4*qnorm(\frac{0.75*n\_exp-0.125}{n\_exp+0.25})}}
-\deqn{mean\_sd\_nexp = \frac{max\_nexp - min\_nexp}{4*qnorm(\frac{n\_nexp-0.375}{n\_nexp+0.25})} + \frac{q3\_nexp-q1\_nexp}{4*qnorm(\frac{0.75*n\_nexp-0.125}{n\_nexp+0.25})}}
+Each of the minimum, first quartile, median, third quartile and maximum should be at
+least the one before it. A group with its five values out of order gives no mean and no
+SD.
+\subsection{Means}{
 
-The two normal-quantile factors shown above are large-sample approximations, and each
-is replaced by a tabulated constant of Wan et al. (2014) at small samples: the range
-factor for group sample sizes no greater than 50, and the interquartile factor when
-\eqn{Q = (n - 1)/4} is no greater than 50, that is, for group sample sizes up to 201.
-The interquartile table assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the entry at
-\eqn{\lceil Q \rceil} is read (as in the \pkg{meta} package), see
-\code{\link{es_from_med_quarts}}. A group whose five values are out of order (each of
-the minimum, first quartile, median, third quartile and maximum should be at least the
-one before it) gives \code{NA}. A group whose range and interquartile range are both
-zero has a recreated SD of zero, which enters the pooled SD as such. When both groups
-are in this case, the pooled SD is zero, and the row gives no standardized effect size
-and no standard error for the mean difference.
+With \code{med_to_mean = "luo"}, the mean is that of Luo et al. (2018), with weights that
+depend on the size n of the group. With \code{"wan"}, it is that of Wan et al. (2014)
+\deqn{mean_{luo} = w_1 \times \frac{min + max}{2} + w_2 \times \frac{q1 + q3}{2} + (1 - w_1 - w_2) \times med}
+\deqn{w_1 = \frac{2.2}{2.2 + n^{0.75}} \qquad w_2 = 0.7 - \frac{0.72}{n^{0.55}}}
+\deqn{mean_{wan} = \frac{min + 2 q1 + 2 med + 2 q3 + max}{8}}
+}
 
-From these means and SDs, the function computes MD, D and G with the formulas
-described in \code{\link{es_from_means_sd}()}.
+\subsection{SDs}{
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+The SD is that of Wan et al. (2014) under both settings
+\deqn{sd = \frac{max - min}{4 \times qnorm(\frac{n - 0.375}{n + 0.25})} + \frac{q3 - q1}{4 \times qnorm(\frac{0.75 n - 0.125}{n + 0.25})}}
+
+At small sizes, constants tabulated by Wan et al. (2014) replace the two denominators,
+up to 50 participants per group for the range and up to 201 for the quartiles. The
+quartile table is read as in \code{\link[=es_from_med_quarts]{es_from_med_quarts()}}.
+
+When the range and the interquartile range of a group are both 0, its SD is 0. When both
+groups are in this case, the pooled SD is 0, and the row gives no standardized effect
+size and no standard error for the mean difference.
+}
 }
 \examples{
 es_from_med_min_max_quarts(

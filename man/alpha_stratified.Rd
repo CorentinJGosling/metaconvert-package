@@ -14,72 +14,81 @@ alpha_stratified(
 )
 }
 \arguments{
-\item{alpha}{the subscales' alphas (one per subscale, at least two).}
+\item{alpha}{Alphas of the subscales, one per subscale and at least two}
 
-\item{sd}{the subscales' score standard deviations, in the same order.}
+\item{sd}{SDs of the subscale scores, in the same order}
 
-\item{sd_total}{the standard deviation of the total score (the sum of the subscales),
-in the same sample.}
+\item{sd_total}{SD of the total score, the sum of the subscales, in the same sample}
 
-\item{alpha_total}{optional: the total alpha the study reports, to compare.}
+\item{alpha_total}{Total alpha reported by the study, to compare (optional)}
 
-\item{mean, mean_total}{optional: the subscales' mean scores and the total's, for the
-neighbouring check that the means add up (a total is the sum of its subscales).}
+\item{mean, mean_total}{Mean scores of the subscales and of the total (optional), to check
+that the means add up}
 }
 \value{
-A one-row data.frame: \code{n_subscales}, \code{alpha_stratified},
-  \code{alpha_stratified_lo}, \code{alpha_stratified_hi}, \code{alpha_stratified_se}
-  (always \code{NA}), \code{mean_between_r}, \code{sd_total}, \code{sum_sd}; with
-  \code{alpha_total}, also \code{alpha_total}, \code{alpha_gap}
-  (\code{alpha_stratified - alpha_total}) and \code{alpha_total_in_band}; with the means,
-  \code{mean_total}, \code{mean_sum}, \code{mean_gap} and \code{mean_gap_rel}.
+A data frame of one row with \code{n_subscales}, \code{alpha_stratified},
+\code{alpha_stratified_lo}, \code{alpha_stratified_hi}, \code{alpha_stratified_se} (always \code{NA}),
+\code{mean_between_r}, \code{sd_total} and \code{sum_sd}. With \code{alpha_total} it adds \code{alpha_total},
+\code{alpha_gap} (\code{alpha_stratified - alpha_total}) and \code{alpha_total_in_band}, and with the
+means \code{mean_total}, \code{mean_sum}, \code{mean_gap} and \code{mean_gap_rel}
 }
 \description{
-The internal consistency of a total score that is the sum of subscales, from the
-subscales' alphas and standard deviations and the total score's standard deviation,
-all on one sample (Cronbach, Schoenemann & McKie 1965):
+Computes the internal consistency of a total score that is the sum of subscales, from the
+alphas and SDs of the subscales and the SD of the total, all on one sample (Cronbach,
+Schoenemann and McKie, 1965). Use it to check a reported total alpha, or, marked as
+derived, in place of a total alpha that a study did not report
 \deqn{\alpha_{strat} = 1 - \frac{\sum_j SD_j^2 (1 - \alpha_j)}{SD_{total}^2}}
-Use it to check a reported total alpha, or, marked as derived, in place of a total
-alpha a study did not report.
 }
 \details{
-The total's variance is the sum of the
-subscale variances plus twice the sum of their covariances, so \code{sd_total} fixes
-the between-subscale covariances: \code{mean_between_r} is the mean correlation
-between subscales it implies,
-\eqn{(SD_{total}^2 - \sum_j SD_j^2) / (2 \sum_{j<l} SD_j SD_l)}. A total SD above the
-sum of the subscale SDs would need a correlation above 1 and is impossible: the
-function then returns \code{NA} with a warning (an SD from another sample or table, or
-a transcription error). The subscale covariances need not be reported.
+\subsection{Correlation between subscales}{
 
-Stratified alpha treats the subscales as the strata of
-a multidimensional score, so on a scale whose subscales are distinct it is expected to
-sit a little above the alpha of all the items taken together. A large
-gap either way, or an impossible \code{sd_total}, points to the inputs rather than to
-the scale:
-the SD of one table beside the alphas of another, a subgroup's SD, a transcription
-error. \code{alpha_stratified_lo} and \code{_hi} are the values it takes when every
-input moves by half a unit in its last printed decimal, the band within which a
-reported total alpha cannot be told apart from it. R does not keep trailing zeros, so
-a value printed 0.90 counts as one decimal and widens the band a little.
+The variance of the total is the sum of the subscale variances plus twice the sum of their
+covariances, so \code{sd_total} fixes these covariances. \code{mean_between_r} is the mean
+correlation between subscales that it implies
+\deqn{\frac{SD_{total}^2 - \sum_j SD_j^2}{2 \sum_{j<l} SD_j SD_l}}
 
-The result is sensitive to the SDs, and a source can print
-two sets for one sample (two tables of one paper can give two stratified alphas for the
-same participants).
+A total SD above the sum of the subscale SDs would need a correlation above 1, and the
+function then returns \code{NA} with a warning. Such an SD usually comes from another sample
+or table, or from a typing error.
+}
 
-No standard error is returned (\code{alpha_stratified_se = NA}). Its sampling
-variance depends on the covariances between the subscale alphas and SDs, which are
-estimated on the same data and are not reported, and treating them as independent
-would be wrong. To pool a stratified alpha in place of a missing total alpha, give it
-the standard error that \code{\link{es_from_cronbach_alpha}} computes from the n and
-the item count of the total, mark the row as derived, and check the pool without it.
+\subsection{Reading the result}{
 
-With \code{mean} and \code{mean_total}, \code{mean_gap} is the
-reported total mean minus the sum of the subscale means, and \code{mean_gap_rel} that
-gap over the sum. Pro-rating of missing items allows a small gap; a large one is a
-transcription error or a total from another group, and it contaminates every
-SD-based use of the row too (in the same review, one sample's total mean was below its
-own anxiety subscale's).
+Stratified alpha treats the subscales as the strata of a multidimensional score. On a
+scale with distinct subscales it is expected to sit a little above the alpha of all the
+items together.
+
+A large gap either way, or an impossible \code{sd_total}, points to the inputs rather than to
+the scale. Typical causes are the SD of one table beside the alphas of another, the SD of
+a subgroup, or a typing error.
+
+\code{alpha_stratified_lo} and \code{alpha_stratified_hi} are the values when every input moves by
+half a unit of its last printed decimal. A reported total alpha inside this band cannot
+be told apart from the stratified one.
+
+R does not keep trailing zeros, so a value printed 0.90 counts as one decimal and widens
+the band a little.
+}
+
+\subsection{No standard error}{
+
+\code{alpha_stratified_se} is always \code{NA}, because the sampling variance depends on the
+covariances between the alphas and SDs of the subscales. These are estimated on the same
+data and not reported, and treating them as independent would be wrong.
+
+To pool a stratified alpha in place of a missing total alpha, give it the standard error
+that \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}} computes from the n and the item count of the total. Mark
+the row as derived, and check the pool without it.
+}
+
+\subsection{Means}{
+
+With \code{mean} and \code{mean_total}, \code{mean_gap} is the reported total mean minus the sum of the
+subscale means, and \code{mean_gap_rel} that gap over the sum.
+
+Pro-rating missing items allows a small gap. A large gap is a typing error or a total from
+another group, and it affects every use of the row based on the SDs too.
+}
 }
 \examples{
 # six subscales and the total of one sample

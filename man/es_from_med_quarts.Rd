@@ -20,19 +20,19 @@ es_from_med_quarts(
 )
 }
 \arguments{
-\item{q1_exp}{first quartile of the experimental/exposed group.}
+\item{q1_exp}{First quartile of the exposed group}
 
-\item{med_exp}{median value of the experimental/exposed group.}
+\item{med_exp}{Median of the exposed group}
 
-\item{q3_exp}{third quartile of the experimental/exposed group.}
+\item{q3_exp}{Third quartile of the exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
-\item{q1_nexp}{first quartile of the non-experimental/non-exposed group.}
+\item{q1_nexp}{First quartile of the non-exposed group}
 
-\item{med_nexp}{median value of the non-experimental/non-exposed group.}
+\item{med_nexp}{Median of the non-exposed group}
 
-\item{q3_nexp}{third quartile of the non-experimental/non-exposed group.}
+\item{q3_nexp}{Third quartile of the non-exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
@@ -46,9 +46,8 @@ only the standard error, by about 10\% with 10 participants and less than 2\% fr
 
 \item{reverse_med}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{med_to_mean}{estimator of the means recreated from the medians and quartiles:
-\code{"luo"} (default; Luo et al., 2018) or \code{"wan"} (Wan et al., 2014). The standard
-deviations do not depend on this choice.}
+\item{med_to_mean}{Estimator of the means, \code{"luo"} (the default) or \code{"wan"} (see
+Details). The SDs do not depend on it}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -62,41 +61,34 @@ input used.
 Convert the medians and quartiles of two groups
 }
 \details{
-This function first computes a Cohen's d (D), Hedges' g (G) and mean difference (MD)
-from the medians and interquartile ranges of two independent groups.
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function recreates the mean and the SD of each group from its median and quartiles,
+then computes the mean difference (MD), the Cohen's d (D) and the Hedges' g (G) as
+\code{\link[=es_from_means_sd]{es_from_means_sd()}}. The odds ratio (OR) and the correlations (R, Z) are converted from
+the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 
-This function first recreates the means and SDs of the two groups. By default
-(\code{med_to_mean = "luo"}), the means are those of Luo et al. (2018), whose weight depends
-on the group size:
-\deqn{mean\_exp = w\_exp * \frac{q1\_exp + q3\_exp}{2} + (1 - w\_exp) * med\_exp}
-\deqn{w\_exp = 0.7 + \frac{0.39}{n\_exp}}
-and likewise for the non-experimental group. With \code{med_to_mean = "wan"}, the means are
-those of Wan et al. (2014):
-\deqn{mean\_exp = \frac{q1\_exp + med\_exp + q3\_exp}{3}}
-\deqn{mean\_nexp = \frac{q1\_nexp + med\_nexp + q3\_nexp}{3}}
-The standard deviations are those of Wan et al. (2014) in both cases:
-\deqn{mean\_sd\_exp = \frac{q3\_exp - q1\_exp}{2*qnorm(\frac{0.75*n\_exp - 0.125}{n\_exp+0.25})}}
-\deqn{mean\_sd\_nexp = \frac{q3\_nexp - q1\_nexp}{2*qnorm(\frac{0.75*n\_nexp - 0.125}{n\_nexp+0.25})}}
+When the first quartile of a group lies above its median, or its median above its third
+quartile, the group gives no mean and no SD. One of the three values is wrong, and the
+data cannot tell which.
+\subsection{Means}{
 
-The denominator shown above is a large-sample approximation. When \eqn{Q = (n - 1)/4}
-is no greater than 50, that is, for group sample sizes up to 201, the tabulated
-constant of Wan et al. (2014) is used in its place. Wan's Table 2 is indexed by
-\eqn{Q} and assumes \eqn{n = 4Q + 1}; for any other \eqn{n} the paper gives no rule,
-and this function (like the \pkg{meta} package) reads the entry at
-\eqn{\lceil Q \rceil}, i.e. the constant of the next tabulated sample size. That
-constant is slightly larger than the closed form above, so the recreated SD is
-smaller at such \eqn{n}: by 8\% at \eqn{n = 6}, 3.6\% at \eqn{n = 10} and 0.5\% at
-\eqn{n = 20}.
+With \code{med_to_mean = "luo"}, the mean is that of Luo et al. (2018), with a weight that
+depends on the size n of the group. With \code{"wan"}, it is that of Wan et al. (2014)
+\deqn{mean_{luo} = w \times \frac{q1 + q3}{2} + (1 - w) \times med \qquad w = 0.7 + \frac{0.39}{n}}
+\deqn{mean_{wan} = \frac{q1 + med + q3}{3}}
+}
 
-A group whose quartiles and median are out of order (the first quartile above the
-median, or the median above the third quartile) gives no mean and no SD, so no effect
-size: one of the three values is wrong, and which one cannot be told.
+\subsection{SDs}{
 
-From these means and SDs, the function computes MD, D and G with the formulas
-described in \code{\link{es_from_means_sd}()}.
+The SD is that of Wan et al. (2014) under both settings
+\deqn{sd = \frac{q3 - q1}{2 \times qnorm(\frac{0.75 n - 0.125}{n + 0.25})}}
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+Up to 201 participants per group, a constant tabulated by Wan et al. (2014) replaces the
+denominator. Their table assumes \eqn{n = 4Q + 1}, and for any other n the entry at
+\eqn{\lceil (n - 1)/4 \rceil} is read, as in the meta package.
+
+That entry belongs to the next tabulated sample size, so the recreated SD is slightly
+smaller, by 8\% at n = 6 and by 0.5\% at n = 20.
+}
 }
 \examples{
 es_from_med_quarts(

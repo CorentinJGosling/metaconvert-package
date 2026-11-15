@@ -14,15 +14,16 @@ es_from_2x2_sum(
 )
 }
 \arguments{
-\item{n_cases_exp}{number of cases/events in the exposed group}
+\item{n_cases_exp}{Number of cases or events in the exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
-\item{n_cases_nexp}{number of cases/events in the non-exposed group}
+\item{n_cases_nexp}{Number of cases or events in the non-exposed group}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{table_2x2_to_cor}{formula used to obtain a correlation coefficient from the contingency table (see details).}
+\item{table_2x2_to_cor}{Formula that gives a correlation from a 2x2 table. Only
+\code{"tetrachoric"} is available (see \code{\link[=es_from_2x2]{es_from_2x2()}})}
 
 \item{reverse_2x2}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -48,13 +49,10 @@ input used.
 Convert the numbers of cases and the sizes of two groups
 }
 \details{
-This function rebuilds the 2x2 table from the numbers of cases and the group sizes,
-then applies \code{\link[=es_from_2x2]{es_from_2x2()}}:
+The function rebuilds the 2x2 table from the numbers of cases and the group sizes, then
+computes the effect sizes as \code{\link[=es_from_2x2]{es_from_2x2()}}
 \deqn{n\_controls\_exp = n\_exp - n\_cases\_exp}
 \deqn{n\_controls\_nexp = n\_nexp - n\_cases\_nexp}
-
-As in \code{\link[=es_from_2x2]{es_from_2x2()}}, the tetrachoric correlation requires the suggested package
-'mvtnorm'; without it, R and Z are returned as \code{NA} with a message.
 }
 \examples{
 es_from_2x2_sum(n_cases_exp = 10, n_exp = 40, n_cases_nexp = 25, n_nexp = 47)

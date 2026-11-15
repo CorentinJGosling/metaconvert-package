@@ -20,11 +20,11 @@ es_from_means_se(
 \arguments{
 \item{mean_exp}{Mean of the exposed group}
 
-\item{mean_se_exp}{standard error of the mean of the experimental/exposed group.}
+\item{mean_se_exp}{Standard error of the mean of the exposed group}
 
 \item{mean_nexp}{Mean of the non-exposed group}
 
-\item{mean_se_nexp}{standard error of the mean of the non-experimental/non-exposed group.}
+\item{mean_se_nexp}{Standard error of the mean of the non-exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -39,7 +39,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 only the standard error, by about 10\% with 10 participants and less than 2\% from 50.
 The standardizer is set by \code{smd_denom}}
 
-\item{smd_denom}{standardizer for the standardized mean difference. "pooled" (default) uses the pooled endpoint SD (Cohen's d / Hedges' g); "glass" (alias "control") uses the control (non-experimental) endpoint SD (Glass's delta); "glass_robust" (alias "control_robust") is Glass's delta with a heteroscedasticity-consistent sampling variance.}
+\item{smd_denom}{SD that standardizes the mean difference. \code{"pooled"} (the default) uses
+the pooled SD and gives the Cohen's d and Hedges' g. \code{"glass"} (also \code{"control"}) uses
+the SD of the non-exposed group and gives Glass's delta, and \code{"glass_robust"} (also
+\code{"control_robust"}) gives Glass's delta with a heteroscedasticity-consistent sampling
+variance}
 
 \item{reverse_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -65,15 +69,9 @@ input used.
 Convert the means and standard errors of two groups
 }
 \details{
-This function converts the standard errors of two independent groups into standard deviations,
-and then relies on the calculations of the \code{\link{es_from_means_sd}()} function.
-
-The standard errors are converted into standard deviations with:
+The function converts the standard error of each mean into an SD (Cochrane Handbook,
+section 6.5.2.2), then computes the effect sizes as \code{\link[=es_from_means_sd]{es_from_means_sd()}}
 \deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
-\deqn{mean\_sd\_nexp = mean\_se\_nexp * \sqrt{n\_nexp}}
-Then, calculations of the \code{\link{es_from_means_sd}()} are applied.
-
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 }
 \examples{
 es_from_means_se(

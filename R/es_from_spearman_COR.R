@@ -1,52 +1,48 @@
 #' Convert a Spearman rank correlation
 #'
-#' Converts a Spearman's rank correlation into an approximate Pearson's r (Rupinski &
-#' Dunlap, 1996), with a delta-method standard error, and then into Fisher's z,
-#' Cohen's d, Hedges' g and the odds ratio as in \code{\link{es_from_pearson_r}()}.
+#' Converts a Spearman rank correlation into an approximate Pearson correlation (Rupinski and
+#' Dunlap, 1996), then into a Fisher's z, a Cohen's d, a Hedges' g and an odds ratio as
+#' [es_from_pearson_r()] does.
 #'
-#' @param spearman_r a Spearman's rank correlation coefficient value
-#' @param n_sample the total number of participants
-#' @param sd_iv standard deviation of the independent variable (used only by
-#'   `cor_to_smd = "mathur"`).
-#' @param unit_increase_iv size of the increase in the independent variable that the
-#'   Cohen's d describes, in the unit set by `unit_type` (used only by
-#'   `cor_to_smd = "mathur"`; see [es_from_pearson_r()]).
-#' @param unit_type unit of `unit_increase_iv`: `"raw_scale"` (default; raw units of the
-#'   independent variable, also accepted as `"value"` or `"raw_data"`) or `"sd"`
-#'   (standard deviations of the independent variable). Used only by
-#'   `cor_to_smd = "mathur"`; any other value is an error.
+#' @param spearman_r Value of the Spearman rank correlation
+#' @param n_sample Total number of participants
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see [es_from_pearson_r()])
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param cor_to_smd formula used to convert the derived Pearson's r into a standardized
-#'   mean difference: `"viechtbauer"` (default), `"cooper"` or `"mathur"`. See
-#'   [es_from_pearson_r()].
+#' @param cor_to_smd Formula that converts the derived Pearson correlation into a
+#'   standardized mean difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"`
+#'   (see [es_from_pearson_r()])
 #' @param reverse_spearman_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' This function first converts a Spearman's rank correlation coefficient to an approximate Pearson's
-#' correlation coefficient using the formula proposed by Rupinski & Dunlap (1996):
+#' The approximate Pearson correlation is that of Rupinski and Dunlap (1996)
 #' \deqn{r_p = 2 \sin(\pi / 6 \times r_s)}
 #'
-#' The standard error of the resulting Pearson's r is derived via the delta method.
-#' The sampling variance of the Spearman rho under bivariate normality carries an
-#' extra \eqn{(1 + r_s^2 / 2)} factor relative to the Pearson variance
-#' (Bonett & Wright, 2000); omitting it would understate the SE, increasingly so
-#' for strong correlations:
+#' ## Standard errors
+#' The standard error of \eqn{r_p} comes from the delta method. Under bivariate normality the
+#' variance of a Spearman rho carries a factor \eqn{(1 + r_s^2 / 2)} that the Pearson variance
+#' lacks (Bonett and Wright, 2000), and without it the standard error would be too small
 #' \deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}{r_p_se = sqrt((pi/3 cos(pi/6 r_s))^2 (1 + r_s^2/2) (1 - r_s^2)^2/(n - 1))}
 #'
-#' The standard error of Fisher's z is built in the same way from the variance that
-#' Bonett & Wright (2000) give for the Fisher z of a Spearman rho,
-#' \eqn{(1 + r_s^2 / 2) / (n - 3)}: as for a Pearson's r, the r scale uses
-#' \eqn{n - 1} and the z scale \eqn{n - 3}. The confidence interval of r is the
-#' back-transformed interval of z.
+#' The standard error of Fisher's z uses the variance Bonett and Wright (2000) give for the
+#' Fisher z of a Spearman rho, \eqn{(1 + r_s^2 / 2) / (n - 3)}. As for a Pearson
+#' correlation, the r scale uses \eqn{n - 1} and the z scale \eqn{n - 3}, and the interval
+#' of r is the back-transformed interval of z.
 #'
-#' The converted Pearson's r is then converted to Cohen's d, Hedges' g and the odds
-#' ratio with the formulas of \code{\link{es_from_pearson_r}()}. Under
-#' \code{cor_to_smd = "viechtbauer"} or \code{"cooper"} (whose SMD standard errors
-#' are proportional to the standard error of r), the delta-method standard error of r
-#' is carried to d, g and the odds ratio. Under \code{cor_to_smd = "mathur"}, the
-#' variance of Fisher's z that the formula contains, \eqn{1 / (n - 3)} for a Pearson's r,
-#' is replaced by the variance of the Fisher z of the Spearman rho given above.
+#' ## Conversion to a Cohen's d
+#' Under `cor_to_smd = "viechtbauer"` or `"cooper"`, the standard errors of d and g are
+#' proportional to that of r, so the delta-method standard error of r carries over to d, g
+#' and the odds ratio.
+#'
+#' Under `cor_to_smd = "mathur"`, the variance of Fisher's z in the formula, \eqn{1/(n - 3)}
+#' for a Pearson correlation, is replaced by the variance of the Fisher z of the Spearman rho
+#' given above.
 #'
 #' @export es_from_spearman_rho
 #'

@@ -18,9 +18,9 @@ es_from_paired_t(
 )
 }
 \arguments{
-\item{paired_t_exp}{Paired t-test value of the experimental/exposed group.}
+\item{paired_t_exp}{Paired t statistic of the exposed group}
 
-\item{paired_t_nexp}{Paired t-test value of the non-experimental/non-exposed group.}
+\item{paired_t_nexp}{Paired t statistic of the non-exposed group}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -68,37 +68,36 @@ input used.
 Convert the paired t statistics of two groups
 }
 \details{
-This function converts the paired t statistics of two independent groups into a Cohen's d (D) and Hedges' g (G) (Borenstein, 2009, table 12.2).
-Odds ratio (OR) and correlation coefficients (R/Z) are then converted from the Cohen's d.
+The function converts the paired t statistic of each group into a within-group Cohen's
+d, and returns their difference as a Cohen's d (D) and a Hedges' g (G). The odds ratio
+(OR) and the correlations (R, Z) are converted from the Cohen's d as in
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Standardizers}{
 
-Cohen's d is obtained with the following formulas (Borenstein, 2009, table 12.2,
-for the estimates; Morris & DeShon, 2002, for the variances, which differ from those of
-that table except at a pre-post correlation of 0.5):
-\deqn{cohen\_d\_exp = paired\_t\_exp * \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp}}}
-\deqn{cohen\_d\_nexp = paired\_t\_nexp * \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp}}}
-\deqn{cohen\_d\_se\_exp = \sqrt{\frac{2 * (1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_exp^2}{2 * n\_exp}}}
-\deqn{cohen\_d\_se\_nexp = \sqrt{\frac{2 * (1 - r\_pre\_post\_nexp)}{n\_nexp} + \frac{d\_nexp^2}{2 * n\_nexp}}}
-\deqn{cohen\_d = d\_exp - d\_nexp}
-\deqn{d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
+The estimates follow Borenstein (2009, table 12.2). The variances follow Morris and
+DeShon (2002), and they differ from those of the table except at a pre-post correlation
+of 0.5
+\deqn{d\_exp = paired\_t\_exp \times \sqrt{\frac{2(1 - r\_pre\_post\_exp)}{n\_exp}} \qquad var(d\_exp) = \frac{2(1 - r\_pre\_post\_exp)}{n\_exp} + \frac{d\_exp^2}{2 n\_exp}}
+\deqn{cohen\_d = d\_exp - d\_nexp \qquad var(cohen\_d) = var(d\_exp) + var(d\_nexp)}
 
-When \code{pre_post_to_smd = "morris_dz"}, the mean difference is standardized by the standard deviation
-of the change score and the pre-post correlation is not used (Morris & DeShon, 2002):
-\deqn{cohen\_d\_exp = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
-\deqn{cohen\_d\_nexp = \frac{paired\_t\_nexp}{\sqrt{n\_nexp}}}
+Under the default \code{"cooper"}, the effect size depends strongly on the pre-post
+correlation, 0.8 when missing. Run sensitivity analyses with other plausible values.
 
-The Cohen's d obtained from a paired t-test strongly depends on the pre-post correlation.
-When \code{r_pre_post_exp} / \code{r_pre_post_nexp} are missing, 0.8 is assumed; run
-sensitivity analyses with other plausible values.
+With \code{pre_post_to_smd = "morris_dz"}, each change is divided by the SD of the change, and
+the pre-post correlation is not used (Morris and DeShon, 2002)
+\deqn{d\_exp = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
+}
 
-There is no \code{pool_sd} argument: a paired t statistic gives each arm's ratio of mean change
-to SD of change, but not the ratio of the two arms' SDs, so an SD pooled across arms
-cannot be recovered. Each arm is standardized by its own SD and the two values are
-subtracted; this matches the pooled version only when the arms' SDs are equal.
-\code{summary(..., flags = TRUE)} adds an informational flag when such rows are pooled with
-rows that use a pooled SD. If the arm SDs are reported, prefer
-\code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
+\subsection{One SD per arm}{
 
-The remaining effect size measures are then derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+The function has no \code{pool_sd} argument, because a paired t statistic gives the ratio of
+the mean change to the SD of the change in each arm, not the ratio of the two SDs. Each
+arm is standardized by its own SD, and the result equals the pooled version only when
+the SDs of the arms are equal.
+
+When the SDs of the arms are reported, prefer \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or
+\code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
+}
 }
 \examples{
 es_from_paired_t(paired_t_exp = 2.1, paired_t_nexp = 4.2, n_exp = 20, n_nexp = 22)

@@ -22,9 +22,9 @@ es_from_means_se_pre_post_single_group(
 
 \item{mean_exp}{Mean of the group at follow-up}
 
-\item{mean_pre_se_exp}{standard error of the group at baseline}
+\item{mean_pre_se_exp}{Standard error of the mean of the group at baseline}
 
-\item{mean_se_exp}{standard error of the group at follow up}
+\item{mean_se_exp}{Standard error of the mean of the group at follow-up}
 
 \item{n_exp}{Number of participants in the group}
 
@@ -70,11 +70,13 @@ mean difference, when it can be computed, in the \code{mdw} columns
 Convert the pre-post means and standard errors of a single group
 }
 \details{
-This function converts the pre/post standard errors of a single group into standard deviations (Section 6.5.2.2 in the Cochrane Handbook).
-\deqn{mean\_pre\_sd\_exp = mean\_pre\_se\_exp * \sqrt{n\_exp}}
-\deqn{mean\_sd\_exp = mean\_se\_exp * \sqrt{n\_exp}}
+The function converts the standard error of each mean into an SD (Cochrane Handbook,
+section 6.5.2.2), then computes the effect sizes as
+\code{\link[=es_from_means_sd_pre_post_single_group]{es_from_means_sd_pre_post_single_group()}}
+\deqn{SD = SE \times \sqrt{n}}
 
-Then, calculations of the \code{\link{es_from_means_sd_pre_post_single_group}()} are applied.
+The four formulas of \code{pre_post_to_smd} are described in
+\code{\link[=es_from_means_sd_pre_post_single_group]{es_from_means_sd_pre_post_single_group()}}.
 }
 \examples{
 es_from_means_se_pre_post_single_group(
@@ -86,10 +88,4 @@ es_from_means_se_pre_post_single_group(
 }
 \references{
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
-
-Bonett, D. G. (2008). Confidence intervals for standardized linear contrasts of means. Psychological Methods, 13(2), 99-109.
-
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386.
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 }

@@ -83,7 +83,8 @@ test_that("H-02: inline citations have an entry in the page's references", {
   skip_if(is.na(.fxd_root()), "sources of the package not available")
   for (obj in c("es_from_means_se_pre_post", "es_from_means_ci_pre_post")) {
     b <- .fxd_block("es_from_PAIRED_MEANS.R", obj)
-    expect_match(b, "Morris's (2008)", fixed = TRUE)
+    # re-pinned on 2026-11-14: the rewritten pages cite "the d_ppc1 of Morris (2008)"
+    expect_match(b, "of Morris (2008)", fixed = TRUE)
     expect_match(.fxd_refs(b), "Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs", fixed = TRUE)
   }
   for (x in list(c("es_from_ANCOVA_MD.R", "es_from_ancova_md_ci"), c("es_from_ANCOVA_MD.R", "es_from_ancova_md_pval"),

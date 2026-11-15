@@ -17,14 +17,13 @@ es_from_cohen_d_adj(
 )
 }
 \arguments{
-\item{cohen_d_adj}{adjusted Cohen's d, standardized on the marginal (unadjusted)
-within-group SD, the scale used throughout the \code{es_from_ancova_*} family, so
-that adjusted and unadjusted studies remain poolable. If your source standardized on
-the residual (covariate-adjusted) SD, as software reporting an ANCOVA effect size
-typically does, multiply it by \code{sqrt(1 - cov_outcome_r^2)} first, or use
-\code{\link{es_from_ancova_md_sd}()} instead.}
+\item{cohen_d_adj}{Adjusted Cohen's d, standardized by the unadjusted SD within the
+groups as in the \verb{es_from_ancova_*} functions, so adjusted and unadjusted studies stay
+poolable. A d standardized by the residual SD, as ANCOVA software usually reports it,
+must first be multiplied by \code{sqrt(1 - cov_outcome_r^2)}, or entered through
+\code{\link[=es_from_ancova_md_sd]{es_from_ancova_md_sd()}}}
 
-\item{n_cov_ancova}{Number of covariates}
+\item{n_cov_ancova}{Number of covariates in the ANCOVA model}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. Here it
@@ -44,10 +43,10 @@ only the standard error, by about 10\% with 10 participants and less than 2\% fr
 
 \item{reverse_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{total number of participants, used when an arm size is missing, as in
-\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}: with one arm size, the other arm is \code{n_sample} minus it; with
-\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}, which gives the
-smallest standard error that this total allows.}
+\item{n_sample}{Total number of participants, used when a group size is missing, as in
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}. With one group size, the other is \code{n_sample} minus it. With
+\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}. This split gives
+the smallest standard error that the total allows}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -71,33 +70,32 @@ input used.
 Convert an adjusted Cohen's d
 }
 \details{
-This function estimates the standard error of an adjusted Cohen's d value and Hedges' g (G), and
-converts an odds ratio (OR) and correlation coefficients (R/Z).
+The function computes the standard error of the adjusted Cohen's d (D) and the Hedges' g
+(G). The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d as
+in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Standard error}{
 
-The standard error of Cohen's d is (Borenstein, 2009, table 12.3):
+The standard error is that of Borenstein (2009, table 12.3)
 \deqn{d\_se =\sqrt{\frac{n\_exp+n\_nexp}{n\_exp*n\_nexp} * (1 - cov\_outcome\_r^2) + \frac{cohen\_d\_adj^2}{2*(n\_exp+n\_nexp)}}}
 
-Because \code{cohen_d_adj} is already standardized on the
-marginal SD, \code{cov_outcome_r} does not rescale it. It enters the sampling variance only,
-through the \eqn{(1 - R^2)} factor of eq. 12.26 of Borenstein (2009). A misspecified value
-therefore leaves the effect size exactly unchanged but changes its standard error, and
-with it the p-value: supplying 0.9 where the truth is 0 multiplies \code{d_se} by 0.48 and
-the t statistic by 2.07, roughly quadrupling the study's inverse-variance weight.
-\code{\link[=es_from_ancova_means_sd_pooled_crude]{es_from_ancova_means_sd_pooled_crude()}} is the only other function that works this
-way; in the residual-SD \verb{es_from_ancova_*} functions, a wrong value moves the estimate
-and its standard error by the same factor. The input check of \code{\link[=convert_df]{convert_df()}} warns
-when \code{cov_outcome_r} is missing, not when it is wrong.
+The d is already standardized by the unadjusted SD, so \code{cov_outcome_r} does not rescale
+it. It enters only the variance, through the factor \eqn{(1 - R^2)} of eq. 12.26 of
+Borenstein (2009).
 
-The remaining measures are derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}, with two differences.
-The error degrees of freedom are \code{n_exp + n_nexp - 2 - n_cov_ancova}; they set Hedges'
-small-sample correction and every t-based confidence interval. And the correlation
-variances inherit the \eqn{(1 - cov\_outcome\_r^2)} factor above, so \code{r_se} and \code{z_se}
-reflect the precision gained by the covariate adjustment. The correlation point
-estimates do not depend on \code{n_cov_ancova}: \code{cohen_d_adj} is on the marginal SD scale,
-so it maps to the marginal correlation that a two-group study would report. Under
-\code{smd_to_cor = "lipsey_cooper"} this is the \eqn{r = d / \sqrt{d^2 + a}} of Borenstein (2009), with
-\eqn{a = (n\_exp+n\_nexp)^2 / (n\_exp*n\_nexp)}; the default \code{"viechtbauer"} gives the
-biserial correlation instead.
+A wrong \code{cov_outcome_r} therefore leaves the effect size unchanged but changes its
+standard error, its p-value and its weight. \code{\link[=convert_df]{convert_df()}} warns when \code{cov_outcome_r} is
+missing, not when it is wrong.
+}
+
+\subsection{Degrees of freedom and correlations}{
+
+The error degrees of freedom are \code{n_exp + n_nexp - 2 - n_cov_ancova}. They set the
+small-sample correction of the Hedges' g and the t-based intervals.
+
+The variances of the correlations carry the same factor \eqn{(1 - R^2)}, so \code{r_se} and
+\code{z_se} reflect the precision gained by the adjustment. The correlations themselves do not
+depend on \code{n_cov_ancova}, because the d is on the scale of the unadjusted SD.
+}
 }
 \examples{
 es_from_cohen_d_adj(cohen_d_adj = 1, n_cov_ancova = 4, cov_outcome_r = .30, n_exp = 20, n_nexp = 20)

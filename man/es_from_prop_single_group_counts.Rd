@@ -12,33 +12,28 @@ es_from_prop_single_group_counts(
 )
 }
 \arguments{
-\item{n_cases}{number of cases in the single group}
+\item{n_cases}{Number of cases in the group}
 
-\item{n_sample}{total sample size}
+\item{n_sample}{Total number of participants}
 
-\item{prop_to_es}{method used to compute the effect size from the proportion.
-Must be \code{"raw"} (default), \code{"logit"}, or \code{"freeman_tukey"}.}
+\item{prop_to_es}{Scale of the proportion, \code{"raw"} (the default), \code{"logit"} or
+\code{"freeman_tukey"} (see Details)}
 
-\item{reverse_prop}{a logical value; if \code{TRUE}, the complement \code{1 - prop} (the proportion of non-cases) is analysed.}
+\item{reverse_prop}{If \code{TRUE}, the proportion of non-cases, \code{1 - prop}, is analysed}
 }
 \value{
-This function returns the same output as \code{\link{es_from_prop_single_group}()}.
-See that function's documentation for details.
+The same output as \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}}
 }
 \description{
 Convert the number of cases and the size of a single group
 }
 \details{
-This is a convenience function that converts case counts to proportions
-and then calls \code{\link{es_from_prop_single_group}()}.
-
-The proportion is calculated as:
+The function computes the proportion from the numbers of cases and participants, then
+the effect sizes as \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}}
 \deqn{prop = \frac{n\_cases}{n\_sample}}
 
-The effect size is then derived as in \code{\link{es_from_prop_single_group}()}.
-
-Rows where \code{n_cases > n_sample} are set to NA (both values) with a
-warning; the affected rows return NA, but do not abort the run.
+A row with \code{n_cases} above \code{n_sample} has both values set to \code{NA} with a warning, without
+stopping the run.
 }
 \examples{
 es_from_prop_single_group_counts(n_cases = 25, n_sample = 100)

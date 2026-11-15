@@ -34,25 +34,33 @@ es_from_means_ci_pre_post(
 
 \item{mean_exp}{Mean of the exposed group at follow-up}
 
-\item{mean_pre_ci_lo_exp}{lower bound of the 95\% CI of the mean of the experimental/exposed group at baseline}
+\item{mean_pre_ci_lo_exp}{Lower bound of the 95\% CI of the mean of the exposed group at
+baseline}
 
-\item{mean_pre_ci_up_exp}{upper bound of the 95\% CI of the mean of the experimental/exposed group at baseline}
+\item{mean_pre_ci_up_exp}{Upper bound of the 95\% CI of the mean of the exposed group at
+baseline}
 
-\item{mean_ci_lo_exp}{lower bound of the 95\% CI of the mean of the experimental/exposed group at follow up}
+\item{mean_ci_lo_exp}{Lower bound of the 95\% CI of the mean of the exposed group at
+follow-up}
 
-\item{mean_ci_up_exp}{upper bound of the 95\% CI of the mean of the experimental/exposed group at follow up}
+\item{mean_ci_up_exp}{Upper bound of the 95\% CI of the mean of the exposed group at
+follow-up}
 
 \item{mean_pre_nexp}{Mean of the non-exposed group at baseline}
 
 \item{mean_nexp}{Mean of the non-exposed group at follow-up}
 
-\item{mean_pre_ci_lo_nexp}{lower bound of the 95\% CI of the mean of the non-experimental/non-exposed group at baseline}
+\item{mean_pre_ci_lo_nexp}{Lower bound of the 95\% CI of the mean of the non-exposed
+group at baseline}
 
-\item{mean_pre_ci_up_nexp}{upper bound of the 95\% CI of the mean of the non-experimental/non-exposed group at baseline}
+\item{mean_pre_ci_up_nexp}{Upper bound of the 95\% CI of the mean of the non-exposed
+group at baseline}
 
-\item{mean_ci_lo_nexp}{lower bound of the 95\% CI of the mean of the non-experimental/non-exposed group at follow up}
+\item{mean_ci_lo_nexp}{Lower bound of the 95\% CI of the mean of the non-exposed group at
+follow-up}
 
-\item{mean_ci_up_nexp}{upper bound of the 95\% CI of the mean of the non-experimental/non-exposed group at follow up}
+\item{mean_ci_up_nexp}{Upper bound of the 95\% CI of the mean of the non-exposed group at
+follow-up}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -76,9 +84,9 @@ only the standard error, by about 10\% with 10 participants and less than 2\% fr
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
 Details)}
 
-\item{max_asymmetry}{tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning; the computation is
-unchanged.}
+\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
+around its mean (default 10). A larger asymmetry raises a warning and does not change
+the computation}
 
 \item{pool_sd}{With \code{FALSE} (the default), the change of each arm is divided by the SD
 of that arm before the difference. With \code{TRUE}, the difference is divided by one SD
@@ -108,28 +116,13 @@ input used.
 Convert the pre-post means and 95\% CIs of two groups
 }
 \details{
-This function converts the bounds of the 95\% CI of the pre/post means of two independent groups into standard errors (Section 6.5.2.2 in the Cochrane Handbook).
-\deqn{mean\_pre\_se\_exp = \frac{mean\_pre\_ci\_up\_exp - mean\_pre\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-\deqn{mean\_pre\_se\_nexp = \frac{mean\_pre\_ci\_up\_nexp - mean\_pre\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
-\deqn{mean\_se\_exp = \frac{mean\_ci\_up\_exp - mean\_ci\_lo\_exp}{2 * qt{(0.975, df = n\_exp - 1)}}}
-\deqn{mean\_se\_nexp = \frac{mean\_ci\_up\_nexp - mean\_ci\_lo\_nexp}{2 * qt{(0.975, df = n\_nexp - 1)}}}
+The function converts the 95\% CI of each mean into a standard error (Cochrane Handbook,
+section 6.5.2.2), then computes the effect sizes as \code{\link[=es_from_means_se_pre_post]{es_from_means_se_pre_post()}}
+\deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 
-Then, calculations of the \code{\link{es_from_means_se_pre_post}} are applied.
-
-The two settings of \code{pool_sd} estimate the same quantity
-when the arms' true SDs are equal, as randomization implies at baseline, and differ
-otherwise; the literature does not agree on which to prefer. \code{pool_sd = FALSE} is
-Morris's (2008) \eqn{d_{ppc1}}, from Becker (1988): it makes no assumption about the
-arms' SDs, and Viechtbauer (see the metafor-project page on Morris, 2008) describes it
-as the more broadly applicable of the two. \code{pool_sd = TRUE} is Morris's (2008)
-\eqn{d_{ppc2}} (his eq. 8-9), which he recommends: it is more efficient, but it
-assumes that the two arms' true standardizing SDs are equal.
-
-With \code{pre_post_to_smd = "bonett"}, \code{pool_sd = TRUE} pools only the baseline SD. The
-leading term of the sampling variance is then
-\eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-so the two arms may differ in change variance and in size. The point estimate and the
-selected small-sample variance convention are unaffected.
+The four formulas of \code{pre_post_to_smd} and the two settings of \code{pool_sd} are described
+in \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. With \code{pool_sd = FALSE} the effect size is the
+\eqn{d_{ppc1}} of Morris (2008), and with \code{pool_sd = TRUE} his \eqn{d_{ppc2}}.
 }
 \examples{
 es_from_means_ci_pre_post(
@@ -150,8 +143,6 @@ es_from_means_ci_pre_post(
 )
 }
 \references{
-Becker, B. J. (1988). Synthesizing standardized mean-change measures. British Journal of Mathematical and Statistical Psychology, 41, 257-278.
-
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
 
 Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059

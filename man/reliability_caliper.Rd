@@ -16,74 +16,75 @@ reliability_caliper(
 )
 }
 \arguments{
-\item{x}{the reported coefficients (alpha, omega, ICC...), on the coefficient scale.}
+\item{x}{Reported coefficients (alpha, omega, ICC...), on the scale of the coefficient}
 
-\item{cutoffs}{the cut-offs to examine.}
+\item{cutoffs}{Cut-offs to examine}
 
-\item{width}{the width w of the two caliper windows, \eqn{[c - w, c)} and
-\eqn{[c, c + w)}.}
+\item{width}{Width w of the two caliper windows, \eqn{[c - w, c)} and \eqn{[c, c + w)}}
 
-\item{cluster}{optional: a paper or sample identifier, one per value. The bootstrap then
-resamples clusters, since the coefficients of one paper (its subscales, its samples)
-are not independent. A value with a missing identifier is treated as its own cluster.}
+\item{cluster}{Identifier of the paper or sample of each value (optional). The bootstrap
+then resamples clusters, because the coefficients of one paper are not independent. A
+value with a missing identifier is its own cluster}
 
-\item{digits}{the precision the values are counted at: they are rounded to it first,
-as printed coefficients are.}
+\item{digits}{Precision at which the values are counted. They are rounded to it first, as
+printed coefficients are}
 
-\item{n_boot}{bootstrap replicates (0 skips the bootstrap).}
+\item{n_boot}{Number of bootstrap replicates, 0 to skip the bootstrap}
 
-\item{min_count}{the number of values in the two caliper windows below which the
-result is flagged as too thin to read.}
+\item{min_count}{Number of values in the two caliper windows below which the result is
+flagged as too thin to read}
 
-\item{min_clusters}{the number of clusters below which the cluster bootstrap is flagged
-as unreliable.}
+\item{min_clusters}{Number of clusters below which the cluster bootstrap is flagged as
+unreliable}
 }
 \value{
-One row per cut-off: \code{cutoff}, \code{width}, \code{n_below},
-  \code{n_above}, \code{share_above}, \code{n_flank_below}, \code{n_flank_above},
-  \code{p0}, \code{excess}, \code{excess_ci_lo}, \code{excess_ci_up},
-  \code{p_value}, \code{p_boot}, \code{n_values}, \code{n_clusters} and \code{note}.
+One row per cut-off, with \code{cutoff}, \code{width}, \code{n_below}, \code{n_above},
+\code{share_above}, \code{n_flank_below}, \code{n_flank_above}, \code{p0}, \code{excess}, \code{excess_ci_lo},
+\code{excess_ci_up}, \code{p_value}, \code{p_boot}, \code{n_values}, \code{n_clusters} and \code{note}
 }
 \description{
-Counts the reported coefficients just below and just above conventional cut-offs
-(0.70, 0.80, 0.90) and compares the share above with the share the local density of
-the values predicts. An excess just above a cut-off is the signature of selective
-reporting, of rounding up, or of scales revised until they pass, which is the
-selection mechanism of a reliability generalisation (Edelsbrunner, Simonsmeier &
-Schneider 2025), and one a funnel plot cannot see.
+Counts the reported coefficients just below and just above conventional cut-offs (0.70,
+0.80, 0.90). It compares the share above with the share that the local density of the
+values predicts, as in the caliper test of Gerber and Malhotra (2008).
 }
 \details{
+An excess just above a cut-off is the signature of selective reporting, of rounding up,
+or of scales revised until they pass. A funnel plot cannot see this selection in a
+reliability generalization (Edelsbrunner, Simonsmeier and Schneider, 2025).
+\subsection{Expected share}{
+
 Without selection, the share of values in \eqn{[c, c + w)} among those in
-\eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off, as it
-does for reliability coefficients around 0.70 (most sit above). It is read off two
-flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}, whose counts
-\eqn{n_-} and \eqn{n_+} give a locally log-linear density, hence
+\eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off, as it does
+for reliabilities around 0.70, most of them above. It is read from two flanking windows,
+\eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}.
+
+Their counts \eqn{n_-} and \eqn{n_+} give a locally log-linear density, and the formula
+is exact for an exponential density. \code{excess} is the observed share minus \eqn{p_0}
 \deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}
-(exact for an exponential density). \code{excess} is the observed share minus
-\eqn{p_0}.
-
-\code{p_value} is the one-sided exact binomial test of the share against \eqn{p_0},
-treating the values as independent and \eqn{p_0} as known. The bootstrap
-re-estimates both in every replicate, resampling \code{cluster}s when given:
-\code{excess_ci_lo} / \code{excess_ci_up} are its percentile interval and
-\code{p_boot} the share of replicates with no excess.
-
-The test cannot tell:
-\itemize{
-  \item Why values bunch above a cut-off. Selective reporting, rounding up, a
-  manual's value copied (induction), and a population of instruments revised until they
-  pass all produce the same count.
-  \item Anything with few values. The test needs tens of values in the windows, so
-  it has little power in a single-instrument review. A window with fewer than
-  \code{min_count} values is flagged in \code{note}, with a warning, and should not
-  be read.
-  \item A bias in the pooled estimate. The count is about the reported values,
-  not about the weight they get or the pooled mean.
-  \item Anything, when the flanking windows are empty: the density slope cannot then be
-  estimated and \eqn{p_0} is \code{NA}.
 }
-Values printed with two decimals are counted where they are printed; a spreadsheet
-that stores 0.80 as 0.8 does not change the count, since 0.8 rounds to 0.80.
+
+\subsection{Tests}{
+
+\code{p_value} is the one-sided exact binomial test of the share against \eqn{p_0}, with the
+values taken as independent and \eqn{p_0} as known. The bootstrap re-estimates both in
+every replicate, resampling the clusters when \code{cluster} is given.
+
+\code{excess_ci_lo} and \code{excess_ci_up} are its percentile interval, and \code{p_boot} the share of
+replicates with no excess.
+}
+
+\subsection{What the test cannot tell}{\tabular{ll}{
+   Limit \tab Why \cr
+   Why values bunch above a cut-off \tab Selective reporting, rounding up, a value copied from a manual and instruments revised until they pass all give the same count \cr
+   Anything with few values \tab The test needs tens of values in the windows, so it has little power in a review of one instrument. A window with fewer than \code{min_count} values is flagged in \code{note}, with a warning \cr
+   A bias of the pooled estimate \tab The count is about the reported values, not their weights or the pooled mean \cr
+   Anything when the flanking windows are empty \tab The slope of the density cannot be estimated, and \eqn{p_0} is \code{NA} \cr
+}
+
+
+Values with two decimals are counted where they are printed. A spreadsheet that stores
+0.80 as 0.8 does not change the count, because 0.8 rounds to 0.80.
+}
 }
 \examples{
 set.seed(1)
