@@ -229,6 +229,16 @@
 #' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
 #' input used.
 #'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab \cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab MD + D + G\cr
+#'  \tab OR + R + Z \cr
+#'  \code{required input data} \tab See 'Median, range and/or IQR'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
 #' @export es_from_med_quarts
 #'
 #' @md
@@ -476,9 +486,9 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #' @examples
 #' es_from_med_min_max(
 #'   min_exp = 1335, med_exp = 1400,
-#'   max_nexp = 1765, n_exp = 40,
+#'   max_exp = 1800, n_exp = 40,
 #'   min_nexp = 1481, med_nexp = 1625,
-#'   max_exp = 1800, n_nexp = 40
+#'   max_nexp = 1765, n_nexp = 40
 #' )
 es_from_med_min_max <- function(min_exp, med_exp, max_exp, n_exp,
                                 min_nexp, med_nexp, max_nexp, n_nexp,

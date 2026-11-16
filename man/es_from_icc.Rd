@@ -165,7 +165,9 @@ the reliability by up to 1.9 log units with an almost unchanged standard error.
 
 Before the conversion an average-measures estimate or limit can be below -1, and after
 it a single-measurement ICC below the lowest value its k allows is set to \code{NA}. That
-value is \eqn{-1/(k - 1)} for a consistency ICC and slightly lower for an agreement ICC.
+value is \eqn{-1/(k - 1)} for a consistency ICC.
+
+For an agreement ICC it is slightly lower when \code{n_sample} is given, and -1 without it
 }
 
 \subsection{Scale of the output}{

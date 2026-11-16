@@ -7,16 +7,32 @@
 ##     five-number summary, baseline and change, score range 0-40 (V24, V28, V29, V67, V12,
 ##     V30, V18, V21);
 ##  G2 2x2 tables with and without an empty cell, the chi-square or the phi printed (V48, V5, V7);
-##  G3 a user mean difference or OR with its SE and its interval printed at p decimals (V2, V3,
-##     V4, V11 at Tier 1; A6 is Tier 2's sweep);
+##  G3 a user mean difference or OR with its SE and its interval printed at p decimals (V4, V11
+##     at Tier 1; A6 is Tier 2's sweep);
 ##  G6 a reported SEM, SDC, SD of the differences or limits of agreement beside the scale SD (V56).
+## Three generators approach the bounds that G1 and G3 never reach (audit of the diff
+## 0e78fae..0222fd2, jB-10: the pads of V28, V67 (c) and V3 could be removed without the sweep
+## failing):
+##  G1x samples of two points at the ends of the possible score range, whose SD is the largest
+##     their mean allows (V67 (c), attained);
+##  G1y narrow samples sitting on their minimum, the minimum and maximum printed with one
+##     decimal fewer than the mean (V28: a mean below its minimum as printed);
+##  G3b a mean difference printed one decimal finer than its interval, its lower bound a little
+##     under half a unit of the interval's last decimal below it (V3: a value outside its interval
+##     as printed).
 ## Every message of .validate_input_data() is read: a tagged one, or one setting a value to
-## missing, fails the sweep, with two exceptions that are not a misread rounding: the
+## missing, fails the sweep, and so does the note of an asymmetric interval (V4) on the
+## intervals of G3 printed in integers or to two decimals (on one decimal the triplet is read at
+## two, the floor decided against stored trailing zeros, E-05 and P5, so the note there is the
+## price of that rule and is not counted). Two exceptions are not a misread rounding: the
 ## cross-row checks (identical blocks between rows, V23 / V65) are switched off, and a repeated
-## baseline SD, or a repeated mean, of 3 significant digits or more stays [UNUSUAL] as decided
-## (Q9, and the maintainer's answers of 2026-11-13). The distributional band of the range/SD
-## ratio reads the rounding too since those answers, so it is no longer an exception. Fails on
-## 0e78fae through V30 (kM-11), V56 (kM-10) and V29's band.
+## baseline SD of 3 significant digits or more, read at the precision of its row, stays
+## [UNUSUAL] as decided (Q9, jB-07; a repeated mean no longer counts, QJ12 of 2026-11-16). The
+## distributional band of the range/SD ratio reads the rounding too since the answers of
+## 2026-11-13, so it is no longer an exception. Fails on 0e78fae through V30 (kM-11), V56 (kM-10)
+## and V29's band. A value and its two bounds printed at one precision keep their order (rounding is
+## monotone), hence G3b for V3; V2's pad is not read, because two bounds rounded at one precision
+## never invert.
 
 skip_on_cran()
 
@@ -25,37 +41,40 @@ skip_on_cran()
     convert_df(df, measure = measure, verbose = FALSE, flag_options = list(enable_cross_row = FALSE))))
   attr(res, "input_validation")
 }
-.rnd_tally <- function(msgs, data = NULL) {
-  # a tied arm whose mean repeats too with 3 significant digits or more, read from the data
-  # (V30's other signature; an integer mean repeating by chance does not count)
-  sig <- function(v) nchar(sub("^0+", "", gsub("[^0-9]", "", format(abs(v), scientific = FALSE,
-                                                                       digits = 15, drop0trailing = TRUE))))
-  arm_tie <- function(sfx) {
-    cols <- paste0(c("mean_pre_sd_", "mean_sd_", "mean_pre_", "mean_"), sfx)
-    if (is.null(data) || !all(cols %in% names(data))) return(rep(FALSE, length(msgs)))
-    v <- lapply(cols, function(cc) data[[cc]])
-    !is.na(v[[1]]) & !is.na(v[[2]]) & v[[1]] == v[[2]] & !is.na(v[[3]]) & !is.na(v[[4]]) & v[[3]] == v[[4]] &
-      vapply(v[[3]], function(z) !is.na(z) && sig(z) >= 3, logical(1))
+.rnd_tally <- function(msgs, data = NULL, asym = FALSE) {
+  # the precision a row is printed at: the most decimals of its means and SDs, before and after,
+  # in both arms (a stored 5.10 arrives as 5.1, so one value alone does not say it; jB-07)
+  v30_cols <- c("mean_pre_exp", "mean_exp", "mean_pre_sd_exp", "mean_sd_exp",
+                "mean_pre_nexp", "mean_nexp", "mean_pre_sd_nexp", "mean_sd_nexp")
+  dec <- function(v) if (abs(v - round(v)) < 1e-9) 0L else
+    nchar(sub(".*[.]", "", format(v, scientific = FALSE, digits = 15, drop0trailing = TRUE)))
+  row_dp <- function(i) {
+    if (is.null(data)) return(0L)
+    v <- unlist(lapply(intersect(v30_cols, names(data)), function(cc) data[[cc]][i]))
+    v <- v[is.finite(v)]
+    if (length(v) == 0) 0L else max(vapply(v, dec, integer(1)))
   }
-  mean_tie <- arm_tie("exp") | arm_tie("nexp")
+  sig_at <- function(v, dp) nchar(sub("^0+", "", gsub("[^0-9]", "", formatC(abs(v), format = "f", digits = dp))))
   m <- unlist(lapply(seq_along(msgs), function(i) {
     s <- unlist(strsplit(msgs[[i]], "; ", fixed = TRUE)); s <- s[nzchar(s)]
     v30 <- grepl("^\\[UNUSUAL\\] Baseline SD copied into endpoint slot", s)
-    # A baseline SD repeated at the endpoint stays [UNUSUAL] when the SD has 3 significant
-    # digits or more (Q9 of 2026-11-03), or when the same arm repeats its mean too (Q9, and QI
-    # = A for two arms): decided rules, not a rounding the check misreads. The SDs are read from
-    # the message, the means from the data.
+    # A baseline SD repeated at the endpoint stays [UNUSUAL] when a tied SD has 3 significant
+    # digits or more at the precision of its row (Q9 of 2026-11-03, QI = A for two arms, jB-07):
+    # a decided rule, not a rounding the check misreads. A repeated mean does not make it one
+    # (QJ12 of 2026-11-16). The SDs are read from the message, the precision from the data.
+    dp_i <- row_dp(i)
     sig3 <- vapply(s, function(z) {
-      v <- sub(".* = ", "", regmatches(z, gregexpr("'mean_pre_sd_(exp|nexp)' = [0-9.]+", z))[[1]])
-      length(v) > 0 && all(nchar(sub("^0+", "", gsub("[^0-9]", "", v))) >= 3)
+      v <- as.numeric(sub(".* = ", "", regmatches(z, gregexpr("'mean_pre_sd_(exp|nexp)' = [0-9.]+", z))[[1]]))
+      length(v) > 0 && any(vapply(v, sig_at, integer(1), dp = dp_i) >= 3)
     }, logical(1))
-    s[!(v30 & (sig3 | mean_tie[i]))]
+    s[!(v30 & sig3)]
   }))
-  hit <- grepl("^\\[(INVALID|UNUSUAL|DISCORDANT)\\]", m) | grepl("set to missing", m)
+  hit <- grepl("^\\[(INVALID|UNUSUAL|DISCORDANT)\\]", m) | grepl("set to missing", m) |
+    (asym & grepl("^\\[INFO\\] Asymmetric CI", m))
   sort(table(substr(m[hit], 1, 90)), decreasing = TRUE)
 }
-.rnd_expect_none <- function(msgs, label, data = NULL) {
-  tb <- .rnd_tally(msgs, data)
+.rnd_expect_none <- function(msgs, label, data = NULL, asym = FALSE) {
+  tb <- .rnd_tally(msgs, data, asym)
   expect_identical(length(tb), 0L,
                    info = paste0(label, ": ", paste(sprintf("%d x %s", as.integer(tb), names(tb)), collapse = " | ")))
 }
@@ -90,6 +109,41 @@ skip_on_cran()
       mean_change_exp = round(mean(ch_e), p), mean_change_sd_exp = round(stats::sd(ch_e), p),
       mean_change_nexp = round(mean(ch_c), p), mean_change_sd_nexp = round(stats::sd(ch_c), p),
       score_min_possible = 0, score_max_possible = 40)
+  }
+  do.call(rbind, rows)
+}
+# G1x: every sample of n scores at the two ends of the possible range 0-40 (k at 40, n - k at 0),
+# whose SD is the largest its mean allows on that range; mean and SD at p decimals (V67 (c))
+.rnd_g1x <- function(p) {
+  rows <- list()
+  for (n in c(5, 6, 7, 8, 10, 12, 15, 20, 30)) for (k in seq_len(n - 1)) {
+    v <- c(rep(0, n - k), rep(40, k)); w <- c(rep(0, k), rep(40, n - k))
+    rows[[length(rows) + 1]] <- data.frame(
+      study_id = paste0("g1x_", n, "_", k), n_exp = n, n_nexp = n,
+      mean_exp = round(mean(v), p), mean_sd_exp = round(stats::sd(v), p),
+      mean_nexp = round(mean(w), p), mean_sd_nexp = round(stats::sd(w), p),
+      score_min_possible = 0, score_max_possible = 40)
+  }
+  do.call(rbind, rows)
+}
+# G1y: narrow samples whose mass sits on their minimum; the minimum and maximum printed at p
+# decimals, the mean and SD at p + 1 (a mean that lies below its minimum as printed, V28)
+.rnd_g1y <- function(p) {
+  set.seed(20261116 + p)
+  rows <- list()
+  for (rep in 1:60) for (n in c(5, 10, 30)) {
+    a <- stats::runif(1, 1, 9)
+    v <- a + stats::rbeta(n, 0.5, 3); w <- a + stats::rbeta(n, 0.5, 3)
+    # a zero SD is a degenerate sample, which V10 names whatever the rounding, and two SDs ten
+    # times apart are V12's own case (a small sample drawn almost entirely on its minimum)
+    s_vw <- c(stats::sd(v), stats::sd(w))
+    if (any(round(s_vw, p + 1) == 0) || max(s_vw) / min(s_vw) > 3) next
+    rows[[length(rows) + 1]] <- data.frame(
+      study_id = paste0("g1y_", rep, "_", n), n_exp = n, n_nexp = n,
+      mean_exp = round(mean(v), p + 1), mean_sd_exp = round(stats::sd(v), p + 1),
+      min_exp = round(min(v), p), max_exp = round(max(v), p),
+      mean_nexp = round(mean(w), p + 1), mean_sd_nexp = round(stats::sd(w), p + 1),
+      min_nexp = round(min(w), p), max_nexp = round(max(w), p))
   }
   do.call(rbind, rows)
 }
@@ -134,6 +188,20 @@ skip_on_cran()
                n_exp = 100, n_nexp = 100)
   }
 }
+# G3b: a mean difference printed with p + 1 decimals and its interval with p, the lower bound 0.35 to
+# 0.45 unit of the interval's last decimal below it, the upper one 3 to 8 units above. The lower bound
+# rounds up past the estimate on about one row in twenty, by one unit of the estimate's last decimal
+# exactly, which V3's pad (one unit of the finest decimal of the triplet) admits (V3: a value outside
+# its interval). Closer than 0.35 unit the crossing reaches two units and V3 fires on correct data,
+# the price of reading a triplet at its finest precision.
+.rnd_g3b <- function(p) {
+  set.seed(20261117 + p)
+  k <- 150; u <- 10^(-p)
+  md <- stats::runif(k, -5, 5)
+  data.frame(study_id = paste0("g3b_", 1:k), md = round(md, p + 1),
+             md_ci_lo = round(md - stats::runif(k, 0.35, 0.45) * u, p),
+             md_ci_up = round(md + stats::runif(k, 3, 8) * u, p), n_exp = 50, n_nexp = 50)
+}
 # G6: the SEM a reported value gives beside the scale SD, the two printed at p decimals
 .rnd_g6 <- function(p) {
   set.seed(20261110 + p)
@@ -158,6 +226,15 @@ test_that("sweep G1: correct sum scores printed in integers or decimals raise no
   }
 })
 
+test_that("sweep G1x, G1y: samples at the bounds of V67 (c) and V28, printed in integers or decimals, raise no arithmetic alarm (jB-10)", {
+  for (p in 0:2) {
+    d <- .rnd_g1x(p)
+    .rnd_expect_none(.rnd_run(d, "md"), sprintf("G1x, %d decimals", p), data = d)
+    d <- .rnd_g1y(p)
+    .rnd_expect_none(.rnd_run(d, "md"), sprintf("G1y, minimum and maximum at %d decimals", p), data = d)
+  }
+})
+
 test_that("sweep G2: correct 2x2 tables with their chi-square or phi raise no Tier-1 alarm (V48, V5, V7)", {
   for (p in 0:2) {
     .rnd_expect_none(.rnd_run(.rnd_g2(p), "or"), sprintf("G2 chi-square, %d decimals", p))
@@ -165,11 +242,13 @@ test_that("sweep G2: correct 2x2 tables with their chi-square or phi raise no Ti
   }
 })
 
-test_that("sweep G3: a user mean difference or OR with a rounded interval raises no Tier-1 alarm", {
+test_that("sweep G3: a user mean difference or OR with a rounded interval raises no Tier-1 alarm, nor an asymmetry note in integers or two decimals (jB-10)", {
   for (p in 0:2) for (kind in c("md", "or")) {
     if (kind == "or" && p == 0) next
-    .rnd_expect_none(.rnd_run(.rnd_g3(p, kind), kind), sprintf("G3 %s, %d decimals", kind, p))
+    .rnd_expect_none(.rnd_run(.rnd_g3(p, kind), kind), sprintf("G3 %s, %d decimals", kind, p),
+                     asym = p != 1)
   }
+  for (p in 0:2) .rnd_expect_none(.rnd_run(.rnd_g3b(p), "md"), sprintf("G3b, interval at %d decimals", p))
 })
 
 test_that("sweep G6: a correct SEM, SDC, SD of the differences or limits of agreement beside the scale SD raise no V56 alarm (kM-10)", {

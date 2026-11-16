@@ -142,8 +142,10 @@ test_that("E-08 / Q9: a lone-arm SD tie with fewer than 3 significant digits is 
   # both arms, 2 significant digits each, the exposed arm's mean moving: [INFO] too since the
   # maintainer's QI = A (audit 2026-11-07b, kM-11, re-pinned; it was [UNUSUAL] under Q9)
   expect_true(startsWith(v[3], "[INFO] Baseline SD repeated in the endpoint slot"))
-  # the same arm's mean repeated too
-  expect_true(startsWith(v[4], "[UNUSUAL] Baseline SD copied into endpoint slot"))
+  # the same arm's mean repeated too: re-pinned on 2026-11-16 (QJ12 of the audit of the diff
+  # 0e78fae..0222fd2, jB-06), a repeated mean strengthens the tie only when the SD of its arm is
+  # 100 printing units of the mean or more, and 0.85 is 85 units of 0.01, so the tie stays a note
+  expect_true(startsWith(v[4], "[INFO] Baseline SD repeated in the endpoint slot"))
 })
 
 test_that("E-09: an ICC at -1/(k-1) is named with what happens to the row", {

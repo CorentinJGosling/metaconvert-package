@@ -14,7 +14,8 @@ es_from_rr_pval(
   n_cases,
   n_controls,
   rr_to_or = "metaumbrella",
-  reverse_rr_pval
+  reverse_rr_pval,
+  n_sample
 )
 }
 \arguments{
@@ -44,6 +45,9 @@ together (see \code{n_cases})}
 (the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
 \item{reverse_rr_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{n_sample}{Total number of participants. With one group size, or with one of
+\code{n_cases} and \code{n_controls}, it gives the other one for the conversion into an odds ratio}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -69,15 +73,15 @@ Convert a risk ratio and its p-value
 \details{
 The function computes the standard error of the log risk ratio from its p-value
 (Cochrane Handbook, section 6.3.2), then the effect sizes as \code{\link[=es_from_rr_se]{es_from_rr_se()}}
-\deqn{logrr\_se = \left|\frac{\log(rr)}{qnorm(rr\_pval / 2, lower.tail = FALSE)}\right|}
+\deqn{logrr\_se = \left|\frac{\log(rr)}{qnorm(rr\_pval / 2, lower.tail = FALSE)}\right|}{logrr_se = abs(log(rr) / qnorm(rr_pval / 2, lower.tail = FALSE))}
 }
 \examples{
+# 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
+# p-value give back that table, and the odds ratio is read off it
 es_rr <- es_from_rr_pval(
-  rr = 3.51, rr_pval = 0.001,
-  n_cases = 12, n_controls = 68
+  rr = 2.64, rr_pval = 0.004,
+  n_cases = 40, n_controls = 360
 )
-# No 2x2 table of 12 cases and 68 controls gives back this risk ratio and p-value, so the
-# odds ratio is NA and a warning says so
 # the risk difference and the NNT are NA here: they need baseline_risk
 }
 \references{

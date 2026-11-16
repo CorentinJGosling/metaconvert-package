@@ -25,8 +25,8 @@ COSMIN criterion for internal consistency and reliability)}
 \code{"fisher_tf"}}
 
 \item{pi_type}{Prediction interval, as in \code{\link[=reliability_backtransform]{reliability_backtransform()}}. \code{"riley"} (the
-default) uses a t distribution with k - 2 degrees of freedom, and \code{"default"},
-\code{"simple"} or \code{"t"} are those of metafor}
+default) uses a t distribution, with k - 2 degrees of freedom for an \code{rma} fit, and
+\code{"default"}, \code{"simple"} or \code{"t"} are those of metafor}
 
 \item{n_measurements}{Number of measurements behind the ICCs, one number for the pool (2
 for a test-retest ICC). It is needed by \code{method = "fisher_tf"}, because the
@@ -50,7 +50,7 @@ prediction intervals.
 They answer different questions and can disagree.\tabular{lll}{
    Column \tab Share \tab Notes \cr
    \code{p_above} \tab Populations in which the true coefficient reaches the threshold \tab True values normal on the analysis scale (Mathur and VanderWeele, 2019). One extreme study inflates tau and lowers this share \cr
-   \code{p_above_new} \tab Probability that a new population reaches it, with the uncertainty of the pooled mean \tab t with k - 2 degrees of freedom under \code{pi_type = "riley"}, normal otherwise \cr
+   \code{p_above_new} \tab Probability that a new population reaches it, with the uncertainty of the pooled mean \tab The distribution of the prediction interval returned on the same row (see \code{pi_type}) \cr
    \code{p_above_calibrated} \tab Calibrated study estimates at or above the threshold \tab No normality assumed, but steps of 1/k, so not to be read below about ten studies (Wang and Lee, 2019, and Mathur and VanderWeele, 2020) \cr
 }
 

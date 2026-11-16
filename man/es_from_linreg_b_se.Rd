@@ -28,11 +28,13 @@ es_from_linreg_b_se(
 \item{n_covariates}{Number of covariates in the model, not counting the predictor of
 interest}
 
-\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is not used, with a warning}
 
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
+with a warning}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
 or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
@@ -66,7 +68,7 @@ Convert an unstandardized regression coefficient and its standard error
 }
 \details{
 The function computes the Wald t statistic of the coefficient, then the effect sizes as
-\code{\link[=es_from_linreg_t]{es_from_linreg_t()}}
+\code{\link[=es_from_linreg_t]{es_from_linreg_t()}} (Aloe and Thompson, 2013)
 \deqn{t = \frac{b}{SE(b)}}
 
 For a binary predictor without covariates, \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}} gives the Cohen's d
@@ -78,8 +80,4 @@ es_from_linreg_b_se(linreg_b = 1.5, linreg_b_se = 0.6, n_sample = 100, n_covaria
 \references{
 Aloe, A. M., & Thompson, C. G. (2013). The synthesis of partial effect sizes.
 \emph{Journal of the Society for Social Work and Research}, 4(4), 390--405.
-
-van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
-variance of the partial correlation coefficient. \emph{Research Synthesis Methods},
-14(3), 520--525.
 }

@@ -81,6 +81,7 @@ Convert the within-group Hedges' g of two groups
 The function reads the within-group Hedges' g that a study reports for each of two
 independent groups, and returns a Cohen's d (D) and a Hedges' g (G) comparing them. Each
 g is converted to a Cohen's d, and the calculations of \code{\link[=es_from_paired_d]{es_from_paired_d()}} are applied
+(Morris and DeShon, 2002)
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
 
 The function assumes the correction of a within-group effect, on \eqn{n - 1} degrees of
@@ -99,6 +100,4 @@ es_from_paired_g(
 }
 \references{
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 }

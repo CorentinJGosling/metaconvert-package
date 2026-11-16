@@ -57,7 +57,7 @@
 #' @noRd
 .check_pi_type <- function(pi_type) {
   if (!isTRUE(length(pi_type) == 1L && tolower(pi_type) %in% c("riley", "default", "simple", "t")))
-    stop("'pi_type' must be \"riley\" (default: t with k - 2 df), \"default\" (metafor's own), ",
+    stop("'pi_type' must be \"riley\" (default: t with k - 2 df for an rma fit), \"default\" (metafor's own), ",
          "\"simple\" or \"t\".", call. = FALSE)
   invisible(TRUE)
 }
@@ -223,15 +223,17 @@
 #' @param n_items Number of items, used as k under `sem_df = "nk"` when `sem_basis` says
 #'   that the SEM comes from internal consistency
 #' @param sem_basis How the study obtained its SEM, `"test_retest"` (across occasions or
-#'   raters) or `"internal_consistency"` (from alpha or omega). Anything else, or a blank,
-#'   is `"unspecified"`. It changes no number under the default `sem_df = "n"`, and under
-#'   `"nk"` it decides which k enters the degrees of freedom
+#'   raters) or `"internal_consistency"` (from alpha or omega). Common labels such as
+#'   `"ICC"`, `"retest"` or `"Cronbach alpha"` are read as one of the two, and a blank or an
+#'   unreadable value is `"unspecified"`. It changes no number under the default
+#'   `sem_df = "n"`, and under `"nk"` it decides which k enters the degrees of freedom
 #' @param sem_to_es Analysis scale, `"log"` (the default) or `"raw"`. `"log"` is
 #'   \eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as `"SDLN"` in metafor at
 #'   \eqn{df = n - 1}. `"raw"` is the SEM itself with the standard error
 #'   \eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale
 #' @param sem_df Degrees of freedom of the sampling variance of the SEM, `"n"` (the default)
-#'   for \eqn{n - 1} or `"nk"` for \eqn{(n - 1)(k - 1)} (see Details)
+#'   for \eqn{n - 1} or `"nk"` for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
+#'   of [es_from_sem()])
 #'
 #' @details
 #' An SEM is a standard deviation, in the units of the instrument (de Vet et al., 2006). It
@@ -304,6 +306,11 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
   if (missing(n_measurements)) n_measurements <- NA_real_
   if (missing(n_items)) n_items <- NA_real_
   if (missing(sem_basis)) sem_basis <- NA_character_
+  # a size given as text or as a factor stops, naming the argument (jH-03 of the audit of
+  # 2026-11-15, as in es_from_cronbach_alpha())
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
+  if (!is.numeric(n_measurements) && !is.logical(n_measurements)) .size_or_na(n_measurements)
+  if (!is.numeric(n_items) && !is.logical(n_items)) .size_or_na(n_items)
   args <- list(sem = sem, sem_se = sem_se, sem_ci_lo = sem_ci_lo, sem_ci_up = sem_ci_up,
                n_sample = n_sample, n_measurements = n_measurements,
                n_items = n_items, sem_basis = sem_basis)
@@ -346,6 +353,10 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
   if (missing(n_measurements)) n_measurements <- NA_real_
   if (missing(n_items)) n_items <- NA_real_
   if (missing(sem_basis)) sem_basis <- NA_character_
+  # a size given as text or as a factor stops, naming the argument (jH-03)
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
+  if (!is.numeric(n_measurements) && !is.logical(n_measurements)) .size_or_na(n_measurements)
+  if (!is.numeric(n_items) && !is.logical(n_items)) .size_or_na(n_items)
   args <- list(sdc = sdc, sdc_level = sdc_level, sdc_ci_lo = sdc_ci_lo, sdc_ci_up = sdc_ci_up,
                n_sample = n_sample, n_measurements = n_measurements,
                n_items = n_items, sem_basis = sem_basis)
@@ -394,6 +405,8 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
   if (missing(loa_lo)) loa_lo <- NA_real_
   if (missing(loa_up)) loa_up <- NA_real_
   if (missing(n_sample)) n_sample <- NA_real_
+  # a size given as text or as a factor stops, naming the argument (jH-03)
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
   len <- max(length(sd_diff), length(loa_lo), length(loa_up), length(n_sample))
   a <- .recycle_rows(list(sd_diff = sd_diff, loa_lo = loa_lo, loa_up = loa_up,
                           n_sample = n_sample), len, "es_from_sd_diff")
@@ -519,6 +532,10 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
   reliability_type <- match.arg(reliability_type)
   if (missing(n_sample)) n_sample <- NA_real_
   if (missing(k)) k <- NA_real_
+  # a size given as text or as a factor stops, naming the argument (jH-03): a factor k was
+  # read by its level codes
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
+  if (!is.numeric(k) && !is.logical(k)) .size_or_na(k)
   if (missing(icc_type)) icc_type <- NA_character_
   if (missing(alpha_type)) alpha_type <- NA_character_
   if (missing(omega_matrix)) omega_matrix <- NA_character_
@@ -620,9 +637,9 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 #'   normal quantile of `level` (1.96, 1.6449, and exactly 1 for the MDC67). Give it to
 #'   reproduce a report that rounds it, such as an MDC90 computed with 1.64, and `level` is
 #'   then returned as the level that `z` implies
-#' @return A data frame with `sem`, `sem_ci_lo`, `sem_ci_up`, `sdc`, `sdc_ci_lo` and
-#'   `sdc_ci_up`, and, when `x` carries them, the prediction bounds `sem_pi_lo`,
-#'   `sem_pi_up`, `sdc_pi_lo` and `sdc_pi_up`
+#' @return A data frame with `sem`, `sem_ci_lo`, `sem_ci_up`, `sdc`, `sdc_ci_lo`,
+#'   `sdc_ci_up` and `level`, and, when `x` carries them, the prediction bounds
+#'   `sem_pi_lo`, `sem_pi_up`, `sdc_pi_lo` and `sdc_pi_up`
 #' @details
 #' To reproduce a meta-analysis of the MDC95 on the raw scale with Wald intervals and a
 #' normal prediction interval, such as that of Wang et al. (2026) on the PHQ-9, enter the
@@ -721,17 +738,17 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 #'   for example 1.64 for an MDC90
 #' @param sem_to_es Analysis scale of `x`, `"log"` (the default) or `"raw"`
 #' @param pi_type Prediction interval, as in [sem_backtransform()]. `"riley"` (the default)
-#'   uses a t distribution with k - 2 degrees of freedom. `p_below_new` uses that t
-#'   distribution under `"riley"` and the normal distribution otherwise
+#'   uses a t distribution, with k - 2 degrees of freedom for an `rma` fit. `p_below_new`
+#'   uses the distribution of that interval
 #'
 #' @details
 #' With the true log SEMs normal around the pooled \eqn{\mu} with SD \eqn{\tau}, the share
 #' of populations in which the true SDC is below the MIC is (Mathur and VanderWeele, 2019)
 #' \deqn{\Phi\{(\ln(MIC / (z\sqrt{2})) - \mu) / \tau\}}
 #'
-#' `p_below_new` adds the uncertainty of \eqn{\mu} for a new population, with t on k - 2
-#' degrees of freedom under `pi_type = "riley"`. `p_below_calibrated` counts the calibrated
-#' study estimates (Wang and Lee, 2019).
+#' `p_below_new` adds the uncertainty of \eqn{\mu} for a new population, under the
+#' distribution of the prediction interval returned on the same row (see `pi_type`).
+#' `p_below_calibrated` counts the calibrated study estimates (Wang and Lee, 2019).
 #'
 #' The calibrated share does not assume normality, but it moves in steps of 1/k and uses the
 #' tau^2 of the fit. As for [reliability_heterogeneity()], do not read it below about ten

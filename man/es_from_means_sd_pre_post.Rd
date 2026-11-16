@@ -123,12 +123,16 @@ The two settings of \code{pool_sd} estimate the same quantity when the true SDs 
 are equal, as randomization implies at baseline. The literature does not agree on which
 to prefer.
 
-\code{pool_sd = FALSE} gives the \eqn{d_{ppc1}} of Morris (2008), from Becker (1988), and
-makes no assumption about the SDs of the arms. Viechtbauer describes it as the more
-broadly applicable of the two (see the metafor-project page on Morris, 2008).
+With \code{"bonett"}, \code{pool_sd = FALSE} gives the \eqn{d_{ppc1}} of Morris (2008), from
+Becker (1988), and makes no assumption about the SDs of the arms. Viechtbauer describes
+it as the more broadly applicable of the two (see the metafor-project page on Morris,
+2008).
 
-\code{pool_sd = TRUE} gives the \eqn{d_{ppc2}} of Morris (2008, eq. 8-9). Morris recommends
-it because it is more efficient, but it assumes equal true SDs in the two arms.
+With \code{"bonett"}, \code{pool_sd = TRUE} gives the \eqn{d_{ppc2}} of Morris (2008, eq. 8-9).
+Morris recommends it because it is more efficient, but it assumes equal true SDs in the
+two arms.
+
+The three other formulas pool their own SD in the same way
 
 With \code{pre_post_to_smd = "bonett"}, \code{pool_sd = TRUE} pools only the baseline SD. The
 leading term of the variance is then

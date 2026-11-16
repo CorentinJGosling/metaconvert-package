@@ -102,8 +102,9 @@ scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
 \subsection{Computation}{
 
 The mean changes and their SDs are passed to \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} as follow-up
-means and SDs, with baseline means and SDs of 0. The two settings of \code{pool_sd} are the
-\eqn{d_{ppc1}} and \eqn{d_{ppc2}} of Morris (2008), described on that page.
+means and SDs, with baseline means and SDs of 0. With \code{pool_sd = FALSE} each group is
+standardized by the SD of its own change, and with \code{pool_sd = TRUE} by one SD of the
+change pooled across the groups.
 }
 }
 \examples{
@@ -115,7 +116,5 @@ es_from_mean_change_sd(
 )
 }
 \references{
-Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 }

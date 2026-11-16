@@ -110,8 +110,10 @@ test_that("kA-06 (QB): an adjusted r or z without an SE, with n_cov_ancova, take
   expect_equal(s$es_adjusted, atanh(0.3), tolerance = 1e-9)
   expect_equal(s$se_adjusted, 1 / sqrt(12), tolerance = 1e-9)
   s <- summ(d, "r")
-  # the r by the delta method, its interval the back-transformed z interval
-  expect_equal(s$se_adjusted, (1 - 0.09) / sqrt(12), tolerance = 1e-9)
+  # the r with the SE of eq. 5 of van Aert & Goos, (1 - r^2)/sqrt(N - q - 2), as the native rp
+  # column (maintainer's answer QJ1 = A of 2026-11-16, audit jA-07; it was the delta image of
+  # the z, (1 - r^2)/sqrt(12)), its interval the back-transformed z interval
+  expect_equal(s$se_adjusted, (1 - 0.09) / sqrt(13), tolerance = 1e-9)
   expect_equal(c(s$es_ci_lo_adjusted, s$es_ci_up_adjusted),
                tanh(atanh(0.3) + c(-1, 1) * qnorm(.975) / sqrt(12)), tolerance = 1e-9)
   # a z entered as such: the same variance
@@ -170,9 +172,11 @@ test_that("kA-09: a g whose sizes leave n_exp + n_nexp - 2 at 1 or less gives no
   u <- q(es_from_user_adj("g", 0.5, 0.3, n_exp = 10, n_nexp = 10, n_cov_ancova = 17,
                           user_es_target_measure_adj = "d"))
   expect_true(is.na(u$d))
-  # no size at all: no correction is identified, the value goes in as it stands
+  # no size at all: no correction is identified, so the g gives no d either (maintainer's answer
+  # QJ3 = A of 2026-11-16, audit jD-12; the value went in as it stands, J = 1)
   u <- q(es_from_user_crude("g", 0.5, 0.3, user_es_target_measure_crude = "d"))
-  expect_equal(c(u$d, u$d_se), c(0.5, 0.3))
+  expect_true(all(is.na(c(u$d, u$d_se))))
+  expect_equal(c(u$g, u$g_se), c(0.5, 0.3))
 })
 
 test_that("kA-10: the help of the two user routes says when a value with an empty type is passed through unchanged", {
@@ -347,7 +351,10 @@ test_that("kM-03: an adjusted d without an SE nor cov_outcome_r says, in the fla
 })
 
 test_that("I-1: attr(convert_df(), 'user_no_se') records what the user route made of each value without a usable SE", {
-  cols <- c("row", "scope", "type", "blank", "estimate", "source", "reason", "needs")
+  # (since the audit of 2026-11-15, interface I-1, every value is recorded, with its SE or not:
+  # two columns more, has_var and df, a line for the row with its own SE and for the scope a
+  # measure does not read)
+  cols <- c("row", "scope", "type", "blank", "estimate", "source", "reason", "needs", "has_var", "df")
   d <- data.frame(study_id = letters[1:7],
                   user_es_original_measure_crude = c("d", "g", "r", NA, "d", "r", "r"),
                   user_es_crude = c(0.45, 0.45, 0.3, 0.45, 0.45, 0.3, 0.3),
@@ -358,21 +365,23 @@ test_that("I-1: attr(convert_df(), 'user_no_se') records what the user route mad
   expect_identical(names(rec), cols)
   expect_identical(vapply(rec, class, ""), c(row = "integer", scope = "character", type = "character",
                                              blank = "logical", estimate = "logical", source = "character",
-                                             reason = "character", needs = "character"))
-  # the row with its own SE is not recorded
-  expect_identical(rec$row, 1:6)
-  expect_identical(rec$estimate, c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE))
-  expect_identical(rec$source, c("group_sizes", "group_sizes", "n_sample", "group_sizes", NA, NA))
-  expect_identical(rec$reason, c(NA, NA, NA, NA, "no_sizes", "small_n"))
-  expect_identical(rec$needs, c(NA, NA, NA, NA, "n_exp + n_nexp", NA))
-  expect_identical(rec$blank, c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE))
-  # within-group and unreachable measures; the adjusted scope is not recorded under dw, where
-  # the measure does not read it
+                                             reason = "character", needs = "character",
+                                             has_var = "logical", df = "numeric"))
+  # the row with its own SE is recorded too, as a value with a variance
+  expect_identical(rec$row, 1:7)
+  expect_identical(rec$estimate, c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, TRUE))
+  expect_identical(rec$source, c("group_sizes", "group_sizes", "n_sample", "group_sizes", NA, NA,
+                                 "entered_se"))
+  expect_identical(rec$reason, c(NA, NA, NA, NA, "no_sizes", "small_n", NA))
+  expect_identical(rec$needs, c(NA, NA, NA, NA, "n_exp + n_nexp", NA, NA))
+  expect_identical(rec$blank, c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE))
+  expect_identical(rec$has_var, c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE))
+  # within-group and unreachable measures; the adjusted scope, which dw does not read, is said so
   da <- data.frame(study_id = "a", user_es_original_measure_crude = "d", user_es_crude = 0.45,
                    user_es_original_measure_adj = "d", user_es_adj = 0.4, n_exp = 40, n_nexp = 60)
   rec <- attr(conv(da, "dw"), "user_no_se")
-  expect_identical(rec$scope, "crude")
-  expect_identical(rec$reason, "within_measure")
+  expect_identical(rec$scope, c("crude", "adjusted"))
+  expect_identical(rec$reason, c("within_measure", "scope_not_read"))
   rec <- attr(conv(da, "md"), "user_no_se")
   expect_identical(rec$reason, c("unreachable", "unreachable"))
   expect_identical(rec$scope, c("crude", "adjusted"))

@@ -18,7 +18,7 @@
 #' | `"freeman_tukey"` | The double arcsine (Barendregt et al., 2013) | \eqn{1/\sqrt{4n + 2}} |
 #'
 #' The double arcsine, with \eqn{x = n \times p}, is
-#' \deqn{FT = \frac{1}{2}\left[\arcsin\left(\sqrt{\frac{x}{n+1}}\right) + \arcsin\left(\sqrt{\frac{x+1}{n+1}}\right)\right]}
+#' \deqn{FT = \frac{1}{2}\left[\arcsin\left(\sqrt{\frac{x}{n+1}}\right) + \arcsin\left(\sqrt{\frac{x+1}{n+1}}\right)\right]}{FT = (asin(sqrt(x/(n + 1))) + asin(sqrt((x + 1)/(n + 1))))/2}
 #'
 #' A proportion of 0 or 1 is corrected to \eqn{(x + 0.5)/(n + 1)} under `"raw"` and
 #' `"logit"`, as metafor does for `"PR"` and `"PLO"`. The corrected value is the estimate
@@ -29,9 +29,6 @@
 #' @references
 #' Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013).
 #' Meta-analysis of prevalence. Journal of Epidemiology and Community Health, 67(11), 974-978.
-#'
-#' Miller, J. J. (1978). The inverse of the Freeman-Tukey double arcsine transformation.
-#' The American Statistician, 32(4), 138-138.
 #'
 #' @return
 #' This function estimates a single-group proportion.
@@ -177,10 +174,6 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #'
 #' A row with `n_cases` above `n_sample` has both values set to `NA` with a warning, without
 #' stopping the run.
-#'
-#' @references
-#' Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013).
-#' Meta-analysis of prevalence. Journal of Epidemiology and Community Health, 67(11), 974-978.
 #'
 #' @return
 #' The same output as [es_from_prop_single_group()]

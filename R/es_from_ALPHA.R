@@ -138,6 +138,12 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   if (missing(cronbach_alpha_se)) cronbach_alpha_se <- rep(NA_real_, len)
   if (missing(cronbach_alpha_ci_lo)) cronbach_alpha_ci_lo <- rep(NA_real_, len)
   if (missing(cronbach_alpha_ci_up)) cronbach_alpha_ci_up <- rep(NA_real_, len)
+  # A size given as text or as a factor stops, naming the argument, as on the routes with
+  # group sizes (.size_or_na() raises the error, mB-02 of the audit of 2026-11-07): '10' >= 2
+  # compares strings, so the closed-form SE was NA in silence (jH-03 of the audit of
+  # 2026-11-15). The values themselves are not changed here.
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
+  if (!is.numeric(n_items) && !is.logical(n_items)) .size_or_na(n_items)
 
   # A reliability-generalization sheet fixes the instrument, so `n_items` (and often
   # `n_sample`) is naturally passed as one number beside a vector of coefficients.
@@ -402,11 +408,17 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
 # The table is a constant so that .label_unrecognised() (V61) reads the same one; the
 # keys fold accents and the shared "not reported" cells (.label_blank_keys) resolve to
 # "unspecified" without a warning.
+# The plurals and the 'raw (covariances)' / 'standardized (correlations)' labels of an
+# extraction sheet are read like their singulars (jH-06 and QJ9 of the audit of 2026-11-15).
 .alpha_type_map <- c(
   covariance = "covariance", cov = "covariance", covariancematrix = "covariance",
+  covariances = "covariance", rawcovariances = "covariance", rawcovariance = "covariance",
   raw = "covariance", rawalpha = "covariance", unstandardized = "covariance",
   unstandardised = "covariance", cronbach = "covariance", cronbachalpha = "covariance",
   correlation = "correlation", cor = "correlation", correlationmatrix = "correlation",
+  correlations = "correlation", standardizedcorrelations = "correlation",
+  standardisedcorrelations = "correlation", standardizedcorrelation = "correlation",
+  standardisedcorrelation = "correlation",
   std = "correlation", stdalpha = "correlation", standardized = "correlation",
   standardised = "correlation", standardizedalpha = "correlation",
   standardisedalpha = "correlation",

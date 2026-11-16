@@ -53,7 +53,7 @@ Convert means and standard errors into variability ratios
 }
 \details{
 The function converts the standard error of each mean into an SD, then computes the
-effect sizes as \code{\link[=es_variab_from_means_sd]{es_variab_from_means_sd()}}
+effect sizes as \code{\link[=es_variab_from_means_sd]{es_variab_from_means_sd()}} (Senior et al., 2020)
 \deqn{SD = SE \times \sqrt{n}}
 }
 \examples{

@@ -51,9 +51,14 @@ test_that("beyond 2 participants and 2%, or without the four cells, nothing has 
   far <- .cs_brady; far$n_exp <- 262
   s <- .cs_summary(far)
   f <- .cs_flags(s)
-  # re-pinned 2026-11-02 (audit FX4a, Q4): V7 says what it sets to missing
-  .v7 <- function(sum, total) sprintf(paste0("[INVALID] 2x2 inconsistency: n_cases_exp + ",
-    "n_controls_exp != n_exp (sum=%d, total=%d), all three set to missing"), sum, total)
+  # re-pinned 2026-11-02 (audit FX4a, Q4): V7 says what it sets to missing; re-pinned 2026-11-16
+  # (audit of the diff 0e78fae..0222fd2, jC-01): the margins .check_data() derived from the cells
+  # set to missing, and the total it derived from the two group sizes, go with them, and the
+  # message names them (with three cells only the case margin was derived)
+  .v7 <- function(sum, total, controls = TRUE) sprintf(paste0("[INVALID] 2x2 inconsistency: n_cases_exp + ",
+    "n_controls_exp != n_exp (sum=%d, total=%d), all three set to missing, as are n_cases (derived from ",
+    "n_cases_exp + n_cases_nexp)", if (controls) ", n_controls (derived from n_controls_exp + n_controls_nexp)" else "",
+    " and n_sample (derived from n_exp + n_nexp)"), sum, total)
   expect_true(.v7(247, 262) %in% f)
   expect_false(grepl("2x2", s$info_measure_crude, fixed = TRUE))
   # 2% of a large group: 9 away in a group of 500 is kept, 11 is not
@@ -71,7 +76,7 @@ test_that("beyond 2 participants and 2%, or without the four cells, nothing has 
   expect_true(.v7(18, 21) %in% .cs_flags(.cs_summary(small)))
   # three cells: nothing says the table is whole without the group size
   three <- .cs_brady; three$n_controls_nexp <- NA
-  expect_true(.v7(247, 249) %in% .cs_flags(.cs_summary(three)))
+  expect_true(.v7(247, 249, controls = FALSE) %in% .cs_flags(.cs_summary(three)))
   # a consistent table says nothing
   ok <- .cs_brady; ok$n_exp <- 247; ok$n_nexp <- 250
   expect_false(any(grepl("differ by|2x2 inconsistency", .cs_flags(.cs_summary(ok)))))

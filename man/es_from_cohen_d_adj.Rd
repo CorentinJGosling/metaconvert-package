@@ -23,7 +23,7 @@ poolable. A d standardized by the residual SD, as ANCOVA software usually report
 must first be multiplied by \code{sqrt(1 - cov_outcome_r^2)}, or entered through
 \code{\link[=es_from_ancova_md_sd]{es_from_ancova_md_sd()}}}
 
-\item{n_cov_ancova}{Number of covariates in the ANCOVA model}
+\item{n_cov_ancova}{Number of covariates in the ANCOVA model, 0 when missing}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. Here it
@@ -83,8 +83,8 @@ it. It enters only the variance, through the factor \eqn{(1 - R^2)} of eq. 12.26
 Borenstein (2009).
 
 A wrong \code{cov_outcome_r} therefore leaves the effect size unchanged but changes its
-standard error, its p-value and its weight. \code{\link[=convert_df]{convert_df()}} warns when \code{cov_outcome_r} is
-missing, not when it is wrong.
+standard error, its p-value and its weight. No check can detect a wrong value, and a row
+without \code{cov_outcome_r} gives no effect size.
 }
 
 \subsection{Degrees of freedom and correlations}{

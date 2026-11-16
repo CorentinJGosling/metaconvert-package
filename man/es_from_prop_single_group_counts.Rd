@@ -38,7 +38,3 @@ stopping the run.
 \examples{
 es_from_prop_single_group_counts(n_cases = 25, n_sample = 100)
 }
-\references{
-Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013).
-Meta-analysis of prevalence. Journal of Epidemiology and Community Health, 67(11), 974-978.
-}

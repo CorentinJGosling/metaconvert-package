@@ -177,7 +177,10 @@ test_that("nE-05: the guidance of a user r under Mathur's conversion names the s
   s1 <- .p5_sum(u1, measure = "d", cor_to_smd = "mathur", flags = FALSE, guidance = TRUE)
   expect_true(is.na(s1$es_crude))
   expect_false(grepl("cannot be converted", s1$es_guidance_crude, fixed = TRUE))
-  expect_match(s1$es_guidance_crude, "only add 'n_sample'", fixed = TRUE)
+  # re-pinned on the record of the user route (audit 2026-11-15, jA-01): the reason and the
+  # column it needs, read from attr(, "user_no_se") (was "only add 'n_sample'", the search)
+  expect_match(s1$es_guidance_crude, "with the sample size, which the row does not give: add 'n_sample'",
+               fixed = TRUE)
   # with it the row gives Mathur's d (unit_type raw, sd_iv 2, one unit): 0.3 / (2 sqrt(0.91))
   u2 <- u1; u2$n_sample <- 100
   s2 <- .p5_sum(u2, measure = "d", cor_to_smd = "mathur", flags = FALSE)

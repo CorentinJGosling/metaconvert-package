@@ -84,9 +84,9 @@ only the standard error, by about 10\% with 10 participants and less than 2\% fr
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
 Details)}
 
-\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning and does not change
-the computation}
+\item{max_asymmetry}{Tolerance for the asymmetry of a reported 95\% CI, the difference
+between its two half-widths in percent of their mean (default 10). A larger asymmetry
+raises a warning and does not change the computation}
 
 \item{pool_sd}{With \code{FALSE} (the default), the change of each arm is divided by the SD
 of that arm before the difference. With \code{TRUE}, the difference is divided by one SD
@@ -121,8 +121,8 @@ section 6.5.2.2), then computes the effect sizes as \code{\link[=es_from_means_s
 \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 
 The four formulas of \code{pre_post_to_smd} and the two settings of \code{pool_sd} are described
-in \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. With \code{pool_sd = FALSE} the effect size is the
-\eqn{d_{ppc1}} of Morris (2008), and with \code{pool_sd = TRUE} his \eqn{d_{ppc2}}.
+in \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. Under the default \code{"bonett"}, \code{pool_sd = FALSE} gives
+the \eqn{d_{ppc1}} of Morris (2008) and \code{pool_sd = TRUE} his \eqn{d_{ppc2}}.
 }
 \examples{
 es_from_means_ci_pre_post(

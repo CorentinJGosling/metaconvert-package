@@ -103,9 +103,9 @@ denominator.
 \examples{
 es_from_med_min_max(
   min_exp = 1335, med_exp = 1400,
-  max_nexp = 1765, n_exp = 40,
+  max_exp = 1800, n_exp = 40,
   min_nexp = 1481, med_nexp = 1625,
-  max_exp = 1800, n_nexp = 40
+  max_nexp = 1765, n_nexp = 40
 )
 }
 \references{

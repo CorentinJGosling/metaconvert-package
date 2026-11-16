@@ -59,12 +59,16 @@
 #' are equal, as randomization implies at baseline. The literature does not agree on which
 #' to prefer.
 #'
-#' `pool_sd = FALSE` gives the \eqn{d_{ppc1}} of Morris (2008), from Becker (1988), and
-#' makes no assumption about the SDs of the arms. Viechtbauer describes it as the more
-#' broadly applicable of the two (see the metafor-project page on Morris, 2008).
+#' With `"bonett"`, `pool_sd = FALSE` gives the \eqn{d_{ppc1}} of Morris (2008), from
+#' Becker (1988), and makes no assumption about the SDs of the arms. Viechtbauer describes
+#' it as the more broadly applicable of the two (see the metafor-project page on Morris,
+#' 2008).
 #'
-#' `pool_sd = TRUE` gives the \eqn{d_{ppc2}} of Morris (2008, eq. 8-9). Morris recommends
-#' it because it is more efficient, but it assumes equal true SDs in the two arms.
+#' With `"bonett"`, `pool_sd = TRUE` gives the \eqn{d_{ppc2}} of Morris (2008, eq. 8-9).
+#' Morris recommends it because it is more efficient, but it assumes equal true SDs in the
+#' two arms.
+#'
+#' The three other formulas pool their own SD in the same way
 #'
 #' With `pre_post_to_smd = "bonett"`, `pool_sd = TRUE` pools only the baseline SD. The
 #' leading term of the variance is then
@@ -190,24 +194,28 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
     pool_sd = pool_sd,
     smd_var = .normalize_smd_var(smd_var)
   )
-  if (length(nn_miss) != 0) {
-    smd_pp <- t(mapply(.pre_post_to_smd,
-      mean_pre_exp = dat_smd_pre_post$mean_pre_exp[nn_miss],
-      mean_pre_sd_exp = dat_smd_pre_post$mean_pre_sd_exp[nn_miss],
-      mean_exp = dat_smd_pre_post$mean_exp[nn_miss],
-      mean_sd_exp = dat_smd_pre_post$mean_sd_exp[nn_miss],
-      mean_pre_nexp = dat_smd_pre_post$mean_pre_nexp[nn_miss],
-      mean_pre_sd_nexp = dat_smd_pre_post$mean_pre_sd_nexp[nn_miss],
-      mean_nexp = dat_smd_pre_post$mean_nexp[nn_miss],
-      mean_sd_nexp = dat_smd_pre_post$mean_sd_nexp[nn_miss],
-      n_exp = dat_smd_pre_post$n_exp[nn_miss],
-      n_nexp = dat_smd_pre_post$n_nexp[nn_miss],
-      r_pre_post_exp = dat_smd_pre_post$r_pre_post_exp[nn_miss],
-      r_pre_post_nexp = dat_smd_pre_post$r_pre_post_nexp[nn_miss],
-      pre_post_to_smd = dat_smd_pre_post$pre_post_to_smd[nn_miss],
-      pool_sd = dat_smd_pre_post$pool_sd[nn_miss],
-      smd_var = dat_smd_pre_post$smd_var[nn_miss]
+  # the kernel on rows i, with the variance convention sv
+  kernel <- function(i, sv) {
+    t(mapply(.pre_post_to_smd,
+      mean_pre_exp = dat_smd_pre_post$mean_pre_exp[i],
+      mean_pre_sd_exp = dat_smd_pre_post$mean_pre_sd_exp[i],
+      mean_exp = dat_smd_pre_post$mean_exp[i],
+      mean_sd_exp = dat_smd_pre_post$mean_sd_exp[i],
+      mean_pre_nexp = dat_smd_pre_post$mean_pre_nexp[i],
+      mean_pre_sd_nexp = dat_smd_pre_post$mean_pre_sd_nexp[i],
+      mean_nexp = dat_smd_pre_post$mean_nexp[i],
+      mean_sd_nexp = dat_smd_pre_post$mean_sd_nexp[i],
+      n_exp = dat_smd_pre_post$n_exp[i],
+      n_nexp = dat_smd_pre_post$n_nexp[i],
+      r_pre_post_exp = dat_smd_pre_post$r_pre_post_exp[i],
+      r_pre_post_nexp = dat_smd_pre_post$r_pre_post_nexp[i],
+      pre_post_to_smd = dat_smd_pre_post$pre_post_to_smd[i],
+      pool_sd = dat_smd_pre_post$pool_sd[i],
+      smd_var = sv
     ))
+  }
+  if (length(nn_miss) != 0) {
+    smd_pp <- kernel(nn_miss, dat_smd_pre_post$smd_var[nn_miss])
 
     d[nn_miss] <- smd_pp[, 1]
     d_se[nn_miss] <- sqrt(smd_pp[, 2])
@@ -219,9 +227,14 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
     g_ci_up[nn_miss] <- smd_pp[, 8]
   }
 
+  # r and z read the "borenstein" variance of d whatever smd_var says, as on the endpoint
+  # routes (QJ2, jE-05, see .vd_for_cor())
+  vd_cor <- .vd_for_cor(d_se, dat_smd_pre_post$smd_var,
+                        function(i) kernel(i, "LS2")[, 2])
   es <- .es_from_d(
     d = d, d_se = d_se, n_exp = n_exp, n_nexp = n_nexp,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_means_pre_post
+    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_means_pre_post,
+    vd_cor = vd_cor
   )
 
   # d/g CIs from .pre_post_to_smd
@@ -307,8 +320,8 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #' \deqn{SD = SE \times \sqrt{n}}
 #'
 #' The four formulas of `pre_post_to_smd` and the two settings of `pool_sd` are described
-#' in [es_from_means_sd_pre_post()]. With `pool_sd = FALSE` the effect size is the
-#' \eqn{d_{ppc1}} of Morris (2008), and with `pool_sd = TRUE` his \eqn{d_{ppc2}}.
+#' in [es_from_means_sd_pre_post()]. Under the default `"bonett"`, `pool_sd = FALSE` gives
+#' the \eqn{d_{ppc1}} of Morris (2008) and `pool_sd = TRUE` his \eqn{d_{ppc2}}.
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -440,9 +453,9 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' @param pre_post_to_smd Formula that standardizes the pre-post change, `"bonett"` (the
 #'   default), `"morris_drm"` (also `"cooper"`), `"morris_dz"` or `"morris_dav"` (see
 #'   Details)
-#' @param max_asymmetry Tolerance, in percent, for the asymmetry of a reported 95% CI
-#'   around its mean (default 10). A larger asymmetry raises a warning and does not change
-#'   the computation
+#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
+#'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
+#'   raises a warning and does not change the computation
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
@@ -460,8 +473,8 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 #'
 #' The four formulas of `pre_post_to_smd` and the two settings of `pool_sd` are described
-#' in [es_from_means_sd_pre_post()]. With `pool_sd = FALSE` the effect size is the
-#' \eqn{d_{ppc1}} of Morris (2008), and with `pool_sd = TRUE` his \eqn{d_{ppc2}}.
+#' in [es_from_means_sd_pre_post()]. Under the default `"bonett"`, `pool_sd = FALSE` gives
+#' the \eqn{d_{ppc1}} of Morris (2008) and `pool_sd = TRUE` his \eqn{d_{ppc2}}.
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -539,21 +552,11 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_pre_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
-  .check_ci_asymmetry <- function(val, lo, up, label) {
-    half_up <- abs(up - val)
-    half_lo <- abs(val - lo)
-    denom <- pmax(half_up, half_lo)
-    asym_pct <- ifelse(denom == 0, 0, abs(half_up - half_lo) / denom * 100)
-    bad <- which(!is.na(asym_pct) & asym_pct > max_asymmetry)
-    if (length(bad) > 0) {
-      warning(sprintf("Asymmetric CI detected for '%s' in row(s) %s (asymmetry > %s%%)",
-                      label, paste(bad, collapse = ", "), max_asymmetry), call. = FALSE)
-    }
-  }
-  .check_ci_asymmetry(mean_pre_exp, mean_pre_ci_lo_exp, mean_pre_ci_up_exp, "mean_pre_exp")
-  .check_ci_asymmetry(mean_exp, mean_ci_lo_exp, mean_ci_up_exp, "mean_exp")
-  .check_ci_asymmetry(mean_pre_nexp, mean_pre_ci_lo_nexp, mean_pre_ci_up_nexp, "mean_pre_nexp")
-  .check_ci_asymmetry(mean_nexp, mean_ci_lo_nexp, mean_ci_up_nexp, "mean_nexp")
+  # the percentage of the input check of convert_df() (jE-10, see .warn_ci_asymmetry())
+  .warn_ci_asymmetry(mean_pre_exp, mean_pre_ci_lo_exp, mean_pre_ci_up_exp, "mean_pre_exp", max_asymmetry)
+  .warn_ci_asymmetry(mean_exp, mean_ci_lo_exp, mean_ci_up_exp, "mean_exp", max_asymmetry)
+  .warn_ci_asymmetry(mean_pre_nexp, mean_pre_ci_lo_nexp, mean_pre_ci_up_nexp, "mean_pre_nexp", max_asymmetry)
+  .warn_ci_asymmetry(mean_nexp, mean_ci_lo_nexp, mean_ci_up_nexp, "mean_nexp", max_asymmetry)
 
   df_exp <- n_exp - 1
   df_nexp <- n_nexp - 1

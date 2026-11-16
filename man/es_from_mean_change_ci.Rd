@@ -52,9 +52,9 @@ non-exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the d
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning and does not change
-the computation}
+\item{max_asymmetry}{Tolerance for the asymmetry of a reported 95\% CI, the difference
+between its two half-widths in percent of their mean (default 10). A larger asymmetry
+raises a warning and does not change the computation}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
 correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and

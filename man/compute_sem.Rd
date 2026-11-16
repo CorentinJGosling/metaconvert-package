@@ -19,8 +19,9 @@ compute_sem(
 \arguments{
 \item{sd}{Standard deviation of the scores}
 
-\item{icc}{Reliability coefficient of the scores. The formula holds for any
-reliability, so an alpha or an omega can be given here or as \code{reliability}}
+\item{icc}{Reliability coefficient of the scores, read as an ICC. The formula holds for
+any reliability, but give an alpha or an omega as \code{reliability}, because the check on
+\code{icc_se} reads a coefficient given here as an absolute-agreement ICC}
 
 \item{n_sample}{Sample size. Without it, the standard error and the interval of the SEM
 are \code{NA}}
@@ -33,9 +34,9 @@ come from the same sample (see Details)}
 a test-retest or inter-rater ICC it is the number of occasions or raters, and the
 default 2 is right. For an alpha or an omega, set it to the number of items,
 \code{n_items}, because the residual then has \eqn{(n - 1)(k - 1)} degrees of freedom. The
-SEM itself does not depend on k}
+SEM itself does not depend on k, except for an average-measures ICC (see Details)}
 
-\item{reliability}{Alias of \code{icc}, for an alpha or an omega. Supply one of the two}
+\item{reliability}{An alpha or an omega, in place of \code{icc}. Supply one of the two}
 
 \item{reliability_se}{Alias of \code{icc_se}}
 
@@ -44,10 +45,10 @@ coefficient) or \code{"bonett"} (the \eqn{\ln(1 - \rho)} scale). With \code{"bon
 standard error that \code{\link[=es_from_icc]{es_from_icc()}}, \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}} or \code{\link[=es_from_omega]{es_from_omega()}}
 return under their default scale can be passed as it is}
 
-\item{icc_type}{Type of an ICC, as in \code{\link[=es_from_icc]{es_from_icc()}}, \code{"agreement"} (the default) or
-\code{"consistency"}. It sets how the check on \code{icc_se} reads the standard error, and an
-average-measures type is converted first (see Details). Leave it out for an alpha or
-an omega}
+\item{icc_type}{Type of an ICC, as in \code{\link[=es_from_icc]{es_from_icc()}}, \code{"agreement"} (the default for a
+coefficient given as \code{icc}) or \code{"consistency"}. It sets how the check on \code{icc_se} reads
+the standard error, and an average-measures type is converted first (see Details).
+Leave it out for an alpha or an omega given as \code{reliability}}
 }
 \value{
 A data frame with the SEM (\code{sem}), its standard error (\code{sem_se}) and the bounds of its
@@ -113,10 +114,10 @@ when the label and \code{n_measurements} disagree, the result is \code{NA} with 
 \subsection{Checks}{
 
 A warning says when \code{icc_se} looks like a standard error on a transformed scale, above
-\eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha, an omega or a
-consistency ICC with \code{n_sample} known. An absolute-agreement ICC is checked against
-\eqn{1 - \rho} only, because its standard error stays large in any sample when raters
-differ systematically.
+\eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha or an omega
+given as \code{reliability}, or a consistency ICC, with \code{n_sample} known. An
+absolute-agreement ICC is checked against \eqn{1 - \rho} only, because its standard error
+stays large in any sample when raters differ systematically.
 
 The warning can misfire when the reliability comes from a much smaller sample than
 \code{sd}, and the value is always used as given

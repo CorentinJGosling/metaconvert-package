@@ -211,10 +211,12 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest
-#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()])
+#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
+#'   with a warning
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -258,10 +260,6 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #'
 #' Gustafson, R. L. (1961). Partial correlations in regression computations.
 #' \emph{Journal of the American Statistical Association}, 56, 363--367.
-#'
-#' Mathur, M. B., & VanderWeele, T. J. (2020). A simple, interpretable conversion from
-#' Pearson's correlation to Cohen's d for continuous exposures.
-#' \emph{Epidemiology}, 31(2), e16--e18.
 #'
 #' van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
 #' variance of the partial correlation coefficient. \emph{Research Synthesis Methods},
@@ -319,6 +317,10 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
                 unique(cor_to_smd[!cor_to_smd %in% c("cooper", "mathur", "viechtbauer")]),
                 "' not in tolerated values for the 'cor_to_smd' argument. Possible inputs are: 'cooper', 'mathur', 'viechtbauer'"))
   }
+  # sd_iv and unit_increase_iv are read by the mathur formula only (jH-08, QJ15): the rule of
+  # the correlation routes (.warn_unread_mathur_inputs(), R/es_from_stand_COR.R), applied to
+  # this route and, through it, to es_from_linreg_b_se(), _ci() and _pval() (C7's H-C7-2)
+  .warn_unread_mathur_inputs(linreg_t, cor_to_smd, sd_iv, unit_increase_iv)
 
   # The total from the two arms when only they are given, as es_from_pearson_r() does:
   # df was computed from n_sample alone, so a direct call with n_exp and n_nexp gave no
@@ -455,10 +457,12 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest
-#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()])
+#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
+#'   with a warning
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -471,7 +475,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #'
 #' @details
 #' The function computes the Wald t statistic of the coefficient, then the effect sizes as
-#' [es_from_linreg_t()]
+#' [es_from_linreg_t()] (Aloe and Thompson, 2013)
 #' \deqn{t = \frac{b}{SE(b)}}
 #'
 #' For a binary predictor without covariates, [es_from_beta_unstd()] gives the Cohen's d
@@ -493,10 +497,6 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #' @references
 #' Aloe, A. M., & Thompson, C. G. (2013). The synthesis of partial effect sizes.
 #' \emph{Journal of the Society for Social Work and Research}, 4(4), 390--405.
-#'
-#' van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
-#' variance of the partial correlation coefficient. \emph{Research Synthesis Methods},
-#' 14(3), 520--525.
 #'
 #' @export es_from_linreg_b_se
 #'
@@ -557,10 +557,12 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest
-#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()])
+#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
+#'   with a warning
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -574,7 +576,7 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' @details
 #' The function computes the standard error of the coefficient from its 95% CI, with the t
 #' distribution on \eqn{n\_sample - n\_covariates - 2} degrees of freedom. It then computes
-#' the effect sizes as [es_from_linreg_b_se()]
+#' the effect sizes as [es_from_linreg_b_se()] (Aloe and Thompson, 2013)
 #' \deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, df)}}
 #'
 #' For a binary predictor without covariates, use [es_from_beta_unstd()].
@@ -660,10 +662,12 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest
-#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()])
+#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
+#'   with a warning
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -677,8 +681,8 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' @details
 #' The function recovers the t statistic from the two-sided p-value, on
 #' \eqn{n\_sample - n\_covariates - 2} degrees of freedom, then computes the effect sizes as
-#' [es_from_linreg_t()]. The p-value has no sign, so the sign of the coefficient gives the
-#' direction
+#' [es_from_linreg_t()] (Aloe and Thompson, 2013). The p-value has no sign, so the sign of
+#' the coefficient gives the direction
 #' \deqn{t = qt(p / 2, df, lower.tail = FALSE) \times sign(b)}
 #'
 #' For a binary predictor without covariates, use [es_from_beta_unstd()].

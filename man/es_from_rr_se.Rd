@@ -14,7 +14,8 @@ es_from_rr_se(
   n_cases,
   n_controls,
   rr_to_or = "metaumbrella",
-  reverse_rr
+  reverse_rr,
+  n_sample
 )
 }
 \arguments{
@@ -43,6 +44,9 @@ together}
 (the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see Details)}
 
 \item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{n_sample}{Total number of participants. With one group size, or with one of
+\code{n_cases} and \code{n_controls}, it gives the other one for the conversion into an odds ratio}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -70,7 +74,7 @@ The function converts the risk ratio (RR) and its standard error into an odds ra
 and a number needed to treat (NNT).
 \subsection{Odds ratio}{\tabular{lll}{
    \code{rr_to_or} \tab Method \tab Needs \cr
-   \code{"metaumbrella"} (the default) \tab Rebuilds the 2x2 table, as the metaumbrella package does (Gosling et al., 2023) \tab \code{n_cases} and \code{n_controls}, or \code{n_exp}, \code{n_nexp} and one of the two \cr
+   \code{"metaumbrella"} (the default) \tab Rebuilds the 2x2 table from the numbers of cases and controls (see below) \tab \code{n_cases} and \code{n_controls}, or \code{n_exp}, \code{n_nexp} and one of the two \cr
    \code{"grant"} \tab Inverse of the OR-to-RR formula of Zhang and Yu (1998), restated by Grant (2014) \tab \code{baseline_risk} \cr
    \code{"transpose"} \tab Takes the RR and its standard error as the OR, a good approximation for a rare outcome \tab Nothing more \cr
    \code{"dipietrantonj"} \tab Rebuilds the 2x2 table with the formulas of Di Pietrantonj (2006), discussed by Veroniki et al. (2013) \tab \code{n_exp} and \code{n_nexp} \cr
@@ -81,13 +85,18 @@ With the group sizes and \code{n_cases} or \code{n_controls}, \code{"metaumbrell
 exactly, without the reported variance
 \deqn{a = \frac{rr \times n\_exp \times n\_cases}{n\_nexp + rr \times n\_exp}}
 
-Otherwise it searches the tables with these numbers of cases and controls that give back
-the RR and its precision as entered, each value to the rounding of its decimals. The RR
-and its interval or standard error are read with the Katz method.
+Otherwise the search starts from that of the metaumbrella package (Gosling et al., 2023).
+It keeps only the tables with these numbers of cases and controls that give back the RR
+and its precision as entered, each value to the rounding of its own decimals.
 
-When these tables give odds ratios more than 10\% apart, or when no table gives the
-values back, the OR is \code{NA} and a warning says why. No table gives back an adjusted RR
-or one converted from another measure.
+The RR and its interval or standard error are read with the Katz method. A standard error
+computed from a confidence interval is not a printed value, and no table gives it back,
+so enter the interval itself (\code{rr_ci_lo}, \code{rr_ci_up}).
+
+When these tables give odds ratios more than 10\% apart, when no table gives the values
+back, or when a margin is too large for the search, the OR is \code{NA} and a warning says
+why. The search assumes a crude RR, so an adjusted RR or one converted from another
+measure is often given back by no table.
 
 Otherwise the OR is read from the table where the standard error is closest to the
 reported one. Its standard error is the reported one times the ratio of the Woolf to the

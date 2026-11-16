@@ -30,8 +30,10 @@ A row with a value in this column needs a \code{study_id}}
 \item{method}{\code{"pool"} (the default) or \code{"split"}. The Cochrane Handbook recommends
 pooling. See Details}
 
-\item{verbose}{If \code{TRUE} (the default), the function warns about the columns it sets
-to \code{NA}}
+\item{verbose}{If \code{TRUE} (the default), a warning says which arms were converted from a
+median and which studies have only one row to pool or split. The warnings about a
+column set to \code{NA}, a value read as missing or a value of the shared arm left out are
+always given}
 
 \item{med_to_mean}{Estimator of the mean of an arm reported as a median. \code{"luo"} (the
 default) uses Luo et al. (2018). \code{"wan"} uses Hozo et al. (2005) for a range and Wan

@@ -108,7 +108,7 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 #'   sample or the square root of the R-squared of the model. Both bias the effect size and
 #'   its standard error without changing the p-value, so no check can detect the error
-#' @param n_cov_ancova Number of covariates in the ANCOVA model
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
@@ -176,6 +176,10 @@ es_from_etasq_adj <- function(etasq_adj, n_exp, n_nexp, n_cov_ancova, cov_outcom
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  # an omitted covariate count is 0, as a blank cell in convert_df() and on the 16 ANCOVA
+  # routes (audit 2026-11-15, jE-03)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("etasq_adj", "n_exp", "n_nexp", "n_cov_ancova", "cov_outcome_r",
                           "smd_to_cor", "smd_var", "reverse_etasq"),

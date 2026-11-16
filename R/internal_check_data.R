@@ -297,9 +297,8 @@
   # user's Date or POSIXct column (what readxl returns for an Excel date), with base R's
   # "character string is not in a standard unambiguous format" naming no column (audit
   # 2026-11-02, G-12). A number or a date cannot hold these spellings anyway.
-  .na_spellings <- c("", " ", "na", "NA", "n/a", "N/A")
   for (j in which(vapply(x, function(v) is.character(v) || is.factor(v), logical(1)))) {
-    .hit <- !is.na(x[[j]]) & as.character(x[[j]]) %in% .na_spellings
+    .hit <- !is.na(x[[j]]) & as.character(x[[j]]) %in% .na_cell_spellings
     if (any(.hit)) x[[j]][.hit] <- NA
   }
 
@@ -308,40 +307,8 @@
     idx <- which(colnames(x) == expected_cols[j])
     x[, idx] <- as.character(x[, idx])
     if (expected_cols_type[j] == "numeric") {
-      # check the presence of . and , in numeric columns
-      if (any(grepl("\\.", x[, idx]) & grepl(",", x[, idx]))) {
-        commas_and_points <- which(grepl("\\.", x[, idx]) & grepl(",", x[, idx]))
-        status <- "ERROR"
-        # column_errors[commas_and_points] = paste(column_errors[commas_and_points], "Column '", paste(colnames(x)[idx]), "' contains both '.' and ','. //")
-        stop("Column '", colnames(x)[idx], "' contains both '.' and ',' (row(s) ",
-             paste(commas_and_points, collapse = ", "), "): use a single decimal separator.",
-             call. = FALSE)
-        # column_type_errors[commas_and_points] = "ERROR"
-      } else if (any(grepl(",", x[, idx]))) {
-        commas <- which(grepl(",", x[, idx]))
-        status <- ifelse(status == "ERROR", "ERROR", "WARNING")
-        column_errors[commas] <- paste(column_errors[commas], "A ',' has been converted to a '.' in column '", paste(colnames(x)[idx]), "' (this is only a warning, not an error). //")
-        warning("A ',' has been converted to a '.' in column '", colnames(x)[idx],
-                "' (row(s) ", paste(commas, collapse = ", "), ").", call. = FALSE)
-        x[, idx] <- gsub(",", ".", x[, idx])
-      }
-      # NaN is R's own numeric missing value (is.na(NaN) is TRUE) and arises from
-      # ordinary preprocessing (0/0, sqrt of a negative variance); it is read as NA.
-      # as.numeric() parses "Inf"/"inf"/"infinity" itself; a non-finite value stays
-      # numeric and is flagged [INVALID] by .validate_input_data() rather than lost.
-      nan_like <- !is.na(x[, idx]) & tolower(trimws(x[, idx])) %in% c("nan", "na.n")
-      x[nan_like, idx] <- NA
-      # check the presence of non-numeric characters in numeric columns
-      parsed <- suppressWarnings(as.numeric(as.character(x[, idx])))
-      not_num_i <- which(!is.na(x[, idx]) & is.na(parsed) & !is.nan(parsed))
-      if (length(not_num_i) > 0) {
-        stop("Non-numeric characters ('", paste(unique(x[not_num_i, idx]), collapse = "', '"),
-             "') in the numeric column '", colnames(x)[idx], "' (row(s) ",
-             paste(not_num_i, collapse = ", "), ").", call. = FALSE)
-      }
-      # convert numeric columns to numeric format
-      x[, idx] <- parsed
-      x[is.nan(x[, idx]), idx] <- NA
+      # one reading of a numeric column, shared with pool_arms() (.read_numeric_cells(), below)
+      x[, idx] <- .read_numeric_cells(x[, idx], expected_cols[j])
     } else if (expected_cols_type[j] == "logical") {
       # convert logical columns to logical format. The cells were cast to character
       # above, and as.logical("1") is NA where as.logical(1) is TRUE, so a reverse_*
@@ -412,44 +379,54 @@
   # negative cell (the main session's ruling on F1's question 2 of that audit), or an arm
   # size entered as 0 or fewer. Read on the cells and sizes as entered, before anything is
   # derived from them.
+  # A cell that is not a finite number is no count either (audit of the diff 0e78fae..0222fd2,
+  # jC-05, the rule .count_or_na() and es_from_2x2() apply): Inf passed the tests '>= 0' below
+  # and gave an arm, a margin and a total of Inf, which the Tier-1 non-finite check then named
+  # although the user entered only the cell. Such a cell makes the table void like a negative one.
+  .cell_ok <- function(v) !is.na(v) & is.finite(v) & v >= 0
   .empty_arm_cells <- with(x, (!is.na(n_cases_exp) & !is.na(n_controls_exp) &
                                  n_cases_exp == 0 & n_controls_exp == 0) |
                              (!is.na(n_cases_nexp) & !is.na(n_controls_nexp) &
                                 n_cases_nexp == 0 & n_controls_nexp == 0))
-  .negative_cell <- with(x, (!is.na(n_cases_exp) & n_cases_exp < 0) |
-                           (!is.na(n_controls_exp) & n_controls_exp < 0) |
-                           (!is.na(n_cases_nexp) & n_cases_nexp < 0) |
-                           (!is.na(n_controls_nexp) & n_controls_nexp < 0))
-  .void_cells <- .empty_arm_cells | .negative_cell
-  .void_entered_arm <- with(x, (!is.na(n_exp) & n_exp <= 0) | (!is.na(n_nexp) & n_nexp <= 0))
-  # No margin is derived from the cells of a table with an arm of two zero cells, nor beside
-  # an arm size entered as 0 or fewer (audit 2026-11-07b, kC-01 and QD = B of kC-02): such
-  # margins gave no total here, but the OR and RR routes completed the missing arm from them
-  # and rebuilt the total (cells 0 / 0 beside 8 / 22: n_exp = 30 - 30 = 0 and N = 30, a g and
-  # a converted risk ratio from a table with no exposed participant). A margin is not drawn
-  # from a negative cell of its own either (nD-10), and the other margin of such a table gives
-  # no total: the total needs both. The margins the user entered are kept.
-  .cells_give_margins <- !.empty_arm_cells & !.void_entered_arm
-  x$n_cases <- with(x, ifelse(is.na(n_cases) & !is.na(n_cases_exp) & !is.na(n_cases_nexp) &
-                                n_cases_exp >= 0 & n_cases_nexp >= 0 & .cells_give_margins,
+  .invalid_cell <- with(x, (!is.na(n_cases_exp) & !.cell_ok(n_cases_exp)) |
+                          (!is.na(n_controls_exp) & !.cell_ok(n_controls_exp)) |
+                          (!is.na(n_cases_nexp) & !.cell_ok(n_cases_nexp)) |
+                          (!is.na(n_controls_nexp) & !.cell_ok(n_controls_nexp)))
+  .void_cells <- .empty_arm_cells | .invalid_cell
+  .void_entered_arm <- with(x, (!is.na(n_exp) & !(is.finite(n_exp) & n_exp > 0)) |
+                              (!is.na(n_nexp) & !(is.finite(n_nexp) & n_nexp > 0)))
+  # No margin is derived from the cells of a void table: an arm of two zero cells, a cell that
+  # is negative or not finite, or an arm size entered as 0 or fewer (audit 2026-11-07b, kC-01
+  # and QD = B of kC-02; jB-05 of the audit of the diff 0e78fae..0222fd2). Such margins gave no
+  # total here, but the OR and RR routes completed the missing arm from them and rebuilt the
+  # total (cells 0 / 0 beside 8 / 22: n_exp = 30 - 30 = 0 and N = 30, a g and a converted risk
+  # ratio from a table with no exposed participant). The other margin of a table with a negative
+  # cell (-2 / 30 and 10 / 40 gave n_controls = 70) was derived too, and the input check that
+  # sets aside the margins beside such cells then named it as entered. The margins the user
+  # entered are kept.
+  .cells_give_margins <- !.void_cells & !.void_entered_arm
+  # What is derived here, and from what, for the input checks of convert_df() (interface I-4 of
+  # the corrections of the audit of the diff 0e78fae..0222fd2, jC-01): a check that sets an arm,
+  # a margin or a cell to missing sets the sizes derived from it to missing too, and says so,
+  # while a size the user entered stays. "" for a size entered or left missing.
+  .was_na <- lapply(c(n_cases = "n_cases", n_controls = "n_controls", n_exp = "n_exp",
+                      n_nexp = "n_nexp", n_sample = "n_sample"), function(cc) is.na(x[[cc]]))
+  x$n_cases <- with(x, ifelse(is.na(n_cases) & .cell_ok(n_cases_exp) & .cell_ok(n_cases_nexp) &
+                                .cells_give_margins,
     n_cases_exp + n_cases_nexp,
     n_cases
   ))
-  x$n_controls <- with(x, ifelse(is.na(n_controls) & !is.na(n_controls_exp) &
-                                   !is.na(n_controls_nexp) &
-                                   n_controls_exp >= 0 & n_controls_nexp >= 0 &
-                                   .cells_give_margins,
+  x$n_controls <- with(x, ifelse(is.na(n_controls) & .cell_ok(n_controls_exp) &
+                                   .cell_ok(n_controls_nexp) & .cells_give_margins,
     n_controls_exp + n_controls_nexp,
     n_controls
   ))
-  x$n_exp <- with(x, ifelse(is.na(n_exp) & !is.na(n_cases_exp) & !is.na(n_controls_exp) &
-                              n_cases_exp >= 0 & n_controls_exp >= 0 &
+  x$n_exp <- with(x, ifelse(is.na(n_exp) & .cell_ok(n_cases_exp) & .cell_ok(n_controls_exp) &
                               n_cases_exp + n_controls_exp > 0,
     n_cases_exp + n_controls_exp,
     n_exp
   ))
-  x$n_nexp <- with(x, ifelse(is.na(n_nexp) & !is.na(n_cases_nexp) & !is.na(n_controls_nexp) &
-                               n_cases_nexp >= 0 & n_controls_nexp >= 0 &
+  x$n_nexp <- with(x, ifelse(is.na(n_nexp) & .cell_ok(n_cases_nexp) & .cell_ok(n_controls_nexp) &
                                n_cases_nexp + n_controls_nexp > 0,
     n_cases_nexp + n_controls_nexp,
     n_nexp
@@ -474,13 +451,24 @@
   # which the OR and RR routes use too: margins whose total equals a known group (10 + 40
   # beside n_nexp = 50) leave the other group empty and give no total (kC-01); a total below
   # a known group is derived, for the part-total check of convert_df() to name (below = FALSE).
-  x$n_sample <- with(x, ifelse(is.na(n_sample) & !is.na(n_exp) & !is.na(n_nexp) &
-                                 n_exp > 0 & n_nexp > 0,
+  # Two arms or two margins that are not finite give no total (jC-05): an n_exp of Inf gave an
+  # n_sample of Inf that the non-finite check then named although the user never entered it.
+  .arms_total <- with(x, !is.na(n_exp) & !is.na(n_nexp) & is.finite(n_exp) & is.finite(n_nexp) &
+                         n_exp > 0 & n_nexp > 0)
+  .mg_total <- with(x, .margin_total(n_cases, n_controls, n_exp, n_nexp, below = FALSE))
+  .mg_total[!is.finite(.mg_total)] <- NA_real_
+  x$n_sample <- with(x, ifelse(is.na(n_sample) & .arms_total,
     n_exp + n_nexp,
-    ifelse(is.na(n_sample) & !.void_cells,
-      .margin_total(n_cases, n_controls, n_exp, n_nexp, below = FALSE), n_sample
-    )
+    ifelse(is.na(n_sample) & !.void_cells, .mg_total, n_sample)
   ))
+  .derived_sizes <- data.frame(
+    n_exp = ifelse(.was_na$n_exp & !is.na(x$n_exp), "cells", ""),
+    n_nexp = ifelse(.was_na$n_nexp & !is.na(x$n_nexp), "cells", ""),
+    n_cases = ifelse(.was_na$n_cases & !is.na(x$n_cases), "cells", ""),
+    n_controls = ifelse(.was_na$n_controls & !is.na(x$n_controls), "cells", ""),
+    n_sample = ifelse(.was_na$n_sample & !is.na(x$n_sample),
+                      ifelse(.arms_total, "arms", "margins"), ""),
+    stringsAsFactors = FALSE)
 
   col_names <- c(
     "all_info", "measure", "info_measure", "n_estimations", "es_selected", "info_used",
@@ -513,6 +501,8 @@
     )
   }
 
+  # read by .validate_input_data() (I-4), which removes it from the data it returns
+  attr(res, "derived_sizes") <- .derived_sizes
   return(res)
 }
 
@@ -529,6 +519,47 @@
   lg[raw_l %in% c("0", "false", "f", "no", "n")] <- FALSE
   if (isTRUE(discard)) lg[raw_l %in% c("remove", "removed")] <- TRUE
   lg
+}
+
+# The spellings of a missing cell in a text or factor column, read as NA by .check_data() (in
+# every such column) and by .read_numeric_cells().
+.na_cell_spellings <- c("", " ", "na", "NA", "n/a", "N/A")
+
+# The reading of a numeric input column, as .check_data() reads every registered numeric column;
+# shared with pool_arms(), which reads its columns before .check_data() has run (H-C5-2 of the
+# corrections of the audit of the diff 0e78fae..0222fd2, with jC-06). A missing spelling and
+# "NaN" are NA; a column with a cell holding both '.' and ',' stops the run; a decimal comma is
+# converted to a point with a warning; a cell that is not a number stops the run. The messages
+# name the column `col` and the rows by their position in `v`, after `prefix` (the calling
+# function, "" for convert_df()). NaN is R's own numeric missing value (is.na(NaN) is TRUE) and
+# arises from ordinary preprocessing (0/0, sqrt of a negative variance), so it is read as NA.
+# as.numeric() parses "Inf"/"inf"/"infinity" itself: a non-finite value stays numeric, for the
+# input checks of convert_df() to name ([INVALID] Non-finite input) rather than lose.
+# Returns a numeric vector of the length of `v`.
+.read_numeric_cells <- function(v, col, prefix = "") {
+  v <- as.character(v)
+  v[!is.na(v) & v %in% .na_cell_spellings] <- NA
+  if (any(grepl("\\.", v) & grepl(",", v))) {
+    commas_and_points <- which(grepl("\\.", v) & grepl(",", v))
+    stop(prefix, "Column '", col, "' contains both '.' and ',' (row(s) ",
+         paste(commas_and_points, collapse = ", "), "): use a single decimal separator.",
+         call. = FALSE)
+  } else if (any(grepl(",", v))) {
+    commas <- which(grepl(",", v))
+    warning(prefix, "A ',' has been converted to a '.' in column '", col,
+            "' (row(s) ", paste(commas, collapse = ", "), ").", call. = FALSE)
+    v <- gsub(",", ".", v)
+  }
+  v[!is.na(v) & tolower(trimws(v)) %in% c("nan", "na.n")] <- NA
+  parsed <- suppressWarnings(as.numeric(v))
+  not_num_i <- which(!is.na(v) & is.na(parsed) & !is.nan(parsed))
+  if (length(not_num_i) > 0) {
+    stop(prefix, "Non-numeric characters ('", paste(unique(v[not_num_i]), collapse = "', '"),
+         "') in the numeric column '", col, "' (row(s) ",
+         paste(not_num_i, collapse = ", "), ").", call. = FALSE)
+  }
+  parsed[is.nan(parsed)] <- NA
+  parsed
 }
 # rio::export(data.frame(do.call(rbind, lapply(object, function(x) x[1, "info_used"]))),
 #             "possible_inputs.xlsx", overwrite = TRUE)

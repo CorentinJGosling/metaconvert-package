@@ -56,7 +56,8 @@ alpha and omega}
 \eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
 
 \item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
-for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see Details)}
+for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
+of \code{\link[=es_from_sem]{es_from_sem()}})}
 }
 \value{
 As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used} set to \code{"sd_icc"}, \code{"sd_alpha"} or

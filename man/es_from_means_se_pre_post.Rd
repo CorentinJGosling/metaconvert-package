@@ -96,8 +96,8 @@ section 6.5.2.2), then computes the effect sizes as \code{\link[=es_from_means_s
 \deqn{SD = SE \times \sqrt{n}}
 
 The four formulas of \code{pre_post_to_smd} and the two settings of \code{pool_sd} are described
-in \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. With \code{pool_sd = FALSE} the effect size is the
-\eqn{d_{ppc1}} of Morris (2008), and with \code{pool_sd = TRUE} his \eqn{d_{ppc2}}.
+in \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}. Under the default \code{"bonett"}, \code{pool_sd = FALSE} gives
+the \eqn{d_{ppc1}} of Morris (2008) and \code{pool_sd = TRUE} his \eqn{d_{ppc2}}.
 }
 \examples{
 es_from_means_se_pre_post(

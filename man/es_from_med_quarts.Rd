@@ -56,6 +56,16 @@ interval (\verb{_ci_lo}, \verb{_ci_up}).
 
 Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
 input used.
+
+\tabular{ll}{
+\code{natural effect size measure} \tab \cr
+\tab \cr
+\code{converted effect size measure} \tab MD + D + G\cr
+\tab OR + R + Z \cr
+\code{required input data} \tab See 'Median, range and/or IQR'\cr
+\tab https://metaconvert.org/input.html\cr
+\tab \cr
+}
 }
 \description{
 Convert the medians and quartiles of two groups

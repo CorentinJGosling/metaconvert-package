@@ -36,9 +36,10 @@ inter-rater SEM, 2 when missing. It is used only under \code{sem_df = "nk"}}
 that the SEM comes from internal consistency}
 
 \item{sem_basis}{How the study obtained its SEM, \code{"test_retest"} (across occasions or
-raters) or \code{"internal_consistency"} (from alpha or omega). Anything else, or a blank,
-is \code{"unspecified"}. It changes no number under the default \code{sem_df = "n"}, and under
-\code{"nk"} it decides which k enters the degrees of freedom}
+raters) or \code{"internal_consistency"} (from alpha or omega). Common labels such as
+\code{"ICC"}, \code{"retest"} or \code{"Cronbach alpha"} are read as one of the two, and a blank or an
+unreadable value is \code{"unspecified"}. It changes no number under the default
+\code{sem_df = "n"}, and under \code{"nk"} it decides which k enters the degrees of freedom}
 
 \item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
 \eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
@@ -46,7 +47,8 @@ is \code{"unspecified"}. It changes no number under the default \code{sem_df = "
 \eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
 
 \item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
-for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see Details)}
+for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
+of \code{\link[=es_from_sem]{es_from_sem()}})}
 }
 \value{
 As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used = "sdc"}

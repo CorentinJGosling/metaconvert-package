@@ -29,8 +29,8 @@ for example 1.64 for an MDC90}
 \item{sem_to_es}{Analysis scale of \code{x}, \code{"log"} (the default) or \code{"raw"}}
 
 \item{pi_type}{Prediction interval, as in \code{\link[=sem_backtransform]{sem_backtransform()}}. \code{"riley"} (the default)
-uses a t distribution with k - 2 degrees of freedom. \code{p_below_new} uses that t
-distribution under \code{"riley"} and the normal distribution otherwise}
+uses a t distribution, with k - 2 degrees of freedom for an \code{rma} fit. \code{p_below_new}
+uses the distribution of that interval}
 }
 \value{
 A data frame with one row per MIC, with \code{mic}, \code{k}, the pooled \code{sdc} and its
@@ -52,9 +52,9 @@ With the true log SEMs normal around the pooled \eqn{\mu} with SD \eqn{\tau}, th
 of populations in which the true SDC is below the MIC is (Mathur and VanderWeele, 2019)
 \deqn{\Phi\{(\ln(MIC / (z\sqrt{2})) - \mu) / \tau\}}
 
-\code{p_below_new} adds the uncertainty of \eqn{\mu} for a new population, with t on k - 2
-degrees of freedom under \code{pi_type = "riley"}. \code{p_below_calibrated} counts the calibrated
-study estimates (Wang and Lee, 2019).
+\code{p_below_new} adds the uncertainty of \eqn{\mu} for a new population, under the
+distribution of the prediction interval returned on the same row (see \code{pi_type}).
+\code{p_below_calibrated} counts the calibrated study estimates (Wang and Lee, 2019).
 
 The calibrated share does not assume normality, but it moves in steps of 1/k and uses the
 tau^2 of the fit. As for \code{\link[=reliability_heterogeneity]{reliability_heterogeneity()}}, do not read it below about ten

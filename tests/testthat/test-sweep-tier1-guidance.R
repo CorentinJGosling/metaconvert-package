@@ -8,7 +8,8 @@
 # the impossible one. The pair is read under the first measure where the ordinary row has an
 # estimate and the impossible one has none. The guidance of the impossible row must name the
 # column or say that a value was set to missing, must not be "No partial input data found",
-# and must not ask for a column the row fills.
+# must not ask for a column the row fills, and must not say a column was entered that the row
+# does not fill.
 skip_on_cran()
 
 .sw_vals <- function() {
@@ -145,7 +146,12 @@ test_that("sweep: a value set to missing by the input checks leaves a guidance t
       asked_filled <- intersect(asked, setdiff(names(p$badrow), p$col))
       says_why <- grepl(p$col, g, fixed = TRUE) || grepl("set to missing", g, fixed = TRUE)
       generic <- grepl("No partial input data found", g, fixed = TRUE)
-      if (!says_why || generic || length(asked_filled)) {
+      # a value the guidance says was entered is one the row fills (audit 2026-11-15, jA-03: a
+      # type quoted by a message was said to be an entered column)
+      said_entered <- gsub("^.*'([^']+)'$", "\\1",
+                           regmatches(g, gregexpr("(entered in|Entered, but set to missing[^:]*:) '[^']+'", g))[[1]])
+      not_filled <- setdiff(said_entered, names(p$badrow))
+      if (!says_why || generic || length(asked_filled) || length(not_filled)) {
         defects <- c(defects, sprintf("%s %s %s = %s (%s): %s", m, p$fn, p$col, format(p$bad), p$rule,
                                       substr(g, 1, 160)))
       }

@@ -148,7 +148,7 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #'
 #' @details
 #' The function converts the standard error of each mean into an SD, then computes the
-#' effect sizes as [es_variab_from_means_sd()]
+#' effect sizes as [es_variab_from_means_sd()] (Senior et al., 2020)
 #' \deqn{SD = SE \times \sqrt{n}}
 #'
 #' @return
@@ -226,7 +226,7 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
 #'
 #' @details
 #' The function converts the 95% CI of each mean into a standard error, then computes the
-#' effect sizes as [es_variab_from_means_se()]
+#' effect sizes as [es_variab_from_means_se()] (Senior et al., 2020)
 #' \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 #'
 #' @references

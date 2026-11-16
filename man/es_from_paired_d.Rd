@@ -80,9 +80,9 @@ The function reads the within-group Cohen's d that a study reports for each of t
 independent groups, and returns a Cohen's d (D) and a Hedges' g (G) comparing them. The
 odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 
-Each value is put on the standardizer requested by \code{pre_post_to_smd}, as in
-\code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}. The two are then subtracted, and their variances
-added
+Each value is put on the standardizer requested by \code{pre_post_to_smd} (Morris and
+DeShon, 2002), as in \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}. The two are then subtracted,
+and their variances added
 \deqn{cohen\_d = d\_exp - d\_nexp \qquad d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 
 Each group keeps its own SD, as with a paired t statistic, because two within-group d
@@ -105,6 +105,4 @@ es_from_paired_d(
 }
 \references{
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 }

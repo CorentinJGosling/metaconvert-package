@@ -536,7 +536,10 @@ test_that("in a mixed vector the NA lands on the gated row only", {
   expect_false(is.na(v$logrr[3]))           # solved
   expect_true(is.na(v$logrr[4]))            # gated
   expect_equal(exp(v$logrr[3]), .case_rr, tolerance = 1e-8)
-  expect_length(res$warnings, 2)
+  # one warning per method and cause, naming the two gated rows (I-2 of the audit of
+  # 2026-11-15: the rotation refusal goes through the record of the reconstruction)
+  expect_length(res$warnings, 1)
+  expect_match(res$warnings[1], "for rows 1, 4, the 2x2 reconstruction is not identified", fixed = TRUE)
   # the whole quartet moves together, row by row
   expect_true(all(is.na(c(v$logrr_se[1], v$logrr_ci_lo[1], v$logrr_ci_up[1]))))
   expect_true(all(is.na(c(v$logrr_se[4], v$logrr_ci_lo[4], v$logrr_ci_up[4]))))

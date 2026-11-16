@@ -25,11 +25,13 @@ es_from_linreg_t(
 \item{n_covariates}{Number of covariates in the model, not counting the predictor of
 interest}
 
-\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is not used, with a warning}
 
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
+with a warning}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
 or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
@@ -99,10 +101,6 @@ Aloe, A. M., & Thompson, C. G. (2013). The synthesis of partial effect sizes.
 
 Gustafson, R. L. (1961). Partial correlations in regression computations.
 \emph{Journal of the American Statistical Association}, 56, 363--367.
-
-Mathur, M. B., & VanderWeele, T. J. (2020). A simple, interpretable conversion from
-Pearson's correlation to Cohen's d for continuous exposures.
-\emph{Epidemiology}, 31(2), e16--e18.
 
 van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
 variance of the partial correlation coefficient. \emph{Research Synthesis Methods},

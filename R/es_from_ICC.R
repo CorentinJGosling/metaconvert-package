@@ -113,7 +113,9 @@
 #'
 #' Before the conversion an average-measures estimate or limit can be below -1, and after
 #' it a single-measurement ICC below the lowest value its k allows is set to `NA`. That
-#' value is \eqn{-1/(k - 1)} for a consistency ICC and slightly lower for an agreement ICC.
+#' value is \eqn{-1/(k - 1)} for a consistency ICC.
+#'
+#' For an agreement ICC it is slightly lower when `n_sample` is given, and -1 without it
 #'
 #' ## Scale of the output
 #' Under the default `icc_to_es = "bonett"`, the returned `icc` and `icc_se` are on the
@@ -197,6 +199,10 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   if (missing(icc_ci_lo)) icc_ci_lo <- rep(NA_real_, len)
   if (missing(icc_ci_up)) icc_ci_up <- rep(NA_real_, len)
   icc_type[is.na(icc_type)] <- "agreement"
+  # a size given as text or as a factor stops, naming the argument, where it stopped on R's
+  # own error (jH-03 of the audit of 2026-11-15, as in es_from_cronbach_alpha())
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
+  if (!is.numeric(n_measurements) && !is.logical(n_measurements)) .size_or_na(n_measurements)
 
   # See the note in es_from_cronbach_alpha(): `icc_type` was already recycled
   # here, but the numeric arguments were not, so a scalar `n_sample` or
@@ -641,6 +647,19 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 .icc_rater_words <- paste0("raters?|judges?|observers?|measurements?|measures?|ratings?|",
                            "occasions?|trials?|scores?")
 .icc_type_unit_re <- paste0("^(average|mean|avg)of(the)?([0-9]+|k)?(", .icc_rater_words, ")$")
+# A code whose second term is followed by a word of .icc_rater_words before any closing
+# parenthesis: 'ICC 2, 3 raters', 'ICC(2, 3 raters)', 'ICC(2; 3 raters)', 'ICC 2 (3 raters)',
+# 'ICC(2) 3 raters', 'ICC 2 3 raters', 'ICC 2: 3 raters', 'ICC_2_3_raters', 'ICC 3 (2
+# measurements)'. Its number can be the count of raters of a single-measures ICC(2) as well as
+# the b of ICC(2,3), so the cell is unread (V49) and the ICC is not stepped down (QE = B of the
+# audit of 2026-11-07b, kC-04, which rewrote only the comma spelling without parentheses; jC-02
+# and QJ25 of the audit of 2026-11-15 for the others, read as ICC(2,k) with k = 3 and stepped
+# down 0.90 -> 0.75 in silence). One rule for every spelling: .icc_type_parse() leaves such a
+# cell unread before any reading. A code whose parentheses close after its second term
+# ('ICC(2,3)', 'ICC(2,3) raters') is the code, as Shrout and Fleiss write it, and is read, and
+# so is a code written as one token ('ICC2k raters', the label psych::ICC() prints).
+.icc_rater_code_re <- paste0("(?i)(?<![a-z0-9])icc[^a-z0-9]*[123ac][^a-z0-9]+([0-9]+|k)",
+                             "(?![a-z0-9])[^a-z0-9)]*(", .icc_rater_words, ")(?![a-z0-9])")
 # The unit a part of a compound label names, NA when it names none.
 .icc_type_unit_of <- function(p) {
   u <- unname(.icc_type_unit_only[p])
@@ -678,18 +697,17 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
 # in two (mC-05 of the audit of 2026-11-07: 'ICC2,3' was split into 'ICC2', a
 # single-measurement code, and '3', unread, while 'ICC(2,3)' and 'ICC 2 3' were read as
 # ICC(2,k) with k = 3). Only the punctuation changes, so the key of the cell is the same.
-# A code written without its parentheses whose second term is followed by a word naming raters,
-# judges, measurements or occasions ('ICC 2, 3 raters', 'ICC2, 3 raters') is not rewritten (QE = B
-# of the audit of 2026-11-07b, kC-04): its number can be the count of raters of a single-measures
-# ICC(2) as well as the b of ICC(2,3), so the cell stays unread (V49), as 'ICC(2,1) 3 raters' is.
+# A code whose second term is followed by a word naming raters, judges, measurements or
+# occasions ('ICC 2, 3 raters', 'ICC(2, 3 raters)') is left unread by .icc_type_parse() before
+# this rewriting is read (.icc_rater_code_re, QE = B and QJ25), so the rewriting needs no
+# exception of its own.
 .icc_code_canon <- function(raw) {
   s <- as.character(raw)
-  # with its parentheses: rewritten whatever follows ('ICC(2;3)')
+  # with its parentheses ('ICC(2;3)')
   s <- gsub(paste0("(?i)(?<![a-z0-9])icc\\s*\\(\\s*([123ac])\\s*[,;]\\s*([0-9]+|k)\\s*\\)?",
                    "(?![a-z0-9])"), "ICC(\\1,\\2)", s, perl = TRUE)
-  # without them: not when a word of .icc_rater_words follows the second term
-  gsub(paste0("(?i)(?<![a-z0-9])icc\\s*([123ac])\\s*[,;]\\s*([0-9]+|k)\\s*\\)?(?![a-z0-9])",
-              "(?![^a-z0-9]*(", .icc_rater_words, ")(?![a-z0-9]))"),
+  # without them ('ICC2,3', 'ICC 2;3')
+  gsub("(?i)(?<![a-z0-9])icc\\s*([123ac])\\s*[,;]\\s*([0-9]+|k)\\s*\\)?(?![a-z0-9])",
        "ICC(\\1,\\2)", s, perl = TRUE)
 }
 
@@ -829,6 +847,9 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   k_conflict <- rep(NA_character_, length(raw))
   skip <- c(.icc_type_neutral, .label_blank_keys)
   todo <- which(is.na(out) & !is.na(raw) & nzchar(key) & !key %in% .label_blank_keys)
+  # a code followed by a number and a word naming raters or measurements is unread, in
+  # every spelling (QE = B, QJ25; see .icc_rater_code_re)
+  todo <- setdiff(todo, which(grepl(.icc_rater_code_re, raw, perl = TRUE)))
   # a code without its parentheses ('ICC 2,3') is rewritten before the split (mC-05)
   rawp <- .icc_code_canon(raw)
   for (j in todo) {

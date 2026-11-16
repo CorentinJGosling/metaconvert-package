@@ -83,8 +83,11 @@ es_from_cases_time <- function(n_cases_exp, n_cases_nexp, time_exp, time_nexp,
   # count NaN plus a stray base-R warning (AUDIT-2026-09-07 minor).
   time_exp <- .positive_or_na(time_exp)
   time_nexp <- .positive_or_na(time_nexp)
-  n_cases_exp[!is.na(n_cases_exp) & n_cases_exp < 0] <- NA_real_
-  n_cases_nexp[!is.na(n_cases_nexp) & n_cases_nexp < 0] <- NA_real_
+  # A count that is not a finite number is no count, as a negative one, the rule of
+  # .count_or_na() on the OR / RR routes and of es_from_2x2() on a table: an infinite count
+  # gave logirr = Inf beside a finite SE, rd = -Inf and nnt = 0 (audit 2026-11-15, jC-03).
+  n_cases_exp <- .count_or_na(n_cases_exp)
+  n_cases_nexp <- .count_or_na(n_cases_nexp)
   baseline_rate <- .positive_or_na(baseline_rate)
 
   # IRR (log scale)

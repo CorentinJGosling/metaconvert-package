@@ -30,7 +30,7 @@ of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 sample or the square root of the R-squared of the model. Here it changes only the
 standard error (see Details)}
 
-\item{n_cov_ancova}{Number of covariates in the ANCOVA model}
+\item{n_cov_ancova}{Number of covariates in the ANCOVA model, 0 when missing}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -79,8 +79,8 @@ The SD is already unadjusted, so \code{cov_outcome_r} does not rescale it. It en
 variance, through the factor \eqn{(1 - R^2)} of eq. 12.26 of Borenstein (2009).
 
 A wrong \code{cov_outcome_r} therefore leaves the effect size unchanged but changes its
-standard error, its p-value and its weight. \code{\link[=convert_df]{convert_df()}} warns when \code{cov_outcome_r} is
-missing, not when it is wrong.
+standard error, its p-value and its weight. No check can detect a wrong value, and a row
+without \code{cov_outcome_r} gives no effect size.
 }
 }
 \examples{

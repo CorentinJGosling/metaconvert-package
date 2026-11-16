@@ -139,6 +139,8 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
   )
 
   es$info_used <- "cohen_d"
+  # the rows read as two groups of n_sample / 2 (see .smd_native_arms(), jA-11)
+  attr(es, "arms_from_n_sample") <- .ar$equal_split
   return(es)
 }
 
@@ -155,7 +157,13 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
   if (missing(n_nexp)) n_nexp <- rep(NA_real_, len)
   if (missing(n_sample)) n_sample <- rep(NA_real_, len)
   ar <- .fill_arms(n_exp, n_nexp, n_sample)
-  list(n_exp = .positive_or_na(ar$n_exp), n_nexp = .positive_or_na(ar$n_nexp))
+  # `equal_split`: the two groups are n_sample / 2 each, read from n_sample alone. The routes
+  # return it as attr(, "arms_from_n_sample"), for the note convert_df() writes on such a row
+  # (maintainer's answer QJ11 of 2026-11-16, audit jA-11: the SE, and under r and z the
+  # correlation, assume two equal groups, which the same value entered by the user is told)
+  list(n_exp = .positive_or_na(ar$n_exp), n_nexp = .positive_or_na(ar$n_nexp),
+       equal_split = rep_len(is.na(n_exp) & is.na(n_nexp) & !is.na(ar$n_exp) & !is.na(ar$n_nexp) &
+                               ar$n_exp > 0, len))
 }
 
 #' Convert an adjusted Cohen's d
@@ -165,7 +173,7 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #'   poolable. A d standardized by the residual SD, as ANCOVA software usually reports it,
 #'   must first be multiplied by `sqrt(1 - cov_outcome_r^2)`, or entered through
 #'   [es_from_ancova_md_sd()]
-#' @param n_cov_ancova Number of covariates in the ANCOVA model
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
 #'   groups, or the multiple correlation when the model has several covariates. Here it
 #'   changes only the standard error (see Details)
@@ -197,8 +205,8 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' Borenstein (2009).
 #'
 #' A wrong `cov_outcome_r` therefore leaves the effect size unchanged but changes its
-#' standard error, its p-value and its weight. [convert_df()] warns when `cov_outcome_r` is
-#' missing, not when it is wrong.
+#' standard error, its p-value and its weight. No check can detect a wrong value, and a row
+#' without `cov_outcome_r` gives no effect size.
 #'
 #' ## Degrees of freedom and correlations
 #' The error degrees of freedom are `n_exp + n_nexp - 2 - n_cov_ancova`. They set the
@@ -242,6 +250,9 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted count is 0, as on the ANCOVA routes and as convert_df() reads a blank (jE-03)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("cohen_d_adj", "n_cov_ancova", "cov_outcome_r", "n_exp", "n_nexp", "reverse_d",
@@ -262,6 +273,8 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
   )
 
   es$info_used <- "cohen_d_adj"
+  # the rows read as two groups of n_sample / 2 (see .smd_native_arms(), jA-11)
+  attr(es, "arms_from_n_sample") <- .ar$equal_split
   return(es)
 }
 
@@ -350,5 +363,7 @@ es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer"
   es <- .es_from_d(d = d, n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, smd_var = smd_var)
 
   es$info_used <- "hedges_g"
+  # the rows read as two groups of n_sample / 2 (see .smd_native_arms(), jA-11)
+  attr(es, "arms_from_n_sample") <- .ar$equal_split
   return(es)
 }

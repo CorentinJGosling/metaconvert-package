@@ -29,12 +29,13 @@ location-scale model is refused, because it has no single prediction interval}
 \code{omega_to_es} or \code{icc_to_es} in \code{\link[=convert_df]{convert_df()}}. One of \code{"bonett"} (the default),
 \code{"raw"}, \code{"hakstian_whalen"} or, for an ICC, \code{"fisher_tf"}}
 
-\item{pi_type}{How the prediction interval of an \code{rma} fit is built, passed to
-\code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution with k - 2
-degrees of freedom (Higgins, Thompson & Spiegelhalter, 2009, and Riley et al.,
-2011), and \code{"default"} the interval of metafor. The \code{"simple"} and \code{"t"} types of
-metafor are accepted too, and the argument is ignored when \code{x} is numeric or the
-output of \code{predict()}}
+\item{pi_type}{How the prediction interval of a fit is built, passed to
+\code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution, with k - 2
+degrees of freedom for an \code{rma} fit of k studies (Higgins, Thompson & Spiegelhalter,
+2009, and Riley et al., 2011). \code{"default"} gives the interval of metafor, and the
+\code{"simple"} and \code{"t"} types of metafor are accepted too. The argument is ignored when
+\code{x} is numeric or the output of \code{predict()}, and \code{\link[=reliability_backtransform]{reliability_backtransform()}} gives
+the degrees of freedom of an \code{rma.mv} fit}
 
 \item{n_measurements}{Number k of measurements behind the ICCs, needed by
 \code{method = "fisher_tf"} only. One number for the pool (2 for a test-retest ICC), or
@@ -100,6 +101,11 @@ floor at 0 would hide an extraction problem.
 For an \code{rma} fit, the prediction interval follows \code{pi_type}, a t distribution with
 k - 2 degrees of freedom by default. With the 3 to 10 studies of a typical reliability
 pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}).
+
+Under \code{"riley"} metafor gives the t distribution the number of estimates minus 1 and
+minus 1 per variance component, so k - 2 for an \code{rma} fit. An \code{rma.mv} fit with two
+nested variances therefore has the number of estimates minus 3, and after \code{robust()} it
+has the degrees of freedom of the robust test minus 1 per variance component.
 
 On the Bonett scale its lower bound can also fall below the range of the coefficient,
 and it is returned as computed. With so few studies, report the observed range of the

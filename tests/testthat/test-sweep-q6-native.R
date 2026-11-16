@@ -3,12 +3,16 @@
 # error nor a usable interval gives, through convert_df() + summary(), exactly what the native
 # column gives with the same inputs (cohen_d / hedges_g / pearson_r / fisher_z; cohen_d_adj
 # for an adjusted d or g, a g read as g / J(N - 2 - q); an adjusted r or z with covariates is
-# a partial correlation, read as the same value entered with the SE 1/sqrt(N - 3 - q) of its
-# Fisher z). The input note says so on exactly the rows given an SE, and the record of the
+# a partial correlation: under d, g and or the linreg_t column with n_covariates = q, under r
+# the value entered with the SE (1 - r^2)/sqrt(N - q - 2) and the interval of its Fisher z,
+# under z the value entered with the SE 1/sqrt(N - 3 - q), maintainer's answer QJ1 of
+# 2026-11-16). The input note says so on exactly the rows given an SE, and the record of the
 # route (attr(, "user_no_se")) says what each row became. Read from the package: every measure
 # convert_df() accepts, every label the user routes read as d, g, r or z, every value of the
-# options the conversions take; the grid of sizes and of missing SEs is reduced to keep the
-# file under a minute.
+# options the conversions take, each under the measures it changes (audit 2026-11-15, jA-09:
+# the values were spread over the measures by position, so lipsey_cooper ran under d, cooper
+# under r and mathur without its inputs, and none of them was compared); the grid of sizes and
+# of missing SEs is reduced to keep the file under a minute.
 skip_on_cran()
 
 .sq <- function(e) suppressWarnings(suppressMessages(e))
@@ -30,9 +34,11 @@ skip_on_cran()
   add <- function(type, label, size, sev, scope, cov = TRUE) {
     k <- length(rows) / 2 + 1
     sz <- .s_sizes[[size]]; v <- .s_vals[[type]]
+    # (the inputs of cor_to_smd = "mathur" on every row, read only under that option)
     base <- list(pair = k, type = type, label = label, size = size, sev = sev, scope = scope,
                  cov = cov, n_exp = sz[1], n_nexp = sz[2], n_sample = sz[3],
-                 cov_outcome_r = if (cov) 0.5 else NA_real_, n_cov_ancova = if (cov) 2 else NA_real_)
+                 cov_outcome_r = if (cov) 0.5 else NA_real_, n_cov_ancova = if (cov) 2 else NA_real_,
+                 unit_increase_iv = 1, sd_iv = 2)
     sfx <- if (scope == "crude") "crude" else "adj"
     u <- base; u$role <- "user"
     u[[paste0("user_es_", sfx)]] <- v
@@ -50,11 +56,24 @@ skip_on_cran()
     } else if (!cov) {
       nt[[.s_native[[type]]]] <- v
     } else {
-      # a partial correlation (QB): the same value with the SE of its Fisher z, 1/sqrt(N - 3 - q)
-      zse <- if (!is.na(N) && N - 5 > 0) 1 / sqrt(N - 5) else NA_real_
-      nt$user_es_adj <- v
-      nt$user_es_original_measure_adj <- type
-      nt$user_se_adj <- if (type == "z") zse else zse * (1 - v^2)
+      # a partial correlation (QB, QJ1), q = 2: under d, g and or the linreg_t column (crude),
+      # under r the value with the SE (1 - r^2)/sqrt(N - q - 2) and the back-transformed
+      # interval of 1/sqrt(N - 3 - q), under z the value with the SE 1/sqrt(N - 3 - q)
+      ok <- !is.na(N) && N - 5 > 0
+      r <- if (type == "z") tanh(v) else v
+      zse <- if (ok) 1 / sqrt(N - 5) else NA_real_
+      if (measure == "r") {
+        nt$user_es_adj <- r
+        nt$user_es_original_measure_adj <- "r"
+        nt$user_se_adj <- if (ok) (1 - r^2) / sqrt(N - 4) else NA_real_
+        nt$user_ci_lo_adj <- tanh(atanh(r) - qnorm(.975) * zse)
+        nt$user_ci_up_adj <- tanh(atanh(r) + qnorm(.975) * zse)
+      } else if (!measure %in% c("d", "g", "or")) {
+        nt$user_es_adj <- if (type == "z") v else atanh(r)
+        nt$user_es_original_measure_adj <- "z"
+        nt$user_se_adj <- zse
+      }
+      # (under d, g and or the expected values are those of es_from_linreg_t(), see .s_partial())
     }
     rows[[length(rows) + 1]] <<- u
     rows[[length(rows) + 1]] <<- nt
@@ -90,17 +109,49 @@ skip_on_cran()
   as.numeric(c(s[[paste0("es", sf)]][i[1]], s[[paste0("se", sf)]][i[1]],
                s[[paste0("es_ci_lo", sf)]][i[1]], s[[paste0("es_ci_up", sf)]][i[1]]))
 }
+# The d, g and OR of a partial correlation (QJ1), as the native route of partial correlations
+# gives them, es_from_linreg_t() with n_covariates = 2 (it sits in the hierarchy of rp / zp only,
+# so it is called here): r with the SE (1 - r^2)/sqrt(N - q - 2), Mathur's d on 1/(N - 3 - q)
+.s_partial <- function(u, measure, opts) {
+  r <- if (u$type == "z") tanh(.s_vals[["z"]]) else .s_vals[["r"]]
+  N <- sum(c(u$n_exp, u$n_nexp))
+  if (is.na(N)) N <- u$n_sample
+  if (is.na(N) || N - 5 <= 0) return(rep(NA_real_, 4))
+  x <- .sq(es_from_linreg_t(linreg_t = r * sqrt(N - 4) / sqrt(1 - r^2), n_sample = u$n_sample,
+                            n_exp = u$n_exp, n_nexp = u$n_nexp, n_covariates = 2,
+                            cor_to_smd = if (is.null(opts$cor_to_smd)) "viechtbauer" else opts$cor_to_smd,
+                            unit_type = if (is.null(opts$unit_type)) "raw_scale" else opts$unit_type,
+                            unit_increase_iv = 1, sd_iv = 2))
+  col <- if (measure == "or") "logor" else measure
+  v <- as.numeric(x[1, paste0(col, c("", "_se", "_ci_lo", "_ci_up"))])
+  if (measure == "or") v[-2] <- exp(v[-2])
+  v
+}
 .s_same <- function(a, b) all((is.na(a) & is.na(b)) |
                                 (!is.na(a) & !is.na(b) & abs(a - b) <= 1e-9 * pmax(1, abs(b))))
 
-# value mismatches, note mismatches and record mismatches of one run
-.s_run <- function(measure, ci = TRUE, layout = "wide", opts = list(), full = TRUE) {
-  df <- .s_build(measure, full)
+# value mismatches, note mismatches and record mismatches of one run. `sets`: settings of the
+# formula options, each given to a copy of the rows as per-row columns (the columns convert_df()
+# reads row by row), so that one run reads every setting
+.s_run <- function(measure, ci = TRUE, layout = "wide", opts = list(), full = TRUE, sets = NULL) {
+  df <- if (is.null(sets)) .s_build(measure, full) else {
+    parts <- lapply(seq_along(sets), function(j) {
+      b <- .s_build(measure, full)
+      b$pair <- b$pair + 10000 * j
+      for (nm in names(sets[[j]])) b[[nm]] <- sets[[j]][[nm]]
+      b$set_txt <- paste(names(sets[[j]]), unlist(sets[[j]]), collapse = " ")
+      b$study_id <- paste0(b$role, "_", b$pair)
+      b
+    })
+    nm <- unique(unlist(lapply(parts, names)))
+    do.call(rbind, lapply(parts, function(b) { b[setdiff(nm, names(b))] <- NA; b[nm] }))
+  }
   cargs <- c(list(x = df, measure = measure, verbose = FALSE, correct_inputs = ci), opts)
   if (layout == "nosplit") cargs$split_adjusted <- FALSE
   if (layout == "long") cargs$format_adjusted <- "long"
   res <- .sq(do.call(convert_df, cargs))
-  s <- .sq(summary(res, flag_options = list(enable_cross_row = FALSE)))
+  # (the values only: the notes are read in attr(, "input_validation"), so no flags nor guidance)
+  s <- .sq(summary(res, flags = FALSE, guidance = FALSE))
   iv <- attr(res, "input_validation")
   rec <- attr(res, "user_no_se")
   adj_read <- any(vapply(unclass(res), function(fr) "user_input_adj" %in% fr$info_used, logical(1)))
@@ -108,12 +159,20 @@ skip_on_cran()
   for (p in unique(df$pair)) {
     u <- df[df$pair == p & df$role == "user", ]
     vu <- .s_get(s, layout, u$study_id, u$scope)
-    # an adjusted r or z without covariates is read as the crude pearson_r / fisher_z column
+    # an adjusted r or z without covariates is read as the crude pearson_r / fisher_z column,
+    # one with covariates under d, g and or as the crude linreg_t column
     n_scope <- if (u$scope == "adj" && u$type %in% c("r", "z") && !u$cov) "crude" else u$scope
-    vn <- .s_get(s, layout, paste0("native_", p), n_scope)
+    # (the formula options of the row: its columns, else the run's arguments)
+    o_row <- opts
+    for (nm in intersect(c("cor_to_smd", "unit_type"), names(u))) {
+      if (!is.na(u[[nm]])) o_row[[nm]] <- u[[nm]]
+    }
+    vn <- if (u$scope == "adj" && u$type %in% c("r", "z") && u$cov && measure %in% c("d", "g", "or")) {
+      .s_partial(u, measure, o_row)
+    } else .s_get(s, layout, paste0("native_", p), n_scope)
     exp_na <- measure %in% c("dw", "gw", "mdw")
-    tag <- sprintf("%s ci=%s %s | %s '%s' %s %s %s cov=%s", measure, ci, layout, u$type, u$label,
-                   u$size, u$sev, u$scope, u$cov)
+    tag <- sprintf("%s ci=%s %s | %s '%s' %s %s %s cov=%s%s", measure, ci, layout, u$type, u$label,
+                   u$size, u$sev, u$scope, u$cov, if ("set_txt" %in% names(u)) paste(" |", u$set_txt) else "")
     if (!(if (exp_na) all(is.na(vu)) else .s_same(vu, vn))) bad <- c(bad, paste("VALUE", tag))
     ui <- which(df$study_id == u$study_id)
     sfx <- if (u$scope == "adj") "adj" else "crude"
@@ -149,13 +208,27 @@ test_that("Q6 sweep, other: every other measure convert_df() accepts gives the u
   expect_identical(head(bad, 20), character(0))
 })
 
-test_that("Q6 sweep, opts: every value of the options the conversions read", {
-  sets <- c(lapply(.s_opts$smd_var, function(v) list(smd_var = v)),
-            lapply(.s_opts$smd_to_cor, function(v) list(smd_to_cor = v)),
-            lapply(.s_opts$cor_to_smd, function(v) list(cor_to_smd = v)),
-            list(list(cor_to_smd = "mathur", unit_type = "sd")))
-  ms <- c("d", "g", "r", "z", "or")
+test_that("Q6 sweep, opts: every value of the options the conversions read, under each measure it changes (jA-09)", {
+  # smd_to_cor changes the correlations of a d or g, cor_to_smd the d, g and OR of a
+  # correlation (Mathur's with its inputs, which every row carries), smd_var the SE of a d or g
+  changes <- list(smd_to_cor = c("r", "z"), cor_to_smd = c("d", "g", "or"), smd_var = c("d", "g"))
+  vals <- .s_opts[names(changes)]
+  # synonyms of one formula are one value (hedges_olkin, hedges-olkin, viechtbauer)
+  vals$smd_var <- vals$smd_var[!duplicated(metaConvert:::.smd_var_canonical(vals$smd_var))]
+  # one run per measure, each setting that changes it given to a copy of the rows as per-row
+  # columns: 19 settings over 5 measures
+  ms <- unique(unlist(changes))
   bad <- character(0)
-  for (k in seq_along(sets)) bad <- c(bad, .s_run(ms[(k - 1) %% length(ms) + 1], opts = sets[[k]], full = FALSE))
+  n_sets <- 0
+  for (m in ms) {
+    sets <- list()
+    for (opt in names(changes)) if (m %in% changes[[opt]]) for (v in vals[[opt]]) {
+      sets[[length(sets) + 1]] <- stats::setNames(list(v), opt)
+    }
+    if (m %in% changes$cor_to_smd) sets[[length(sets) + 1]] <- list(cor_to_smd = "mathur", unit_type = "sd")
+    n_sets <- n_sets + length(sets)
+    bad <- c(bad, .s_run(m, full = FALSE, sets = sets))
+  }
+  expect_true(n_sets >= 18)
   expect_identical(head(bad, 20), character(0))
 })

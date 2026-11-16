@@ -228,9 +228,9 @@
 #'
 #' | Option | Default | Effect |
 #' |---|---|---|
-#' | `dispersion_max_smd`, `dispersion_max_r`, `dispersion_max_logor` | 0.5, 0.15, 1.0 | Largest deviation of the estimates from their median, for the SMDs, r and the log ratios. md, mdw and nnt are not checked, because each study has its own units |
-#' | `diff_max_smd`, `diff_max_r`, `diff_max_logor` | 1.0, 0.3, 2.0 | Largest difference between the smallest and the largest estimate |
-#' | `overlap_min` | 0.85 | Smallest overlap of their confidence intervals. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference |
+#' | `dispersion_max_smd`, `dispersion_max_r`, `dispersion_max_logor` | 0.5, 0.15, 1.0 | Largest deviation of the estimates from their median, for the SMDs, r and the log ratios. The other measures use the SMD value. md, mdw and nnt are not checked, because each study has its own units |
+#' | `diff_max_smd`, `diff_max_r`, `diff_max_logor` | 1.0, 0.3, 2.0 | Largest difference between the smallest and the largest estimate, read by measure as the deviation above |
+#' | `overlap_min` | 0.85 | Smallest overlap of their confidence intervals, between 0 and 1. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference. Two intervals that do not overlap at all are reported without these two conditions |
 #' | `overlap_min_diff_smd`, `overlap_min_diff_r`, `overlap_min_diff_logor`, `overlap_min_diff_prop`, `overlap_min_diff_rel` | 0.1, 0.03, 0.05, 0.01, 0.05 | Smallest difference between two estimates for their intervals to be compared. The last one applies to mean differences, as a share of the larger value |
 #' | `se_route_ratio_max`, `se_route_ratio_max_empty_cell` | 2, 3 | Largest ratio between the SEs of two methods of a row. The second applies to a 2x2 table with an empty cell |
 #' | `pool_sd_diff_max` | 0.2 | With `pool_sd = FALSE`, a note gives the d or g of the pre/post means or mean changes of two groups under both settings of `pool_sd` when they differ in sign or by more than this value. `Inf` switches the note off |
@@ -397,7 +397,7 @@
 #' | Column | Content |
 #' |---|---|
 #' | `es*` | Main effect size |
-#' | `se*` | Its standard error |
+#' | `se*` | Its standard error. For `"or"`, `"rr"`, `"irr"` and `"hr"` it is the standard error of the log ratio, so pool the logarithm of `es` with it |
 #' | `es_ci_lo*`, `es_ci_up*` | Bounds of its 95% CI |
 #' | `se_source*` | For alpha, omega, icc and sem only, the source of the standard error. `"closed_form"` means computed from the sample size and the number of items or measurements (`"df"` for an SEM). The other values are `"reported_se"`, `"reported_ci"` and `"user_input"` |
 #'
@@ -412,8 +412,12 @@
 #' | `min_es_se*`, `max_es_se*` | Their standard errors |
 #' | `min_es_ci_lo*`, `min_es_ci_up*`, `max_es_ci_lo*`, `max_es_ci_up*` | Bounds of their 95% CIs |
 #' | `diff_min_max*` | Difference between the largest and the smallest estimate |
-#' | `overlap_min_max*` | Percentage of overlap of their 95% CIs |
+#' | `overlap_min_max*` | Overlap of their 95% CIs, as a proportion between 0 and 1 |
 #' | `dispersion_es*` | Largest absolute deviation of the estimates from their median |
+#'
+#' On a row with one method, these columns hold a sentence instead of a number. In a
+#' dataset with such rows they are text, so convert them with `as.numeric()` before a
+#' calculation.
 #'
 #' ## Flags, summaries and guidance
 #'

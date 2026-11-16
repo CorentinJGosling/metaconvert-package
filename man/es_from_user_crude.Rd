@@ -52,8 +52,9 @@ on the log scale}
 
 \item{user_ci_up_crude}{Upper bound of the 95\% CI of the effect size}
 
-\item{user_es_target_measure_crude}{Effect size measure of the output. \code{\link[=convert_df]{convert_df()}}
-sets it to its \code{measure} argument}
+\item{user_es_target_measure_crude}{Effect size measure of the output, one of the
+measures of \code{\link[=convert_df]{convert_df()}}, which sets it to its \code{measure} argument. A ratio named on
+either scale (\code{"or"} or \code{"logor"}) gives its columns on the log scale}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -106,10 +107,11 @@ rule of \code{alpha_to_es} applies for \code{measure = "omega"}}
 standard error of a d or g from a mean difference or from the group sizes}
 
 \item{sd_iv}{SD of the independent variable, for \code{cor_to_smd = "mathur"} (see
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is not used, with a warning}
 
 \item{unit_increase_iv}{Size of the increase in the independent variable that Cohen's
-d describes, for \code{cor_to_smd = "mathur"}}
+d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is not
+used, with a warning}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
 \code{cor_to_smd = "mathur"}}
@@ -167,20 +169,26 @@ CI on the natural scale
 A measure the function cannot build from the type entered is returned as \code{NA}. With
 \code{guidance = TRUE}, \code{summary()} names the columns that would give an estimate.\tabular{ll}{
    Type entered \tab Measures given \cr
-   d \tab d, g, r, z, logor and dw \cr
-   g \tab d, g, r, z, logor and gw \cr
+   d \tab d, dw and logor. Also g, r and z when \code{n_sample} or \code{n_exp} and \code{n_nexp} are given \cr
+   g \tab g and gw. Also d, r, z and logor when \code{n_sample} or \code{n_exp} and \code{n_nexp} are given \cr
    md \tab md and mdw. Also d, g, r, z and logor when \code{n_exp} and \code{n_nexp} are given \cr
-   r, z \tab d, g, r, z and logor \cr
-   dw, gw \tab dw, gw, d and g \cr
+   r, z \tab r and z. Also d, g and logor when \code{n_sample} or \code{n_exp} and \code{n_nexp} are given \cr
+   dw \tab dw and d. Also gw and g when \code{n_exp} or \code{n_sample} is given \cr
+   gw \tab gw and g. Also dw and d when \code{n_exp} or \code{n_sample} is given \cr
    mdw \tab mdw and md \cr
-   or, logor \tab or, d, g, r and z. Also rr, nnt and rd with the inputs listed in \code{\link[=es_from_or_se]{es_from_or_se()}} \cr
+   or, logor \tab or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in \code{\link[=es_from_or_se]{es_from_or_se()}} \cr
    rr, logrr \tab rr. Also or, nnt and rd with the inputs listed in \code{\link[=es_from_rr_se]{es_from_rr_se()}} \cr
    rd, nnt \tab rd and nnt. Also or and rr when \code{baseline_risk} is given \cr
    irr, logirr, hr, loghr \tab The value itself, without conversion \cr
    rp, zp \tab rp and zp \cr
-   prop, alpha, omega, icc, sem, logvr, logcvr \tab The value itself, under the same measure only. Under any other measure it is \code{NA} with a warning \cr
+   prop, alpha, omega, icc, logvr, logcvr \tab The value itself, under the same measure only. Under any other measure it is \code{NA} with a warning \cr
+   sem \tab The value itself in a direct call. \code{\link[=convert_df]{convert_df()}} reads no \code{user_es_crude} under \code{measure = "sem"}, where the SEM of a study goes in \code{sem} \cr
 }
 
+
+A g entered without any sample size gives no d, because the correction of Hedges cannot
+be removed without them. For the same reason a dw gives no gw without \code{n_exp} or
+\code{n_sample}, and a gw no dw.
 
 An mdw gives no standardized mean difference. To standardize it between groups, enter
 it as md with \code{n_exp} and \code{n_nexp}.

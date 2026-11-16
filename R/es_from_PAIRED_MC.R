@@ -46,12 +46,11 @@
 #'
 #' ## Computation
 #' The mean changes and their SDs are passed to [es_from_means_sd_pre_post()] as follow-up
-#' means and SDs, with baseline means and SDs of 0. The two settings of `pool_sd` are the
-#' \eqn{d_{ppc1}} and \eqn{d_{ppc2}} of Morris (2008), described on that page.
+#' means and SDs, with baseline means and SDs of 0. With `pool_sd = FALSE` each group is
+#' standardized by the SD of its own change, and with `pool_sd = TRUE` by one SD of the
+#' change pooled across the groups.
 #'
 #' @references
-#' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
-#'
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
 #' @return
@@ -289,9 +288,9 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
 #'   only the standard error, by about 10% with 10 participants and less than 2% from 50
-#' @param max_asymmetry Tolerance, in percent, for the asymmetry of a reported 95% CI
-#'   around its mean (default 10). A larger asymmetry raises a warning and does not change
-#'   the computation
+#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
+#'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
+#'   raises a warning and does not change the computation
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
@@ -374,6 +373,13 @@ es_from_mean_change_ci <- function(mean_change_exp,
     func_name = "es_from_mean_change_ci"
   )
 
+  # The intervals are checked here, under the names the caller typed: the pre/post route
+  # named the follow-up mean it receives each change as (audit 2026-11-15, jE-06).
+  .warn_ci_asymmetry(mean_change_exp, mean_change_ci_lo_exp, mean_change_ci_up_exp,
+                     "mean_change_exp", max_asymmetry)
+  .warn_ci_asymmetry(mean_change_nexp, mean_change_ci_lo_nexp, mean_change_ci_up_nexp,
+                     "mean_change_nexp", max_asymmetry)
+
   es <- es_from_means_ci_pre_post(
     mean_pre_exp = rep(0, length(mean_change_exp)),
     mean_pre_ci_lo_exp = rep(0, length(mean_change_exp)),
@@ -393,7 +399,7 @@ es_from_mean_change_ci <- function(mean_change_exp,
     smd_var = smd_var,
     pre_post_to_smd = pre_post_to_smd,
     pool_sd = pool_sd,
-    max_asymmetry = max_asymmetry,
+    max_asymmetry = Inf,
     reverse_means_pre_post = reverse_mean_change
   )
 

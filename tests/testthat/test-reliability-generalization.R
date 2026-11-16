@@ -418,7 +418,11 @@ test_that("omega_estimator normalises the synonyms a reviewer would actually typ
   expect_equal(n("Schmid-Leiman"), "efa_schmid_leiman")
   expect_equal(n("PCA"), "first_pc")
   expect_equal(n("first PF"), "first_pf")
-  expect_equal(n("CFA"), "cfa_1factor")
+  # 'CFA' alone does not say which confirmatory model was fitted (one factor, correlated
+  # factors, higher order, bifactor), so it is no longer read as the one-factor model (QJ10
+  # of the audit of 2026-11-15): unread, 'unspecified'
+  expect_equal(n("CFA"), "unspecified")
+  expect_equal(n("one-factor CFA"), "cfa_1factor")
   expect_equal(n("not reported"), "unspecified")
   # psych::omega() defaults to EFA + Schmid-Leiman, so the package name determines it
   expect_equal(n("psych_omega"), "efa_schmid_leiman")

@@ -46,7 +46,7 @@ install.packages("metaConvert")
 
 ``` r
 library(metaConvert)
-# every column the package recognises, for Hedges' g
+# the columns that can estimate a Hedges' g, with a description of each
 data_extraction_sheet(measure = "g", extension = "data.frame")
 # compute Hedges' g on the example dataset, then keep one estimate per row
 res <- convert_df(df.haza, measure = "g")

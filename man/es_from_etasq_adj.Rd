@@ -25,7 +25,7 @@ for an ANCOVA term (SPSS, \code{car}, \code{effectsize}). Do not enter the class
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
-\item{n_cov_ancova}{Number of covariates in the ANCOVA model}
+\item{n_cov_ancova}{Number of covariates in the ANCOVA model, 0 when missing}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
 groups, or the multiple correlation when the model has several covariates. It is the R

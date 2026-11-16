@@ -94,11 +94,12 @@ test_that("kB-10 (QC): when an arm exceeds n_sample but the margins add up to th
   expect_equal(s$se_crude, 0.3 * sqrt(3) / pi * J(98), tolerance = 1e-8)
   iv <- .f3iv(d, "g")
   # re-pinned on 2026-11-13: only n_sample is set to missing, the arm is kept with the margins
-  # (the maintainer's answer to question 1 of F3)
-  expect_match(iv, paste0("[INVALID] Inconsistent input: 'n_exp' > 'n_sample', 'n_sample' set to missing. ",
-                          "'n_cases' + 'n_controls' = 100 = 'n_exp' + 'n_nexp': the margins and the two arms agree, ",
-                          "so the 'n_sample' entered (55) is the value at odds with them, and the arms and the ",
-                          "margins are kept"), fixed = TRUE)
+  # (the maintainer's answer to question 1 of F3); re-pinned on 2026-11-16: the 'n_sample' entered
+  # is set aside and the total of the arms is used in its place (QJ24 of the audit of the diff
+  # 0e78fae..0222fd2, jB-01)
+  expect_match(iv, paste0("[INVALID] Inconsistent input: 'n_sample' = 55, but 'n_cases' + 'n_controls' = 100 = ",
+                          "'n_exp' + 'n_nexp'. The margins and the two arms agree, so the 'n_sample' entered is set ",
+                          "aside and the total of the arms is used"), fixed = TRUE)
   # the margins still go with the refused total when they do not add up to the arms (mB-04)
   d2 <- d; d2$n_cases <- 30; d2$n_controls <- 25
   expect_match(.f3iv(d2, "g"), "as are 'n_cases' and 'n_controls', from which a total would be rebuilt", fixed = TRUE)
@@ -139,14 +140,17 @@ test_that("kM-11 (QI = A): a baseline SD repeated on both arms is [INFO] when th
                           "digits can repeat by chance between two correlated timepoints, but verify the endpoint ",
                           "(post-treatment) SDs were not overwritten with the baseline SDs"), fixed = TRUE)
   expect_false(.f3has(iv, "[UNUSUAL] Baseline SD copied"))
-  # [UNUSUAL] otherwise: an SD of 3 significant digits on one arm, or a tied arm repeating a mean of
-  # 3 significant digits or more (row 2 re-pinned on 2026-11-13 from 20 -> 20 to 20.5 -> 20.5: the
-  # maintainer's answer to question 2 of F3 reads a repeated mean by its significant digits)
+  # [UNUSUAL] otherwise: an SD of 3 significant digits on one arm (row 2 re-pinned on 2026-11-13 from
+  # 20 -> 20 to 20.5 -> 20.5: the maintainer's answer to question 2 of F3 read a repeated mean by its
+  # significant digits; re-pinned on 2026-11-16, QJ12 of the audit of the diff 0e78fae..0222fd2,
+  # jB-06: a repeated mean counts only when the SD of its arm is 100 printing units of it or more,
+  # and 20.5 beside an SD of 5 is 50 units of 0.1, so row 2 is a note)
   v <- .f3vid(data.frame(mean_pre_sd_exp = c(12.5, 5, 6.25), mean_sd_exp = c(12.5, 5, 6.25),
                          mean_pre_sd_nexp = c(6, 6, 5.8), mean_sd_nexp = c(6, 6, 5.8),
                          mean_pre_exp = c(20, 20.5, 24.5), mean_exp = c(15, 20.5, 24.5),
                          mean_pre_nexp = c(21, 21, 25.3), mean_nexp = c(19, 19, 25.3)), "md")
-  for (i in 1:3) expect_true(startsWith(v[i], "[UNUSUAL] Baseline SD copied into endpoint slot"), info = i)
+  for (i in c(1, 3)) expect_true(startsWith(v[i], "[UNUSUAL] Baseline SD copied into endpoint slot"), info = as.character(i))
+  expect_true(startsWith(v[2], "[INFO] Baseline SD repeated in the endpoint slot"))
   expect_match(v[3], "both group means are identical across timepoints", fixed = TRUE)
   # a lone arm keeps the wording of Q9
   v1 <- .f3vid(data.frame(mean_pre_sd_exp = 0.85, mean_sd_exp = 0.85, mean_pre_sd_nexp = 1, mean_sd_nexp = 1.1), "md")

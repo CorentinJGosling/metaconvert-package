@@ -40,12 +40,14 @@ test_that("a user g with n_sample only is not re-corrected by J", {
     expect_equal(arm[[k]], both[[k]], tolerance = 1e-12, info = k)
   expect_equal(both$g, 0.5)
 
-  # no sample size at all: passthrough with J = 1, unchanged
+  # no sample size at all: the g is kept, and it gives no d, because Hedges' correction cannot
+  # be removed without the sizes (maintainer's answer QJ3 = A of 2026-11-16, audit jD-12; the d
+  # was the g unchanged, J = 1)
   none <- .quiet(es_from_user_crude(user_es_original_measure_crude = "g",
                                     user_es_crude = 0.5, user_se_crude = 0.2,
                                     user_es_target_measure_crude = "g"))
   expect_equal(none$g, 0.5)
-  expect_equal(none$d, 0.5)
+  expect_true(is.na(none$d))
 
   # the adjusted route shares the dispatcher
   adj <- .quiet(es_from_user_adj(user_es_original_measure_adj = "g",

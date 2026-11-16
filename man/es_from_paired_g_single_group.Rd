@@ -73,6 +73,7 @@ Convert the within-group Hedges' g of a single group
 The function reads a within-group Hedges' g reported by a study and returns a
 within-group Cohen's d (dw) and Hedges' g (gw). The reported g is converted to a
 Cohen's d, and the calculations of \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} are applied
+(Morris and DeShon, 2002)
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
 
 The function assumes the correction of a within-group effect, on \eqn{n\_exp - 1}
@@ -91,6 +92,4 @@ es_from_paired_g_single_group(
 }
 \references{
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 }

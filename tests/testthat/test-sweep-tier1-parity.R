@@ -2,12 +2,18 @@
 ## 079b3b0..0e78fae, corrector F3; from audit/2026-11-07-diff-audit/scripts/main/10_tier1_route_parity.R).
 ## A value that .validate_input_data() sets to missing must not give, in a direct call of an
 ## exported route, a number that the missing value does not give. The rules are read from the
-## code: .positive_columns(), the tables .sd_columns, .se_columns, .bounded_columns and ratio_p
+## code: .positive_columns(), .bounded_columns(), the tables .sd_columns, .se_columns and ratio_p
 ## of .validate_input_data(), and its for-loops over a literal list of columns that write an
 ## [INVALID] "set to missing" message (a loop whose message this file does not know fails the
-## first block, so a new rule cannot escape the sweep). The routes are every exported
-## es_from_* / es_variab_* function taking the column as a formal (the two user routes have
-## their own sweeps). Guard pin: it found nothing undecided on 0e78fae and passes there too.
+## first block). Every [INVALID] message of .validate_input_data() is read from its body too, a
+## loop, an if () block or a closure alike, and must be one this file classifies
+## (.par_openings): a new rule fails the first block until it is read here, whatever its form
+## (audit of the diff 0e78fae..0222fd2, jB-11: an if () block escaped). The rules on two inputs
+## that a route guards itself (an ICC below the floor of its number of measurements, a phi or a
+## chi-square its margins cannot attain, quantiles out of order) have a case of their own
+## (.par_pairs, third block). The routes are every exported es_from_* / es_variab_* function
+## taking the column as a formal (the two user routes have their own sweeps). Guard pin: it
+## found nothing undecided on 0e78fae and passes there too.
 
 skip_on_cran()
 
@@ -68,11 +74,88 @@ skip_on_cran()
   list(sig = "with the group as the only predictor a standardized coefficient", col = "beta_std",
        value = c(1, 1.2)))
 
+# Every [INVALID] message the body of .validate_input_data() writes (its string literals that
+# start with "[INVALID]"), by the start of its text, and how this sweep reads it. A message that
+# starts with none of these fails the first block. "single": a rule on one input, read by
+# .par_rules() above (the tables, the loops, the two if () rules, V51); "pair": a rule on two
+# inputs, with a case in .par_pairs below; the others are said why they have no route case.
+.par_openings <- c(
+  "[INVALID] Negative input:" = "single",
+  "[INVALID] Zero sample size:" = "single",
+  "[INVALID] Zero person-time:" = "single",
+  "[INVALID] Zero %s: '%s' = 0" = "single",
+  "[INVALID] Perfect correlation:" = "single",
+  "[INVALID] Out-of-range eta-squared:" = "single",
+  "[INVALID] Out-of-range %s:" = "single",
+  "[INVALID] Non-finite input:" = "single",
+  "[INVALID] Degenerate covariate-outcome correlation:" = "single",
+  "[INVALID] 'beta_std' =" = "single",
+  "[INVALID] '%s' = 0: a p-value of 0" = "single",
+  "[INVALID] '%s' = 1: the standard error is read as" = "single",
+  "[INVALID] Impossible ICC for" = "pair",
+  "[INVALID] 'phi' =" = "pair",
+  "[INVALID] 'chisq' =" = "pair",
+  "[INVALID] 'chisq_pval' =" = "pair",
+  "[INVALID] Non-monotonic quantile summary for" = "pair",
+  # an interval or a bar: the routes read its width (a transposed interval is the same
+  # interval) and refuse a zero width, pinned by test-input-guards.R and test-zero-se.R
+  "[INVALID] Inverted CI for" = "interval",
+  "[INVALID] Value outside CI for" = "interval",
+  "[INVALID] Zero-width" = "interval",
+  # group sizes, margins and cells against one another: every route reads a size of 0 or
+  # fewer as missing (Q-P2-1, the size sweep of test-input-guards.R)
+  "[INVALID] Inconsistent input:" = "sizes",
+  "[INVALID] 2x2 inconsistency:" = "sizes",
+  "[INVALID] '%s' and '%s' set to missing: the 2x2 cells" = "sizes",
+  "[INVALID] Empty group:" = "sizes",
+  "[INVALID] ANCOVA residual df <= 0:" = "sizes",
+  "[INVALID] %s = 1: the SD of a single participant" = "sizes",
+  # the value is kept (warn only): nothing is set to missing
+  "[INVALID] Mean outside its reported range" = "kept",
+  "[INVALID] Value outside the possible range of the score" = "kept",
+  "[INVALID] SD larger than the possible range of the score" = "kept",
+  "[INVALID] Mean change beyond the possible range of the score" = "kept",
+  "[INVALID] Range/SD ratio arithmetically impossible" = "kept",
+  "[INVALID] Proportion inconsistent with counts" = "kept",
+  "[INVALID] Scale mean outside its own range" = "kept",
+  # labels, counts and ranges that no route reads as a value (the reliability routes read
+  # the number of measurements and items through their own guards)
+  "[INVALID] 'icc_type' value" = "label",
+  "[INVALID] 'n_measurements' =" = "label",
+  "[INVALID] Average-measures ICC needs" = "label",
+  "[INVALID] 'sdc_level' =" = "label",
+  "[INVALID] '%s' = %g: %s, so no standard error" = "label",
+  "[INVALID] '%s' = %g: %s. The row is pooled" = "label",
+  "[INVALID] 'n_response_categories' =" = "label",
+  "[INVALID] Item score range empty or inverted" = "label",
+  "[INVALID] Possible score range empty or inverted" = "label")
+
+# The rules on two inputs, each with a route that refuses the combination itself: the
+# impossible combination must give no poolable estimate that the inputs Tier 1 sets to missing
+# (`na`) do not give. Values: an ICC of -0.8 at three measurements (floor -1/2 for a
+# consistency ICC); a phi of 0.9 at 40 / 60 and 31 / 69 out of 100 (largest phi
+# sqrt(0.31 x 0.6 / (0.69 x 0.4)) = 0.821), the chi-square it implies and a p-value below it;
+# quartiles, a minimum or a maximum out of order (V24 sets the quantiles of the group to missing).
+.par_pairs <- list(
+  list(rule = "Impossible ICC for", route = "es_from_icc", na = "icc",
+       args = list(icc = -0.8, n_sample = 50, n_measurements = 3, icc_type = "consistency")),
+  list(rule = "'phi' =", route = "es_from_phi", na = "phi", args = list(phi = 0.9)),
+  list(rule = "'chisq' =", route = "es_from_chisq", na = "chisq", args = list(chisq = 81)),
+  list(rule = "'chisq_pval' =", route = "es_from_chisq_pval", na = "chisq_pval", args = list(chisq_pval = 1e-19)),
+  list(rule = "Non-monotonic quantile summary for", route = "es_from_med_quarts",
+       na = c("q1_exp", "med_exp", "q3_exp"), args = list(q1_exp = 8, med_exp = 10, q3_exp = 9)),
+  list(rule = "Non-monotonic quantile summary for", route = "es_from_med_min_max",
+       na = c("min_exp", "med_exp", "max_exp"), args = list(min_exp = 4, med_exp = 10, max_exp = 9)),
+  list(rule = "Non-monotonic quantile summary for", route = "es_from_med_min_max_quarts",
+       na = c("min_exp", "q1_exp", "med_exp", "q3_exp", "max_exp"),
+       args = list(min_exp = 9, q1_exp = 8, med_exp = 10, q3_exp = 12, max_exp = 16)))
+
 .par_rules <- function() {
   ns <- asNamespace("metaConvert")
   b <- body(get(".validate_input_data", envir = ns))
-  tabs <- list(); loops <- list()
+  tabs <- list(); loops <- list(); lits <- character(0)
   walk <- function(e) {
+    if (is.character(e) && length(e) == 1L && !is.na(e) && startsWith(e, "[INVALID]")) lits <<- c(lits, e)
     if (!is.call(e)) return(invisible())
     h <- e[[1]]
     if (identical(h, as.name("<-")) && is.name(e[[2]]) &&
@@ -94,6 +177,11 @@ skip_on_cran()
     invisible()
   }
   walk(b)
+  # the bounded columns are read from .bounded_columns(), a function since 2026-11-16 (H-C5-3,
+  # for pool_arms() to read the same bounds); a tree where they are a list local to the body
+  # keeps them from the walk above
+  bc_fun <- get0(".bounded_columns", envir = ns, mode = "function")
+  if (!is.null(bc_fun)) tabs[[".bounded_columns"]] <- bc_fun()
   btxt <- paste(deparse(b, width.cutoff = 500L), collapse = " ")
   sp <- list()
   add <- function(col, value, rule) for (v in value) sp[[length(sp) + 1]] <<- list(col = col, value = v, rule = rule)
@@ -129,8 +217,14 @@ skip_on_cran()
   }
   # a non-finite number in any numeric input (V51)
   for (c in names(.par_V)) if (is.numeric(.par_V[[c]])) add(c, Inf, "non-finite")
+  # every [INVALID] message, each read by exactly one entry of .par_openings
+  lits <- unique(lits)
+  hits <- vapply(lits, function(s) sum(startsWith(s, names(.par_openings))), integer(1))
   list(specs = sp, unmapped = unmapped, missing_if = missing_if,
-       tables = setdiff(names(tabs), "lo_zero_ok"))
+       tables = setdiff(names(tabs), "lo_zero_ok"), n_messages = length(lits),
+       unknown = lits[hits == 0L], ambiguous = lits[hits > 1L],
+       pairs_missing = setdiff(sub("^\\[INVALID\\] ", "", names(.par_openings)[.par_openings == "pair"]),
+                               vapply(.par_pairs, `[[`, "", "rule")))
 }
 
 # Decided or documented exceptions, each a rule rather than a case:
@@ -208,13 +302,37 @@ skip_on_cran()
                            vapply(gives, function(k) format(e_na[[k]][1], digits = 4), "")), collapse = ", "),
       documented = .par_documented(fn, s$col, s$value))
   }
+  # the rules on two inputs (.par_pairs): the same criterion, on the inputs Tier 1 sets to missing
+  pair_bad <- character(0); pair_err <- character(0)
+  for (p in .par_pairs) {
+    a <- .par_V[intersect(names(.par_V), fms[[p$route]])]
+    for (k in names(p$args)) a[[k]] <- p$args[[k]]
+    a_na <- a
+    for (k in p$na) a_na[[k]] <- NA_real_
+    e_b <- call1(p$route, a); e_na <- call1(p$route, a_na)
+    if (inherits(e_na, "error")) { pair_err <- c(pair_err, paste(p$route, p$rule)); next }
+    if (inherits(e_b, "error")) next
+    kk <- setdiff(intersect(names(e_b)[vapply(e_b, is.numeric, logical(1))],
+                            names(e_na)[vapply(e_na, is.numeric, logical(1))]), echo)
+    est <- kk[paste0(kk, "_se") %in% kk]
+    gives <- est[vapply(est, function(k) {
+      se <- paste0(k, "_se")
+      is.finite(e_b[[k]][1]) && is.finite(e_b[[se]][1]) &&
+        !(same(e_b[[k]][1], e_na[[k]][1]) && same(e_b[[se]][1], e_na[[se]][1]))
+    }, logical(1))]
+    if (length(gives)) pair_bad <- c(pair_bad, sprintf("%s [%s]: %s", p$route, p$rule,
+      paste(sprintf("%s = %.4g, SE %.4g", gives, vapply(gives, function(k) e_b[[k]][1], 0),
+                    vapply(gives, function(k) e_b[[paste0(k, "_se")]][1], 0)), collapse = ", ")))
+  }
   list(n_checked = n_checked, n_differ = n_differ,
        bad = if (length(bad)) do.call(rbind, bad) else
          data.frame(route = character(0), col = character(0), value = numeric(0), rule = character(0),
                     what = character(0), documented = character(0)),
        errors = if (length(err)) do.call(rbind, err) else NULL,
        loose = if (length(loose)) do.call(rbind, loose) else NULL,
-       unmapped = rl$unmapped, missing_if = rl$missing_if, tables = rl$tables)
+       unmapped = rl$unmapped, missing_if = rl$missing_if, tables = rl$tables,
+       n_messages = rl$n_messages, unknown = rl$unknown, ambiguous = rl$ambiguous,
+       pairs_missing = rl$pairs_missing, pair_bad = pair_bad, pair_err = pair_err)
 }
 
 .par_res <- NULL
@@ -223,12 +341,18 @@ skip_on_cran()
   .par_res
 }
 
-test_that("sweep: every Tier-1 rule that sets a single input to missing is read from the code", {
+test_that("sweep: every [INVALID] message of the Tier-1 checks is known, and every rule that sets a single input to missing is read from the code (jB-11)", {
   r <- .par_get()
   expect_setequal(r$tables, c(".bounded_columns", ".sd_columns", ".se_columns", "ratio_p"))
   expect_identical(r$unmapped, character(0))
   expect_identical(r$missing_if, character(0))
   expect_gt(r$n_checked, 400L)
+  # a message this file does not classify (a new rule, whatever its form, or a rule reworded)
+  expect_gt(r$n_messages, 50L)
+  expect_identical(r$unknown, character(0), info = paste(r$unknown, collapse = "\n"))
+  expect_identical(r$ambiguous, character(0), info = paste(r$ambiguous, collapse = "\n"))
+  # every rule on two inputs has its case
+  expect_identical(r$pairs_missing, character(0))
 })
 
 test_that("sweep: a value Tier 1 sets to missing gives, in a direct call, no poolable estimate that NA does not give (documented exceptions aside)", {
@@ -243,4 +367,10 @@ test_that("sweep: a value Tier 1 sets to missing gives, in a direct call, no poo
   # RR routes, which the count guard of this round makes missing); the missing value must never
   # be the one that errors
   expect_false(any(r$errors$what %in% "NA: error"))
+})
+
+test_that("sweep: two inputs that Tier 1 refuses together (an ICC below its floor, a phi or a chi-square beyond its margins, quantiles out of order) give no poolable estimate in a direct call (jB-11)", {
+  r <- .par_get()
+  expect_identical(r$pair_bad, character(0), info = paste(r$pair_bad, collapse = "\n"))
+  expect_identical(r$pair_err, character(0))
 })

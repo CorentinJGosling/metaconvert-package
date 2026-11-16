@@ -35,6 +35,10 @@
 #' | `"morris_dz"` | The SD of the change | Morris and DeShon (2002) | `"SMCC"` |
 #' | `"morris_dav"` | The square root of the mean of the baseline and follow-up variances | Bonett (2008, eq. 10) | `"SMCRPH"` |
 #'
+#' For the three formulas that metafor computes, the Hedges' g is that of metafor. Its
+#' standard error is that of metafor under `smd_var = "hedges_olkin"`, and the default
+#' `"borenstein"` gives a smaller one.
+#'
 #' The variance used for `"morris_dav"` allows unequal baseline and follow-up SDs. The form
 #' that assumes equal SDs (`"SMCRP"` in metafor) understates the variance when the two
 #' differ.
@@ -163,17 +167,21 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
     smd_var = .normalize_smd_var(smd_var)
   )
 
-  if (length(nn_miss) != 0) {
-    smd_pp <- t(mapply(.single_group_pre_post_to_smd,
-      mean_pre = dat_smd_pre_post$mean_pre[nn_miss],
-      mean_post = dat_smd_pre_post$mean_post[nn_miss],
-      mean_pre_sd = dat_smd_pre_post$mean_pre_sd[nn_miss],
-      mean_post_sd = dat_smd_pre_post$mean_post_sd[nn_miss],
-      n = dat_smd_pre_post$n[nn_miss],
-      r_pre_post = dat_smd_pre_post$r_pre_post[nn_miss],
-      pre_post_to_smd = dat_smd_pre_post$pre_post_to_smd[nn_miss],
-      smd_var = dat_smd_pre_post$smd_var[nn_miss]
+  # the kernel on rows i, with the variance convention sv
+  kernel <- function(i, sv) {
+    t(mapply(.single_group_pre_post_to_smd,
+      mean_pre = dat_smd_pre_post$mean_pre[i],
+      mean_post = dat_smd_pre_post$mean_post[i],
+      mean_pre_sd = dat_smd_pre_post$mean_pre_sd[i],
+      mean_post_sd = dat_smd_pre_post$mean_post_sd[i],
+      n = dat_smd_pre_post$n[i],
+      r_pre_post = dat_smd_pre_post$r_pre_post[i],
+      pre_post_to_smd = dat_smd_pre_post$pre_post_to_smd[i],
+      smd_var = sv
     ))
+  }
+  if (length(nn_miss) != 0) {
+    smd_pp <- kernel(nn_miss, dat_smd_pre_post$smd_var[nn_miss])
 
     d[nn_miss] <- smd_pp[, 1]
     d_var[nn_miss] <- smd_pp[, 2]
@@ -216,9 +224,14 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
     mdw_ci_up[nn_miss] <- mdw[nn_miss] + qt(0.975, df_mdw) * mdw_se[nn_miss]
   }
 
+  # r and z read the "borenstein" variance of d whatever smd_var says, as on the endpoint
+  # routes (QJ2, jE-05, see .vd_for_cor())
+  vd_cor <- .vd_for_cor(d_se, dat_smd_pre_post$smd_var,
+                        function(i) kernel(i, "LS2")[, 2])
   es <- .es_from_d(
     d = d, d_se = d_se, n_exp = n_exp, n_nexp = n_exp,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_means_pre_post
+    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_means_pre_post,
+    vd_cor = vd_cor
   )
 
   # replace d/g from .es_from_d by the pre/post values
@@ -375,9 +388,9 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
 #'   only the standard error, by about 10% with 10 participants and less than 2% from 50
-#' @param max_asymmetry Tolerance, in percent, for the asymmetry of a reported 95% CI
-#'   around its mean (default 10). A larger asymmetry raises a warning and does not change
-#'   the computation
+#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
+#'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
+#'   raises a warning and does not change the computation
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -447,19 +460,9 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_pre_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
-  .check_ci_asymmetry <- function(val, lo, up, label) {
-    half_up <- abs(up - val)
-    half_lo <- abs(val - lo)
-    denom <- pmax(half_up, half_lo)
-    asym_pct <- ifelse(denom == 0, 0, abs(half_up - half_lo) / denom * 100)
-    bad <- which(!is.na(asym_pct) & asym_pct > max_asymmetry)
-    if (length(bad) > 0) {
-      warning(sprintf("Asymmetric CI detected for '%s' in row(s) %s (asymmetry > %s%%)",
-                      label, paste(bad, collapse = ", "), max_asymmetry), call. = FALSE)
-    }
-  }
-  .check_ci_asymmetry(mean_pre_exp, mean_pre_ci_lo_exp, mean_pre_ci_up_exp, "mean_pre_exp")
-  .check_ci_asymmetry(mean_exp, mean_ci_lo_exp, mean_ci_up_exp, "mean_exp")
+  # the percentage of the input check of convert_df() (jE-10, see .warn_ci_asymmetry())
+  .warn_ci_asymmetry(mean_pre_exp, mean_pre_ci_lo_exp, mean_pre_ci_up_exp, "mean_pre_exp", max_asymmetry)
+  .warn_ci_asymmetry(mean_exp, mean_ci_lo_exp, mean_ci_up_exp, "mean_exp", max_asymmetry)
 
   df <- n_exp - 1
 
@@ -720,9 +723,9 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
-#' @param max_asymmetry Tolerance, in percent, for the asymmetry of a reported 95% CI
-#'   around its mean (default 10). A larger asymmetry raises a warning and does not change
-#'   the computation
+#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
+#'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
+#'   raises a warning and does not change the computation
 #' @param reverse_mean_change If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -794,6 +797,11 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
     func_name = "es_from_mean_change_ci_single_group"
   )
 
+  # The interval is checked here, under the name the caller typed: the pre/post route
+  # named the follow-up mean it receives the change as (audit 2026-11-15, jE-06).
+  .warn_ci_asymmetry(mean_change_exp, mean_change_ci_lo_exp, mean_change_ci_up_exp,
+                     "mean_change_exp", max_asymmetry)
+
   es <- es_from_means_ci_pre_post_single_group(
     mean_pre_exp = rep(0, length(mean_change_exp)),
     mean_pre_ci_lo_exp = rep(0, length(mean_change_exp)),
@@ -806,7 +814,7 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
     smd_to_cor = smd_to_cor,
     smd_var = smd_var,
     pre_post_to_smd = pre_post_to_smd,
-    max_asymmetry = max_asymmetry,
+    max_asymmetry = Inf,
     reverse_means_pre_post = reverse_mean_change
   )
 
@@ -1049,9 +1057,15 @@ es_from_paired_t_single_group <- function(paired_t_exp, n_exp, r_pre_post_exp = 
   md_ci_lo <- rep(NA_real_, length(paired_t_exp))
   md_ci_up <- rep(NA_real_, length(paired_t_exp))
 
+  # r and z read the "borenstein" variance of d whatever smd_var says, as on the endpoint
+  # routes (QJ2, jE-05, see .vd_for_cor())
+  vd_cor <- .vd_for_cor(d_se, smd_var, function(i)
+    .paired_t_to_smd(paired_t_exp[i], n_exp[i], r_pre_post_exp[i], pre_post_to_smd[i],
+                     smd_var = "LS2")[, "var_d"])
   es <- .es_from_d(
     d = d, d_se = d_se, n_exp = n_exp, n_nexp = n_exp,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_paired_t
+    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_paired_t,
+    vd_cor = vd_cor
   )
 
   es$d <- ifelse(reverse_paired_t, -d, d)

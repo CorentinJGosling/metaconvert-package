@@ -126,11 +126,15 @@
   vg[no_var] <- NA_real_
   g_se <- sqrt(vg)
   d_se <- g_se / cm_g                                     # d-scale SE (g_se = cm * d_se)
+  # the r / z conversion reads the "borenstein" variance of d whatever smd_var says (QJ2,
+  # jE-05, see .vd_for_cor()); the robust variance has one form only
+  vd_cor <- .vd_for_cor(d_se, if (robust) "LS2" else smd_var,
+                        function(i) 1 / n_exp[i] + 1 / n_nexp[i] + di[i]^2 / (2 * n_nexp[i]))
 
   # r / z / logOR / d scaffolding from the uncorrected Glass delta + its SE
   es <- .es_from_d(
     d = di, d_se = d_se, n_exp = n_exp, n_nexp = n_nexp,
-    smd_to_cor = smd_to_cor, reverse = reverse
+    smd_to_cor = smd_to_cor, reverse = reverse, vd_cor = vd_cor
   )
   for (v in c("d_se", "d_ci_lo", "d_ci_up", "r_se", "r_ci_lo", "r_ci_up",
               "z_se", "z_ci_lo", "z_ci_up", "logor_se", "logor_ci_lo", "logor_ci_up")) {
@@ -165,6 +169,23 @@
     if (!is.null(es[[v]])) es[[v]][no_var] <- NA_real_
   }
   es
+}
+
+# The variance of d handed to the r / z conversion by a route that computes its own d_se
+# (pre/post, change and paired kernels, Glass's delta). smd_var chooses the convention of
+# the d and g standard errors, and the conversion reads the variance of d on the
+# "borenstein" convention whatever smd_var says, as .es_from_d() does for the variance it
+# fills itself on the endpoint routes (QJ2 of the audit of 2026-11-15, jE-05: under
+# "hedges_olkin" the 1/J^2 of the estimator convention reached r_se and z_se, z SE 0.303
+# for 0.281 on a mean-change row at n = 10 per group). `ls2_var(rows)` returns the
+# "borenstein" variance of d of those rows, from the route's own kernel; it is called only
+# for the rows whose smd_var is "hedges_olkin". The result goes to .es_from_d(vd_cor = ).
+.vd_for_cor <- function(d_se, smd_var, ls2_var) {
+  vd <- d_se^2
+  smd_var <- .smd_var_canonical(rep_len(smd_var, length(d_se)))
+  ls <- which(smd_var == "LS" & !is.na(d_se))
+  if (length(ls)) vd[ls] <- ls2_var(ls)
+  vd
 }
 
 # The md columns of the ANCOVA routes follow the rule .es_from_d() applies to d on an
@@ -266,10 +287,13 @@
   void <- .margins_void(n_cases, n_controls, n_exp, n_nexp)
   named <- which(void & has_ratio %in% TRUE)
   if (length(named)) {
-    warning("On row(s) ", paste(named, collapse = ", "), ", 'n_cases' + 'n_controls' is not ",
-            "larger than the size of one group, so the other group has 0 or fewer participants. ",
-            "These margins give no total and no 2x2 table, and the estimates converted from ",
-            "the ratio that need one are left missing.", call. = FALSE)
+    # a row-naming warning (.mcv_row_warning(), internal_guards.R), so that a caller passing a
+    # subset of the rows (the user routes) names the rows of the data (jC-04)
+    .mcv_row_warning(named, function(r) paste0(
+      "On row(s) ", paste(r, collapse = ", "), ", 'n_cases' + 'n_controls' is not ",
+      "larger than the size of one group, so the other group has 0 or fewer participants. ",
+      "These margins give no total and no 2x2 table, and the estimates converted from ",
+      "the ratio that need one are left missing."))
   }
   n_cases[void] <- NA_real_
   n_controls[void] <- NA_real_
@@ -288,7 +312,10 @@
 
 .es_from_d <- function(d, d_se, n_exp, n_nexp, n_sample, smd_to_cor = "viechtbauer",
                        adjusted, n_cov_ancova, cov_outcome_r, reverse,
-                       smd_var = "borenstein") {
+                       smd_var = "borenstein", vd_cor) {
+  # vd_cor: the variance of d that the r / z conversion reads, when the caller supplies a
+  # d_se on another convention than "borenstein" (see .vd_for_cor()). NA or missing:
+  # d_se^2, as before.
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   # Every vector below is sized from length(d), so a scalar d beside vector sample sizes
@@ -297,7 +324,7 @@
   # 2026-10-07). The exported routes recycle their own arguments first; this is the
   # backstop for every caller.
   .recycle_present_args(c("d", "d_se", "n_exp", "n_nexp", "n_sample", "adjusted",
-                          "n_cov_ancova", "cov_outcome_r", "reverse"),
+                          "n_cov_ancova", "cov_outcome_r", "reverse", "vd_cor"),
                         environment(), ".es_from_d")
   if (missing(d_se)) d_se <- rep(NA_real_, length(d))
   # A SUPPLIED d_se must be recycled to length(d) before it is used, because the
@@ -463,8 +490,14 @@
   # at N = 16, 5.5% at N = 30, 0.74% at N = 200), taking r_se off metafor's exact RBIS
   # variance and z_se^2 off the stabilised 1/(N - 1). Only what the conversion sees
   # changes; the returned d_se/g_se stay on whichever convention smd_var selected.
+  # A route that builds its own d_se on the convention smd_var selected (the pre/post,
+  # change and paired kernels, Glass's delta) hands its "borenstein" variance in vd_cor,
+  # so that smd_var changes r_se and z_se there no more than on the endpoint routes
+  # (QJ2 of the audit of 2026-11-15, jE-05).
+  vd_sup <- d_se^2
+  if (!missing(vd_cor)) vd_sup <- ifelse(is.na(vd_cor), vd_sup, vd_cor)
   dat_r <- data.frame(
-    d = d, vd = ifelse(d_se_supplied, d_se^2, vd_ls2),
+    d = d, vd = ifelse(d_se_supplied, vd_sup, vd_ls2),
     n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, n_cov_ancova = n_cov_ancova
   )

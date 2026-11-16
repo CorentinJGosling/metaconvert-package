@@ -237,7 +237,8 @@
 #' Studies divide the mean change by the SD of the change or by an SD of the raw scores
 #' \deqn{d\_z = \frac{mean\_change}{SD\_change} \qquad d\_raw = \frac{mean\_change}{SD\_raw}}
 #' The SD of the raw scores can be the baseline SD, the follow-up SD, their average or
-#' pooled value, or the SD of the change rescaled to the raw-score metric (d_rm).
+#' pooled value, or the SD of the change rescaled to the raw-score metric (the d_rm of
+#' Morris and DeShon, 2002).
 #'
 #' With equal SDs at baseline and follow-up
 #' \deqn{d\_z = \frac{d\_raw}{\sqrt{2 (1 - r)}}}
@@ -278,8 +279,6 @@
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -362,6 +361,7 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #' The function reads a within-group Hedges' g reported by a study and returns a
 #' within-group Cohen's d (dw) and Hedges' g (gw). The reported g is converted to a
 #' Cohen's d, and the calculations of [es_from_paired_d_single_group()] are applied
+#' (Morris and DeShon, 2002)
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
 #'
 #' The function assumes the correction of a within-group effect, on \eqn{n\_exp - 1}
@@ -374,8 +374,6 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -456,9 +454,9 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #' independent groups, and returns a Cohen's d (D) and a Hedges' g (G) comparing them. The
 #' odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 #'
-#' Each value is put on the standardizer requested by `pre_post_to_smd`, as in
-#' [es_from_paired_d_single_group()]. The two are then subtracted, and their variances
-#' added
+#' Each value is put on the standardizer requested by `pre_post_to_smd` (Morris and
+#' DeShon, 2002), as in [es_from_paired_d_single_group()]. The two are then subtracted,
+#' and their variances added
 #' \deqn{cohen\_d = d\_exp - d\_nexp \qquad d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 #'
 #' Each group keeps its own SD, as with a paired t statistic, because two within-group d
@@ -475,8 +473,6 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -557,6 +553,7 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #' The function reads the within-group Hedges' g that a study reports for each of two
 #' independent groups, and returns a Cohen's d (D) and a Hedges' g (G) comparing them. Each
 #' g is converted to a Cohen's d, and the calculations of [es_from_paired_d()] are applied
+#' (Morris and DeShon, 2002)
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
 #'
 #' The function assumes the correction of a within-group effect, on \eqn{n - 1} degrees of
@@ -569,8 +566,6 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-#'
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

@@ -51,7 +51,10 @@ other columns}
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants}
+\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
+Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}.
+With one group size, or with one of \code{n_cases} and \code{n_controls}, it gives the
+other one for the conversion between the odds ratio and the risk ratio}
 
 \item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
 \code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
@@ -100,17 +103,19 @@ To obtain them from a risk ratio, convert it to an odds ratio first, with the ba
 risk, and enter the odds ratio.
 }
 \examples{
+# 30 of 100 against 15 of 100: with 45 cases and 155 controls, the odds ratio of a
+# logistic regression and its Wald statistic give back that table and its risk ratio
 es_or <- es_from_logreg_t(
-  or = 2.12, logreg_t = 3.21,
-  n_cases = 50, n_controls = 150
+  or = 2.43, logreg_t = 2.50,
+  n_cases = 45, n_controls = 155
 )
 
+# 29 of 200 against 11 of 200: the risk ratio of a log-binomial regression with the two
+# group sizes and the number of cases, which solve the table for its odds ratio
 es_rr <- es_from_logreg_t(
-  rr = 1.5, logreg_t = 2.8,
-  n_exp = 100, n_nexp = 100
+  rr = 2.64, logreg_t = 2.85,
+  n_exp = 200, n_nexp = 200, n_cases = 40
 )
-# In the first call no 2x2 table of 50 cases and 150 controls gives back the odds ratio
-# and its statistic, so the risk ratio is NA and a warning says so
 # In the first call, R and Z fall back on or_to_cor = "digby" without the size of one
-# arm (a message says so); in both, the risk difference and the NNT need baseline_risk.
+# arm (a message says so). In both, the risk difference and the NNT need baseline_risk.
 }

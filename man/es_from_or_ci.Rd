@@ -59,7 +59,10 @@ n_controls}}
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants}
+\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
+Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}.
+With one group size, or with one of \code{n_cases} and \code{n_controls}, it gives the
+other one for the conversion into a risk ratio}
 
 \item{max_asymmetry}{Not used by this function. The asymmetry of the intervals is
 checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)}
@@ -105,9 +108,11 @@ then comes from the upper half of the interval and needs the odds ratio itself
 \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or)}{qnorm(0.975)}}
 }
 \examples{
+# 30 of 100 against 15 of 100: the odds ratio and its interval of that table, with the
+# risk of the outcome among the non-exposed (15 of 100)
 es_or <- es_from_or_ci(
-  or = 1, or_ci_lo = 0.5, or_ci_up = 2,
-  n_cases = 42, n_controls = 38, baseline_risk = 0.08,
+  or = 2.43, or_ci_lo = 1.21, or_ci_up = 4.87,
+  n_cases = 45, n_controls = 155, baseline_risk = 0.15,
   or_to_rr = "grant"
 )
 # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message

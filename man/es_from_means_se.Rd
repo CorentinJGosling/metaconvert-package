@@ -75,8 +75,8 @@ section 6.5.2.2), then computes the effect sizes as \code{\link[=es_from_means_s
 }
 \examples{
 es_from_means_se(
-  mean_exp = 42, mean_se_exp = 11,
-  mean_nexp = 42, mean_se_nexp = 15,
+  mean_exp = 48, mean_se_exp = 2.8,
+  mean_nexp = 42, mean_se_nexp = 2.5,
   n_exp = 43, n_nexp = 34
 )
 }

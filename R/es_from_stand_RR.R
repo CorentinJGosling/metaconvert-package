@@ -16,6 +16,8 @@
 #' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see Details)
+#' @param n_sample Total number of participants. With one group size, or with one of
+#'   `n_cases` and `n_controls`, it gives the other one for the conversion into an odds ratio
 #'
 #' @details
 #' The function converts the risk ratio (RR) and its standard error into an odds ratio (OR)
@@ -24,7 +26,7 @@
 #' ## Odds ratio
 #' | `rr_to_or` | Method | Needs |
 #' |---|---|---|
-#' | `"metaumbrella"` (the default) | Rebuilds the 2x2 table, as the metaumbrella package does (Gosling et al., 2023) | `n_cases` and `n_controls`, or `n_exp`, `n_nexp` and one of the two |
+#' | `"metaumbrella"` (the default) | Rebuilds the 2x2 table from the numbers of cases and controls (see below) | `n_cases` and `n_controls`, or `n_exp`, `n_nexp` and one of the two |
 #' | `"grant"` | Inverse of the OR-to-RR formula of Zhang and Yu (1998), restated by Grant (2014) | `baseline_risk` |
 #' | `"transpose"` | Takes the RR and its standard error as the OR, a good approximation for a rare outcome | Nothing more |
 #' | `"dipietrantonj"` | Rebuilds the 2x2 table with the formulas of Di Pietrantonj (2006), discussed by Veroniki et al. (2013) | `n_exp` and `n_nexp` |
@@ -33,13 +35,18 @@
 #' exactly, without the reported variance
 #' \deqn{a = \frac{rr \times n\_exp \times n\_cases}{n\_nexp + rr \times n\_exp}}
 #'
-#' Otherwise it searches the tables with these numbers of cases and controls that give back
-#' the RR and its precision as entered, each value to the rounding of its decimals. The RR
-#' and its interval or standard error are read with the Katz method.
+#' Otherwise the search starts from that of the metaumbrella package (Gosling et al., 2023).
+#' It keeps only the tables with these numbers of cases and controls that give back the RR
+#' and its precision as entered, each value to the rounding of its own decimals.
 #'
-#' When these tables give odds ratios more than 10% apart, or when no table gives the
-#' values back, the OR is `NA` and a warning says why. No table gives back an adjusted RR
-#' or one converted from another measure.
+#' The RR and its interval or standard error are read with the Katz method. A standard error
+#' computed from a confidence interval is not a printed value, and no table gives it back,
+#' so enter the interval itself (`rr_ci_lo`, `rr_ci_up`).
+#'
+#' When these tables give odds ratios more than 10% apart, when no table gives the values
+#' back, or when a margin is too large for the search, the OR is `NA` and a warning says
+#' why. The search assumes a crude RR, so an adjusted RR or one converted from another
+#' measure is often given back by no table.
 #'
 #' Otherwise the OR is read from the table where the standard error is closest to the
 #' reported one. Its standard error is the reported one times the ratio of the Woolf to the
@@ -99,10 +106,11 @@
 es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls,
                           rr_to_or = "metaumbrella",
-                          reverse_rr) {
+                          reverse_rr, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03);
   # es_from_rr_ci() and es_from_rr_pval() delegate here
   if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
@@ -111,7 +119,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   # length-1 reverse flag truncate the ifelse() results to row 1, and the later
   # data-frame assignment repeated row 1's RD/NNT/CI into row 2 (audit 2026-09-19 F7).
   .recycle_present_args(c("rr", "logrr", "logrr_se", "baseline_risk", "n_exp", "n_nexp",
-                          "n_cases", "n_controls", "reverse_rr"),
+                          "n_cases", "n_controls", "reverse_rr", "n_sample"),
                         environment(), "es_from_rr_se")
 
   if (missing(rr)) rr <- rep(NA_real_, length(logrr))
@@ -144,6 +152,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   if (missing(n_controls)) {
     n_controls <- rep(NA_real_, length(rr))
   }
+  if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
   if (missing(reverse_rr)) reverse_rr <- rep(FALSE, length(rr))
   reverse_rr[is.na(reverse_rr)] <- FALSE
   if (length(reverse_rr) == 1) reverse_rr = c(rep(reverse_rr, length(rr)))
@@ -157,6 +166,13 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
     fit_rec <- .fit_rec("se", est = ifelse(!is.na(rr), rr, logrr),
                         est_log = is.na(rr) & !is.na(logrr), se = logrr_se)
   }
+
+  # n_sample with one margin of a pair gives the other one, when it is positive, as on the
+  # OR routes (audit of 2026-11-15, jF-07, the maintainer's answer QJ7)
+  n_nexp <- .fit_from_total(n_nexp, n_exp, n_sample)
+  n_exp <- .fit_from_total(n_exp, n_nexp, n_sample)
+  n_controls <- .fit_from_total(n_controls, n_cases, n_sample)
+  n_cases <- .fit_from_total(n_cases, n_controls, n_sample)
 
   # Three margins determine the fourth, as on the OR routes (AUDIT-2026-09-07). The exact
   # solve below needs both arms, so a missing arm beside n_cases + n_controls used to
@@ -225,7 +241,9 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   ))
 
 
-  if (length(nn_miss) != 0) {
+  # Under a measure that reads no odds ratio, convert_df() sets skip_rr_to_or: nothing is
+  # converted, rebuilt or refused (.or_rr_fit_needed(), audit of 2026-11-15, I-3)
+  if (length(nn_miss) != 0 && !.fit_skip("rr_to_or")) {
     # one warning per cause for the rows whose table could not be chosen
     res_or <- .fit_mapply(.rr_to_or, nn_miss,
       rr = dat_or$rr[nn_miss],
@@ -240,7 +258,8 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
       rr_to_or = dat_or$rr_to_or[nn_miss],
       fit = .fit_rec_rows(fit_rec)[nn_miss]
     )
-    .fit_warn(attr(res_or, "fit_hits"), "rr_to_or")
+    .fit_warn(attr(res_or, "fit_hits"), "rr_to_or",
+              if (is.na(fit_rec$route)) "es_from_rr_se" else fit_rec$route)
     attr(res_or, "fit_hits") <- NULL
 
     es$logor[nn_miss] <- ifelse(reverse_rr[nn_miss], -res_or[, 1], res_or[, 1])
@@ -330,6 +349,8 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see [es_from_rr_se()])
+#' @param n_sample Total number of participants. With one group size, or with one of
+#'   `n_cases` and `n_controls`, it gives the other one for the conversion into an odds ratio
 #'
 #' @details
 #' The function computes the standard error of the log risk ratio from its 95% CI
@@ -366,21 +387,22 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' @md
 #'
 #' @examples
+#' # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
+#' # interval give back that table, and the odds ratio is read off it
 #' es_from_rr_ci(
-#'   rr = 1, rr_ci_lo = 0.5, rr_ci_up = 2,
-#'   n_cases = 42, n_controls = 38, baseline_risk = 0.08
+#'   rr = 2.64, rr_ci_lo = 1.35, rr_ci_up = 5.13,
+#'   n_cases = 40, n_controls = 360, baseline_risk = 0.055
 #' )
-#' # No 2x2 table of 42 cases and 38 controls gives back this risk ratio and interval, so the
-#' # odds ratio is NA and a warning says so
 es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_up, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, rr_to_or = "metaumbrella",
-                          max_asymmetry = 10, reverse_rr) {
+                          max_asymmetry = 10, reverse_rr, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("rr", "rr_ci_lo", "rr_ci_up", "logrr", "logrr_ci_lo", "logrr_ci_up",
                           "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
-                          "reverse_rr"),
+                          "reverse_rr", "n_sample"),
                         environment(), "es_from_rr_ci")
   if (missing(rr)) {
     rr <- rep(NA_real_, length(logrr))
@@ -427,6 +449,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
   if (missing(reverse_rr)) {
     reverse_rr <- rep(FALSE, length(rr))
   }
+  if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
   reverse_rr[is.na(reverse_rr)] <- FALSE
 
   # the risk ratio and its interval as printed, for the table reconstruction of rr_to_or =
@@ -436,7 +459,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
     lo = ifelse(!is.na(rr_ci_lo), rr_ci_lo, logrr_ci_lo),
     lo_log = is.na(rr_ci_lo) & !is.na(logrr_ci_lo),
     up = ifelse(!is.na(rr_ci_up), rr_ci_up, logrr_ci_up),
-    up_log = is.na(rr_ci_up) & !is.na(logrr_ci_up)))
+    up_log = is.na(rr_ci_up) & !is.na(logrr_ci_up), route = "es_from_rr_ci"))
   on.exit(.fit_rec_set("rr", old_rec), add = TRUE)
 
   rr <- ifelse(is.na(rr) & !is.na(logrr), exp(logrr), rr)
@@ -453,11 +476,13 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
   es <- es_from_rr_se(
     rr = rr, logrr_se = logrr_se,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
-    n_cases = n_cases, n_controls = n_controls,
+    n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
     rr_to_or = rr_to_or, reverse_rr = reverse_rr
   )
 
-  es <- .blank_nnt(es, is.na(logrr_se))
+  # an interval that gives no standard error (a bound missing or infinite, two equal bounds)
+  # leaves no NNT, as on the RD routes (audit of 2026-11-15, H-C7-1, sisters of jC-03)
+  es <- .blank_nnt(es, is.na(.positive_or_na(logrr_se)))
   es$info_used <- "rr_ci"
 
   return(es)
@@ -482,11 +507,13 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #' @param reverse_rr_pval If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see [es_from_rr_se()])
+#' @param n_sample Total number of participants. With one group size, or with one of
+#'   `n_cases` and `n_controls`, it gives the other one for the conversion into an odds ratio
 #'
 #' @details
 #' The function computes the standard error of the log risk ratio from its p-value
 #' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_rr_se()]
-#' \deqn{logrr\_se = \left|\frac{\log(rr)}{qnorm(rr\_pval / 2, lower.tail = FALSE)}\right|}
+#' \deqn{logrr\_se = \left|\frac{\log(rr)}{qnorm(rr\_pval / 2, lower.tail = FALSE)}\right|}{logrr_se = abs(log(rr) / qnorm(rr_pval / 2, lower.tail = FALSE))}
 #'
 #' @references
 #' Higgins, J. P., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (Eds.). (2019). Cochrane handbook for systematic reviews of interventions. John Wiley & Sons.
@@ -514,22 +541,23 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #' @md
 #'
 #' @examples
+#' # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
+#' # p-value give back that table, and the odds ratio is read off it
 #' es_rr <- es_from_rr_pval(
-#'   rr = 3.51, rr_pval = 0.001,
-#'   n_cases = 12, n_controls = 68
+#'   rr = 2.64, rr_pval = 0.004,
+#'   n_cases = 40, n_controls = 360
 #' )
-#' # No 2x2 table of 12 cases and 68 controls gives back this risk ratio and p-value, so the
-#' # odds ratio is NA and a warning says so
 #' # the risk difference and the NNT are NA here: they need baseline_risk
 es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
                             rr_to_or = "metaumbrella",
-                            reverse_rr_pval) {
+                            reverse_rr_pval, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("rr", "logrr", "rr_pval", "baseline_risk", "n_exp", "n_nexp",
-                          "n_cases", "n_controls", "reverse_rr_pval"),
+                          "n_cases", "n_controls", "reverse_rr_pval", "n_sample"),
                         environment(), "es_from_rr_pval")
   if (missing(rr)) rr <- rep(NA_real_, length(logrr))
   if (missing(logrr)) logrr <- rep(NA_real_, length(rr))
@@ -558,12 +586,14 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
     n_controls <- rep(NA_real_, length(rr))
   }
   if (missing(reverse_rr_pval)) reverse_rr_pval <- rep(FALSE, length(rr))
+  if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
   reverse_rr_pval[is.na(reverse_rr_pval)] <- FALSE
 
   # the risk ratio and its p-value as printed, for the table reconstruction of rr_to_or =
   # "metaumbrella" (R/internal_or_rr_fit.R)
   old_rec <- .fit_rec_set("rr", .fit_rec("pval", est = ifelse(!is.na(rr), rr, logrr),
-                                         est_log = is.na(rr) & !is.na(logrr), stat = rr_pval))
+                                         est_log = is.na(rr) & !is.na(logrr), stat = rr_pval,
+                                         route = "es_from_rr_pval"))
   on.exit(.fit_rec_set("rr", old_rec), add = TRUE)
 
   rr <- ifelse(is.na(rr) & !is.na(logrr), exp(logrr), rr)
@@ -586,11 +616,11 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
   es <- es_from_rr_se(
     rr = rr, logrr_se = logrr_se, n_cases = n_cases,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
-    n_controls = n_controls,
+    n_controls = n_controls, n_sample = n_sample,
     rr_to_or = rr_to_or, reverse_rr = reverse_rr_pval
   )
 
-  es <- .blank_nnt(es, is.na(logrr_se))
+  es <- .blank_nnt(es, is.na(.positive_or_na(logrr_se)))
   es$info_used <- "rr_pval"
 
   return(es)

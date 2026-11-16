@@ -31,11 +31,13 @@ es_from_linreg_b_ci(
 \item{n_covariates}{Number of covariates in the model, not counting the predictor of
 interest}
 
-\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is not used, with a warning}
 
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
+with a warning}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
 or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
@@ -70,7 +72,7 @@ Convert an unstandardized regression coefficient and its 95\% CI
 \details{
 The function computes the standard error of the coefficient from its 95\% CI, with the t
 distribution on \eqn{n\_sample - n\_covariates - 2} degrees of freedom. It then computes
-the effect sizes as \code{\link[=es_from_linreg_b_se]{es_from_linreg_b_se()}}
+the effect sizes as \code{\link[=es_from_linreg_b_se]{es_from_linreg_b_se()}} (Aloe and Thompson, 2013)
 \deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, df)}}
 
 For a binary predictor without covariates, use \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}}.

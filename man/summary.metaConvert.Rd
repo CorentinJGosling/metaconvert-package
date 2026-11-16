@@ -81,7 +81,7 @@ is absent from the output.\tabular{ll}{
 \subsection{Main effect size}{\tabular{ll}{
    Column \tab Content \cr
    \verb{es*} \tab Main effect size \cr
-   \verb{se*} \tab Its standard error \cr
+   \verb{se*} \tab Its standard error. For \code{"or"}, \code{"rr"}, \code{"irr"} and \code{"hr"} it is the standard error of the log ratio, so pool the logarithm of \code{es} with it \cr
    \verb{es_ci_lo*}, \verb{es_ci_up*} \tab Bounds of its 95\% CI \cr
    \verb{se_source*} \tab For alpha, omega, icc and sem only, the source of the standard error. \code{"closed_form"} means computed from the sample size and the number of items or measurements (\code{"df"} for an SEM). The other values are \code{"reported_se"}, \code{"reported_ci"} and \code{"user_input"} \cr
 }
@@ -97,10 +97,14 @@ These columns matter when several methods give an estimate for the row\tabular{l
    \verb{min_es_se*}, \verb{max_es_se*} \tab Their standard errors \cr
    \verb{min_es_ci_lo*}, \verb{min_es_ci_up*}, \verb{max_es_ci_lo*}, \verb{max_es_ci_up*} \tab Bounds of their 95\% CIs \cr
    \verb{diff_min_max*} \tab Difference between the largest and the smallest estimate \cr
-   \verb{overlap_min_max*} \tab Percentage of overlap of their 95\% CIs \cr
+   \verb{overlap_min_max*} \tab Overlap of their 95\% CIs, as a proportion between 0 and 1 \cr
    \verb{dispersion_es*} \tab Largest absolute deviation of the estimates from their median \cr
 }
 
+
+On a row with one method, these columns hold a sentence instead of a number. In a
+dataset with such rows they are text, so convert them with \code{as.numeric()} before a
+calculation.
 }
 
 \subsection{Flags, summaries and guidance}{\tabular{ll}{
@@ -177,9 +181,9 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
 
 \subsection{Agreement between the methods of one row}{\tabular{lll}{
    Option \tab Default \tab Effect \cr
-   \code{dispersion_max_smd}, \code{dispersion_max_r}, \code{dispersion_max_logor} \tab 0.5, 0.15, 1.0 \tab Largest deviation of the estimates from their median, for the SMDs, r and the log ratios. md, mdw and nnt are not checked, because each study has its own units \cr
-   \code{diff_max_smd}, \code{diff_max_r}, \code{diff_max_logor} \tab 1.0, 0.3, 2.0 \tab Largest difference between the smallest and the largest estimate \cr
-   \code{overlap_min} \tab 0.85 \tab Smallest overlap of their confidence intervals. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference \cr
+   \code{dispersion_max_smd}, \code{dispersion_max_r}, \code{dispersion_max_logor} \tab 0.5, 0.15, 1.0 \tab Largest deviation of the estimates from their median, for the SMDs, r and the log ratios. The other measures use the SMD value. md, mdw and nnt are not checked, because each study has its own units \cr
+   \code{diff_max_smd}, \code{diff_max_r}, \code{diff_max_logor} \tab 1.0, 0.3, 2.0 \tab Largest difference between the smallest and the largest estimate, read by measure as the deviation above \cr
+   \code{overlap_min} \tab 0.85 \tab Smallest overlap of their confidence intervals, between 0 and 1. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference. Two intervals that do not overlap at all are reported without these two conditions \cr
    \code{overlap_min_diff_smd}, \code{overlap_min_diff_r}, \code{overlap_min_diff_logor}, \code{overlap_min_diff_prop}, \code{overlap_min_diff_rel} \tab 0.1, 0.03, 0.05, 0.01, 0.05 \tab Smallest difference between two estimates for their intervals to be compared. The last one applies to mean differences, as a share of the larger value \cr
    \code{se_route_ratio_max}, \code{se_route_ratio_max_empty_cell} \tab 2, 3 \tab Largest ratio between the SEs of two methods of a row. The second applies to a 2x2 table with an empty cell \cr
    \code{pool_sd_diff_max} \tab 0.2 \tab With \code{pool_sd = FALSE}, a note gives the d or g of the pre/post means or mean changes of two groups under both settings of \code{pool_sd} when they differ in sign or by more than this value. \code{Inf} switches the note off \cr
