@@ -33,11 +33,13 @@ its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is
 difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see
 \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is not used, with a warning}
 
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
+with a warning}
 
 \item{reverse_fisher_z}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -69,11 +71,4 @@ g and an odds ratio as \code{\link[=es_from_pearson_r]{es_from_pearson_r()}} doe
 }
 \examples{
 es_from_fisher_z(fisher_z = .21, n_sample = 44)
-}
-\references{
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-
-Mathur, M. B., & VanderWeele, T. J. (2020). A Simple, Interpretable Conversion from Pearson's Correlation to Cohen's d for Continuous Exposures. Epidemiology (Cambridge, Mass.), 31(2), e16-e18. https://doi.org/10.1097/EDE.0000000000001105
-
-Viechtbauer W (2010). "Conducting meta-analyses in R with the metafor package." Journal of Statistical Software, 36(3), 1-48. doi:10.18637/jss.v036.i03.
 }

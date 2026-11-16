@@ -116,12 +116,15 @@
 #' `NA` with a message.
 #'
 #' ## Without the margins
-#' When the table cannot be rebuilt, for example without `n_cases` or `n_exp`, the phi
-#' coefficient is read as a Pearson correlation and passed to [es_from_pearson_r()]
+#' Without `n_cases` or `n_exp` the table cannot be rebuilt. The phi coefficient is then read
+#' as a Pearson correlation and passed to [es_from_pearson_r()]
 #' \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 #'
 #' D and G then come from R as in [es_from_pearson_r()], with the groups read as balanced.
 #' The OR, RR, RD and NNT are `NA`.
+#'
+#' With the margins, a phi coefficient outside the range they allow describes no table and
+#' gives no effect size
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

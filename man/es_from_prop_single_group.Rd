@@ -49,7 +49,7 @@ logit or the Freeman-Tukey double arcsine.
 
 
 The double arcsine, with \eqn{x = n \times p}, is
-\deqn{FT = \frac{1}{2}\left[\arcsin\left(\sqrt{\frac{x}{n+1}}\right) + \arcsin\left(\sqrt{\frac{x+1}{n+1}}\right)\right]}
+\deqn{FT = \frac{1}{2}\left[\arcsin\left(\sqrt{\frac{x}{n+1}}\right) + \arcsin\left(\sqrt{\frac{x+1}{n+1}}\right)\right]}{FT = (asin(sqrt(x/(n + 1))) + asin(sqrt((x + 1)/(n + 1))))/2}
 
 A proportion of 0 or 1 is corrected to \eqn{(x + 0.5)/(n + 1)} under \code{"raw"} and
 \code{"logit"}, as metafor does for \code{"PR"} and \code{"PLO"}. The corrected value is the estimate
@@ -63,7 +63,4 @@ es_from_prop_single_group(prop = 0.30, n_sample = 100)
 \references{
 Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013).
 Meta-analysis of prevalence. Journal of Epidemiology and Community Health, 67(11), 974-978.
-
-Miller, J. J. (1978). The inverse of the Freeman-Tukey double arcsine transformation.
-The American Statistician, 32(4), 138-138.
 }

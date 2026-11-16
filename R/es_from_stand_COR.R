@@ -24,6 +24,30 @@
   ifelse(is.na(unit_type), "raw_scale", unit_type)
 }
 
+# sd_iv and unit_increase_iv enter the Cohen's d of the mathur formula only. On the rows of a
+# correlation converted by another formula, a value given in either is not used, and one
+# warning says so, naming the rows by their position (audit 2026-11-15, jH-08: with sd_iv as
+# the second argument, es_from_pearson_r(r, n) read n as sd_iv and dropped it without a word).
+# `cor_to_smd` is the folded option, of length 1 or one per row.
+.warn_unread_mathur_inputs <- function(r, cor_to_smd, sd_iv, unit_increase_iv) {
+  n <- length(r)
+  if (n == 0L || !length(cor_to_smd) %in% c(1L, n)) return(invisible(NULL))
+  other <- !is.na(r) & !rep_len(cor_to_smd, n) %in% "mathur"
+  given_sd <- other & !is.na(rep_len(sd_iv, n))
+  given_u <- other & !is.na(rep_len(unit_increase_iv, n))
+  rows <- which(given_sd | given_u)
+  if (!length(rows)) return(invisible(NULL))
+  args <- c(if (any(given_sd)) "'sd_iv'", if (any(given_u)) "'unit_increase_iv'")
+  .mcv_row_warning(rows, function(rows) {
+    several <- length(rows) > 1L || length(args) > 1L
+    paste0(paste(args, collapse = " and "), if (length(args) > 1L) " are" else " is",
+           " read only under cor_to_smd = \"mathur\", so the ",
+           if (several) "values" else "value", " given on ", .fit_rows_txt(rows),
+           if (several) " are" else " is", " not used")
+  })
+  invisible(NULL)
+}
+
 # A conversion-method argument is read case- and space-blind (audit 2026-11-02b, C-11):
 # 'Cooper' or ' mathur' stopped the route, and a whole convert_df() run with it. The
 # routes of this file and of the binary family fold their method arguments with
@@ -33,17 +57,18 @@
 #'
 #' @param pearson_r Value of the Pearson correlation
 #' @param n_sample Total number of participants
-#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
-#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
-#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see Details)
-#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
-#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
-#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param cor_to_smd Formula that converts a correlation into a standardized mean
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see Details)
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is not used, with a warning
+#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
+#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
+#'   (see Details), and a value given under another formula is not used, with a warning
+#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
+#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param reverse_pearson_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -78,8 +103,11 @@
 #' \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
 #' \deqn{d\_se = \sqrt{\frac{4 * R\_se^2}{(1 - r^2)^3}}}
 #'
-#' This formula does not use `unit_increase_iv`, `unit_type` or `sd_iv`. It equals the
-#' result of `"mathur"` only with `unit_type = "sd"` and `unit_increase_iv = 2`.
+#' This formula does not use `unit_increase_iv`, `unit_type` or `sd_iv`. Its d equals that
+#' of `"mathur"` only with `unit_type = "sd"` and `unit_increase_iv = 2`.
+#'
+#' The two standard errors then differ a little, because `"cooper"` starts from the variance
+#' of r, on n - 1, and `"mathur"` from that of Fisher's z, on n - 3
 #'
 #' ## `cor_to_smd = "mathur"`
 #' Formula 1.2 of Mathur and VanderWeele (2020) gives the average increase in the dependent
@@ -132,9 +160,12 @@
 #'   pearson_r = .51, sd_iv = 0.24, n_sample = 214,
 #'   unit_increase_iv = 1, unit_type = "sd", cor_to_smd = "mathur"
 #' )
-es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
-                              n_exp, n_nexp, cor_to_smd = "viechtbauer",
-                              unit_increase_iv, unit_type = "raw_scale", reverse_pearson_r) {
+es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
+                              cor_to_smd = "viechtbauer", sd_iv, unit_increase_iv,
+                              unit_type = "raw_scale", reverse_pearson_r) {
+  # n_sample is the second argument, as in es_from_fisher_z() and es_from_spearman_rho()
+  # (maintainer, QJ15, audit 2026-11-15, jH-08): with sd_iv second, es_from_pearson_r(r, n)
+  # read the sample size as sd_iv and returned r and z without a standard error, silently.
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -174,6 +205,12 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
                 unique(cor_to_smd[!cor_to_smd %in% c("cooper", "mathur", "viechtbauer")]),
                 "' not in tolerated values for the 'cor_to_smd' argument. Possible inputs are: 'cooper', 'mathur', 'viechtbauer'"))
   }
+
+  # sd_iv and unit_increase_iv are read by the mathur formula only. A value given beside
+  # another formula is said to be unused rather than dropped in silence (maintainer, QJ15,
+  # audit 2026-11-15, jH-08). Rows are named by their position, so that a caller working on
+  # a subset re-signals the warning on its own rows (.mcv_remap_rows()).
+  .warn_unread_mathur_inputs(pearson_r, cor_to_smd, sd_iv, unit_increase_iv)
 
   # pearson_r = dat$pearson_r; sd_iv = unit_increase_iv = rep(NA, length(pearson_r))#dat$sd_iv;
   # n_sample = dat$n_sample;
@@ -282,10 +319,12 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 #'
 #' @param fisher_z Fisher's z of a correlation
 #' @param n_sample Total number of participants
-#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()])
+#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
+#'   with a warning
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -302,13 +341,6 @@ es_from_pearson_r <- function(pearson_r, sd_iv, n_sample,
 #' g and an odds ratio as [es_from_pearson_r()] does.
 #'
 #' @export es_from_fisher_z
-#'
-#' @references
-#' Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
-#'
-#' Mathur, M. B., & VanderWeele, T. J. (2020). A Simple, Interpretable Conversion from Pearson's Correlation to Cohen's d for Continuous Exposures. Epidemiology (Cambridge, Mass.), 31(2), e16-e18. https://doi.org/10.1097/EDE.0000000000001105
-#'
-#' Viechtbauer W (2010). "Conducting meta-analyses in R with the metafor package." Journal of Statistical Software, 36(3), 1-48. doi:10.18637/jss.v036.i03.
 #'
 #' @md
 #'

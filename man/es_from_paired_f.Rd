@@ -80,6 +80,9 @@ Convert the paired F statistics of two groups
 The function converts the F statistic of each paired ANOVA into a t statistic, then
 computes the effect sizes as \code{\link[=es_from_paired_t]{es_from_paired_t()}} (Borenstein, 2009, table 12.2)
 \deqn{paired\_t = \sqrt{paired\_f}}
+
+The two formulas of \code{pre_post_to_smd} (Morris and DeShon, 2002) are described in
+\code{\link[=es_from_paired_t]{es_from_paired_t()}}
 \subsection{Direction of the change}{
 
 A paired F statistic is the square of the paired t and has no sign, so only the size of

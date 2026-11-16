@@ -29,9 +29,9 @@ es_from_mean_change_ci_single_group(
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
 group, 0.8 when missing}
 
-\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning and does not change
-the computation}
+\item{max_asymmetry}{Tolerance for the asymmetry of a reported 95\% CI, the difference
+between its two half-widths in percent of their mean (default 10). A larger asymmetry
+raises a warning and does not change the computation}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
 correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and

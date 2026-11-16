@@ -162,7 +162,11 @@ test_that("a namespaced call to an internal is seeded too", {
   # Traverse the called function's helpers, rather than every function in its file.
   # That closes direct internal calls honestly without dragging unrelated conversion
   # routes in through the other flag functions that happen to share the file.
-  expect_lt(length(.pkg_files_for(s10)), 10L)
+  # 11 files since the audit of 2026-11-15 (jA-10): the residual-df check of an ANCOVA
+  # reads the groups through the route's own helper (.smd_native_arms(), in
+  # es_from_stand_SMD.R, which calls .fill_arms() in internal_es_from_d.R) rather than a
+  # copy of it, so those two files are genuine dependencies of the input checks.
+  expect_lt(length(.pkg_files_for(s10)), 12L)
 
   # Study 01's arithmetic does not depend on the flag layer.
   s1 <- .study_file_for("01a_smd_to_cor_r_nrep1000.csv")

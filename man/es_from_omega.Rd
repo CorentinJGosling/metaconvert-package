@@ -38,8 +38,9 @@ error only under \code{omega_se_source = "closed_form"}}
 and must not be pooled together (see Details)}
 
 \item{omega_estimator}{How the study estimated omega, \code{"cfa_bifactor"},
-\code{"cfa_1factor"}, \code{"efa_schmid_leiman"}, \code{"first_pc"}, \code{"first_pf"} or
-\code{"unspecified"} (the default). It changes no number (see Details)}
+\code{"cfa_1factor"}, \code{"cfa_correlated"} (correlated factors), \code{"cfa_higher_order"},
+\code{"efa_schmid_leiman"}, \code{"first_pc"}, \code{"first_pf"} or \code{"unspecified"} (the default). It
+changes no number (see Details)}
 
 \item{omega_to_es}{Analysis scale, \code{"bonett"} (the default), \code{"raw"} or
 \code{"hakstian_whalen"}, as in \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}}}
@@ -133,8 +134,9 @@ against 0.02 for a bifactor confirmatory factor analysis.
 
 The software usually tells the estimator. \code{psych::omega()} runs an exploratory factor
 analysis with a Schmid-Leiman transformation (\code{"efa_schmid_leiman"}), and
-\code{semTools::compRelSEM()} and \code{MBESS::ci.reliability()} fit a confirmatory one
-(\code{"cfa_1factor"} or \code{"cfa_bifactor"}).
+\code{semTools::compRelSEM()} and \code{MBESS::ci.reliability()} fit a confirmatory one, coded
+after the model the paper reports (\code{"cfa_1factor"}, \code{"cfa_correlated"},
+\code{"cfa_higher_order"} or \code{"cfa_bifactor"}).
 
 None of \code{omega_type}, \code{omega_matrix} and \code{omega_estimator} changes a number, and all
 three ignore case and accept common synonyms. \code{\link[=summary.metaConvert]{summary.metaConvert()}} notes a pool in
@@ -172,7 +174,7 @@ unless \code{correct_inputs = FALSE}.
 
 A direct call keeps it, and above 1 the Bonett and Hakstian-Whalen scales return \code{NA}
 while the raw scale returns the value. An omega of exactly 1 can be pooled only on the
-raw scale with a reported standard error.
+raw scale, with a reported standard error or interval.
 }
 }
 \examples{

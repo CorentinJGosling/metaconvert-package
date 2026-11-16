@@ -299,7 +299,7 @@ reliability_backtransform(ma_omega)
 
 A confidence interval is transformed bound by bound, so an asymmetric bootstrap interval keeps its shape. Its width gives the weight.
 
-An omega with neither an SE nor a CI keeps its estimate with `se = NA`: the study stays visible and countable, but is not pooled, and `summary(guidance = TRUE)` names what is missing.
+An omega with neither an SE nor a CI is not pooled. `summary()` shows its row with `es` and `se` at `NA`, so the study stays visible and countable, and `summary(guidance = TRUE)` names what is missing.
 
 Published omega reliability generalizations compute the variance with the alpha formula. To reproduce one, set `omega_se_source = "closed_form"` in `convert_df()`. It is off by default because it brings rows without a reported uncertainty into the pool.
 
@@ -319,9 +319,11 @@ A bias of 0.40 is larger than any moderator effect a review is likely to find, s
 | `psych::omega()` | `efa_schmid_leiman` (that function defaults to EFA + Schmid–Leiman) |
 | a bifactor / hierarchical CFA | `cfa_bifactor` |
 | a one-factor CFA, congeneric model | `cfa_1factor` |
+| a CFA with correlated factors | `cfa_correlated` |
+| a higher-order CFA | `cfa_higher_order` |
 | first principal component | `first_pc` |
 | principal-axis factoring | `first_pf` |
-| `semTools` / `MBESS` / `lavaan`, model not stated | `unspecified`: these are CFA-based, but they do not tell you whether the fitted model was unidimensional or bifactor |
+| `semTools` / `MBESS` / `lavaan`, or "CFA", model not stated | `unspecified`: these are CFA-based, but they do not tell you which model was fitted |
 | nothing | `unspecified` |
 
 The column is case-insensitive and accepts the obvious synonyms (`bifactor`, `Schmid-Leiman`, `PCA`, …).
@@ -488,6 +490,8 @@ varies within a study has no single value to keep, so name the moderators you wa
 merge them back afterwards.
 
 ```{r, eval = FALSE}
+# df.psychom has one ICC per study, so on these rows the call returns them unchanged,
+# with a warning. With several rows per study_id it returns one row per study.
 # name the moderators you want kept: col_fact for categorical (must be constant
 # within the cluster), col_mean and friends for numeric
 agg <- aggregate_df(summary_icc, dependence = 'outcomes', agg_fact = 'study_id',

@@ -87,6 +87,9 @@ standard error. Choose \code{dependence} by the source of the dependence.\tabula
 }
 
 
+Under \code{"outcomes"} and \code{"subgroups"}, the effect sizes are combined with the formulas of
+Borenstein et al. (2009)
+
 Under \code{"times"}, the effect sizes are combined by generalized least squares under a
 first-order autoregressive correlation, as \code{aggregate()} of metafor does with
 \code{struct = "CAR"}. Two time points t units of \code{time_agg} apart are correlated
@@ -131,4 +134,7 @@ aggregate_df(res, dependence = "outcomes", cor_unit = 0.8,
              agg_fact = "study_id", es = "es_crude", se = "se_crude",
              col_fact = c("outcome", "type_publication"))
 
+}
+\references{
+Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). Introduction to meta-analysis. John Wiley & Sons.
 }

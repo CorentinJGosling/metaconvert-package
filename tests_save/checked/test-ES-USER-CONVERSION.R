@@ -882,10 +882,10 @@ test_that("USER g: output preserved when sample sizes are missing", {
   expect_equal(res$g_se, 0.15)
   expect_false(is.na(res$g_ci_lo))
   expect_false(is.na(res$g_ci_up))
-  # d should also be populated (via J ≈ 1 fallback)
-  expect_false(is.na(res$d))
-  # logOR should be populated (d → logOR doesn't need sample sizes)
-  expect_false(is.na(res$logor))
+  # no d without sample sizes, nor the log OR converted from it: Hedges' correction cannot be
+  # removed (maintainer's answer QJ3 = A of 2026-11-16, audit jD-12; d was the g, J = 1)
+  expect_true(is.na(res$d))
+  expect_true(is.na(res$logor))
 })
 
 test_that("USER g: with sample sizes, exact J factor is used (not fallback)", {

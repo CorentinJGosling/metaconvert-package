@@ -48,7 +48,10 @@ convert_df(
 \item{x}{A data frame with one row per comparison and the columns of
 \code{\link[=data_extraction_sheet]{data_extraction_sheet()}}}
 
-\item{measure}{Effect size measure to estimate. The 23 measures are listed in Details}
+\item{measure}{Effect size measure to estimate, one of the 23 listed in Details. Under the
+name of a ratio (\code{"or"}, \code{"rr"}, \code{"irr"}, \code{"hr"}) the effect size and its CI are on the
+natural scale, under the name of its log (\code{"logor"}, \code{"logrr"}, \code{"logirr"}, \code{"loghr"})
+on the log scale, and the standard error is that of the log under both names}
 
 \item{main_es}{If \code{TRUE} (the default), the function keeps one main effect size per
 row. If \code{FALSE}, every method that applies gives its own row}
@@ -71,10 +74,11 @@ computed separately. If \code{FALSE}, the two kinds of input data are treated al
 \item{verbose}{If \code{TRUE} (the default), the function prints messages. Set it to
 \code{FALSE} only after reading them once}
 
-\item{max_asymmetry}{Tolerance, in percent, for the asymmetry between the two halves
-of a reported 95\% CI (default 50). An asymmetric interval is flagged, never
-modified. The intervals of an ICC, an SEM and an SDC are not checked, because
-their exact form is asymmetric}
+\item{max_asymmetry}{Tolerance for the asymmetry of a reported 95\% CI, the difference
+between its two half-widths in percent of their mean, on the log scale for a ratio
+(default 50). An interval more asymmetric than this and than the rounding of its printed
+values allows is flagged, never modified. The intervals of an ICC, an SEM and an SDC are
+not checked, because their exact form is asymmetric}
 
 \item{hierarchy}{Order of preference of the methods when \code{es_selected = "hierarchy"},
 as method names separated by \code{">"} (see Details). The names are those of the
@@ -507,12 +511,13 @@ other methods
 
 \subsection{Standardizing SD of two groups (\code{pool_sd})}{
 
-\code{pool_sd = FALSE} is the \eqn{d_{ppc1}} of Morris (2008), from Becker (1988). Each arm
-is standardized by its own SD, with no assumption on the two SDs.
+\code{pool_sd = FALSE} standardizes each arm by its own SD, with no assumption on the two
+SDs. Under \code{pre_post_to_smd = "bonett"} it is the \eqn{d_{ppc1}} of Morris (2008), from
+Becker (1988).
 
-\code{pool_sd = TRUE} gives his \eqn{d_{ppc2}}. Morris recommends it because it is more
-efficient, but it assumes equal true SDs in the two arms, as randomization implies at
-baseline.
+\code{pool_sd = TRUE} uses one SD pooled across the arms and assumes equal true SDs in the
+two arms, as randomization implies at baseline. Under \code{"bonett"} it is his
+\eqn{d_{ppc2}}, and Morris recommends it because it is more efficient.
 }
 
 \subsection{Means reported with different kinds of dispersion}{

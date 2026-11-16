@@ -86,6 +86,10 @@ use the SD of the change, computed with the pre-post correlation
 }
 
 
+For the three formulas that metafor computes, the Hedges' g is that of metafor. Its
+standard error is that of metafor under \code{smd_var = "hedges_olkin"}, and the default
+\code{"borenstein"} gives a smaller one.
+
 The variance used for \code{"morris_dav"} allows unequal baseline and follow-up SDs. The form
 that assumes equal SDs (\code{"SMCRP"} in metafor) understates the variance when the two
 differ.

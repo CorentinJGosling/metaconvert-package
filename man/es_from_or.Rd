@@ -29,15 +29,17 @@ es_from_or(
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants}
+\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
+Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}. With one
+group size, or with one of \code{n_cases} and \code{n_controls}, it gives the other one for the
+standard error and for the conversion into a risk ratio}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
 2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
 
 \item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
-\code{or_to_rr = "grant"}, the risk difference and the NNT, and with \code{or_to_rr =
-"metaumbrella_exp"} it lets the 2x2 table be solved exactly, as needed when
-\code{n_exp == n_nexp}. It is never derived from other columns}
+\code{or_to_rr = "grant"}, the risk difference and the NNT. It gives no standard error, so
+\code{n_cases} and \code{n_controls} are needed beside it. It is never derived from other columns}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -109,8 +111,8 @@ different risk ratios, so the risk ratio is often \code{NA}, with a warning.
 }
 \examples{
 es_or_guess <- es_from_or(or = 0.5, n_cases = 210, n_controls = 220)
-es_or <- es_from_or_se(or = 0.5, logor_se = 0.4, n_cases = 210, n_controls = 220)
-es_or_guess$logor_se # standard error imputed from the margins (too wide, see Note)
+es_or <- es_from_or_se(or = 0.5, logor_se = 0.2, n_cases = 210, n_controls = 220)
+es_or_guess$logor_se # standard error imputed from the margins, too wide (see Standard error)
 es_or$logor_se # standard error reported by the source study (here an invented value)
 # Several 2x2 tables of 210 cases and 220 controls give back these values with different
 # risk ratios, so the risk ratio is NA in both calls and a warning says so

@@ -50,9 +50,9 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
 only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
 
-\item{max_asymmetry}{Tolerance, in percent, for the asymmetry of a reported 95\% CI
-around its mean (default 10). A larger asymmetry raises a warning and does not change
-the computation}
+\item{max_asymmetry}{Tolerance for the asymmetry of a reported 95\% CI, the difference
+between its two half-widths in percent of their mean (default 10). A larger asymmetry
+raises a warning and does not change the computation}
 
 \item{reverse_means_pre_post}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }

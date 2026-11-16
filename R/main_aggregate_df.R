@@ -40,6 +40,9 @@
 #' | `"times"` | The same participants at several time points, given in a `time_agg` column |
 #' | `"subgroups"` | Independent subgroups, such as boys and girls |
 #'
+#' Under `"outcomes"` and `"subgroups"`, the effect sizes are combined with the formulas of
+#' Borenstein et al. (2009)
+#'
 #' Under `"times"`, the effect sizes are combined by generalized least squares under a
 #' first-order autoregressive correlation, as `aggregate()` of metafor does with
 #' `struct = "CAR"`. Two time points t units of `time_agg` apart are correlated
@@ -84,6 +87,9 @@
 #' | `es` | Combined effect size |
 #' | `se` | Standard error of the combined effect size |
 #' | Other columns | Columns named in the `col_*` arguments |
+#'
+#' @references
+#' Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). Introduction to meta-analysis. John Wiley & Sons.
 #'
 #' @export aggregate_df
 #'

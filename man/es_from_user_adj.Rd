@@ -54,8 +54,9 @@ it is on the log scale}
 
 \item{user_ci_up_adj}{Upper bound of the 95\% CI of the adjusted effect size}
 
-\item{user_es_target_measure_adj}{Effect size measure of the output. \code{\link[=convert_df]{convert_df()}}
-sets it to its \code{measure} argument}
+\item{user_es_target_measure_adj}{Effect size measure of the output, one of the measures
+of \code{\link[=convert_df]{convert_df()}}, which sets it to its \code{measure} argument. A ratio named on either
+scale (\code{"or"} or \code{"logor"}) gives its columns on the log scale}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -108,10 +109,11 @@ rule of \code{alpha_to_es} applies for \code{measure = "omega"}}
 standard error of a d or g from a mean difference or from the group sizes}
 
 \item{sd_iv}{SD of the independent variable, for \code{cor_to_smd = "mathur"} (see
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is not used, with a warning}
 
 \item{unit_increase_iv}{Size of the increase in the independent variable that Cohen's
-d describes, for \code{cor_to_smd = "mathur"}}
+d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is not
+used, with a warning}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
 \code{cor_to_smd = "mathur"}}
@@ -163,6 +165,9 @@ or its 95\% CI, and converts it into other measures where it can
 It reads the type of the value as \code{\link[=es_from_user_crude]{es_from_user_crude()}} does. Each type gives the same
 measures, and a value outside the range of its measure is returned as \code{NA} in the same
 way.
+
+\code{\link[=convert_df]{convert_df()}} reads \code{user_es_adj} only under the measures with an adjusted effect size.
+It does not read it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem.
 \subsection{Degrees of freedom of the adjusted model}{
 
 The correction for small samples of an entered d or g uses
@@ -181,8 +186,9 @@ in \code{pearson_r} or \code{fisher_z}. When \code{n_cov_ancova} is above 0, it 
 correlation.
 
 The Fisher's z of a partial correlation has the variance
-\code{1 / (n_sample - 3 - n_cov_ancova)} given by van Aert and Goos (2023). The standard
-error of r follows from it.
+\code{1 / (n_sample - 3 - n_cov_ancova)}, and r the standard error
+\code{(1 - r^2) / sqrt(n_sample - 2 - n_cov_ancova)}. Both are given by van Aert and Goos
+(2023).
 
 Under dw, gw and mdw, such a value gives no estimate because the standard error of a
 within-group effect depends on the pre-post correlation and on the SD used to

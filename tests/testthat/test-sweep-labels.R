@@ -10,12 +10,13 @@
 #      agree on which cells are read;
 #  (4) icc_type, the model axis (kC-05, QF = A), by the tables of the code: every key naming the
 #      one-way model and every key naming a two-way model are read alone, a cell naming one of
-#      each is unread in either order, and every code or model key of the map is classed;
-#  (5) icc_type, codes without their parentheses (kC-04, QE = B), by the code's list of rater
-#      words: ICC a,b followed by such a word is unread, and ICC a,b alone reads as ICC(a,b).
-# Declared exception, measured on 0e78fae and kept: a possessive written with '_' after its s
-# ("cronbach's_alpha") keeps its s, so the underscore variant of a cell with a possessive is not
-# compared.
+#      each is unread in either order, with a comma, a dash or a space between them (jC-08),
+#      and every code or model key of the map is classed;
+#  (5) icc_type, codes followed by a rater word (kC-04, QE = B; jC-02, QJ25), by the code's list
+#      of rater words: ICC a,b followed by such a word is unread, in parentheses or not, and
+#      ICC a,b alone reads as ICC(a,b).
+# The exception the 2026-11-07b version declared (a possessive written with '_' after its s kept
+# its s) is gone: Q-F2-3 is fixed, so the underscore variant of a possessive is compared too.
 skip_on_cran()
 
 q <- function(e) suppressWarnings(suppressMessages(e))
@@ -74,7 +75,6 @@ test_that("labels sweep: the generic label normalisers are idempotent and read a
     for (vn in names(variants)) {
       xv <- variants[[vn]](gen[ok])
       changed <- xv != gen[ok]
-      if (vn == "underscore") changed <- changed & !grepl("'s ", gen[ok], fixed = TRUE)
       if (!any(changed)) next
       rv <- .label_resolve(xv, g$map, digits = dg)$out
       bad <- which(changed & (is.na(rv) | rv != rd[ok]))
@@ -134,13 +134,15 @@ test_that("labels sweep: icc_type, a cell naming the one-way model and a two-way
   expect_true(all(is.na(q(.icc_type_resolve(.icc_type_twoway)))))
   pairs <- expand.grid(a = one, b = two, stringsAsFactors = FALSE)
   cells <- c(paste(pairs$a, pairs$b, sep = ", "), paste(pairs$b, pairs$a, sep = " - "),
-             paste(pairs$a, pairs$b, "average measures", sep = ", "))
+             paste(pairs$a, pairs$b, "average measures", sep = ", "),
+             # one part read word by word, the two models separated by a space only (jC-08)
+             paste(pairs$a, pairs$b), paste(pairs$b, pairs$a))
   rd <- q(.icc_type_resolve(cells))
   expect_identical(cells[!is.na(rd)], character(0))
   expect_true(all(q(.icc_type_unrecognised(cells))))
 })
 
-test_that("labels sweep: icc_type, a code without parentheses followed by a rater word is unread (kC-04)", {
+test_that("labels sweep: icc_type, a code whose number is followed by a rater word is unread (kC-04, jC-02)", {
   words <- unlist(strsplit(gsub("?", "", .icc_rater_words, fixed = TRUE), "|", fixed = TRUE))
   words <- unique(c(words, paste0(words, "s")))
   grid <- expand.grid(a = c("1", "2", "3", "A", "C"), b = c("1", "3", "k"), sep = c(",", ", ", ";"),
@@ -154,4 +156,18 @@ test_that("labels sweep: icc_type, a code without parentheses followed by a rate
   cells <- as.vector(outer(bare, words, paste))
   rd <- q(.icc_type_resolve(cells))
   expect_identical(cells[!is.na(rd)], character(0))
+  # the same with the number inside parentheses that the word follows, or written after a
+  # code closed on its first term, or with no separator but a space (jC-02, QJ25): unread too
+  g2 <- expand.grid(a = c("1", "2", "3", "A", "C"), b = c("1", "3", "k"), w = words,
+                    stringsAsFactors = FALSE)
+  sisters <- c(paste0("ICC(", g2$a, ", ", g2$b, " ", g2$w, ")"),
+               paste0("ICC(", g2$a, "; ", g2$b, " ", g2$w, ")"),
+               paste0("ICC ", g2$a, " (", g2$b, " ", g2$w, ")"),
+               paste0("ICC(", g2$a, ") ", g2$b, " ", g2$w),
+               paste0("ICC ", g2$a, " ", g2$b, " ", g2$w),
+               paste0("ICC ", g2$a, ": ", g2$b, " ", g2$w),
+               paste0("ICC_", g2$a, "_", g2$b, "_", g2$w))
+  rs <- q(.icc_type_resolve(sisters))
+  expect_identical(sisters[!is.na(rs)], character(0))
+  expect_true(all(q(.icc_type_unrecognised(sisters))))
 })

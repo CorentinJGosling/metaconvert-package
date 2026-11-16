@@ -61,7 +61,7 @@ Convert a risk difference and its p-value
 \details{
 The function computes the standard error of the risk difference from its p-value
 (Cochrane Handbook, section 6.3.1), then the effect sizes as \code{\link[=es_from_rd_se]{es_from_rd_se()}}
-\deqn{rd\_se = \left|\frac{rd}{qnorm(rd\_pval / 2, lower.tail = FALSE)}\right|}
+\deqn{rd\_se = \left|\frac{rd}{qnorm(rd\_pval / 2, lower.tail = FALSE)}\right|}{rd_se = abs(rd / qnorm(rd_pval / 2, lower.tail = FALSE))}
 }
 \examples{
 es_from_rd_pval(

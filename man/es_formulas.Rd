@@ -38,7 +38,7 @@ The \code{"summary"} attribute has one row per comparison and parameter, by decr
    Column \tab Content \cr
    \code{row_id}, \code{study_id}, \code{scope}, \code{parameter} \tab As above \cr
    \code{n_formulas} \tab Number of formulas evaluated \cr
-   \code{n_estimated} \tab Number of formulas that gave an estimate. The others need data the comparison does not report \cr
+   \code{n_estimated} \tab Number of formulas that gave an estimate. The others need data the comparison does not report, or cannot be computed from them \cr
    \code{active} \tab Formula of the original call \cr
    \code{active_estimated} \tab \code{TRUE} when that formula gave an estimate \cr
    \code{es_min}, \code{es_max}, \code{spread} \tab Smallest and largest effect size, and their difference \cr
@@ -135,7 +135,9 @@ under different assumptions, so they are not independent estimates.
 \examples{
 \donttest{
 ### sensitivity of the risk ratio to the odds ratio conversion formula
-### the case and control margins are required by two of the five formulas
+### one formula needs the numbers of cases and controls, and another one needs the
+### baseline risk
+### "dipietrantonj" gives no risk ratio here because the outcome is not rare
 dat <- data.frame(or = 2.5, or_ci_lo = 1.6, or_ci_up = 3.9,
                   n_exp = 100, n_nexp = 100,
                   n_cases = 60, n_controls = 140, baseline_risk = 0.2)

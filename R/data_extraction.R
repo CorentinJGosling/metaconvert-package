@@ -622,7 +622,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "lower bound of the 95% CI of omega (natural scale) - numeric",
       "upper bound of the 95% CI of omega (natural scale) - numeric",
       "which omega: 'total' (default), 'hierarchical', 'asymptotic', 'subscale' (omega_S, the reliability of a subscale score) or 'hierarchical_subscale' (omega_HS, the specific factor's share of a subscale score, 'omega group' in psych::omega(); not a reliability to pool with the others) - character",
-      "how omega was estimated: 'cfa_bifactor', 'cfa_1factor', 'efa_schmid_leiman', 'first_pc', 'first_pf' or 'unspecified' - character",
+      "how omega was estimated: 'cfa_bifactor', 'cfa_1factor', 'cfa_correlated', 'cfa_higher_order', 'efa_schmid_leiman', 'first_pc', 'first_pf' or 'unspecified' - character",
       "which correlation matrix and metric omega was computed on: 'pearson' (linear factor model), 'polychoric' (ordinal omega from polychoric loadings: reliability of latent responses), 'categorical' (Green & Yang: polychoric model returned to the observed-score metric) or 'unspecified'. A WLSMV fit alone does not say which - character",
       "number of items in the scale - numeric (used in omega's standard error only under omega_se_source = 'closed_form'; enables the item-count check)",
       "number of response categories per item (e.g. 5 for a 5-point Likert); not needed when item_max is given - numeric",
@@ -1004,13 +1004,18 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 #'   of that format in the working directory. See Details.
 #' @param type_of_measure Input data to include. `"natural"` (the default) includes the input
 #'   data from which `measure` is estimated directly, and `"natural+converted"` also those
-#'   that metaConvert converts into `measure`
+#'   that metaConvert converts into `measure`. With `measure = "all"` every type of input
+#'   data is listed under both settings
 #' @param verbose Whether to print the location of the file created (default `TRUE`)
 #'
 #' @details
 #' Each row of the table is one type of input data. The table is designed to be used with
 #' the tables at <https://metaconvert.org/input.html>. These give the exact combination of
 #' input data that each method requires.
+#'
+#' A median with quartiles or a range, and an odds ratio without its standard error, are
+#' converted into every measure they give. For a single measure they are therefore listed
+#' only under `type_of_measure = "natural+converted"`.
 #'
 #' ## Extension
 #' With the default `extension = "data.frame"`, the table is returned in R and no file is
@@ -1609,7 +1614,12 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                  "irr" = subset(dat, .has_code(dat[, 5], "IRR")),
                  "logvr" = subset(dat, .has_code(dat[, 5], "VR")),
                  "logcvr" = subset(dat, .has_code(dat[, 5], "CVR")),
-                 "all" = subset(dat, dat[, 5] != "N/A")
+                 # every type of input data under measure = "all", whatever type_of_measure
+                 # (audit of the diff 0e78fae..0222fd2, jD-10): the rows with no natural measure
+                 # (the three median routes and an odds ratio without its standard error) were
+                 # left out, so the table the help of convert_df() points to for the names of
+                 # its hierarchy listed 74 of the 78 methods
+                 "all" = dat
     )
   } else {
     stop(paste0("Incorrect type_of_measure: ", type_of_measure))

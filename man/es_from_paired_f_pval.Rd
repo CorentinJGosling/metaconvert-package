@@ -81,6 +81,9 @@ Convert the p-values of the paired F tests of two groups
 The function converts the p-value of each paired ANOVA into a t statistic, then computes
 the effect sizes as \code{\link[=es_from_paired_t]{es_from_paired_t()}} (Borenstein, 2009, table 12.2)
 \deqn{paired\_t = qt(p / 2, n - 1, lower.tail = FALSE)}
+
+The two formulas of \code{pre_post_to_smd} (Morris and DeShon, 2002) are described in
+\code{\link[=es_from_paired_t]{es_from_paired_t()}}
 \subsection{Direction of the change}{
 
 A p-value has no sign, so only the size of the change of each arm is recovered. The

@@ -6,10 +6,12 @@
 #'
 #' @param spearman_r Value of the Spearman rank correlation
 #' @param n_sample Total number of participants
-#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()])
+#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
+#'   with a warning
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -30,10 +32,13 @@
 #' lacks (Bonett and Wright, 2000), and without it the standard error would be too small
 #' \deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}{r_p_se = sqrt((pi/3 cos(pi/6 r_s))^2 (1 + r_s^2/2) (1 - r_s^2)^2/(n - 1))}
 #'
-#' The standard error of Fisher's z uses the variance Bonett and Wright (2000) give for the
-#' Fisher z of a Spearman rho, \eqn{(1 + r_s^2 / 2) / (n - 3)}. As for a Pearson
-#' correlation, the r scale uses \eqn{n - 1} and the z scale \eqn{n - 3}, and the interval
-#' of r is the back-transformed interval of z.
+#' The standard error of Fisher's z comes from the delta method too. It carries the variance
+#' Bonett and Wright (2000) give for the Fisher z of a Spearman rho,
+#' \eqn{(1 + r_s^2 / 2) / (n - 3)}, over to the z of \eqn{r_p}
+#' \deqn{z\_se = \frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right) \frac{1 - r_s^2}{1 - r_p^2} \sqrt{\frac{1 + r_s^2 / 2}{n - 3}}}{z_se = (pi/3) cos(pi/6 r_s) (1 - r_s^2)/(1 - r_p^2) sqrt((1 + r_s^2/2)/(n - 3))}
+#'
+#' As for a Pearson correlation, the r scale uses \eqn{n - 1} and the z scale \eqn{n - 3}.
+#' The interval of r is the back-transformed interval of z.
 #'
 #' ## Conversion to a Cohen's d
 #' Under `cor_to_smd = "viechtbauer"` or `"cooper"`, the standard errors of d and g are
@@ -41,8 +46,7 @@
 #' and the odds ratio.
 #'
 #' Under `cor_to_smd = "mathur"`, the variance of Fisher's z in the formula, \eqn{1/(n - 3)}
-#' for a Pearson correlation, is replaced by the variance of the Fisher z of the Spearman rho
-#' given above.
+#' for a Pearson correlation, is replaced by the square of `z_se` above
 #'
 #' @export es_from_spearman_rho
 #'

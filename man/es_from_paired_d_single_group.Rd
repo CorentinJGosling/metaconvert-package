@@ -77,7 +77,8 @@ that gives neither the pre-post means and SDs nor a paired t statistic.
 Studies divide the mean change by the SD of the change or by an SD of the raw scores
 \deqn{d\_z = \frac{mean\_change}{SD\_change} \qquad d\_raw = \frac{mean\_change}{SD\_raw}}
 The SD of the raw scores can be the baseline SD, the follow-up SD, their average or
-pooled value, or the SD of the change rescaled to the raw-score metric (d_rm).
+pooled value, or the SD of the change rescaled to the raw-score metric (the d_rm of
+Morris and DeShon, 2002).
 
 With equal SDs at baseline and follow-up
 \deqn{d\_z = \frac{d\_raw}{\sqrt{2 (1 - r)}}}
@@ -133,6 +134,4 @@ es_from_paired_d_single_group(
 }
 \references{
 Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
-
-Cooper, H., Hedges, L.V., & Valentine, J.C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 }

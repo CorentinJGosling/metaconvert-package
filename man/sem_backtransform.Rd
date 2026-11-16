@@ -28,12 +28,13 @@ refused, as in \code{\link[=sdc_mic_probability]{sdc_mic_probability()}}}
 \item{sem_to_es}{Analysis scale of the estimates, as passed to \code{\link[=convert_df]{convert_df()}}, \code{"log"}
 (the default) or \code{"raw"}}
 
-\item{pi_type}{How the prediction interval of an \code{rma} fit is built, passed to
-\code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution with k - 2
-degrees of freedom (Higgins, Thompson & Spiegelhalter, 2009, and Riley et al.,
-2011), and \code{"default"} the interval of metafor. The \code{"simple"} and \code{"t"} types of
-metafor are accepted too, and the argument is ignored when \code{x} is numeric or the
-output of \code{predict()}}
+\item{pi_type}{How the prediction interval of a fit is built, passed to
+\code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution, with k - 2
+degrees of freedom for an \code{rma} fit of k studies (Higgins, Thompson & Spiegelhalter,
+2009, and Riley et al., 2011). \code{"default"} gives the interval of metafor, and the
+\code{"simple"} and \code{"t"} types of metafor are accepted too. The argument is ignored when
+\code{x} is numeric or the output of \code{predict()}, and \code{\link[=reliability_backtransform]{reliability_backtransform()}} gives
+the degrees of freedom of an \code{rma.mv} fit}
 
 \item{z}{Critical value behind the SDC multiplier \eqn{z \sqrt{2}}. By default it is the
 normal quantile of \code{level} (1.96, 1.6449, and exactly 1 for the MDC67). Give it to
@@ -41,9 +42,9 @@ reproduce a report that rounds it, such as an MDC90 computed with 1.64, and \cod
 then returned as the level that \code{z} implies}
 }
 \value{
-A data frame with \code{sem}, \code{sem_ci_lo}, \code{sem_ci_up}, \code{sdc}, \code{sdc_ci_lo} and
-\code{sdc_ci_up}, and, when \code{x} carries them, the prediction bounds \code{sem_pi_lo},
-\code{sem_pi_up}, \code{sdc_pi_lo} and \code{sdc_pi_up}
+A data frame with \code{sem}, \code{sem_ci_lo}, \code{sem_ci_up}, \code{sdc}, \code{sdc_ci_lo},
+\code{sdc_ci_up} and \code{level}, and, when \code{x} carries them, the prediction bounds
+\code{sem_pi_lo}, \code{sem_pi_up}, \code{sdc_pi_lo} and \code{sdc_pi_up}
 }
 \description{
 Brings estimates of the analysis scale of \code{measure = "sem"} back to the SEM in score

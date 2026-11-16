@@ -49,12 +49,15 @@ tetrachoric correlation needs the suggested package mvtnorm, and without it R an
 \code{NA} with a message.
 \subsection{Without the margins}{
 
-When the table cannot be rebuilt, for example without \code{n_cases} or \code{n_exp}, the phi
-coefficient is read as a Pearson correlation and passed to \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}
+Without \code{n_cases} or \code{n_exp} the table cannot be rebuilt. The phi coefficient is then read
+as a Pearson correlation and passed to \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}
 \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 
 D and G then come from R as in \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}, with the groups read as balanced.
 The OR, RR, RD and NNT are \code{NA}.
+
+With the margins, a phi coefficient outside the range they allow describes no table and
+gives no effect size
 }
 }
 \examples{

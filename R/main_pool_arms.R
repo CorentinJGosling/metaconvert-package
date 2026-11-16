@@ -18,8 +18,10 @@
 #'   A row with a value in this column needs a `study_id`
 #' @param method `"pool"` (the default) or `"split"`. The Cochrane Handbook recommends
 #'   pooling. See Details
-#' @param verbose If `TRUE` (the default), the function warns about the columns it sets
-#'   to `NA`
+#' @param verbose If `TRUE` (the default), a warning says which arms were converted from a
+#'   median and which studies have only one row to pool or split. The warnings about a
+#'   column set to `NA`, a value read as missing or a value of the shared arm left out are
+#'   always given
 #' @param med_to_mean Estimator of the mean of an arm reported as a median. `"luo"` (the
 #'   default) uses Luo et al. (2018). `"wan"` uses Hozo et al. (2005) for a range and Wan
 #'   et al. (2014) otherwise. The SD is always that of Wan et al. (2014)
@@ -142,6 +144,8 @@ pool_arms <- function(x,
   if (!pool_side %in% colnames(x)) {
     stop(paste0("Column '", pool_side, "' not found in 'x'."))
   }
+  # the numeric columns the function combines, read as convert_df() reads them (jC-06)
+  x <- .pool_read_numeric(x)
 
   ps_vals <- x[[pool_side]]
   # "" counts as missing (read.csv() empty cell); see the same rule in aggregate_df().
@@ -173,8 +177,11 @@ pool_arms <- function(x,
     }
     # A study with some tagged and some NA rows is ambiguous: the NA rows are
     # routed to pass-through and end up as a separate output row sharing this
-    # study_id, silently escaping the pooling/splitting.
-    if (verbose && any(is.na(v)) && any(!is.na(v))) {
+    # study_id, silently escaping the pooling/splitting. Shown whatever `verbose`: the rows
+    # are left out of the pooling (QJ21 of the audit of 2026-11-15, the maintainer's answer B:
+    # `verbose = FALSE` silences only the two notes that lose nothing, a study with one tagged
+    # row and the arms converted from a median).
+    if (any(is.na(v)) && any(!is.na(v))) {
       warning(paste0("Study '", grp_name, "' has both tagged (pool_side = '",
                      paste(unique(vals), collapse = "/"),
                      "') and untagged (NA) rows. The untagged row(s) are left ",
@@ -263,7 +270,7 @@ pool_arms <- function(x,
                              x_multi[[order_key]][b], ")"))
     x_multi[[nc]][b] <- NA_real_
   }
-  if (verbose && length(bad_n)) {
+  if (length(bad_n)) {
     warning(paste0("Sample sizes of 0 or fewer participants on the rows to ",
                    if (method == "pool") "pool" else "split", ": ", paste(bad_n, collapse = ", "),
                    ". A group of 0 or fewer participants is not a group, so these sizes were ",
@@ -272,6 +279,20 @@ pool_arms <- function(x,
                      "the arm is pooled as an arm that does not report its size, and no total is built from it."
                    } else "a shared arm without a size is not divided, and no total is built from it.",
                    " Correct the sizes."), call. = FALSE)
+  }
+  # the person-time, SDs, SEs, proportions and infinite values that convert_df() reads as
+  # missing, on the same rows (jC-07)
+  uv <- .pool_unreadable_values(x_multi, x_multi[[order_key]])
+  x_multi <- uv$x
+  if (length(uv$bits)) {
+    warning(paste0("Values that convert_df() reads as missing on the rows to ",
+                   if (method == "pool") "pool" else "split", ": ", paste(uv$bits, collapse = ", "),
+                   ". A person-time of 0 or less, a negative SD or SE, a proportion outside 0 to 1 ",
+                   "and an infinite value are not data, so these values were read as missing: ",
+                   if (method == "pool") {
+                     "the arm is pooled as an arm that does not report them."
+                   } else "a shared arm without them is not divided.",
+                   " Correct the values."), call. = FALSE)
   }
 
   # Split on a character key so a factor study_id does not create empty groups.
@@ -520,6 +541,62 @@ pool_arms <- function(x,
   )
 }
 
+# The numeric columns pool_arms() reads with arithmetic: every column of .pool_cols() on
+# both sides, the margins, totals and baseline rates it rebuilds, the covariate count of the
+# split's interval rescaling and the Hedges' g it rescales.
+.pool_numeric_names <- function() {
+  unique(c(unlist(.pool_cols("exp"), use.names = FALSE),
+           unlist(.pool_cols("nexp"), use.names = FALSE),
+           "n_sample", "n_cases", "n_controls", "baseline_risk", "baseline_rate",
+           "n_cov_ancova", "hedges_g"))
+}
+
+# These columns read as convert_df() reads them (.check_data()): a factor by its labels, the
+# missing-value spellings as NA, a decimal comma as a point with a warning, NaN as NA, and a
+# cell that is no number stops, naming the column and the rows. pool_arms() summed and
+# weighted a factor by its level codes (arms of 20 and 25 pooled as 1 and 2, n = 3, with no
+# message) and stopped on a column of text with R's own error (jC-06 of the audit of
+# 2026-11-15), while convert_df() reads the same sheet. The reading is .check_data()'s own,
+# .read_numeric_cells() (R/internal_check_data.R), so the two cannot drift apart.
+.pool_read_numeric <- function(x) {
+  for (cc in intersect(.pool_numeric_names(), colnames(x))) {
+    v <- x[[cc]]
+    if (is.numeric(v) || (is.logical(v) && all(is.na(v)))) next
+    x[[cc]] <- .read_numeric_cells(v, cc, prefix = "pool_arms(): ")
+  }
+  x
+}
+
+# Values of the rows to pool or split that convert_df() reads as missing, beyond the sizes
+# (which have their own warning): a person-time of 0 or less, a negative SD or SE (the columns
+# of .positive_columns(), the input check of convert_df()), a proportion outside 0 to 1 and an
+# infinite value. Combined with the other arms they disappeared into a composite convert_df()
+# could no longer name: time_exp = -50 beside 100 pooled to 50 (IRR 4.8 where the two valid
+# arms of 100 and 80 give 1.33), time_exp = 0 added its events without time (IRR 2.4), a
+# negative SD was squared by the Cochrane pooling, and under the split an infinite shared
+# count stopped the run on R's 'missing value where TRUE/FALSE needed' (jC-07 of the audit of
+# 2026-11-15, the person-time sister of kC-03). The counts' own negatives keep the warnings of
+# the pooling and of the split. Returns the rows with these values set to NA and the bits that
+# name them ("'time_exp' = -50 (row 2)").
+.pool_unreadable_values <- function(x, labs) {
+  cols <- intersect(setdiff(.pool_numeric_names(), c("n_exp", "n_nexp", "n_sample")), colnames(x))
+  pos <- .positive_columns()
+  bits <- character(0)
+  for (cc in cols) {
+    v <- x[[cc]]
+    if (!is.numeric(v)) next
+    bad <- !is.na(v) & !is.finite(v)
+    if (grepl("^time_", cc)) bad <- bad | (!is.na(v) & v <= 0)
+    if (cc %in% pos && !grepl("^n_(cases|controls)", cc)) bad <- bad | (!is.na(v) & v < 0)
+    if (grepl("^prop_cases_", cc)) bad <- bad | (!is.na(v) & (v < 0 | v > 1))
+    b <- which(bad)
+    if (!length(b)) next
+    bits <- c(bits, paste0("'", cc, "' = ", as.character(v[b]), " (row ", labs[b], ")"))
+    x[[cc]][b] <- NA_real_
+  }
+  list(x = x, bits = bits)
+}
+
 # Overall 2x2 margin from its two arm cells: NA unless both cells are known (a
 # first-row value would be stale, and .check_data() re-derives it from the cells), and
 # not negative, the rule of .check_data() (audit 2026-11-07, mA-01): a shared cell of -5
@@ -700,13 +777,13 @@ pool_arms <- function(x,
   # .convert_quantile_arms()); the pooled side's quantiles are consumed
   cq <- .convert_quantile_arms(grp, consume = side, med_to_mean = med_to_mean)
   grp <- cq$grp
+  # the note on the conversion loses nothing and follows `verbose`; the direction taken from
+  # 'reverse_med' is a choice made for the user and is always said (QJ21)
   if (verbose && length(cq$converted)) {
     .warn_quantiles_converted(grp[[study_id_col]][1], cq$converted, "pooling", med_to_mean)
   }
-  if (verbose) {
-    labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
-    .warn_quantile_direction(grp[[study_id_col]][1], cq, labs)
-  }
+  labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
+  .warn_quantile_direction(grp[[study_id_col]][1], cq, labs)
 
   result <- grp[1, , drop = FALSE]
   na_warned <- character(0)
@@ -757,8 +834,7 @@ pool_arms <- function(x,
       if (!mc %in% na_warned) na_warned <- c(na_warned, mc)
     } else if (all(is.na(weights))) {
       result[[mc]] <- mean(vals)
-      if (verbose) warning(paste0("No sample sizes for weighting '", mc,
-                                   "'. Using unweighted mean."))
+      warning(paste0("No sample sizes for weighting '", mc, "'. Using unweighted mean."))
     } else if (any(is.na(weights))) {
       result[[mc]] <- NA_real_
       if (!mc %in% na_warned) na_warned <- c(na_warned, mc)
@@ -820,14 +896,14 @@ pool_arms <- function(x,
     if (!is.na(sd_pooled) && !is.na(n_pooled) && n_pooled > 0) {
       result[[sec]] <- sd_pooled / sqrt(n_pooled)
     } else {
-      if (verbose && any(!is.na(grp[[sec]])) && !sec %in% na_warned) na_warned <- c(na_warned, sec)
+      if (any(!is.na(grp[[sec]])) && !sec %in% na_warned) na_warned <- c(na_warned, sec)
       result[[sec]] <- NA_real_
     }
   }
 
   for (ci_col in cols_info$cis) {
     if (ci_col %in% colnames(grp)) {
-      if (verbose && any(!is.na(grp[[ci_col]])) && !ci_col %in% na_warned) {
+      if (any(!is.na(grp[[ci_col]])) && !ci_col %in% na_warned) {
         na_warned <- c(na_warned, ci_col)
       }
       result[[ci_col]] <- NA_real_
@@ -976,7 +1052,7 @@ pool_arms <- function(x,
 
   for (na_col in cols_info$na_cols) {
     if (na_col %in% colnames(grp)) {
-      if (verbose && any(!is.na(grp[[na_col]])) && !na_col %in% na_warned) {
+      if (any(!is.na(grp[[na_col]])) && !na_col %in% na_warned) {
         na_warned <- c(na_warned, na_col)
       }
       result[[na_col]] <- NA_real_
@@ -1016,7 +1092,7 @@ pool_arms <- function(x,
   # Comparison-level statistics describe arm 1 vs the shared arm and cannot survive
   # the pooling of the arms they were built from (see .pool_comparison_cols()).
   for (cmp_col in intersect(.pool_comparison_cols(), colnames(grp))) {
-    if (verbose && any(!is.na(grp[[cmp_col]])) && !cmp_col %in% na_warned) {
+    if (any(!is.na(grp[[cmp_col]])) && !cmp_col %in% na_warned) {
       na_warned <- c(na_warned, cmp_col)
     }
     result[[cmp_col]] <- NA_real_
@@ -1069,7 +1145,7 @@ pool_arms <- function(x,
     a <- .get_col(result, paste0(mg, "_exp"))
     b <- .get_col(result, paste0(mg, "_nexp"))
     new_val <- .margin_from_cells(a, b)
-    if (verbose && is.na(new_val) && any(!is.na(grp[[mg]])) && !mg %in% na_warned) {
+    if (is.na(new_val) && any(!is.na(grp[[mg]])) && !mg %in% na_warned) {
       na_warned <- c(na_warned, mg)
     }
     result[[mg]] <- new_val
@@ -1081,14 +1157,14 @@ pool_arms <- function(x,
     if ("baseline_risk" %in% colnames(result)) {
       a <- .get_col(result, "n_cases_nexp"); b <- .get_col(result, "n_nexp")
       new_val <- ifelse(!is.na(a) & !is.na(b) & b > 0, a / b, NA_real_)
-      if (verbose && is.na(new_val) && any(!is.na(grp[["baseline_risk"]])) &&
+      if (is.na(new_val) && any(!is.na(grp[["baseline_risk"]])) &&
           !"baseline_risk" %in% na_warned) na_warned <- c(na_warned, "baseline_risk")
       result[["baseline_risk"]] <- new_val
     }
     if ("baseline_rate" %in% colnames(result)) {
       a <- .get_col(result, "n_cases_nexp"); b <- .get_col(result, "time_nexp")
       new_val <- ifelse(!is.na(a) & !is.na(b) & b > 0, a / b, NA_real_)
-      if (verbose && is.na(new_val) && any(!is.na(grp[["baseline_rate"]])) &&
+      if (is.na(new_val) && any(!is.na(grp[["baseline_rate"]])) &&
           !"baseline_rate" %in% na_warned) na_warned <- c(na_warned, "baseline_rate")
       result[["baseline_rate"]] <- new_val
     }
@@ -1101,12 +1177,12 @@ pool_arms <- function(x,
       na_warned <- c(na_warned, psd)
     }
   }
-  if (verbose && length(na_warned) > 0) {
+  if (length(na_warned) > 0) {
     warning(paste0("Study '", grp[[study_id_col]][1],
                    "': the following columns cannot be pooled and were set to NA: ",
                    paste(na_warned, collapse = ", ")))
   }
-  if (verbose && length(dir_bits) > 0) {
+  if (length(dir_bits) > 0) {
     warning(paste0("Study '", grp[[study_id_col]][1],
                    "': the rows pooled do not give the comparison the same direction, so ",
                    "the pooled statistics read under each of these flags were set to NA: ",
@@ -1118,7 +1194,7 @@ pool_arms <- function(x,
   other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
   for (oc in other_cols) {
     vals <- grp[[oc]]
-    if (length(unique(na.omit(vals))) > 1 && verbose) {
+    if (length(unique(na.omit(vals))) > 1) {
       warning(paste0("Shared-side column '", oc,
                      "' differs across arms of study '",
                      grp[[study_id_col]][1],
@@ -1161,31 +1237,28 @@ pool_arms <- function(x,
 
   # The split method consumes only the first row's shared-side n / counts; if the
   # duplicated shared-arm rows disagree, the extras are silently discarded. Warn,
-  # mirroring the pool method (and the @param verbose contract).
-  if (verbose) {
-    other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
-    for (oc in other_cols) {
-      vals <- grp[[oc]]
-      if (length(unique(na.omit(vals))) > 1) {
-        warning(paste0("Shared-side column '", oc,
-                       "' differs across arms of study '",
-                       grp[[study_id_col]][1],
-                       "'. Using first row's value."))
-      }
+  # mirroring the pool method, whatever `verbose` (values are left out, QJ21).
+  other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
+  for (oc in other_cols) {
+    vals <- grp[[oc]]
+    if (length(unique(na.omit(vals))) > 1) {
+      warning(paste0("Shared-side column '", oc,
+                     "' differs across arms of study '",
+                     grp[[study_id_col]][1],
+                     "'. Using first row's value."))
     }
   }
 
   # quantile-only arms become means and SDs first, at their own (undivided) n; see
-  # .convert_quantile_arms(). The shared arm's quantiles are blanked below.
+  # .convert_quantile_arms(). The shared arm's quantiles are blanked below. The note on the
+  # conversion follows `verbose`, the direction taken from 'reverse_med' is always said (QJ21).
   cq <- .convert_quantile_arms(grp, med_to_mean = med_to_mean)
   grp <- cq$grp
   if (verbose && length(cq$converted)) {
     .warn_quantiles_converted(grp[[study_id_col]][1], cq$converted, "the split", med_to_mean)
   }
-  if (verbose) {
-    labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
-    .warn_quantile_direction(grp[[study_id_col]][1], cq, labs)
-  }
+  labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
+  .warn_quantile_direction(grp[[study_id_col]][1], cq, labs)
 
   # Divide the shared (other) side's sample size by k
   n_col <- paste0("n_", other_side)
@@ -1206,14 +1279,12 @@ pool_arms <- function(x,
       empty_rows <- which(grp[[n_col]] <= 0)
       if (length(empty_rows)) {
         grp[[n_col]][empty_rows] <- NA_real_
-        if (verbose) {
-          labs0 <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(k)
-          warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's '", n_col,
-                         "' (", n_shared, ") is smaller than the number of comparisons (", k,
-                         "), so the split leaves row(s) ", paste(labs0[empty_rows], collapse = ", "),
-                         " with no participant in that arm: its size was set to NA, and these ",
-                         "comparisons have no total."), call. = FALSE)
-        }
+        labs0 <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(k)
+        warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's '", n_col,
+                       "' (", n_shared, ") is smaller than the number of comparisons (", k,
+                       "), so the split leaves row(s) ", paste(labs0[empty_rows], collapse = ", "),
+                       " with no participant in that arm: its size was set to NA, and these ",
+                       "comparisons have no total."), call. = FALSE)
       }
     }
   }
@@ -1340,7 +1411,7 @@ pool_arms <- function(x,
       grp[[qc]] <- NA_real_
     }
   }
-  if (verbose && length(quantiles_dropped)) {
+  if (length(quantiles_dropped)) {
     warning(paste0("Study '", grp[[study_id_col]][1],
                    "': the shared arm's median / quartiles / range (",
                    paste(quantiles_dropped, collapse = ", "),
@@ -1382,7 +1453,7 @@ pool_arms <- function(x,
       grp[[cc]] <- NA_real_
     }
   }
-  if (verbose && length(neg_shared)) {
+  if (length(neg_shared)) {
     warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's ",
                    paste(neg_shared, collapse = " and "), " cannot be a count of ",
                    "participants, so it was not divided across the comparisons: it was set ",
@@ -1460,7 +1531,7 @@ pool_arms <- function(x,
     if (any(!is.na(grp[[mg]]) & is.na(new_mg))) dropped <- c(dropped, mg)
     grp[[mg]] <- new_mg
   }
-  if (verbose && length(dropped)) {
+  if (length(dropped)) {
     warning(paste0("Study '", grp[[study_id_col]][1],
                    "': the following columns depend on the shared arm's original ",
                    "sample size and were set to NA after the split: ",

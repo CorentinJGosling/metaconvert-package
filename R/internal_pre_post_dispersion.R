@@ -106,3 +106,30 @@
   target$info_used <- label
   target
 }
+
+#' Warn on a reported 95% CI of a mean that is not symmetric around it
+#'
+#' The asymmetry is the one the input check of convert_df() measures, the difference of
+#' the two half-widths in percent of their mean (audit 2026-11-15, jE-10: the four CI
+#' routes of pre/post means and mean changes divided by the larger half-width, so one
+#' interval at one tolerance was flagged by convert_df() and not by the route). `label` is
+#' the argument the caller typed (jE-06: the mean-change routes named the follow-up mean
+#' they hand their change on as). Nothing is changed in the computation.
+#'
+#' @param val,lo,up the mean and the bounds of its interval (vectors)
+#' @param label the argument to name in the warning
+#' @param max_asymmetry the tolerance, in percent
+#' @return the rows warned about, invisibly
+#' @noRd
+.warn_ci_asymmetry <- function(val, lo, up, label, max_asymmetry) {
+  half_up <- abs(up - val)
+  half_lo <- abs(val - lo)
+  mid <- (half_up + half_lo) / 2
+  asym_pct <- ifelse(mid == 0, 0, abs(half_up - half_lo) / mid * 100)
+  bad <- which(!is.na(asym_pct) & asym_pct > max_asymmetry)
+  if (length(bad) > 0) {
+    warning(sprintf("Asymmetric CI detected for '%s' in row(s) %s (asymmetry > %s%%)",
+                    label, paste(bad, collapse = ", "), max_asymmetry), call. = FALSE)
+  }
+  invisible(bad)
+}

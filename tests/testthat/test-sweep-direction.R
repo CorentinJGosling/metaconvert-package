@@ -8,9 +8,13 @@
 #      give the mirror. One declared exception: reverse_chisq / reverse_chisq_pval sign the
 #      chi-square before the 2x2 table is rebuilt (the maintainer's decision of 2026-09-24),
 #      and with unequal margins the two tables are not mirror images: only the sign is checked.
+#      The same flags given as the vector c(TRUE, FALSE) on two identical rows give each row
+#      its own direction (jC-08 of the audit of 2026-11-15: a flag decided by row 1 alone passed).
 #  (2) pool_arms(), by its table of rules (.pool_direction_cols()): a flag that differs between
 #      the rows pooled sets the columns it governs to NA and names them, the same flag on every
-#      row pools them, and the columns it does not govern are untouched.
+#      row pools them, and the columns it does not govern are untouched. The table itself is
+#      checked against the routes: every registered flag that a route reads beside an arm
+#      column pool_arms() combines is in it (jC-08: a flag removed from the table passed).
 skip_on_cran()
 
 q <- function(e) suppressWarnings(suppressMessages(e))
@@ -141,7 +145,58 @@ test_that("direction sweep: every reverse_* flag of every exported route gives t
   expect_identical(problems, character(0))
 })
 
+test_that("direction sweep: a vector flag c(TRUE, FALSE) gives each row its own direction (jC-08)", {
+  # two identical rows, the flag TRUE on one and FALSE on the other: each row is the one-row
+  # call with its own flag, on every numeric column (a route that reads the flag of row 1 only
+  # gives row 2 the direction of row 1)
+  n_pairs <- 0L
+  problems <- character(0)
+  for (fn in routes) {
+    fm <- names(formals(get(fn, envir = ns)))
+    rev <- grep("^reverse", fm, value = TRUE)
+    if (!length(rev)) next
+    a <- V[intersect(names(V), fm)]
+    for (r in rev) a[[r]] <- FALSE
+    one_F <- call1(fn, a)
+    a2 <- lapply(a, function(v) rep(v, 2))
+    for (r in rev) {
+      a1 <- a; a1[[r]] <- TRUE
+      one_T <- call1(fn, a1)
+      for (pat in list(c(TRUE, FALSE), c(FALSE, TRUE))) {
+        a3 <- a2; a3[[r]] <- pat
+        two <- call1(fn, a3)
+        n_pairs <- n_pairs + 1L
+        for (row in 1:2) {
+          ref <- if (pat[row]) one_T else one_F
+          num <- names(ref)[vapply(ref, is.numeric, logical(1))]
+          bad <- num[!vapply(num, function(k) eqv(ref[[k]][1], two[[k]][row]), logical(1))]
+          if (length(bad)) {
+            problems <- c(problems, sprintf("%s %s c(%s) row %d: %s", fn, r,
+                                            paste(pat, collapse = ","), row, paste(bad, collapse = ", ")))
+          }
+        }
+      }
+    }
+  }
+  expect_gt(n_pairs, 180)
+  expect_identical(problems, character(0))
+})
+
 test_that("direction sweep: pool_arms() pools a statistic only when its direction flag agrees across the rows", {
+  # The table is checked against the routes, not read alone (jC-08): every registered reverse_*
+  # flag that an exported route reads beside an arm column pool_arms() combines is in it.
+  registered <- grep("^reverse_", colnames(q(.check_data(data.frame(study_id = "a", n_exp = 10)))),
+                     value = TRUE)
+  combined <- unique(unlist(lapply(c("exp", "nexp"), function(s) {
+    p <- .pool_cols(s)
+    setdiff(unlist(p, use.names = FALSE), c(p$na_cols, p$cis, p$n))
+  })))
+  governing <- unique(unlist(lapply(routes, function(fn) {
+    fm <- names(formals(get(fn, envir = ns)))
+    if (length(intersect(fm, combined))) intersect(grep("^reverse_", fm, value = TRUE), registered)
+  })))
+  expect_gt(length(governing), 5)
+  expect_identical(setdiff(governing, names(.pool_direction_cols("exp"))), character(0))
   fill <- function(col, side) {
     st <- sub(paste0("_", side, "$"), "", col)
     if (grepl("^n_cases", st)) return(c(5, 7))

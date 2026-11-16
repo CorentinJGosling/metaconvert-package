@@ -6,9 +6,16 @@
 #  G3 a user mean difference or odds ratio with its SE (2 decimals) and its interval printed
 #     at p decimals: the CI-width check (A6), the other checks of the row;
 #  G4 a user NNT printed to the nearest integer, or rounded up, beside a baseline risk
-#     printed to 2 decimals (the minimum possible NNT, B5);
+#     printed to 2 decimals (the minimum possible NNT, B5: the pad of the entered NNT);
+#  G4b an NNT computed from a 2x2 table, so with no pad of its own, beside its baseline risk
+#     printed to 2 decimals (B5: the pad of the baseline risk, which G4's NNT pad hid);
 #  G5 one group, pre / post means and SDs with the SD of the change and the correlation of
-#     the row (the within-group checks E11 / E12) under mdw and dw.
+#     the row (the within-group checks E11 / E12) under mdw and dw;
+#  G5y the same with small SDs printed in integers beside a low correlation at a large n,
+#     where only the rounding of the two SDs keeps the correlation of the row within what
+#     the sample allows (E12: the rounding of the pre and post SDs, which G5 did not reach).
+# The generators G4b and G5y were added after the audit of 2026-11-15 (jB-10) found the two
+# pads they read undetected: each fails on a copy of the package with that pad removed.
 # A tagged message is an [INVALID], [UNUSUAL] or [DISCORDANT] flag. The one exception, by
 # decision (P5 of 2026-10-08, kept by QK): a user interval with a decimal keeps the floor of
 # two decimals in A6, so an odds ratio printed to one decimal may carry A6 and nothing else.
@@ -64,6 +71,21 @@ test_that("sweep G4: a user NNT printed as an integer beside its baseline risk",
   }
 })
 
+test_that("sweep G4b: an NNT computed from a 2x2 table beside its baseline risk printed to 2 decimals", {
+  # 1 or 2 events among about 1000 exposed: the risk difference sits just below the risk of the
+  # non-exposed group, so the NNT sits just above its floor, 1 / risk, and only the rounding of
+  # the printed risk keeps a correct table above it
+  set.seed(20261116)
+  k <- 200
+  nn <- sample(250:350, k, TRUE); ne <- sample(900:1100, k, TRUE)
+  cn <- vapply(nn, function(x) sample(round(0.05 * x):round(0.6 * x), 1), numeric(1))
+  ce <- sample(1:2, k, TRUE)
+  df <- data.frame(study_id = paste0("g4b_", seq_len(k)), n_cases_exp = ce, n_controls_exp = ne - ce,
+                   n_cases_nexp = cn, n_controls_nexp = nn - cn, baseline_risk = round(cn / nn, 2))
+  tg <- .sw2_tagged(.sw2_flags(df, "nnt"))
+  expect_identical(tg, character(0), info = paste(head(tg, 3), collapse = " | "))
+})
+
 test_that("sweep G5: one group pre / post means, SDs and the SD of the change, printed rounded", {
   set.seed(20261109)
   rows <- list()
@@ -85,5 +107,29 @@ test_that("sweep G5: one group pre / post means, SDs and the SD of the change, p
       tg <- .sw2_tagged(.sw2_flags(df, m))
       expect_identical(tg, character(0), info = paste(m, "p =", p, paste(head(tg, 3), collapse = " | ")))
     }
+  }
+})
+
+test_that("sweep G5y: small pre / post SDs printed in integers beside a low correlation at a large n", {
+  # SDs of 1.5 to 3.5 printed in integers move the correlation the row's own values give by 0.2
+  # or more, which at n = 500 lies beyond what the sample allows for a true correlation of 0:
+  # only the rounding of the two SDs keeps such a row unflagged. The change is printed to one
+  # decimal, so its own rounding does not cover it.
+  set.seed(20261118)
+  rows <- list()
+  for (rep in 1:6) for (n in c(50, 200, 500)) for (r in c(0, 0.2, 0.5)) {
+    z1 <- rnorm(n); z2 <- rnorm(n)
+    s0 <- runif(1, 1.5, 3.5); s1 <- runif(1, 1.5, 3.5)
+    x <- cbind(20 + s0 * z1, 19 + s1 * (r * z1 + sqrt(1 - r^2) * z2))
+    rows[[length(rows) + 1]] <- list(id = paste0("g5y_", rep, "_", n, "_", r), n = n, x = x, ch = x[, 2] - x[, 1])
+  }
+  df <- do.call(rbind, lapply(rows, function(w) data.frame(
+    study_id = w$id, n_exp = w$n,
+    mean_pre_exp = round(mean(w$x[, 1])), mean_pre_sd_exp = round(sd(w$x[, 1])),
+    mean_exp = round(mean(w$x[, 2])), mean_sd_exp = round(sd(w$x[, 2])),
+    mean_change_exp = round(mean(w$ch), 1), mean_change_sd_exp = round(sd(w$ch), 1))))
+  for (m in c("mdw", "dw")) {
+    tg <- .sw2_tagged(.sw2_flags(df, m))
+    expect_identical(tg, character(0), info = paste(m, paste(head(tg, 3), collapse = " | ")))
   }
 })

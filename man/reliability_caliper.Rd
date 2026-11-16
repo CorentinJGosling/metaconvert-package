@@ -44,10 +44,12 @@ One row per cut-off, with \code{cutoff}, \code{width}, \code{n_below}, \code{n_a
 }
 \description{
 Counts the reported coefficients just below and just above conventional cut-offs (0.70,
-0.80, 0.90). It compares the share above with the share that the local density of the
-values predicts, as in the caliper test of Gerber and Malhotra (2008).
+0.80, 0.90). It extends the caliper test of Gerber and Malhotra (2008).
 }
 \details{
+The share above is compared with the share that the local density of the values
+predicts, not with one half
+
 An excess just above a cut-off is the signature of selective reporting, of rounding up,
 or of scales revised until they pass. A funnel plot cannot see this selection in a
 reliability generalization (Edelsbrunner, Simonsmeier and Schneider, 2025).
@@ -76,9 +78,9 @@ replicates with no excess.
 \subsection{What the test cannot tell}{\tabular{ll}{
    Limit \tab Why \cr
    Why values bunch above a cut-off \tab Selective reporting, rounding up, a value copied from a manual and instruments revised until they pass all give the same count \cr
-   Anything with few values \tab The test needs tens of values in the windows, so it has little power in a review of one instrument. A window with fewer than \code{min_count} values is flagged in \code{note}, with a warning \cr
+   Anything with few values \tab The test needs tens of values in the windows, so it has little power in a review of one instrument. Fewer than \code{min_count} values in the two windows together are flagged in \code{note}, with a warning \cr
    A bias of the pooled estimate \tab The count is about the reported values, not their weights or the pooled mean \cr
-   Anything when the flanking windows are empty \tab The slope of the density cannot be estimated, and \eqn{p_0} is \code{NA} \cr
+   Anything when a flanking window is empty \tab The slope of the density cannot be estimated, and \eqn{p_0} is \code{NA} \cr
 }
 
 

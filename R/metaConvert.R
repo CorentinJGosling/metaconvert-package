@@ -9,7 +9,7 @@
 #'
 #' # Workflow
 #' 1. Prepare the dataset with \code{\link{data_extraction_sheet}()}, which lists
-#'    every column the package recognises and what to enter in it.
+#'    the columns that can estimate a measure and what to enter in each.
 #' 2. Compute the effect sizes with \code{\link{convert_df}()}.
 #' 3. Pass the result to \code{\link{summary.metaConvert}()} to obtain one effect
 #'    size per row, with quality flags, ready for meta-analysis.
@@ -19,8 +19,8 @@
 #'   measure can be estimated. It covers the measures of the \code{measure = "d"}
 #'   hierarchy; for the others, use \code{data_extraction_sheet(measure = "all")}.
 #' - \code{\link{pool_arms}()} pools or splits the arms of multi-arm trials.
-#' - \code{\link{aggregate_df}()} aggregates dependent effect sizes: several subgroups
-#'   or outcomes with Borenstein's formulas, several time points by generalized least
+#' - \code{\link{aggregate_df}()} aggregates dependent effect sizes: several subgroups or
+#'   outcomes with the formulas of Borenstein et al. (2009), several time points by generalized least
 #'   squares under a first-order autoregressive correlation.
 #' - \code{\link{es_formulas}()} shows how much each effect size depends on the
 #'   choice of conversion formula.
@@ -37,8 +37,10 @@
 #' \code{\link{convert_df}()} has no arguments naming the columns of your dataset:
 #' it recognises them by their names, so the dataset must use the column names of
 #' the package. Two tools list them:
-#' 1. \code{\link{data_extraction_sheet}()} generates an Excel, csv or txt file
-#'    with every available column and a description of what it should contain;
+#' 1. \code{\link{data_extraction_sheet}()} returns a sheet with the columns used to
+#'    estimate a measure and a description of what each should contain. With
+#'    \code{measure = "all"} it gives every column, and \code{extension} writes the sheet
+#'    to an Excel, csv or txt file.
 #' 2. \code{\link{see_input_data}()} lists the types of input data and the effect
 #'    size measures estimated or converted from each, and points to the
 #'    corresponding tables at <https://metaconvert.org>.
@@ -85,6 +87,9 @@
 #' \code{omega}, \code{icc} and \code{sem} are on the scale set by the
 #' \code{prop_to_es}, \code{alpha_to_es}, \code{omega_to_es}, \code{icc_to_es}
 #' and \code{sem_to_es} arguments.
+#'
+#' @references
+#' Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). Introduction to meta-analysis. John Wiley & Sons.
 #'
 #' @md
 #'

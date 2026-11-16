@@ -23,8 +23,9 @@
 #'   `"polychoric"`, `"categorical"` or `"unspecified"` (the default). It changes no
 #'   number (see Details)
 #' @param omega_estimator How the study estimated omega, `"cfa_bifactor"`,
-#'   `"cfa_1factor"`, `"efa_schmid_leiman"`, `"first_pc"`, `"first_pf"` or
-#'   `"unspecified"` (the default). It changes no number (see Details)
+#'   `"cfa_1factor"`, `"cfa_correlated"` (correlated factors), `"cfa_higher_order"`,
+#'   `"efa_schmid_leiman"`, `"first_pc"`, `"first_pf"` or `"unspecified"` (the default). It
+#'   changes no number (see Details)
 #' @param omega_se_source What to do when the study reports neither `omega_se` nor an
 #'   interval. `"reported"` (the default) returns `omega_se = NA`, so the row keeps its
 #'   estimate and is not pooled. `"closed_form"` computes the standard error from
@@ -81,8 +82,9 @@
 #'
 #' The software usually tells the estimator. `psych::omega()` runs an exploratory factor
 #' analysis with a Schmid-Leiman transformation (`"efa_schmid_leiman"`), and
-#' `semTools::compRelSEM()` and `MBESS::ci.reliability()` fit a confirmatory one
-#' (`"cfa_1factor"` or `"cfa_bifactor"`).
+#' `semTools::compRelSEM()` and `MBESS::ci.reliability()` fit a confirmatory one, coded
+#' after the model the paper reports (`"cfa_1factor"`, `"cfa_correlated"`,
+#' `"cfa_higher_order"` or `"cfa_bifactor"`).
 #'
 #' None of `omega_type`, `omega_matrix` and `omega_estimator` changes a number, and all
 #' three ignore case and accept common synonyms. [summary.metaConvert()] notes a pool in
@@ -114,7 +116,7 @@
 #'
 #' A direct call keeps it, and above 1 the Bonett and Hakstian-Whalen scales return `NA`
 #' while the raw scale returns the value. An omega of exactly 1 can be pooled only on the
-#' raw scale with a reported standard error.
+#' raw scale, with a reported standard error or interval.
 #'
 #' @export es_from_omega
 #'
@@ -196,6 +198,10 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   if (missing(omega_type)) omega_type <- rep("total", len)
   if (missing(omega_estimator)) omega_estimator <- rep("unspecified", len)
   if (missing(omega_matrix)) omega_matrix <- rep("unspecified", len)
+  # a size given as text or as a factor stops, naming the argument (jH-03, as in
+  # es_from_cronbach_alpha())
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
+  if (!is.numeric(n_items) && !is.logical(n_items)) .size_or_na(n_items)
 
   # Same recycling contract as es_from_cronbach_alpha(): a length-1 argument beside a
   # vector of coefficients is the natural way to write an extraction sheet, and without
@@ -444,15 +450,33 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
 #
 # The fallback is "unspecified" rather than any real estimator, deliberately: guessing
 # a specific one would let the mixing flag fire on a guess.
+#
+# Zinbarg, Yovel, Revelle & McDonald (2006, pp. 125-126) name four estimators of omega_h: HO-PF,
+# an exploratory higher-order analysis with the Schmid-Leiman transformation; HO-CF, a
+# confirmatory higher-order model; Hi-CF, a confirmatory hierarchical (bifactor) model; and the
+# first principal component. 'HO-CF' and 'higher-order' were read as the exploratory
+# Schmid-Leiman estimator and 'HO-PF' was unread (jH-04 of the audit of 2026-11-15). A
+# confirmatory model with correlated factors (the model of the total-score omega of a
+# multidimensional scale) and a confirmatory higher-order model have their own levels (QJ10 of
+# that audit), and 'CFA' or 'SEM' alone, which do not say which model was fitted, are no longer
+# read as the one-factor model: they are unread, so the row is 'unspecified' and named.
 .omega_estimator_map <- c(
   cfabifactor = "cfa_bifactor", bifactor = "cfa_bifactor", bifactorcfa = "cfa_bifactor",
   hicf = "cfa_bifactor", hierarchicalcfa = "cfa_bifactor", omegahcfa = "cfa_bifactor",
-  cfafactor = "cfa_1factor", cfaonefactor = "cfa_1factor", cfa = "cfa_1factor",
+  cfafactor = "cfa_1factor", cfaonefactor = "cfa_1factor",
   onefactor = "cfa_1factor", unidimensional = "cfa_1factor", congeneric = "cfa_1factor",
-  factorcfa = "cfa_1factor", sem = "cfa_1factor",
+  factorcfa = "cfa_1factor",
+  cfacorrelated = "cfa_correlated", correlatedcfa = "cfa_correlated",
+  correlatedfactors = "cfa_correlated", correlatedfactor = "cfa_correlated",
+  correlatedfactorscfa = "cfa_correlated", correlatedfactorcfa = "cfa_correlated",
+  correlatedfactorsmodel = "cfa_correlated", obliquecfa = "cfa_correlated",
+  cfahigherorder = "cfa_higher_order", higherordercfa = "cfa_higher_order",
+  hocf = "cfa_higher_order", higherorder = "cfa_higher_order",
+  higherorderfactor = "cfa_higher_order", higherordermodel = "cfa_higher_order",
+  secondorder = "cfa_higher_order", secondordercfa = "cfa_higher_order",
   efaschmidleiman = "efa_schmid_leiman", schmidleiman = "efa_schmid_leiman",
   sl = "efa_schmid_leiman", efa = "efa_schmid_leiman", efasl = "efa_schmid_leiman",
-  hocf = "efa_schmid_leiman", higherorder = "efa_schmid_leiman", psychomega = "efa_schmid_leiman",
+  hopf = "efa_schmid_leiman", psychomega = "efa_schmid_leiman",
   # psych::omega() defaults to an EFA with a Schmid-Leiman transformation, so the
   # package name alone determines the estimator. semTools, MBESS and lavaan do not:
   # they are CFA-based, but whether the fitted model is unidimensional or bifactor is
@@ -476,9 +500,10 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
     warning(paste0(
       "Unrecognised omega_estimator value(s): '", paste(unique(raw[bad]), collapse = "', '"),
       "'. Treated as 'unspecified'. Recognised values are 'cfa_bifactor', ",
-      "'cfa_1factor', 'efa_schmid_leiman', 'first_pc', 'first_pf', 'unspecified' ",
-      "(case-insensitive; 'bifactor', 'schmid_leiman', 'psych_omega', 'pca' and ",
-      "similar synonyms are also accepted)."))
+      "'cfa_1factor', 'cfa_correlated', 'cfa_higher_order', 'efa_schmid_leiman', 'first_pc', ",
+      "'first_pf', 'unspecified' (case-insensitive; 'bifactor', 'correlated factors', ",
+      "'HO-CF', 'schmid_leiman', 'psych_omega', 'pca' and similar synonyms are also accepted). ",
+      "'CFA' alone does not say which model was fitted."))
   }
   out[is.na(out)] <- "unspecified"
   out
@@ -505,10 +530,16 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
 # sheets are often written in French (as "hierarchique" is for omega_type); accents are
 # folded, and a cell saying the matrix was not reported ('non precisee') is
 # "unspecified" without the warning it used to raise on a direct call.
+# The plurals and the 'raw (covariances)' / 'standardized (correlations)' labels of an
+# extraction sheet are read like their singulars (jH-06 and QJ9 of the audit of 2026-11-15).
 .omega_matrix_map <- c(
   pearson = "pearson", pearsoncorrelation = "pearson", pearsoncorrelations = "pearson",
   pearsoncovariance = "pearson", covariance = "pearson", cov = "pearson",
   correlation = "pearson", cor = "pearson", linear = "pearson", continuous = "pearson",
+  covariances = "pearson", correlations = "pearson", pearsoncovariances = "pearson",
+  rawcovariances = "pearson", rawcovariance = "pearson",
+  standardizedcorrelations = "pearson", standardisedcorrelations = "pearson",
+  standardizedcorrelation = "pearson", standardisedcorrelation = "pearson",
   polychoric = "polychoric", polychoriccorrelation = "polychoric",
   polychoriccorrelations = "polychoric", polychoricmatrix = "polychoric",
   tetrachoric = "polychoric", ordinal = "polychoric", ordinalomega = "polychoric",

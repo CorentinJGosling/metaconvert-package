@@ -340,7 +340,7 @@
 #' |---|---|
 #' | `row_id`, `study_id`, `scope`, `parameter` | As above |
 #' | `n_formulas` | Number of formulas evaluated |
-#' | `n_estimated` | Number of formulas that gave an estimate. The others need data the comparison does not report |
+#' | `n_estimated` | Number of formulas that gave an estimate. The others need data the comparison does not report, or cannot be computed from them |
 #' | `active` | Formula of the original call |
 #' | `active_estimated` | `TRUE` when that formula gave an estimate |
 #' | `es_min`, `es_max`, `spread` | Smallest and largest effect size, and their difference |
@@ -358,7 +358,9 @@
 #' @examples
 #' \donttest{
 #' ### sensitivity of the risk ratio to the odds ratio conversion formula
-#' ### the case and control margins are required by two of the five formulas
+#' ### one formula needs the numbers of cases and controls, and another one needs the
+#' ### baseline risk
+#' ### "dipietrantonj" gives no risk ratio here because the outcome is not rare
 #' dat <- data.frame(or = 2.5, or_ci_lo = 1.6, or_ci_up = 3.9,
 #'                   n_exp = 100, n_nexp = 100,
 #'                   n_cases = 60, n_controls = 140, baseline_risk = 0.2)

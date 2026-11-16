@@ -12,7 +12,7 @@
 # audit/2026-11-14-or-to-rr/, the maintainer's decisions of 2026-11-15).
 #
 # The rule now. A table is kept when it gives back what the study printed, each value within
-# the rounding of its decimals:
+# the rounding of its own decimals (a whole number to its last nonzero digit):
 #   - an odds ratio and its interval (kind "ci"): the estimate and both bounds by one of the
 #     usual ways of printing a 2x2 result, W the sample OR (0.5 added to every cell when one
 #     is 0) with the Woolf interval (RevMan, metafor, the Wald interval of a logistic model),
@@ -29,9 +29,10 @@
 # When no table gives the printed values back (an adjusted ratio, or one converted from
 # another measure), or when the tables that do give risk ratios (odds ratios) more than 10%
 # apart, no ratio is returned, with a warning naming what would identify the table: no
-# estimate rather than a wrong one, the rule of the median ordering (S1). Measured on every
-# table of 40/39, 40/30 and 100/99 printed each of the four ways at 2 decimals: no ratio kept
-# more than 25% from the true one, refusals 11-17% at 40 per arm and 32-34% at 100.
+# estimate rather than a wrong one, the rule of the median ordering (S1). Measured on tables
+# of 40/39, 40/30 and 100/99 printed each of the four ways at 2 decimals: no ratio kept more
+# than 10% from the true one, refusals 15-21% at 40 per arm and 34-42% at 100; at three
+# significant digits 1.3% and 6.7% (audit/2026-11-15-diff-audit/fix/C1/, 08 and 12).
 #
 # Two implementations are covered on the exact and profile intervals: a precise root (Stata,
 # SAS) and R's. fisher.test() solves its roots with uniroot()'s default tolerance on t in
@@ -46,16 +47,29 @@
 # es_from_rr_se() leaves a record of the values as printed; the core route takes it (once,
 # when its length is the number of rows) and hands each row's values to the reconstruction.
 # Without a record the core route's own ratio and standard error are the printed values.
+# `route` names the exported function that left the record, for the refusals (I-2 of the
+# audit of 2026-11-15).
 .or_rr_fit_env <- new.env(parent = emptyenv())
 
 .fit_rec <- function(kind, est, est_log = FALSE, lo = NA_real_, lo_log = FALSE,
-                     up = NA_real_, up_log = FALSE, se = NA_real_, stat = NA_real_) {
+                     up = NA_real_, up_log = FALSE, se = NA_real_, stat = NA_real_,
+                     route = NA_character_) {
   n <- length(est)
   f <- function(x) if (length(x) == n) x else rep_len(x, n)
+  lo <- f(as.numeric(lo)); lo_log <- f(as.logical(lo_log))
+  up <- f(as.numeric(up)); up_log <- f(as.logical(up_log))
+  # a transposed interval is the same interval (.ci_width()): the bounds are read in order,
+  # compared on the natural scale (audit of 2026-11-15, jI-08)
+  nat <- function(v, l) ifelse(l %in% TRUE, exp(v), v)
+  swap <- !is.na(lo) & !is.na(up) & nat(lo, lo_log) > nat(up, up_log)
+  if (any(swap)) {
+    tl <- lo; tll <- lo_log
+    lo[swap] <- up[swap]; lo_log[swap] <- up_log[swap]
+    up[swap] <- tl[swap]; up_log[swap] <- tll[swap]
+  }
   list(n = n, kind = f(kind), est = f(as.numeric(est)), est_log = f(as.logical(est_log)),
-       lo = f(as.numeric(lo)), lo_log = f(as.logical(lo_log)),
-       up = f(as.numeric(up)), up_log = f(as.logical(up_log)),
-       se = f(as.numeric(se)), stat = f(as.numeric(stat)))
+       lo = lo, lo_log = lo_log, up = up, up_log = up_log,
+       se = f(as.numeric(se)), stat = f(as.numeric(stat)), route = route[1])
 }
 
 # set a record for the next core call; returns the previous one, to restore on exit
@@ -105,20 +119,52 @@
   })
 }
 
+# Does the measure asked of convert_df() read the ratio a reconstruction converts? An odds
+# ratio needs its risk ratio under "rr" only, a risk ratio its odds ratio under "or" only:
+# the risk difference and the NNT come from the ratio and baseline_risk, the d, g, r and z
+# from an odds ratio (a risk ratio gives none of them). convert_df() sets skip_or_to_rr /
+# skip_rr_to_or in .mcv_notices from it; es_from_or_se() and es_from_rr_se() then leave the
+# converted ratio missing, rebuild nothing and refuse nothing. A direct call is unchanged.
+.or_rr_fit_needed <- function(measure) {
+  m <- if (length(measure) == 1L && !is.na(measure)) tolower(trimws(as.character(measure)))
+       else NA_character_
+  if (is.na(m)) return(c(or_to_rr = TRUE, rr_to_or = TRUE))
+  c(or_to_rr = m %in% c("rr", "logrr"), rr_to_or = m %in% c("or", "logor"))
+}
+
+.fit_skip <- function(direction) {
+  isTRUE(get0(paste0("skip_", direction), envir = .mcv_notices, ifnotfound = FALSE))
+}
+
+# a margin of a pair from the total and the other margin, when it is above 0: the
+# conversions between an odds ratio and a risk ratio read the four margins (QJ7, audit of
+# 2026-11-15, jF-07)
+.fit_from_total <- function(x, y, total) {
+  ifelse(is.na(x) & !is.na(y) & !is.na(total) & total - y > 0, total - y, x)
+}
+
 # ---- printed precision -------------------------------------------------------------------
-# decimals of a stored value, 0 for a whole number (a bound printed 0 or 3)
+# decimals of a stored value; a whole number is read to its last nonzero digit, -1 for 450
+# (printed for 447.9 with two significant digits, or for 450.0: the wider reading)
 .fit_dec <- function(x) {
   vapply(x, function(v) {
     if (length(v) != 1L || is.na(v) || !is.finite(v)) return(NA_integer_)
-    if (v == round(v)) return(0L)
+    if (v == round(v)) {
+      k <- 0L
+      a <- abs(v)
+      while (a > 0 && a %% 10 == 0 && k < 15L) { a <- a / 10; k <- k + 1L }
+      return(-k)
+    }
     .count_decimals(v)
   }, integer(1))
 }
 
-# Half a unit of the finest decimal printed among `x` (the common precision of a triplet, the
-# rule of V4 and A6: a stored 0.20 arrives as 0.2), plus a relative floor for values carried
-# at full precision. No floor of 2 decimals here, unlike the checks: a narrower window could
-# drop the true table, a wider one only refuses more rows.
+# Half a unit of the last decimal of each value, read on its own: 39.6 beside 4.22 is read to
+# 0.05, not to 0.005 (a window narrower than the rounding drops the true table, audit of
+# 2026-11-15, jI-03). A stored value loses its trailing zeros (0.20 arrives as 0.2), which
+# makes its window wider than its rounding, never narrower. No floor of 2 decimals here,
+# unlike the checks: a narrower window could drop the true table, a wider one only refuses
+# more rows. Given several values, the finest of them.
 .fit_pad <- function(x) {
   d <- .fit_dec(x)
   d <- d[!is.na(d)]
@@ -131,6 +177,17 @@
   if (length(v) != 1L || !is.finite(v) || !is.finite(pad)) return(c(NA_real_, NA_real_))
   rel <- 1e-9 * max(1, abs(v))
   if (isTRUE(is_log)) exp(c(v - pad - rel, v + pad + rel)) else c(v - pad - rel, v + pad + rel)
+}
+
+# the windows of the printed estimate and of the bounds of an interval (kind "ci"), each value
+# within the rounding of its own decimals; with no estimate printed, it lies inside the
+# interval
+.fit_windows <- function(fit, ci) {
+  w_est <- .fit_win(fit$est, fit$est_log, .fit_pad(fit$est))
+  w_lo <- if (ci) .fit_win(fit$lo, fit$lo_log, .fit_pad(fit$lo)) else c(NA_real_, NA_real_)
+  w_up <- if (ci) .fit_win(fit$up, fit$up_log, .fit_pad(fit$up)) else c(NA_real_, NA_real_)
+  if (anyNA(w_est) && ci && !anyNA(w_lo) && !anyNA(w_up)) w_est <- c(w_lo[1], w_up[2])
+  list(est = w_est, lo = w_lo, up = w_up)
 }
 
 # The mid-p exact and Cornfield intervals (OpenEpi, Epi Info, Stata cc) are not read: the
@@ -147,31 +204,10 @@
 # x11 x22 / (x12 x21) in both, and every statistic used below is symmetric in the transpose
 
 .fit_woolf <- function(x11, x12, x21, x22, z) {
-  k <- ifelse(x11 == 0 | x12 == 0 | x21 == 0 | x22 == 0, 0.5, 0)
+  k <- 0.5 * (x11 == 0 | x12 == 0 | x21 == 0 | x22 == 0)
   o <- (x11 + k) * (x22 + k) / ((x12 + k) * (x21 + k))
   s <- sqrt(1 / (x11 + k) + 1 / (x12 + k) + 1 / (x21 + k) + 1 / (x22 + k))
   list(or = o, se = s, lo = o * exp(-z * s), up = o * exp(z * s))
-}
-
-# noncentral hypergeometric of x11 given the margins: a closure over the table
-.fit_nchg <- function(x11, r1, r2, m) {
-  s <- max(0, m - r2):min(r1, m)
-  lb <- lchoose(r1, s) + lchoose(r2, m - s)
-  p_at <- function(psi) {
-    if (!is.finite(psi)) return(as.numeric(s == max(s)))
-    if (psi <= 0) return(as.numeric(s == min(s)))
-    lw <- lb + s * log(psi)
-    w <- exp(lw - max(lw))
-    w / sum(w)
-  }
-  list(
-    upper = function(psi) sum(p_at(psi)[s >= x11]),
-    lower = function(psi) sum(p_at(psi)[s <= x11]),
-    upper_mid = function(psi) { p <- p_at(psi); sum(p[s > x11]) + 0.5 * sum(p[s == x11]) },
-    lower_mid = function(psi) { p <- p_at(psi); sum(p[s < x11]) + 0.5 * sum(p[s == x11]) },
-    mean = function(psi) sum(s * p_at(psi)),
-    size = length(s)
-  )
 }
 
 # ---- vectorised statistics of candidate tables ----------------------------------------------
@@ -211,16 +247,23 @@
 
 # p-values of the Pearson, Yates and likelihood-ratio tests (columns), vectorised
 .fit_p_tests <- function(x11, x12, x21, x22) {
+  cbind(.fit_p_test(x11, x12, x21, x22, "pearson"), .fit_p_test(x11, x12, x21, x22, "yates"),
+        .fit_p_test(x11, x12, x21, x22, "lr"))
+}
+
+# one of them, for the searches that read one test at a time
+.fit_p_test <- function(x11, x12, x21, x22, test) {
   r1 <- x11 + x12; r2 <- x21 + x22; m <- x11 + x21; N <- r1 + r2
+  if (test == "lr") {
+    t <- function(x, e) ifelse(x > 0, x * log(x / e), 0)
+    g2 <- 2 * (t(x11, r1 * m / N) + t(x12, r1 * (N - m) / N) + t(x21, r2 * m / N) +
+                 t(x22, r2 * (N - m) / N))
+    return(stats::pchisq(g2, 1, lower.tail = FALSE))
+  }
   den <- r1 * r2 * m * (N - m)
   dif <- abs(x11 * x22 - x12 * x21) / N
-  yat <- pmin(0.5, dif)
-  p_pear <- stats::pchisq(dif^2 * N^3 / den, 1, lower.tail = FALSE)
-  p_yat <- stats::pchisq((dif - yat)^2 * N^3 / den, 1, lower.tail = FALSE)
-  t <- function(x, e) ifelse(x > 0, x * log(x / e), 0)
-  g2 <- 2 * (t(x11, r1 * m / N) + t(x12, r1 * (N - m) / N) + t(x21, r2 * m / N) +
-               t(x22, r2 * (N - m) / N))
-  cbind(p_pear, p_yat, stats::pchisq(g2, 1, lower.tail = FALSE))
+  if (test == "yates") dif <- dif - pmin(0.5, dif)
+  stats::pchisq(dif^2 * N^3 / den, 1, lower.tail = FALSE)
 }
 
 # Fisher's two-sided p-value of one table (R's rule: tables no more probable than it)
@@ -237,313 +280,818 @@
   !is.na(hit) & hit
 }
 
-# The rows of a set of candidate tables that give the printed values back, found stage by
-# stage, the cheap vectorised readings first. The set stops growing as soon as the ratios it
-# holds disagree by more than 10%: the answer is then "ambiguous" whatever the other tables
-# do. A table whose ratio lies within 10% of every table already found cannot change the
-# answer either, so the costly readings skip it (the table kept is then within 10% of every
-# table that gives the values back).
-.fit_acc <- function(ratio) {
+# ---- the candidate tables, run by run ------------------------------------------------------
+# Rows of a table in either orientation: x11 + x12 = r1, x21 + x22 = r2, column total
+# m = x11 + x21. The candidate tables are not enumerated. For each value of x11, the tables
+# that matter form runs of consecutive x21, and every reading used below is monotone in x21
+# along a run, for a fixed x11:
+#   - the sample odds ratio, the Woolf bounds and the risk ratio fall (cells of at least 1);
+#   - the profile deviance at a fixed odds ratio falls below the estimate and rises above it;
+#   - the conditional mean and the exact tails rise with m (the noncentral hypergeometric is
+#     stochastically increasing in m), so the conditional MLE falls;
+#   - the Pearson, Yates and likelihood-ratio statistics fall towards OR = 1 on each side of
+#     it, and so does the Woolf Wald statistic while |log OR| <= 2;
+#   - the Woolf variance is convex, with its minimum at x21 = r2 / 2.
+# A reading is then a sub-run found by bisection, and a row costs about r1 log(r2)
+# evaluations of a formula, against one per table before (r1 x r2 x the relative width of
+# the printed window / 6 tables). Checked on every table of nine pairs of margins
+# (audit/2026-11-15-diff-audit/fix/C1/02_monotone_checks.R). Exact tails and conditional
+# means are evaluated only where the support of the table has at most 2000 values, as before:
+# the conditional MLE costs one or two means of that support per x11 next to C, read together
+# (about r1 x 2000 operations; .fit_gallop_first_v()), and the exact bounds one tail per
+# table of the sets found. Fisher's p-value is not monotone (discrete), so it is read table by
+# table, and so is the Woolf Wald statistic beyond |log OR| = 2: a row that would read more
+# than .fit_max_tables tables that way (a tenth of it, or .fit_max_work values of support,
+# for Fisher's test) is refused as too large to rebuild, and so is a margin above
+# .fit_max_margin.
+.fit_max_margin <- 5e6
+.fit_max_tables <- 2e6
+.fit_max_work <- 2e7
+
+# smallest x in [lo, hi] where pred is TRUE, for pred FALSE then TRUE along x (hi + 1 when
+# none), vectorised over runs: pred(i, x) evaluates the runs i at the positions x
+.fit_first_true <- function(lo, hi, pred) {
+  a <- lo
+  b <- hi + 1
+  act <- which(a < b)
+  while (length(act)) {
+    m <- a[act] + (b[act] - a[act]) %/% 2
+    p <- pred(act, m)
+    p <- !is.na(p) & p
+    b[act[p]] <- m[p]
+    a[act[!p]] <- m[!p] + 1
+    act <- act[a[act] < b[act]]
+  }
+  b
+}
+
+# largest x in [lo, hi] where pred is TRUE, for pred TRUE then FALSE (lo - 1 when none)
+.fit_last_true <- function(lo, hi, pred) {
+  .fit_first_true(lo, hi, function(i, x) { p <- pred(i, x); is.na(p) | !p }) - 1
+}
+
+# The same search, outwards from s for each run (the walk of the conditional MLE), a few
+# evaluations when the answer is near s: from s the step doubles down the run while pred
+# holds (up the run while it does not), then a bisection closes the last step. The runs step
+# together, and pred(i, x) evaluates the runs i at the positions x in one call (the
+# conditional means of all of them), so a row costs a few dozen calls rather than one per
+# step and run. `neg` reads the negation of pred (TRUE then FALSE, for the last TRUE); p0,
+# when given, is pred at the start s of each run (NA when not known).
+.fit_gallop_first_v <- function(lo, hi, s, pred, neg = FALSE, p0 = NULL) {
+  n <- length(lo)
+  res <- hi + 1
+  if (!n) return(res)
+  ev <- function(i, x) { p <- pred(i, x); (!is.na(p) & p) != neg }
+  s <- pmin(pmax(s, lo), hi)
+  live <- which(lo <= hi)
+  a <- b <- step <- numeric(n)
+  phase <- integer(n)   # 1 galloping down, 2 galloping up, 3 bisecting, 0 done
+  if (length(live)) {
+    known <- if (is.null(p0)) rep(NA, n) else rep_len(p0, n)
+    t0 <- rep(NA, n)
+    k <- live[!is.na(known[live])]
+    t0[k] <- (known[k] %in% TRUE) != neg
+    k <- live[is.na(known[live])]
+    if (length(k)) t0[k] <- ev(k, s[k])
+    up <- live[t0[live]]
+    dn <- live[!t0[live]]
+    b[up] <- s[up]; a[up] <- lo[up]; step[up] <- 1; phase[up] <- 1L
+    a[dn] <- s[dn] + 1; b[dn] <- hi[dn] + 1; step[dn] <- 1; phase[dn] <- 2L
+  }
+  repeat {
+    p1 <- which(phase == 1L); p2 <- which(phase == 2L); p3 <- which(phase == 3L)
+    # the steps that leave the range go to the bisection, those that ended it are done
+    q1 <- b[p1] - step[p1]
+    out1 <- q1 < lo[p1]; phase[p1[out1]] <- 3L
+    p1 <- p1[!out1]; q1 <- q1[!out1]
+    q2 <- a[p2] + step[p2] - 1
+    out2 <- q2 > hi[p2]; phase[p2[out2]] <- 3L
+    p2 <- p2[!out2]; q2 <- q2[!out2]
+    fin <- p3[a[p3] >= b[p3]]
+    res[fin] <- b[fin]; phase[fin] <- 0L
+    p3 <- p3[a[p3] < b[p3]]
+    q3 <- a[p3] + (b[p3] - a[p3]) %/% 2
+    idx <- c(p1, p2, p3)
+    if (!length(idx)) {
+      fin <- which(phase == 3L)
+      if (!length(fin)) break
+      next
+    }
+    v <- ev(idx, c(q1, q2, q3))
+    v1 <- v[seq_along(p1)]; v2 <- v[length(p1) + seq_along(p2)]
+    v3 <- v[length(p1) + length(p2) + seq_along(p3)]
+    # down: a TRUE moves the end down and doubles the step, a FALSE ends the gallop
+    b[p1[v1]] <- q1[v1]; step[p1[v1]] <- step[p1[v1]] * 2
+    a[p1[!v1]] <- q1[!v1] + 1; phase[p1[!v1]] <- 3L
+    # up: a TRUE ends the gallop, a FALSE moves the start up and doubles the step
+    b[p2[v2]] <- q2[v2]; phase[p2[v2]] <- 3L
+    a[p2[!v2]] <- q2[!v2] + 1; step[p2[!v2]] <- step[p2[!v2]] * 2
+    b[p3[v3]] <- q3[v3]; a[p3[!v3]] <- q3[!v3] + 1
+  }
+  res
+}
+
+.fit_gallop_last_v <- function(lo, hi, s, pred, p0 = NULL) {
+  .fit_gallop_first_v(lo, hi, s, pred, neg = TRUE, p0 = p0) - 1
+}
+
+# A set of tables: runs of x21 (lo to hi) at one x11 each. g is the place of a run in the
+# order the tables were read in: 0 the tables whose sample OR lies in the window (by x11,
+# then x21), 1 the tables with an empty cell (zi: their place), 2 the tables found by their
+# conditional MLE only (st: where the walk along x21 started, down then up).
+.fit_runs <- function(x = numeric(0), lo = numeric(0), hi = numeric(0), g = 0L,
+                      zi = NA_real_, st = NA_real_) {
+  n <- length(x)
+  k <- which(lo <= hi)
+  list(x = x[k], lo = lo[k], hi = hi[k], g = rep_len(g, n)[k], zi = rep_len(zi, n)[k],
+       st = rep_len(st, n)[k])
+}
+
+.fit_runs_c <- function(...) {
+  rs <- list(...)
+  out <- lapply(c("x", "lo", "hi", "g", "zi", "st"), function(f) unlist(lapply(rs, `[[`, f)))
+  names(out) <- c("x", "lo", "hi", "g", "zi", "st")
+  if (is.null(out$x)) return(.fit_runs())
+  out
+}
+
+.fit_runs_n <- function(s) sum(s$hi - s$lo + 1)
+
+# the runs k of a set
+.fit_runs_sub <- function(s, k) {
+  list(x = s$x[k], lo = s$lo[k], hi = s$hi[k], g = s$g[k], zi = s$zi[k], st = s$st[k])
+}
+
+# runs cut where pred(x11, x21) changes: the sub-runs of s where a predicate holds that is
+# TRUE from some x21 on (dir = "up") or up to some x21 (dir = "down"). The ends of each run
+# are read first: a run that fails at the end where the predicate holds last is dropped, a
+# run that holds at both ends is kept whole, and only the others are bisected.
+.fit_runs_keep <- function(s, pred, dir) {
+  if (!length(s$x)) return(s)
+  ev <- function(x, y) { p <- pred(x, y); !is.na(p) & p }
+  up <- dir == "up"
+  s <- .fit_runs_sub(s, which(ev(s$x, if (up) s$hi else s$lo)))
+  if (!length(s$x)) return(s)
+  m <- which(!ev(s$x, if (up) s$lo else s$hi))
+  if (length(m)) {
+    xm <- s$x[m]
+    if (up) {
+      s$lo[m] <- .fit_first_true(s$lo[m] + 1, s$hi[m], function(i, y) pred(xm[i], y))
+    } else {
+      s$hi[m] <- .fit_last_true(s$lo[m], s$hi[m] - 1, function(i, y) pred(xm[i], y))
+    }
+  }
+  s
+}
+
+# runs split at x21 = cut (one value per run): the part up to cut and the part after it
+.fit_runs_split <- function(s, cut) {
+  list(.fit_runs(s$x, s$lo, pmin(s$hi, cut), s$g, s$zi, s$st),
+       .fit_runs(s$x, pmax(s$lo, cut + 1), s$hi, s$g, s$zi, s$st))
+}
+
+# the tables of a set, one row each (for the readings read table by table)
+.fit_runs_tables <- function(s) {
+  len <- s$hi - s$lo + 1
+  if (!length(len) || !sum(len)) {
+    return(data.frame(x = numeric(0), y = numeric(0), g = integer(0), zi = numeric(0),
+                      st = numeric(0)))
+  }
+  data.frame(x = rep(s$x, len), y = sequence(len, from = s$lo), g = rep(s$g, len),
+             zi = rep(s$zi, len), st = rep(s$st, len))
+}
+
+# exact tails and conditional means of the noncentral hypergeometric of x11 given the row
+# margins and the column total m (lchoose computed once per row)
+.fit_nchg_row <- function(r1, r2) {
   env <- new.env(parent = emptyenv())
-  env$hit <- logical(length(ratio))
-  env$bad <- function() {
-    i <- which(env$hit)
-    length(i) > 1L && max(ratio[i]) / min(ratio[i]) > 1.10 + 1e-12
+  # lchoose(n, k) for the k asked, from a table of every k when n is not too large
+  lch <- function(n, k, nm) {
+    if (n > 2e6) return(lchoose(n, k))
+    if (is.null(env[[nm]])) assign(nm, lchoose(n, 0:n), envir = env)
+    env[[nm]][k + 1]
   }
-  env$add <- function(rows) {
-    env$hit[rows] <- TRUE
-    invisible(env$bad())
+  p_at <- function(m, psi) {
+    s <- max(0, m - r2):min(r1, m)
+    if (!is.finite(psi)) return(list(s = s, p = as.numeric(s == max(s))))
+    if (psi <= 0) return(list(s = s, p = as.numeric(s == min(s))))
+    lw <- lch(r1, s, "c1") + lch(r2, m - s, "c2") + s * log(psi)
+    w <- exp(lw - max(lw))
+    list(s = s, p = w / sum(w))
   }
-  env$open <- function(rows) {
-    rows <- rows[!env$hit[rows]]
-    i <- which(env$hit)
-    if (!length(i)) return(rows)
-    lo <- max(ratio[i]) / 1.10; hi <- min(ratio[i]) * 1.10
-    rows[ratio[rows] < lo * (1 - 1e-12) | ratio[rows] > hi * (1 + 1e-12)]
+  list(
+    size = function(m) pmin(r1, m) - pmax(0, m - r2) + 1,
+    # the conditional means for many column totals at once (psi above 0 and finite). One
+    # total at a time: a matrix of the padded supports was slower and gave the same bits
+    # (audit/2026-11-15-diff-audit/fix/C1/10_bench_mean.R)
+    mean_many = function(m, psi) {
+      lp <- log(psi)
+      vapply(m, function(mm) {
+        s <- max(0, mm - r2):min(r1, mm)
+        lw <- lch(r1, s, "c1") + lch(r2, mm - s, "c2") + s * lp
+        w <- exp(lw - max(lw))
+        sum(s * (w / sum(w)))
+      }, numeric(1))
+    },
+    upper = function(x11, m, psi, mid = FALSE) {
+      q <- p_at(m, psi)
+      if (mid) sum(q$p[q$s > x11]) + 0.5 * sum(q$p[q$s == x11]) else sum(q$p[q$s >= x11])
+    },
+    lower = function(x11, m, psi, mid = FALSE) {
+      q <- p_at(m, psi)
+      if (mid) sum(q$p[q$s < x11]) + 0.5 * sum(q$p[q$s == x11]) else sum(q$p[q$s <= x11])
+    }
+  )
+}
+
+# the place of a set of tables in the order they were read: g, then x11 (or zi), then x21
+# (down from st, then up, for g = 2)
+.fit_order_key <- function(g, x, y, zi, st, r2) {
+  k2 <- ifelse(g == 1, zi, x)
+  k3 <- ifelse(g == 2, ifelse(y <= st, st - y, r2 + 1 + y), ifelse(g == 1, 0, y))
+  order(g, k2, k3)
+}
+
+# the first table of a set in the order of reading
+.fit_first_table <- function(s, r2) {
+  if (!length(s$x)) return(NULL)
+  y <- ifelse(s$g == 2 & s$lo <= s$st, pmin(s$hi, s$st), s$lo)
+  t <- data.frame(x = s$x, y = y, g = s$g, zi = s$zi, st = s$st)
+  t[.fit_order_key(t$g, t$x, t$y, t$zi, t$st, r2)[1], , drop = FALSE]
+}
+
+# Among a set, the table whose variance (var_of: Woolf or Katz, a function of x and y) is
+# nearest `v`, the first in the order of reading on a tie (the first table when `v` is not
+# finite). The variance is convex or concave in x21 along a run, with its turning point at
+# `turn` (one per run): the nearest table is at an end of the run, beside the turning point
+# or beside a root of var = v (`roots`, two per run).
+.fit_pick <- function(s, v, var_of, turn, roots, r2) {
+  if (!length(s$x)) return(NULL)
+  if (!is.finite(v)) return(.fit_first_table(s, r2))
+  rt <- roots(s)
+  y <- c(s$lo, s$hi, floor(turn), ceiling(turn), floor(rt[, 1]), ceiling(rt[, 1]),
+         floor(rt[, 2]), ceiling(rt[, 2]))
+  idx <- rep(seq_along(s$x), 8L)
+  y <- pmin(pmax(y, s$lo[idx]), s$hi[idx])
+  ok <- which(is.finite(y))
+  gval <- rep(NA_real_, length(y))
+  gval[ok] <- (var_of(s$x[idx[ok]], y[ok]) - v)^2
+  if (!any(is.finite(gval))) return(.fit_first_table(s, r2))
+  b <- which(is.finite(gval) & gval == min(gval[is.finite(gval)]))
+  t <- data.frame(x = s$x[idx[b]], y = y[b], g = s$g[idx[b]], zi = s$zi[idx[b]],
+                  st = s$st[idx[b]])
+  t[.fit_order_key(t$g, t$x, t$y, t$zi, t$st, r2)[1], , drop = FALSE]
+}
+
+# The tables with an empty cell of the margins n1, n2 (cells x, y in the first column), in
+# the order they are read: (0, y) and (n1, y) for y = 0 to n2, then (x, 0) and (x, n2) for
+# x = 1 to n1 - 1, without the two tables of an empty column. `val` is the ratio read on them
+# (0.5 added to every cell): it falls along y on the first two and rises along x on the
+# other two, so the ones in the window w are found by bisection.
+.fit_zero_tables <- function(n1, n2, val, w) {
+  one <- function(len, f, rising) {
+    if (len <= 0) return(numeric(0))
+    lo <- 0; hi <- len - 1
+    if (rising) {
+      a <- .fit_first_true(lo, hi, function(i, k) f(k) >= w[1])
+      b <- .fit_last_true(lo, hi, function(i, k) f(k) <= w[2])
+    } else {
+      a <- .fit_first_true(lo, hi, function(i, k) f(k) <= w[2])
+      b <- .fit_last_true(lo, hi, function(i, k) f(k) >= w[1])
+    }
+    if (a > b) numeric(0) else seq(a, b)
   }
-  env$status <- function() {
-    if (!any(env$hit)) "none" else if (env$bad()) "ambiguous" else "ok"
+  ya <- one(n2, function(k) val(0, k + 1), FALSE) + 1        # (0, 1..n2)
+  yb <- one(n2, function(k) val(n1, k), FALSE)               # (n1, 0..n2 - 1)
+  xc <- one(n1 - 1, function(k) val(k + 1, 0), TRUE) + 1     # (1..n1 - 1, 0)
+  xd <- one(n1 - 1, function(k) val(k + 1, n2), TRUE) + 1    # (1..n1 - 1, n2)
+  first <- data.frame(x = c(rep(0, length(ya)), rep(n1, length(yb))), y = c(ya, yb),
+                      side = c(rep(0, length(ya)), rep(1, length(yb))))
+  first <- first[order(first$y, first$side), c("x", "y"), drop = FALSE]
+  out <- rbind(first, data.frame(x = xc, y = rep(0, length(xc))),
+               data.frame(x = xd, y = rep(n2, length(xd))))
+  rownames(out) <- NULL
+  out
+}
+
+# Tables read one by one (a reading with no monotone form along x21), at most .fit_max_tables
+# of them: the runs (of one table each) where `pred` holds, or NULL when the set is too large
+.fit_read_tables <- function(s, pred) {
+  n <- .fit_runs_n(s)
+  if (n > .fit_max_tables) return(NULL)
+  t <- .fit_runs_tables(s)
+  if (!nrow(t)) return(.fit_runs())
+  k <- which(pred(t$x, t$y))
+  .fit_runs(t$x[k], t$y[k], t$y[k], t$g[k], t$zi[k], t$st[k])
+}
+
+# the p-values of the Wald, Pearson, Yates and likelihood-ratio tests of the tables (x, y):
+# `tab(x, y)` gives the cells as .fit_p_tests() reads them (rows x11 + x12 and x21 + x22),
+# `wald(x, y)` the Wald statistic
+.fit_p_four <- function(x, y, tab, wald) {
+  k <- tab(x, y)
+  cbind(2 * pnorm(-abs(wald(x, y))), .fit_p_tests(k[[1]], k[[2]], k[[3]], k[[4]]))
+}
+
+# the k-th column of .fit_p_four() alone (1 Wald, 2 Pearson, 3 Yates, 4 likelihood ratio),
+# with the same arithmetic: a search reads one test at a time
+.fit_p_one <- function(x, y, k, tab, wald) {
+  if (k == 1) return(2 * pnorm(-abs(wald(x, y))))
+  q <- tab(x, y)
+  .fit_p_test(q[[1]], q[[2]], q[[3]], q[[4]], c("pearson", "yates", "lr")[k - 1])
+}
+
+# The tables of a set whose p-value, by one of the four tests, is the printed one (a bound
+# read as "at most"). Each statistic falls towards the ratio 1 on each side of it, so along
+# a run of x21 a p-value rises up to `cut` (the last x21 on the side of a ratio above 1) and
+# falls after it; the Wald statistic only while `wald_mono` (|log OR| <= 2 on the window).
+# NULL when the tables read one by one are too many.
+.fit_p_runs <- function(s, p, tab, wald, cut, wald_mono) {
+  pad <- .fit_pad(p) + 1e-12
+  bound <- .pval_is_bound(p)
+  pieces <- .fit_runs_split(s, cut)
+  hit <- .fit_runs()
+  for (k in 1:4) {
+    pv <- function(x, y) .fit_p_one(x, y, k, tab, wald)
+    if (k == 1 && !wald_mono) {
+      h <- .fit_read_tables(s, function(x, y) .fit_p_hit(pv(x, y), p))
+      if (is.null(h)) return(NULL)
+      hit <- .fit_runs_c(hit, h)
+      next
+    }
+    for (side in 1:2) {
+      # the p-value rises along x21 on the first piece and falls on the second
+      rise <- side == 1
+      h <- .fit_runs_keep(pieces[[side]], function(x, y) pv(x, y) - p <= pad,
+                          if (rise) "down" else "up")
+      if (!bound) {
+        h <- .fit_runs_keep(h, function(x, y) p - pv(x, y) <= pad, if (rise) "up" else "down")
+      }
+      hit <- .fit_runs_c(hit, h)
+    }
   }
-  env
+  hit
+}
+
+# the tables (x, y) one of whose four p-values is the printed one
+.fit_p_any <- function(x, y, p, tab, wald) {
+  if (!length(x)) return(logical(0))
+  pv <- .fit_p_four(x, y, tab, wald)
+  rowSums(matrix(.fit_p_hit(pv, p), nrow = nrow(pv))) > 0
+}
+
+# Fisher's two-sided p-value of a table (.fit_p_fisher()), the hypergeometric of its margins
+# computed once for all the tables that share them
+.fit_fisher_cache <- function() {
+  cache <- new.env(parent = emptyenv())
+  function(x11, r1, r2, m) {
+    vapply(seq_along(x11), function(j) {
+      key <- paste(r1[j], r2[j], m[j])
+      q <- cache[[key]]
+      if (is.null(q)) {
+        s <- max(0, m[j] - r2[j]):min(r1[j], m[j])
+        q <- list(s = s, d = stats::dhyper(s, r1[j], r2[j], m[j]))
+        assign(key, q, envir = cache)
+      }
+      min(1, sum(q$d[q$d <= q$d[q$s == x11[j]] * (1 + 1e-7)]))
+    }, numeric(1))
+  }
+}
+
+# Fisher's test, table by table, on `cand` (the tables outside the band of H, in the order
+# of reading): with H not empty the first table that fits makes the answer ambiguous; with H
+# empty the first one is kept, and any other one outside its 10% band makes it ambiguous.
+# `work(x, y)` is the cost of the tables (their supports): above .fit_max_work, or with more
+# than a tenth of .fit_max_tables tables, too large.
+.fit_fisher_stage <- function(cand, H, hit_fn, ratio_at, r2, status_of, work) {
+  n <- .fit_runs_n(cand)
+  if (!n) return(list(status = status_of(H), H = H))
+  if (n > .fit_max_tables / 10) return(list(status = "too_large", H = H))
+  t <- .fit_runs_tables(cand)
+  if (sum(work(t$x, t$y)) > .fit_max_work) return(list(status = "too_large", H = H))
+  t <- t[.fit_order_key(t$g, t$x, t$y, t$zi, t$st, r2), , drop = FALSE]
+  hit <- hit_fn(t$x, t$y)
+  if (!any(hit)) return(list(status = status_of(H), H = H))
+  if (.fit_runs_n(H)) return(list(status = "ambiguous", H = H))
+  j <- which(hit)[1]
+  H <- .fit_runs(t$x[j], t$y[j], t$y[j], t$g[j], t$zi[j], t$st[j])
+  r1 <- ratio_at(t$x[j], t$y[j])
+  rest <- which(hit)[-1]
+  rr <- ratio_at(t$x[rest], t$y[rest])
+  out <- rr < r1 / 1.10 * (1 - 1e-12) | rr > r1 * 1.10 * (1 + 1e-12)
+  list(status = if (any(out)) "ambiguous" else "ok", H = H)
 }
 
 # ---- odds ratio: the tables that give the printed values back --------------------------------
-# Candidates are walked along the odds ratio, not enumerated: for each x11 the sample OR is
-# monotone in x21, so only the x21 values whose OR falls in the printed window are read; the
-# conditional MLE is monotone in x21 too and never farther from 1 than the sample OR (400 of
-# 400 tables, 07_precision.R). Exact tails are evaluated where the support of the table has
-# at most 2000 values: an exact interval is a small-sample method, and beyond that its cost
-# grows with the square of the arms.
+# The readings run in stages, the cheap ones first, and the set of tables found stops at the
+# first disagreement beyond 10%: nothing can then undo "ambiguous". After the Woolf and
+# profile readings, the costlier ones (Cornfield, the exact intervals, Fisher's test) are read
+# only on the tables whose ratio lies outside the 10% band of the tables already found: a
+# table inside it is skipped, so the table kept is within 10% of every table found.
 #
 # @param r1,r2 the row margins (the arm sizes, or the numbers of cases and controls)
 # @param orient "exp" or "cases": which cells of the rows are a, b, c, d
-# @return list(status = "ok" / "ambiguous" / "none", a, b, c, d, rr) of the tables found
-.fit_or_tables <- function(fit, r1, r2, orient) {
-  none <- list(status = "none", a = numeric(0), b = numeric(0), c = numeric(0),
-               d = numeric(0), rr = numeric(0))
-  if (!is.finite(r1) || !is.finite(r2)) return(none)
+# @param v the reported variance of the log odds ratio, for the choice among the tables
+# @return list(status = "ok" / "ambiguous" / "none" / "too_large", table = the cells of the
+#   table kept or NULL, rr = the range of the risk ratios of the tables found)
+.fit_or_tables <- function(fit, r1, r2, orient, v = NA_real_) {
+  res <- function(status, table = NULL, rr = c(NA_real_, NA_real_)) {
+    list(status = status, table = table, rr = rr)
+  }
+  if (!is.finite(r1) || !is.finite(r2)) return(res("none"))
   r1 <- round(r1); r2 <- round(r2)
-  if (r1 < 1 || r2 < 1) return(none)
+  if (r1 < 1 || r2 < 1) return(res("none"))
+  if (max(r1, r2) > .fit_max_margin) return(res("too_large"))
   kind <- fit$kind
   if (is.null(kind) || is.na(kind)) kind <- "se"
-
-  pad_est <- if (identical(kind, "ci")) {
-    .fit_pad(c(if (!fit$est_log) fit$est, if (!fit$lo_log) fit$lo, if (!fit$up_log) fit$up))
-  } else {
-    .fit_pad(fit$est)
-  }
-  pad_log <- if (identical(kind, "ci")) {
-    .fit_pad(c(if (fit$est_log) fit$est, if (fit$lo_log) fit$lo, if (fit$up_log) fit$up))
-  } else {
-    .fit_pad(fit$est)
-  }
-  w_est <- .fit_win(fit$est, fit$est_log, if (fit$est_log) pad_log else pad_est)
-  if (anyNA(w_est) && identical(kind, "ci")) {
-    # no estimate printed: it lies inside its interval
-    wl <- .fit_win(fit$lo, fit$lo_log, if (fit$lo_log) pad_log else pad_est)
-    wu <- .fit_win(fit$up, fit$up_log, if (fit$up_log) pad_log else pad_est)
-    if (!anyNA(wl) && !anyNA(wu)) w_est <- c(wl[1], wu[2])
-  }
-  if (anyNA(w_est)) return(none)
+  ci <- identical(kind, "ci")
+  win <- .fit_windows(fit, ci)
+  w_est <- win$est; w_lo <- win$lo; w_up <- win$up
+  has_lo <- !anyNA(w_lo); has_up <- !anyNA(w_up)
+  if (anyNA(w_est)) return(res("none"))
   w_est[1] <- max(w_est[1], 0)
-  if (w_est[2] <= 0) return(none)
-  use_e <- kind %in% c("ci", "pval", "or")
-
-  # -- candidates with every cell above 0, along the sample OR
-  x11s <- seq_len(r1 - 1)
-  c_of <- function(psi) x11s * r2 / (x11s + psi * (r1 - x11s))
-  c_lo <- pmax(1, ceiling(c_of(w_est[2]) - 1e-9))
-  c_hi <- pmin(r2 - 1, floor(if (w_est[1] > 0) c_of(w_est[1]) + 1e-9 else r2 - 1))
-  ok <- c_lo <= c_hi
-  cand <- if (any(ok)) {
-    len <- c_hi[ok] - c_lo[ok] + 1
-    data.frame(x11 = rep(x11s[ok], len), x21 = sequence(len, from = c_lo[ok]), src = "s")
-  } else NULL
-
-  # -- tables with a zero cell, read the W way (0.5 added to every cell)
-  zg <- unique(rbind(
-    expand.grid(x11 = c(0, r1), x21 = 0:r2),
-    expand.grid(x11 = 0:r1, x21 = c(0, r2))
-  ))
-  zg <- zg[(zg$x11 + zg$x21) > 0 & (zg$x11 + zg$x21) < r1 + r2, , drop = FALSE]
-  if (nrow(zg)) {
-    zw <- .fit_woolf(zg$x11, r1 - zg$x11, zg$x21, r2 - zg$x21, qnorm(.975))
-    zg <- zg[zw$or >= w_est[1] & zw$or <= w_est[2], , drop = FALSE]
-    if (nrow(zg)) cand <- rbind(cand, data.frame(x11 = zg$x11, x21 = zg$x21, src = "z"))
-  }
-
-  # The candidates as vectors. The ones along the conditional MLE are added later, and only
-  # when the answer is not settled by then, so `tb` is rebuilt with the tables found kept.
-  tb <- NULL
-  acc <- NULL
-  derive <- function(cd) {
-    key <- paste(cd$x11, cd$x21)
-    uk <- unique(key)
-    by_s <- as.logical(tapply(cd$src %in% c("s", "z"), key, any)[uk])
-    by_e <- as.logical(tapply(cd$src == "e", key, any)[uk])
-    cd <- cd[!duplicated(key), c("x11", "x21")]
-    t <- list(key = uk, x11 = cd$x11, x21 = cd$x21, x12 = r1 - cd$x11, x22 = r2 - cd$x21)
-    if (orient == "exp") {
-      t$a <- t$x11; t$b <- t$x12; t$c <- t$x21; t$d <- t$x22
-    } else {
-      t$a <- t$x11; t$c <- t$x12; t$b <- t$x21; t$d <- t$x22
-    }
-    arm_ok <- (t$a + t$b) > 0 & (t$c + t$d) > 0
-    t$zero <- pmin(t$x11, t$x12, t$x21, t$x22) == 0
-    t$rr <- .fit_rr_of(t$a, t$b, t$c, t$d)
-    t$wo1 <- .fit_woolf(t$x11, t$x12, t$x21, t$x22, 1)
-    t$sample_ok <- arm_ok & by_s & t$wo1$or >= w_est[1] & t$wo1$or <= w_est[2]
-    t$e_ok <- arm_ok & by_e
-    t
-  }
-  set_cands <- function(cd) {
-    old_keys <- if (is.null(tb)) character(0) else tb$key[acc$hit]
-    tb <<- derive(cd)
-    acc <<- .fit_acc(tb$rr)
-    if (length(old_keys)) acc$add(which(tb$key %in% old_keys))
-  }
-  cand_all <- cand
-  if (is.null(cand_all)) cand_all <- data.frame(x11 = numeric(0), x21 = numeric(0), src = character(0))
-  if (!nrow(cand_all) && !use_e) return(none)
-  set_cands(cand_all)
-  out <- function() {
-    i <- which(acc$hit)
-    list(status = acc$status(), a = tb$a[i], b = tb$b[i], c = tb$c[i], d = tb$d[i], rr = tb$rr[i])
-  }
+  if (w_est[2] <= 0) return(res("none"))
   in_w <- function(x, w) !is.na(x) & x >= w[1] & x <= w[2]
 
-  # -- the tables along the conditional MLE (E), added when the answer is still open. With
-  # `width_ok`, only the x11 whose first table has a Woolf interval of a width the printed one
-  # can have (see .fit_width_ok()).
-  add_e <- function(width_ok = NULL) {
-    lo_e <- w_est[1] - .fit_w_exact(w_est[2])
-    hi_e <- w_est[2] + .fit_w_exact(w_est[2])
-    mid <- sqrt(max(w_est[1], 1e-12) * w_est[2])
-    c0 <- round(c_of(mid))
-    e_x11 <- integer(0); e_x21 <- integer(0)
-    for (j in seq_along(x11s)) {
-      a <- x11s[j]
-      start <- min(max(1, c0[j]), r2 - 1)
-      m0 <- a + start
-      if (min(r1, m0) - max(0, m0 - r2) + 1 > 2000) next
-      if (!is.null(width_ok) && !width_ok(a, r1 - a, start, r2 - start, loose = TRUE)) next
-      # the cMLE of (a, c) is <= psi exactly when E_psi[X | m] >= a, and >= psi when <= a
-      at <- function(cc) .fit_nchg(a, r1, r2, a + cc)
-      in_hi <- function(h) hi_e >= Inf || h$mean(hi_e) >= a - 1e-12
-      in_lo <- function(h) lo_e <= 0 || h$mean(lo_e) <= a + 1e-12
-      cc <- start
-      while (cc >= 1) {                       # down: the cMLE rises
-        h <- at(cc)
-        if (!in_hi(h)) break
-        if (in_lo(h)) { e_x11 <- c(e_x11, a); e_x21 <- c(e_x21, cc) }
-        cc <- cc - 1
-      }
-      cc <- start + 1
-      while (cc <= r2 - 1) {                  # up: the cMLE falls
-        h <- at(cc)
-        if (!in_lo(h)) break
-        if (in_hi(h)) { e_x11 <- c(e_x11, a); e_x21 <- c(e_x21, cc) }
-        cc <- cc + 1
-      }
-    }
-    if (length(e_x11)) {
-      cand_all <<- rbind(cand_all, data.frame(x11 = e_x11, x21 = e_x21, src = "e"))
-      set_cands(cand_all)
-    }
+  cells <- function(x, y) {
+    if (orient == "exp") list(a = x, b = r1 - x, c = y, d = r2 - y)
+    else list(a = x, b = y, c = r1 - x, d = r2 - y)
+  }
+  rr_at <- function(x, y) { k <- cells(x, y); .fit_rr_of(k$a, k$b, k$c, k$d) }
+  wo_at <- function(x, y, z) .fit_woolf(x, r1 - x, y, r2 - y, z)
+  tab <- function(x, y) list(x, r1 - x, y, r2 - y)
+  wald <- function(x, y) { w <- wo_at(x, y, 1); log(w$or) / w$se }
+  # the same on the tables with every cell above 0 (k = 0 in .fit_woolf(), same arithmetic):
+  # the odds ratio, and a Woolf bound (sgn -1 the lower, 1 the upper)
+  or_run <- function(x, y) x * (r2 - y) / ((r1 - x) * y)
+  bound_run <- function(x, y, z, sgn) {
+    or_run(x, y) * exp(sgn * z * sqrt(1 / x + 1 / (r1 - x) + 1 / y + 1 / (r2 - y)))
   }
 
-  if (kind == "or") {
-    if (acc$add(which(tb$sample_ok))) return(out())
-    add_e()
-    acc$add(which(tb$sample_ok | tb$e_ok))
-    return(out())
+  # -- C: for each x11, the run of x21 that the window gives on the continuous scale; S: the
+  # tables of C (every cell above 0) whose sample OR lies in the window
+  x11 <- seq_len(r1 - 1)
+  c_of <- function(psi) x11 * r2 / (x11 + psi * (r1 - x11))
+  c_lo <- pmax(1, ceiling(c_of(w_est[2]) - 1e-9))
+  c_hi <- pmin(r2 - 1, floor(if (w_est[1] > 0) c_of(w_est[1]) + 1e-9 else r2 - 1))
+  C <- .fit_runs(x11, c_lo, c_hi)
+  S <- .fit_runs_keep(C, function(x, y) or_run(x, y) <= w_est[2], "up")
+  S <- .fit_runs_keep(S, function(x, y) or_run(x, y) >= w_est[1], "down")
+  # the tables with an empty cell, read the W way (0.5 added to every cell)
+  Z <- .fit_zero_tables(r1, r2, function(x, y) wo_at(x, y, 1)$or, w_est)
+  z_take <- function(k) .fit_runs(Z$x[k], Z$y[k], Z$y[k], 1L, k)
+  Zr <- z_take(seq_len(nrow(Z)))
+
+  # -- the set found so far, its range of risk ratios, the tables outside its 10% band
+  H <- .fit_runs()
+  rng <- function(s) {
+    if (!length(s$x)) return(c(NA_real_, NA_real_))
+    c(min(rr_at(s$x, s$hi)), max(rr_at(s$x, s$lo)))
+  }
+  bad <- function(s) {
+    r <- rng(s)
+    .fit_runs_n(s) > 1 && r[2] / r[1] > 1.10 + 1e-12
+  }
+  status_of <- function(s) if (!.fit_runs_n(s)) "none" else if (bad(s)) "ambiguous" else "ok"
+  open <- function(s) {
+    if (!.fit_runs_n(H) || !length(s$x)) return(s)
+    r <- rng(H)
+    hi_t <- r[1] * 1.10 * (1 + 1e-12); lo_t <- r[2] / 1.10 * (1 - 1e-12)
+    .fit_runs_c(.fit_runs_keep(s, function(x, y) rr_at(x, y) > hi_t, "down"),
+                .fit_runs_keep(s, function(x, y) rr_at(x, y) < lo_t, "up"))
+  }
+  done <- function(status) {
+    if (status != "ok") return(res(status, NULL, rng(H)))
+    var_of <- function(x, y) { k <- cells(x, y); .fit_woolf(k$a, k$b, k$c, k$d, 1)$se^2 }
+    roots <- function(s) {
+      tt <- v - (1 / s$x + 1 / (r1 - s$x))
+      disc <- r2^2 - 4 * r2 / tt
+      sq <- ifelse(is.finite(tt) & tt > 0 & disc >= 0, sqrt(pmax(disc, 0)), NA_real_)
+      cbind((r2 - sq) / 2, (r2 + sq) / 2)
+    }
+    best <- .fit_pick(H, v, var_of, rep(r2 / 2, length(H$x)), roots, r2)
+    k <- cells(best$x, best$y)
+    res("ok", data.frame(n_cases_exp = k$a, n_cases_nexp = k$c, n_controls_exp = k$b,
+                         n_controls_nexp = k$d), rng(H))
+  }
+
+  # -- E: the tables whose conditional MLE lies in the window: for each x11 a run of x21 (the
+  # MLE falls along x21), walked from the middle of the window, for the x11 whose first table
+  # has at most 2000 values of support (and, for an interval, a Woolf width the printed one
+  # can have). Only the tables E adds to S are returned: those of C that S does not hold (read
+  # in the order of C), and those beyond C (read after every table of C and every table with
+  # an empty cell). With `open_only`, the tables beyond C are searched only where they lie
+  # outside the 10% band of the tables found (an interval read after the found tables).
+  nc <- .fit_nchg_row(r1, r2)
+  e_sets <- function(width_ok = NULL, open_only = FALSE) {
+    none <- list(inC = .fit_runs(), out = .fit_runs())
+    lo_e <- w_est[1] - .fit_w_exact(w_est[2]); hi_e <- w_est[2] + .fit_w_exact(w_est[2])
+    mid <- sqrt(max(w_est[1], 1e-12) * w_est[2])
+    st <- pmin(pmax(1, round(c_of(mid))), r2 - 1)
+    ok <- nc$size(x11 + st) <= 2000
+    if (!is.null(width_ok)) ok <- ok & width_ok(x11, r1 - x11, st, r2 - st, loose = TRUE)
+    a <- x11[ok]; st <- st[ok]
+    if (!length(a)) return(none)
+    # E is the x21 where the MLE is at most hi_e (from some x21 on) and at least lo_e (up to
+    # some x21): its part in [u, v], searched from the end of [u, v] nearest C. The tables
+    # (aa, cc) are read together, one call of the conditional means per step of the search.
+    in_hi <- function(cc, aa) {
+      if (hi_e >= Inf) return(rep(TRUE, length(cc)))
+      nc$mean_many(aa + cc, hi_e) >= aa - 1e-12
+    }
+    in_lo <- function(cc, aa) {
+      if (lo_e <= 0) return(rep(TRUE, length(cc)))
+      nc$mean_many(aa + cc, lo_e) <= aa + 1e-12
+    }
+    ph <- function(A) function(i, x) in_hi(x, A[i])
+    pl <- function(A) function(i, x) in_lo(x, A[i])
+    mc <- match(a, C$x); ms <- match(a, S$x)
+    clo <- C$lo[mc]; chi <- C$hi[mc]; slo <- S$lo[ms]; shi <- S$hi[ms]
+    # with open_only, the x21 outside the band of the tables found: up to p1 (risk ratio
+    # above the band) and from p2 (below it)
+    p1 <- rep(r2 - 1, length(a)); p2 <- rep(1, length(a))
+    if (open_only && .fit_runs_n(H)) {
+      r <- rng(H)
+      hi_t <- r[1] * 1.10 * (1 + 1e-12); lo_t <- r[2] / 1.10 * (1 - 1e-12)
+      ones <- rep(1, length(a)); ends <- rep(r2 - 1, length(a))
+      p1 <- .fit_last_true(ones, ends, function(i, y) rr_at(a[i], y) > hi_t)
+      p2 <- .fit_first_true(ones, ends, function(i, y) rr_at(a[i], y) < lo_t)
+    }
+    # the parts of x21 searched, in the order they were read (by x11, then part). An x11 with
+    # no table of C is walked from st over the whole range (part 0). The others are searched
+    # below C from the upper end (`top`) and above C from the lower end, in two parts each
+    # with open_only (inside and outside the band of the tables found).
+    free <- which(is.na(mc)); jf <- which(!is.na(mc))
+    below <- clo - 1; above <- chi + 1
+    if (open_only && .fit_runs_n(H)) {
+      m1 <- pmin(p1, below); m2 <- pmin(p1, r2 - 1)
+      pj <- rep(jf, 4); part <- rep(1:4, each = length(jf))
+      pu <- c(rep(1, length(jf)), pmax(p2, 1, m1 + 1)[jf], above[jf], pmax(p2, above, m2 + 1)[jf])
+      pv <- c(m1[jf], below[jf], m2[jf], rep(r2 - 1, length(jf)))
+    } else {
+      pj <- rep(jf, 2); part <- rep(1:2, each = length(jf))
+      pu <- c(rep(1, length(jf)), above[jf]); pv <- c(below[jf], rep(r2 - 1, length(jf)))
+    }
+    ptop <- part <= if (open_only && .fit_runs_n(H)) 2 else 1
+    k <- which(pu <= pv)
+    pj <- pj[k]; part <- part[k]; pu <- pu[k]; pv <- pv[k]; ptop <- ptop[k]
+    plo <- pv + 1; phi <- pv   # empty until found
+    aa <- a[pj]
+    tp <- which(ptop); bt <- which(!ptop)
+    # The conditional MLE of a table lies between 1 and its sample OR (checked on every table
+    # of fourteen pairs of margins, audit/2026-11-15-diff-audit/fix/C1/11_cmle_shrink.R), so a
+    # part whose first table has a sample OR beyond the window on the side of 1, by more than
+    # a relative 1e-6, holds no table of E.
+    tp <- tp[!(hi_e * (1 + 1e-6) < pmin(1, or_run(aa[tp], pv[tp])))]
+    bt <- bt[!(lo_e * (1 - 1e-6) > pmax(1, or_run(aa[bt], pu[bt])))]
+    # A top part holds tables only if its upper end is at most hi_e, a bottom part only if its
+    # lower end is at least lo_e. The predicates are monotone in x21, so the part of an x11
+    # nearest C is read first and the other one only when that one holds tables.
+    first_of <- function(k, key) {
+      k <- k[order(pj[k], key)]
+      list(lead = k[!duplicated(pj[k])], rest = k[duplicated(pj[k])])
+    }
+    ft <- first_of(tp, -pv[tp])
+    lead <- ft$lead[in_hi(pv[ft$lead], aa[ft$lead])]
+    rest <- ft$rest[pj[ft$rest] %in% pj[lead]]
+    tp <- sort(c(lead, rest[in_hi(pv[rest], aa[rest])]))
+    fb <- first_of(bt, pu[bt])
+    lead <- fb$lead[in_lo(pu[fb$lead], aa[fb$lead])]
+    rest <- fb$rest[pj[fb$rest] %in% pj[lead]]
+    bt <- sort(c(lead, rest[in_lo(pu[rest], aa[rest])]))
+    if (length(tp)) {
+      end_lo <- in_lo(pv[tp], aa[tp])
+      plo[tp] <- .fit_gallop_first_v(pu[tp], pv[tp], pv[tp], ph(aa[tp]), p0 = TRUE)
+      phi[tp] <- pv[tp]
+      g <- which(!end_lo)
+      if (length(g)) {
+        t2 <- tp[g]
+        phi[t2] <- .fit_gallop_last_v(pu[t2], pv[t2], pv[t2], pl(aa[t2]), p0 = FALSE)
+      }
+    }
+    if (length(bt)) {
+      end_hi <- in_hi(pu[bt], aa[bt])
+      phi[bt] <- .fit_gallop_last_v(pu[bt], pv[bt], pu[bt], pl(aa[bt]), p0 = TRUE)
+      plo[bt] <- pu[bt]
+      g <- which(!end_hi)
+      if (length(g)) {
+        b2 <- bt[g]
+        plo[b2] <- .fit_gallop_first_v(pu[b2], pv[b2], pu[b2], ph(aa[b2]), p0 = FALSE)
+      }
+    }
+    if (length(free)) {
+      af <- a[free]; ones <- rep(1, length(free)); ends <- rep(r2 - 1, length(free))
+      flo <- .fit_gallop_first_v(ones, ends, st[free], ph(af))
+      fhi <- .fit_gallop_last_v(ones, ends, st[free], pl(af))
+      pj <- c(pj, free); part <- c(part, rep(0L, length(free)))
+      plo <- c(plo, flo); phi <- c(phi, fhi)
+    }
+    o <- order(pj, part)
+    o <- o[plo[o] <= phi[o]]
+    # the tables of C outside S, one by one (a table or two at most per x11)
+    na_s <- is.na(ms[jf])
+    f_hi <- ifelse(na_s, chi[jf], slo[jf] - 1)
+    s_lo <- ifelse(na_s, 1, shi[jf] + 1); s_hi <- ifelse(na_s, 0, chi[jf])
+    len <- as.vector(rbind(pmax(0, f_hi - clo[jf] + 1), pmax(0, s_hi - s_lo + 1)))
+    tj <- rep(as.vector(rbind(jf, jf)), len)
+    tc <- sequence(len, from = as.vector(rbind(clo[jf], s_lo)))
+    k <- if (length(tc)) which(in_hi(tc, a[tj]) & in_lo(tc, a[tj])) else integer(0)
+    list(inC = .fit_runs(a[tj][k], tc[k], tc[k]),
+         out = .fit_runs(a[pj[o]], plo[o], phi[o], 2L, NA_real_, st[pj[o]]))
+  }
+  wald_mono <- w_est[1] >= exp(-2) && w_est[2] <= exp(2)
+
+  if (kind == "or" || (kind == "pval" && !is.finite(fit$stat))) {
+    H <- .fit_runs_c(S, Zr)
+    if (bad(H)) return(done("ambiguous"))
+    es <- e_sets()
+    H <- .fit_runs_c(H, es$inC, es$out)
+    return(done(status_of(H)))
   }
   if (kind %in% c("se", "t")) {
-    hit <- if (kind == "se") {
-      in_w(tb$wo1$se, .fit_win(fit$se, FALSE, .fit_pad(fit$se)))
+    if (kind == "se") {
+      sw <- .fit_win(fit$se, FALSE, .fit_pad(fit$se))
+      stat <- function(x, y) wo_at(x, y, 1)$se
+      cut <- rep(floor(r2 / 2), length(S$x))   # the Woolf SE falls up to r2 / 2, then rises
     } else {
-      in_w(abs(log(tb$wo1$or) / tb$wo1$se), .fit_win(abs(fit$stat), FALSE, .fit_pad(fit$stat)))
+      sw <- .fit_win(abs(fit$stat), FALSE, .fit_pad(fit$stat))
+      stat <- function(x, y) abs(wald(x, y))
+      cut <- floor(S$x * r2 / r1)              # |z| falls towards OR = 1, then rises
     }
-    acc$add(which(tb$sample_ok & hit))
-    return(out())
+    if (kind == "t" && !wald_mono) {
+      hit <- .fit_read_tables(S, function(x, y) in_w(stat(x, y), sw))
+      if (is.null(hit)) return(res("too_large"))
+    } else {
+      pieces <- .fit_runs_split(S, cut)
+      hit <- .fit_runs()
+      for (side in 1:2) {
+        fall <- side == 1
+        h <- .fit_runs_keep(pieces[[side]], function(x, y) stat(x, y) <= sw[2],
+                            if (fall) "up" else "down")
+        h <- .fit_runs_keep(h, function(x, y) stat(x, y) >= sw[1], if (fall) "down" else "up")
+        hit <- .fit_runs_c(hit, h)
+      }
+    }
+    zs <- if (nrow(Z)) which(in_w(stat(Z$x, Z$y), sw)) else integer(0)
+    H <- .fit_runs_c(hit, z_take(zs))
+    return(done(status_of(H)))
   }
   if (kind == "pval") {
     p <- fit$stat
-    if (!is.finite(p)) {
-      if (acc$add(which(tb$sample_ok))) return(out())
-      add_e()
-      acc$add(which(tb$sample_ok | tb$e_ok))
-      return(out())
-    }
-    p_hits <- function(rows) {
-      if (!length(rows)) return(rows)
-      wo <- tb$wo1
-      pv <- cbind(2 * pnorm(-abs(log(wo$or[rows]) / wo$se[rows])),
-                  .fit_p_tests(tb$x11[rows], tb$x12[rows], tb$x21[rows], tb$x22[rows]))
-      rows[rowSums(matrix(.fit_p_hit(pv, p), nrow = nrow(pv))) > 0]
-    }
-    if (acc$add(p_hits(which(tb$sample_ok)))) return(out())
-    add_e()
-    if (acc$add(p_hits(which(tb$e_ok)))) return(out())
-    for (i in acc$open(which(tb$sample_ok | tb$e_ok))) {
-      if (!length(acc$open(i))) next
-      pf <- .fit_p_fisher(tb$x11[i], r1, r2, tb$x11[i] + tb$x21[i])
-      if (.fit_p_hit(pf, p) && acc$add(i)) break
-    }
-    return(out())
+    p_runs <- function(s) .fit_p_runs(s, p, tab, wald, floor(s$x * r2 / r1), wald_mono)
+    hit <- p_runs(S)
+    if (is.null(hit)) return(res("too_large"))
+    zs <- if (nrow(Z)) which(.fit_p_any(Z$x, Z$y, p, tab, wald)) else integer(0)
+    H <- .fit_runs_c(hit, z_take(zs))
+    if (bad(H)) return(done("ambiguous"))
+    es <- e_sets()
+    he <- p_runs(.fit_runs_c(es$inC, es$out))
+    if (is.null(he)) return(res("too_large"))
+    H <- .fit_runs_c(H, he)
+    if (bad(H)) return(done("ambiguous"))
+    fisher <- .fit_fisher_cache()
+    fs <- .fit_fisher_stage(
+      open(.fit_runs_c(S, Zr, es$inC, es$out)), H,
+      function(x, y) .fit_p_hit(fisher(x, rep(r1, length(x)), rep(r2, length(x)), x + y), p),
+      rr_at, r2, status_of, function(x, y) nc$size(x + y))
+    if (fs$status == "too_large") return(res("too_large"))
+    H <- fs$H
+    return(done(fs$status))
   }
 
   # kind "ci": the estimate and both printed bounds by one of W, P, C, S, E, M
-  w_lo <- .fit_win(fit$lo, fit$lo_log, if (fit$lo_log) pad_log else pad_est)
-  w_up <- .fit_win(fit$up, fit$up_log, if (fit$up_log) pad_log else pad_est)
-  has_lo <- !anyNA(w_lo); has_up <- !anyNA(w_up)
-  # W, the Woolf interval at 1.96 or at the exact normal quantile
+  # W, the Woolf interval at the exact normal quantile, then at 1.96
   for (z in c(qnorm(.975), 1.96)) {
-    wo <- .fit_woolf(tb$x11, tb$x12, tb$x21, tb$x22, z)
-    hit <- tb$sample_ok & (!has_lo | in_w(wo$lo, w_lo)) & (!has_up | in_w(wo$up, w_up))
-    if (acc$add(which(hit))) return(out())
-  }
-  # P, the profile-likelihood interval: the deviance falls to 0 at the estimate and crosses
-  # qchisq(.95, 1) at each bound
-  rows <- acc$open(which(tb$sample_ok & !tb$zero))
-  if (length(rows)) {
-    q <- stats::qchisq(.95, 1)
-    s1 <- tb$x11[rows]; s2 <- tb$x12[rows]; s3 <- tb$x21[rows]; s4 <- tb$x22[rows]
-    e <- tb$wo1$or[rows]
-    dv <- function(psi) .fit_dev(s1, s2, s3, s4, psi)
-    ok <- rep(TRUE, length(rows))
+    hit <- S
     if (has_lo) {
-      w <- w_lo + c(-1, 1) * .fit_w_prof(w_lo[2])
-      d1 <- if (w[1] > 0) dv(w[1]) else rep(Inf, length(rows))
-      d2 <- ifelse(w[2] < e, dv(w[2]), 0)
-      ok <- ok & w[1] < e & !is.na(d1) & d1 >= q & !is.na(d2) & d2 <= q
+      hit <- .fit_runs_keep(hit, function(x, y) bound_run(x, y, z, -1) <= w_lo[2], "up")
+      hit <- .fit_runs_keep(hit, function(x, y) bound_run(x, y, z, -1) >= w_lo[1], "down")
     }
     if (has_up) {
-      w <- w_up + c(-1, 1) * .fit_w_prof(w_up[2])
-      d1 <- ifelse(w[1] > e, dv(w[1]), 0)
-      d2 <- ifelse(w[2] > e, dv(w[2]), NA_real_)
-      ok <- ok & !is.na(d1) & d1 <= q & !is.na(d2) & d2 >= q
+      hit <- .fit_runs_keep(hit, function(x, y) bound_run(x, y, z, 1) <= w_up[2], "up")
+      hit <- .fit_runs_keep(hit, function(x, y) bound_run(x, y, z, 1) >= w_up[1], "down")
     }
-    if (acc$add(rows[ok])) return(out())
+    zs <- if (nrow(Z)) {
+      wo <- wo_at(Z$x, Z$y, z)
+      which((!has_lo | in_w(wo$lo, w_lo)) & (!has_up | in_w(wo$up, w_up)))
+    } else integer(0)
+    H <- .fit_runs_c(H, hit, z_take(zs))
+    if (bad(H)) return(done("ambiguous"))
   }
-  # C, Cornfield's interval, with and without the continuity correction (Stata cc, Epi Info)
+  # P, the profile-likelihood interval: the deviance falls to 0 at the estimate and crosses
+  # qchisq(.95, 1) at each bound; then C, Cornfield's interval, with and without the
+  # continuity correction (Stata cc, Epi Info), when .fit_more_methods. Each bound is read
+  # as two conditions at the ends of its window, one holding up to some x21 and one from
+  # some x21 on.
+  bounded <- function(s, lo_down, lo_up, up_down, up_up) {
+    if (has_lo) s <- .fit_runs_keep(.fit_runs_keep(s, lo_down, "down"), lo_up, "up")
+    if (has_up) s <- .fit_runs_keep(.fit_runs_keep(s, up_down, "down"), up_up, "up")
+    s
+  }
+  q <- stats::qchisq(.95, 1)
+  e_or <- or_run
+  dv <- function(x, y, psi) .fit_dev(x, r1 - x, y, r2 - y, psi)
+  wl <- w_lo + c(-1, 1) * .fit_w_prof(w_lo[2]); wu <- w_up + c(-1, 1) * .fit_w_prof(w_up[2])
+  readings <- list(function(s) bounded(s,
+    function(x, y) {
+      d1 <- if (wl[1] > 0) dv(x, y, wl[1]) else rep(Inf, length(x))
+      wl[1] < e_or(x, y) & !is.na(d1) & d1 >= q
+    },
+    function(x, y) {
+      d2 <- ifelse(wl[2] < e_or(x, y), dv(x, y, wl[2]), 0)
+      !is.na(d2) & d2 <= q
+    },
+    function(x, y) {
+      d1 <- ifelse(wu[1] > e_or(x, y), dv(x, y, wu[1]), 0)
+      !is.na(d1) & d1 <= q
+    },
+    function(x, y) {
+      d2 <- ifelse(wu[2] > e_or(x, y), dv(x, y, wu[2]), NA_real_)
+      !is.na(d2) & d2 >= q
+    }))
   if (.fit_more_methods) {
     zc <- qnorm(.975)
-    for (shift in c(0.5, 0)) {
-      rows <- acc$open(which(tb$sample_ok & !tb$zero))
-      if (!length(rows)) break
-      s1 <- tb$x11[rows]; s2 <- tb$x12[rows]; s3 <- tb$x21[rows]; s4 <- tb$x22[rows]
-      ok <- rep(TRUE, length(rows))
-      if (has_lo) {
-        w <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2])
-        g1 <- if (w[1] > 0) .fit_corn(s1, s2, s3, s4, w[1], shift) else rep(Inf, length(rows))
-        g2 <- .fit_corn(s1, s2, s3, s4, w[2], shift)
-        ok <- ok & !is.na(g1) & g1 >= zc & !is.na(g2) & g2 <= zc
-      }
-      if (has_up) {
-        w <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
-        g1 <- if (w[1] > 0) .fit_corn(s1, s2, s3, s4, w[1], -shift) else rep(Inf, length(rows))
-        g2 <- .fit_corn(s1, s2, s3, s4, w[2], -shift)
-        ok <- ok & !is.na(g1) & g1 >= -zc & !is.na(g2) & g2 <= -zc
-      }
-      if (acc$add(rows[ok])) return(out())
+    wlc <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2]); wuc <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
+    cr <- function(x, y, psi, h) .fit_corn(x, r1 - x, y, r2 - y, psi, h)
+    for (shift in c(0.5, 0)) readings[[length(readings) + 1L]] <- local({
+      sh <- shift
+      function(s) bounded(s,
+        function(x, y) {
+          g1 <- if (wlc[1] > 0) cr(x, y, wlc[1], sh) else rep(Inf, length(x))
+          !is.na(g1) & g1 >= zc
+        },
+        function(x, y) { g2 <- cr(x, y, wlc[2], sh); !is.na(g2) & g2 <= zc },
+        function(x, y) {
+          g1 <- if (wuc[1] > 0) cr(x, y, wuc[1], -sh) else rep(Inf, length(x))
+          !is.na(g1) & g1 >= -zc
+        },
+        function(x, y) { g2 <- cr(x, y, wuc[2], -sh); !is.na(g2) & g2 <= -zc })
+    })
+  }
+  for (read in readings) {
+    hit <- read(open(S))
+    if (.fit_runs_n(hit)) {
+      H <- .fit_runs_c(H, hit)
+      if (bad(H)) return(done("ambiguous"))
     }
   }
   # S, E and M, the exact intervals: L solves P(X >= x11) = 0.025, U solves P(X <= x11) =
-  # 0.025, the mid-p version counting half the probability of x11 (OpenEpi, Epi Info). One
-  # table at a time, among the tables that can still change the answer and whose Woolf
-  # interval has a width the printed one can have.
+  # 0.025, the mid-p version counting half the probability of x11 (OpenEpi, Epi Info). Read
+  # on the tables of S and E with at most 2000 values of support and a Woolf interval of a
+  # width the printed one can have (.fit_width_ok()).
   width_ok <- .fit_width_ok(w_lo, w_up, has_lo, has_up)
-  add_e(width_ok)
-  m_all <- tb$x11 + tb$x21
-  size <- pmin(r1, m_all) - pmax(0, m_all - r2) + 1
-  rows <- which((tb$sample_ok | tb$e_ok) & !tb$zero & size <= 2000)
-  rows <- rows[width_ok(tb$x11[rows], tb$x12[rows], tb$x21[rows], tb$x22[rows])]
-  for (i in acc$open(rows)) {
-    if (!length(acc$open(i))) next
-    h <- .fit_nchg(tb$x11[i], r1, r2, m_all[i])
-    bounds_ok <- function(up_tail, lo_tail) {
-      ok <- TRUE
-      if (has_lo) {
-        w <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2])
-        ok <- (w[1] <= 0 || up_tail(w[1]) <= 0.025) && up_tail(w[2]) >= 0.025
-      }
-      if (ok && has_up) {
-        w <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
-        ok <- (w[1] <= 0 || lo_tail(w[1]) >= 0.025) && lo_tail(w[2]) <= 0.025
-      }
-      ok
+  part <- function(nm) function(x, y) width_ok(x, r1 - x, y, r2 - y, part = nm)
+  readable <- function(cand) {
+    if (min(r1, r2) + 1 > 2000) {
+      # the support is at most 2000 up to m = 1999 and from m = N - 1999
+      cand <- .fit_runs_c(.fit_runs(cand$x, cand$lo, pmin(cand$hi, 1999 - cand$x), cand$g,
+                                    cand$zi, cand$st),
+                          .fit_runs(cand$x, pmax(cand$lo, r1 + r2 - 1999 - cand$x), cand$hi,
+                                    cand$g, cand$zi, cand$st))
     }
-    cmle_ok <- tb$e_ok[i] && {
-      w <- w_est + c(-1, 1) * .fit_w_exact(w_est[2])
-      (w[1] <= 0 || h$mean(w[1]) <= tb$x11[i] + 1e-12) && h$mean(w[2]) >= tb$x11[i] - 1e-12
-    }
-    if (!(tb$sample_ok[i] || cmle_ok)) next
-    hit <- bounds_ok(h$upper, h$lower) ||
-      (.fit_more_methods && bounds_ok(h$upper_mid, h$lower_mid))
-    if (hit && acc$add(i)) break
+    # the Woolf width falls up to x21 = r2 / 2 and rises after it
+    wpieces <- .fit_runs_split(cand, rep(floor(r2 / 2), length(cand$x)))
+    .fit_runs_c(
+      .fit_runs_keep(.fit_runs_keep(wpieces[[1]], part("ge"), "down"), part("le"), "up"),
+      .fit_runs_keep(.fit_runs_keep(wpieces[[2]], part("ge"), "up"), part("le"), "down"))
   }
-  out()
+  wle <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2]); wue <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
+  xfit <- function(s, mid) {
+    if (!length(s$x)) return(s)
+    # the lower bound in its window: P(X >= x11) at its two ends; the upper: P(X <= x11).
+    # These tails rise (P(X >= x11)) or fall (P(X <= x11)) with x21.
+    down <- function(x, y) vapply(seq_along(x), function(j) {
+      m <- x[j] + y[j]
+      (!has_lo || wle[1] <= 0 || nc$upper(x[j], m, wle[1], mid) <= 0.025) &&
+        (!has_up || wue[1] <= 0 || nc$lower(x[j], m, wue[1], mid) >= 0.025)
+    }, logical(1))
+    up <- function(x, y) vapply(seq_along(x), function(j) {
+      m <- x[j] + y[j]
+      (!has_lo || nc$upper(x[j], m, wle[2], mid) >= 0.025) &&
+        (!has_up || nc$lower(x[j], m, wue[2], mid) <= 0.025)
+    }, logical(1))
+    .fit_runs_keep(.fit_runs_keep(s, up, "up"), down, "down")
+  }
+  fits <- function(s) {
+    f <- xfit(s, FALSE)
+    if (.fit_more_methods) f <- .fit_runs_c(f, xfit(s, TRUE))
+    f
+  }
+  if (.fit_runs_n(H)) {
+    # a table outside the band of the tables found that fits makes the answer ambiguous:
+    # those of S first, then those E adds
+    if (.fit_runs_n(fits(open(readable(S))))) return(done("ambiguous"))
+    es <- e_sets(width_ok, open_only = TRUE)
+    if (.fit_runs_n(fits(open(readable(.fit_runs_c(es$inC, es$out)))))) return(done("ambiguous"))
+    return(done("ok"))
+  }
+  es <- e_sets(width_ok)
+  f <- fits(readable(.fit_runs_c(S, es$inC, es$out)))
+  if (!.fit_runs_n(f)) return(done("none"))
+  t1 <- .fit_first_table(f, r2)
+  H <- .fit_runs(t1$x, t1$y, t1$y, t1$g, t1$zi, t1$st)
+  if (.fit_runs_n(open(f))) return(done("ambiguous"))
+  done("ok")
 }
 
 # A prefilter for the exact readings. On tables with every cell above 0, the log-width of the
@@ -551,26 +1099,28 @@
 # one (2500 tables, arms 3 to 5000, scripts/12_width_ratio.R); a table whose Woolf width
 # cannot reach the printed width within 0.7 to 1.8 of it (0.5 to 2.2 for `loose`, used on the
 # first table of a walk) is not read further. The printed width is taken at the ends of the
-# windows of its bounds.
+# windows of its bounds. `part` "ge" and "le" are the two halves of the test (the Woolf width
+# not too small, not too large).
 .fit_width_ok <- function(w_lo, w_up, has_lo, has_up) {
   if (!has_lo || !has_up || w_lo[1] <= 0 || w_lo[2] <= 0) {
-    return(function(x11, x12, x21, x22, loose = FALSE) rep(TRUE, length(x11)))
+    return(function(x11, x12, x21, x22, loose = FALSE, part = "both") rep(TRUE, length(x11)))
   }
   wlo <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2])
   wup <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
   p_min <- log(max(wup[1], 1e-300) / wlo[2])
   p_max <- if (wlo[1] > 0) log(wup[2] / wlo[1]) else Inf
-  function(x11, x12, x21, x22, loose = FALSE) {
+  function(x11, x12, x21, x22, loose = FALSE, part = "both") {
     ww <- 2 * qnorm(.975) * sqrt(1 / x11 + 1 / x12 + 1 / x21 + 1 / x22)
     lo_r <- if (loose) 0.5 else 0.7
     hi_r <- if (loose) 2.2 else 1.8
-    ww * hi_r >= p_min & ww * lo_r <= p_max
+    switch(part, both = ww * hi_r >= p_min & ww * lo_r <= p_max, ge = ww * hi_r >= p_min,
+           le = ww * lo_r <= p_max)
   }
 }
 
 # the risk ratio of a table as es_from_2x2() computes it (0.5 added on a zero cell)
 .fit_rr_of <- function(a, b, c, d) {
-  k <- ifelse(a == 0 | b == 0 | c == 0 | d == 0, 0.5, 0)
+  k <- 0.5 * (a == 0 | b == 0 | c == 0 | d == 0)
   ((a + k) / (a + b + 2 * k)) / ((c + k) / (c + d + 2 * k))
 }
 
@@ -585,59 +1135,53 @@
 #'   standard error as given
 #' @param orient "exp" when r1, r2 are the arm sizes, "cases" when they are the numbers of
 #'   cases and controls
-#' @return list(status = "ok" / "ambiguous" / "none", table = the cells as .or_to_rr() reads
-#'   them, rr = the range of risk ratios of the fitting tables found)
+#' @return list(status = "ok" / "ambiguous" / "none" / "too_large", table = the cells as
+#'   .or_to_rr() reads them, rr = the range of risk ratios of the fitting tables found).
+#'   Among tables within 10% of each other, the one whose Woolf variance is nearest the
+#'   reported one is kept (the first found, on a tie).
 #' @noRd
 .fit_or_select <- function(fit, or, logor_se, r1, r2, orient) {
   if (is.null(fit)) fit <- .fit_default_rec(or, logor_se)
-  f <- .fit_or_tables(fit, r1, r2, orient)
-  if (f$status != "ok") {
-    return(list(status = f$status, table = NULL,
-                rr = if (length(f$rr)) range(f$rr) else c(NA_real_, NA_real_)))
-  }
-  # every table found within 10% of the others: the one whose Woolf variance is nearest the
-  # reported one, the old criterion, now among tables that give the printed values back
-  wo <- .fit_woolf(f$a, f$b, f$c, f$d, 1)
-  pick <- if (is.finite(logor_se)) which.min((wo$se^2 - logor_se^2)^2) else 1L
-  list(status = "ok", rr = range(f$rr),
-       table = data.frame(n_cases_exp = f$a[pick], n_cases_nexp = f$c[pick],
-                          n_controls_exp = f$b[pick], n_controls_nexp = f$d[pick]))
+  .fit_or_tables(fit, r1, r2, orient, v = logor_se^2)
 }
 
 # ---- risk ratio: the tables that give the printed values back --------------------------------
 # rr_to_or = "metaumbrella" with the numbers of cases (M1) and controls (M0): a + c = M1,
-# b + d = M0, the arms free. The risk ratio is read the Katz way only.
+# b + d = M0, the arms free. The risk ratio is read the Katz way only. For each a (cases
+# exposed), the tables are runs of b (controls exposed): the risk ratio, the odds ratio and
+# the Katz bounds fall along b, the Katz variance is concave (largest at a + b = c + d), and
+# the Wald, Pearson, Yates and likelihood-ratio statistics fall towards a ratio of 1 on each
+# side of it.
 .fit_katz <- function(a, b, c, d, z) {
-  k <- ifelse(a == 0 | b == 0 | c == 0 | d == 0, 0.5, 0)
+  k <- 0.5 * (a == 0 | b == 0 | c == 0 | d == 0)
   a <- a + k; b <- b + k; c <- c + k; d <- d + k
   r <- (a / (a + b)) / (c / (c + d))
   s <- sqrt(1 / a - 1 / (a + b) + 1 / c - 1 / (c + d))
   list(rr = r, se = s, lo = r * exp(-z * s), up = r * exp(z * s))
 }
 
-# @return list(status, a, b, c, d, or) of the tables found
-.fit_rr_tables <- function(fit, M1, M0) {
-  none <- list(status = "none", a = numeric(0), b = numeric(0), c = numeric(0),
-               d = numeric(0), or = numeric(0))
-  if (!is.finite(M1) || !is.finite(M0)) return(none)
+# @return list(status, table, or = the range of the odds ratios of the tables found)
+.fit_rr_tables <- function(fit, M1, M0, v = NA_real_) {
+  res <- function(status, table = NULL, or = c(NA_real_, NA_real_)) {
+    list(status = status, table = table, or = or)
+  }
+  if (!is.finite(M1) || !is.finite(M0)) return(res("none"))
   M1 <- round(M1); M0 <- round(M0)
-  if (M1 < 1 || M0 < 1) return(none)
+  if (M1 < 1 || M0 < 1) return(res("none"))
+  if (max(M1, M0) > .fit_max_margin) return(res("too_large"))
   kind <- fit$kind
   if (is.null(kind) || is.na(kind)) kind <- "se"
-  nat <- function(v, l) if (!isTRUE(l)) v
-  lgv <- function(v, l) if (isTRUE(l)) v
-  pad_n <- if (kind == "ci") .fit_pad(c(nat(fit$est, fit$est_log), nat(fit$lo, fit$lo_log),
-                                         nat(fit$up, fit$up_log))) else .fit_pad(fit$est)
-  pad_l <- if (kind == "ci") .fit_pad(c(lgv(fit$est, fit$est_log), lgv(fit$lo, fit$lo_log),
-                                         lgv(fit$up, fit$up_log))) else .fit_pad(fit$est)
-  w_est <- .fit_win(fit$est, fit$est_log, if (fit$est_log) pad_l else pad_n)
-  if (anyNA(w_est) && kind == "ci") {
-    wl <- .fit_win(fit$lo, fit$lo_log, if (fit$lo_log) pad_l else pad_n)
-    wu <- .fit_win(fit$up, fit$up_log, if (fit$up_log) pad_l else pad_n)
-    if (!anyNA(wl) && !anyNA(wu)) w_est <- c(wl[1], wu[2])
-  }
-  if (anyNA(w_est) || w_est[2] <= 0) return(none)
+  ci <- identical(kind, "ci")
+  win <- .fit_windows(fit, ci)
+  w_est <- win$est; w_lo <- win$lo; w_up <- win$up
+  if (anyNA(w_est) || w_est[2] <= 0) return(res("none"))
   w_est[1] <- max(w_est[1], 0)
+  in_w <- function(x, w) !is.na(x) & x >= w[1] & x <= w[2]
+
+  ka <- function(a, b, z) .fit_katz(a, b, M1 - a, M0 - b, z)
+  or_at <- function(a, b) .fit_woolf(a, b, M1 - a, M0 - b, 1)$or
+  tab <- function(a, b) list(a, b, M1 - a, M0 - b)
+  wald <- function(a, b) { k <- ka(a, b, 1); log(k$rr) / k$se }
 
   # every cell above 0: for a given a (c = M1 - a), the RR falls as b rises
   as <- seq_len(M1 - 1)
@@ -645,146 +1189,237 @@
   b_of <- function(psi) as * (cs + M0 - psi * cs) / (as + psi * cs)
   b_lo <- pmax(1, ceiling(b_of(w_est[2]) - 1e-9))
   b_hi <- pmin(M0 - 1, floor(if (w_est[1] > 0) b_of(w_est[1]) + 1e-9 else M0 - 1))
-  ok <- b_lo <= b_hi
-  cand <- if (any(ok)) {
-    len <- b_hi[ok] - b_lo[ok] + 1
-    data.frame(a = rep(as[ok], len), b = sequence(len, from = b_lo[ok]))
-  } else NULL
-  zg <- unique(rbind(expand.grid(a = c(0, M1), b = 0:M0), expand.grid(a = 0:M1, b = c(0, M0))))
-  cand <- unique(rbind(cand, zg))
-  a <- cand$a; b <- cand$b; c <- M1 - a; d <- M0 - b
-  keep <- (a + b) > 0 & (c + d) > 0
-  a <- a[keep]; b <- b[keep]; c <- c[keep]; d <- d[keep]
-  if (!length(a)) return(none)
-  k1 <- .fit_katz(a, b, c, d, 1)
-  in_w <- function(x, w) !is.na(x) & x >= w[1] & x <= w[2]
-  rr_ok <- in_w(k1$rr, w_est)
-  or_t <- .fit_woolf(a, b, c, d, 1)$or
-  acc <- .fit_acc(or_t)
-  out <- function() {
-    i <- which(acc$hit)
-    list(status = acc$status(), a = a[i], b = b[i], c = c[i], d = d[i], or = or_t[i])
+  S <- .fit_runs(as, b_lo, b_hi)
+  S <- .fit_runs_keep(S, function(x, y) ka(x, y, 1)$rr <= w_est[2], "up")
+  S <- .fit_runs_keep(S, function(x, y) ka(x, y, 1)$rr >= w_est[1], "down")
+  Z <- .fit_zero_tables(M1, M0, function(x, y) ka(x, y, 1)$rr, w_est)
+  z_take <- function(k) .fit_runs(Z$x[k], Z$y[k], Z$y[k], 1L, k)
+
+  H <- .fit_runs()
+  rng <- function(s) {
+    if (!length(s$x)) return(c(NA_real_, NA_real_))
+    c(min(or_at(s$x, s$hi)), max(or_at(s$x, s$lo)))
   }
-  if (kind == "or") { acc$add(which(rr_ok)); return(out()) }
-  if (kind == "se") {
-    acc$add(which(rr_ok & in_w(k1$se, .fit_win(fit$se, FALSE, .fit_pad(fit$se)))))
-    return(out())
+  bad <- function(s) { r <- rng(s); .fit_runs_n(s) > 1 && r[2] / r[1] > 1.10 + 1e-12 }
+  status_of <- function(s) if (!.fit_runs_n(s)) "none" else if (bad(s)) "ambiguous" else "ok"
+  open <- function(s) {
+    if (!.fit_runs_n(H) || !length(s$x)) return(s)
+    r <- rng(H)
+    hi_t <- r[1] * 1.10 * (1 + 1e-12); lo_t <- r[2] / 1.10 * (1 - 1e-12)
+    .fit_runs_c(.fit_runs_keep(s, function(x, y) or_at(x, y) > hi_t, "down"),
+                .fit_runs_keep(s, function(x, y) or_at(x, y) < lo_t, "up"))
   }
-  if (kind == "t") {
-    acc$add(which(rr_ok & in_w(abs(log(k1$rr) / k1$se),
-                               .fit_win(abs(fit$stat), FALSE, .fit_pad(fit$stat)))))
-    return(out())
+  done <- function(status) {
+    if (status != "ok") return(res(status, NULL, rng(H)))
+    var_of <- function(a, b) ka(a, b, 1)$se^2
+    turn <- (M1 - H$x + M0 - H$x) / 2              # a + b = c + d
+    roots <- function(s) {
+      tt <- (1 / s$x + 1 / (M1 - s$x)) - v           # 1 / (a + b) + 1 / (c + d)
+      N <- M1 + M0
+      disc <- N^2 - 4 * N / tt
+      sq <- ifelse(is.finite(tt) & tt > 0 & disc >= 0, sqrt(pmax(disc, 0)), NA_real_)
+      cbind((N - sq) / 2 - s$x, (N + sq) / 2 - s$x)
+    }
+    best <- .fit_pick(H, v, var_of, turn, roots, M0)
+    res("ok", data.frame(n_cases_exp = best$x, n_cases_nexp = M1 - best$x,
+                         n_controls_exp = best$y, n_controls_nexp = M0 - best$y), rng(H))
+  }
+
+  if (kind == "or" || (kind == "pval" && !is.finite(fit$stat))) {
+    H <- .fit_runs_c(S, z_take(seq_len(nrow(Z))))
+    return(done(status_of(H)))
+  }
+  if (kind %in% c("se", "t")) {
+    if (kind == "se") {
+      sw <- .fit_win(fit$se, FALSE, .fit_pad(fit$se))
+      stat <- function(a, b) ka(a, b, 1)$se
+      cut <- floor((M1 - S$x + M0 - S$x) / 2)       # the Katz SE rises up to a + b = c + d
+      fall <- c(FALSE, TRUE)
+    } else {
+      sw <- .fit_win(abs(fit$stat), FALSE, .fit_pad(fit$stat))
+      stat <- function(a, b) abs(wald(a, b))
+      cut <- floor(S$x * M0 / M1)                   # |z| falls towards RR = 1, then rises
+      fall <- c(TRUE, FALSE)
+    }
+    pieces <- .fit_runs_split(S, cut)
+    hit <- .fit_runs()
+    for (side in 1:2) {
+      f <- fall[side]
+      h <- .fit_runs_keep(pieces[[side]], function(x, y) stat(x, y) <= sw[2],
+                          if (f) "up" else "down")
+      h <- .fit_runs_keep(h, function(x, y) stat(x, y) >= sw[1], if (f) "down" else "up")
+      hit <- .fit_runs_c(hit, h)
+    }
+    zs <- if (nrow(Z)) which(in_w(stat(Z$x, Z$y), sw)) else integer(0)
+    H <- .fit_runs_c(hit, z_take(zs))
+    return(done(status_of(H)))
   }
   if (kind == "pval") {
     p <- fit$stat
-    rows <- which(rr_ok)
-    if (!is.finite(p)) { acc$add(rows); return(out()) }
-    pv <- cbind(2 * pnorm(-abs(log(k1$rr) / k1$se)), .fit_p_tests(a, b, c, d))
-    hit <- rowSums(matrix(.fit_p_hit(pv, p), nrow = nrow(pv))) > 0
-    if (acc$add(rows[hit[rows]])) return(out())
-    for (i in acc$open(rows)) {
-      if (!length(acc$open(i))) next
-      if (.fit_p_hit(.fit_p_fisher(a[i], a[i] + b[i], c[i] + d[i], M1), p) && acc$add(i)) break
-    }
-    return(out())
+    hit <- .fit_p_runs(S, p, tab, wald, floor(S$x * M0 / M1), TRUE)
+    zs <- if (nrow(Z)) which(.fit_p_any(Z$x, Z$y, p, tab, wald)) else integer(0)
+    H <- .fit_runs_c(hit, z_take(zs))
+    if (bad(H)) return(done("ambiguous"))
+    fisher <- .fit_fisher_cache()
+    fs <- .fit_fisher_stage(
+      open(.fit_runs_c(S, z_take(seq_len(nrow(Z))))), H,
+      function(a, b) .fit_p_hit(fisher(a, a + b, M1 - a + M0 - b, rep(M1, length(a))), p),
+      or_at, M0, status_of,
+      function(a, b) pmin(a + b, M1) - pmax(0, M1 - (M1 - a + M0 - b)) + 1)
+    if (fs$status == "too_large") return(res("too_large"))
+    H <- fs$H
+    return(done(fs$status))
   }
-  w_lo <- .fit_win(fit$lo, fit$lo_log, if (fit$lo_log) pad_l else pad_n)
-  w_up <- .fit_win(fit$up, fit$up_log, if (fit$up_log) pad_l else pad_n)
   for (z in c(qnorm(.975), 1.96)) {
-    k <- .fit_katz(a, b, c, d, z)
-    hit <- rr_ok & (anyNA(w_lo) | in_w(k$lo, w_lo)) & (anyNA(w_up) | in_w(k$up, w_up))
-    if (acc$add(which(hit))) break
+    hit <- S
+    if (!anyNA(w_lo)) {
+      hit <- .fit_runs_keep(hit, function(x, y) ka(x, y, z)$lo <= w_lo[2], "up")
+      hit <- .fit_runs_keep(hit, function(x, y) ka(x, y, z)$lo >= w_lo[1], "down")
+    }
+    if (!anyNA(w_up)) {
+      hit <- .fit_runs_keep(hit, function(x, y) ka(x, y, z)$up <= w_up[2], "up")
+      hit <- .fit_runs_keep(hit, function(x, y) ka(x, y, z)$up >= w_up[1], "down")
+    }
+    zs <- if (nrow(Z)) {
+      k <- ka(Z$x, Z$y, z)
+      which((anyNA(w_lo) | in_w(k$lo, w_lo)) & (anyNA(w_up) | in_w(k$up, w_up)))
+    } else integer(0)
+    H <- .fit_runs_c(H, hit, z_take(zs))
+    if (bad(H)) break
   }
-  out()
+  done(status_of(H))
 }
 
 #' Choose the 2x2 table behind a printed risk ratio, or say why none can be chosen
 #' @noRd
 .fit_rr_select <- function(fit, rr, logrr_se, n_cases, n_controls) {
   if (is.null(fit)) fit <- .fit_default_rec(rr, logrr_se)
-  f <- .fit_rr_tables(fit, n_cases, n_controls)
-  if (f$status != "ok") {
-    return(list(status = f$status, table = NULL,
-                or = if (length(f$or)) range(f$or) else c(NA_real_, NA_real_)))
-  }
-  ka <- .fit_katz(f$a, f$b, f$c, f$d, 1)
-  pick <- if (is.finite(logrr_se)) which.min((ka$se^2 - logrr_se^2)^2) else 1L
-  list(status = "ok", or = range(f$or),
-       table = data.frame(n_cases_exp = f$a[pick], n_cases_nexp = f$c[pick],
-                          n_controls_exp = f$b[pick], n_controls_nexp = f$d[pick]))
+  .fit_rr_tables(fit, n_cases, n_controls, v = logrr_se^2)
 }
 
 # ---- saying why no ratio is returned -----------------------------------------------------
-# .or_to_rr() / .rr_to_or() run once per row; they signal the refusal with this condition and
-# es_from_or_se() / es_from_rr_se() gather the rows into one warning per method and cause.
-.fit_signal <- function(status, method) {
+# .or_to_rr() / .rr_to_or() run once per row; they signal the refusal with this condition
+# (status "none", "ambiguous", "too_large" or "rotation"), and es_from_or_se() /
+# es_from_rr_se() gather the rows into one warning per method and cause (.fit_warn()).
+.fit_signal <- function(status, method, value = NA_real_, kind = NA_character_) {
   cond <- structure(class = c("mcv_fit_refusal", "warning", "condition"),
                     list(message = paste0("2x2 reconstruction refused (", method, ", ", status, ")"),
-                         call = NULL, status = status, method = method))
+                         call = NULL, status = status, method = method, value = value,
+                         kind = kind))
   warning(cond)
 }
 
+# the rows a warning names, every one up to ten, then how many others
 .fit_rows_txt <- function(rows) {
   rows <- sort(unique(rows))
   if (length(rows) == 1L) return(paste0("row ", rows))
-  shown <- if (length(rows) > 10L) c(rows[1:10], "...") else rows
-  paste0("rows ", paste(shown, collapse = ", "))
+  if (length(rows) <= 10L) return(paste0("rows ", paste(rows, collapse = ", ")))
+  paste0("rows ", paste(rows[1:10], collapse = ", "), " and ", length(rows) - 10L, " other rows")
 }
 
-.fit_warn <- function(hits, direction) {
+# Why a ratio was refused, and what gives it: c(cause = , remedy = ), the two sentences of
+# the warning (.fit_refusal_msg()) and of the guidance of summary() (.guidance_fit_refusal(),
+# R/internal_guidance.R), one text for both (H-C4-2 of the audit of 2026-11-15). `direction`
+# "or_to_rr" or "rr_to_or", `method` the option, `cause` the status, `se_read` TRUE when the
+# values read were a ratio and its standard error, `value` the size of the equal margins of a
+# rotation (none named when NA).
+.fit_refusal_why <- function(direction, method, cause, se_read = FALSE, value = NA) {
+  or_rr <- identical(direction, "or_to_rr")
+  exp_m <- isTRUE(method == "metaumbrella_exp")
+  ratio <- if (or_rr) "odds ratio" else "risk ratio"
+  other <- if (or_rr) "risk ratio" else "odds ratio"
+  opt <- if (or_rr) "or_to_rr" else "rr_to_or"
+  margins <- if (or_rr && exp_m) "these group sizes" else "these numbers of cases and controls"
+  fix <- if (or_rr && exp_m) "'n_cases', 'n_controls' or 'baseline_risk'" else "'n_exp' or 'n_nexp'"
+  cause <- if (length(cause) != 1L || is.na(cause)) "none" else cause
+  if (cause == "ambiguous") {
+    c(cause = paste0("several 2x2 tables with ", margins, " give back the ", ratio, " and its ",
+                     "precision as entered, and their ", other, "s differ by more than 10%."),
+      remedy = paste0("Supply ", fix, " to identify the table, or use ", opt, " = 'transpose' if ",
+                      "the outcome is rare."))
+  } else if (cause == "too_large") {
+    c(cause = paste0("the 2x2 table is too large to be searched from the ", ratio, " and its ",
+                     "precision (a margin above ", .fit_max_margin / 1e6, " million, or too many ",
+                     "tables to read one by one)."),
+      remedy = paste0("Supply ", fix, " to identify the table exactly, or use ", opt,
+                      " = 'transpose' if the outcome is rare."))
+  } else if (cause == "rotation") {
+    pair <- if (exp_m) "n_exp == n_nexp" else "n_cases == n_controls"
+    vals <- unique(value[!is.na(value)])
+    c(cause = paste0("the 2x2 reconstruction is not identified when ", pair,
+                     if (length(vals)) paste0(" (here both are ", paste(vals, collapse = ", "), ")"),
+                     ". Rotating the table 180 degrees leaves the odds ratio and its standard ",
+                     "error unchanged but gives a different risk ratio, so the two candidate ",
+                     "tables are exactly tied and the answer would be settled by enumeration ",
+                     "order rather than by the data."),
+      remedy = paste0("Supply ", fix, " to identify the table exactly, or use another ",
+                      "'or_to_rr' method."))
+  } else {
+    c(cause = paste0("no 2x2 table with ", margins, " gives back the ", ratio, " and its ",
+                     "precision as entered, as happens with an adjusted ", ratio, " or one ",
+                     "converted from another measure.",
+                     if (se_read) paste0(" A standard error computed from a confidence interval ",
+                                         "is not a printed value and no table gives it back: ",
+                                         "enter the interval itself.")),
+      remedy = paste0("Supply 'baseline_risk' and use ", opt, " = 'grant', or use ", opt,
+                      " = 'transpose' if the outcome is rare."))
+  }
+}
+
+# The text of a refusal, for the rows `rows` (the other arguments as in .fit_refusal_why()):
+# the option and the rows, the cause, the missing ratio, the remedy.
+.fit_refusal_msg <- function(rows, direction, method, cause, se_read = FALSE, value = NA) {
+  why <- .fit_refusal_why(direction, method, cause, se_read, value)
+  opt <- if (direction == "or_to_rr") "or_to_rr" else "rr_to_or"
+  other <- if (direction == "or_to_rr") "risk ratio" else "odds ratio"
+  paste0(opt, " = '", method, "': for ", .fit_rows_txt(rows), ", ", why[["cause"]],
+         " The ", other, " is returned as NA. ", why[["remedy"]])
+}
+
+# One warning per method and cause, naming the rows (positions in the vectors of the core
+# route), as a row-naming warning (.mcv_row_warning(), R/internal_guards.R) with a record a
+# collector such as convert_df() can keep: kind "or_rr_fit", row, route (the exported
+# function that left the record of the printed values, else the core route), direction,
+# method, cause (I-2 of the audit of 2026-11-15).
+.fit_warn <- function(hits, direction, route) {
   if (!length(hits)) return(invisible(NULL))
   st <- vapply(hits, `[[`, character(1), "status")
   me <- vapply(hits, `[[`, character(1), "method")
   rw <- vapply(hits, `[[`, numeric(1), "row")
+  va <- vapply(hits, function(h) as.numeric(h$value), numeric(1))
+  se_read <- vapply(hits, function(h) identical(h$kind, "se"), logical(1))
   for (g in unique(paste(me, st))) {
     sel <- paste(me, st) == g
-    method <- me[sel][1]; status <- st[sel][1]; rows <- .fit_rows_txt(rw[sel])
-    if (direction == "or_to_rr") {
-      margins <- if (method == "metaumbrella_exp") "these group sizes" else
-        "these numbers of cases and controls"
-      fix <- if (method == "metaumbrella_exp") "'n_cases', 'n_controls' or 'baseline_risk'" else
-        "'n_exp' or 'n_nexp'"
-      msg <- if (status == "ambiguous") {
-        paste0("or_to_rr = '", method, "': for ", rows, ", several 2x2 tables with ", margins,
-               " give back the odds ratio and its precision as entered, and their risk ratios ",
-               "differ by more than 10%. The risk ratio is returned as NA. Supply ", fix,
-               " to identify the table, or use or_to_rr = 'transpose' if the outcome is rare.")
-      } else {
-        paste0("or_to_rr = '", method, "': for ", rows, ", no 2x2 table with ", margins,
-               " gives back the odds ratio and its precision as entered, as happens with an ",
-               "adjusted odds ratio or one converted from another measure. The risk ratio is ",
-               "returned as NA. Supply 'baseline_risk' and use or_to_rr = 'grant', or use ",
-               "or_to_rr = 'transpose' if the outcome is rare.")
-      }
-    } else {
-      msg <- if (status == "ambiguous") {
-        paste0("rr_to_or = '", method, "': for ", rows, ", several 2x2 tables with these ",
-               "numbers of cases and controls give back the risk ratio and its precision as ",
-               "entered, and their odds ratios differ by more than 10%. The odds ratio is ",
-               "returned as NA. Supply 'n_exp' or 'n_nexp' to identify the table, or use ",
-               "rr_to_or = 'transpose' if the outcome is rare.")
-      } else {
-        paste0("rr_to_or = '", method, "': for ", rows, ", no 2x2 table with these numbers ",
-               "of cases and controls gives back the risk ratio and its precision as entered, ",
-               "as happens with an adjusted risk ratio or one converted from another measure. ",
-               "The odds ratio is returned as NA. Supply 'baseline_risk' and use rr_to_or = ",
-               "'grant', or use rr_to_or = 'transpose' if the outcome is rare.")
-      }
-    }
-    warning(msg, call. = FALSE)
+    method <- me[sel][1]; cause <- st[sel][1]
+    rows <- rw[sel]; vals <- va[sel]; ser <- any(se_read[sel])
+    build <- local({
+      m <- method; ca <- cause; v <- vals; s <- ser
+      function(r) .fit_refusal_msg(r, direction, m, ca, s, v)
+    })
+    .mcv_row_warning(rows, build, data.frame(
+      kind = "or_rr_fit", row = rows, route = route, direction = direction, method = method,
+      cause = cause, stringsAsFactors = FALSE))
   }
   invisible(NULL)
 }
 
-# run the per-row conversion, gathering the refusals of the rows `idx` (dataset rows)
+# run the per-row conversion, gathering the refusals of the rows `idx` (positions), with the
+# kind of values each row was read from and, for a rotation, the size of its equal margins
 .fit_mapply <- function(FUN, idx, ...) {
   k <- 0L
   hits <- list()
+  dots <- list(...)
   res <- withCallingHandlers(
     t(mapply(function(...) { k <<- k + 1L; FUN(...) }, ...)),
     mcv_fit_refusal = function(w) {
+      kind <- if (!is.null(dots$fit)) dots$fit[[k]]$kind else w$kind
+      value <- if (identical(w$status, "rotation")) {
+        nm <- if (w$method == "metaumbrella_exp") "n_exp" else "n_cases"
+        if (!is.null(dots[[nm]])) dots[[nm]][k] else w$value
+      } else w$value
       hits[[length(hits) + 1L]] <<- list(row = as.numeric(idx[k]), status = w$status,
-                                         method = w$method)
+                                         method = w$method, value = as.numeric(value),
+                                         kind = if (is.null(kind)) NA_character_ else kind)
       invokeRestart("muffleWarning")
     }
   )

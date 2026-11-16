@@ -134,19 +134,23 @@
     # n_exp is forwarded so the reconstruction can be solved exactly rather than
     # searched: with both margin pairs known the OR determines the table (see
     # .solve_2x2_from_or). It is already in this function's signature.
+    # search = FALSE: an unsolved table is chosen by .fit_or_select() below, so the old
+    # search on the variance would be computed for nothing, in O(n_cases) memory (jI-04)
     contingency_meta_cases <- .estimate_n_from_or_and_n_cases(
       or = or, var = logor_se^2,
       n_cases = n_cases, n_controls = n_controls,
-      n_exp = n_exp, n_nexp = n_nexp
+      n_exp = n_exp, n_nexp = n_nexp, search = FALSE
     )
 
     # Refuse the reconstruction when the two margins are equal, because the table is
     # then not identified (see .rotation_tied). Skipped when the exact solve succeeded,
     # since a solved table is identified whatever its margins.
+    # The refusal goes through the record of the reconstruction (I-2 of the audit of
+    # 2026-11-15): one row warning per method, which convert_df() collects (.fit_signal(),
+    # .fit_refusal_msg() in R/internal_or_rr_fit.R).
     if (!isTRUE(attr(contingency_meta_cases, "solved")) &&
         .rotation_tied(n_cases, n_controls)) {
-      warning(.msg_nonidentified_2x2("metaumbrella_cases", "n_cases", "n_controls",
-                                     n_cases, "'n_exp' or 'n_nexp'"), call. = FALSE)
+      .fit_signal("rotation", "metaumbrella_cases")
       return(cbind(logrr = NA_real_, logrr_se = NA_real_,
                    logrr_ci_lo = NA_real_, logrr_ci_up = NA_real_))
     }
@@ -182,7 +186,8 @@
     # signature; before this they were received and discarded.
     contingency_meta_exp <- .estimate_n_from_or_and_n_exp(
       or = or, var = logor_se^2, n_exp = n_exp, n_nexp = n_nexp,
-      n_cases = n_cases, n_controls = n_controls, baseline_risk = baseline_risk
+      n_cases = n_cases, n_controls = n_controls, baseline_risk = baseline_risk,
+      search = FALSE   # as in the metaumbrella_cases branch (jI-04)
     )
 
     # Refuse the reconstruction when the two margins are equal, because the table is
@@ -190,9 +195,7 @@
     # since a solved table is identified whatever its margins.
     if (!isTRUE(attr(contingency_meta_exp, "solved")) &&
         .rotation_tied(n_exp, n_nexp)) {
-      warning(.msg_nonidentified_2x2("metaumbrella_exp", "n_exp", "n_nexp",
-                                     n_exp, "'n_cases', 'n_controls' or 'baseline_risk'"),
-              call. = FALSE)
+      .fit_signal("rotation", "metaumbrella_exp")   # see the metaumbrella_cases branch
       return(cbind(logrr = NA_real_, logrr_se = NA_real_,
                    logrr_ci_lo = NA_real_, logrr_ci_up = NA_real_))
     }
@@ -666,30 +669,20 @@
   m1 == m2
 }
 
-#' Warning text for a non-identified metaumbrella reconstruction
-#'
-#' Kept in one place because the two branches differ only in which margin pair ties
-#' and which columns would break the tie. The message quotes no hit-rate percentage,
-#' because the two parameterisations were measured at different rates and both figures
-#' describe a draw distribution rather than the method. It says instead that the tie is
-#' exact, which held in every measurement and leaves the search nothing to decide on.
-#'
-#' @noRd
-.msg_nonidentified_2x2 <- function(method, m1_name, m2_name, m_value, fix) {
-  paste0(
-    "or_to_rr = '", method, "': the 2x2 reconstruction is not identified when ",
-    m1_name, " == ", m2_name, " (here both are ", m_value, "). Rotating the table ",
-    "180 degrees leaves the odds ratio and its standard error unchanged but gives a ",
-    "different risk ratio, so the two candidate tables are exactly tied and the answer ",
-    "would be settled by enumeration order rather than by the data. The risk ratio is ",
-    "returned as NA. Supply ", fix, " to identify the table exactly, or use another ",
-    "'or_to_rr' method."
-  )
-}
+# The text of the rotation refusal was .msg_nonidentified_2x2() here. It is written by
+# .fit_refusal_msg() (R/internal_or_rr_fit.R), cause "rotation", with the same sentences, and
+# names the rows (I-2 of the audit of 2026-11-15). The message quotes no hit-rate percentage,
+# because the two parameterisations were measured at different rates and both figures
+# describe a draw distribution rather than the method.
 
+# search = FALSE: return the unsolved frame as soon as the exact rungs fail. .or_to_rr() asks
+# for that, because it never reads a searched table (it chooses the table that gives the
+# printed values back, R/internal_or_rr_fit.R), and the search enumerates 0:n_cases in some
+# ten vectors: a margin of 50 million stopped convert_df(measure = "rr") under 4 Gb (audit
+# 2026-11-15, jI-04). The default keeps the search for the callers that read it.
 .estimate_n_from_or_and_n_cases <- function(or, var, n_cases, n_controls,
                                             n_exp = NA, n_nexp = NA,
-                                            baseline_risk = NA) {
+                                            baseline_risk = NA, search = TRUE) {
   # ---- Rung 1: the opposite margin pair closes all four margins -> exact solve.
   # Rung 2 (baseline_risk) is not applied here. Unlike the _n_exp mirror, it does not
   # fully identify the table on this parameterisation (hit rate 0.9965, because
@@ -718,6 +711,7 @@
 
   res <- data.frame(n_cases_exp = NA, n_cases_nexp = NA, n_controls_exp = NA, n_controls_nexp = NA)
   attr(res, "solved") <- FALSE
+  if (!search) return(res)
 
   if (!is.na(or) & !is.na(var) & !is.na(n_cases) & !is.na(n_controls)) {
     # Create all possibilites of n
@@ -789,7 +783,9 @@
 #' @noRd
 .estimate_n_from_or_and_n_exp <- function(or, var, n_exp, n_nexp,
                                           n_cases = NA, n_controls = NA,
-                                          baseline_risk = NA) {
+                                          baseline_risk = NA, search = TRUE) {
+  # search = FALSE: no enumeration when the exact rungs fail, see
+  # .estimate_n_from_or_and_n_cases() (audit 2026-11-15, jI-04)
   # ---- Rung 1: the case margin closes all four margins -> exact solve, no var used.
   n_cases_use <- if (!is.na(n_cases)) {
     n_cases
@@ -824,6 +820,7 @@
   # exactly tied. See .rotation_tied.
   res <- data.frame(n_cases_exp = NA, n_cases_nexp = NA, n_controls_exp = NA, n_controls_nexp = NA)
   attr(res, "solved") <- FALSE
+  if (!search) return(res)
 
   if (!is.na(or) & !is.na(var) & !is.na(n_exp) & !is.na(n_nexp)) {
     # first: uncorrected values with 0
@@ -877,6 +874,15 @@
 }
 
 ################### SE of OR ###################
+# The imputed variance of es_from_or() is the mean of Var(logOR) over the tables of every
+# split of the cases, so it enumerates 1:(n_cases - 1). In one block that took O(n_cases)
+# memory, 2.8 Gb at 50 million cases, and a larger row stopped the run under 4 Gb (audit
+# 2026-11-15, jI-04). Blocks of .se_from_or_block cases keep the memory bounded: one block
+# (every row up to a million cases) is the former computation exactly, and several give the
+# same mean to about 2e-16 (summation order). Beyond .se_from_or_max_cases (about 6 s a row)
+# no variance is computed, with a warning, so no size stops or stalls the run.
+.se_from_or_block <- 1e6
+.se_from_or_max_cases <- 1e8
 .se_from_or <- function(x) {
   or <- as.numeric(x[1])
   n_cases <- as.numeric(x[2])
@@ -885,12 +891,36 @@
   res <- data.frame(value = NA, var = NA, se = NA)
 
   if (!is.na(or) & !is.na(n_cases) & !is.na(n_controls)) {
-    cases_exp <- 1:(n_cases - 1)
-    cases_nexp <- n_cases - cases_exp
-    controls_exp <- round(n_controls / (1 + cases_nexp * or / cases_exp))
-    controls_exp[which(controls_exp < 1 | controls_exp > n_controls - 1)] <- NA
-    controls_nexp <- n_controls - controls_exp
-    v_or_mean <- mean(1 / cases_exp + 1 / cases_nexp + 1 / controls_exp + 1 / controls_nexp, na.rm = TRUE)
+    if (n_cases > .se_from_or_max_cases) {
+      warning("The standard error of an odds ratio entered without its interval is the mean ",
+              "over the tables of every split of the cases, and it is not computed above ",
+              .se_from_or_max_cases / 1e6, " million cases (here ", format(n_cases), "). ",
+              "Such a row has a standard error only when its group sizes identify the table.",
+              call. = FALSE)
+      return(res)
+    }
+    terms <- function(cases_exp) {
+      cases_nexp <- n_cases - cases_exp
+      controls_exp <- round(n_controls / (1 + cases_nexp * or / cases_exp))
+      controls_exp[which(controls_exp < 1 | controls_exp > n_controls - 1)] <- NA
+      controls_nexp <- n_controls - controls_exp
+      1 / cases_exp + 1 / cases_nexp + 1 / controls_exp + 1 / controls_nexp
+    }
+    if (n_cases - 1 <= .se_from_or_block) {
+      v_or_mean <- mean(terms(1:(n_cases - 1)), na.rm = TRUE)
+    } else {
+      tot <- 0
+      cnt <- 0
+      from <- 1
+      while (from <= n_cases - 1) {
+        v <- terms(from:min(n_cases - 1, from + .se_from_or_block - 1))
+        ok <- !is.na(v)
+        tot <- tot + sum(v[ok])
+        cnt <- cnt + sum(ok)
+        from <- from + .se_from_or_block
+      }
+      v_or_mean <- tot / cnt
+    }
 
     # An empty enumeration (every candidate NA'd by the feasibility filter above)
     # makes mean(numeric(0)) return NaN, not NA. .positive_or_na() cannot catch

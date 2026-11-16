@@ -99,7 +99,10 @@ test_that("nD-10: .check_data() derives no arm size or margin from a negative ce
   cd2 <- .p1_quiet(.check_data(data.frame(n_cases_exp = -5, n_controls_exp = 45,
                                           n_cases_nexp = 10, n_controls_nexp = 40)))
   expect_true(is.na(cd2$n_cases))
-  expect_equal(cd2$n_controls, 85)
+  # re-pinned on 2026-11-16 (audit of the diff 0e78fae..0222fd2, jB-05): no margin is drawn from a
+  # table with a negative cell, the other margin included (85 was derived, and the input check of
+  # the margins beside such cells then named it as entered)
+  expect_true(is.na(cd2$n_controls))
   expect_equal(cd2$n_nexp, 50)
   # an arm of no participant is not an arm: 0 + 0 gives no n_exp (V52 named a 0 never entered)
   cd0 <- .p1_quiet(.check_data(data.frame(n_cases_exp = 0, n_controls_exp = 0, n_nexp = 50)))

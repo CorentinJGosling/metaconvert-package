@@ -77,6 +77,9 @@ es_disattenuate <- function(r, r_se, reliability_x, reliability_y, n_sample) {
 
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(r))
   if (missing(r_se)) r_se <- rep(NA_real_, length(r))
+  # a size given as text or as a factor stops, naming the argument (jH-03 of the audit of
+  # 2026-11-15, as in the reliability routes)
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
   # Recycle every length-1 input to the longest one, r included: the masked
   # indexing below (r[need_se], n_sample[need_se]) NA-pads when a vector is shorter
   # than the mask, which silently yielded NA SEs for every row after the first --

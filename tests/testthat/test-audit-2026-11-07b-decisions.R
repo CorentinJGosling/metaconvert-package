@@ -42,8 +42,10 @@ test_that("QC, question 1 of F3: where the margins and the two arms agree, only 
   expect_equal(s$es_crude, 1, tolerance = 1e-12)
   expect_equal(s$se_crude, sqrt(2^2 / 60 + 2.5^2 / 40), tolerance = 1e-10)
   iv <- .iv_dec(res)
-  expect_match(iv, "[INVALID] Inconsistent input: 'n_exp' > 'n_sample', 'n_sample' set to missing", fixed = TRUE)
-  expect_match(iv, "the arms and the margins are kept", fixed = TRUE)
+  # re-pinned on 2026-11-16 (audit of the diff 0e78fae..0222fd2, QJ24 / jB-01): the 'n_sample'
+  # entered is set aside and the total of the arms used in its place, not only set to missing
+  expect_match(iv, "[INVALID] Inconsistent input: 'n_sample' = 55, but 'n_cases' + 'n_controls' = 100", fixed = TRUE)
+  expect_match(iv, "the 'n_sample' entered is set aside and the total of the arms is used", fixed = TRUE)
   # margins that do not add up to the arms: both members still go, the margins with them (mB-04)
   d2 <- d; d2$n_cases <- 30; d2$n_controls <- 50
   iv2 <- .iv_dec(suppressWarnings(convert_df(d2, measure = "md", verbose = FALSE)))
@@ -59,8 +61,11 @@ test_that("Question 2 of F3: V30 reads a repeated mean like a repeated SD, by it
   res <- suppressWarnings(convert_df(d, measure = "d", verbose = FALSE))
   expect_match(.iv_dec(res, 1), "[INFO] Baseline SD repeated in the endpoint slot", fixed = TRUE)
   expect_false(grepl("[UNUSUAL] Baseline SD copied", .iv_dec(res, 1), fixed = TRUE))
-  # a mean of 3 significant digits repeated keeps the strong signature
-  expect_match(.iv_dec(res, 2), "[UNUSUAL] Baseline SD copied into endpoint slot", fixed = TRUE)
+  # re-pinned on 2026-11-16 (QJ12 of the audit of the diff 0e78fae..0222fd2, jB-06): a repeated mean
+  # strengthens the tie only when it is printed finely against the SD of its arm (SD / printing
+  # unit >= 100); 12.5 repeated beside an SD of 3 is 30 units of 0.1, so the tie stays a note
+  expect_match(.iv_dec(res, 2), "[INFO] Baseline SD repeated in the endpoint slot", fixed = TRUE)
+  expect_false(grepl("[UNUSUAL] Baseline SD copied", .iv_dec(res, 2), fixed = TRUE))
 })
 
 test_that("Question 3 of F3: V29's plausibility band reads the rounding of min, max and SD", {

@@ -531,3 +531,31 @@
     seen <<- c(seen, msg)
   }
 }
+
+# A warning that names rows by their position in the vectors the signalling function
+# received (audit of 2026-11-15, jC-04 / jI-07: a route called on a subset of the rows, as
+# the user routes call es_from_or_se() on the rows of one type, named "row 1" for row 3 of
+# the data). `build` turns a vector of row numbers into the message, so a caller that knows
+# the row numbers of the data re-signals the same warning on them with .mcv_remap_rows().
+# `record` (optional) is a data.frame with a column `row` (the same positions) that a
+# collector, such as convert_df(), can keep instead of showing the warning.
+.mcv_row_warning <- function(rows, build, record = NULL) {
+  cond <- structure(class = c("mcv_row_warning", "warning", "condition"),
+                    list(message = build(rows), call = NULL, rows = rows, build = build,
+                         record = record))
+  warning(cond)
+}
+
+# Evaluate `expr`, in which the positions 1, 2, ... stand for the rows `idx` of the data,
+# and re-signal every mcv_row_warning raised there on those rows. `route` (optional) replaces
+# the column `route` of the record, so that a collector names the route the user sees (the
+# user routes pass "user_input_crude" / "user_input_adj" for the es_from_or_se() they call).
+.mcv_remap_rows <- function(expr, idx, route = NULL) {
+  withCallingHandlers(expr, mcv_row_warning = function(w) {
+    rec <- w$record
+    if (!is.null(rec) && "row" %in% names(rec)) rec$row <- idx[rec$row]
+    if (!is.null(rec) && !is.null(route)) rec$route <- route
+    .mcv_row_warning(idx[w$rows], w$build, rec)
+    invokeRestart("muffleWarning")
+  })
+}

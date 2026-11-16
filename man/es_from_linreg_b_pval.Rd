@@ -28,11 +28,13 @@ es_from_linreg_b_pval(
 \item{n_covariates}{Number of covariates in the model, not counting the predictor of
 interest}
 
-\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is not used, with a warning}
 
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
+(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
+with a warning}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
 or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
@@ -67,8 +69,8 @@ Convert an unstandardized regression coefficient and its p-value
 \details{
 The function recovers the t statistic from the two-sided p-value, on
 \eqn{n\_sample - n\_covariates - 2} degrees of freedom, then computes the effect sizes as
-\code{\link[=es_from_linreg_t]{es_from_linreg_t()}}. The p-value has no sign, so the sign of the coefficient gives the
-direction
+\code{\link[=es_from_linreg_t]{es_from_linreg_t()}} (Aloe and Thompson, 2013). The p-value has no sign, so the sign of
+the coefficient gives the direction
 \deqn{t = qt(p / 2, df, lower.tail = FALSE) \times sign(b)}
 
 For a binary predictor without covariates, use \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}}.

@@ -104,7 +104,25 @@ compare_df <- function(df_extractor_1, df_extractor_2,
   if (!is.null(ordering_columns)) {
     if (!all(ordering_columns %in% cols_retained)) {
       stop("The ordering columns should be present in the two datasets")
-    } else if (length(ordering_columns) > 1) {
+    }
+    # A missing key never matches itself (`NA == x` is never TRUE), so a row whose key
+    # is NA in both sheets was blanked on both sides and its other cells never met:
+    # a 2.5-vs-99 difference on such a row returned 0 rows (audit 2026-09-13, P2-4).
+    # Refused like a duplicated key, for the same reason: the loss is invisible. Read on
+    # the columns the user named, before several of them are pasted into one key, which
+    # is never NA ("NA_2000"): with two ordering columns the check could not fire (audit
+    # 2026-11-15, jD-06).
+    for (.d in list(df_extractor_1, df_extractor_2)) {
+      .na_key <- which(rowSums(is.na(.d[, ordering_columns, drop = FALSE])) > 0)
+      if (length(.na_key)) {
+        stop("'ordering_columns' must not contain missing values, but row(s) ",
+             paste(utils::head(.na_key, 5), collapse = ", "),
+             if (length(.na_key) > 5) paste0(" (and ", length(.na_key) - 5L, " more)") else "",
+             " have an NA key. Fill the key, or drop ordering_columns to compare the ",
+             "sheets in their given row order.", call. = FALSE)
+      }
+    }
+    if (length(ordering_columns) > 1) {
 
       create_unique_id <- function(df, columns) {
         do.call(paste, c(df[, columns, drop = FALSE], sep = "_"))
@@ -130,18 +148,7 @@ compare_df <- function(df_extractor_1, df_extractor_2,
     # invisible, so the ambiguity is refused here instead. ordering_columns exists to
     # line the two sheets up row for row, which a non-unique key cannot do.
     for (.d in list(df_extractor_1, df_extractor_2)) {
-      # A missing key never matches itself (`NA == x` is never TRUE), so a row whose key
-      # is NA in both sheets was blanked on both sides and its other cells never met:
-      # a 2.5-vs-99 difference on such a row returned 0 rows (audit 2026-09-13, P2-4).
-      # Refused like a duplicated key, for the same reason: the loss is invisible.
-      .na_key <- which(rowSums(is.na(.d[, ordering_columns, drop = FALSE])) > 0)
-      if (length(.na_key)) {
-        stop("'ordering_columns' must not contain missing values, but row(s) ",
-             paste(utils::head(.na_key, 5), collapse = ", "),
-             if (length(.na_key) > 5) paste0(" (and ", length(.na_key) - 5L, " more)") else "",
-             " have an NA key. Fill the key, or drop ordering_columns to compare the ",
-             "sheets in their given row order.", call. = FALSE)
-      }
+      # a missing key is refused above, on the columns the user named
       .k <- if (length(ordering_columns) > 1) {
         do.call(paste, c(.d[, ordering_columns, drop = FALSE], sep = "_"))
       } else .d[, ordering_columns]

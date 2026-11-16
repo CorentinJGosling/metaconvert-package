@@ -584,17 +584,6 @@
 }
 
 
-#' Number of significant digits of a stored value (V30)
-#' @param v numeric scalar
-#' @return integer
-#' @noRd
-.sig_digits <- function(v) {
-  if (!is.finite(v)) return(0L)
-  s <- format(abs(v), scientific = FALSE, digits = 15, drop0trailing = TRUE)
-  nchar(sub("^0+", "", gsub("[^0-9]", "", s)))
-}
-
-
 #' Input columns whose presence means a row feeds an r_pre_post-consuming route
 #'
 #' A row is "r-consuming" when it carries pre/post, mean-change or paired data, that
@@ -789,6 +778,116 @@
   )
 }
 
+#' Input columns bounded to a range by the input checks (V11)
+#'
+#' One entry per column: its lower and upper bounds (`open_lo = TRUE` when the lower
+#' bound itself is not admissible) and the label the message names it by. A value outside
+#' is set to missing by .validate_input_data() under correct_inputs = TRUE. A function, like
+#' .positive_columns(), so that pool_arms() can read the same bounds (H-C5-3 of the
+#' corrections of the audit of the diff 0e78fae..0222fd2): it was a list local to
+#' .validate_input_data().
+#' @return list of lists (col, lo, up, open_lo, label)
+#' @noRd
+.bounded_columns <- function() {
+  list(
+    # alpha can be negative, only > 1 impossible (V25 warns on negatives)
+    list(col = "cronbach_alpha",  lo = -Inf, up = 1, label = "alpha"),
+    # omega = (sum lambda)^2 / ((sum lambda)^2 + sum theta) is a square divided by
+    # itself plus a sum of variances, so unlike alpha it is structurally non-negative.
+    # No measurement pattern produces a negative omega, and a 1.34M-run simulation
+    # found no negative omega_total against 107 negative alphas. Its lower bound is
+    # therefore 0, rather than the -Inf alpha gets, since a negative average inter-item
+    # covariance really can drive alpha below zero (see V25). The upper bound stays 1:
+    # an estimate above it is a Heywood case, which es_from_omega() preserves on the
+    # raw scale.
+    list(col = "omega",           lo = 0,    up = 1, label = "omega"),
+    # Single-measure ICCs are bounded below by -1/(k-1) >= -1. Average inputs
+    # are exempted from this lower bound in the loop of .validate_input_data(),
+    # including their CIs.
+    list(col = "icc",             lo = -1, up = 1, label = "ICC"),
+    list(col = "prop",            lo = 0, up = 1, label = "proportion"),
+    # Arm-level proportions consumed by es_from_2x2_prop()
+    list(col = "prop_cases_exp",  lo = 0, up = 1, label = "proportion"),
+    list(col = "prop_cases_nexp", lo = 0, up = 1, label = "proportion"),
+    # Reliability CI bounds. The point estimate is bounded here; the bounds it is read
+    # between were not, so a mistyped bound reached the SE cascade unchecked.
+    list(col = "icc_ci_lo",       lo = -1, up = 1, label = "ICC CI bound"),
+    list(col = "icc_ci_up",       lo = -1, up = 1, label = "ICC CI bound"),
+    # Pre-post correlations: a correlation, and consumed as one by 23 routes
+    list(col = "r_pre_post_exp",  lo = -1, up = 1, label = "correlation"),
+    list(col = "r_pre_post_nexp", lo = -1, up = 1, label = "correlation"),
+    # small_margin_prop is the SMALLER of the two 2x2 margin proportions, so its domain
+    # is (0, 0.5]: at 0 the Bonett correction divides by zero and above 0.5 it is not
+    # the smaller margin at all, which silently flips the sign of the correlation and
+    # returns a negative standard error. open_lo because this list is otherwise
+    # inclusive and 0 is not admissible here.
+    list(col = "small_margin_prop", lo = 0, up = 0.5, open_lo = TRUE,
+         label = "small margin proportion"),
+    list(col = "pearson_r",       lo = -1, up = 1, label = "correlation"),
+    list(col = "spearman_r",      lo = -1, up = 1, label = "correlation"),
+    # phi is a 2x2 correlation coefficient in [-1, 1]; an out-of-range value
+    # otherwise reaches metafor::conv.2x2(), which raises a HARD ERROR that would
+    # abort the whole convert_df() run (violating the one-bad-cell-cannot-abort rule)
+    list(col = "phi",             lo = -1, up = 1, label = "phi (correlation)"),
+    # p-values must be in [0, 1]
+    list(col = "student_t_pval",        lo = 0, up = 1, label = "p-value"),
+    list(col = "anova_f_pval",          lo = 0, up = 1, label = "p-value"),
+    list(col = "ancova_t_pval",         lo = 0, up = 1, label = "p-value"),
+    list(col = "ancova_f_pval",         lo = 0, up = 1, label = "p-value"),
+    list(col = "chisq_pval",            lo = 0, up = 1, label = "p-value"),
+    list(col = "paired_t_pval_exp",     lo = 0, up = 1, label = "p-value"),
+    list(col = "paired_t_pval_nexp",    lo = 0, up = 1, label = "p-value"),
+    list(col = "paired_f_pval_exp",     lo = 0, up = 1, label = "p-value"),
+    list(col = "paired_f_pval_nexp",    lo = 0, up = 1, label = "p-value"),
+    list(col = "mean_change_pval_exp",  lo = 0, up = 1, label = "p-value"),
+    list(col = "mean_change_pval_nexp", lo = 0, up = 1, label = "p-value"),
+    list(col = "rr_pval",               lo = 0, up = 1, label = "p-value"),
+    list(col = "rd_pval",               lo = 0, up = 1, label = "p-value"),
+    list(col = "linreg_b_pval",         lo = 0, up = 1, label = "p-value"),
+    list(col = "or_pval",               lo = 0, up = 1, label = "p-value"),
+    list(col = "md_pval",               lo = 0, up = 1, label = "p-value"),
+    list(col = "ancova_md_pval",        lo = 0, up = 1, label = "p-value"),
+    list(col = "pt_bis_r_pval",         lo = 0, up = 1, label = "p-value"),
+    # Baseline risk must be a proportion (0-1), not a percentage
+    list(col = "baseline_risk",          lo = 0, up = 1, label = "baseline risk (proportion)"),
+    # Covariate-outcome (multiple) correlation of an ANCOVA. |R| = 1 is handled
+    # separately in .validate_input_data(), because it is in range but still degenerate.
+    list(col = "cov_outcome_r",   lo = -1, up = 1, label = "covariate-outcome correlation"),
+    # The point-biserial correlation, bounded like every other correlation here; it
+    # was the one correlation column missing, so |r| > 1 reached sqrt(1 - r^2), leaked
+    # a bare NaN warning and dropped the row with an empty flag (AUDIT-2026-09-07).
+    list(col = "pt_bis_r",        lo = -1, up = 1, label = "correlation"),
+    # A ratio and its bounds are strictly positive (every route takes their log). A
+    # non-positive one used to drop the row with an empty flag string and a guidance
+    # line calling the input complete; Tier-2 category B cannot reach it because the
+    # computed ES is already NA (AUDIT-2026-09-07).
+    list(col = "or",       lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio"),
+    list(col = "or_ci_lo", lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio CI bound"),
+    list(col = "or_ci_up", lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio CI bound"),
+    list(col = "rr",       lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio"),
+    list(col = "rr_ci_lo", lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio CI bound"),
+    list(col = "rr_ci_up", lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio CI bound"),
+    # The alpha and omega CI bounds, mirroring icc_ci_lo/up above with each
+    # coefficient's own bounds. Unbounded, a mistyped bound was read at its value by
+    # the SE cascade (a reported CI beats the closed form): omega_ci_lo = -3 gave a
+    # 5.3x SE and carried +1.386 into the interval; omega_ci_up = 1.5 NA'd the row
+    # with no [INVALID] at all (AUDIT-2026-09-07).
+    list(col = "cronbach_alpha_ci_lo", lo = -Inf, up = 1, label = "alpha CI bound"),
+    list(col = "cronbach_alpha_ci_up", lo = -Inf, up = 1, label = "alpha CI bound"),
+    list(col = "omega_ci_lo",          lo = 0,    up = 1, label = "omega CI bound"),
+    list(col = "omega_ci_up",          lo = 0,    up = 1, label = "omega CI bound"),
+    # A risk difference is a difference of two proportions (audit 2026-11-02b, B-03): an
+    # RD of 15 entered as a percentage took 99.99% of the weight of an NNT pool. Its CI
+    # bounds are named in .validate_input_data() with the data kept (S9).
+    list(col = "rd",       lo = -1, up = 1, label = "risk difference"),
+    # The contrast of Mathur's conversion is an increase in the predictor (audit
+    # 2026-11-02b, C-12): 0 gave d = 0 with a zero standard error, a negative value
+    # reversed the sign of d with no flag.
+    list(col = "unit_increase_iv", lo = 0, up = Inf, open_lo = TRUE,
+         label = "predictor contrast")
+  )
+}
+
 #' Validate input data before effect size computation
 #'
 #' Sets invalid values to NA and records per-row issues. When
@@ -868,6 +967,90 @@
     if (v_multi) paste0(" (within group '", .group_label(names(v_groups)[gk]), "')") else ""
   }
 
+  # The sizes .check_data() derived from other sizes (interface I-4 of the corrections of the
+  # audit of the diff 0e78fae..0222fd2, jC-01): "cells" for an arm or a margin drawn from its two
+  # cells, "arms" or "margins" for a total, "" for a size entered or left missing. A check below
+  # that sets an arm, a margin or a cell to missing sets what was derived from it to missing
+  # too, and its message says so (.drop_derived()): an n_exp of 300 set aside against its cells
+  # (10 + 15) left the n_sample of 330 derived from it, and a Pearson r came back with the
+  # standard error of n = 330 beside "all three set to missing"; cells 0 / 0 beside an n_exp of
+  # 30 left a total of 60 and a g at N = 60. A size the user entered stays. Absent (a direct
+  # call): nothing is taken as derived. Removed from the data returned.
+  .dsz <- attr(x, "derived_sizes")
+  attr(x, "derived_sizes") <- NULL
+  if (!is.data.frame(.dsz) || nrow(.dsz) != n) .dsz <- NULL
+  .dsz_from <- list(n_exp = c("n_cases_exp", "n_controls_exp"),
+                    n_nexp = c("n_cases_nexp", "n_controls_nexp"),
+                    n_cases = c("n_cases_exp", "n_cases_nexp"),
+                    n_controls = c("n_controls_exp", "n_controls_nexp"),
+                    arms = c("n_exp", "n_nexp"), margins = c("n_cases", "n_controls"))
+  # Sets to missing, on `rows`, every derived size whose sources are no longer all present (in
+  # the order of the derivation: a cell takes its arm and its margin, an arm or a margin its
+  # total), and returns per row the clause to append to the message of the check that set the
+  # source to missing ("" when nothing was derived from it). The derived sizes are named without
+  # quotes, as V7 names its triple: the guidance reads a quoted column of a "set to missing"
+  # message as a value the user entered.
+  .drop_derived <- function(rows) {
+    txt <- rep("", length(rows))
+    if (is.null(.dsz) || !correct_inputs) return(txt)
+    for (k in seq_along(rows)) {
+      i <- rows[k]
+      gone <- character(0)
+      for (cc in c("n_exp", "n_nexp", "n_cases", "n_controls", "n_sample")) {
+        tg <- .dsz[[cc]][i]
+        if (!cc %in% colnames(x) || !nzchar(tg) || is.na(x[[cc]][i])) next
+        src <- .dsz_from[[if (cc == "n_sample") tg else cc]]
+        if (!all(src %in% colnames(x)) || !anyNA(c(x[[src[1]]][i], x[[src[2]]][i]))) next
+        x[[cc]][i] <<- NA_real_
+        .dsz[[cc]][i] <<- ""
+        gone <- c(gone, sprintf("%s (derived from %s + %s)", cc, src[1], src[2]))
+      }
+      ng <- length(gone)
+      if (ng) txt[k] <- paste0(if (ng == 1L) ", as is " else ", as are ",
+                               if (ng == 1L) gone else paste(paste(gone[-ng], collapse = ", "), "and", gone[ng]))
+    }
+    txt
+  }
+  # A person-time (IRR) design counts events in n_cases, which can exceed the participants (read
+  # by the part-total check below)
+  pt_rows <- rep(FALSE, n)
+  for (tc in c("time_exp", "time_nexp"))
+    if (tc %in% colnames(x)) pt_rows <- pt_rows | !is.na(x[[tc]])
+  # The 2x2 cells as entered, for the check of the margins beside them (Q-F2-1), which runs
+  # after the non-finite check below has set an infinite cell to missing (jC-05).
+  .cells_entered <- lapply(c(n_cases_exp = "n_cases_exp", n_controls_exp = "n_controls_exp",
+                             n_cases_nexp = "n_cases_nexp", n_controls_nexp = "n_controls_nexp"),
+                           function(cc) if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n))
+
+  # The margins and the two arms give the same total and only the 'n_sample' entered differs:
+  # the total of the arms replaces it, and the message says so (decided by the maintainer:
+  # QC of 2026-11-07 and question 1 of F3 of 2026-11-13, kB-10; QJ24 and QJ5 of 2026-11-16,
+  # jB-01 and jB-12). Two independent sources agree against one value. Before, the 'n_sample'
+  # entered was only set to missing, and the phi and chi-square routes, which read the total
+  # and not the arms, lost their estimate (OR 3.34 from phi 0.3 at arms 60 / 40, margins 50 /
+  # 50); the rule ran only where an arm exceeded the total, so an n_sample below a margin, or
+  # one larger than the arms (150, the total of a three-arm trial, beside 60 + 40), lost the
+  # margins with it and the risk ratio converted from the odds ratio. Run first, so that one
+  # message says what becomes of the value whatever check it would have failed (an arm or a
+  # margin above it, a sum that differs, a total of 0, a negative or non-finite one).
+  if (correct_inputs && all(c("n_exp", "n_nexp", "n_cases", "n_controls", "n_sample") %in% colnames(x))) {
+    num <- function(cc) suppressWarnings(as.numeric(x[[cc]]))
+    ne_a <- num("n_exp"); nn_a <- num("n_nexp"); mc_a <- num("n_cases"); mk_a <- num("n_controls")
+    ns_a <- num("n_sample"); tot_a <- ne_a + nn_a
+    agree <- which(is.finite(ne_a) & is.finite(nn_a) & ne_a > 0 & nn_a > 0 & is.finite(mc_a) &
+                     is.finite(mk_a) & mc_a >= 0 & mk_a >= 0 & abs(mc_a + mk_a - tot_a) < 1e-9 &
+                     !is.na(ns_a) & !(is.finite(ns_a) & abs(ns_a - tot_a) < 1e-9))
+    for (i in agree) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] Inconsistent input: 'n_sample' = %s, but 'n_cases' + 'n_controls' = %s = ",
+        "'n_exp' + 'n_nexp'. The margins and the two arms agree, so the 'n_sample' entered is set ",
+        "aside and the total of the arms is used"), format(ns_a[i], scientific = FALSE),
+        format(tot_a[i], scientific = FALSE)))
+    }
+    x$n_sample[agree] <- tot_a[agree]
+    if (!is.null(.dsz)) .dsz$n_sample[agree] <- "arms"
+  }
+
   # Check non-negative columns
   # V51: a non-finite number in any numeric input. .check_data() no longer blanks
   # "Inf" spellings in silence (it ate labels and hid the cell), so +/-Inf reach this
@@ -893,27 +1076,49 @@
   # computed J and the df from it (cells -2 / 30 and 10 / 40 beside margins 8 / 70 gave a g
   # at N = 78, the margin 8 being the sum taken on the wrong cell). Read on the cells as
   # entered, before the negative check below sets a negative one to missing.
+  # A cell that is not a finite number describes no table either (jC-05): it is read as entered,
+  # before the non-finite check above set it to missing, and margins beside it were kept where a
+  # negative cell had them set to missing. Only margins the user entered reach this check:
+  # .check_data() draws none from such cells (jB-05). Margins that the two arms entered confirm
+  # (n_cases + n_controls = n_exp + n_nexp, both arms above 0) are kept, as under QC: two sources
+  # agree against one wrong cell (decided by the maintainer, 2026-11-16, QJ4, jB-02); the row of
+  # kA-08 had no arm entered, its arm being rebuilt from the margins, and stays covered.
   if (correct_inputs && any(c("n_cases", "n_controls") %in% colnames(x))) {
-    cell_cols <- c("n_cases_exp", "n_controls_exp", "n_cases_nexp", "n_controls_nexp")
-    cv <- lapply(cell_cols, function(cc) if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n))
-    names(cv) <- cell_cols
+    cell_cols <- names(.cells_entered)
+    cv <- .cells_entered
     mg_c <- if ("n_cases" %in% colnames(x)) x$n_cases else rep(NA_real_, n)
     mg_k <- if ("n_controls" %in% colnames(x)) x$n_controls else rep(NA_real_, n)
-    for (i in which(!is.na(mg_c) | !is.na(mg_k))) {
+    # An arm that .check_data() drew from its own two valid cells counts as entered: the cells
+    # are the user's values, and the agreement of the margins with the two arms is the same
+    # (decided by the maintainer, 2026-11-16, Q-C3-1: cells -12 / 20 and 8 / 42 beside
+    # n_exp = 32 and margins 20 / 62 lost the margins unless n_nexp = 50 was typed too).
+    arm_entered <- function(cc) {
+      v <- if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
+      if (!is.null(.dsz)) v[nzchar(.dsz[[cc]]) & !.dsz[[cc]] %in% "cells"] <- NA_real_
+      v
+    }
+    ne_q <- arm_entered("n_exp"); nn_q <- arm_entered("n_nexp")
+    confirmed <- is.finite(ne_q) & is.finite(nn_q) & ne_q > 0 & nn_q > 0 & is.finite(mg_c) &
+      is.finite(mg_k) & abs(mg_c + mg_k - ne_q - nn_q) < 1e-9
+    for (i in which((!is.na(mg_c) | !is.na(mg_k)) & !confirmed)) {
       neg <- cell_cols[vapply(cv, function(v) is.finite(v[i]) && v[i] < 0, logical(1))]
+      inf <- cell_cols[vapply(cv, function(v) !is.na(v[i]) && !is.finite(v[i]), logical(1))]
       void <- c(if (isTRUE(cv$n_cases_exp[i] == 0 && cv$n_controls_exp[i] == 0)) "exp",
                 if (isTRUE(cv$n_cases_nexp[i] == 0 && cv$n_controls_nexp[i] == 0)) "nexp")
-      if (!length(neg) && !length(void)) next
-      why <- c(if (length(neg)) sprintf("a negative count (%s)", paste(sprintf("'%s' = %g", neg,
-                                          vapply(neg, function(cc) cv[[cc]][i], numeric(1))), collapse = ", ")),
+      if (!length(neg) && !length(inf) && !length(void)) next
+      cells_txt <- function(cc) paste(sprintf("'%s' = %g", cc, vapply(cc, function(z) cv[[z]][i], numeric(1))),
+                                      collapse = ", ")
+      why <- c(if (length(neg)) sprintf("a negative count (%s)", cells_txt(neg)),
+               if (length(inf)) sprintf("a count that is not a finite number (%s)", cells_txt(inf)),
                if (length(void)) sprintf("a group of two zero cells (%s)", paste(sprintf(
                  "'n_cases_%s' = 0 and 'n_controls_%s' = 0", void, void), collapse = ", ")))
+      if ("n_cases" %in% colnames(x)) x$n_cases[i] <- NA_real_
+      if ("n_controls" %in% colnames(x)) x$n_controls[i] <- NA_real_
       row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
         "[INVALID] '%s' and '%s' set to missing: the 2x2 cells of this row show %s, so they ",
         "describe no table, and margins entered beside them would give a total and a table ",
-        "they cannot confirm"), "n_cases", "n_controls", paste(why, collapse = " and ")))
-      if ("n_cases" %in% colnames(x)) x$n_cases[i] <- NA_real_
-      if ("n_controls" %in% colnames(x)) x$n_controls[i] <- NA_real_
+        "they cannot confirm%s"), "n_cases", "n_controls", paste(why, collapse = " and "),
+        .drop_derived(i)))
     }
   }
 
@@ -994,6 +1199,21 @@
   if (all(c("n_cov_ancova", "n_exp", "n_nexp") %in% colnames(x))) {
     q_a <- suppressWarnings(as.numeric(x$n_cov_ancova))
     df_a <- suppressWarnings(as.numeric(x$n_exp) + as.numeric(x$n_nexp) - 2)
+    df_lab <- rep("n_exp + n_nexp - 2", n)
+    # The adjusted Cohen's d reads n_sample too (QA of the audit of 2026-11-07b): its groups are
+    # completed by the helper its route uses, so a row sized by n_sample alone, or by n_sample
+    # and one group, is read with the df the route computes (jA-10: cohen_d_adj = 0.5,
+    # n_sample = 6 and four covariates left the pool with an empty flag string, where the same
+    # design entered as two groups of 3 was named).
+    if (all(c("cohen_d_adj", "n_sample") %in% colnames(x))) {
+      ar_a <- .smd_native_arms(suppressWarnings(as.numeric(x$cohen_d_adj)),
+                               suppressWarnings(as.numeric(x$n_exp)),
+                               suppressWarnings(as.numeric(x$n_nexp)),
+                               suppressWarnings(as.numeric(x$n_sample)))
+      from_ns <- is.na(df_a) & !is.na(x$cohen_d_adj) & !is.na(ar_a$n_exp) & !is.na(ar_a$n_nexp)
+      df_a[from_ns] <- ar_a$n_exp[from_ns] + ar_a$n_nexp[from_ns] - 2
+      df_lab[from_ns] <- "n_sample - 2"
+    }
     adj_in <- intersect(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled",
                           "ancova_md", "ancova_t", "ancova_f", "ancova_t_pval",
                           "ancova_f_pval", "etasq_adj", "cohen_d_adj",
@@ -1009,8 +1229,8 @@
     for (i in bad) {
       row_issues[[i]] <- c(row_issues[[i]],
         sprintf(paste0("[INVALID] ANCOVA residual df <= 0: 'n_cov_ancova' = %g with ",
-                       "n_exp + n_nexp - 2 = %g, so no adjusted estimate can be computed ",
-                       "from this row"), q_a[i], df_a[i]))
+                       "%s = %g, so no adjusted estimate can be computed ",
+                       "from this row"), q_a[i], df_lab[i], df_a[i]))
     }
   }
 
@@ -1077,103 +1297,9 @@
   } else rep(FALSE, n)
 
   # V11: Bounded columns - values outside theoretical range set to missing
-  # Correlations must be in [-1, 1]; reliability/proportion must be in [0, 1]
-  .bounded_columns <- list(
-    # alpha can be negative, only > 1 impossible (V25 warns on negatives)
-    list(col = "cronbach_alpha",  lo = -Inf, up = 1, label = "alpha"),
-    # omega = (sum lambda)^2 / ((sum lambda)^2 + sum theta) is a square divided by
-    # itself plus a sum of variances, so unlike alpha it is structurally non-negative.
-    # No measurement pattern produces a negative omega, and a 1.34M-run simulation
-    # found no negative omega_total against 107 negative alphas. Its lower bound is
-    # therefore 0, rather than the -Inf alpha gets, since a negative average inter-item
-    # covariance really can drive alpha below zero (see V25). The upper bound stays 1:
-    # an estimate above it is a Heywood case, which es_from_omega() preserves on the
-    # raw scale.
-    list(col = "omega",           lo = 0,    up = 1, label = "omega"),
-    # Single-measure ICCs are bounded below by -1/(k-1) >= -1. Average inputs
-    # are exempted from this lower bound in the loop below, including their CIs.
-    list(col = "icc",             lo = -1, up = 1, label = "ICC"),
-    list(col = "prop",            lo = 0, up = 1, label = "proportion"),
-    # Arm-level proportions consumed by es_from_2x2_prop()
-    list(col = "prop_cases_exp",  lo = 0, up = 1, label = "proportion"),
-    list(col = "prop_cases_nexp", lo = 0, up = 1, label = "proportion"),
-    # Reliability CI bounds. The point estimate is bounded here; the bounds it is read
-    # between were not, so a mistyped bound reached the SE cascade unchecked.
-    list(col = "icc_ci_lo",       lo = -1, up = 1, label = "ICC CI bound"),
-    list(col = "icc_ci_up",       lo = -1, up = 1, label = "ICC CI bound"),
-    # Pre-post correlations: a correlation, and consumed as one by 23 routes
-    list(col = "r_pre_post_exp",  lo = -1, up = 1, label = "correlation"),
-    list(col = "r_pre_post_nexp", lo = -1, up = 1, label = "correlation"),
-    # small_margin_prop is the SMALLER of the two 2x2 margin proportions, so its domain
-    # is (0, 0.5]: at 0 the Bonett correction divides by zero and above 0.5 it is not
-    # the smaller margin at all, which silently flips the sign of the correlation and
-    # returns a negative standard error. open_lo because this list is otherwise
-    # inclusive and 0 is not admissible here.
-    list(col = "small_margin_prop", lo = 0, up = 0.5, open_lo = TRUE,
-         label = "small margin proportion"),
-    list(col = "pearson_r",       lo = -1, up = 1, label = "correlation"),
-    list(col = "spearman_r",      lo = -1, up = 1, label = "correlation"),
-    # phi is a 2x2 correlation coefficient in [-1, 1]; an out-of-range value
-    # otherwise reaches metafor::conv.2x2(), which raises a HARD ERROR that would
-    # abort the whole convert_df() run (violating the one-bad-cell-cannot-abort rule)
-    list(col = "phi",             lo = -1, up = 1, label = "phi (correlation)"),
-    # p-values must be in [0, 1]
-    list(col = "student_t_pval",        lo = 0, up = 1, label = "p-value"),
-    list(col = "anova_f_pval",          lo = 0, up = 1, label = "p-value"),
-    list(col = "ancova_t_pval",         lo = 0, up = 1, label = "p-value"),
-    list(col = "ancova_f_pval",         lo = 0, up = 1, label = "p-value"),
-    list(col = "chisq_pval",            lo = 0, up = 1, label = "p-value"),
-    list(col = "paired_t_pval_exp",     lo = 0, up = 1, label = "p-value"),
-    list(col = "paired_t_pval_nexp",    lo = 0, up = 1, label = "p-value"),
-    list(col = "paired_f_pval_exp",     lo = 0, up = 1, label = "p-value"),
-    list(col = "paired_f_pval_nexp",    lo = 0, up = 1, label = "p-value"),
-    list(col = "mean_change_pval_exp",  lo = 0, up = 1, label = "p-value"),
-    list(col = "mean_change_pval_nexp", lo = 0, up = 1, label = "p-value"),
-    list(col = "rr_pval",               lo = 0, up = 1, label = "p-value"),
-    list(col = "rd_pval",               lo = 0, up = 1, label = "p-value"),
-    list(col = "linreg_b_pval",         lo = 0, up = 1, label = "p-value"),
-    list(col = "or_pval",               lo = 0, up = 1, label = "p-value"),
-    list(col = "md_pval",               lo = 0, up = 1, label = "p-value"),
-    list(col = "ancova_md_pval",        lo = 0, up = 1, label = "p-value"),
-    list(col = "pt_bis_r_pval",         lo = 0, up = 1, label = "p-value"),
-    # Baseline risk must be a proportion (0-1), not a percentage
-    list(col = "baseline_risk",          lo = 0, up = 1, label = "baseline risk (proportion)"),
-    # Covariate-outcome (multiple) correlation of an ANCOVA. |R| = 1 is handled
-    # separately just below, because it is in range but still degenerate.
-    list(col = "cov_outcome_r",   lo = -1, up = 1, label = "covariate-outcome correlation"),
-    # The point-biserial correlation, bounded like every other correlation here; it
-    # was the one correlation column missing, so |r| > 1 reached sqrt(1 - r^2), leaked
-    # a bare NaN warning and dropped the row with an empty flag (AUDIT-2026-09-07).
-    list(col = "pt_bis_r",        lo = -1, up = 1, label = "correlation"),
-    # A ratio and its bounds are strictly positive (every route takes their log). A
-    # non-positive one used to drop the row with an empty flag string and a guidance
-    # line calling the input complete; Tier-2 category B cannot reach it because the
-    # computed ES is already NA (AUDIT-2026-09-07).
-    list(col = "or",       lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio"),
-    list(col = "or_ci_lo", lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio CI bound"),
-    list(col = "or_ci_up", lo = 0, up = Inf, open_lo = TRUE, label = "odds ratio CI bound"),
-    list(col = "rr",       lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio"),
-    list(col = "rr_ci_lo", lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio CI bound"),
-    list(col = "rr_ci_up", lo = 0, up = Inf, open_lo = TRUE, label = "risk ratio CI bound"),
-    # The alpha and omega CI bounds, mirroring icc_ci_lo/up above with each
-    # coefficient's own bounds. Unbounded, a mistyped bound was read at its value by
-    # the SE cascade (a reported CI beats the closed form): omega_ci_lo = -3 gave a
-    # 5.3x SE and carried +1.386 into the interval; omega_ci_up = 1.5 NA'd the row
-    # with no [INVALID] at all (AUDIT-2026-09-07).
-    list(col = "cronbach_alpha_ci_lo", lo = -Inf, up = 1, label = "alpha CI bound"),
-    list(col = "cronbach_alpha_ci_up", lo = -Inf, up = 1, label = "alpha CI bound"),
-    list(col = "omega_ci_lo",          lo = 0,    up = 1, label = "omega CI bound"),
-    list(col = "omega_ci_up",          lo = 0,    up = 1, label = "omega CI bound"),
-    # A risk difference is a difference of two proportions (audit 2026-11-02b, B-03): an
-    # RD of 15 entered as a percentage took 99.99% of the weight of an NNT pool. Its CI
-    # bounds are named below with the data kept (S9).
-    list(col = "rd",       lo = -1, up = 1, label = "risk difference"),
-    # The contrast of Mathur's conversion is an increase in the predictor (audit
-    # 2026-11-02b, C-12): 0 gave d = 0 with a zero standard error, a negative value
-    # reversed the sign of d with no flag.
-    list(col = "unit_increase_iv", lo = 0, up = Inf, open_lo = TRUE,
-         label = "predictor contrast")
-  )
+  # Correlations must be in [-1, 1]; reliability/proportion must be in [0, 1] (the bounds of
+  # each column, .bounded_columns(), above)
+  bounded_cols <- .bounded_columns()
   # A ratio's lower CI bound printed as 0 (0.00 in a table) is a small positive bound
   # rounded to zero, not an impossible value: with the estimate and an upper bound
   # above it, es_from_or_ci() / es_from_rr_ci() read the standard error from the upper
@@ -1194,7 +1320,7 @@
     or_ci_lo = .lo_zero_usable("or", "logor", "or_ci_lo", "or_ci_up", "logor_ci_up"),
     rr_ci_lo = .lo_zero_usable("rr", "logrr", "rr_ci_lo", "rr_ci_up", "logrr_ci_up")
   )
-  for (bc in .bounded_columns) {
+  for (bc in bounded_cols) {
     if (!bc$col %in% colnames(x)) next
     vals <- x[[bc$col]]
     lo_bad <- if (isTRUE(bc$open_lo)) vals <= bc$lo else vals < bc$lo
@@ -1569,7 +1695,7 @@
   # row left the pool with an empty flag string. A p of 1 is refused too where the
   # standard error is |estimate| / z, since z is then 0; the routes that invert p into a
   # test statistic keep it (t = 0). Set to missing, which is what the route does.
-  for (bc in .bounded_columns) {
+  for (bc in bounded_cols) {
     if (!identical(bc$label, "p-value") || !bc$col %in% colnames(x)) next
     pv <- suppressWarnings(as.numeric(x[[bc$col]]))
     bad <- which(!is.na(pv) & pv == 0)
@@ -2182,8 +2308,8 @@
       omega_estimator = list(ok = in61("omega"), rows = num61("omega"),
         read = "unspecified",
         why = "so the check for a meta-analysis mixing omega estimators does not count it",
-        use = paste0("'cfa_bifactor', 'cfa_1factor', 'efa_schmid_leiman', 'first_pc' or ",
-                     "'first_pf' (see ?es_from_omega)")),
+        use = paste0("'cfa_bifactor', 'cfa_1factor', 'cfa_correlated', 'cfa_higher_order', ",
+                     "'efa_schmid_leiman', 'first_pc' or 'first_pf' (see ?es_from_omega)")),
       sem_basis = list(ok = in61("sem"), rows = num61("sem") | num61("sdc"),
         read = "unspecified",
         why = paste0("so the check for a meta-analysis mixing SEM bases does not count it ",
@@ -2581,7 +2707,10 @@
     if (isTRUE(tri$skip_asym)) next
     val <- x[[tri$val]]; lo <- x[[tri$lo]]; up <- x[[tri$up]]
 
-    has_all <- which(!is.na(val) & !is.na(lo) & !is.na(up) & lo <= up)
+    # finite members only (jC-09): under correct_inputs = FALSE a bound or an estimate of Inf
+    # is kept beside its [INVALID] Non-finite input, and its half-widths (Inf - Inf) stopped
+    # the whole convert_df() run on an internal error, naming neither the row nor the column
+    has_all <- which(is.finite(val) & is.finite(lo) & is.finite(up) & lo <= up)
     if (length(has_all) == 0) next
 
     # For exp-scale CIs, convert to log scale before checking asymmetry
@@ -2742,24 +2871,31 @@
     c("n_cases_nexp", "n_nexp"),
     c("n_controls_exp",  "n_exp"),
     c("n_controls_nexp", "n_nexp"),
+    # A margin is the sum of two cells that are not negative, so neither cell exceeds it
+    # (jB-04): n_cases_nexp = 10 beside n_cases = 8, the other cell left blank, passed every
+    # check, and the OR route completed the exposed arm from the margins and gave a g at N = 78
+    # and a risk ratio. V7 reads the sum only where both cells are entered.
+    c("n_cases_exp",  "n_cases"),
+    c("n_cases_nexp", "n_cases"),
+    c("n_controls_exp",  "n_controls"),
+    c("n_controls_nexp", "n_controls"),
     c("n_cases",   "n_sample"),
     c("n_controls", "n_sample"),
     c("n_exp",  "n_sample"),
     c("n_nexp", "n_sample")
   )
   # A person-time (IRR) design counts EVENTS, and in a recurrent-event study the events
-  # exceed the participants (300 events in 100 persons), so the n_cases_* / n_* pairs
-  # (and the derived n_cases / n_sample total) are not read on a row carrying a
-  # person-time: they voided the only two columns
-  # es_from_cases_time() needs, on the default path, with an [INVALID] that called a
-  # correct design inconsistent (AUDIT-2026-09-07 round 2).
-  pt_rows <- rep(FALSE, nrow(x))
-  for (tc in c("time_exp", "time_nexp"))
-    if (tc %in% colnames(x)) pt_rows <- pt_rows | !is.na(x[[tc]])
+  # exceed the participants (300 events in 100 persons), so the pairs of an event count and a
+  # number of participants (n_cases_* / n_*, and the derived n_cases / n_sample total) are not
+  # read on a row carrying a person-time (pt_rows, above): they voided the only two columns
+  # es_from_cases_time() needs, on the default path, with an [INVALID] that called a correct
+  # design inconsistent (AUDIT-2026-09-07 round 2). The events of one arm never exceed the
+  # events of both, so the pair of a cell and its margin is read there too.
   for (pair in part_total_pairs) {
     part_col <- pair[1]; total_col <- pair[2]
     if (!part_col %in% colnames(x) || !total_col %in% colnames(x)) next
-    event_pair <- part_col %in% c("n_cases_exp", "n_cases_nexp", "n_cases")
+    event_pair <- part_col %in% c("n_cases_exp", "n_cases_nexp", "n_cases") &&
+      total_col %in% c("n_exp", "n_nexp", "n_sample")
     bad <- which(!is.na(x[[part_col]]) & !is.na(x[[total_col]]) &
                  x[[part_col]] > x[[total_col]] & !(event_pair & pt_rows))
     if (length(bad) > 0) {
@@ -2768,45 +2904,27 @@
         # (es_from_or_se() and its siblings: n_sample = n_cases + n_controls), which then
         # computed J and the df from the total just refused (audit 2026-11-07, mB-04). The
         # two margins go with it when an arm is larger than the total, and the message
-        # says so.
-        # Unless the margins and the two arms give the same total (decided by the maintainer,
-        # 2026-11-07, QC, kB-10): then two independent sources agree and the 'n_sample'
-        # entered is the value at odds with them, so the margins are kept (the total the
-        # routes rebuild from them is the one the arms give) and the message says so.
-        mg_bad <- integer(0); mg_keep <- integer(0)
+        # says so. Margins that add up to the two arms never reach this point: the total of
+        # the arms has replaced the 'n_sample' entered (QC, QJ24, above).
+        mg_bad <- integer(0)
         if (identical(total_col, "n_sample") && part_col %in% c("n_exp", "n_nexp") &&
             all(c("n_cases", "n_controls") %in% colnames(x))) {
           mg_bad <- bad[!is.na(x$n_cases[bad]) & !is.na(x$n_controls[bad])]
-          if (all(c("n_exp", "n_nexp") %in% colnames(x))) {
-            arms_sum <- x$n_exp[mg_bad] + x$n_nexp[mg_bad]
-            agree <- !is.na(arms_sum) &
-              abs(x$n_cases[mg_bad] + x$n_controls[mg_bad] - arms_sum) < 1e-9
-            mg_keep <- mg_bad[agree]
-            mg_bad <- mg_bad[!agree]
-          }
         }
-        ns_entered <- x[[total_col]]
-        mg_total <- if (length(mg_keep)) x$n_cases + x$n_controls else NULL
-        # Where the margins and the two arms agree, only the 'n_sample' entered is set to
-        # missing: two sources against one, the arm is kept as well as the margins
-        # (decided by the maintainer, 2026-11-13, question 1 of F3 on QC), so a route that
-        # reads the arms only (means and SDs on the same row) keeps its estimate.
-        x[[part_col]][setdiff(bad, mg_keep)] <- NA_real_
+        x[[part_col]][bad] <- NA_real_
         x[[total_col]][bad] <- NA_real_
         if (length(mg_bad)) {
           x$n_cases[mg_bad] <- NA_real_
           x$n_controls[mg_bad] <- NA_real_
         }
-        for (i in bad) {
+        sfx <- .drop_derived(bad)
+        for (k in seq_along(bad)) {
+          i <- bad[k]
           row_issues[[i]] <- c(row_issues[[i]],
-            if (i %in% mg_keep) sprintf(paste0(
-              "[INVALID] Inconsistent input: '%s' > '%s', '%s' set to missing. 'n_cases' + ",
-              "'n_controls' = %g = 'n_exp' + 'n_nexp': the margins and the two arms agree, so the ",
-              "'n_sample' entered (%g) is the value at odds with them, and the arms and the margins ",
-              "are kept"), part_col, total_col, total_col, mg_total[i], ns_entered[i]) else
-            sprintf("[INVALID] Inconsistent input: '%s' > '%s', both set to missing%s",
+            sprintf("[INVALID] Inconsistent input: '%s' > '%s', both set to missing%s%s",
                     part_col, total_col,
-                    if (i %in% mg_bad) ", as are 'n_cases' and 'n_controls', from which a total would be rebuilt" else ""))
+                    if (i %in% mg_bad) ", as are 'n_cases' and 'n_controls', from which a total would be rebuilt" else "",
+                    sfx[k]))
         }
       } else {
         for (i in bad) {
@@ -2981,22 +3099,38 @@
                                abs(a + b - total)[mismatch] <= let_through[mismatch])]
     }
     if (length(mismatch) > 0) {
+      # The overall triple beside an n_sample that .check_data() derived from the two groups
+      # (Q-C3-2 and C4's handoff H-C4-3 of the corrections of the audit of the diff
+      # 0e78fae..0222fd2): the user entered two margins and two groups that disagree, and no
+      # total. The margins are set to missing and the groups kept, and the message compares the
+      # two sums rather than calling three values "set to missing", one of them never entered
+      # (the routes rebuilt that total from the groups anyway).
+      by_arms <- if (identical(triple$total, "n_sample") && !is.null(.dsz)) {
+        mismatch[.dsz$n_sample[mismatch] %in% "arms"]
+      } else integer(0)
       if (correct_inputs) {
         x[[triple$a]][mismatch] <- NA_real_
         x[[triple$b]][mismatch] <- NA_real_
-        x[[triple$total]][mismatch] <- NA_real_
+        x[[triple$total]][setdiff(mismatch, by_arms)] <- NA_real_
         # the message says what is set to missing (Q4, audit 2026-11-02b: the three
-        # values stay set to missing, as decided)
-        for (i in mismatch) {
-          row_issues[[i]] <- c(row_issues[[i]],
-            sprintf("[INVALID] 2x2 inconsistency: %s + %s != %s (sum=%g, total=%g), all three set to missing",
-                    triple$a, triple$b, triple$total, a[i] + b[i], total[i]))
+        # values stay set to missing, as decided), the sizes derived from them included (I-4)
+        sfx <- .drop_derived(mismatch)
+        for (k in seq_along(mismatch)) {
+          i <- mismatch[k]
+          row_issues[[i]] <- c(row_issues[[i]], if (i %in% by_arms) {
+            sprintf(paste0("[INVALID] 2x2 inconsistency: %s + %s != n_exp + n_nexp (sum=%g, total=%g), ",
+                           "%s and %s set to missing and the two groups kept%s"),
+                    triple$a, triple$b, a[i] + b[i], total[i], triple$a, triple$b, sfx[k])
+          } else {
+            sprintf("[INVALID] 2x2 inconsistency: %s + %s != %s (sum=%g, total=%g), all three set to missing%s",
+                    triple$a, triple$b, triple$total, a[i] + b[i], total[i], sfx[k])
+          })
         }
       } else {
         for (i in mismatch) {
           row_issues[[i]] <- c(row_issues[[i]],
             sprintf("[INVALID] 2x2 inconsistency: %s + %s != %s (sum=%g, total=%g)",
-                    triple$a, triple$b, triple$total,
+                    triple$a, triple$b, if (i %in% by_arms) "n_exp + n_nexp" else triple$total,
                     a[i] + b[i], total[i]))
         }
       }
@@ -3688,14 +3822,30 @@
   v30_sd_n <- .v30_equal("mean_pre_sd_nexp", "mean_sd_nexp", TRUE)
   v30_mn_e <- .v30_equal("mean_pre_exp",     "mean_exp",     FALSE)
   v30_mn_n <- .v30_equal("mean_pre_nexp",    "mean_nexp",    FALSE)
+  # The precision the row is printed at (jB-07 of the audit of the diff 0e78fae..0222fd2): a
+  # stored value loses its trailing zeros (an SD printed 5.10 arrives as 5.1), so the decimals
+  # of one value do not say how it was printed. The largest number of decimals of the row's
+  # means and SDs, before and after, in both arms, is read instead (the rule of
+  # .triplet_precision()), and a tied SD is read at it: 5.1 beside means of two decimals is
+  # 5.10, three significant digits, where it counted two and a copy of it on one arm was not
+  # named at all.
+  v30_cols <- intersect(c("mean_pre_exp", "mean_exp", "mean_pre_sd_exp", "mean_sd_exp",
+                          "mean_pre_nexp", "mean_nexp", "mean_pre_sd_nexp", "mean_sd_nexp"),
+                        colnames(x))
+  v30_dec <- function(v) if (abs(v - round(v)) < 1e-9) 0L else .count_decimals(v)
   for (i in seq_len(n)) {
     sd_e <- v30_sd_e[i]; sd_n <- v30_sd_n[i]
     has_e <- !is.na(sd_e); has_n <- !is.na(sd_n)
     both_sd <- has_e && has_n
+    if (!has_e && !has_n) next
+    vals_i <-vapply(v30_cols, function(cc) suppressWarnings(as.numeric(x[[cc]][i])), numeric(1))
+    dp_i <- max(c(0L, vapply(vals_i[is.finite(vals_i)], v30_dec, integer(1))))
+    sig_at <- function(v) nchar(sub("^0+", "", gsub("[^0-9]", "", formatC(abs(v), format = "f",
+                                                                         digits = dp_i))))
     # a lone-arm SD tie needs >= 2 decimals to be distinctive (integer SDs
-    # collide by chance too often to flag on a single arm)
+    # collide by chance too often to flag on a single arm), read at the row's precision
     lone_val <- if (has_e && !has_n) sd_e else if (has_n && !has_e) sd_n else NA_real_
-    fire <- both_sd || (!is.na(lone_val) && .count_decimals(lone_val) >= 2)
+    fire <- both_sd || (!is.na(lone_val) && dp_i >= 2)
     if (!isTRUE(fire)) next
     # A tie on one arm of an SD printed with fewer than 3 significant digits is [INFO]
     # (decided by the maintainer, Q9, audit 2026-11-02b, E-08): two correlated timepoints
@@ -3707,13 +3857,17 @@
     # repeats its mean. Correct SDs printed as integers tie on both arms by chance (25% of the
     # rows of a draw where the SD moves little, all [UNUSUAL] before).
     tied_sd <- c(if (has_e) sd_e, if (has_n) sd_n)
-    # A repeated mean strengthens the tie only when it carries 3 significant digits or more
-    # (decided by the maintainer, 2026-11-13, question 2 of F3): an integer mean (6 -> 6)
-    # repeats by chance like an integer SD, and left 3 correct rows of 100 printed in
-    # integers [UNUSUAL].
-    tied_mean <- (has_e && !is.na(v30_mn_e[i]) && .sig_digits(v30_mn_e[i]) >= 3) ||
-      (has_n && !is.na(v30_mn_n[i]) && .sig_digits(v30_mn_n[i]) >= 3)
-    weak30 <- all(vapply(tied_sd, .sig_digits, integer(1)) < 3) && !tied_mean
+    # A repeated mean strengthens the tie only when it is printed finely against the SD of its
+    # arm, SD / printing unit of the mean >= 100 (decided by the maintainer, 2026-11-16, QJ12,
+    # jB-06; it replaced the 3 significant digits of the mean itself, 2026-11-13, question 2 of
+    # F3). Whether a mean repeats by chance depends on its printing unit against the SD, not on
+    # its own digits: a temperature of 36.8 (SD 0.4) printed to one decimal repeats as often as
+    # an integer score of 6 (SD 4), and 33 to 71% of correct rows of such a variable carried the
+    # [UNUSUAL]. Read at the row's precision, an SD of at least 100 units of the mean has three
+    # significant digits itself, so such a tie is [UNUSUAL] by the rule of the SDs below, and a
+    # repeated mean never turns a tie of SDs of fewer digits into one: 36.8 (SD 0.4) stays a note,
+    # 82.43 (SD 14.2) an alarm.
+    weak30 <- all(vapply(tied_sd, sig_at, integer(1)) < 3)
     if (weak30) {
       parts_w <- c(if (has_e) sprintf("'mean_sd_exp' = 'mean_pre_sd_exp' = %s", format(sd_e, scientific = FALSE)),
                    if (has_n) sprintf("'mean_sd_nexp' = 'mean_pre_sd_nexp' = %s", format(sd_n, scientific = FALSE)))
@@ -6211,7 +6365,9 @@
                                      icc_to_es = "bonett",
                                      prop_to_es = "raw",
                                      omega_to_es = "bonett",
-                                     reversed = NULL) {
+                                     reversed = NULL,
+                                     user_type = NULL,
+                                     user_value = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -6382,15 +6538,32 @@
         # impossible (audit 2026-11-07b, kM-09). An NNT stored as an integer has the pad of
         # an integer (.print_pad(), 0.5); otherwise, and for the risk, the precision is that
         # of the stored value with two decimals at least (a stored 0.1 may be a printed 0.10,
-        # P5's rule). The NNT pad is that of an entered value only: a computed one is not
-        # printed. The floor is compared at the end of the risk's rounding interval that
-        # lowers it.
+        # P5's rule). The NNT pad is that of an NNT the user entered: a computed one is not
+        # printed. An NNT the package computed from an entered risk difference is read at the
+        # rounding of that risk difference, the largest NNT it allows being 1 / (|rd| - pad);
+        # one computed from an odds ratio or a risk ratio, or by a route, has no pad. Every
+        # user route read as an entered NNT gave an NNT that falls on an integer (rd 0.25 ->
+        # 4) the pad of an integer, 0.5, and an rd impossible beside its risk went unnamed
+        # (audit 2026-11-15, jB-03). `user_type` is the type of the entered value (the
+        # measure requested for an empty label); without it (a direct call) a user route is
+        # read as an entered NNT. The floor is compared at the end of the risk's rounding
+        # interval that lowers it.
         dec_pad <- function(v) 0.5 * 10^(-max(2L, .count_decimals(v)))
         user_i <- !is.null(info_used) && !is.na(info_used[i]) && grepl("^user_", info_used[i])
-        nnt_pad <- if (!user_i) 0 else if (.print_pad(es[i]) == 0.5) 0.5 else dec_pad(es[i])
+        utype_i <- if (!user_i) NA_character_ else if (is.null(user_type)) "nnt" else
+          if (length(user_type) >= i) as.character(user_type[i]) else NA_character_
+        uval_i <- if (!is.null(user_value) && length(user_value) >= i) {
+          suppressWarnings(as.numeric(user_value[i]))
+        } else NA_real_
+        nnt_hi <- if (utype_i %in% "nnt") {
+          abs(es[i]) + (if (.print_pad(es[i]) == 0.5) 0.5 else dec_pad(es[i]))
+        } else if (utype_i %in% "rd" && is.finite(uval_i) && uval_i != 0) {
+          rd_lo <- abs(uval_i) - dec_pad(uval_i)
+          if (rd_lo > 0) 1 / rd_lo else Inf
+        } else abs(es[i])
         br_pad <- dec_pad(br)
         min_pad <- if (benefit) 1 / min(1, br + br_pad) else 1 / min(1, 1 - br + br_pad)
-        if (abs(es[i]) + nnt_pad < min_pad * b5_tol) {
+        if (nnt_hi < min_pad * b5_tol) {
           flags[[i]] <- c(flags[[i]],
             paste0("[INVALID] Minimum possible NNT = ", round(min_nnt, 1),
                    " (", side_txt, " = ",
@@ -6994,13 +7167,14 @@
         se_for_iqr[no_data] <- NA_real_
       }
     }
-    # one scale per pool (see solved_row above). In the adjusted scope, adjusted odds ratios
-    # with a table beside others without one: when fewer rows than the four D2 needs have
-    # their table, excluding the others left no pool and no SE was checked, where sqrt(N)
-    # checked them all (decision QH = A of the audit of 2026-11-07b, kD-02). Every row is
-    # then normalised by sqrt(N), one scale and no exclusion; from four solved rows the
-    # tables are used and the unsolved rows excluded, as in the crude scope.
-    if (any(solved_row) && adj_scope && sum(solved_row) < 4L) {
+    # one scale per pool (see solved_row above). Ratios with a table beside others without
+    # one: when fewer rows than the four D2 needs have their table, excluding the others left
+    # no pool and no SE was checked, where sqrt(N) checked them all. Every row is then
+    # normalised by sqrt(N), one scale and no exclusion; from four solved rows the tables are
+    # used and the unsolved rows excluded. Decided for adjusted odds ratios (QH = A of the
+    # audit of 2026-11-07b, kD-02), then for every scope and layout, crude and unsplit, odds
+    # ratios and risk ratios alike (QJ13 = A of the audit of 2026-11-15, jB-08).
+    if (any(solved_row) && sum(solved_row) < 4L) {
       n_sum <- round(n_exp[solved_row]) + round(n_nexp[solved_row])
       se_for_iqr[solved_row] <- se[solved_row] * sqrt(n_sum) / balanced_se_const
     } else if (any(solved_row)) {
@@ -9640,7 +9814,7 @@
       all(c("row", "scope", "estimate") %in% names(user_no_se))) {
     scope_u <- ifelse(info_used %in% "user_input_crude", "crude",
                       ifelse(info_used %in% "user_input_adj", "adjusted", NA_character_))
-    est_u <- user_no_se$estimate %in% TRUE
+    est_u <- user_no_se$estimate %in% TRUE & !(user_no_se$has_var %in% TRUE)
     key_u <- paste(user_no_se$row[est_u], user_no_se$scope[est_u], sep = "\r")
     route_ci_row <- !is.na(scope_u) & paste(res$row_id, scope_u, sep = "\r") %in% key_u
   }
@@ -9659,7 +9833,26 @@
   # where the row's route reversed its estimate (B5's side, D2's table: B-02 / B-06)
   reversed_vec <- if (is.null(info_used)) rep(FALSE, n) else
     .route_reversed(info_used, raw_data, row_idx_map)
+  # the type (the measure requested for an empty label) and the value of the user entry the
+  # row's user route read, for the rounding B5 gives an NNT (audit 2026-11-15, jB-03)
+  user_type_vec <- rep(NA_character_, n)
+  user_value_vec <- rep(NA_real_, n)
+  if (!is.null(info_used)) {
+    for (sc in c("crude", "adj")) {
+      w <- which(info_used %in% paste0("user_input_", sc))
+      if (!length(w)) next
+      lab_nm <- paste0("user_es_original_measure_", sc)
+      lab <- if (lab_nm %in% colnames(raw_data)) raw_data[[lab_nm]][row_idx_map[w]] else rep(NA, length(w))
+      tt <- .user_normalise_type(lab)
+      user_type_vec[w] <- ifelse(tt$blank, measure, tt$type)
+      val_nm <- paste0("user_es_", sc)
+      if (val_nm %in% colnames(raw_data)) {
+        user_value_vec[w] <- suppressWarnings(as.numeric(raw_data[[val_nm]][row_idx_map[w]]))
+      }
+    }
+  }
   f_b <- .flag_bounds_violations(es, se, ci_lo, ci_up, measure, exp, info_used,
+                                 user_type = user_type_vec, user_value = user_value_vec,
                                  omega_to_es = omega_to_es,
                                   baseline_risk = baseline_risk_vec,
                                   baseline_rate = baseline_rate_vec,

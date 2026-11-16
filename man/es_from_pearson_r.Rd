@@ -6,11 +6,11 @@
 \usage{
 es_from_pearson_r(
   pearson_r,
-  sd_iv,
   n_sample,
   n_exp,
   n_nexp,
   cor_to_smd = "viechtbauer",
+  sd_iv,
   unit_increase_iv,
   unit_type = "raw_scale",
   reverse_pearson_r
@@ -18,8 +18,6 @@ es_from_pearson_r(
 }
 \arguments{
 \item{pearson_r}{Value of the Pearson correlation}
-
-\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}}
 
 \item{n_sample}{Total number of participants}
 
@@ -30,9 +28,12 @@ es_from_pearson_r(
 \item{cor_to_smd}{Formula that converts a correlation into a standardized mean
 difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see Details)}
 
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is not used, with a warning}
+
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see Details)}
+(see Details), and a value given under another formula is not used, with a warning}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
 or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
@@ -97,8 +98,11 @@ of the independent variable apart
 \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
 \deqn{d\_se = \sqrt{\frac{4 * R\_se^2}{(1 - r^2)^3}}}
 
-This formula does not use \code{unit_increase_iv}, \code{unit_type} or \code{sd_iv}. It equals the
-result of \code{"mathur"} only with \code{unit_type = "sd"} and \code{unit_increase_iv = 2}.
+This formula does not use \code{unit_increase_iv}, \code{unit_type} or \code{sd_iv}. Its d equals that
+of \code{"mathur"} only with \code{unit_type = "sd"} and \code{unit_increase_iv = 2}.
+
+The two standard errors then differ a little, because \code{"cooper"} starts from the variance
+of r, on n - 1, and \code{"mathur"} from that of Fisher's z, on n - 3
 }
 
 \subsection{\code{cor_to_smd = "mathur"}}{

@@ -132,9 +132,18 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
   d <- d_exp - d_nexp
   d_se <- sqrt(d_var_exp + d_var_nexp)
 
+  # r and z read the "borenstein" variance of d whatever smd_var says, as on the endpoint
+  # routes (QJ2, jE-05, see .vd_for_cor())
+  vd_cor <- .vd_for_cor(d_se, smd_var_k, function(i) {
+    method <- rep_len(pre_post_to_smd, length(d))[i]   # a default method is length 1
+    ls2 <- function(t, n, r) .paired_t_to_smd(t[i], n[i], r[i], method,
+                                              smd_var = "LS2")[, "var_d"]
+    ls2(paired_t_exp, n_exp, r_pre_post_exp) + ls2(paired_t_nexp, n_nexp, r_pre_post_nexp)
+  })
   es <- .es_from_d(
     d = d, d_se = d_se, n_exp = n_exp, n_nexp = n_nexp,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_paired_t
+    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_paired_t,
+    vd_cor = vd_cor
   )
 
   es$g <- ifelse(reverse_paired_t, g_nexp - g_exp, g_exp - g_nexp)
@@ -177,6 +186,9 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #' The function converts the p-value of each paired t test into a t statistic, then
 #' computes the effect sizes as [es_from_paired_t()] (Borenstein, 2009, table 12.2)
 #' \deqn{paired\_t = qt(p / 2, n - 1, lower.tail = FALSE)}
+#'
+#' The two formulas of `pre_post_to_smd` (Morris and DeShon, 2002) are described in
+#' [es_from_paired_t()]
 #'
 #' ## Direction of the change
 #' A two-sided p-value has no sign, so only the size of the change of each arm is
@@ -313,6 +325,9 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #' The function converts the F statistic of each paired ANOVA into a t statistic, then
 #' computes the effect sizes as [es_from_paired_t()] (Borenstein, 2009, table 12.2)
 #' \deqn{paired\_t = \sqrt{paired\_f}}
+#'
+#' The two formulas of `pre_post_to_smd` (Morris and DeShon, 2002) are described in
+#' [es_from_paired_t()]
 #'
 #' ## Direction of the change
 #' A paired F statistic is the square of the paired t and has no sign, so only the size of
@@ -451,6 +466,9 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #' The function converts the p-value of each paired ANOVA into a t statistic, then computes
 #' the effect sizes as [es_from_paired_t()] (Borenstein, 2009, table 12.2)
 #' \deqn{paired\_t = qt(p / 2, n - 1, lower.tail = FALSE)}
+#'
+#' The two formulas of `pre_post_to_smd` (Morris and DeShon, 2002) are described in
+#' [es_from_paired_t()]
 #'
 #' ## Direction of the change
 #' A p-value has no sign, so only the size of the change of each arm is recovered. The

@@ -274,7 +274,10 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
     reverse_rd = reverse_rd
   )
 
-  es <- .blank_nnt(es, is.na(rd_se))
+  # An interval that gives no standard error (an infinite bound, or two equal bounds) lends the
+  # NNT none either: the NNT of rd stayed, without an SE, where a missing bound gives none
+  # (audit 2026-11-15, the non-finite sweep of jC-03).
+  es <- .blank_nnt(es, is.na(.positive_or_na(rd_se)))
   es$info_used <- "rd_ci"
   return(es)
 }
@@ -298,7 +301,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #' @details
 #' The function computes the standard error of the risk difference from its p-value
 #' (Cochrane Handbook, section 6.3.1), then the effect sizes as [es_from_rd_se()]
-#' \deqn{rd\_se = \left|\frac{rd}{qnorm(rd\_pval / 2, lower.tail = FALSE)}\right|}
+#' \deqn{rd\_se = \left|\frac{rd}{qnorm(rd\_pval / 2, lower.tail = FALSE)}\right|}{rd_se = abs(rd / qnorm(rd_pval / 2, lower.tail = FALSE))}
 #'
 #' @references
 #' Higgins, J. P., Thomas, J., Chandler, J., Cumpston, M., Li, T., Page, M. J., & Welch, V. A. (Eds.). (2019). Cochrane handbook for systematic reviews of interventions. John Wiley & Sons.

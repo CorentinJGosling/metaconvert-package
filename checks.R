@@ -202,7 +202,11 @@ PKG_ROOT <- .check_package_root()
 ## 2026-11-15, la table 2x2 derriere un OR ou un RR imprime : main 20414 (+54, le fichier
 ## test-or-to-rr-table-fit.R, 42, et les blocs re-epingles de quatre fichiers, voir CLAUDE.md),
 ## archived 7361.
-BASELINE <- c(main = 20414L, archived = 7361L, sims = 1826L)
+## 2026-11-16, corrections de l'audit du diff 0e78fae..0222fd2 : main 21426 (+1012, les fichiers
+## test-audit-2026-11-15-c1 a c7 et -integration, deux nouveaux balayages, les balayages etendus),
+## archived 7361. Le soir, les six decisions du mainteneur sur les questions de la ronde :
+## main 21513 (+87, le fichier test-audit-2026-11-15-decisions.R, aucun bloc re-epingle).
+BASELINE <- c(main = 21513L, archived = 7361L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

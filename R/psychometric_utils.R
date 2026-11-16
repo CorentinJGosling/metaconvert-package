@@ -88,9 +88,10 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' `convert_df(measure = "sem")` and [sem_backtransform()].
 #'
 #' @param sd Standard deviation of the scores
-#' @param icc Reliability coefficient of the scores. The formula holds for any
-#'   reliability, so an alpha or an omega can be given here or as `reliability`
-#' @param reliability Alias of `icc`, for an alpha or an omega. Supply one of the two
+#' @param icc Reliability coefficient of the scores, read as an ICC. The formula holds for
+#'   any reliability, but give an alpha or an omega as `reliability`, because the check on
+#'   `icc_se` reads a coefficient given here as an absolute-agreement ICC
+#' @param reliability An alpha or an omega, in place of `icc`. Supply one of the two
 #' @param reliability_se Alias of `icc_se`
 #' @param icc_se_scale Scale of `icc_se`, `"raw"` (the default, the scale of the
 #'   coefficient) or `"bonett"` (the \eqn{\ln(1 - \rho)} scale). With `"bonett"`, the
@@ -105,11 +106,11 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'   a test-retest or inter-rater ICC it is the number of occasions or raters, and the
 #'   default 2 is right. For an alpha or an omega, set it to the number of items,
 #'   `n_items`, because the residual then has \eqn{(n - 1)(k - 1)} degrees of freedom. The
-#'   SEM itself does not depend on k
-#' @param icc_type Type of an ICC, as in [es_from_icc()], `"agreement"` (the default) or
-#'   `"consistency"`. It sets how the check on `icc_se` reads the standard error, and an
-#'   average-measures type is converted first (see Details). Leave it out for an alpha or
-#'   an omega
+#'   SEM itself does not depend on k, except for an average-measures ICC (see Details)
+#' @param icc_type Type of an ICC, as in [es_from_icc()], `"agreement"` (the default for a
+#'   coefficient given as `icc`) or `"consistency"`. It sets how the check on `icc_se` reads
+#'   the standard error, and an average-measures type is converted first (see Details).
+#'   Leave it out for an alpha or an omega given as `reliability`
 #'
 #' @details
 #' ## Standard error of the SEM
@@ -156,10 +157,10 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #'
 #' ## Checks
 #' A warning says when `icc_se` looks like a standard error on a transformed scale, above
-#' \eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha, an omega or a
-#' consistency ICC with `n_sample` known. An absolute-agreement ICC is checked against
-#' \eqn{1 - \rho} only, because its standard error stays large in any sample when raters
-#' differ systematically.
+#' \eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha or an omega
+#' given as `reliability`, or a consistency ICC, with `n_sample` known. An
+#' absolute-agreement ICC is checked against \eqn{1 - \rho} only, because its standard error
+#' stays large in any sample when raters differ systematically.
 #'
 #' The warning can misfire when the reliability comes from a much smaller sample than
 #' `sd`, and the value is always used as given
@@ -200,6 +201,10 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   }
   if (missing(icc_se)) icc_se <- NA_real_
   if (missing(n_sample)) n_sample <- NA_real_
+  # a size given as text or as a factor stops, naming the argument (jH-03 of the audit of
+  # 2026-11-15, as in es_from_cronbach_alpha())
+  if (!is.numeric(n_sample) && !is.logical(n_sample)) .size_or_na(n_sample)
+  if (!is.numeric(n_measurements) && !is.logical(n_measurements)) .size_or_na(n_measurements)
   # case and spaces folded before the check, as the other options (mM-01 of the audit of
   # 2026-11-07)
   icc_se_scale <- .fold_choice(icc_se_scale)
@@ -531,12 +536,13 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' @param n_measurements Number k of measurements behind the ICCs, needed by
 #'   `method = "fisher_tf"` only. One number for the pool (2 for a test-retest ICC), or
 #'   one per estimate when `x` is numeric
-#' @param pi_type How the prediction interval of an `rma` fit is built, passed to
-#'   `predict(x, pi.type = )`. `"riley"` (the default) uses a t distribution with k - 2
-#'   degrees of freedom (Higgins, Thompson & Spiegelhalter, 2009, and Riley et al.,
-#'   2011), and `"default"` the interval of metafor. The `"simple"` and `"t"` types of
-#'   metafor are accepted too, and the argument is ignored when `x` is numeric or the
-#'   output of `predict()`
+#' @param pi_type How the prediction interval of a fit is built, passed to
+#'   `predict(x, pi.type = )`. `"riley"` (the default) uses a t distribution, with k - 2
+#'   degrees of freedom for an `rma` fit of k studies (Higgins, Thompson & Spiegelhalter,
+#'   2009, and Riley et al., 2011). `"default"` gives the interval of metafor, and the
+#'   `"simple"` and `"t"` types of metafor are accepted too. The argument is ignored when
+#'   `x` is numeric or the output of `predict()`, and [reliability_backtransform()] gives
+#'   the degrees of freedom of an `rma.mv` fit
 #'
 #' @details
 #' ## The Bonett scale
@@ -577,6 +583,11 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' For an `rma` fit, the prediction interval follows `pi_type`, a t distribution with
 #' k - 2 degrees of freedom by default. With the 3 to 10 studies of a typical reliability
 #' pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}).
+#'
+#' Under `"riley"` metafor gives the t distribution the number of estimates minus 1 and
+#' minus 1 per variance component, so k - 2 for an `rma` fit. An `rma.mv` fit with two
+#' nested variances therefore has the number of estimates minus 3, and after `robust()` it
+#' has the degrees of freedom of the robust test minus 1 per variance component.
 #'
 #' On the Bonett scale its lower bound can also fall below the range of the coefficient,
 #' and it is returned as computed. With so few studies, report the observed range of the
@@ -764,9 +775,13 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 # extreme study):
 #   p_true  the proportion of populations whose TRUE value is beyond q, with the true
 #           values normal around mu with SD tau (Mathur & VanderWeele 2019);
-#   p_new   the probability for a NEW population, which adds the uncertainty of mu:
-#           t with k - 2 df under pi_type = "riley" (the prediction interval's
-#           distribution), normal otherwise;
+#   p_new   the probability for a NEW population, which adds the uncertainty of mu, under
+#           the distribution of the prediction interval the same row returns: its SD
+#           (pi.se) and its df (pi.ddf, normal when metafor gives none) are read from
+#           predict(fit, pi.type = pi_type). k - 2 was right for an rma fit only: an rma.mv
+#           fit takes one df off per variance component, and robust() starts from its own
+#           df (jH-01 of the audit of 2026-11-15: 18 df beside an interval on 1.89, so a
+#           threshold at the lower bound of the 95% interval gave 0.9999, not 0.975);
 #   p_cal   the share of calibrated estimates beyond q (Wang & Lee 2019): each estimate
 #           shrunk towards mu by sqrt(tau2 / (tau2 + vi)). No normality assumption, but
 #           it moves in steps of 1/k. NA for an rma.mv fit (several variance components).
@@ -788,9 +803,18 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
   } else {
     ifelse(q == mu, 0.5, as.numeric(if (below) mu < q else mu > q))
   }
-  df <- if (identical(tolower(pi_type), "riley")) k - 2L else Inf
-  sd_new <- sqrt(tau2 + se^2)
-  p_new <- if (df >= 1) side(stats::pt((q - mu) / sd_new, df)) else rep(NA_real_, length(q))
+  pred <- try(stats::predict(fit, pi.type = pi_type), silent = TRUE)
+  p_new <- rep(NA_real_, length(q))
+  if (!inherits(pred, "try-error") && length(pred$pi.se) == 1L && is.finite(pred$pi.se) &&
+      pred$pi.se > 0) {
+    df <- if (is.null(pred$pi.ddf)) Inf else as.numeric(pred$pi.ddf)[1]
+    z <- (q - mu) / as.numeric(pred$pi.se)
+    if (!is.finite(df)) {
+      p_new <- side(stats::pnorm(z))
+    } else if (df > 0) {
+      p_new <- side(stats::pt(z, df))
+    }
+  }
   p_cal <- rep(NA_real_, length(q))
   if (!multi && !is.null(fit$yi) && !is.null(fit$vi) && length(fit$yi) == length(fit$vi)) {
     yi <- as.numeric(fit$yi)
@@ -875,8 +899,8 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #'   `icc_to_es`. `"bonett"` (the default), `"hakstian_whalen"`, `"raw"` or, for an ICC,
 #'   `"fisher_tf"`
 #' @param pi_type Prediction interval, as in [reliability_backtransform()]. `"riley"` (the
-#'   default) uses a t distribution with k - 2 degrees of freedom, and `"default"`,
-#'   `"simple"` or `"t"` are those of metafor
+#'   default) uses a t distribution, with k - 2 degrees of freedom for an `rma` fit, and
+#'   `"default"`, `"simple"` or `"t"` are those of metafor
 #' @param n_measurements Number of measurements behind the ICCs, one number for the pool (2
 #'   for a test-retest ICC). It is needed by `method = "fisher_tf"`, because the
 #'   transformation depends on it
@@ -888,7 +912,7 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #' | Column | Share | Notes |
 #' |---|---|---|
 #' | `p_above` | Populations in which the true coefficient reaches the threshold | True values normal on the analysis scale (Mathur and VanderWeele, 2019). One extreme study inflates tau and lowers this share |
-#' | `p_above_new` | Probability that a new population reaches it, with the uncertainty of the pooled mean | t with k - 2 degrees of freedom under `pi_type = "riley"`, normal otherwise |
+#' | `p_above_new` | Probability that a new population reaches it, with the uncertainty of the pooled mean | The distribution of the prediction interval returned on the same row (see `pi_type`) |
 #' | `p_above_calibrated` | Calibrated study estimates at or above the threshold | No normality assumed, but steps of 1/k, so not to be read below about ten studies (Wang and Lee, 2019, and Mathur and VanderWeele, 2020) |
 #'
 #' The calibrated estimates are shrunk towards the pooled mean by
@@ -1139,8 +1163,10 @@ alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NUL
 #' Check whether reported reliabilities bunch just above a cut-off
 #'
 #' Counts the reported coefficients just below and just above conventional cut-offs (0.70,
-#' 0.80, 0.90). It compares the share above with the share that the local density of the
-#' values predicts, as in the caliper test of Gerber and Malhotra (2008).
+#' 0.80, 0.90). It extends the caliper test of Gerber and Malhotra (2008).
+#'
+#' The share above is compared with the share that the local density of the values
+#' predicts, not with one half
 #'
 #' An excess just above a cut-off is the signature of selective reporting, of rounding up,
 #' or of scales revised until they pass. A funnel plot cannot see this selection in a
@@ -1183,9 +1209,9 @@ alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NUL
 #' | Limit | Why |
 #' |---|---|
 #' | Why values bunch above a cut-off | Selective reporting, rounding up, a value copied from a manual and instruments revised until they pass all give the same count |
-#' | Anything with few values | The test needs tens of values in the windows, so it has little power in a review of one instrument. A window with fewer than `min_count` values is flagged in `note`, with a warning |
+#' | Anything with few values | The test needs tens of values in the windows, so it has little power in a review of one instrument. Fewer than `min_count` values in the two windows together are flagged in `note`, with a warning |
 #' | A bias of the pooled estimate | The count is about the reported values, not their weights or the pooled mean |
-#' | Anything when the flanking windows are empty | The slope of the density cannot be estimated, and \eqn{p_0} is `NA` |
+#' | Anything when a flanking window is empty | The slope of the density cannot be estimated, and \eqn{p_0} is `NA` |
 #'
 #' Values with two decimals are counted where they are printed. A spreadsheet that stores
 #' 0.80 as 0.8 does not change the count, because 0.8 rounds to 0.80.

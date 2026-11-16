@@ -240,8 +240,8 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'
 #' @examples
 #' es_from_means_se(
-#'   mean_exp = 42, mean_se_exp = 11,
-#'   mean_nexp = 42, mean_se_nexp = 15,
+#'   mean_exp = 48, mean_se_exp = 2.8,
+#'   mean_nexp = 42, mean_se_nexp = 2.5,
 #'   n_exp = 43, n_nexp = 34
 #' )
 es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_exp, n_nexp,

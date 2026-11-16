@@ -49,7 +49,11 @@
 .label_words <- function(x, digits = FALSE) {
   s <- tolower(trimws(as.character(x)))
   s <- chartr(.icc_accented, "aaaaeeeeiiiooouuuucn", s)
-  s <- gsub(paste0("['`", intToUtf8(0x2019), "]s\\b"), "", s, perl = TRUE)
+  # The s of a possessive goes when no letter or digit follows it. "\\b" kept it before
+  # "_", a word character for PCRE, so "cronbach's_alpha" split into 'cronbach', 's',
+  # 'alpha' and was unread where "cronbach's alpha" is read (Q-F2-3 of the audit of
+  # 2026-11-07b, decided in the audit of 2026-11-15).
+  s <- gsub(paste0("['`", intToUtf8(0x2019), "]s(?![a-z0-9])"), "", s, perl = TRUE)
   if (!isTRUE(digits)) s <- gsub("[0-9]", "", s)
   lapply(strsplit(s, if (isTRUE(digits)) "[^a-z0-9]+" else "[^a-z]+"),
          function(w) w[!is.na(w) & nzchar(w)])

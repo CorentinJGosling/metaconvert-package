@@ -202,7 +202,7 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 #'   sample or the square root of the R-squared of the model. Both bias the effect size and
 #'   its standard error without changing the p-value, so no check can detect the error
-#' @param n_cov_ancova Number of covariates in the ANCOVA model
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -275,6 +275,10 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  # an omitted covariate count is 0, as a blank cell in convert_df() and on the 16 ANCOVA
+  # routes (audit 2026-11-15, jE-03)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("n_exp", "n_nexp", "plot_ancova_mean_exp", "plot_ancova_mean_nexp",

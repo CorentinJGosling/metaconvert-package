@@ -24,7 +24,8 @@ psychometric measures (prop, alpha, omega, icc, sem), for which
 
 \item{type_of_measure}{Input data to include. \code{"natural"} (the default) includes the input
 data from which \code{measure} is estimated directly, and \code{"natural+converted"} also those
-that metaConvert converts into \code{measure}}
+that metaConvert converts into \code{measure}. With \code{measure = "all"} every type of input
+data is listed under both settings}
 
 \item{name}{Name of the file to create, without its extension (default
 \code{"mcv_input_data"}). It is ignored when \code{extension = "data.frame"}}
@@ -54,6 +55,10 @@ measures estimated or converted from each.
 Each row of the table is one type of input data. The table is designed to be used with
 the tables at \url{https://metaconvert.org/input.html}. These give the exact combination of
 input data that each method requires.
+
+A median with quartiles or a range, and an odds ratio without its standard error, are
+converted into every measure they give. For a single measure they are therefore listed
+only under \code{type_of_measure = "natural+converted"}.
 \subsection{Extension}{
 
 With the default \code{extension = "data.frame"}, the table is returned in R and no file is

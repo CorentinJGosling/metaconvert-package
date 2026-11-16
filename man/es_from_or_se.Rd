@@ -43,7 +43,10 @@ other columns}
 \item{n_controls}{Number of controls (participants without the event) in the two
 groups together}
 
-\item{n_sample}{Total number of participants}
+\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
+Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}. With one
+group size, or with one of \code{n_cases} and \code{n_controls}, it gives the other one for the
+conversion into a risk ratio}
 
 \item{or_to_rr}{Formula that converts the odds ratio into a risk ratio (see Details)}
 
@@ -86,8 +89,8 @@ error (Cooper et al., 2019)
 
 \subsection{Risk ratio}{\tabular{lll}{
    \code{or_to_rr} \tab Inputs needed \tab Method \cr
-   \code{"metaumbrella_cases"} (default) \tab \code{or}, \code{logor_se}, \code{n_cases}, \code{n_controls} \tab Reconstruction of the 2x2 table, as in the metaumbrella package \cr
-   \code{"metaumbrella_exp"} \tab \code{or}, \code{logor_se}, \code{n_exp}, \code{n_nexp} \tab Reconstruction of the 2x2 table, as in the metaumbrella package \cr
+   \code{"metaumbrella_cases"} (default) \tab \code{or}, \code{logor_se}, \code{n_cases}, \code{n_controls} \tab Reconstruction of the 2x2 table (see below) \cr
+   \code{"metaumbrella_exp"} \tab \code{or}, \code{logor_se}, \code{n_exp}, \code{n_nexp} \tab Reconstruction of the 2x2 table (see below) \cr
    \code{"grant"} \tab \code{or}, \code{logor_se}, \code{baseline_risk} \tab Formula of Zhang and Yu (1998) \cr
    \code{"transpose"} \tab \code{or}, \code{logor_se} \tab Odds ratio taken as the risk ratio \cr
    \code{"dipietrantonj"} \tab \code{or}, \code{logor_se}, \code{n_exp}, \code{n_nexp} \tab Reconstruction of the 2x2 table (Di Pietrantonj, 2006) \cr
@@ -95,18 +98,22 @@ error (Cooper et al., 2019)
 
 \subsection{Reconstruction of the table (\code{"metaumbrella_cases"}, \code{"metaumbrella_exp"})}{
 
-The function searches the 2x2 tables with these margins that give back the odds ratio
-and its precision as entered, each value to the rounding of its decimals. A standard
-error is read as the Woolf one, and a p-value as that of a Wald, Pearson, Fisher or
-likelihood ratio test.
+The search starts from that of the metaumbrella package (Gosling et al., 2023). It keeps
+only the 2x2 tables with these margins that give back the odds ratio and its precision
+as entered, each value to the rounding of its own decimals.
 
-An interval can come from the Woolf, exact or profile likelihood method. The exact
-interval is read with the sample odds ratio or with the conditional maximum likelihood
-estimate.
+A standard error is read as the Woolf one, and a p-value as that of a Wald, Pearson,
+Fisher or likelihood ratio test. An interval can come from the Woolf, exact or profile
+likelihood method, and the exact interval is read with the sample odds ratio or with the
+conditional maximum likelihood estimate.
 
-When these tables give risk ratios more than 10\% apart, or when no table gives the
-values back, the risk ratio is \code{NA} and a warning says why. No table gives back an
-adjusted odds ratio or one converted from another measure.
+A standard error computed from a confidence interval is not a printed value, and no
+table gives it back. Enter the interval itself (\code{or_ci_lo}, \code{or_ci_up}).
+
+When these tables give risk ratios more than 10\% apart, when no table gives the values
+back, or when a margin is too large for the search, the risk ratio is \code{NA} and a warning
+says why. The search assumes a crude odds ratio, so an adjusted odds ratio or one
+converted from another measure is often given back by no table.
 
 Otherwise the function keeps the table where the standard error is closest to the
 reported one. The risk ratio is read off that table, and its standard error is rescaled
@@ -152,7 +159,7 @@ carries the odds ratio and its standard error over unchanged.
 \subsection{Formulas of Di Pietrantonj (\code{"dipietrantonj"})}{
 
 The option rebuilds the 2x2 table from the 95\% CI of the odds ratio, with the formulas
-of Di Pietrantonj (2006)
+of Di Pietrantonj (2006) discussed by Veroniki et al. (2013)
 }
 
 }
@@ -170,7 +177,7 @@ The risk difference and the NNT need \code{baseline_risk} (br in the formulas)
    \code{"bonett"} (default) \tab \code{or}, \code{logor_se}, \code{n_sample}, the 2x2 margins \tab Bonett and Price (2005) \cr
    \code{"pearson"} \tab \code{or}, \code{logor_se} \tab Pearson (1900) \cr
    \code{"digby"} \tab \code{or}, \code{logor_se} \tab Digby (1983) \cr
-   \code{"lipsey_cooper"} \tab \code{or}, \code{logor_se}, \code{n_exp}, \code{n_nexp} \tab Cooper et al. (2019) \cr
+   \code{"lipsey_cooper"} \tab \code{or}, \code{logor_se}, \code{n_exp} and \code{n_nexp}, or \code{n_sample} alone for two equal groups \tab Cooper et al. (2019) \cr
 }
 
 
@@ -244,8 +251,6 @@ es_from_or_se(or = 2.12, logor_se = 0.242, n_exp = 120, n_nexp = 44, n_cases = 6
 }
 \references{
 Bonett, Douglas G. and Robert M. Price. (2005). Inferential Methods for the Tetrachoric Correlation Coefficient. Journal of Educational and Behavioral Statistics 30:213-25.
-
-Bonett, D. G., & Price, R. M. (2007). Statistical inference for generalized Yule coefficients in 2* 2 contingency tables. Sociological methods & research, 35(3), 429-446.
 
 Cooper, H., Hedges, L. V., & Valentine, J. C. (Eds.). (2019). The handbook of research synthesis and meta-analysis. Russell Sage Foundation.
 

@@ -6,7 +6,7 @@
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 #'   sample or the square root of the R-squared of the model. Both bias the effect size and
 #'   its standard error without changing the p-value, so no check can detect the error
-#' @param n_cov_ancova Number of covariates in the ANCOVA model
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -65,6 +65,10 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  # an omitted covariate count is 0, as a blank cell in convert_df() and on the 16 ANCOVA
+  # routes (audit 2026-11-15, jE-03)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("ancova_t", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
                           "smd_to_cor", "smd_var", "reverse_ancova_t"),
@@ -95,7 +99,7 @@ es_from_ancova_t <- function(ancova_t, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 #'   sample or the square root of the R-squared of the model. Both bias the effect size and
 #'   its standard error without changing the p-value, so no check can detect the error
-#' @param n_cov_ancova Number of covariates in the ANCOVA model
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -150,6 +154,8 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0   # as convert_df() reads a blank (jE-03)
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("ancova_f", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
                           "smd_to_cor", "smd_var", "reverse_ancova_f"),
@@ -181,7 +187,7 @@ es_from_ancova_f <- function(ancova_f, cov_outcome_r, n_cov_ancova, n_exp, n_nex
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 #'   sample or the square root of the R-squared of the model. Both bias the effect size and
 #'   its standard error without changing the p-value, so no check can detect the error
-#' @param n_cov_ancova Number of covariates in the ANCOVA model
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -239,6 +245,8 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0   # as convert_df() reads a blank (jE-03)
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # every per-row argument recycled before qt() can recycle the p-value silently
   # (audit 2026-11-02b MAIN-01)
   .recycle_present_args(c("ancova_t_pval", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
@@ -275,7 +283,7 @@ es_from_ancova_t_pval <- function(ancova_t_pval, cov_outcome_r, n_cov_ancova, n_
 #'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 #'   sample or the square root of the R-squared of the model. Both bias the effect size and
 #'   its standard error without changing the p-value, so no check can detect the error
-#' @param n_cov_ancova Number of covariates in the ANCOVA model
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -333,6 +341,8 @@ es_from_ancova_f_pval <- function(ancova_f_pval, cov_outcome_r, n_cov_ancova, n_
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0   # as convert_df() reads a blank (jE-03)
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # every per-row argument recycled before qt() can recycle the p-value silently
   # (audit 2026-11-02b MAIN-01)
   .recycle_present_args(c("ancova_f_pval", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",

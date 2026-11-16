@@ -59,7 +59,7 @@ Convert means and 95\% CIs into variability ratios
 }
 \details{
 The function converts the 95\% CI of each mean into a standard error, then computes the
-effect sizes as \code{\link[=es_variab_from_means_se]{es_variab_from_means_se()}}
+effect sizes as \code{\link[=es_variab_from_means_se]{es_variab_from_means_se()}} (Senior et al., 2020)
 \deqn{SE = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, n - 1)}}
 }
 \examples{

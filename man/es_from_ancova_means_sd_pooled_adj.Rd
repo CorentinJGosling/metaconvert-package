@@ -30,7 +30,7 @@ of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
 sample or the square root of the R-squared of the model. Both bias the effect size and
 its standard error without changing the p-value, so no check can detect the error}
 
-\item{n_cov_ancova}{Number of covariates in the ANCOVA model}
+\item{n_cov_ancova}{Number of covariates in the ANCOVA model, 0 when missing}
 
 \item{n_exp}{Number of participants in the exposed group}
 

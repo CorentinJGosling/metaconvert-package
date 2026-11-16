@@ -49,7 +49,10 @@ n_controls}}
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants}
+\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
+Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}.
+With one group size, or with one of \code{n_cases} and \code{n_controls}, it gives the
+other one for the conversion into a risk ratio}
 
 \item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
 \code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
@@ -85,15 +88,15 @@ Convert an odds ratio and its p-value
 \details{
 The function computes the standard error of the log odds ratio from its p-value
 (Cochrane Handbook, section 6.3.2), then the effect sizes as \code{\link[=es_from_or_se]{es_from_or_se()}}
-\deqn{logor\_se = \left|\frac{\log(or)}{qnorm(or\_pval / 2, lower.tail = FALSE)}\right|}
+\deqn{logor\_se = \left|\frac{\log(or)}{qnorm(or\_pval / 2, lower.tail = FALSE)}\right|}{logor_se = abs(log(or) / qnorm(or_pval / 2, lower.tail = FALSE))}
 }
 \examples{
+# 30 of 100 against 15 of 100: with 45 cases and 155 controls, this odds ratio and its
+# p-value give back that table, and the risk ratio is read off it
 es_or <- es_from_or_pval(
-  or = 3.51, or_pval = 0.001,
-  n_cases = 12, n_controls = 68
+  or = 2.43, or_pval = 0.012,
+  n_cases = 45, n_controls = 155
 )
-# No 2x2 table of 12 cases and 68 controls gives back this odds ratio and p-value, so the
-# risk ratio is NA and a warning says so
 # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
 # says so), and the risk difference and the NNT are NA without baseline_risk.
 }

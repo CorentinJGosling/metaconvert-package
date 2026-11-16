@@ -18,7 +18,8 @@ es_from_rr_ci(
   n_controls,
   rr_to_or = "metaumbrella",
   max_asymmetry = 10,
-  reverse_rr
+  reverse_rr,
+  n_sample
 )
 }
 \arguments{
@@ -57,6 +58,9 @@ together (see \code{n_cases})}
 checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)}
 
 \item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{n_sample}{Total number of participants. With one group size, or with one of
+\code{n_cases} and \code{n_controls}, it gives the other one for the conversion into an odds ratio}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -89,12 +93,12 @@ then comes from the upper half of the interval and needs the risk ratio itself
 \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr)}{qnorm(0.975)}}
 }
 \examples{
+# 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
+# interval give back that table, and the odds ratio is read off it
 es_from_rr_ci(
-  rr = 1, rr_ci_lo = 0.5, rr_ci_up = 2,
-  n_cases = 42, n_controls = 38, baseline_risk = 0.08
+  rr = 2.64, rr_ci_lo = 1.35, rr_ci_up = 5.13,
+  n_cases = 40, n_controls = 360, baseline_risk = 0.055
 )
-# No 2x2 table of 42 cases and 38 controls gives back this risk ratio and interval, so the
-# odds ratio is NA and a warning says so
 }
 \references{
 Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.

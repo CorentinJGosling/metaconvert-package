@@ -78,11 +78,11 @@ If you have not yet registered your protocol, metaConvert can help you choose *a
 - start by determining the effect size measure (SMD, OR, RR, etc.) you plan to estimate
 - then, identify all types of input data that can be used to estimate this effect size measure
 ```{r, eval = FALSE}
-see_input_data(measure = "or")
+see_input_data(measure = "or", type_of_measure = "natural+converted")
 ```
 
 ```{r, echo=FALSE}
-show_table(see_input_data(measure = "or", type_of_measure = "natural", extension="data.frame"), options = list(  
+show_table(see_input_data(measure = "or", type_of_measure = "natural+converted", extension="data.frame"), options = list(  
     scrollX = TRUE,
     dom = c('t'),
     scrollY = "300px", 

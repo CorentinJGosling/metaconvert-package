@@ -11,7 +11,10 @@
 #'
 #' @param x A data frame with one row per comparison and the columns of
 #'   [data_extraction_sheet()]
-#' @param measure Effect size measure to estimate. The 23 measures are listed in Details
+#' @param measure Effect size measure to estimate, one of the 23 listed in Details. Under the
+#'   name of a ratio (`"or"`, `"rr"`, `"irr"`, `"hr"`) the effect size and its CI are on the
+#'   natural scale, under the name of its log (`"logor"`, `"logrr"`, `"logirr"`, `"loghr"`)
+#'   on the log scale, and the standard error is that of the log under both names
 #' @param main_es If `TRUE` (the default), the function keeps one main effect size per
 #'   row. If `FALSE`, every method that applies gives its own row
 #' @param split_adjusted If `TRUE` (the default), crude and adjusted effect sizes are
@@ -118,10 +121,11 @@
 #' @param unit_type Unit of the `unit_increase_iv` column under `cor_to_smd = "mathur"`.
 #'   `"raw_scale"` (the default) is the raw unit of the independent variable and `"sd"`
 #'   its SD
-#' @param max_asymmetry Tolerance, in percent, for the asymmetry between the two halves
-#'   of a reported 95% CI (default 50). An asymmetric interval is flagged, never
-#'   modified. The intervals of an ICC, an SEM and an SDC are not checked, because
-#'   their exact form is asymmetric
+#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
+#'   between its two half-widths in percent of their mean, on the log scale for a ratio
+#'   (default 50). An interval more asymmetric than this and than the rounding of its printed
+#'   values allows is flagged, never modified. The intervals of an ICC, an SEM and an SDC are
+#'   not checked, because their exact form is asymmetric
 #' @param verbose If `TRUE` (the default), the function prints messages. Set it to
 #'   `FALSE` only after reading them once
 #' @param correct_inputs If `TRUE` (the default), invalid input values (a negative SD,
@@ -376,12 +380,13 @@
 #'
 #' ## Standardizing SD of two groups (`pool_sd`)
 #'
-#' `pool_sd = FALSE` is the \eqn{d_{ppc1}} of Morris (2008), from Becker (1988). Each arm
-#' is standardized by its own SD, with no assumption on the two SDs.
+#' `pool_sd = FALSE` standardizes each arm by its own SD, with no assumption on the two
+#' SDs. Under `pre_post_to_smd = "bonett"` it is the \eqn{d_{ppc1}} of Morris (2008), from
+#' Becker (1988).
 #'
-#' `pool_sd = TRUE` gives his \eqn{d_{ppc2}}. Morris recommends it because it is more
-#' efficient, but it assumes equal true SDs in the two arms, as randomization implies at
-#' baseline.
+#' `pool_sd = TRUE` uses one SD pooled across the arms and assumes equal true SDs in the
+#' two arms, as randomization implies at baseline. Under `"bonett"` it is his
+#' \eqn{d_{ppc2}}, and Morris recommends it because it is more efficient.
 #'
 #' ## Means reported with different kinds of dispersion
 #'
@@ -1135,6 +1140,18 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else {
     exp <- FALSE
   }
+  # The 2x2 table behind an odds ratio or a risk ratio is rebuilt only to convert the one into
+  # the other, and only some measures read the converted ratio (.or_rr_fit_needed(),
+  # R/internal_or_rr_fit.R): under the others the routes skip the reconstruction, its cost and
+  # its refusals (interface I-3 of the audit of 2026-11-15, jI-04 / jI-07), as they skip the
+  # tetrachoric correlation above. Restored on exit.
+  .fit_needed <- .or_rr_fit_needed(measure)
+  .old_skip_or <- get0("skip_or_to_rr", envir = .mcv_notices, ifnotfound = FALSE)
+  .old_skip_rr <- get0("skip_rr_to_or", envir = .mcv_notices, ifnotfound = FALSE)
+  assign("skip_or_to_rr", !isTRUE(.fit_needed[["or_to_rr"]]), envir = .mcv_notices)
+  assign("skip_rr_to_or", !isTRUE(.fit_needed[["rr_to_or"]]), envir = .mcv_notices)
+  on.exit(assign("skip_or_to_rr", .old_skip_or, envir = .mcv_notices), add = TRUE)
+  on.exit(assign("skip_rr_to_or", .old_skip_rr, envir = .mcv_notices), add = TRUE)
 
   # An omitted n_cov_ancova on a row that carries adjusted input means q = 0 (no
   # covariate beyond the grouping factor), the reading .es_from_d() documents for a
@@ -1195,6 +1212,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
             "column is not read, and the argument is used.", call. = FALSE)
     names(x)[match(.shadowed, names(x))] <- paste0(".mcv_set_aside_", .shadowed)
   }
+  # The refusals of the 2x2 reconstruction behind a printed odds ratio or risk ratio are kept
+  # here rather than shown route by route: one warning per direction, formula and cause is
+  # written after the routes, on the rows that no route gives the measure requested
+  # (interface I-2 of the audit of 2026-11-15, jI-07: the warning announced an RR of NA on
+  # rows whose RR summary() takes from another route). See .or_rr_fit_refused().
+  .fit_col <- .fit_refusal_collector()
   withCallingHandlers({
   # SMD ----------------------------------------------
   # n_sample completes a missing arm (one arm and n_sample, or n_sample alone read as two
@@ -2211,7 +2234,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_exp = n_exp, n_nexp = n_nexp,
     reverse_means_variability = reverse_means_variability
   ))
-  }, warning = .route_warning_filter())
+  }, mcv_row_warning = .fit_col$handler, warning = .route_warning_filter())
   if (length(.shadowed)) {
     names(x)[match(paste0(".mcv_set_aside_", .shadowed), names(x))] <- .shadowed
   }
@@ -2646,19 +2669,29 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # the input note below, the guidance and the CI-width check of summary(). The note used to
   # restate the route's conditions inside the input checks, before the checks that clear the
   # group sizes, and announced standard errors the route did not compute (kB-01, kB-02, kM-02).
+  # Since the audit of 2026-11-15 (interface I-1) the record holds every user value, with its
+  # standard error or without, and the scopes the measure does not read (sem reads no user
+  # route, dw and its kin no adjusted one) are said in it.
+  .in_hier <- function(route) any(vapply(res, function(fr) route %in% fr$info_used, logical(1)))
   .uns <- .user_no_se_table(
     list(crude = es_user_crude, adjusted = es_user_adj),
-    in_pool = list(crude = TRUE,
-                   adjusted = any(vapply(res, function(fr) "user_input_adj" %in% fr$info_used,
-                                         logical(1)))),
+    in_pool = list(crude = .in_hier("user_input_crude"), adjusted = .in_hier("user_input_adj")),
     bad_row = .method_bad_row)
   .uns_note <- .user_no_se_notes(.uns, x)
-  for (k in which(nzchar(.uns_note))) {
-    i <- .uns$row[k]
-    validation$issues[i] <- if (nzchar(validation$issues[i])) {
-      paste(validation$issues[i], .uns_note[k], sep = "; ")
-    } else .uns_note[k]
+  # The rows a cohen_d, hedges_g or cohen_d_adj column read as two groups of n_sample / 2
+  # (maintainer's answer QJ11 of 2026-11-16, audit jA-11), as the note of a user value says
+  .split_note <- .native_split_notes(
+    list(cohen_d = es_cohen_d, hedges_g = es_hedges_g, cohen_d_adj = es_cohen_d_adj), res, measure)
+  .add_issue <- function(i, msg) {
+    validation$issues[i] <<- if (nzchar(validation$issues[i])) {
+      paste(validation$issues[i], msg, sep = "; ")
+    } else msg
   }
+  for (k in which(nzchar(.uns_note))) .add_issue(.uns$row[k], .uns_note[k])
+  for (k in seq_len(nrow(.split_note))) .add_issue(.split_note$row[k], .split_note$note[k])
+  # The refusals of the 2x2 reconstruction (interface I-2), said once, on the rows without an
+  # estimate of the measure requested
+  .fit_refused <- .or_rr_fit_refused(.fit_col$get(), res, measure, split_adjusted)
   class(res) <- "metaConvert"
   attr(res, "raw_data") <- x
   attr(res, "exp") <- exp
@@ -2682,8 +2715,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # per row, the formula-option cells that could not be read ("" when none): such a row
   # gives no effect size (decision Q3), for summary()'s flags and guidance to name
   attr(res, "method_cell_unreadable") <- .method_bad_txt
-  # the user values without a usable standard error and what the route made of them (above)
+  # every user value and what the route made of it (above; the name is that of the record of
+  # the values without a usable standard error, which it extends)
   attr(res, "user_no_se") <- .uns
+  # the refusals of the 2x2 reconstruction behind an odds ratio or a risk ratio (above)
+  attr(res, "or_rr_fit_refused") <- .fit_refused
   attr(res, "alpha_to_es") <- alpha_to_es
   attr(res, "omega_to_es") <- omega_to_es
   attr(res, "icc_to_es") <- icc_to_es
@@ -2770,3 +2806,125 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 # start_time <- Sys.time()
 # end_time <- Sys.time()
 # end_time - start_time
+
+# ---- The refusals of the 2x2 reconstruction (interface I-2 of the audit of 2026-11-15) -----
+#
+# The OR and RR routes, the user routes included (.mcv_remap_rows()), signal each refusal of the
+# table behind a printed ratio as an mcv_row_warning whose record has kind "or_rr_fit" (row,
+# route, direction, method, cause; R/internal_or_rr_fit.R). convert_df() keeps them while the
+# routes run, then .or_rr_fit_refused() writes one warning per direction, formula and cause, on
+# the rows that no route gives the measure requested, naming the route of each row by its method
+# name. Before, each route warned on its own rows, "The risk ratio is returned as NA" on rows
+# whose risk ratio summary() took from the 2x2 cells, and under measures that do not read the
+# converted ratio (jI-07); the user routes named the rank of the row among those of its type
+# (jC-04).
+.fit_refusal_collector <- function() {
+  kept <- list()
+  list(
+    handler = function(w) {
+      rec <- w$record
+      if (is.data.frame(rec) && nrow(rec) && "kind" %in% names(rec) &&
+          all(rec$kind %in% "or_rr_fit")) {
+        kept[[length(kept) + 1L]] <<- list(rec = rec, build = w$build)
+        invokeRestart("muffleWarning")
+      }
+    },
+    get = function() kept)
+}
+
+# The method name of a route, as info_used and the hierarchy name it ("es_from_or_ci" ->
+# "or_ci"); the user routes give theirs ("user_input_crude").
+.fit_route_name <- function(route) {
+  route <- as.character(route)
+  ifelse(is.na(route), NA_character_, sub("^es_from_", "", route))
+}
+
+# `kept`: the refusals .fit_refusal_collector() kept; `frames`: the routes of the hierarchy, after
+# the rows of an unreadable formula cell were blanked. The scope of a route is that summary()
+# gives it (a name holding "adj" or "ancova" is adjusted); under split_adjusted = FALSE every route
+# competes for a row. Returns every refusal, one line per row, route, direction, formula and cause
+# (0 lines when none): attr(<metaConvert>, "or_rr_fit_refused"), which summary()'s guidance reads.
+.or_rr_fit_refused <- function(kept, frames, measure, split_adjusted) {
+  empty <- data.frame(row = integer(0), scope = character(0), route = character(0),
+                      direction = character(0), method = character(0), cause = character(0),
+                      stringsAsFactors = FALSE)
+  if (!length(kept)) return(empty)
+  refs <- do.call(rbind, lapply(seq_along(kept), function(i) {
+    r <- kept[[i]]$rec
+    col <- function(nm) if (nm %in% names(r)) as.character(r[[nm]]) else rep(NA_character_, nrow(r))
+    data.frame(row = as.integer(r$row), route = .fit_route_name(col("route")),
+               direction = col("direction"), method = col("method"), cause = col("cause"),
+               .k = i, stringsAsFactors = FALSE)
+  }))
+  adj_route <- function(rt) grepl("adj", rt, fixed = TRUE) | grepl("ancova", rt, fixed = TRUE)
+  refs$scope <- ifelse(adj_route(refs$route), "adjusted", "crude")
+  refs <- refs[!duplicated(refs[c("row", "route", "direction", "method", "cause")]), , drop = FALSE]
+  # which rows some route gives the measure requested, per scope, as summary() reads it (an NNT
+  # may stand without its standard error)
+  n <- max(vapply(frames, nrow, integer(1)))
+  has <- list(crude = rep(FALSE, n), adjusted = rep(FALSE, n))
+  for (fr in frames) {
+    v <- suppressWarnings(.extract_es(fr, measure, exp = FALSE))
+    ok <- is.finite(suppressWarnings(as.numeric(v$value))) &
+      (measure == "nnt" | is.finite(suppressWarnings(as.numeric(v$se_value))))
+    sc <- if (any(adj_route(unique(fr$info_used)))) "adjusted" else "crude"
+    has[[sc]] <- has[[sc]] | ok
+  }
+  est <- if (isTRUE(split_adjusted)) {
+    ifelse(refs$scope == "adjusted", has$adjusted[refs$row], has$crude[refs$row])
+  } else (has$crude | has$adjusted)[refs$row]
+  say <- refs[!est, , drop = FALSE]
+  rows_txt <- function(r) {
+    r <- sort(unique(r))
+    paste0(if (length(r) == 1L) "row " else "rows ", paste(r, collapse = ", "))
+  }
+  for (g in unique(paste(say$direction, say$method, say$cause, sep = "\r"))) {
+    s <- say[paste(say$direction, say$method, say$cause, sep = "\r") == g, , drop = FALSE]
+    # One warning per direction, formula and cause, unless the refusals of the group do not
+    # say the same thing of the same rows (the refusal of a value read from its standard error
+    # adds a sentence, a rotation names its margins): then one per text.
+    rows <- sort(unique(s$row))
+    txt <- vapply(unique(s$.k), function(k) kept[[k]]$build(rows), character(1))
+    for (t in unique(txt)) {
+      st <- s[s$.k %in% unique(s$.k)[txt == t], , drop = FALSE]
+      msg <- kept[[st$.k[1]]]$build(sort(unique(st$row)))
+      by_route <- vapply(unique(st$route), function(rt) {
+        sprintf("'%s' (%s)", rt, rows_txt(st$row[st$route == rt]))
+      }, character(1))
+      warning(paste0(msg, " Route", if (length(by_route) > 1L) "s" else "", ": ",
+                     paste(by_route, collapse = ", "), "."), call. = FALSE)
+    }
+  }
+  out <- refs[c("row", "scope", "route", "direction", "method", "cause")]
+  rownames(out) <- NULL
+  out
+}
+
+# The note of a cohen_d, hedges_g or cohen_d_adj row read as two groups of n_sample / 2
+# (maintainer's answer QJ11 of 2026-11-16, audit jA-11): the standard error, and under r and z
+# the correlation too, assume two equal groups, which the note of the same value entered by the
+# user already said (Q6). On a row the route gives the measure requested, from the attribute the
+# route sets (attr(, "arms_from_n_sample"), see .smd_native_arms()). `frames`: the three route
+# frames as returned; `hier`: the routes of the hierarchy (a route outside it gives nothing).
+.native_split_notes <- function(frames, hier, measure) {
+  out <- data.frame(row = integer(0), note = character(0), stringsAsFactors = FALSE)
+  in_hier <- vapply(hier, function(fr) as.character(unique(fr$info_used)[1]), character(1))
+  for (col in names(frames)) {
+    fr <- frames[[col]]
+    split <- attr(fr, "arms_from_n_sample")
+    k <- match(col, in_hier)
+    if (is.null(split) || !any(split %in% TRUE) || is.na(k)) next
+    v <- suppressWarnings(.extract_es(hier[[k]], measure, exp = FALSE))
+    ok <- split %in% TRUE & is.finite(suppressWarnings(as.numeric(v$value))) &
+      is.finite(suppressWarnings(as.numeric(v$se_value)))
+    if (!any(ok)) next
+    what <- if (measure %in% c("r", "z")) {
+      "its standard error and the correlation converted from it assume"
+    } else "its standard error assumes"
+    out <- rbind(out, data.frame(row = which(ok), note = paste0(
+      "[INFO] '", col, "' is read with 'n_sample' alone: ", what, " two groups of n_sample / 2, ",
+      "the smallest standard error this total allows - enter 'n_exp' and 'n_nexp' if the ",
+      "study reports them"), stringsAsFactors = FALSE))
+  }
+  out
+}
