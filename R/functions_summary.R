@@ -338,6 +338,7 @@
 #' | `identical_es_n_ratio` | 1.5 | Two studies with the same effect size and CI are flagged when their sample sizes differ by this ratio, or when they belong to one pool and the values have three decimals or more. Otherwise they are noted |
 #' | `paired_as_indep_tol` | 0.07 | Tolerance of the check that finds a within-subject CI built with the SE of two independent groups |
 #' | `range_sd_lo_mult`, `range_sd_hi_mult` | 0.5, 2.5 | Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged |
+#' | `range_iqr_lo_mult`, `range_iqr_hi_mult` | 0, 8 | Band, in multiples of the ratio of range to interquartile range expected for normal data of that size, outside which the range and the quartiles of one group are flagged. The upper limit is wider below 20 participants, and a group of fewer than 6 is not read. `0` means no lower limit |
 #' | `margin_range_min` | 0.3 | Spread of event rates above which an r or z pool built from 2x2 tables gets a note on the tetrachoric correlation, when a rate is below 0.10 or above 0.90 |
 #' | `floor_position_severe`, `floor_position_mild` | 0.20, 0.28 | Positions of `scale_mean` below which the SE of a reliability computed from n and k is flagged (`[UNUSUAL]`, `[INFO]`). See below |
 #' | `omega_hs_suspect_max` | 0.40 | A total or subscale omega at or below this value is flagged as a possible omega_hierarchical_subscale. `0` switches the check off |

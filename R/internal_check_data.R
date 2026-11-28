@@ -93,6 +93,11 @@
     "mean_change_ci_lo_nexp", "mean_change_ci_up_nexp",
     "mean_change_pval_exp", "mean_change_pval_exp",
     "mean_change_pval_nexp", "mean_change_pval_nexp",
+    # the t or F that compares the changes of the two groups, and their p-values
+    "reverse_student_t_change", "student_t_change",
+    "reverse_student_t_change_pval", "student_t_change_pval",
+    "reverse_anova_f_change", "anova_f_change",
+    "reverse_anova_f_change_pval", "anova_f_change_pval",
 
     "r_pre_post_exp", "r_pre_post_nexp",
     "paired_t_exp", "paired_t_nexp", "reverse_paired_t",

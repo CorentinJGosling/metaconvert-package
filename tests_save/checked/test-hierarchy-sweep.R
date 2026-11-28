@@ -18,7 +18,8 @@ library(testthat)
 library(metaConvert)
 
 test_that("every measure is reachable through both es_selected branches", {
-  # 78 routes in the full list and 11 in the within-group one since 2026-10-12 (76 and 9
+  # 82 routes in the full list since 2026-11-28 (the four routes of a t or F comparing the
+  # changes of two groups; the within-group list keeps its 11); 78 and 11 since 2026-10-12 (76 and 9
   # before): a within-group d or g reported by the study has two two-group routes
   # (paired_d, paired_g) and two single-group ones (paired_d_single_group,
   # paired_g_single_group).
@@ -36,7 +37,7 @@ test_that("every measure is reachable through both es_selected branches", {
         convert_df(df.haza, measure = m, es_selected = sel, verbose = FALSE),
         message = sprintf("convert_df failed for measure='%s', es_selected='%s'", m, sel)
       )
-      expect_equal(length(res), 78L,
+      expect_equal(length(res), 82L,
                    info = sprintf("measure='%s', es_selected='%s'", m, sel))
       expect_s3_class(res, "metaConvert")
     }

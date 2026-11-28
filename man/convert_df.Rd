@@ -125,9 +125,10 @@ other methods keep the pooled SD, with a message}
 
 \item{pre_post_to_smd}{Formula that standardizes a pre-post change, \code{"bonett"} (the
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
-\code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}). Mean changes, paired statistics and within-group d
-or g values carry no separate pre and post SDs. For these rows, \code{"bonett"} and
-\code{"morris_dav"} are replaced by \code{"cooper"}, with a message}
+\code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}). Mean changes, paired statistics, within-group d or g
+values and a t or F comparing the changes of the two groups carry no separate pre and
+post SDs. For these rows, \code{"bonett"} and \code{"morris_dav"} are replaced by \code{"cooper"},
+with a message}
 
 \item{r_pre_post}{Pre-post correlation used for rows without \code{r_pre_post_exp} or
 \code{r_pre_post_nexp} (default 0.8). The standard errors of pre/post effect sizes
@@ -217,7 +218,7 @@ effect only here}
 The function returns an object of class \code{metaConvert}. It is a list with one data
 frame per calculation method of the requested measure.
 
-The list holds 78 data frames for the SMD, MD, correlation, OR and RR families, and
+The list holds 82 data frames for the SMD, MD, correlation, OR and RR families, and
 down to two for hr, alpha, omega and icc.
 
 The columns of these data frames are described in \link{metaConvert-package}. Pass the
@@ -315,7 +316,7 @@ one of them is not read.
 
 \subsection{Hierarchy}{
 
-Up to 78 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 82 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 
@@ -338,7 +339,7 @@ range
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-\item Mean change values
+\item Mean change values, then the t or F comparing the changes of the two groups
 \item Odds ratio value
 \item Contingency table
 \item Correlation coefficients
@@ -353,7 +354,7 @@ range
 \item User's input effect size value
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-\item Mean change values
+\item Mean change values, then the t or F comparing the changes of the two groups
 \item SMD value
 \item Means at post-test
 \item ANOVA/Student's t-test/point biserial correlation
@@ -447,7 +448,7 @@ range
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test, and within-group d or g values reported by the study
-\item Mean change values
+\item Mean change values, then the t or F comparing the changes of the two groups
 \item User's input adjusted effect size value
 \item Adjusted (ANCOVA) estimates
 }
@@ -568,6 +569,10 @@ Becker (1988).
 \code{pool_sd = TRUE} uses one SD pooled across the arms and assumes equal true SDs in the
 two arms, as randomization implies at baseline. Under \code{"bonett"} it is his
 \eqn{d_{ppc2}}, and Morris recommends it because it is more efficient.
+
+A t or F that compares the changes of the two groups gives one SD pooled across the
+groups, because it does not carry the SD of each group. Its effect size is therefore the
+pooled one under both settings (see \code{\link[=es_from_student_t_change]{es_from_student_t_change()}}).
 }
 
 \subsection{Means reported with different kinds of dispersion}{

@@ -30,6 +30,7 @@ V <- list(
   mean_ci_lo_exp = 9, mean_ci_up_exp = 11, mean_ci_lo_nexp = 7.2, mean_ci_up_nexp = 8.8, mean_sd_pooled = 3.1,
   md = 2, md_sd = 3.1, md_se = .63, md_ci_lo = .77, md_ci_up = 3.23, md_pval = .002,
   student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06, etasq_adj = .07,
+  student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
   pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
   cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
   ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2, ancova_md_pval = .002,
@@ -203,10 +204,18 @@ test_that("direction sweep: pool_arms() pools a statistic only when its directio
     p <- .pool_cols(s)
     setdiff(unlist(p, use.names = FALSE), c(p$na_cols, p$cis, p$n))
   })))
-  governing <- unique(unlist(lapply(routes, function(fn) {
-    fm <- names(formals(get(fn, envir = ns)))
-    if (length(intersect(fm, combined))) intersect(grep("^reverse_", fm, value = TRUE), registered)
+  # A route that reads a statistic of the comparison which the pooling sets to NA
+  # (.pool_comparison_cols()) gives nothing on a pooled row whatever its flag, so its flag sets
+  # the direction of no column that survives the pooling: the rule .pool_direction_cols() states
+  # for the flags it leaves out. Read from the code, not from a list of routes (the t and F of
+  # the changes of two groups, 2026-11-28, read the two mean changes beside their statistic).
+  comp <- .pool_comparison_cols()
+  reads <- lapply(stats::setNames(routes, routes), function(fn) names(formals(get(fn, envir = ns))))
+  governing <- unique(unlist(lapply(reads, function(fm) {
+    if (length(intersect(fm, combined)) && !length(intersect(fm, comp))) intersect(grep("^reverse_", fm, value = TRUE), registered)
   })))
+  # the rule removes no flag the table holds: each one is read by a route with no such statistic
+  expect_identical(setdiff(names(.pool_direction_cols("exp")), governing), character(0))
   expect_gt(length(governing), 5)
   expect_identical(setdiff(governing, names(.pool_direction_cols("exp"))), character(0))
   fill <- function(col, side) {

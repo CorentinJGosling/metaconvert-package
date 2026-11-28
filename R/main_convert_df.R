@@ -47,9 +47,10 @@
 #'   (the default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
 #' @param pre_post_to_smd Formula that standardizes a pre-post change, `"bonett"` (the
 #'   default), `"morris_drm"` (also `"cooper"`), `"morris_dz"` or `"morris_dav"` (see
-#'   [es_from_means_sd_pre_post()]). Mean changes, paired statistics and within-group d
-#'   or g values carry no separate pre and post SDs. For these rows, `"bonett"` and
-#'   `"morris_dav"` are replaced by `"cooper"`, with a message
+#'   [es_from_means_sd_pre_post()]). Mean changes, paired statistics, within-group d or g
+#'   values and a t or F comparing the changes of the two groups carry no separate pre and
+#'   post SDs. For these rows, `"bonett"` and `"morris_dav"` are replaced by `"cooper"`,
+#'   with a message
 #' @param pool_sd Standardization of the pre/post means and the mean changes of two
 #'   groups. With `FALSE` (the default), the change of each arm is divided by the SD of
 #'   that arm before the difference. With `TRUE`, the difference is divided by one SD
@@ -220,7 +221,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 78 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 82 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -244,7 +245,7 @@
 #' 8. Post-test means extracted from a plot
 #' 9. Pre-test+post-test means
 #' 10. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-#' 11. Mean change values
+#' 11. Mean change values, then the t or F comparing the changes of the two groups
 #' 12. Odds ratio value
 #' 13. Contingency table
 #' 14. Correlation coefficients
@@ -256,7 +257,7 @@
 #' 1. User's input effect size value
 #' 2. Pre-test+post-test means
 #' 3. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-#' 4. Mean change values
+#' 4. Mean change values, then the t or F comparing the changes of the two groups
 #' 5. SMD value
 #' 6. Means at post-test
 #' 7. ANOVA/Student's t-test/point biserial correlation
@@ -335,7 +336,7 @@
 #' 12. Post-test means extracted from a plot
 #' 13. Pre-test+post-test means
 #' 14. Paired ANOVA/t-test, and within-group d or g values reported by the study
-#' 15. Mean change values
+#' 15. Mean change values, then the t or F comparing the changes of the two groups
 #' 16. User's input adjusted effect size value
 #' 17. Adjusted (ANCOVA) estimates
 #'
@@ -429,6 +430,10 @@
 #' two arms, as randomization implies at baseline. Under `"bonett"` it is his
 #' \eqn{d_{ppc2}}, and Morris recommends it because it is more efficient.
 #'
+#' A t or F that compares the changes of the two groups gives one SD pooled across the
+#' groups, because it does not carry the SD of each group. Its effect size is therefore the
+#' pooled one under both settings (see [es_from_student_t_change()]).
+#'
 #' ## Means reported with different kinds of dispersion
 #'
 #' When a study reports an SD for some means and an SE or a CI for others, each mean is
@@ -458,7 +463,7 @@
 #' The function returns an object of class `metaConvert`. It is a list with one data
 #' frame per calculation method of the requested measure.
 #'
-#' The list holds 78 data frames for the SMD, MD, correlation, OR and RR families, and
+#' The list holds 82 data frames for the SMD, MD, correlation, OR and RR families, and
 #' down to two for hr, alpha, omega and icc.
 #'
 #' The columns of these data frames are described in [metaConvert-package]. Pass the
@@ -783,7 +788,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       !is.na(.normalise_paired_d_type(x[, "paired_d_type"]))
     } else rep(FALSE, nrow(x))
     arm <- function(pattern) {
-      cc <- grep(pattern, cols, value = TRUE)
+      # a statistic of the comparison of the two groups, which carries no group suffix (the t
+      # or F of their changes), reads the correlation of both groups. No within-group route
+      # reads such a statistic, so it reads no correlation under dw, gw and mdw.
+      cc <- c(grep(pattern, cols, value = TRUE),
+              if (!measure %in% c("dw", "gw", "mdw")) cols[!grepl("_(exp|nexp)$", cols)])
       if (length(cc) == 0) return(rep(FALSE, nrow(x)))
       pd <- grepl("^paired_[dg]_", cc)
       any_of <- function(sel) {
@@ -933,6 +942,16 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else {
     .default_flag_options()$range_sd_hi_mult
   }
+  range_iqr_lo_mult_val <- if (!is.null(flag_options$range_iqr_lo_mult)) {
+    flag_options$range_iqr_lo_mult
+  } else {
+    .default_flag_options()$range_iqr_lo_mult
+  }
+  range_iqr_hi_mult_val <- if (!is.null(flag_options$range_iqr_hi_mult)) {
+    flag_options$range_iqr_hi_mult
+  } else {
+    .default_flag_options()$range_iqr_hi_mult
+  }
   omega_hs_suspect_max_val <- if (!is.null(flag_options$omega_hs_suspect_max)) {
     flag_options$omega_hs_suspect_max
   } else {
@@ -1077,6 +1096,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       margin_range_min = margin_range_min_val,
                                       range_sd_lo_mult = range_sd_lo_mult_val,
                                       range_sd_hi_mult = range_sd_hi_mult_val,
+                                      range_iqr_lo_mult = range_iqr_lo_mult_val,
+                                      range_iqr_hi_mult = range_iqr_hi_mult_val,
                                       omega_hs_suspect_max = omega_hs_suspect_max_val,
                                       overlap_tol = overlap_tol_val,
                                       reliability_se_min_ratio = reliability_se_min_ratio_val,
@@ -1640,7 +1661,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       "mean_change_pval_exp", "mean_change_pval_nexp",
       "paired_t_exp", "paired_t_nexp", "paired_f_exp", "paired_f_nexp",
       "paired_t_pval_exp", "paired_t_pval_nexp",
-      "paired_f_pval_exp", "paired_f_pval_nexp"
+      "paired_f_pval_exp", "paired_f_pval_nexp",
+      # the t or F that compares the changes of the two groups carries no pre/post SDs either
+      "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval"
     )
     # a within-group d or g reported by the study carries no pre/post SDs either
     .coerced_pd_cols <- intersect(c("paired_d_exp", "paired_d_nexp",
@@ -1978,6 +2001,43 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
 
     smd_to_cor = smd_to_cor, reverse_paired_g = reverse_paired_g,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  # The Student's t that compares the changes of the two groups, the F of the group by time
+  # interaction of a mixed ANOVA (its square) and their p-values (R/es_from_CHANGE_T.R). They
+  # carry one SD of the change pooled over the two groups, so they take no pool_sd: the
+  # estimate is the pooled one whatever the argument (a note of summary() says so). The two
+  # mean changes, when the row gives them, set the direction and give the mean difference.
+  es_student_t_change <- with(x, es_from_student_t_change(
+    student_t_change = student_t_change, n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_student_t_change = reverse_student_t_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_anova_f_change <- with(x, es_from_anova_f_change(
+    anova_f_change = anova_f_change, n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_anova_f_change = reverse_anova_f_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_student_t_change_pval <- with(x, es_from_student_t_change_pval(
+    student_t_change_pval = student_t_change_pval, n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_student_t_change_pval = reverse_student_t_change_pval,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_anova_f_change_pval <- with(x, es_from_anova_f_change_pval(
+    anova_f_change_pval = anova_f_change_pval, n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_anova_f_change_pval = reverse_anova_f_change_pval,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
   ))
   # ANOVA, Student t-test  ----------------------------------------------
@@ -2385,7 +2445,17 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_exp = n_exp, n_nexp = n_nexp,
     reverse_means_variability = reverse_means_variability
   ))
-  }, mcv_row_warning = .fit_col$handler, warning = .route_warning_filter())
+  }, mcv_row_warning = function(w) {
+    .fit_col$handler(w)
+    # the routes run under every measure: the warning of a t of the changes whose sign
+    # contradicts its mean changes is shown only where the route gives the measure requested
+    # (.change_t_measures()), as the flag written below
+    rec <- w$record
+    if (is.data.frame(rec) && nrow(rec) && "kind" %in% names(rec) &&
+        all(rec$kind %in% "change_sign_conflict") && !measure %in% .change_t_measures()) {
+      invokeRestart("muffleWarning")
+    }
+  }, warning = .route_warning_filter())
   if (length(.shadowed)) {
     names(x)[match(paste0(".mcv_set_aside_", .shadowed), names(x))] <- .shadowed
   }
@@ -2481,6 +2551,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                            es_paired_f = es_paired_f,
                            es_paired_f_pval = es_paired_f_pval)
 
+  # The t and F that compare the changes of the two groups, in the order of anova_list_L11
+  # (t, F, then the p-values). The list goes at the end of SMD_paired, so a row that had an
+  # estimate before these routes existed keeps exactly that one.
+  change_t_list_L33 = list(es_student_t_change = es_student_t_change,
+                           es_anova_f_change = es_anova_f_change,
+                           es_student_t_change_pval = es_student_t_change_pval,
+                           es_anova_f_change_pval = es_anova_f_change_pval)
+
   es_cohen_d_adj_L17 = list(es_cohen_d_adj = es_cohen_d_adj)
   ancova_adjusted_list_L18 = list(es_ancova_t = es_ancova_t,
                                   es_ancova_f = es_ancova_f,
@@ -2559,7 +2637,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                anova_list_L11, regression_list_L13, md_post_list_L10,
                medians_list_L12, plot_raw_L21)
 
-  SMD_paired = c(means_paired_list_L15, anova_paired_list_L16, md_paired_list_L14)
+  SMD_paired = c(means_paired_list_L15, anova_paired_list_L16, md_paired_list_L14,
+                 change_t_list_L33)
 
   SMD_adjusted = c(es_cohen_d_adj_L17, means_adjusted_list_L19a, md_adjusted_list_L20a,
                    means_adjusted_list_L19b, ancova_adjusted_list_L18,
@@ -2779,7 +2858,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   df_sq_list = list(
     es_chisq, es_chisq_pval, es_t_student_pval, es_anova_f, es_anova_f_pval,
     es_r_point_bis_pval, es_etasq, es_paired_t_pval, es_paired_f,
-    es_paired_f_pval, es_ancova_t_pval, es_ancova_f, es_ancova_f_pval, es_etasq_adj
+    es_paired_f_pval, es_ancova_t_pval, es_ancova_f, es_ancova_f_pval, es_etasq_adj,
+    # the F and the two p-values of a comparison of changes (their sign comes from the two
+    # mean changes when the row gives them, from the reverse_* column alone otherwise)
+    es_anova_f_change, es_student_t_change_pval, es_anova_f_change_pval
   )
   warning_reverse = FALSE
   for (i in seq_along(df_sq_list)) {
@@ -2810,7 +2892,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    78
+    82
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you trigerred a bug, please contact cgosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
@@ -2890,6 +2972,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   }
   for (k in which(nzchar(.uns_note))) .add_issue(.uns$row[k], .uns_note[k])
   for (k in seq_len(nrow(.split_note))) .add_issue(.split_note$row[k], .split_note$note[k])
+  # A t of the changes whose sign contradicts the two mean changes of its row (decided by the
+  # maintainer on 2026-11-24): t = (change_exp - change_nexp) / SE with SE > 0, so one of the
+  # two is wrong, which of them cannot be told, and the route gives nothing from the row. Read
+  # on what the route returned (attr "sign_conflict"), never recomputed here, and written under
+  # the measures the route gives, whatever the other routes of the row give. The data are kept.
+  .sign_conf <- attr(es_student_t_change, "sign_conflict")
+  if (length(.sign_conf) == nrow(x) && measure %in% .change_t_measures()) {
+    for (i in which(.sign_conf %in% TRUE)) .add_issue(i, .change_sign_conflict_msg(x, i))
+  }
   # The routes of a complete input that give the row no estimate of the measure requested, for a
   # cause the input names (a group of 2 under a g, a 2x2 table with an empty cell under r or z, a
   # partial correlation without degrees of freedom under zp, a null effect under nnt, a risk of
@@ -2910,7 +3001,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   .ne_key <- ifelse(.no_est$cause %in% "empty_cell_tetrachoric",
                     paste(.no_est$row, .no_est$scope, .no_est$cause, sep = "\r"),
                     paste(.no_est$row, .no_est$note, sep = "\r"))
-  for (k in which(!duplicated(.ne_key))) .add_issue(.no_est$row[k], .no_est$note[k])
+  for (k in which(!duplicated(.ne_key))) {
+    # (the note of a cause already written above from the same route, the sign contradiction of a
+    # t of the changes, is not repeated)
+    if (grepl(.no_est$note[k], validation$issues[.no_est$row[k]], fixed = TRUE)) next
+    .add_issue(.no_est$row[k], .no_est$note[k])
+  }
   # The refusals of the 2x2 reconstruction (interface I-2), said once, on the rows without an
   # estimate of the measure requested
   .fit_refused <- .or_rr_fit_refused(.fit_col$get(), res, measure, split_adjusted)
@@ -3042,8 +3138,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # the rows whose mean changes summary() reads before their pre/post means (QH6)
   attr(res, "prefer_change") <- .prefer_change_record(
     x, measure,
-    change = c(md_paired_list_L14, within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
-                                                           "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
+    # (the t and F that compare the changes of the two groups are statistics of the change, and
+    # read no correlation under morris_dz)
+    change = c(md_paired_list_L14, change_t_list_L33,
+               within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
+                                       "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
     prepost = c(means_paired_list_L15, within_group_list_L25[c("es_means_pp_sg", "es_means_se_pp_sg",
                                                                "es_means_ci_pp_sg")]))
   # Which transform each route put in the `z` column. Since C-10 (audit 2026-11-02) every
