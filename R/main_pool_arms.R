@@ -621,6 +621,8 @@ pool_arms <- function(x,
     # t / F / eta / point-biserial
     "student_t", "student_t_pval", "anova_f", "anova_f_pval", "etasq", "etasq_adj",
     "pt_bis_r", "pt_bis_r_pval",
+    # the t or F that compares the changes of the two groups
+    "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
     # ANCOVA
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md", "ancova_md_sd", "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up",
@@ -2569,6 +2571,8 @@ pool_arms <- function(x,
     "linreg_t", "linreg_b_se", "linreg_b_ci_lo", "linreg_b_ci_up", "linreg_b_pval", "logreg_t",
     "md_se", "md_ci_lo", "md_ci_up", "md_pval",
     "student_t", "student_t_pval", "anova_f", "anova_f_pval", "pt_bis_r_pval",
+    # (the t or F that compares the changes of the two groups reads both group sizes too)
+    "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up", "ancova_md_pval",
     "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up", "or_pval",

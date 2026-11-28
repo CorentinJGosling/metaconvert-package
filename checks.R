@@ -237,7 +237,15 @@ PKG_ROOT <- .check_package_root()
 ## mute-rows et user-record, les blocs re-epingles de q1, l4 et des deux fichiers -integration
 ## precedents, voir fix7/R<n>/repins.md et fix7/integration/CHANGES_main.md), archived 7366,
 ## sims 1825 + l'echec de fraicheur attendu.
-BASELINE <- c(main = 26138L, archived = 7366L, sims = 1826L)
+## 2026-11-28, huitieme ronde (constats a, version reduite) : main 26138 (+145, le fichier
+## test-audit-2026-11-28-fix8.R), archived 7366, sims 1825 + l'echec de fraicheur attendu.
+## 2026-11-28, lot change-t (t et F des changements de deux groupes, controle etendue / IQR, cause
+## d'un risque de base de 0) : main 28026 (+1888 : test-change-t-routes.R, test-change-t-pipeline.R,
+## test-flags-range-iqr.R, test-baseline-risk-zero.R, et les balayages qui lisent les quatre routes
+## nouvelles, dont celui des tailles, +64), archived 7378 (+12, les boucles de test-guidance.R sur
+## la table des routes), sims 1843 + l'echec de fraicheur attendu (+18, le bloc du noyau poole de
+## test-prepost-kernel-coverage.R). Voir audit/2026-11-24-change-t/repins.md.
+BASELINE <- c(main = 28026L, archived = 7378L, sims = 1844L)
 
 
 .report <- function(label, r, key = NULL) {

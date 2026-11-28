@@ -340,6 +340,8 @@ test_that("a group size of 0 or fewer is read as missing on every exported route
     paired_t_exp = 4.2, paired_t_nexp = 1.1, paired_t_pval_exp = .0002, paired_t_pval_nexp = .28,
     paired_f_exp = 17.6, paired_f_nexp = 1.2, paired_f_pval_exp = .0002, paired_f_pval_nexp = .28,
     paired_d_exp = .67, paired_d_nexp = .15, paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
+    # the t and F that compare the changes of the two groups (2026-11-28)
+    student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
     med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
     med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
     plot_mean_exp = 10, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13, plot_mean_nexp = 8,

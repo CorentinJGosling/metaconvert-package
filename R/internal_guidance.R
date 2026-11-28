@@ -174,6 +174,29 @@
       specific = c("paired_g_exp", "paired_g_nexp"),
       shared   = c("n_exp", "n_nexp", "paired_d_type")
     ),
+    # The t or F that compares the changes of the two groups, and their p-values. The two mean
+    # changes are optional: they set the direction, and give the mean difference, which is why
+    # they are asked for under measure = "md" (.row_required_columns()).
+    student_t_change = list(
+      specific = c("student_t_change"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
+    anova_f_change = list(
+      specific = c("anova_f_change"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
+    student_t_change_pval = list(
+      specific = c("student_t_change_pval"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
+    anova_f_change_pval = list(
+      specific = c("anova_f_change_pval"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
 
     # anova / student t
     student_t = list(
@@ -645,6 +668,11 @@
     paired_d               = "Within-group Cohen's d of two groups (with paired_d_type: 'change_score' or 'raw_score')",
     paired_g               = "Within-group Hedges' g of two groups (with paired_d_type: 'change_score' or 'raw_score')",
 
+    student_t_change       = "Two-group t of the mean changes",
+    anova_f_change         = "Group by time interaction F of a mixed ANOVA",
+    student_t_change_pval  = "Two-group t of the mean changes, p-value",
+    anova_f_change_pval    = "Group by time interaction F of a mixed ANOVA, p-value",
+
     student_t              = "Student's t-value",
     student_t_pval         = "Student's t p-value",
     anova_f                = "ANOVA F-value",
@@ -762,7 +790,9 @@
   smd_paired <- c(
     "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
     "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
-    "paired_t", "paired_d", "paired_g", "paired_t_pval", "paired_f", "paired_f_pval"
+    "paired_t", "paired_d", "paired_g", "paired_t_pval", "paired_f", "paired_f_pval",
+    # the t or F that compares the changes of the two groups (.change_t_routes())
+    .change_t_routes()
   )
 
   smd_adj <- c(
@@ -840,7 +870,10 @@
                 "md_sd", "md_se", "md_ci", "md_pval",
                 "med_quarts", "med_min_max", "med_min_max_quarts",
                 "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
-                "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")
+                "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
+                # a t or F of the changes gives the mean difference of the two mean changes of
+                # its row, which .row_required_columns() asks for under this measure
+                .change_t_routes())
   md_adj <- c("ancova_means_sd", "ancova_means_se", "ancova_means_ci",
               "ancova_means_sd_pooled", "ancova_means_sd_pooled_adj", "ancova_means_plot",
               "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval")
@@ -2985,6 +3018,16 @@
       sa <- Filter(Negate(sz_set), method_cols[[m]]$shared_any)
       method_cols[[m]]$shared_any <- if (length(sa)) sa else NULL
     }
+    # A t or F that compares the changes of the two groups gives a mean difference only from the
+    # two mean changes of its row (their difference, with the standard error |difference| / t):
+    # they are asked for here, so a row with the statistic and the group sizes reads "only add
+    # 'mean_change_exp' + 'mean_change_nexp'"
+    if (identical(measure, "md")) {
+      for (m in intersect(.change_t_routes(), names(method_cols))) {
+        method_cols[[m]]$shared <- union(method_cols[[m]]$shared, c("mean_change_exp", "mean_change_nexp"))
+        method_cols[[m]]$optional <- setdiff(method_cols[[m]]$optional, c("mean_change_exp", "mean_change_nexp"))
+      }
+    }
     # The correlation between the covariate and the outcome cancels in the SE of a raw mean
     # difference (A-04, jE-03, Q-C6-2): the adjusted routes that give md without it are not
     # asked for it, read on the routes themselves (.guidance_md_without_r(); second round of
@@ -3113,6 +3156,7 @@
     paired_t_pval_exp = .0002, paired_t_pval_nexp = .28, paired_f_exp = 17.6, paired_f_nexp = 1.2,
     paired_f_pval_exp = .0002, paired_f_pval_nexp = .28, paired_d_exp = .67, paired_d_nexp = .15,
     paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
+    student_t_change = 2.45, student_t_change_pval = .016, anova_f_change = 6, anova_f_change_pval = .016,
     med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
     med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
     plot_mean_exp = 10, plot_mean_nexp = 8, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13,
@@ -3321,6 +3365,27 @@
       e <- from_bound(iv)
       if (ok(e)) put(iv[1], e)
     }
+  }
+  # The two mean changes and the t that compares them agree in sign (the route gives nothing
+  # from a t whose sign contradicts them): a mean change asked beside a t of the row lies on the
+  # side of the other mean change that the t names, the stand-in difference apart, and a t asked
+  # beside the two mean changes of the row has the sign of their difference.
+  tc_row <- cur("student_t_change")
+  mc_gap <- abs(v$mean_change_exp - v$mean_change_nexp)
+  if (ok(tc_row) && tc_row != 0) {
+    sg <- sign(tc_row)
+    if ("mean_change_exp" %in% add && "mean_change_nexp" %in% add) {
+      put("mean_change_nexp", v$mean_change_nexp)
+      put("mean_change_exp", v$mean_change_nexp + sg * mc_gap)
+    } else if ("mean_change_exp" %in% add && ok(cur("mean_change_nexp"))) {
+      put("mean_change_exp", cur("mean_change_nexp") + sg * mc_gap)
+    } else if ("mean_change_nexp" %in% add && ok(cur("mean_change_exp"))) {
+      put("mean_change_nexp", cur("mean_change_exp") - sg * mc_gap)
+    }
+  }
+  if ("student_t_change" %in% add) {
+    dif <- cur("mean_change_exp") - cur("mean_change_nexp")
+    if (ok(dif) && dif < 0) put("student_t_change", -v$student_t_change)
   }
   # an odds ratio or a risk ratio beside the statistic of a model has its sign, and the reverse
   t_row <- cur("logreg_t")

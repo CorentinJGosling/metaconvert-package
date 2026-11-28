@@ -393,6 +393,23 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "within-group Hedges' g of the non-experimental/non-exposed group reported by the study - numeric",
   "standard deviation that standardizes the within-group d or g: 'change_score' (SD of the change scores, d_z) or 'raw_score' (baseline, follow-up, average or pooled SD of the raw scores, or d_rm); required, a value without it gives no effect size - character")
 
+  # The t or F that compares the changes of the two groups, and their p-values. The routes
+  # also read mean_change_exp and mean_change_nexp (cols_pre_means) when the row gives them.
+  # Two groups: not offered on the within-group sheets (dw, gw, mdw).
+  cols_change_t = c("reverse_student_t_change", "student_t_change",
+                    "reverse_student_t_change_pval", "student_t_change_pval",
+                    "reverse_anova_f_change", "anova_f_change",
+                    "reverse_anova_f_change_pval", "anova_f_change_pval")
+  inf_change_t = c(
+  "whether the direction of the effect size generated from the Student's t-test of the changes should be flipped - logical",
+  "Student's t-test value comparing the mean changes (post minus pre) of the two groups, with equal variances (not the t-test of the post-test means, which goes in student_t, nor a paired t-test of one group) - numeric",
+  "whether the direction of the effect size generated from the p-value of the Student's t-test of the changes should be flipped - logical",
+  "two-tailed p-value of a Student's t-test comparing the mean changes of the two groups - numeric",
+  "whether the direction of the effect size generated from the group by time interaction F should be flipped - logical",
+  "F-test value of the group by time interaction of a mixed ANOVA with two groups and two time points (not the F of the main effect of the group or of the time) - numeric",
+  "whether the direction of the effect size generated from the p-value of the group by time interaction F should be flipped - logical",
+  "p-value of the group by time interaction of a mixed ANOVA with two groups and two time points - numeric")
+
   cols_prop_single = c("reverse_prop", "prop", "n_cases")
   inf_prop_single = c(
     "whether the direction of the proportion should be flipped - logical",
@@ -715,18 +732,18 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       if (type_of_measure == "natural") {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_score,
                              inf_md, inf_anova, inf_regression,
-                             inf_pre_means, inf_paired_statistics,
+                             inf_pre_means, inf_paired_statistics, inf_change_t,
                              inf_ancova_mean, inf_ancova_stat, inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                            cols_md, cols_anova, cols_regression,
-                           cols_pre_means, cols_paired_statistics,
+                           cols_pre_means, cols_paired_statistics, cols_change_t,
                            cols_ancova_mean, cols_ancova_stat, cols_input_crude, cols_input_adjusted)
 
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_score,
                              inf_md, inf_anova, inf_regression,
                              inf_pre_means, inf_med,
-                             inf_paired_statistics,
+                             inf_paired_statistics, inf_change_t,
                              inf_ancova_mean, inf_ancova_stat,
                              inf_or, inf_2x2, inf_cases,
                              inf_sample, inf_r,
@@ -734,7 +751,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
         colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                            cols_md, cols_anova, cols_regression,
                            cols_pre_means, cols_med,
-                           cols_paired_statistics,
+                           cols_paired_statistics, cols_change_t,
                            cols_ancova_mean, cols_ancova_stat,
                            cols_or ,cols_2x2, cols_cases,
                            cols_sample, cols_r,
@@ -745,14 +762,14 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       if (type_of_measure == "natural") {
 
       dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post, inf_score,
-                           inf_pre_means, inf_input_crude, inf_input_adjusted)))
+                           inf_pre_means, inf_change_t, inf_input_crude, inf_input_adjusted)))
       colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post, cols_score,
-                         cols_pre_means, cols_input_crude, cols_input_adjusted)
+                         cols_pre_means, cols_change_t, cols_input_crude, cols_input_adjusted)
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post, inf_score,
-                             inf_pre_means, inf_med, inf_input_crude, inf_input_adjusted)))
+                             inf_pre_means, inf_change_t, inf_med, inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post, cols_score,
-                           cols_pre_means, cols_med, cols_input_crude, cols_input_adjusted)
+                           cols_pre_means, cols_change_t, cols_med, cols_input_crude, cols_input_adjusted)
 
       }
     } else if (measure %in% c("dw", "gw", "mdw")) {
@@ -795,7 +812,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_or, inf_rr, inf_rd,
                              inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
-                             inf_pre_means, inf_paired_statistics,
+                             inf_pre_means, inf_paired_statistics, inf_change_t,
                              inf_ancova_mean, inf_ancova_stat, inf_med,
                              inf_sample, inf_r,
                              inf_input_crude, inf_input_adjusted)))
@@ -803,7 +820,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            cols_or, cols_rr, cols_rd,
                            cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
-                           cols_pre_means, cols_paired_statistics,
+                           cols_pre_means, cols_paired_statistics, cols_change_t,
                            cols_ancova_mean, cols_ancova_stat, cols_med,
                            cols_sample, cols_r,
                            cols_input_crude, cols_input_adjusted)
@@ -842,7 +859,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_or,
                              inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
-                             inf_pre_means, inf_paired_statistics,
+                             inf_pre_means, inf_paired_statistics, inf_change_t,
                              inf_ancova_mean, inf_ancova_stat, inf_med,
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_sample, cols_r,
@@ -850,7 +867,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            cols_or,
                            cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
-                           cols_pre_means, cols_paired_statistics,
+                           cols_pre_means, cols_paired_statistics, cols_change_t,
                            cols_ancova_mean, cols_ancova_stat, cols_med,
                            cols_input_crude, cols_input_adjusted)
 
@@ -920,7 +937,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            inf_md, inf_anova, inf_regression,
                            inf_linreg, inf_linreg_b,
                            inf_med,
-                           inf_pre_means, inf_paired_statistics,
+                           inf_pre_means, inf_paired_statistics, inf_change_t,
                            inf_ancova_mean, inf_ancova_stat,
                            inf_cases, inf_2x2,
                            inf_or, inf_rr, inf_rd,
@@ -934,7 +951,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                          cols_md, cols_anova, cols_regression,
                          cols_linreg, cols_linreg_b,
                          cols_med,
-                         cols_pre_means, cols_paired_statistics,
+                         cols_pre_means, cols_paired_statistics, cols_change_t,
                          cols_ancova_mean, cols_ancova_stat,
                          cols_cases, cols_2x2,
                          cols_or, cols_rr, cols_rd,
@@ -1276,6 +1293,32 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "Paired: within-group Cohen's d or Hedges' g. https://metaconvert.org/input.html",
                 "es_from_paired_g()",
                 "D+G", "OR+R+Z",
+                "Non-adjusted")
+
+  # the t or F that compares the changes of two groups (the MD needs the two mean changes)
+  dat[dat$hierarch_name == "student_t_change",
+      2:7] <- c("Student t-test value comparing the mean changes of two independent groups",
+                "Two groups: t or F comparing the changes. https://metaconvert.org/input.html",
+                "es_from_student_t_change()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "anova_f_change",
+      2:7] <- c("F-value of the group by time interaction of a mixed ANOVA (two groups, two time points)",
+                "Two groups: t or F comparing the changes. https://metaconvert.org/input.html",
+                "es_from_anova_f_change()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "student_t_change_pval",
+      2:7] <- c("p-value of a Student t-test comparing the mean changes of two independent groups",
+                "Two groups: t or F comparing the changes. https://metaconvert.org/input.html",
+                "es_from_student_t_change_pval()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "anova_f_change_pval",
+      2:7] <- c("p-value of the group by time interaction of a mixed ANOVA (two groups, two time points)",
+                "Two groups: t or F comparing the changes. https://metaconvert.org/input.html",
+                "es_from_anova_f_change_pval()",
+                "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 
   dat[dat$hierarch_name == "student_t",

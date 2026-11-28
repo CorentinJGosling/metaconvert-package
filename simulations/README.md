@@ -248,8 +248,9 @@ Dispatch is at `R/internal_multiple_formulas.R:1389` (pooled) and `:1400`/`:1407
 arm); the per-row `mapply` that makes the count scale with rows is at
 `R/es_from_PAIRED_MEANS.R:154`.
 
-23 exported functions take `pre_post_to_smd` (19 until 2026-10-12, when the four routes
-of a within-group d or g reported by a study were added). They used to split across
+27 exported functions take `pre_post_to_smd` (19 until 2026-10-12, when the four routes
+of a within-group d or g reported by a study were added, and 23 until 2026-11-28, when the
+four routes of a t or F comparing the changes of two groups were added). They used to split across
 **four** code paths: the fourth was the paired-t/F family, which called neither kernel and
 reimplemented the arithmetic inline. **That path has since been removed** — those five
 routes now delegate through `.paired_t_to_smd()`, so there are three kernels and one
@@ -262,6 +263,7 @@ implementation of each. Where they land now:
 | `.pooled_pre_post_to_smd` — `pool_sd = TRUE`: own pooled standardizer, own variance forms, own df | the 7 two-group routes that accept `pool_sd` | **no — genuinely never run** | `tests_save/checked/test-pooled-variance-calibration.R`: 6 blocks, **78 assertions**, including bit-exact agreement with `metafor::escalc` and Monte-Carlo calibration of the one branch with no closed-form reference. Plus `test-pool-sd.R` |
 | the paired-t/F family — **delegates** to the single-group kernel since the duplication was removed | `es_from_paired_t`, `_t_pval`, `_f`, `_f_pval`, `_t_single_group` | not by Monte Carlo; the four two-group ones are in study 99's equivalence block | `tests/testthat/test-paired-t-delegation.R` (what the delegation must preserve), plus the cross-route pins in `tests_save/checked/test-paired-cross-validation.R` and `test-INTERNAL-FULL-LIFECYCLE.R` |
 | a within-group d or g reported by a study — written as the paired t that gives it and handed to the two paired-t routes above, so no arithmetic of its own | `es_from_paired_d`, `_g`, `_d_single_group`, `_g_single_group` | not by Monte Carlo | `tests/testthat/test-paired-d-routes.R` (the closed forms of the four reported / requested standardizer combinations, and equality with the paired-t routes on the equivalent t) |
+| a t or F comparing the changes of two groups — written as the mean changes that give it, on one SD of the change pooled across the groups, and handed to `es_from_mean_change_sd(pool_sd = TRUE)`, so no arithmetic of its own | `es_from_student_t_change`, `_pval`, `es_from_anova_f_change`, `_pval` | not by Monte Carlo | `tests/testthat/test-change-t-routes.R` (the closed forms under the two standardizers, equality with `es_from_student_t()` and with `es_from_mean_change_sd(pool_sd = TRUE)` on raw data, the t interval of the mean difference) |
 
 **"Unsimulated" is the accurate word; "uncovered" is not.** Every path above has package
 test coverage, and the one the old table called "never run" has the most of any of them.

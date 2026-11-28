@@ -115,6 +115,33 @@
                  "effect size - check 'baseline_risk'"), baseline_risk)
 }
 
+#' The message of a t of the changes whose sign contradicts the two mean changes of its row
+#' (the routes of R/es_from_CHANGE_T.R mark such rows in attr(, "sign_conflict")): one text for
+#' the flag convert_df() writes and for the record of the inputs that give no estimate. The
+#' column of the route is quoted first, so the message goes to the crude scope.
+#' @param x the data the routes read, `i` the row
+#' @noRd
+.change_sign_conflict_msg <- function(x, i) {
+  num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]][i])) else NA_real_
+  fmt <- function(v) format(v, digits = 7, scientific = FALSE, trim = TRUE)
+  sprintf(paste0("[INVALID] Sign of 'student_t_change' (%s) disagrees with 'mean_change_exp' - ",
+                 "'mean_change_nexp' (%s): one of them is wrong"),
+          fmt(num("student_t_change")), fmt(num("mean_change_exp") - num("mean_change_nexp")))
+}
+
+#' The note of a baseline risk of 0 beside an odds ratio or a risk ratio converted to a risk
+#' difference or a number needed to treat (Q-N2-1 of the fourth correction round of the broad
+#' audit of 59f8bb0, decided by the maintainer on 2026-11-25): the risk of the exposed group is
+#' then 0 too, whatever the ratio, so no route gives the measure from the ratio. The conversions
+#' read such a baseline risk as valid (.baseline_risk_or_na() refuses a risk below 0, or of 1
+#' or more), so no other cause covers it.
+#' @noRd
+.baseline_risk_zero_txt <- function() {
+  paste0("'baseline_risk' = 0 gives a risk of 0 in the two groups whatever the odds ratio or the ",
+         "risk ratio, so the value gives no risk difference and no number needed to treat - ",
+         "enter the 2x2 table of the study instead")
+}
+
 #' The quoted columns of a note that are columns of the data, joined by " + "
 #' @noRd
 .no_est_note_cols <- function(note, cols_x) {
@@ -399,6 +426,15 @@
       add(i, m, "baseline_risk_out_of_range", sprintf("[INFO] %sunder measure = '%s': %s",
           lead_of(i), m_lab, .baseline_risk_read_txt(br_in[i])))
     }
+    # a baseline risk of 0 beside an odds ratio or a risk ratio, under rd and nnt: the risk of
+    # the exposed group is 0 too, and no route gives a risk difference or an NNT from the ratio
+    # (Q-N2-1 of the fourth correction round: the complete row was told "for a reason the input
+    # checks do not name", and offered a logistic statistic that gives nothing either)
+    for (i in open[!br_unread[open] & (br[open] %in% 0) & src[open] %in% c("rr", "or") &
+                     measure %in% c("rd", "nnt")]) {
+      add(i, m, "baseline_risk_zero", sprintf("[INFO] %sunder measure = '%s': %s",
+          lead_of(i), m_lab, .baseline_risk_zero_txt()))
+    }
     open <- open[!br_unread[open] & is.finite(br[open]) & br[open] > 0]
     # a risk ratio whose risk of the event in the exposed group, the risk ratio times
     # baseline_risk, is outside 0 to 1: no risk difference or NNT is defined from it (gD-02), and
@@ -425,6 +461,41 @@
         if (is.finite(up_risk) && up_risk >= 1) {
           add(i, m, "exposed_risk_bound_out_of_range", sprintf("[INFO] %sunder measure = '%s': %s",
               lead_of(i), m_lab, .exposed_risk_bound_txt(br[i])))
+        }
+      }
+    }
+    # The t or F that compares the changes of the two groups (R/es_from_CHANGE_T.R), read on
+    # what the route returned.
+    # (a) A t whose sign contradicts the two mean changes of its row: the route gives nothing
+    # and marks the row (attr "sign_conflict"). The note is the message convert_df() writes on
+    # every such row, whatever the other routes give.
+    if (m %in% .change_t_routes()) {
+      sc <- attr(fr, "sign_conflict", exact = TRUE)
+      if (length(sc) == n && measure %in% .change_t_measures()) {
+        for (i in which(sc %in% TRUE & !gives)) {
+          add(i, m, "change_sign_conflict", .change_sign_conflict_msg(x, i))
+        }
+      }
+      # (b) Under md, a mean difference without its standard error: the standard error is read
+      # as |difference| / t, which a t of 0 (a p-value of 1) or a difference of 0 does not give.
+      # The row gives a standardized mean difference under d or g.
+      if (measure == "md" && all(c("md", "md_se") %in% names(fr))) {
+        md_fr <- suppressWarnings(as.numeric(fr$md)); se_fr <- suppressWarnings(as.numeric(fr$md_se))
+        ne_ <- num("n_exp"); nn_ <- num("n_nexp")
+        for (i in which(is.finite(md_fr) & !is.finite(se_fr) & !gives & is.finite(ne_) &
+                          is.finite(nn_) & ne_ >= 2 & nn_ >= 2)) {
+          cited <- .no_est_cite(x, i, c(.no_est_inputs(m, x, i, mc),
+                                        intersect(c("mean_change_exp", "mean_change_nexp"), names(x))))
+          why <- if (md_fr[i] == 0) {
+            "a difference of 0 between the two mean changes gives it no standard error"
+          } else {
+            "a statistic of exactly no difference (a t or an F of 0, a p-value of 1) gives it no standard error"
+          }
+          d_ok <- .frame_gives(fr, "d")[i]
+          add(i, m, "change_t_no_md_se", sprintf(paste0(
+            "[INFO] %s under measure = 'md': the standard error of the mean difference is read as ",
+            "|difference| / t, and %s, so the row gives no effect size%s"), cited, why,
+            if (d_ok) " (it gives a standardized mean difference under measure = 'd')" else ""))
         }
       }
     }

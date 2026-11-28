@@ -214,16 +214,40 @@ test_that("a within-group d or g reported by a study goes through the paired t r
 })
 
 
-test_that("the 23 routes taking pre_post_to_smd split 7 / 10 / 9 across the paths", {
+test_that("a t or F comparing the changes of two groups goes through the pooled kernel", {
+  .needs_pkg()
+  ## Four routes added on 2026-11-28 (R/es_from_CHANGE_T.R). They hold no arithmetic: the
+  ## statistic is written as the mean changes that give it, on one SD of the change pooled
+  ## across the two groups, and handed to es_from_mean_change_sd(pool_sd = TRUE). They land on
+  ## the pooled kernel, once per row whatever pool_sd says elsewhere, and never on the
+  ## single-group one: a t of the changes does not identify the SD of each group.
+  tg <- list(n_exp = 40, n_nexp = 42, r_pre_post_exp = 0.8, r_pre_post_nexp = 0.8)
+  calls <- list(
+    es_from_student_t_change = c(tg, list(student_t_change = c(2.4, -1.1, 0.3))),
+    es_from_student_t_change_pval = c(tg, list(student_t_change_pval = c(0.02, 0.27, 0.76))),
+    es_from_anova_f_change = c(tg, list(anova_f_change = c(5.76, 1.21, 0.09))),
+    es_from_anova_f_change_pval = c(tg, list(anova_f_change_pval = c(0.02, 0.27, 0.76))))
+  for (f in names(calls)) {
+    for (pp in c("cooper", "morris_dz")) {
+      n <- .count_kernel_calls(do.call(f, c(calls[[f]], list(pre_post_to_smd = pp))))
+      expect_equal(unname(n[["pooled"]]), 3L, info = paste(f, pp))
+      expect_equal(unname(n[["single_group"]]), 0L, info = paste(f, pp))
+    }
+  }
+})
+
+
+test_that("the 27 routes taking pre_post_to_smd split 7 / 10 / 9 / 4 across the paths", {
   .needs_pkg()
   ns <- asNamespace("metaConvert")
   ex <- sort(grep("^es_from_", getNamespaceExports("metaConvert"), value = TRUE))
   pp <- ex[vapply(ex, function(f)
     "pre_post_to_smd" %in% names(formals(get(f, envir = ns))), logical(1))]
-  ## The README quotes 23 (19 until the four routes of a reported within-group d or g
-  ## were added on 2026-10-12). Asserting it here rather than trusting the prose is the
-  ## whole point: adding a pre/post route now edits a test, not just a paragraph.
-  expect_equal(length(pp), 23L)
+  ## The README quotes 27 (19 until the four routes of a reported within-group d or g
+  ## were added on 2026-10-12, 23 until the four routes of a t or F comparing the changes of
+  ## two groups were added on 2026-11-28). Asserting it here rather than trusting the prose
+  ## is the whole point: adding a pre/post route now edits a test, not just a paragraph.
+  expect_equal(length(pp), 27L)
 
   ## Only the two-group means / mean-change routes can pool. The single-group and
   ## paired families expose no pool_sd -- a paired t does not identify the two arms'
@@ -232,6 +256,11 @@ test_that("the 23 routes taking pre_post_to_smd split 7 / 10 / 9 across the path
     "pool_sd" %in% names(formals(get(f, envir = ns))), logical(1))]
   expect_equal(length(poolable), 7L)
   expect_false(any(grepl("_single_group$|^es_from_paired_", poolable)))
+  ## The four routes of a t or F of the changes have no pool_sd either, for the opposite
+  ## reason: their one SD is always pooled across the groups.
+  change_t <- grep("^es_from_(student_t|anova_f)_change(_pval)?$", pp, value = TRUE)
+  expect_equal(length(change_t), 4L)
+  expect_false(any(change_t %in% poolable))
 
   ## 10 single-group-named routes, but only 7 reach the kernel directly: the three
   ## others, es_from_paired_t_single_group and the single-group routes of a reported d

@@ -177,6 +177,12 @@
     # that clears those bounds is compared against this band.
     range_sd_lo_mult = 0.5, # V29
     range_sd_hi_mult = 2.5, # V29
+    # V68: the range against the interquartile range of the same group, (max - min) /
+    # (q3 - q1), in multiples of the ratio a normal sample of that size gives,
+    # xi(n) / 1.349. The ceiling is widened below 20 participants inside the check
+    # (.range_iqr_band()). A floor of 0 means no floor, Inf for the ceiling no ceiling.
+    range_iqr_lo_mult = 0, # V68
+    range_iqr_hi_mult = 8, # V68
     margin_range_min = 0.30, # V35
     # V44: floor_position bands. Measured in simulations/studies/11_reliability_se.R
     # (11e, 20 response distributions x C in {2,3,5,7}): the variance error c is
@@ -266,6 +272,7 @@
                     # passing their thresholds to summary() failed silently.
                     "floor_position_severe", "floor_position_mild",
                     "range_sd_lo_mult", "range_sd_hi_mult",
+                    "range_iqr_lo_mult", "range_iqr_hi_mult",
                     "omega_hs_suspect_max", "overlap_tol", "reliability_se_min_ratio")
     # read by BOTH tiers -- passing them to summary() retunes only the second
     # flag_group joined this list when convert_df() began passing it to
@@ -730,6 +737,32 @@
 }
 
 
+#' The band of the range against the interquartile range of a group (V68)
+#'
+#' R = (max - min) / (q3 - q1). A normal sample of n values gives about xi(n) / 1.349, with
+#' xi(n) = 2 qnorm((n - 0.375) / (n + 0.25)), V29's constant (the expected range in SDs), and
+#' 1.349 the interquartile range of a normal distribution in SDs. The ceiling is hi_mult times
+#' that ratio, widened by sqrt(20 / n) below 20 participants, where the two quartiles of a
+#' sample are few order statistics apart and their difference is imprecise: on correct
+#' lognormal scores (sdlog 0.8) the ratio the rounding leaves stays below 8 times the normal
+#' value in 99.75% of groups from 20 to 2000 participants, and below 8 sqrt(20 / n) times
+#' from 6 to 20 (audit/2026-11-24-change-t/range_iqr). V29's widening with n, a factor of 2
+#' from 400 participants, is not taken: what a skewed score needs is flat from 50 to 2000,
+#' and a maximum typed 10 times too large on a mildly skewed score sits at 13 times the
+#' normal value at 1000 participants, under a doubled ceiling. A group of fewer than
+#' .range_iqr_min_n participants is not read (with five values the quartiles are the second
+#' and the fourth, and the ratio of a correct group has no useful upper limit).
+#' @param n numeric vector, the group sizes
+#' @param lo_mult,hi_mult the multipliers of the floor (0: none) and of the ceiling
+#' @return list(expect, lo, hi), in units of R
+#' @noRd
+.range_iqr_band <- function(n, lo_mult, hi_mult) {
+  e <- 2 * stats::qnorm((n - 0.375) / (n + 0.25)) / 1.349
+  list(expect = e, lo = lo_mult * e, hi = hi_mult * e * pmax(1, sqrt(20 / n)))
+}
+.range_iqr_min_n <- 6
+
+
 #' Input columns whose presence means a row feeds an r_pre_post-consuming route
 #'
 #' A row is "r-consuming" when it carries pre/post, mean-change or paired data, that
@@ -796,7 +829,13 @@
     # Within-group d / g reported by the study -- es_from_paired_{d,g} and their
     # single-group twins, which read the value as the paired t that gives it
     "paired_d_exp", "paired_d_nexp",
-    "paired_g_exp", "paired_g_nexp"
+    "paired_g_exp", "paired_g_nexp",
+    # The t or F that compares the changes of the two groups, and their p-values --
+    # es_from_student_t_change() and its three siblings, which bring d_z to the raw-score
+    # metric with the two correlations under "cooper". Statistics of the comparison, without
+    # a group suffix: .r_consuming_arms() counts them for both groups.
+    "student_t_change", "student_t_change_pval",
+    "anova_f_change", "anova_f_change_pval"
   )
 }
 
@@ -835,6 +874,8 @@
     # or a df expression with no flag (AUDIT-2026-09-07)
     "ancova_f", "paired_f_exp", "paired_f_nexp", "n_response_categories",
     "n_covariates", "n_cov_ancova",
+    # the F of the group by time interaction (its p-value is in .bounded_columns())
+    "anova_f_change",
     # Standard error of measurement (measure = "sem"): an SEM, an SDC and the SD of
     # test-retest differences are spreads, and so are their standard errors and
     # interval bounds. The limits of agreement are not here: a lower limit is
@@ -991,6 +1032,8 @@
     list(col = "paired_f_pval_nexp",    lo = 0, up = 1, label = "p-value"),
     list(col = "mean_change_pval_exp",  lo = 0, up = 1, label = "p-value"),
     list(col = "mean_change_pval_nexp", lo = 0, up = 1, label = "p-value"),
+    list(col = "student_t_change_pval", lo = 0, up = 1, label = "p-value"),
+    list(col = "anova_f_change_pval",   lo = 0, up = 1, label = "p-value"),
     list(col = "rr_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "rd_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "linreg_b_pval",         lo = 0, up = 1, label = "p-value"),
@@ -1073,6 +1116,8 @@
                                   omega_se_source = "reported",
                                   range_sd_lo_mult = 0.5,
                                   range_sd_hi_mult = 2.5,
+                                  range_iqr_lo_mult = 0,
+                                  range_iqr_hi_mult = 8,
                                   omega_hs_suspect_max = 0.40,
                                   overlap_tol = 0.02,
                                   reliability_se_min_ratio = 0.5,
@@ -4141,6 +4186,57 @@
                   arm$sfx, f29(r_obs), xi, as.integer(nv[i]),
                   f29(b_lo29), f29(b_hi29)))
       }
+    }
+  }
+
+  # V68: the range against the interquartile range of the same group (decided by the
+  # maintainer on 2026-11-25, Q-N1-1 of the fourth correction round of the broad audit, and
+  # extended on 2026-11-28). Since E1, E3, E2 and E5 no longer oppose two estimates rebuilt
+  # from the medians of one row (eA-08, dH-04, cA-01, cH-02: they differ by the estimator and
+  # by the skew of the scores), a minimum or a maximum typed with a misplaced decimal in a
+  # five-number summary was seen by nothing under the standardized measures. This reads it
+  # on the inputs, so under every measure: R = (max - min) / (q3 - q1) against the band of
+  # .range_iqr_band(). [UNUSUAL], data kept. The rounding is taken off as in V29: the check
+  # fires only when the smallest R the printed decimals allow is above the ceiling (or the
+  # largest below the floor, when one is set). Not read: a group whose quantiles are out of
+  # order (V24 names it), a group whose printed interquartile range is 0 (R does not
+  # exist, V10 and the rule of a group without spread read it), a group of fewer than
+  # .range_iqr_min_n participants. No [INVALID] tier: R below 1 is V24's, and R has no upper
+  # arithmetic bound.
+  .riqr_arms <- list(
+    list(min = "min_exp",  q1 = "q1_exp",  med = "med_exp",  q3 = "q3_exp",  max = "max_exp",  n = "n_exp"),
+    list(min = "min_nexp", q1 = "q1_nexp", med = "med_nexp", q3 = "q3_nexp", max = "max_nexp", n = "n_nexp"))
+  for (arm in .riqr_arms) {
+    if (!all(c(arm$min, arm$q1, arm$q3, arm$max, arm$n) %in% colnames(x))) next
+    num68 <- function(cc) suppressWarnings(as.numeric(x[[cc]]))
+    lo <- num68(arm$min); hi <- num68(arm$max); q1v <- num68(arm$q1); q3v <- num68(arm$q3)
+    nv <- num68(arm$n)
+    medv <- if (arm$med %in% colnames(x)) num68(arm$med) else rep(NA_real_, n)
+    chk <- which(is.finite(lo) & is.finite(hi) & is.finite(q1v) & is.finite(q3v) & is.finite(nv) &
+                 lo <= q1v & q1v < q3v & q3v <= hi &
+                 (!is.finite(medv) | (q1v <= medv & medv <= q3v)) & nv >= .range_iqr_min_n)
+    for (i in chk) {
+      b68 <- .range_iqr_band(nv[i], range_iqr_lo_mult, range_iqr_hi_mult)
+      if (!is.finite(b68$expect) || b68$expect <= 0) next
+      rng <- hi[i] - lo[i]; iqr <- q3v[i] - q1v[i]
+      rng_pad <- .print_pad(hi[i]) + .print_pad(lo[i])
+      iqr_pad <- .print_pad(q3v[i]) + .print_pad(q1v[i])
+      r_obs <- rng / iqr
+      r_min_possible <- max(rng - rng_pad, 0) / (iqr + iqr_pad)
+      r_max_possible <- (rng + rng_pad) / max(iqr - iqr_pad, .Machine$double.eps)
+      above68 <- is.finite(b68$hi) && r_min_possible > b68$hi
+      below68 <- b68$lo > 0 && r_max_possible < b68$lo
+      if (!above68 && !below68) next
+      thr68 <- if (above68) b68$hi else b68$lo
+      d68 <- .cross_digits(r_obs, thr68, below = below68)
+      f68 <- function(v) formatC(v, digits = d68, format = "f")
+      row_issues[[i]] <- c(row_issues[[i]], if (above68) {
+        sprintf("[UNUSUAL] Range/IQR ratio implausible: ('%s' - '%s') / ('%s' - '%s') = %s (expected ~%.1f for n = %d, accepted up to %s). Possible misplaced decimal in the minimum or the maximum, or a very skewed score",
+                arm$max, arm$min, arm$q3, arm$q1, f68(r_obs), b68$expect, as.integer(nv[i]), f68(thr68))
+      } else {
+        sprintf("[UNUSUAL] Range/IQR ratio implausible: ('%s' - '%s') / ('%s' - '%s') = %s (expected ~%.1f for n = %d, accepted from %s). The range is hardly wider than the interquartile range - check that the minimum and the maximum are those of the whole group",
+                arm$max, arm$min, arm$q3, arm$q1, f68(r_obs), b68$expect, as.integer(nv[i]), f68(thr68))
+      })
     }
   }
 
@@ -8977,7 +9073,9 @@
               "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
               "mean_change_sd_single_group", "mean_change_se_single_group",
               "mean_change_ci_single_group", "mean_change_pval_single_group",
-              "paired_t_single_group")
+              "paired_t_single_group",
+              # the t or F that compares the changes of the two groups (.change_t_routes())
+              .change_t_routes())
   pd <- c("paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group")
   dz <- rep_len(eff_method, n) %in% "morris_dz"
   ty <- rep_len(as.character(pd_type), n)
@@ -9325,7 +9423,10 @@
               "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
               "mean_change_sd_single_group", "mean_change_se_single_group",
               "mean_change_ci_single_group", "mean_change_pval_single_group",
-              "paired_t_single_group")
+              "paired_t_single_group",
+              # the t or F that compares the changes of the two groups: d_z without any
+              # correlation, brought to the raw-score metric with r under "cooper"
+              .change_t_routes())
   # A within-group d or g reported by the study is read as the paired t that gives it, so its
   # standard error is built with r like a paired t's, with one difference: a value standardized
   # by an SD of the raw scores is CONVERTED with r when the change-SD metric (morris_dz) is
@@ -9345,7 +9446,9 @@
   c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
     "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
     "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
-    "paired_d", "paired_g")
+    "paired_d", "paired_g",
+    # the t or F that compares the changes of the two groups
+    .change_t_routes())
 }
 
 # E14 (fD-01 of the verification of 2026-11-22, A, decided by the maintainer): the chance SD of
@@ -12580,7 +12683,11 @@
     pp2_routes <- c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post")
     chg2_routes <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
                      "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
-                     "paired_d", "paired_g")
+                     "paired_d", "paired_g",
+                     # the t or F of the changes: its SE under "cooper" carries sqrt(2 (1 - r)),
+                     # r the mean of the two correlations weighted by the degrees of freedom,
+                     # never above the larger of the two
+                     .change_t_routes())
     r_n_row <- if ("r_pre_post_nexp" %in% colnames(raw_data)) {
       suppressWarnings(as.numeric(raw_data$r_pre_post_nexp[row_idx_map]))
     } else rep(NA_real_, n)
@@ -13723,8 +13830,12 @@
         bad_e <- arms_dz[[1]]$bad[sc_i]; bad_n <- arms_dz[[2]]$bad[sc_i]
         unknown <- !fixed & ((is.na(r_e) & !bad_e) | (is.na(r_n) & !bad_n))
         # a change route left as it stands as a whole: both groups out of the band, or one under
-        # pool_sd = TRUE
-        as_is <- !fixed & !unknown & ((bad_e & bad_n) | (isTRUE(pool_sd) & (bad_e | bad_n)))
+        # pool_sd = TRUE. The t or F that compares the changes of the two groups carries one SD of
+        # the change pooled over them whatever pool_sd says (.change_t_routes()), so it is read as
+        # a route under pool_sd = TRUE: one group out of the band leaves the whole route as it
+        # stands
+        pooled_sc <- isTRUE(pool_sd) | sc_rt %in% .change_t_routes()
+        as_is <- !fixed & !unknown & ((bad_e & bad_n) | (pooled_sc & (bad_e | bad_n)))
         part_e <- !fixed & !unknown & !as_is & bad_e
         part_n <- !fixed & !unknown & !as_is & bad_n
         re_u <- ifelse(on_pp, raw_re[sc_i], ifelse(raw_pd | part_e, 0.5, r_e))
@@ -13848,7 +13959,10 @@
       }
       # the groups whose entered change is not the difference of their pre/post means (cD-02), on the
       # rows whose routes of this scope read the change
-      mc_routes <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")
+      # (the t or F of the changes reads the two mean changes of its row: their difference sets
+      # its direction)
+      mc_routes <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
+                     .change_t_routes())
       for (i in w_dz) {
         if (is.null(rows14[[i]]) || !any(rows14[[i]]$routes %in% mc_routes)) next
         m_i <- c(arms_dz[[1]]$chg_off[i], arms_dz[[2]]$chg_off[i])
@@ -14170,7 +14284,9 @@
       "paired_t_single_group",
       # a within-group d or g reported by the study is returned on the requested
       # standardizer whatever the one it was computed with (converted with r if needed)
-      "paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group"
+      "paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group",
+      # the t or F that compares the changes of the two groups (d_z under morris_dz)
+      .change_t_routes()
     )
     # A row is on the change-SD metric iff it used a change-eligible method AND its
     # effective standardizer is morris_dz (a means_sd_pre_post row on bonett/d_rm is
@@ -14226,7 +14342,9 @@
                               "paired_d", "paired_g")
     pooled_capable_methods <- c(
       "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
-      "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval"
+      "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
+      # a t or F that compares the changes of the two groups always pools one SD of the change
+      .change_t_routes()
     )
     valid_idx <- which(!is.na(info_used) & nchar(info_used) > 0 & !is.na(es))
     # P25: under pool_sd = TRUE the per-arm fallback contradicts the user's explicit
@@ -14262,6 +14380,58 @@
             "the two arms' SD ratio", msuf, ", so this row standardizes each arm by ",
             "its own SD although you set pool_sd = TRUE. The pooled construction ",
             "is not recoverable from ", stat_lbl, gtxt)
+        }
+      }
+    }
+  }
+
+  # E15: a t or F comparing the changes of the two groups under pool_sd = FALSE (option (a),
+  # decided by the maintainer on 2026-11-24)
+  #
+  # The mirror of E7. A Student's t of the changes, the F of the group by time interaction and
+  # their p-values carry one SD of the change, pooled over the two groups: the SD of each group
+  # is not recoverable from them, so their routes (.change_t_routes()) divide the difference by
+  # the pooled SD whatever pool_sd says. Under the default (pool_sd = FALSE) the other pre/post
+  # rows standardize each group by its own SD, and the two constructions differ whenever a
+  # study's group SDs differ. Informational: the row is the best obtainable from the statistic.
+  # Silent under pool_sd = TRUE, where every row that can be pooled is. Written on the rows the
+  # route of which is one of the four, the coexistence decided on the selected routes, within
+  # each group of flag_group, as E7.
+  f_change_t_pool <- vector("list", n)
+  for (i in seq_len(n)) f_change_t_pool[[i]] <- character(0)
+  if (isTRUE(opts$enable_cross_row) && measure %in% c("d", "g") &&
+      !is.null(info_used) && !isTRUE(pool_sd)) {
+    pooled_only_methods <- .change_t_routes()
+    # the routes that standardize each group by its own SD under pool_sd = FALSE
+    per_arm_methods <- c(
+      "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
+      "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
+      "paired_t", "paired_t_pval", "paired_f", "paired_f_pval", "paired_d", "paired_g"
+    )
+    valid_idx <- which(!is.na(info_used) & nchar(info_used) > 0 & !is.na(es))
+    for (g in unique(group_key[valid_idx])) {
+      gsel <- valid_idx[group_key[valid_idx] == g]
+      # coexistence decided on the selected routes (see E4 / E6 / E7 above)
+      gsel_rep <- gsel[cmp_rep[gsel]]
+      if (!any(info_used[gsel_rep] %in% pooled_only_methods)) next
+      has_per_arm <- any(info_used[gsel_rep] %in% per_arm_methods)
+      gtxt <- .gtxt(g)
+      for (i in gsel) {
+        if (!info_used[i] %in% pooled_only_methods) next
+        msuf <- .method_suffix(info_used[i])
+        f_change_t_pool[[i]] <- if (has_per_arm) {
+          paste0(
+            "[INFO] Pooled standardizer: a t or F comparing the two groups' changes does not ",
+            "identify the SD of each group", msuf, ", so this row divides the difference by ",
+            "one SD pooled across the groups, while other rows in this pool standardize each ",
+            "group by its own SD (pool_sd = FALSE). The two constructions coincide only when a ",
+            "study's group SDs are equal", gtxt)
+        } else {
+          paste0(
+            "[INFO] Pooled standardizer: a t or F comparing the two groups' changes does not ",
+            "identify the SD of each group", msuf, ", so this row divides the difference by ",
+            "one SD pooled across the groups although pool_sd = FALSE. The two constructions ",
+            "coincide only when a study's group SDs are equal", gtxt)
         }
       }
     }
@@ -14647,7 +14817,7 @@
                          "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
       v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")
   }, character(1))
