@@ -9,7 +9,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_etasq If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -83,6 +85,11 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
   # agrees exactly with es_from_anova_f() and es_from_pt_bis_r(), which invert the
   # same information, and with es_from_etasq_adj(), which already went through F.
   df_err <- n_exp + n_nexp - 2
+  # Two groups of one participant leave the F no error df: F = etasq df_err / (1 - etasq)
+  # does not exist, and the product above gave d = 0 for any eta-squared, which entered the
+  # pool with the two-group SE (broad audit of 59f8bb0, hE-02). No estimate, as for the
+  # means of two groups of one.
+  df_err <- ifelse(!is.na(df_err) & df_err > 0, df_err, NA_real_)
   d <- sqrt(etasq / (1 - etasq) * df_err * (1 / n_exp + 1 / n_nexp))
 
   es <- .es_from_d(
@@ -114,7 +121,9 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_etasq If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details

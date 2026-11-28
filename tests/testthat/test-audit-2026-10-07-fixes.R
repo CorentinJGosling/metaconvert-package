@@ -278,7 +278,11 @@ test_that("the odds-ratio and user-input columns of the extraction sheet are des
   expect_match(sh$or_ci_lo[1], "odds ratio")
   expect_match(sh$or_ci_up[1], "odds ratio")
   expect_match(sh$logor_ci_up[1], "log odds ratio")
-  expect_false(grepl("cohen_d", sh$reverse_or_pval[1]))
+  # reverse_or_pval is gone (QH9 of the broad audit of 59f8bb0, 2026-11-22): the p-value of the OR names
+  # the flag of the odds ratio, and nothing in it mentions a d
+  expect_false("reverse_or_pval" %in% names(sh))
+  expect_match(sh$or_pval[1], "'reverse_or'", fixed = TRUE)
+  expect_false(grepl("cohen_d", sh$or_pval[1]))
   hr <- suppressMessages(data_extraction_sheet(measure = "hr", extension = "data.frame"))
   expect_match(hr$user_se_crude[1], "logarithm")
   expect_match(hr$user_es_crude[1], "control risk minus exposed risk")
@@ -521,7 +525,9 @@ test_that("sheets without an adjusted scope carry no user_*_adj columns, and the
   expect_false(any(c("md", "anova_f", "ancova_mean_exp", "med_exp") %in% names(dw)))
   rr <- suppressMessages(data_extraction_sheet(measure = "rr", type_of_measure = "natural",
                                                extension = "data.frame", verbose = FALSE))
-  expect_true(all(c("reverse_logreg_t", "logreg_t") %in% names(rr)))
+  # (reverse_logreg_t is gone, QH9 of the broad audit of 59f8bb0: the RR sheet's reverse_rr reverses it)
+  expect_true("logreg_t" %in% names(rr))
+  expect_false("reverse_logreg_t" %in% names(rr))
   expect_match(rr[["logreg_t"]], "log-binomial", fixed = TRUE)
 })
 

@@ -152,7 +152,8 @@ test_that("kM-11 (QI = A): a baseline SD repeated on both arms is [INFO] when th
   for (i in c(1, 3)) expect_true(startsWith(v[i], "[UNUSUAL] Baseline SD copied into endpoint slot"), info = as.character(i))
   expect_true(startsWith(v[2], "[INFO] Baseline SD repeated in the endpoint slot"))
   expect_match(v[3], "both group means are identical across timepoints", fixed = TRUE)
-  # a lone arm keeps the wording of Q9
+  # a lone arm keeps the wording of Q9, with the 4 significant digits a tie on one arm needs since the
+  # maintainer's QH3 = A (broad audit of 59f8bb0, hC-06, 2026-11-22, re-pinned)
   v1 <- .f3vid(data.frame(mean_pre_sd_exp = 0.85, mean_sd_exp = 0.85, mean_pre_sd_nexp = 1, mean_sd_nexp = 1.1), "md")
-  expect_match(v1, "). An SD printed with fewer than 3 significant digits can repeat", fixed = TRUE)
+  expect_match(v1, "). An SD printed with fewer than 4 significant digits can repeat", fixed = TRUE)
 })

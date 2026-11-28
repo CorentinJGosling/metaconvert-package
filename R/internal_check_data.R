@@ -64,7 +64,7 @@
     # regression coefficient (partial correlation)
     "reverse_linreg_b", "linreg_b", "linreg_b_se",
     "linreg_b_ci_lo", "linreg_b_ci_up",
-    "reverse_linreg_b_pval", "linreg_b_pval",
+    "linreg_b_pval",
     # md
     "reverse_md", "md", "md_sd", "md_se", "md_ci_lo", "md_ci_up",
     "md_pval",
@@ -160,16 +160,18 @@
     "prop",
     # or
     "reverse_or", "or", "logor", "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up",
-    "reverse_or_pval", "or_pval",
-    "reverse_logreg_t", "logreg_t",
+    # (one direction flag per estimate column, read by every route that reads the estimate: the
+    # flags of the p-value and Wald routes are gone, QH9 of the broad audit of 59f8bb0)
+    "or_pval",
+    "logreg_t",
     # rr
     "reverse_rr", "rr", "logrr", "logrr_se",
     "rr_ci_lo", "rr_ci_up", "logrr_ci_lo", "logrr_ci_up",
-    "reverse_rr_pval", "rr_pval",
+    "rr_pval",
     # rd (risk difference)
     "reverse_rd", "rd", "rd_se",
     "rd_ci_lo", "rd_ci_up",
-    "reverse_rd_pval", "rd_pval",
+    "rd_pval",
     # X2, PHI, COR PB
     "reverse_chisq", "chisq", "reverse_chisq_pval", "chisq_pval",
     "yates_chisq",
@@ -278,6 +280,33 @@
   # row in the analysis, while the same codes are read as TRUE in every reverse_* column
   # (audit 2026-11-02, G-02). The message naming the removed rows was built and never
   # shown (H-07); it is now a warning.
+
+  # A column whose name is that of a column of the sheet up to case, dots, spaces or hyphens
+  # (Mean_SD_exp, mean.sd.exp, N_exp) is not read, and nothing said so: the row took another
+  # method or gave no estimate, and the guidance asked to "add" the column the user believed
+  # entered (maintainer, QH15 of the broad audit of 59f8bb0, hH-06). One warning names them,
+  # nothing is renamed (the column stays a moderator, as any unknown column).
+  .near <- .column_near_misses(colnames(x), expected_cols)
+  if (length(.near)) {
+    warning("These columns are not read, because their names match a column of ",
+            "data_extraction_sheet() only when case, dots, spaces and hyphens are ignored. ",
+            "Rename them to be read: ",
+            paste(sprintf("'%s' -> '%s'", names(.near), .near), collapse = ", "), ".",
+            call. = FALSE)
+  }
+
+  # The direction flags of the p-value and Wald routes are gone: each estimate column has one
+  # flag, read by every route that reads it (maintainer, QH9 of the broad audit of 59f8bb0,
+  # hF-04). A sheet that still carries one with a TRUE is told where it goes, since its rows
+  # would otherwise change direction with nothing said.
+  for (old in intersect(names(.retired_direction_columns), colnames(x))) {
+    on <- which(.read_logical_cells(x[[old]]) %in% TRUE)
+    if (!length(on)) next
+    warning(sprintf(paste0(
+      "Column '%s' is not read: the direction of an estimate is set by its own column (%s), on ",
+      "every route that reads it. Set it to TRUE on row(s) %s if the effect is to be reversed."),
+      old, .retired_direction_columns[[old]], paste(on, collapse = ", ")), call. = FALSE)
+  }
 
   # set as NA columns not included in the dataset
   for (col in expected_cols) {
@@ -504,6 +533,28 @@
   # read by .validate_input_data() (I-4), which removes it from the data it returns
   attr(res, "derived_sizes") <- .derived_sizes
   return(res)
+}
+
+# The direction flags of the p-value and Wald routes, gone (QH9 of the broad audit of 59f8bb0,
+# hF-04), with the column that sets the direction in their place, as the warning of .check_data()
+# names it
+.retired_direction_columns <- c(
+  reverse_or_pval = "'reverse_or'",
+  reverse_logreg_t = "'reverse_or' for an odds ratio, 'reverse_rr' for a risk ratio",
+  reverse_rr_pval = "'reverse_rr'",
+  reverse_rd_pval = "'reverse_rd'",
+  reverse_linreg_b_pval = "'reverse_linreg_b'")
+
+# The columns of `have` that are not columns of the sheet (`expected`) but match one once case,
+# dots, spaces, hyphens and underscores runs are folded (QH15 of the broad audit of 59f8bb0,
+# hH-06): a named character vector, the sheet's name for each, named by the column as entered.
+.column_near_misses <- function(have, expected) {
+  fold <- function(v) gsub("[._ -]+", "_", tolower(trimws(v)))
+  unk <- setdiff(have, expected)
+  if (!length(unk)) return(character(0))
+  m <- match(fold(unk), fold(expected))
+  hit <- !is.na(m)
+  stats::setNames(expected[m[hit]], unk[hit])
 }
 
 # The TRUE / FALSE vocabulary of the logical columns (reverse_*, discard, ...), as

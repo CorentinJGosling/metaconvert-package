@@ -11,8 +11,11 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
-#'   The standardizer is set by `smd_denom`
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted from
+#'   them but not that of the correlations, by about 10% when the SD that standardizes
+#'   the difference comes from 10 participants and by less than 2% from 50. The
+#'   standardizer is set by `smd_denom`, and under `"glass_robust"` this option has no
+#'   effect
 #' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
 #'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
 #'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
@@ -132,13 +135,20 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
   if (length(smd_var) == 1) smd_var <- rep(smd_var, n_row)
   if (length(smd_to_cor) == 1) smd_to_cor <- rep(smd_to_cor, n_row)
 
+  # A group of one participant has no SD: its weight n - 1 in the pooled SD is 0, so the
+  # SMD is standardized by the SD of the other group alone, whether or not an SD was
+  # entered for that participant. 0 x NA is NA in R, so a blank cell (the natural entry,
+  # since that SD does not exist) gave no d, while any number typed there gave the same d
+  # (broad audit of 59f8bb0, hE-09, interface I-4).
+  .ss <- function(n, s) ifelse(!is.na(n) & n == 1, 0, (n - 1) * s^2)
   es <- NULL
+  crit_d <- crit_g <- rep(NA_real_, n_row)
   for (dn in c("pooled", "control", "control_robust")) {
     sel <- which(smd_denom == dn)
     if (length(sel) == 0) next
     if (dn == "pooled") {
-      pooled_sd <- .positive_or_na(sqrt(((n_exp[sel] - 1) * mean_sd_exp[sel]^2 +
-        (n_nexp[sel] - 1) * mean_sd_nexp[sel]^2) / (n_exp[sel] + n_nexp[sel] - 2)))
+      pooled_sd <- .positive_or_na(sqrt((.ss(n_exp[sel], mean_sd_exp[sel]) +
+        .ss(n_nexp[sel], mean_sd_nexp[sel])) / (n_exp[sel] + n_nexp[sel] - 2)))
       d <- (mean_exp[sel] - mean_nexp[sel]) / pooled_sd
       es_sel <- .es_from_d(
         d = d, n_exp = n_exp[sel], n_nexp = n_nexp[sel],
@@ -155,17 +165,25 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
       )
     }
     es_sel$.row_order <- sel
+    # rbind() drops the recorded quantiles (interface I-A6): kept per row, set back below
+    crit_d[sel] <- .ci_crit_get(es_sel, "d")
+    crit_g[sel] <- .ci_crit_get(es_sel, "g")
     es <- if (is.null(es)) es_sel else rbind(es, es_sel)
   }
   es <- es[order(es$.row_order), , drop = FALSE]
   es$.row_order <- NULL
   rownames(es) <- NULL
+  es <- .ci_crit_set(es, "d", crit_d)
+  es <- .ci_crit_set(es, "g", crit_g)
 
   es$info_used <- "means_sd"
 
   es$md <- ifelse(reverse_means, mean_nexp - mean_exp, mean_exp - mean_nexp)
-  es$md <- ifelse(!is.na(es$md) & !is.na(mean_sd_exp) & !is.na(mean_sd_nexp) &
-    !is.na(n_exp) & !is.na(n_nexp),
+  # the SD of a group of one is not needed, since it does not exist (hE-09, see above)
+  one_exp <- !is.na(n_exp) & n_exp == 1
+  one_nexp <- !is.na(n_nexp) & n_nexp == 1
+  es$md <- ifelse(!is.na(es$md) & (!is.na(mean_sd_exp) | one_exp) &
+    (!is.na(mean_sd_nexp) | one_nexp) & !is.na(n_exp) & !is.na(n_nexp),
   es$md, NA
   )
   # Unpooled (Welch) SE for the mean difference; pair it with the Welch-Satterthwaite df
@@ -179,9 +197,16 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
   # Both arm SDs zero (a floor-effect IQR of 0 in both groups) gives md_se = 0, a
   # zero-width interval and an infinite weight, which measure = "md" then selected; the
   # SMD is already refused for that pooled SD (audit 2026-10-07)
-  es$md_se <- ifelse(!is.na(es$md) & (se_e2 + se_n2) > 0, sqrt(se_e2 + se_n2), NA)
+  # A group of one participant has no SD, so its variance does not exist: md is kept and
+  # md_se is not, as on the pre/post and change routes (A-02). It was computed with the SD
+  # entered for that participant, which carried most of the variance (broad audit of
+  # 59f8bb0, hE-05, interface I-4).
+  n_ok <- !is.na(n_exp) & n_exp >= 2 & !is.na(n_nexp) & n_nexp >= 2
+  es$md_se <- ifelse(!is.na(es$md) & n_ok & (se_e2 + se_n2) > 0, sqrt(se_e2 + se_n2), NA)
+  md_df <- ifelse(n_ok, md_df, NA_real_)   # no t quantile without a standard error
   es$md_ci_lo <- ifelse(!is.na(es$md), es$md - qt(.975, md_df) * es$md_se, NA)
   es$md_ci_up <- ifelse(!is.na(es$md), es$md + qt(.975, md_df) * es$md_se, NA)
+  es <- .ci_crit_set(es, "md", qt(.975, md_df))   # interface I-A6
 
   return(es)
 }
@@ -199,14 +224,19 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
-#'   The standardizer is set by `smd_denom`
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted from
+#'   them but not that of the correlations, by about 10% when the SD that standardizes
+#'   the difference comes from 10 participants and by less than 2% from 50. The
+#'   standardizer is set by `smd_denom`, and under `"glass_robust"` this option has no
+#'   effect
 #' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
 #'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
 #'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
 #'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
 #'   variance
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function converts the standard error of each mean into an SD (Cochrane Handbook,
@@ -246,14 +276,24 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #' )
 es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
-                             smd_denom = "pooled", reverse_means) {
+                             smd_denom = "pooled", reverse_means, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_exp", "mean_se_exp", "mean_nexp", "mean_se_nexp", "n_exp",
-                          "n_nexp", "smd_to_cor", "smd_var", "smd_denom", "reverse_means"),
+                          "n_nexp", "smd_to_cor", "smd_var", "smd_denom", "reverse_means",
+                          "n_sample"),
                         environment(), "es_from_means_se")
+  # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
   reverse_means[is.na(reverse_means)] <- FALSE
 
@@ -270,6 +310,12 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
     smd_to_cor = smd_to_cor, smd_var = smd_var, smd_denom = smd_denom,
     reverse_means = reverse_means
   )
+  # the mean difference and its SE need no group size, sqrt(se_exp^2 + se_nexp^2)
+  # (hE-03, .md_from_reported_se())
+  es <- .md_from_reported_se(
+    es, ifelse(reverse_means, mean_nexp - mean_exp, mean_exp - mean_nexp),
+    sqrt(.positive_or_na(mean_se_exp)^2 + .positive_or_na(mean_se_nexp)^2),
+    use = is.na(n_exp) | is.na(n_nexp))
 
   es$info_used <- "means_se"
 
@@ -288,7 +334,9 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -372,6 +420,7 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
   es$md_se <- ifelse(!is.na(es$md), sqrt((n_exp + n_nexp) / (n_exp * n_nexp) * mean_sd_pooled^2), NA)
   es$md_ci_lo <- ifelse(!is.na(es$md), es$md - qt(.975, n_exp + n_nexp - 2) * es$md_se, NA)
   es$md_ci_up <- ifelse(!is.na(es$md), es$md + qt(.975, n_exp + n_nexp - 2) * es$md_se, NA)
+  es <- .ci_crit_set(es, "md", suppressWarnings(qt(.975, n_exp + n_nexp - 2)))   # I-A6
 
   return(es)
 }
@@ -391,8 +440,11 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50.
-#'   The standardizer is set by `smd_denom`
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted from
+#'   them but not that of the correlations, by about 10% when the SD that standardizes
+#'   the difference comes from 10 participants and by less than 2% from 50. The
+#'   standardizer is set by `smd_denom`, and under `"glass_robust"` this option has no
+#'   effect
 #' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
 #'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
 #'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also

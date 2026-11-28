@@ -235,13 +235,16 @@ test_that("jF-01, jF-02, jF-04, jF-08, jF-11, jE-08: the help pages of the OR an
   expect_true(grepl("{logor_se = abs(log(or) / qnorm(or_pval / 2, lower.tail = FALSE))}", rox_or, fixed = TRUE))
   expect_true(grepl("{logrr_se = abs(log(rr) / qnorm(rr_pval / 2, lower.tail = FALSE))}", rox_rr, fixed = TRUE))
   # jF-08: n_sample alone gives lipsey_cooper two equal groups, on the five OR pages
-  # (three of the five pages write the code with \code{}, two with backquotes)
-  expect_gte(lengths(regmatches(rox_or, gregexpr("Alone, it is read as two groups of equal size by", rox_or,
+  # (re-pinned in the broad audit of 59f8bb0, K1: the sentence is now part of the first one of the
+  # shared text of the margin rule, I-1, "Total number of participants, read alone as ...")
+  expect_gte(lengths(regmatches(rox_or, gregexpr("read alone as two groups of equal size by", rox_or,
                                                   fixed = TRUE))), 5)
   expect_gte(lengths(regmatches(rox_or, gregexpr("or_to_cor = \"lipsey_cooper\"", rox_or, fixed = TRUE))), 5)
   expect_true(grepl("or `n_sample` alone for two equal groups", rox_or, fixed = TRUE))
-  # jF-11: baseline_risk does not replace the margins on es_from_or()
-  expect_true(grepl("It gives no standard error, so `n_cases` and `n_controls` are needed beside it", rox_or, fixed = TRUE))
+  # jF-11: baseline_risk does not replace the margins on es_from_or() (re-pinned in the broad audit of
+  # 59f8bb0, hI-06: the margins that give the standard error are not only n_cases and n_controls)
+  expect_true(grepl("which also need the margins that give the standard error (see Standard error)", rox_or,
+                    fixed = TRUE))
   # jE-08: no reference the page does not cite
   expect_false(grepl("Statistical inference for generalized Yule coefficients", rox_or, fixed = TRUE))
   expect_true(grepl("discussed by Veroniki et al. (2013)", rox_or, fixed = TRUE))

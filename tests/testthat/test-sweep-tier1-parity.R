@@ -102,6 +102,10 @@ skip_on_cran()
   "[INVALID] Inverted CI for" = "interval",
   "[INVALID] Value outside CI for" = "interval",
   "[INVALID] Zero-width" = "interval",
+  # a plotted bar whose mean half-width is negative (its ends inverted, or its one end on the
+  # wrong side of the mean): the plot routes read it as missing (second correction round of the
+  # broad audit, the maintainer's answer to point 2 of L2's handoff)
+  "[INVALID] Inverted %s bar for" = "interval",
   # group sizes, margins and cells against one another: every route reads a size of 0 or
   # fewer as missing (Q-P2-1, the size sweep of test-input-guards.R)
   "[INVALID] Inconsistent input:" = "sizes",
@@ -142,6 +146,14 @@ skip_on_cran()
   list(rule = "'phi' =", route = "es_from_phi", na = "phi", args = list(phi = 0.9)),
   list(rule = "'chisq' =", route = "es_from_chisq", na = "chisq", args = list(chisq = 81)),
   list(rule = "'chisq_pval' =", route = "es_from_chisq_pval", na = "chisq_pval", args = list(chisq_pval = 1e-19)),
+  # a phi, a chi-square or its p-value beside an empty margin (no case among the 100): the table
+  # has no association, so any phi other than 0 and any chi-square above 0 comes from no table
+  # (broad audit of 59f8bb0, hC-08, interface I-3: the routes gave the odds ratio of the
+  # continuity corrections of the empty table, the same for phi = +0.3 and -0.3)
+  list(rule = "'phi' =", route = "es_from_phi", na = "phi", args = list(phi = 0.3, n_cases = 0)),
+  list(rule = "'chisq' =", route = "es_from_chisq", na = "chisq", args = list(chisq = 9, n_cases = 0)),
+  list(rule = "'chisq_pval' =", route = "es_from_chisq_pval", na = "chisq_pval",
+       args = list(chisq_pval = 0.003, n_cases = 0)),
   list(rule = "Non-monotonic quantile summary for", route = "es_from_med_quarts",
        na = c("q1_exp", "med_exp", "q3_exp"), args = list(q1_exp = 8, med_exp = 10, q3_exp = 9)),
   list(rule = "Non-monotonic quantile summary for", route = "es_from_med_min_max",
@@ -160,7 +172,9 @@ skip_on_cran()
     h <- e[[1]]
     if (identical(h, as.name("<-")) && is.name(e[[2]]) &&
         as.character(e[[2]]) %in% c(".bounded_columns", ".sd_columns", ".se_columns", "ratio_p"))
-      tabs[[as.character(e[[2]])]] <<- eval(e[[3]], baseenv())
+      # evaluated in the namespace: the SD and SE tables are read from .zero_dispersion_columns()
+      # since the broad audit of 59f8bb0 (a literal list before, which the namespace reads too)
+      tabs[[as.character(e[[2]])]] <<- eval(e[[3]], ns)
     # the ratio bounds of exactly 0 that Tier 1 keeps beside an estimate (a printed 0.00)
     if (identical(h, as.name("<-")) && identical(e[[2]], as.name("lo_zero_ok")))
       tabs[["lo_zero_ok"]] <<- setdiff(names(as.list(e[[3]])), "")

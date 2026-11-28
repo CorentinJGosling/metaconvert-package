@@ -322,8 +322,10 @@ test_that("mD-12: under correct_inputs = FALSE an average-measures ICC above 1 w
 test_that("mB-04 (Tier 1): an arm larger than the total takes the margins the total would be rebuilt from", {
   d <- data.frame(study_id = "a", or = 2, logor_se = 0.3, n_exp = 40, n_cases = 5, n_controls = 20)
   res <- .f4_conv(d, "g")
+  # re-pinned on 2026-11-17 (broad audit of 59f8bb0, hC-03): the total was derived from the margins
+  # (5 + 20), so the message compares the columns entered and names it without quotes
   expect_match(attr(res, "input_validation"),
-               "[INVALID] Inconsistent input: 'n_exp' > 'n_sample', both set to missing, as are 'n_cases' and 'n_controls', from which a total would be rebuilt",
+               "[INVALID] Inconsistent input: 'n_exp' = 40 exceeds 'n_cases' + 'n_controls' = 25, the total of the table (n_sample was not entered), so 'n_exp', 'n_cases' and 'n_controls' are set to missing, as is n_sample (derived from n_cases + n_controls)",
                fixed = TRUE)
   # before: g = d x J(23) = 0.36953 from the total 5 + 20 refused here; the same row without
   # margins gives none

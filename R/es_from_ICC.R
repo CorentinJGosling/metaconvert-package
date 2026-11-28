@@ -183,13 +183,11 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
                         icc_to_es = "bonett",
                         agreement_se = "compute") {
 
-  # case and spaces folded, as convert_df() folds its options (Q5 of the audit of 2026-11-06)
-  agreement_se <- .fold_choice(agreement_se)
-  icc_to_es <- .fold_choice(icc_to_es)
-  if (!agreement_se %in% c("compute", "drop")) {
-    stop(paste0("'", agreement_se, "' not in tolerated values for the 'agreement_se' ",
-                "argument. Possible inputs are: 'compute', 'drop'"))
-  }
+  # case and spaces folded, as convert_df() folds its options (Q5 of the audit of 2026-11-06),
+  # and a vector or NULL refused on one line that names the option (hX-04 of the broad audit
+  # of 59f8bb0: two values stopped on an internal error of R)
+  agreement_se <- .validate_choice_argument(agreement_se, "agreement_se", c("compute", "drop"))
+  icc_to_es <- .validate_choice_argument(icc_to_es, "icc_to_es", c("bonett", "raw", "fisher_tf"))
 
   len <- length(icc)
   if (missing(n_sample)) n_sample <- rep(NA_real_, len)
@@ -297,10 +295,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
     icc < floor_icc
   if (any(below_floor)) icc[below_floor] <- NA_real_
 
-  if (!icc_to_es %in% c("bonett", "raw", "fisher_tf")) {
-    stop(paste0("'", icc_to_es, "' not in tolerated values for the 'icc_to_es' argument. ",
-                "Possible inputs are: 'bonett', 'raw', 'fisher_tf'"))
-  }
+  # icc_to_es was checked, folded, at the top
 
   # Forward transform and the delta map that carries a RAW-scale reported SE onto it.
   # Fisher's normalising transformation depends on k (Bhat & Beretvas 2026, eq. 2.9),

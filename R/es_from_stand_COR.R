@@ -163,7 +163,8 @@
 es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
                               cor_to_smd = "viechtbauer", sd_iv, unit_increase_iv,
                               unit_type = "raw_scale", reverse_pearson_r) {
-  # n_sample is the second argument, as in es_from_fisher_z() and es_from_spearman_rho()
+  # n_sample is the second argument and the formals follow the order of es_from_fisher_z() and
+  # es_from_spearman_rho()
   # (maintainer, QJ15, audit 2026-11-15, jH-08): with sd_iv second, es_from_pearson_r(r, n)
   # read the sample size as sd_iv and returned r and z without a standard error, silently.
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
@@ -364,9 +365,12 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
 #'
 #' @examples
 #' es_from_fisher_z(fisher_z = .21, n_sample = 44)
-es_from_fisher_z <- function(fisher_z, n_sample, unit_type = "raw_scale",
-                             n_exp, n_nexp, cor_to_smd = "viechtbauer",
-                             sd_iv, unit_increase_iv, reverse_fisher_z) {
+es_from_fisher_z <- function(fisher_z, n_sample, n_exp, n_nexp,
+                             cor_to_smd = "viechtbauer", sd_iv, unit_increase_iv,
+                             unit_type = "raw_scale", reverse_fisher_z) {
+  # the order of es_from_pearson_r() and es_from_spearman_rho() (maintainer, QH4 of the broad
+  # audit of 59f8bb0, hD-04): with unit_type third, es_from_fisher_z(z, n, n_exp, n_nexp) stopped
+  # on the check of unit_type where its two sister routes read the two groups
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)

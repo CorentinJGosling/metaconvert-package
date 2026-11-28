@@ -267,9 +267,9 @@ test_that("NNT - Reverse", {
 
   dat$reverse_2x2 = FALSE
   dat$reverse_rr = FALSE
-  dat$reverse_rr_pval = FALSE
   dat$reverse_or = FALSE
-  dat$reverse_or_pval = FALSE
+  # (reverse_rr_pval and reverse_or_pval are gone, QH9 of the broad audit of 59f8bb0, 2026-11-22:
+  # reverse_rr and reverse_or reverse the p-value routes too, re-pinned)
 
   es_mcv_nnt_or = summary(convert_df(dat, measure="nnt", es_selected = "hierarchy", hierarchy="or",
                                         verbose = FALSE), digits=11)
@@ -290,9 +290,7 @@ test_that("NNT - Reverse", {
 
   dat$reverse_2x2 = TRUE
   dat$reverse_rr = TRUE
-  dat$reverse_rr_pval = TRUE
   dat$reverse_or = TRUE
-  dat$reverse_or_pval = TRUE
 
   es_mcv_nnt_or_rv = summary(convert_df(dat, measure="nnt", es_selected = "hierarchy", hierarchy="or",
                                      verbose = FALSE), digits=11)

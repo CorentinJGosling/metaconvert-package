@@ -26,12 +26,14 @@ test_that("a difference of medians entered as a mean difference, quartiles stron
   f <- .mc_flags(jakob, "md")[[1]]
   tail <- paste0(" ", .mc_note, " - skewed quartiles (ratios 6.5 and 3.7): the converted mean ",
                  "is unreliable)")
-  # the flags are kept, each with the annotation
+  # the flags are kept, each with the annotation. The direction check is gone since QH13 of the broad
+  # audit of 59f8bb0 (2026-11-22, re-pinned): its near-null guard is read in SDs under md, and the
+  # entered -1.3 days is 1.3 / (2.296 / sqrt(1/249 + 1/251)) = 0.05 SD of zero, its SE from the
+  # interval (3.2 + 5.8) / 3.92
+  expect_lt(1.3 / (((3.2 + 5.8) / (2 * stats::qnorm(0.975))) / sqrt(1 / 249 + 1 / 251)), 0.1)
   expect_identical(f, c(
     paste0("[DISCORDANT] Low CI overlap between min/max estimates: 38.65% (threshold: 85%) - ",
-           "min: user_input_crude, max: med_quarts", tail),
-    paste0("[DISCORDANT] Direction disagreement: min ES = -1.3, max ES = 2.175 - check group ",
-           "labeling - min: user_input_crude, max: med_quarts", tail)))
+           "min: user_input_crude, max: med_quarts", tail)))
 })
 
 test_that("an interquartile range treated as a range, one group moderately skewed", {
@@ -44,9 +46,25 @@ test_that("an interquartile range treated as a range, one group moderately skewe
                    user_ci_lo_crude = -1.25, user_ci_up_crude = -0.66)
   f <- .mc_flags(qu, "g")[[1]]
   disc <- f[startsWith(f, "[DISCORDANT]")]
-  expect_gte(length(disc), 2)
-  expect_true(any(grepl("High dispersion across estimates", disc)))
-  expect_true(any(grepl("Low CI overlap between min/max estimates", disc)))
+  # The printed g (-0.96) is the one the means give back (-0.9592, within half a unit of its
+  # second decimal), so it is read as an estimate from the means, and the row as the row without
+  # it: one message on the means against the medians, beyond chance (fD-06 and fD-01 of the
+  # verification of 2026-11-22, re-pinned: it was High dispersion and Low CI overlap). The chance
+  # SD of the gap: the pair is read on its md (Q-M1-4 of the third round, decided by the maintainer
+  # on 2026-11-23), -9.18 from the means against the md of the Luo means of the quartiles, with the
+  # chance SD of the Luo mean of the quartiles (0.394 per sigma / sqrt(n) at 94 and 103) times the
+  # SE of the means route; the printed g has no md and the pair is the means route's
+  q_md <- suppressWarnings(es_from_med_quarts(q1_exp = 80, med_exp = 109, q3_exp = 132, q1_nexp = 103,
+                                              med_nexp = 117, q3_nexp = 146, n_exp = 94, n_nexp = 103))
+  # each group read at 100 participants at most in that chance gap (eD-06 of the verification of
+  # 2026-11-23, decided by the maintainer on 2026-11-24; re-pinned from 0.394 x the SE at 94 / 103:
+  # 11.5 times, 11.4 now)
+  ch <- sqrt((10.49^2 / 94 + 8.57^2 / 103) * (0.394^2 / 94 + 0.394^2 / 100) / (1 / 94 + 1 / 103))
+  gap <- abs(q_md$md - (108.65 - 117.83))
+  expect_length(disc, 1)
+  expect_match(disc, sprintf("Estimates from the means and from the medians differ beyond chance: g = -0.9592 (means_sd) and %s (med_quarts), md = -9.18 and %s, a difference of %s, %s times",
+                             signif(q_md$g, 4), signif(q_md$md, 4), signif(gap, 3), round(gap / ch, 1)),
+               fixed = TRUE)
   # only the second group is outside the band: (146 - 117) / (117 - 103) = 2.1
   expect_true(all(endsWith(disc, paste0(.mc_note, " - skewed quartiles (ratio 2.1): the converted ",
                                         "mean is unreliable)"))))
@@ -55,27 +73,32 @@ test_that("an interquartile range treated as a range, one group moderately skewe
 test_that("the annotation follows the kind of summary and the number of median-based estimates", {
   base <- data.frame(study_id = "s", n_exp = 60, n_nexp = 60, mean_exp = 12.4, mean_sd_exp = 2.1,
                      mean_nexp = 15.2, mean_sd_nexp = 2.4)
+  # The rows with medians take an exposed mean of 15.4, so that their mean difference (0.2) is
+  # beyond chance from the medians' (-3 for 12 against 15): a means / medians pair is read on its md
+  # since Q-M1-4 of the third round of the broad audit (2026-11-23, re-pinned), and the md of 12.4
+  # (-2.8) was the medians' within chance, the two g differing by their SDs alone (2.1 against 14.8)
+  base_m <- transform(base, mean_exp = 15.4)
   # symmetric quartiles: the conversion is named, nothing is said of the skewness
-  sym <- cbind(base, med_exp = 12, q1_exp = 2, q3_exp = 22, med_nexp = 15, q1_nexp = 3, q3_nexp = 27)
+  sym <- cbind(base_m, med_exp = 12, q1_exp = 2, q3_exp = 22, med_nexp = 15, q1_nexp = 3, q3_nexp = 27)
   f <- .mc_flags(sym, "g")[[1]]
   disc <- f[startsWith(f, "[DISCORDANT]")]
   expect_gte(length(disc), 1)
   expect_true(all(endsWith(disc, paste0(.mc_note, ")"))))
   expect_false(any(grepl("skewed", disc)))
   # a ratio just inside the band (1.5) and just outside (0.66)
-  edge <- cbind(base, med_exp = 12, q1_exp = 2, q3_exp = 27, med_nexp = 15, q1_nexp = 3, q3_nexp = 27)
+  edge <- cbind(base_m, med_exp = 12, q1_exp = 2, q3_exp = 27, med_nexp = 15, q1_nexp = 3, q3_nexp = 27)
   expect_false(any(grepl("skewed", .mc_flags(edge, "g")[[1]])))
   edge$q3_exp <- 18.6
   expect_true(any(grepl("skewed quartiles (ratio 0.66)", .mc_flags(edge, "g")[[1]], fixed = TRUE)))
   # a median with its range: the same reading on the two halves of the range
-  rng <- cbind(base, med_exp = 12, min_exp = 10, max_exp = 40, med_nexp = 15, min_nexp = 9, max_nexp = 22)
+  rng <- cbind(base_m, med_exp = 12, min_exp = 10, max_exp = 40, med_nexp = 15, min_nexp = 9, max_nexp = 22)
   f <- .mc_flags(rng, "g")[[1]]
   disc <- f[startsWith(f, "[DISCORDANT]")]
   expect_gte(length(disc), 1)
   expect_true(all(endsWith(disc, paste0(.mc_note, " - skewed range (ratio 14): the converted mean ",
                                         "is unreliable)"))))
   # the median at a quartile: no finite ratio to print
-  floor0 <- cbind(base, med_exp = 2, q1_exp = 2, q3_exp = 22, med_nexp = 15, q1_nexp = 3, q3_nexp = 27)
+  floor0 <- cbind(base_m, med_exp = 2, q1_exp = 2, q3_exp = 22, med_nexp = 15, q1_nexp = 3, q3_nexp = 27)
   expect_true(any(grepl("skewed quartiles (ratio above 100)", .mc_flags(floor0, "g")[[1]], fixed = TRUE)))
   # two median-based estimates disagreeing: two conversions, nothing to annotate (max_exp was
   # 60; under the Luo means the range of 2 to 60 no longer pulls the estimate across zero)

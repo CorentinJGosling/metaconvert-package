@@ -14,7 +14,7 @@ es_from_rr_pval(
   n_cases,
   n_controls,
   rr_to_or = "metaumbrella",
-  reverse_rr_pval,
+  reverse_rr,
   n_sample
 )
 }
@@ -44,10 +44,11 @@ together (see \code{n_cases})}
 \item{rr_to_or}{Formula that converts a risk ratio into an odds ratio, \code{"metaumbrella"}
 (the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
-\item{reverse_rr_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
+\item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{Total number of participants. With one group size, or with one of
-\code{n_cases} and \code{n_controls}, it gives the other one for the conversion into an odds ratio}
+\item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
+the missing group size and the missing number of cases or controls}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

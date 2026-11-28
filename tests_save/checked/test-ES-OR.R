@@ -1079,7 +1079,9 @@ test_that("OR - pval Reverse", {
   es.mcv_or_pval_z4 <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "or_pval", or_to_cor = "bonett", measure = "z"), digits = 11)
   es.mcv_or_pval_or <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "or_pval", measure = "logor"), digits = 11)
 
-  dat$reverse_or_pval <- TRUE
+  # the flag of the odds ratio reverses its p-value route too (QH9 of the broad audit of 59f8bb0,
+  # 2026-11-22, re-pinned: reverse_or_pval is gone, the FALSE above is not read)
+  dat$reverse_or <- TRUE
 
   es.mcv_or_pval_rr2_rv <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "or_pval", or_to_rr = "grant", measure = "logrr"), digits = 11)
   es.mcv_or_pval_rr4_rv <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "or_pval", or_to_rr = "metaumbrella_cases", measure = "logrr"), digits = 11)

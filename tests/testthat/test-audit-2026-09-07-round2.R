@@ -210,13 +210,20 @@ test_that("V47 leaves a correct agreement-ICC SE alone and keeps the ceiling for
 
 test_that("V47 reads a reported interval through the same gate as a reported SE", {
   ci <- data.frame(study_id = "s", cronbach_alpha = 0.9, n_sample = 500, n_items = 10,
-                   cronbach_alpha_ci_lo = 0.5, cronbach_alpha_ci_up = 1.0)
+                   cronbach_alpha_ci_lo = 0.5, cronbach_alpha_ci_up = 0.99)
   s <- suppressMessages(summary(suppressWarnings(convert_df(ci, measure = "alpha", verbose = FALSE)),
                                 flags = TRUE))
   # re-pinned on 2026-10-08 (flag calibration P3): the interval is read on its narrower
-  # side, min(0.9 - 0.5, 1.0 - 0.9) / 1.96 = 0.051, still far above the ceiling of 0.0134
+  # side; re-pinned on 2026-11-17 (broad audit of 59f8bb0, hG-06): only an interval the route
+  # reads, so the upper bound of 1.0, which the Bonett scale cannot read, became 0.99:
+  # min(0.9 - 0.5, 0.99 - 0.9) / 1.96 = 0.0459, still far above the ceiling of 0.0134
   expect_match(s$flags_crude[1],
-               "'cronbach_alpha_ci_lo' / 'cronbach_alpha_ci_up' \\(narrower half-width / 1.96\\) = 0.051 is above")
+               "'cronbach_alpha_ci_lo' / 'cronbach_alpha_ci_up' \\(narrower half-width / 1.96\\) = 0.0459 is above")
+  # the interval [0.5, 1.0] is not used (its standard error is the closed form): not read
+  ci$cronbach_alpha_ci_up <- 1.0
+  s <- suppressMessages(summary(suppressWarnings(convert_df(ci, measure = "alpha", verbose = FALSE)),
+                                flags = TRUE))
+  expect_false(grepl("above the ceiling", s$flags_crude[1]))
   # a plausible interval is silent
   ci$cronbach_alpha_ci_lo <- 0.88; ci$cronbach_alpha_ci_up <- 0.92
   s <- suppressMessages(summary(suppressWarnings(convert_df(ci, measure = "alpha", verbose = FALSE)),

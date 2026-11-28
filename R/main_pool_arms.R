@@ -15,12 +15,12 @@
 #'   - `"nexp"` means that several control arms share one experimental arm
 #'   - `NA` marks a single comparison. The function returns it unchanged
 #'
-#'   A row with a value in this column needs a `study_id`
+#'   A row with a value in this column needs a `study_id`. A study with only one such row is
+#'   returned as entered
 #' @param method `"pool"` (the default) or `"split"`. The Cochrane Handbook recommends
 #'   pooling. See Details
 #' @param verbose If `TRUE` (the default), a warning says which arms were converted from a
-#'   median and which studies have only one row to pool or split. The warnings about a
-#'   column set to `NA`, a value read as missing or a value of the shared arm left out are
+#'   median and which studies have only one row to pool or split. The other warnings are
 #'   always given
 #' @param med_to_mean Estimator of the mean of an arm reported as a median. `"luo"` (the
 #'   default) uses Luo et al. (2018). `"wan"` uses Hozo et al. (2005) for a range and Wan
@@ -36,24 +36,38 @@
 #' - Means and proportions are averaged with the sample sizes as weights
 #' - SDs are pooled with the formula of the Cochrane Handbook, and SEs are recomputed
 #'   from the pooled SD
+#' - When the arms give different kinds of dispersion for one mean (an SD, an SE or a
+#'   confidence interval) and every arm gives one, the SD of each arm is read from what it
+#'   gives, as [convert_df()] reads such a row, and these SDs are pooled. This holds for the
+#'   endpoint means, the baseline means and the mean changes
+#' - An interval that is inverted or does not contain its mean is not read, because the input
+#'   checks of [convert_df()] refuse it, and a warning names it
+#' - An error bar gives the SD or the SE of its arm as the mean of its two half-widths, as
+#'   [convert_df()] reads it
 #' - The pre-post correlation of the pooled arm is computed exactly when every arm
 #'   reports it with its means and SDs
 #' - A statistic is pooled only when every arm reports it. Otherwise it is set to `NA`
-#' - Confidence intervals and paired statistics are set to `NA` because they cannot be
-#'   pooled
+#' - When every arm gives only a confidence interval for a mean, these intervals are set to
+#'   `NA` because they cannot be pooled
+#' - Paired statistics are set to `NA` because they cannot be pooled
 #' - The statistics that compare two arms (`student_t`, `cohen_d`, `or`, ...) are set to
 #'   `NA` because each describes one arm against the shared arm
 #' - Where a direction flag (`reverse_*`) differs between the rows, the statistics it
 #'   governs are set to `NA`
+#' - The shared arm keeps its values, each read on the first row that gives it
 #'
 #' ## Splitting the shared arm (`method = "split"`)
 #'
-#' The sample size and the 2x2 counts of the shared arm are divided equally between the
-#' comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler than pooling
-#' but slightly conservative.
+#' The sample size, the 2x2 counts and the person-time of the shared arm are divided
+#' equally between the comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler
+#' than pooling but slightly conservative.
 #'
+#' - Each row is read as entered. A value of the shared arm left empty on a row is not taken
+#'   from another row, and a warning names it
 #' - The shared arm keeps its mean and its SD. Its SEs, confidence intervals and paired
 #'   statistics are rescaled to its new sample size
+#' - On a row without the sample size of the shared arm, these SEs, intervals and paired
+#'   statistics are set to `NA` because they cannot be rescaled
 #' - Test statistics, p-values and the SEs of a contrast depend on the original sample
 #'   size. They are set to `NA`
 #' - The point estimates converted with the group sizes (`pt_bis_r`, `etasq`, `phi`,
@@ -71,10 +85,40 @@
 #' The conversion assumes an outcome with a roughly normal distribution. A converted row
 #' takes its direction from `reverse_med` when this column is filled.
 #'
+#' When the arms are pooled, the shared arm is converted with the sample size of the first
+#' row that gives it
+#'
+#' When an arm gives its quartiles or its range, and its median, quartiles and range all have
+#' one value, the arm has no spread. It is converted to an SD of 0, and these quantiles stay
+#' beside it because [convert_df()] accepts an SD of 0 only next to them.
+#'
+#' ## A group size given by the total
+#'
+#' With either method, a group size left blank on a row that gives `n_sample` and the size of
+#' the other group is read as `n_sample` minus that size, when `n_sample` is the larger. This
+#' reading is made only in a study with several rows to pool or split.
+#'
+#' It is not made in a study where a row gives both group sizes beside an `n_sample` that is not
+#' their sum, because `n_sample` is then the total of a trial with more than two arms. It is not
+#' made either when `n_sample` minus the size of the arm on one row differs from the size of the
+#' shared arm on another row, because this also shows that `n_sample` is the total of the trial.
+#'
+#' Rows marked in `discard` count for these two rules. With pooling, a size of the shared arm read
+#' this way is not used when another row reads a different one, even when that row is marked in
+#' `discard`.
+#'
+#' With splitting, each row divides the size it reads. A warning names these sizes when two rows read
+#' different ones, even when one of them is marked in `discard`.
+#'
+#' A warning names each size that these exceptions leave blank
+#'
 #' ## Rows marked in `discard`
 #'
 #' The function excludes these rows from the pooling and from the split. It returns them
 #' unchanged, and [convert_df()] then removes them.
+#'
+#' Their group sizes still count when the function checks whether `n_sample` is the total of the
+#' trial, and when it compares the sizes of the shared arm read from `n_sample`
 #'
 #' @return A data frame that [convert_df()] can read. The `pool_side` column is removed
 #'
@@ -124,11 +168,16 @@
 pool_arms <- function(x,
                       study_id,
                       pool_side,
-                      method = c("pool", "split"),
+                      method = "pool",
                       verbose = TRUE,
                       med_to_mean = "luo") {
 
-  method <- match.arg(method)
+  # Checked under their own names, case and surrounding spaces folded and a factor read by
+  # its label, as the options of convert_df() (broad audit of 59f8bb0, hX-03 / hX-04):
+  # match.arg() refused 'Pool' without naming the argument, and verbose = 'yes' stopped on an
+  # internal error of R.
+  method <- .validate_choice_argument(method, "method", c("pool", "split"))
+  verbose <- .validate_flag_argument(verbose, "verbose")
   # the estimator of the means recreated from quantiles, as in convert_df() (Q1)
   if (length(med_to_mean) != 1L) {
     stop("The 'med_to_mean' argument must be a single value: \"luo\" or \"wan\".", call. = FALSE)
@@ -251,6 +300,18 @@ pool_arms <- function(x,
     return(res)
   }
 
+  # A study with one row to pool or split (the rows marked in 'discard' set aside) is returned as
+  # entered, before any reading below (Q-N4-2 of the fourth correction round of the broad audit,
+  # decided by the maintainer on 2026-11-25, answer B): its warning says it passes through
+  # unchanged, so a size of 0 or fewer, an SD or SE of 0 or less, an infinite value... reach
+  # convert_df() as typed, and its input checks name the cell (and keep it under correct_inputs =
+  # FALSE). pool_arms() read them as missing there and named them itself, and convert_df() then saw
+  # NA. They join the other studies, unread, where the one-row warning is given.
+  sid_multi <- as.character(x_multi[[study_id]])
+  one_row <- !(sid_multi %in% sid_multi[duplicated(sid_multi)])
+  x_single <- x_multi[one_row, , drop = FALSE]
+  x_multi <- x_multi[!one_row, , drop = FALSE]
+
   # A group size of 0 or fewer (or not finite) is missing, as on every route of convert_df()
   # (Q-P2-1 of the audit of 2026-11-06, decided on 2026-11-07; S12 for the totals). The pooling
   # summed the arm sizes as given, so an arm of n = -10 entered the composite with a negative
@@ -261,6 +322,7 @@ pool_arms <- function(x,
   # and its input checks name them. Every arm or nothing then applies as for a size not
   # reported.
   bad_n <- character(0)
+  bad_cells <- list()
   for (nc in intersect(c("n_exp", "n_nexp", "n_sample"), colnames(x_multi))) {
     v <- x_multi[[nc]]
     if (!is.numeric(v)) next
@@ -268,31 +330,77 @@ pool_arms <- function(x,
     if (!length(b)) next
     bad_n <- c(bad_n, paste0("'", nc, "' = ", as.character(v[b]), " (row ",
                              x_multi[[order_key]][b], ")"))
+    bad_cells <- c(bad_cells, lapply(b, function(i) list(col = nc, i = i)))
     x_multi[[nc]][b] <- NA_real_
   }
+  # A group size a row leaves missing is read as its n_sample minus the other group, before the
+  # pooling or the split read the sizes (fB-04 of the verification of the QH answers), within the
+  # limits of .pool_complete_arms() (eE-01, eE-02, eE-04 of the verification of the third round):
+  # a size it does not read is named, and so is a group of fewer than 2 that the pooling counts
+  # (Q-M4-2 under pool).
+  # The rows marked in 'discard' are not pooled or split, but their group sizes still show whether
+  # n_sample is the total of the trial (dE-04 of the verification of the fourth round, decided by the
+  # maintainer on 2026-11-26: a four-arm trial whose discarded comparison gives 30 and 40 beside a
+  # total of 115 let the two comparisons kept read their arm as 115 - 40 = 75, g 0.823 for 0.856, SE
+  # -19%, in silence, where the same sheet without the mark read nothing and named it).
+  labs_multi <- x_multi[[order_key]]
+  x_marked <- x[set_aside, , drop = FALSE]
+  comp <- .pool_complete_arms(x_multi, study_id, pool_side, method, labs = labs_multi,
+                              marked = x_marked, marked_labs = x_marked[[order_key]])
+  .warn_completion_refused(comp, x_multi, method, study_id, pool_side, labs_multi)
+  if (method == "pool") .warn_completed_small(comp, x_multi, study_id, labs_multi)
+  x_multi <- comp$x
+  # the cells read from n_sample, and those it was not read into, as "<row>\r<column>", for the
+  # warnings of the split on the shared arm (eE-01)
+  derived <- unlist(lapply(names(comp$filled), function(cc) {
+    paste0(labs_multi[comp$filled[[cc]]], "\r", rep(cc, sum(comp$filled[[cc]])))
+  }))
+  not_read <- paste0(labs_multi[comp$refused$i], "\r", comp$refused$col)
+  # the person-time, SDs, SEs, error bars, proportions and infinite values that convert_df()
+  # reads as missing, on the same rows (jC-07, and hC-04 for an SD, an SE or a bar of zero),
+  # read before the warning on the sizes, whose sentences read the 2x2 cells that are left
+  uv <- .pool_unreadable_values(x_multi, x_multi[[order_key]], method, x_multi[[pool_side]])
+  x_multi <- uv$x
   if (length(bad_n)) {
     warning(paste0("Sample sizes of 0 or fewer participants on the rows to ",
                    if (method == "pool") "pool" else "split", ": ", paste(bad_n, collapse = ", "),
                    ". A group of 0 or fewer participants is not a group, so these sizes were ",
-                   "read as missing, as convert_df() reads them: ",
-                   if (method == "pool") {
-                     "the arm is pooled as an arm that does not report its size, and no total is built from it."
-                   } else "a shared arm without a size is not divided, and no total is built from it.",
-                   " Correct the sizes."), call. = FALSE)
+                   "read as missing, as convert_df() reads them, and no total is built from them. ",
+                   .bad_size_roles(x_multi, bad_cells, method, study_id, pool_side, order_key,
+                                   comp$filled),
+                   "Correct the sizes."), call. = FALSE)
   }
-  # the person-time, SDs, SEs, proportions and infinite values that convert_df() reads as
-  # missing, on the same rows (jC-07)
-  uv <- .pool_unreadable_values(x_multi, x_multi[[order_key]])
-  x_multi <- uv$x
   if (length(uv$bits)) {
     warning(paste0("Values that convert_df() reads as missing on the rows to ",
                    if (method == "pool") "pool" else "split", ": ", paste(uv$bits, collapse = ", "),
-                   ". A person-time of 0 or less, a negative SD or SE, a proportion outside 0 to 1 ",
-                   "and an infinite value are not data, so these values were read as missing: ",
+                   ". A person-time of 0 or less, an SD or SE of 0 or less, an error bar of zero ",
+                   "or negative width, ",
+                   if (method == "pool") "a confidence interval inverted or that does not contain its mean, ",
+                   "a proportion outside 0 to 1 and an infinite value are not data, ",
+                   "so these values were read as missing: ",
+                   # what each method does with them (gE-06, jC-07): the pooled row reads the
+                   # shared arm on a row of the study that gives it (hC-05), the split reads each
+                   # row as entered (Q-L2-2 of 2026-11-21)
                    if (method == "pool") {
-                     "the arm is pooled as an arm that does not report them."
-                   } else "a shared arm without them is not divided.",
+                     paste0("an arm of the side with several arms is pooled as an arm that does ",
+                            "not report them, and the shared arm takes them from a row of the ",
+                            "study that gives them.")
+                   } else {
+                     paste0("each row is split as entered, without them, since the split takes ",
+                            "no value of the shared arm from another row.")
+                   },
                    " Correct the values."), call. = FALSE)
+  }
+  # the cells read as missing above, which the warning on the cells a row of a split leaves
+  # empty does not name again
+  blanked <- c(vapply(bad_cells, function(cl) paste0(x_multi[[order_key]][cl$i], "\r", cl$col),
+                      character(1)), uv$keys)
+
+  # the studies with one row, unread (Q-N4-2), with the columns the readings may have added
+  if (nrow(x_single)) {
+    for (col in setdiff(colnames(x_multi), colnames(x_single))) x_single[[col]] <- rep(NA, nrow(x_single))
+    for (col in setdiff(colnames(x_single), colnames(x_multi))) x_multi[[col]] <- rep(NA, nrow(x_multi))
+    x_multi <- rbind(x_multi, x_single[, colnames(x_multi), drop = FALSE])
   }
 
   # Split on a character key so a factor study_id does not create empty groups.
@@ -324,12 +432,28 @@ pool_arms <- function(x,
         }
         return(grp)
       }
+      # the readings of the shared arm by the marked rows of the study (bE-01), except in a study whose
+      # rows show the total of the trial, where a row kept in their place reads nothing either
+      st <- as.character(grp[[study_id]][1])
+      mrd <- comp$marked_reads
+      mrd <- mrd[mrd$study == st & !(mrd$study %in% comp$proof$study), , drop = FALSE]
       .split_one_group(grp, side = side, pool_side_col = pool_side,
                         study_id_col = study_id, verbose = verbose,
-                        med_to_mean = med_to_mean, order_key = order_key)
+                        med_to_mean = med_to_mean, order_key = order_key, blanked = blanked,
+                        derived = derived, not_read = not_read, marked_reads = mrd)
     })
   }
 
+  # Each study returns its rows as it would alone, so the groups are bound on the union of their
+  # columns (dE-01 of the verification of the fourth round): the conversion of the quantiles adds the
+  # mean and SD columns to the studies it converts only, and pool_arms() stopped on an internal error of
+  # R ("numbers of columns of arguments do not match") when such a study sat beside a study with one
+  # row, a study left with one row by 'discard', or a study of another family (2x2 counts).
+  proc_cols <- unique(unlist(lapply(processed, colnames)))
+  processed <- lapply(processed, function(g) {
+    for (col in setdiff(proc_cols, colnames(g))) g[[col]] <- rep(NA, nrow(g))
+    g[, proc_cols, drop = FALSE]
+  })
   x_processed <- do.call(rbind, processed)
 
   # rep(NA, nrow()): the quantile conversion can add mean / SD columns absent from the
@@ -578,23 +702,714 @@ pool_arms <- function(x,
 # 2026-11-15, the person-time sister of kC-03). The counts' own negatives keep the warnings of
 # the pooling and of the split. Returns the rows with these values set to NA and the bits that
 # name them ("'time_exp' = -50 (row 2)").
-.pool_unreadable_values <- function(x, labs) {
+.pool_unreadable_values <- function(x, labs, method = "split", side = NULL) {
   cols <- intersect(setdiff(.pool_numeric_names(), c("n_exp", "n_nexp", "n_sample")), colnames(x))
   pos <- .positive_columns()
+  spread <- .pool_spread_cols()
   bits <- character(0)
+  keys <- character(0)   # "<row>\r<column>" of each cell read as missing
   for (cc in cols) {
     v <- x[[cc]]
     if (!is.numeric(v)) next
     bad <- !is.na(v) & !is.finite(v)
     if (grepl("^time_", cc)) bad <- bad | (!is.na(v) & v <= 0)
     if (cc %in% pos && !grepl("^n_(cases|controls)", cc)) bad <- bad | (!is.na(v) & v < 0)
+    # An SD or SE of exactly 0 too (hC-04 of the broad audit of 59f8bb0): convert_df() reads
+    # it as missing on every SD and SE column ("Zero SD"), while the Cochrane pooling took
+    # the arm as a group without spread (an arm of SD 0 beside one of SD 3.5 gave a composite
+    # SD of 2.77 and a g of 1.04, which nothing named any more)
+    # Except an endpoint SD of 0 beside quantiles of the same arm on the same row that all have
+    # one value, a group without spread that convert_df() keeps (Q-L2-1 of 2026-11-21,
+    # .pool_flat_arm()); beside equal quartiles and a wider range it is read as missing like any
+    # other, and an arm left with neither a mean nor an SD is converted by its five numbers below
+    # (fB-01 of the verification of the QH answers)
+    zero <- !is.na(v) & v == 0
+    if (cc %in% c("mean_sd_exp", "mean_sd_nexp")) zero <- zero & !.pool_flat_arm(x, sub("^mean_sd_", "", cc))
+    if (cc %in% spread) bad <- bad | zero
     if (grepl("^prop_cases_", cc)) bad <- bad | (!is.na(v) & (v < 0 | v > 1))
     b <- which(bad)
     if (!length(b)) next
     bits <- c(bits, paste0("'", cc, "' = ", as.character(v[b]), " (row ", labs[b], ")"))
+    keys <- c(keys, paste0(labs[b], "\r", cc))
     x[[cc]][b] <- NA_real_
   }
-  list(x = x, bits = bits)
+  # An error bar that gives its arm no spread, which convert_df() reads as missing (a zero or
+  # negative SE or SD, .bar_half_width()), while the pooling read its SD off one end and the
+  # mean: two equal ends (hC-04, named whatever the plotted mean, as convert_df() names them),
+  # and, beside the plotted mean, one end equal to it with the other end blank or two ends the
+  # wrong way round (gE-01 of the verification of the broad audit: an upper end equal to the
+  # mean, the lower end blank, was pooled as an arm of SD 0, g 1.0436 where that arm alone gives
+  # none).
+  for (pr in .pool_bar_pairs()) {
+    if (!any(c(pr[1], pr[2]) %in% colnames(x))) next
+    lo <- .get_col(x, pr[1]); up <- .get_col(x, pr[2]); m <- .get_col(x, pr[3])
+    if (!all(vapply(list(lo, up, m), function(v) is.numeric(v) || all(is.na(v)), logical(1)))) next
+    lo <- as.numeric(lo); up <- as.numeric(up); m <- as.numeric(m)
+    eq <- is.finite(lo) & is.finite(up) & lo == up
+    h <- .bar_half_width(m, lo, up)
+    flat <- !eq & is.finite(h) & h <= 0
+    for (i in which(eq)) {
+      bits <- c(bits, paste0("'", pr[1], "' = '", pr[2], "' = ", as.character(lo[i]), " (row ",
+                             labs[i], ")"))
+    }
+    for (i in which(flat)) {
+      ends <- c(if (!is.na(lo[i])) paste0("'", pr[1], "' = ", as.character(lo[i])),
+                if (!is.na(up[i])) paste0("'", pr[2], "' = ", as.character(up[i])))
+      bits <- c(bits, paste0(paste(ends, collapse = " and "), " beside '", pr[3], "' = ",
+                             as.character(m[i]), ", a ", if (length(ends) > 1L) "mean " else "",
+                             "half-width of ", format(signif(h[i], 6)), " (row ", labs[i], ")"))
+    }
+    for (cc in intersect(c(pr[1], pr[2]), colnames(x))) {
+      keys <- c(keys, paste0(labs[which(eq | flat)], "\r", cc))
+      x[[cc]][eq | flat] <- NA_real_
+    }
+  }
+  # The confidence interval of a mean on the side whose arms are pooled (endpoint means, baseline
+  # means, mean changes) that the input checks of convert_df() refuse: inverted (V2) or excluding
+  # its mean (V3), beyond the rounding of its values, by the predicates V2 and V3 read
+  # (.ci_inverted_beyond_rounding(), .ci_value_outside_beyond_rounding(), R/internal_flags.R).
+  # When the arms report different kinds of dispersion the pooling reads an arm's interval as its
+  # SD (.pool_mixed_sd(), bF-06), on its width (.ci_width() takes the absolute value), so such an
+  # interval gave a composite SD and an estimate that nothing named, where the same arm unpooled
+  # gives none under correct_inputs = TRUE and an [INVALID] under FALSE (aE-01 of the verification
+  # of the seventh correction round of the broad audit). It is read as missing and named. The
+  # pooling only: the split passes each row on as entered and the shared arm keeps its values
+  # (.shared_value()), and convert_df() checks them. The mean is kept, as the interval alone is
+  # read here; an arm with no other dispersion then has none, and the pooled SD is NA (every arm
+  # or nothing).
+  if (identical(method, "pool") && length(side) == nrow(x)) {
+    for (s in c("exp", "nexp")) {
+      on_side <- as.character(side) %in% s
+      if (!any(on_side)) next
+      for (stem in c("mean_", "mean_pre_", "mean_change_")) {
+        vc <- paste0(stem, s); lc <- paste0(stem, "ci_lo_", s); uc <- paste0(stem, "ci_up_", s)
+        if (!all(c(vc, lc, uc) %in% colnames(x))) next
+        v <- x[[vc]]; lo <- x[[lc]]; up <- x[[uc]]
+        if (!all(vapply(list(v, lo, up), function(z) is.numeric(z) || all(is.na(z)), logical(1)))) next
+        v <- as.numeric(v); lo <- as.numeric(lo); up <- as.numeric(up)
+        inv <- on_side & .ci_inverted_beyond_rounding(v, lo, up)
+        outs <- on_side & !inv & .ci_value_outside_beyond_rounding(v, lo, up)
+        for (i in which(inv)) {
+          bits <- c(bits, paste0("'", lc, "' = ", as.character(lo[i]), " above '", uc, "' = ",
+                                 as.character(up[i]), ", an inverted interval (row ", labs[i], ")"))
+        }
+        for (i in which(outs)) {
+          bits <- c(bits, paste0("'", lc, "' = ", as.character(lo[i]), " and '", uc, "' = ",
+                                 as.character(up[i]), ", an interval that does not contain '", vc,
+                                 "' = ", as.character(v[i]), " (row ", labs[i], ")"))
+        }
+        bad <- inv | outs
+        if (!any(bad)) next
+        keys <- c(keys, paste0(labs[which(bad)], "\r", lc), paste0(labs[which(bad)], "\r", uc))
+        x[[lc]][bad] <- NA_real_
+        x[[uc]][bad] <- NA_real_
+      }
+    }
+  }
+  list(x = x, bits = bits, keys = keys)
+}
+
+# The spread an error bar gives its arm is read as convert_df() reads it, by the one reading of a
+# plotted bar, .bar_half_width() (R/internal_guards.R). The pooling read the upper half-width alone,
+# the lower one only when the upper end was blank (gE-02 of the verification of the broad audit:
+# the bar 9 / 12 / 14 was an SD of 2 for the pooling and of 2.5 for convert_df(), so the
+# composite SD was 3.0691 for 3.2235 and g 0.9863 for 0.9580).
+
+# The SD and SE columns pool_arms() pools on either side (the families of .pool_cols()): the
+# columns on which a value of 0 is read as missing, as convert_df() reads it.
+# tests/testthat/test-audit-2026-11-16-k5.R checks that convert_df() names a 0 on each of them.
+.pool_spread_cols <- function() {
+  unique(unlist(lapply(c("exp", "nexp"), function(s) {
+    cc <- .pool_cols(s)
+    c(vapply(cc$sds, function(e) e$sd, character(1)),
+      vapply(cc$ses, function(e) e$se, character(1)),
+      vapply(cc$ancova_sds, function(e) e$sd, character(1)))
+  })))
+}
+
+# The two ends and the plotted mean of each error bar pool_arms() reads (the plot_sds and
+# plot_ses families of .pool_cols()), on either side: c(lower end, upper end, plotted mean).
+.pool_bar_pairs <- function() {
+  unlist(lapply(c("exp", "nexp"), function(s) {
+    cc <- .pool_cols(s)
+    lapply(c(cc$plot_sds, cc$plot_ses), function(e) c(e$lo, e$up, e$mean))
+  }), recursive = FALSE)
+}
+
+# The value of the shared arm in a column for the pooled row: that of the first row that gives
+# one (hC-05 of the broad audit of 59f8bb0). The pooled row describes the shared arm once, so a
+# cell left blank on the first row, or read as missing above, does not leave it unknown when
+# another row gives it. The split does not use it since Q-L2-2 of 2026-11-21: each of its rows
+# is read as entered (its first version read the first row only, so it divided the events of
+# the shared arm and left its person-time whole on the row that gave it, IRR 4.5 for 2.25; the
+# rule of hC-05 then read every row on the row that gives the value, which the maintainer
+# withdrew so that users enter the shared arm on every row).
+.shared_value <- function(v) {
+  given <- which(!is.na(v))
+  if (length(given)) v[given[1]] else v[1]
+}
+
+# What the pooling or the split does with each group size of 0 or fewer read as missing in
+# pool_arms() (gE-06 of the verification of the broad audit: the warning said that a shared arm
+# without a size is not divided, while the split then read the shared size on a row of the study
+# that gives it, hC-05). The pooled row takes a size of the shared arm from the first row of its
+# study that gives a valid one, the row .shared_value() reads, or has none; the split reads each
+# row as entered (Q-L2-2 of 2026-11-21), so a row whose shared size was read as missing is not
+# divided; the arm of a row on the side with several arms is pooled, or split, without its size;
+# a total is rebuilt from the two group sizes. `cells` lists the column and the row (in `x`) of
+# each size read as missing, `x` holds the rows to pool or split after that reading. Returns the
+# sentences, followed by a space.
+# Each sentence reads what the row then gives (fB-05 of the verification of the QH answers: the
+# sentences said that an arm of the side with several arms is pooled without its size, or keeps
+# no size under the split, while the pooling takes its size from its two 2x2 cells, nD-10, and
+# convert_df() derives it from them on the row the split returns; the sentences on the shared arm
+# said the same of an arm whose 2x2 cells give its size, which the split divides and the pooled
+# row takes from the rows that give them). A size read from n_sample (fB-04, `filled`: per size
+# column, the rows .pool_complete_arms() completed), the size two 2x2 cells give
+# (.pool_cells_n()), the size another row gives (the pooling only), or none.
+.bad_size_roles <- function(x, cells, method, study_id, pool_side, order_key, filled = list()) {
+  sid <- as.character(x[[study_id]])
+  ps <- as.character(x[[pool_side]])
+  labs <- x[[order_key]]
+  from <- character(0)
+  none <- character(0)
+  shared_cells <- character(0)
+  pooled_cells_n <- numeric(0)
+  own_cells <- character(0)
+  completed <- character(0)
+  own <- FALSE
+  total <- FALSE
+  # a study with one row to pool or split never reaches here: it is returned as entered, before the
+  # sizes are read (Q-N4-2), so its sentence of eE-02 is gone
+  for (cl in cells) {
+    i <- cl$i
+    nc <- cl$col
+    if (nc == "n_sample") {
+      total <- TRUE
+      next
+    }
+    s <- sub("^n_", "", nc)
+    if (isTRUE(filled[[nc]][i])) {
+      completed <- c(completed, paste0("'", nc, "' = ", as.character(x[[nc]][i]), " on row ", labs[i]))
+      next
+    }
+    cn <- .pool_cells_n(x[i, , drop = FALSE], s)
+    if (s == ps[i]) {
+      if (!is.na(cn)) {
+        own_cells <- c(own_cells, paste0("row ", labs[i], " (", as.character(cn), ")"))
+      } else own <- TRUE
+    } else if (method == "split") {
+      if (!is.na(cn)) {
+        shared_cells <- c(shared_cells, paste0("'", nc, "' of row ", labs[i]))
+      } else none <- c(none, paste0("'", nc, "' of row ", labs[i]))
+    } else {
+      same <- which(sid == sid[i] & !is.na(x[[nc]]))
+      # a size entered named before a size read from n_sample (eE-01)
+      same <- same[order(filled[[nc]][same] %in% TRUE)]
+      if (length(same)) {
+        from <- c(from, paste0("'", nc, "' = ", as.character(x[[nc]][same[1]]), " of row ",
+                               labs[same[1]],
+                               if (isTRUE(filled[[nc]][same[1]])) ", read from its 'n_sample'" else "",
+                               " for row ", labs[i]))
+      } else {
+        # the 2x2 cells of the pooled row, each the first value a row of the study gives (the
+        # reading of the shared arm by the pooling, .shared_value())
+        in_st <- which(sid == sid[i])
+        pc <- data.frame(a = .shared_value(.get_col(x, paste0("n_cases_", s))[in_st]),
+                         b = .shared_value(.get_col(x, paste0("n_controls_", s))[in_st]))
+        names(pc) <- paste0(c("n_cases_", "n_controls_"), s)
+        cnp <- .pool_cells_n(pc, s)
+        if (!is.na(cnp)) {
+          shared_cells <- c(shared_cells, paste0("'", nc, "' of row ", labs[i]))
+          pooled_cells_n <- c(pooled_cells_n, cnp)
+        } else none <- c(none, paste0("'", nc, "' of row ", labs[i]))
+      }
+    }
+  }
+  out <- character(0)
+  if (length(completed)) {
+    # pool_arms()'s own reading: the sentence no longer says that convert_df() reads the row so,
+    # because the routes of the means, medians, pre/post means and changes do not (eE-03)
+    out <- c(out, paste0("The size of ", if (length(completed) > 1L) "these groups" else "this group",
+                         " is read as 'n_sample' minus the size of the other group (",
+                         paste(completed, collapse = ", "), ")."))
+  }
+  if (length(from)) {
+    out <- c(out, paste0("The shared arm takes the size another row of its study gives (",
+                         paste(from, collapse = ", "), ")."))
+  }
+  if (length(shared_cells)) {
+    out <- c(out, if (method == "split") {
+      paste0("The split reads each row as entered and takes no size from another row, so the ",
+             "shared arm has no size of its own on ", if (length(shared_cells) > 1L) "these rows" else "this row",
+             " (", paste(shared_cells, collapse = ", "), "), and convert_df() takes its size from ",
+             "the 2x2 cells that the split divides.")
+    } else {
+      paste0("No other row of the study gives a size of the shared arm for ",
+             paste(shared_cells, collapse = ", "), ", so convert_df() takes the size of that arm ",
+             "from the 2x2 cells of the pooled row (",
+             paste(as.character(unique(pooled_cells_n)), collapse = ", "), ").")
+    })
+  }
+  if (length(none)) {
+    out <- c(out, if (method == "split") {
+      paste0("The split reads each row as entered and takes no size from another row, so the ",
+             "shared arm keeps no size on ", if (length(none) > 1L) "these rows" else "this row",
+             " (", paste(none, collapse = ", "), ").")
+    } else {
+      paste0("No other row of the study gives a size of the shared arm for ",
+             paste(none, collapse = ", "), ", so that arm has none.")
+    })
+  }
+  if (length(own_cells)) {
+    out <- c(out, if (method == "pool") {
+      paste0("On the side with several arms, the arm of ", paste(own_cells, collapse = ", "),
+             " is pooled with the size its two 2x2 cells give.")
+    } else {
+      paste0("On the side with several arms, convert_df() takes the size of the arm of ",
+             paste(own_cells, collapse = ", "), " from its two 2x2 cells.")
+    })
+  }
+  if (own) {
+    out <- c(out, if (method == "pool") {
+      "An arm of the side with several arms is pooled as an arm that does not report its size."
+    } else "On the side with several arms, the arm of that row keeps no size.")
+  }
+  if (total) out <- c(out, "A total is rebuilt from the two group sizes where both are known.")
+  if (!length(out)) return("")
+  paste0(paste(out, collapse = " "), " ")
+}
+
+# The size the two 2x2 cells of arm `s` give on each row of `x`: n_cases_<s> + n_controls_<s> when
+# both are finite, not negative and not both 0, NA otherwise. The rule .check_data() applies to
+# the same derivation (nD-10 of the audit of 2026-11-06), read by the pooling (an arm whose size is
+# missing), by the reading of a group size from n_sample (.pool_complete_arms()) and by the warning
+# on sizes of 0 or fewer (.bad_size_roles()), so that the three cannot disagree.
+.pool_cells_n <- function(x, s) {
+  a <- suppressWarnings(as.numeric(.get_col(x, paste0("n_cases_", s))))
+  b <- suppressWarnings(as.numeric(.get_col(x, paste0("n_controls_", s))))
+  ifelse(is.finite(a) & is.finite(b) & a >= 0 & b >= 0 & a + b > 0, a + b, NA_real_)
+}
+
+# A group size a row of a study leaves missing (blank, or read as missing above), on a row that
+# gives n_sample and the size of the other group, is n_sample minus that size when the difference is
+# above 0 (.fill_arms(), called here: one known group and n_sample give the other). Before the
+# pooling and the split, which read the size of each group: the split rebuilt n_sample from the two
+# group sizes, so a row giving n_sample and one group lost the other one, its total and its
+# estimate, with no warning (fB-04 of the verification of the QH answers: n_nexp 40 shared,
+# n_sample 60 / 65 and cohen_d 0.5 / 0.3 gave g NA / NA where the rows give 0.490055 / 0.294732
+# once the shared arm is divided), and the pooling lost the size of the shared arm the same way. A
+# size the 2x2 cells of its arm give is not read from n_sample, and the other group can be given by
+# its cells: .check_data() derives a size from the cells before any route reads n_sample.
+# This is pool_arms()'s own reading, not convert_df()'s: on a row left as entered, the routes of
+# convert_df() that call .fill_arms() (Cohen's d, the correlations, the regressions, the odds and
+# risk ratios, an md with its SE) read n_sample this way, and those of the means and SDs, the
+# medians, the pre/post means and the changes do not (eE-03 of the verification of the third
+# round: the page and the warning claimed that convert_df() reads every such row).
+# Four limits (eE-01, eE-02, eE-04 of that verification; eE-04 decided by the maintainer on
+# 2026-11-24, "oui sous condition"):
+# - only in a study with two rows or more to pool or split: a study with one such row is passed
+#   through unchanged, as its warning says (eE-02: n_nexp 30 was added to a row said unchanged;
+#   since Q-N4-2 such a study is set aside before this function is called, and the test stays);
+# - not in a study where a row gives both group sizes (entered or by their cells) beside an
+#   n_sample that is not their sum: n_sample is then the total of the trial (V15 calls it often
+#   legitimate in a multi-arm trial), and n_sample minus the other group is the size of two arms
+#   (eE-04: arms 20 / 25 / shared 40, n_sample 85 on each row, n_exp left blank on row 2, read 45,
+#   g 0.9087 for 0.8558, with no warning, where the round before named n_exp);
+# - a size of the shared arm read from n_sample is not used when a row of the study enters a size
+#   of that arm that differs from it, because a size entered outranks one derived (eE-01: 65 read
+#   on row 1 replaced the 40 entered on row 2 under pool, and the pooled control was 65 or 40
+#   depending on the order of the rows);
+# - under the pooling, not either when two rows read different sizes of the shared arm with
+#   nothing entered, since the pooled row describes one shared arm and taking the first would
+#   depend on the order of the rows (the recommendation adopted with eE-04). The split divides each
+#   row's own size, so two rows may read different ones, as two rows may enter different ones. A row
+#   marked in 'discard' that reads the shared arm counts among these rows (bE-01 of the verification
+#   of the sixth round, decided by the maintainer on 2026-11-27, answer A), and the split names its
+#   reading beside the readings of the rows kept when they differ.
+# The evidence that n_sample is the total of the trial is read on every row of the study (the
+# maintainer's answers to dE-02 and dE-04 of the verification of the fourth round, 2026-11-26): a row
+# that gives both group sizes beside an n_sample that is not their sum (eE-04), the rows marked in
+# 'discard' (`marked`, not pooled or split but read here for their sizes, a size given and the
+# 'n_sample' beside it; dE-04), and a size of the shared arm read from n_sample that differs from a
+# size of that arm the study gives (eE-01's refusal), which shows that this n_sample is not the total
+# of that comparison: the study then reads no other size from n_sample either (dE-02: arms 20 / 25,
+# control 40 entered on row 2, n_sample 85 on both rows; 85 - 20 = 65 was refused for the control of
+# row 1, and row 2's arm was still read as 85 - 40 = 45, g 0.9087 for 0.8558, with no warning naming
+# it). Like the eE-04 limit, the refusal holds for the whole study, so the result does not depend on
+# the order of the rows. A size a marked row gives counts as a size the study gives in eE-01's test
+# too (the evidence of the trial, as its two sizes in eE-04's).
+# A marked row is read on both sides of eE-01's test, as a row kept would be (cE-01 of the
+# verification of the fifth round): a marked row that gives n_sample and the size of its own arm,
+# the shared arm blank on it, reads the shared arm as n_sample minus its arm (the reading of the rows
+# kept, `reads()` below, never written on the marked row), and when that size differs from a size of
+# the shared arm the study gives, the study reads no size from n_sample. The four-arm trial of dE-04
+# whose marked comparison gave its arm 30 and the trial's total 115 but left the control blank: 115 -
+# 30 = 85 contradicted the control 40 the rows kept enter, and those rows still read their arm as 115
+# - 40 = 75, g 0.823 for 0.856, SE -19%, in silence, where the same sheet without the mark read
+# nothing and named it.
+# Returns the rows; per size column, the rows completed (`filled`); the sizes not read (`refused`:
+# the row in `x`, the column, the value n_sample would give and the cause, "trial_total",
+# "entered" or "disagree"); for each study whose rows show the total of the trial, the evidence the
+# warning quotes (`proof`: the study, its kind, "both" for a row kept, "marked" for a row marked in
+# 'discard', "entered" for a refusal of eE-01 on a row kept, "marked_read" for a marked row whose
+# reading of the shared arm contradicts it (cE-01), and for "both", "marked" and "marked_read" the
+# row's label in `labs` or `marked_labs`, its sizes and its n_sample); the rows that give each size,
+# kept or marked, and whether by the column or by the 2x2 cells (`givers`); the sizes given
+# (`given`, entered or by the cells, on the rows of `x`) and n_sample (`ns`) the messages quote; and
+# the readings of the shared arm by the marked rows of a study whose rows give no size of that arm
+# (`marked_reads`: the study, the size column, the row's label in `marked_labs` and the size), which
+# the pooling's "disagree" rule reads and the split's warning on a shared size that differs names
+# (bE-01 of the verification of the sixth round).
+.pool_complete_arms <- function(x, study_id, pool_side, method, labs = seq_len(nrow(x)),
+                                marked = NULL, marked_labs = NULL) {
+  kept <- .pool_sizes_given(x)
+  ns <- kept$ns
+  given <- kept[c("exp", "nexp")]
+  sid <- as.character(x[[study_id]])
+  ps <- as.character(x[[pool_side]])
+  several <- sid %in% sid[duplicated(sid)]
+  if (is.null(marked)) marked <- x[0, , drop = FALSE]
+  if (is.null(marked_labs)) marked_labs <- seq_len(nrow(marked))
+  ev <- .pool_sizes_given(marked)
+  ev_sid <- as.character(marked[[study_id]])
+  ev_ps <- as.character(marked[[pool_side]])
+  # the marked rows of the studies read here only
+  ev_in <- ev_sid %in% sid[several]
+  both_off <- function(g) {
+    !is.na(g$exp) & !is.na(g$nexp) & !is.na(g$ns) & abs(g$exp + g$nexp - g$ns) > 1e-9
+  }
+  other_total <- both_off(kept)
+  ev_total <- both_off(ev) & ev_in
+  total_st <- unique(c(sid[other_total & several], ev_sid[ev_total]))
+  sides <- c("exp", "nexp")
+  # The size n_sample minus the other group gives, per side, on a row that gives n_sample and one
+  # group (.fill_arms()), when it is above 0: `v` the size, `cand` the rows where it is read. One
+  # reading for the rows kept, which it completes, and for the marked rows, which it never completes
+  # but whose reading of the shared arm weighs in eE-01's test (cE-01).
+  reads <- function(g, keep) {
+    one <- keep & !is.na(g$ns) & xor(is.na(g$exp), is.na(g$nexp))
+    fa <- .fill_arms(g$exp, g$nexp, g$ns)
+    lapply(setNames(sides, sides), function(s) {
+      v <- fa[[paste0("n_", s)]]
+      list(v = v, cand = one & is.na(g[[s]]) & is.finite(v) & v > 0)
+    })
+  }
+  kr <- reads(kept, several)
+  mr <- if (nrow(marked)) {
+    reads(ev, ev_in)
+  } else lapply(setNames(sides, sides), function(s) list(v = numeric(0), cand = logical(0)))
+  vals <- lapply(kr, `[[`, "v")
+  cand <- lapply(kr, `[[`, "cand")
+  cause <- lapply(setNames(sides, sides), function(s) {
+    out <- rep(NA_character_, nrow(x))
+    out[cand[[s]] & sid %in% total_st] <- "trial_total"
+    out
+  })
+  # the marked rows whose reading of the shared arm differs from a size of that arm the study gives
+  marked_off <- data.frame(study = character(0), j = integer(0), stringsAsFactors = FALSE)
+  # the readings of the shared arm by the marked rows of a study whose rows give no size of that arm
+  # (bE-01 of the verification of the sixth round): the pooling's "disagree" rule reads them, and so
+  # does the split's warning on a shared size that differs across rows
+  marked_reads <- data.frame(study = character(0), col = character(0), lab = numeric(0),
+                             value = numeric(0), stringsAsFactors = FALSE)
+  for (s in sides) {
+    v <- vals[[s]]
+    # the shared arm of a row is the side its pool_side does not name
+    sh <- cand[[s]] & ps != s & is.na(cause[[s]])
+    msh <- mr[[s]]$cand & ev_ps != s & !(ev_sid %in% total_st)
+    for (st in unique(c(sid[sh], ev_sid[msh]))) {
+      ent <- c(given[[s]][sid == st & !is.na(given[[s]])],
+               ev[[s]][ev_in & ev_sid == st & !is.na(ev[[s]])])
+      rd <- which(sh & sid == st)
+      md <- which(msh & ev_sid == st)
+      if (length(ent)) {
+        off <- rd[vapply(rd, function(i) any(abs(ent - v[i]) > 1e-9), logical(1))]
+        cause[[s]][off] <- "entered"
+        moff <- md[vapply(md, function(j) any(abs(ent - mr[[s]]$v[j]) > 1e-9), logical(1))]
+        if (length(moff)) {
+          marked_off <- rbind(marked_off, data.frame(study = rep(st, length(moff)), j = moff,
+                                                     stringsAsFactors = FALSE))
+        }
+      } else {
+        # With nothing that gives the shared arm, a marked row reads it as a row kept would (bE-01,
+        # the maintainer's answer A of 2026-11-27: the marked row is read as the same sheet without the
+        # mark, dE-04). Under the pooling, two readings that differ leave the pooled row no shared arm,
+        # a marked row's reading included: arms 25 / 25 kept and 30 marked beside the trial's total 120,
+        # the control blank, read the control 95, 95 and 90, and the pooled row took 95 in silence (g
+        # 0.8408 for 0.8309, SE -18%) where the same sheet without the mark refused it. One kept row
+        # that reads is enough, beside a marked row that reads another size.
+        mv <- mr[[s]]$v[md]
+        if (length(md)) {
+          marked_reads <- rbind(marked_reads, data.frame(study = rep(st, length(md)), col = paste0("n_", s),
+                                                         lab = marked_labs[md], value = mv,
+                                                         stringsAsFactors = FALSE))
+        }
+        rv <- c(v[rd], mv)
+        if (method == "pool" && length(rd) && length(rv) > 1L && diff(range(rv)) > 1e-9) {
+          cause[[s]][rd] <- "disagree"
+        }
+      }
+    }
+  }
+  # dE-02: a refusal of eE-01 shows the total of the trial, so no other size of the study is read; a
+  # marked row whose reading of the shared arm would be refused shows it the same way (cE-01)
+  entered_st <- setdiff(unique(c(unlist(lapply(sides, function(s) sid[cause[[s]] %in% "entered"])),
+                                 marked_off$study)),
+                        total_st)
+  for (s in sides) cause[[s]][cand[[s]] & is.na(cause[[s]]) & sid %in% entered_st] <- "trial_total"
+  filled <- list()
+  refused <- data.frame(i = integer(0), col = character(0), value = numeric(0),
+                        cause = character(0), stringsAsFactors = FALSE)
+  for (s in sides) {
+    col <- paste0("n_", s)
+    v <- vals[[s]]
+    add <- cand[[s]] & is.na(cause[[s]])
+    filled[[col]] <- add
+    no <- which(cand[[s]] & !is.na(cause[[s]]))
+    if (length(no)) {
+      refused <- rbind(refused, data.frame(i = no, col = col, value = v[no], cause = cause[[s]][no],
+                                           stringsAsFactors = FALSE))
+    }
+    if (!any(add)) next
+    if (!col %in% colnames(x)) x[[col]] <- rep(NA_real_, nrow(x))
+    x[[col]][add] <- v[add]
+  }
+  # the evidence of each study whose rows show the total of the trial, a row kept first, then a
+  # marked row, then a refusal of eE-01 on a row kept, then the reading of a marked row (cE-01)
+  pr <- function(st, kind, lab = NA_real_, e = NA_real_, n = NA_real_, tot = NA_real_) {
+    data.frame(study = st, kind = kind, lab = lab, exp = e, nexp = n, ns = tot, stringsAsFactors = FALSE)
+  }
+  proof <- pr("", "")[0, , drop = FALSE]
+  for (st in total_st) {
+    j <- which(sid == st & other_total)
+    if (length(j)) {
+      j <- j[1]
+      proof <- rbind(proof, pr(st, "both", labs[j], given$exp[j], given$nexp[j], ns[j]))
+    } else {
+      j <- which(ev_sid == st & ev_total)[1]
+      proof <- rbind(proof, pr(st, "marked", marked_labs[j], ev$exp[j], ev$nexp[j], ev$ns[j]))
+    }
+  }
+  for (st in entered_st) {
+    if (any(unlist(lapply(sides, function(s) cause[[s]][sid == st] %in% "entered")))) {
+      proof <- rbind(proof, pr(st, "entered"))
+    } else {
+      j <- marked_off$j[marked_off$study == st][1]
+      proof <- rbind(proof, pr(st, "marked_read", marked_labs[j], ev$exp[j], ev$nexp[j], ev$ns[j]))
+    }
+  }
+  # the rows that give each size of the studies read here, kept or marked, by the column or the cells
+  gv <- function(g, st_v, lab_v, keep, is_marked) {
+    do.call(rbind, lapply(sides, function(s) {
+      i <- which(keep & !is.na(g[[s]]))
+      data.frame(study = st_v[i], side = rep(s, length(i)), lab = lab_v[i], value = g[[s]][i],
+                 cells = g$by_cells[[s]][i], marked = rep(is_marked, length(i)), stringsAsFactors = FALSE)
+    }))
+  }
+  givers <- rbind(gv(kept, sid, labs, rep(TRUE, nrow(x)), FALSE), gv(ev, ev_sid, marked_labs, ev_in, TRUE))
+  list(x = x, filled = filled, refused = refused, proof = proof, givers = givers, given = given, ns = ns,
+       marked_reads = marked_reads)
+}
+
+# The group sizes and the n_sample of each row of `x`, as .pool_complete_arms() reads them: a size
+# above 0 and finite as entered, else the size its two 2x2 cells give (.pool_cells_n()), and an
+# n_sample above 0 and finite; `by_cells` says, per side, which sizes come from the cells. One reading
+# for the rows to pool or split (whose sizes of 0 or fewer pool_arms() has already read as missing)
+# and for the rows marked in 'discard', which only this reading sees.
+.pool_sizes_given <- function(x) {
+  rd <- function(col) {
+    v <- suppressWarnings(as.numeric(.get_col(x, col)))
+    ifelse(is.finite(v) & v > 0, v, NA_real_)
+  }
+  ent <- list(exp = rd("n_exp"), nexp = rd("n_nexp"))
+  cells <- list(exp = .pool_cells_n(x, "exp"), nexp = .pool_cells_n(x, "nexp"))
+  list(exp = ifelse(is.na(ent$exp), cells$exp, ent$exp),
+       nexp = ifelse(is.na(ent$nexp), cells$nexp, ent$nexp),
+       ns = rd("n_sample"),
+       by_cells = list(exp = is.na(ent$exp) & !is.na(cells$exp),
+                       nexp = is.na(ent$nexp) & !is.na(cells$nexp)))
+}
+
+# The warning on the group sizes .pool_complete_arms() did not read from n_sample, one per study,
+# with the cause and what the pooling or the split then does (eE-01, eE-04: the round before named
+# no size it could not read, and the pooled row of eE-04's trial lost its arm in silence). `labs`
+# numbers the rows of `x` as in the data passed to pool_arms().
+.warn_completion_refused <- function(comp, x, method, study_id, pool_side, labs) {
+  rf <- comp$refused
+  if (!nrow(rf)) return(invisible(NULL))
+  sid <- as.character(x[[study_id]])
+  ps <- as.character(x[[pool_side]])
+  g <- comp$given
+  ns <- comp$ns
+  at <- function(r) paste0("'", r$col, "' on row ", labs[r$i], collapse = " and ")
+  mk <- function(m) ifelse(m, " (marked in 'discard')", "")
+  # each size of arm `s` the study gives, named as given: the column, or the two 2x2 cells when the
+  # row leaves the column blank (dE-03 of the verification of the fourth round: "the study enters
+  # 'n_nexp' = 40 on row 2" was said of a row whose 'n_nexp' is blank)
+  giv_txt <- function(st, s) {
+    cc <- paste0("n_", s)
+    gs <- comp$givers[comp$givers$study == st & comp$givers$side == s, , drop = FALSE]
+    gs <- gs[order(gs$lab), , drop = FALSE]
+    bc <- gs$cells
+    paste(c(if (any(!bc)) {
+      paste0("the study enters ", paste0("'", cc, "' = ", as.character(gs$value[!bc]), " on row ",
+                                         gs$lab[!bc], mk(gs$marked[!bc]), collapse = " and "))
+    }, if (any(bc)) {
+      paste0("the 2x2 cells ", paste0("'n_cases_", s, "' + 'n_controls_", s, "' = ", as.character(gs$value[bc]),
+                                      " on row ", gs$lab[bc], mk(gs$marked[bc]), collapse = " and "),
+             " give the size of that arm")
+    }), collapse = " and ")
+  }
+  for (st in unique(sid[rf$i])) {
+    r <- rf[sid[rf$i] == st, , drop = FALSE]
+    bits <- character(0)
+    tt <- r[r$cause == "trial_total", , drop = FALSE]
+    # the evidence that n_sample is the total of the trial: a row, kept or marked in 'discard', that
+    # gives both group sizes (eE-04, dE-04), or a refusal of eE-01 below (dE-02), or the same refusal
+    # on the reading of a marked row (cE-01)
+    pf <- comp$proof[comp$proof$study == st, , drop = FALSE]
+    by_row <- nrow(tt) && nrow(pf) && pf$kind[1] %in% c("both", "marked")
+    if (by_row) {
+      bits <- c(bits, paste0("row ", pf$lab[1], mk(pf$kind[1] == "marked"), " gives the two group sizes (",
+                             as.character(pf$exp[1]), " and ", as.character(pf$nexp[1]),
+                             ") beside 'n_sample' = ", as.character(pf$ns[1]), ", so 'n_sample' is not ",
+                             "the total of one comparison in this study (it can be the total of a trial ",
+                             "with more than two arms), and the size left empty in ", at(tt),
+                             " is not read as 'n_sample' minus the other group"))
+    }
+    en <- r[r$cause == "entered", , drop = FALSE]
+    if (nrow(en)) {
+      cc <- en$col[1]
+      bits <- c(bits, paste0("'n_sample' minus the other group would give the shared arm ",
+                             paste0(as.character(en$value), " on row ", labs[en$i], collapse = " and "),
+                             " ('", cc, "'), while ", giv_txt(st, sub("^n_", "", cc)),
+                             ", and a size read from 'n_sample' is used only when it equals every size ",
+                             "of that arm entered in the study"))
+    }
+    # a marked row whose own arm and n_sample give a shared arm the study contradicts (cE-01): the row
+    # is not pooled or split, so nothing of it is refused, and the sentence names it as the evidence
+    by_marked_read <- nrow(tt) && !by_row && !nrow(en) && nrow(pf) && pf$kind[1] == "marked_read"
+    if (by_marked_read) {
+      own_s <- if (is.na(pf$exp[1])) "nexp" else "exp"
+      sh_s <- setdiff(c("exp", "nexp"), own_s)
+      gm <- comp$givers[comp$givers$study == st & comp$givers$side == own_s & comp$givers$marked &
+                          comp$givers$lab == pf$lab[1], , drop = FALSE]
+      own_n <- pf[[own_s]][1]
+      bits <- c(bits, paste0("row ", pf$lab[1], mk(TRUE), " gives ", as.character(own_n),
+                             if (nrow(gm) && gm$cells[1]) {
+                               paste0(" by its 2x2 cells 'n_cases_", own_s, "' + 'n_controls_", own_s, "'")
+                             } else paste0(" in 'n_", own_s, "'"),
+                             " beside 'n_sample' = ", as.character(pf$ns[1]), ", so 'n_sample' minus that ",
+                             "group would give the shared arm ", as.character(pf$ns[1] - own_n),
+                             " there ('n_", sh_s, "'), while ", giv_txt(st, sh_s)))
+    }
+    if (nrow(tt) && !by_row) {
+      # the refusal above is the evidence (dE-02): said in the same sentence group as that refusal;
+      # after a marked row (cE-01) nothing else of the study was refused, so no "either"
+      tt_txt <- paste0("This shows that 'n_sample' is not the total of one comparison in this study (it ",
+                       "can be the total of a trial with more than two arms), so the size left empty in ",
+                       at(tt), " is not read as 'n_sample' minus the other group",
+                       if (by_marked_read) "" else " either")
+      if (length(bits)) bits[length(bits)] <- paste0(bits[length(bits)], ". ", tt_txt) else bits <- tt_txt
+    }
+    di <- r[r$cause == "disagree", , drop = FALSE]
+    if (nrow(di)) {
+      # the readings of the rows kept and of the rows marked in 'discard' (bE-01), in the order of the
+      # rows, a marked row named as giv_txt() names it
+      mdi <- comp$marked_reads
+      mdi <- if (is.null(mdi)) di[0, , drop = FALSE] else mdi[mdi$study == st & mdi$col == di$col[1], , drop = FALSE]
+      rdg <- data.frame(lab = c(labs[di$i], mdi$lab), value = c(di$value, mdi$value),
+                        marked = c(rep(FALSE, nrow(di)), rep(TRUE, nrow(mdi))))
+      rdg <- rdg[order(rdg$lab), , drop = FALSE]
+      bits <- c(bits, paste0("'n_sample' minus the other group gives the shared arm ('", di$col[1],
+                             "') different sizes, ",
+                             paste0(as.character(rdg$value), " on row ", rdg$lab, mk(rdg$marked), collapse = " and "),
+                             ", and the pooled row has one shared arm, so none of them is used"))
+    }
+    # what becomes of the rows
+    if (method == "split") {
+      rows_r <- sort(unique(labs[r$i]))
+      what <- paste0("The split rebuilds 'n_sample' from the two group sizes, so 'n_sample' was set ",
+                     "to NA on ", if (length(rows_r) > 1L) "rows " else "row ",
+                     paste(rows_r, collapse = ", "), ".")
+    } else {
+      own <- any(r$col == paste0("n_", ps[r$i]))
+      shc <- unique(r$col[r$col != paste0("n_", ps[r$i])])
+      sh_entered <- length(shc) && any(!is.na(g[[sub("^n_", "", shc[1])]][sid == st]))
+      what <- paste0(
+        if (own) "The pooled arm then has no size. " else "",
+        if (length(shc)) {
+          if (sh_entered) "The pooled row takes the size of the shared arm from the rows that enter it. "
+          else "The pooled row has no size of the shared arm. "
+        } else "")
+      what <- trimws(what)
+    }
+    warning(paste0("Study '", st, "': ", paste(bits, collapse = ". Also, "), ". ", what,
+                   if (nzchar(what)) " " else "", "Enter 'n_exp' and 'n_nexp' on every row."),
+            call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# A group of fewer than 2 participants read from n_sample on the rows to pool (Q-M4-2 of the third
+# round, taken up under pool with eE-01): .fill_arms() reads it so, as the routes of Cohen's d and
+# of the correlations do, and under the split the input check of convert_df() names the row (V16),
+# while the pooling added it to the composite arm, or took it as the shared arm, with no message
+# (n_sample 41 beside a shared control of 40 gave an arm of 1 in a composite of 26). Named here,
+# under the pooling only; the completion itself is the split's.
+.warn_completed_small <- function(comp, x, study_id, labs) {
+  bits <- character(0)
+  for (col in names(comp$filled)) {
+    i <- which(comp$filled[[col]] & comp$x[[col]] < 2)
+    if (!length(i)) next
+    oth <- if (col == "n_exp") "nexp" else "exp"
+    bits <- c(bits, paste0("'", col, "' = ", as.character(comp$x[[col]][i]), " on row ", labs[i],
+                           " of study '", as.character(x[[study_id]][i]), "' ('n_sample' = ",
+                           as.character(comp$ns[i]), " beside a group of ",
+                           as.character(comp$given[[oth]][i]), ")"))
+  }
+  if (!length(bits)) return(invisible(NULL))
+  warning(paste0("A group size read as 'n_sample' minus the other group gives a group of fewer than ",
+                 "2 participants on the rows to pool: ", paste(bits, collapse = ", "),
+                 ". The pooling counts such a group as it is read. Check 'n_sample' on ",
+                 if (length(bits) > 1L) "these rows." else "that row."), call. = FALSE)
+  invisible(NULL)
+}
+
+# The warning on a column of the shared arm whose rows give different values, one per column,
+# with the values given. `taken` says what the result does with them, in the words of the
+# method (hC-09: "Using first row's value" was said of every column, while the split kept each
+# row's own mean and SD).
+# A value that no row enters and that rows read from their n_sample (`derived`, "<row>\r<column>",
+# `labs` the rows of `grp`) is said so (eE-01: the warning gave "(65, 40)" while 65 was never entered).
+# The size of the shared arm a row marked in 'discard' reads from its n_sample (`marked`: the column,
+# the row's label and the size, bE-01) is named after the values of the rows kept, and the warning says
+# that the marked row is left out.
+.warn_shared_differs <- function(study, cols, grp, taken, derived = character(0), labs = NULL,
+                                 marked = NULL) {
+  for (oc in cols) {
+    v <- unique(stats::na.omit(grp[[oc]]))
+    txt <- vapply(v, function(val) {
+      rows <- which(!is.na(grp[[oc]]) & grp[[oc]] == val)
+      if (!is.null(labs) && length(rows) && all(paste0(labs[rows], "\r", oc) %in% derived)) {
+        paste0(as.character(val), " read from 'n_sample' on ", if (length(rows) > 1L) "rows " else "row ",
+               paste(labs[rows], collapse = ", "))
+      } else as.character(val)
+    }, character(1))
+    mk <- if (is.null(marked)) NULL else marked[marked$col == oc, , drop = FALSE]
+    mk_txt <- if (length(mk) && nrow(mk)) {
+      mk <- mk[order(mk$lab), , drop = FALSE]
+      paste0(as.character(mk$value), " read from 'n_sample' on row ", mk$lab, " marked in 'discard'")
+    } else character(0)
+    warning(paste0("Shared-side column '", oc, "' differs across arms of study '", study, "' (",
+                   paste(c(txt, mk_txt), collapse = ", "), "). ", taken,
+                   if (length(mk_txt)) {
+                     paste0(" The ", if (length(mk_txt) > 1L) "rows" else "row", " marked in 'discard' ",
+                            if (length(mk_txt) > 1L) "are" else "is", " left out of the split.")
+                   } else ""), call. = FALSE)
+  }
+  invisible(NULL)
 }
 
 # Overall 2x2 margin from its two arm cells: NA unless both cells are known (a
@@ -656,18 +1471,23 @@ pool_arms <- function(x,
 # are the median methods' own (.mean_sd_from_quantiles(), in the order the default
 # hierarchy tries them). An arm carrying a mean or an SD is left as it is. `consume`
 # names a side whose converted quantile cells are blanked (the pooled side: its
-# quantiles cannot be pooled, and they have been used). Returns the group and, per side,
-# the estimators used.
-.convert_quantile_arms <- function(grp, consume = NULL, med_to_mean = "luo") {
+# quantiles cannot be pooled, and they have been used). `shared` names the shared side when
+# the arms are pooled: the pooled row takes its size from the first row that gives it
+# (.shared_value()), and its quantiles are converted at that size (gE-04 of the verification
+# of the broad audit: quartiles on row 1 and the size on row 2 gave no estimate). The split
+# does not pass it: each of its rows is read as entered, at its own size (Q-L2-2 of
+# 2026-11-21). Returns the group and, per side, the estimators used.
+.convert_quantile_arms <- function(grp, consume = NULL, med_to_mean = "luo", shared = NULL) {
   done <- character(0)
   conv_rows <- rep(FALSE, nrow(grp))
   for (s in c("exp", "nexp")) {
-    qc <- paste0(c("min_", "q1_", "med_", "q3_", "max_"), s)
+    qc <- .quantile_cols(s)
     q <- lapply(qc, function(col) suppressWarnings(as.numeric(.get_col(grp, col))))
     if (all(is.na(q[[3]]))) next
     m <- .get_col(grp, paste0("mean_", s))
     sdv <- .get_col(grp, paste0("mean_sd_", s))
     n <- suppressWarnings(as.numeric(.get_col(grp, paste0("n_", s))))
+    if (identical(shared, s)) n <- rep(.shared_value(n), length(n))
     # the estimator of the mean chosen by med_to_mean, as the median routes of
     # convert_df() use it (maintainer's decision Q1)
     conv <- .mean_sd_from_quantiles(q[[1]], q[[2]], q[[3]], q[[4]], q[[5]], n,
@@ -726,6 +1546,137 @@ pool_arms <- function(x,
        from_med = from_med)
 }
 
+# The quantile columns of an arm, in the order the median methods read them.
+.quantile_cols <- function(s) paste0(c("min_", "q1_", "med_", "q3_", "max_"), s)
+
+# The columns of the shared arm that the pooled row reads on the first row of the study that
+# gives them before the quantile conversion: its means, SDs, SEs, confidence intervals, error
+# bars, median and quantiles (the families .pool_cols() pools). Under the pooling only: the
+# split reads each row as entered (Q-L2-2 of 2026-11-21, which withdrew gE-05 = B).
+.shared_fill_cols <- function(s) {
+  cc <- .pool_cols(s)
+  unique(c(vapply(cc$means, function(e) e$mean, character(1)),
+           vapply(c(cc$sds, cc$ancova_sds), function(e) e$sd, character(1)),
+           vapply(cc$ses, function(e) e$se, character(1)),
+           cc$cis,
+           unlist(lapply(c(cc$plot_sds, cc$plot_ses), function(e) c(e$lo, e$up))),
+           .quantile_cols(s)))
+}
+
+# The pooled row reads the shared arm on the first row that gives each value (.shared_value(),
+# hC-05), so a cell of that arm left blank on a row takes that value before the quantile
+# conversion, which then sees the arm whole (quartile cells spread over two rows were converted
+# on neither). Under the pooling only (Q-L2-2).
+.fill_shared_arm <- function(grp, s) {
+  for (cc in intersect(.shared_fill_cols(s), colnames(grp))) {
+    v <- grp[[cc]]
+    blank <- is.na(v)
+    if (any(blank) && !all(blank)) {
+      v[blank] <- .shared_value(v)
+      grp[[cc]] <- v
+    }
+  }
+  grp
+}
+
+# The share of each row of a split in a value of the shared arm: the value given on that row
+# divided by the number of comparisons k, the remainder to the first rows (row i takes one more
+# when i is at most the remainder), so rows that give the same size or count share it exactly
+# as one arm divided in k (Cochrane Handbook 23.3.4). NA where the row gives none (Q-L2-2).
+.split_share <- function(v) {
+  k <- length(v)
+  each <- floor(v / k)
+  each + as.numeric(seq_len(k) <= v - each * k)
+}
+
+# An arm without spread: equal first and third quartiles, or an equal minimum and maximum, on the
+# same row, with every other quantile the row gives at the same value (fB-01 of the verification
+# of the QH answers: equal quartiles beside a range of 0 to 12 are no group without spread, and
+# the five-number route reads them with a positive SD). Its SD is 0 at any size, and convert_df()
+# accepts an SD of 0 beside them (the input check of convert_df(), the maintainer's answer Q-L2-1
+# of 2026-11-21 to gE-07). The rule is .flat_arm() (R/internal_guards.R), which the input check
+# reads too (Q-L2-5: one rule for both); it is called here, never copied.
+.pool_flat_arm <- function(x, s) {
+  num <- function(cc) suppressWarnings(as.numeric(.get_col(x, paste0(cc, s))))
+  # the endpoint mean of the arm is read too, as by the input check (Q-M3-3, third correction round)
+  fl <- .flat_arm(num("q1_"), num("q3_"), num("med_"), num("min_"), num("max_"), m = num("mean_"))
+  fl$by_q | fl$by_r
+}
+
+# The warning on the cells of the shared arm a row of a split leaves empty while another row of
+# the study gives them (Q-L2-2 of 2026-11-21: the split takes nothing from another row, so that
+# users are explicit, and says so). Every column of the shared arm but its direction flags, and
+# the baseline risk and rate when the shared arm is the control. `blanked` lists the cells
+# pool_arms() read as missing ("<row>\r<column>"), which their own warnings name. Always shown,
+# since the row has no estimate for what needs these cells.
+.warn_shared_left_empty <- function(grp, other_side, side, labs, blanked, study, derived = character(0)) {
+  cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
+  cols <- cols[!grepl("^reverse_", cols)]
+  if (side == "exp") cols <- c(cols, intersect(c("baseline_risk", "baseline_rate"), colnames(grp)))
+  bits <- character(0)
+  for (i in seq_len(nrow(grp))) {
+    miss <- character(0)
+    givers <- integer(0)
+    for (cc in cols) {
+      v <- grp[[cc]]
+      if (!is.na(v[i]) || paste0(labs[i], "\r", cc) %in% blanked) next
+      g <- which(!is.na(v))
+      if (!length(g)) next
+      miss <- c(miss, cc)
+      givers <- union(givers, g)
+    }
+    if (!length(miss)) next
+    givers <- sort(givers)
+    # a row that gives a value only through its n_sample (the size of the shared arm read as
+    # n_sample minus the other group) is said to (eE-01)
+    thru <- vapply(givers, function(j) {
+      gv <- miss[vapply(miss, function(cc) !is.na(grp[[cc]][j]), logical(1))]
+      length(gv) > 0 && all(paste0(labs[j], "\r", gv) %in% derived)
+    }, logical(1))
+    bits <- c(bits, paste0("row ", labs[i], " leaves ", paste0("'", miss, "'", collapse = ", "),
+                           " of the shared arm empty while ",
+                           if (length(givers) > 1L) "rows " else "row ",
+                           paste(labs[givers], collapse = ", "),
+                           if (length(givers) > 1L) " give " else " gives ",
+                           if (length(miss) > 1L) "them" else "it",
+                           if (all(thru)) {
+                             paste0(" through ", if (length(givers) > 1L) "their" else "its", " 'n_sample'")
+                           } else if (any(thru)) {
+                             paste0(" (through 'n_sample' on ", if (sum(thru) > 1L) "rows " else "row ",
+                                    paste(labs[givers[thru]], collapse = ", "), ")")
+                           } else ""))
+  }
+  if (!length(bits)) return(invisible(NULL))
+  # The message does not say which estimate the row loses: a row can still have one from other
+  # columns (its own quartiles, converted, beside a mean and SD given on another row).
+  warning(paste0("Study '", study, "': ", paste(bits, collapse = ", and "), ". Each row of a split ",
+                 "is read as entered, so these values are not taken from another row: enter them on ",
+                 "every row."), call. = FALSE)
+  invisible(NULL)
+}
+
+# The warning on the rows of a split that give no size of the shared arm: the split cannot
+# divide that arm there, so its SEs, intervals, error bars and paired statistics, which the
+# split rescales with that size, are set to NA (`before` and `after` the rescaling). Kept, they
+# gave the comparison the whole shared arm, the dependency the split exists to remove.
+.warn_shared_not_divided <- function(before, after, other_side, rows, labs, study) {
+  if (!any(rows)) return(invisible(NULL))
+  cols <- grep(paste0("_", other_side, "$"), colnames(after), value = TRUE)
+  bits <- character(0)
+  for (i in which(rows)) {
+    lost <- cols[vapply(cols, function(cc) !is.na(before[[cc]][i]) && is.na(after[[cc]][i]), logical(1))]
+    if (length(lost)) {
+      bits <- c(bits, paste0(paste0("'", lost, "'", collapse = ", "), " on row ", labs[i]))
+    }
+  }
+  if (!length(bits)) return(invisible(NULL))
+  warning(paste0("Study '", study, "': the split cannot divide the shared arm on a row that gives ",
+                 "no size of it ('n_", other_side, "'), so the values it rescales with that size ",
+                 "were set to NA there: ", paste(bits, collapse = ", "),
+                 ". Enter the size of the shared arm on every row."), call. = FALSE)
+  invisible(NULL)
+}
+
 # The warning for the direction of the converted rows (nA-21): the rows on which
 # reverse_med and a reverse_means the user gave disagree. `labs` numbers the rows as in the
 # data passed to pool_arms(). When the arms are pooled, rows whose means are then read in
@@ -766,6 +1717,35 @@ pool_arms <- function(x,
                  "with the means + SD method."), call. = FALSE)
 }
 
+# The SD of each arm pooled for one mean (`stem` "mean_", "mean_pre_" or "mean_change_"), when the arms
+# report different kinds of dispersion for it: an SD in one arm, an SE or a 95% confidence interval in
+# another (bF-06 of the verification of the sixth round, decided by the maintainer on 2026-11-27). The
+# arms are "mixed" as the cells of a row are for convert_df() (.mixed_dispersion()): every arm reports
+# a usable dispersion and no single kind is reported by all of them. On such arms each SD is read by
+# .time_point_sd() (R/internal_pre_post_dispersion.R), the reading convert_df() applies to each cell of
+# a mixed row: the SD, else the SE times sqrt(n), else the interval read on t(n - 1), with the arm's
+# size. The pooling stopped there before (the SD loop needed an SD in every arm and the SE loop an SE in
+# every arm), so an arm A with n 40 and SD 5 beside an arm B with n 20 and SE 6 / sqrt(20) gave the
+# pooled row neither and no estimate, where B's SD is 6 and the composite of Table 6.5.a gives md 5, SE
+# 1.0524. Arms that all report one kind keep their own rule (an SD pooled, SEs recovered, intervals not
+# pooled). Returns `mixed`, the SD read in each arm (NA where an arm gives none) and `from_ci`, TRUE
+# on the arms whose SD was read from their interval. An interval the input checks of convert_df()
+# refuse has been read as missing before (.pool_unreadable_values(), aE-01).
+.pool_mixed_sd <- function(grp, stem, side) {
+  col <- function(cc) suppressWarnings(as.numeric(.get_col(grp, paste0(stem, cc, side))))
+  sd <- col("sd_"); se <- col("se_"); lo <- col("ci_lo_"); up <- col("ci_up_")
+  n <- suppressWarnings(as.numeric(.get_col(grp, paste0("n_", side))))
+  na <- rep(NA_real_, nrow(grp))
+  # which kinds each arm reports, as .time_point_sd() reads each one alone
+  by_sd <- !is.na(.time_point_sd(sd, na, na, na, n)$value)
+  by_se <- !is.na(.time_point_sd(na, se, na, na, n)$value)
+  by_ci <- !is.na(.time_point_sd(na, na, lo, up, n)$value)
+  tp <- .time_point_sd(sd, se, lo, up, n)
+  read <- tp$value
+  mixed <- nrow(grp) >= 2L && all(!is.na(read)) && !all(by_sd) && !all(by_se) && !all(by_ci)
+  list(mixed = mixed, sd = read, from_ci = tp$kind %in% 3L)
+}
+
 # Pool one multi-arm group (method = "pool")
 .pool_one_group <- function(grp, side, pool_side_col, study_id_col, verbose = TRUE,
                             med_to_mean = "luo", order_key = NULL) {
@@ -773,9 +1753,16 @@ pool_arms <- function(x,
   other_side <- ifelse(side == "exp", "nexp", "exp")
   cols_info <- .pool_cols(side)
 
-  # quantile-only arms become means and SDs first, at their own n (see
-  # .convert_quantile_arms()); the pooled side's quantiles are consumed
-  cq <- .convert_quantile_arms(grp, consume = side, med_to_mean = med_to_mean)
+  # the shared arm read the same way on every row (gE-05), then quantile-only arms become means
+  # and SDs, at their own n, the shared one at the size of the first row that gives it (gE-04;
+  # see .convert_quantile_arms()); the pooled side's quantiles are consumed
+  grp <- .fill_shared_arm(grp, other_side)
+  # the pooled arms without spread, and their quantile columns, before the conversion consumes them
+  flat_side <- .pool_flat_arm(grp, side)
+  q_given <- .quantile_cols(side)[vapply(.quantile_cols(side), function(qc) {
+    qc %in% colnames(grp) && any(!is.na(grp[[qc]]))
+  }, logical(1))]
+  cq <- .convert_quantile_arms(grp, consume = side, med_to_mean = med_to_mean, shared = other_side)
   grp <- cq$grp
   # the note on the conversion loses nothing and follows `verbose`; the direction taken from
   # 'reverse_med' is a choice made for the user and is always said (QJ21)
@@ -788,6 +1775,20 @@ pool_arms <- function(x,
   result <- grp[1, , drop = FALSE]
   na_warned <- character(0)
 
+  # The shared arm (the other side) is the same arm on every row: each of its columns takes the
+  # value of the first row that gives it (.shared_value(), hC-05), before the margins and the
+  # total below read it. With pool_side = "exp" the baseline risk and rate describe that arm
+  # too. Rows that give different values are named, with the value kept (hC-09).
+  other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
+  shared_cols <- c(other_cols, if (side == "exp") intersect(c("baseline_risk", "baseline_rate"), colnames(grp)))
+  differs <- character(0)
+  for (oc in shared_cols) {
+    if (length(unique(stats::na.omit(grp[[oc]]))) > 1) differs <- c(differs, oc)
+    result[[oc]] <- .shared_value(grp[[oc]])
+  }
+  .warn_shared_differs(grp[[study_id_col]][1], differs, grp,
+                       "The pooled row takes the first value given.")
+
   n_col <- cols_info$n
   if (n_col %in% colnames(grp)) {
     ns <- grp[[n_col]]
@@ -797,8 +1798,9 @@ pool_arms <- function(x,
     # below use it too.
     # Only from two cells that are not negative and not both zero, the rule .check_data()
     # applies to the same derivation (audit 2026-11-06, nD-10): -5 + 45 is not an arm of 40.
-    ca <- .get_col(grp, paste0("n_cases_", side)); cb <- .get_col(grp, paste0("n_controls_", side))
-    cells <- ifelse(!is.na(ca) & !is.na(cb) & ca >= 0 & cb >= 0 & ca + cb > 0, ca + cb, NA_real_)
+    # One reading of the cells, .pool_cells_n(), which the warning on sizes of 0 or fewer reads
+    # too (fB-05).
+    cells <- .pool_cells_n(grp, side)
     ns <- ifelse(is.na(ns), cells, ns)
     grp[[n_col]] <- ns
     # Every arm or nothing, as for the event counts below. sum(na.rm = TRUE) counted an
@@ -843,11 +1845,31 @@ pool_arms <- function(x,
     }
   }
 
+  # The arms that report different kinds of dispersion for one mean (an SD in one arm, an SE or a
+  # confidence interval in another), for the endpoint means, the baseline means and the mean changes
+  # (bF-06 of the verification of the sixth round, the maintainer's answer of 2026-11-27): the SD of
+  # each arm is read as convert_df() reads a row of mixed dispersions (.pool_mixed_sd()), every arm or
+  # nothing, and pooled. The pooled side then carries this SD and the SE it gives, so that convert_df()
+  # reads the pooled row with its SD. The ANCOVA family keeps its rule.
+  mixed_sd <- list()
+  mixed_ci <- list()   # the arms whose SD was read from their interval, per SD column
+  for (sd_info in cols_info$sds) {
+    rs <- .pool_mixed_sd(grp, sub(paste0("sd_", side, "$"), "", sd_info$sd), side)
+    if (!rs$mixed) next
+    m_vals <- .get_col(grp, sd_info$mean)
+    n_vals <- .get_col(grp, sd_info$n)
+    if (all(!is.na(rs$sd) & !is.na(m_vals) & !is.na(n_vals))) {
+      mixed_sd[[sd_info$sd]] <- .pool_sd_cochrane_multi(n_vals, rs$sd, m_vals)
+      mixed_ci[[sd_info$sd]] <- rs$from_ci
+    }
+  }
+  for (sdc in names(mixed_sd)) result[[sdc]] <- mixed_sd[[sdc]]
+
   for (sd_info in c(cols_info$sds, cols_info$ancova_sds)) {
     sdc <- sd_info$sd
     mc <- sd_info$mean
     nc <- sd_info$n
-    if (!sdc %in% colnames(grp)) next
+    if (!sdc %in% colnames(grp) || sdc %in% names(mixed_sd)) next
     sd_vals <- grp[[sdc]]
     m_vals <- .get_col(grp, mc)
     n_vals <- .get_col(grp, nc)
@@ -901,9 +1923,18 @@ pool_arms <- function(x,
     }
   }
 
+  # the intervals of a mean whose SD was read from the dispersion each arm reports (bF-06) are in that
+  # SD, so they are not named among the columns lost; an interval column leaves that list only when
+  # every arm that gives it had its SD read from it (aE-01: an arm whose SD or SE was read first, or
+  # whose interval was refused, does not carry its interval into the composite)
+  ci_read <- unlist(lapply(names(mixed_sd), function(sdc) {
+    st <- sub(paste0("sd_", side, "$"), "", sdc)
+    cis <- paste0(st, c("ci_lo_", "ci_up_"), side)
+    cis[vapply(cis, function(cc) all(is.na(.get_col(grp, cc)) | mixed_ci[[sdc]]), logical(1))]
+  }))
   for (ci_col in cols_info$cis) {
     if (ci_col %in% colnames(grp)) {
-      if (any(!is.na(grp[[ci_col]])) && !ci_col %in% na_warned) {
+      if (any(!is.na(grp[[ci_col]])) && !ci_col %in% c(na_warned, ci_read)) {
         na_warned <- c(na_warned, ci_col)
       }
       result[[ci_col]] <- NA_real_
@@ -980,16 +2011,13 @@ pool_arms <- function(x,
     n_c <- ps_info$n
     if (!lo_col %in% colnames(grp) && !up_col %in% colnames(grp)) next
 
-    # Derive SDs from plot bars: SD = up - mean (or mean - lo)
+    # Each arm's SD as convert_df() reads its bar: the mean of the half-widths shown (gE-02)
     m_vals <- .get_col(grp, m_col)
     up_vals <- .get_col(grp, up_col)
     lo_vals <- .get_col(grp, lo_col)
     n_vals <- .get_col(grp, n_c)
 
-    derived_sds <- ifelse(!is.na(up_vals) & !is.na(m_vals),
-                          up_vals - m_vals,
-                          ifelse(!is.na(m_vals) & !is.na(lo_vals),
-                                 m_vals - lo_vals, NA_real_))
+    derived_sds <- .positive_or_na(.bar_half_width(m_vals, lo_vals, up_vals))
 
     ok <- !is.na(derived_sds) & !is.na(m_vals) & !is.na(n_vals)
     if (all(ok) && nrow(grp) >= 2) {                 # every arm or nothing (F3)
@@ -998,8 +2026,13 @@ pool_arms <- function(x,
       if (lo_col %in% colnames(grp)) result[[lo_col]] <- m_pooled - sd_pooled
       if (up_col %in% colnames(grp)) result[[up_col]] <- m_pooled + sd_pooled
     } else {
-      if (lo_col %in% colnames(grp)) result[[lo_col]] <- NA_real_
-      if (up_col %in% colnames(grp)) result[[up_col]] <- NA_real_
+      # every arm or nothing, and the ends a row gave are named like every other statistic
+      # lost (aE-02 of the verification of the seventh correction round: they were set to NA
+      # in silence when one arm had no SD bar, or an SE bar instead)
+      for (bc in intersect(c(lo_col, up_col), colnames(grp))) {
+        result[[bc]] <- NA_real_
+        if (any(!is.na(grp[[bc]])) && !bc %in% na_warned) na_warned <- c(na_warned, bc)
+      }
     }
   }
 
@@ -1027,10 +2060,8 @@ pool_arms <- function(x,
       up_vals <- .get_col(grp, up_col)
       lo_vals <- .get_col(grp, lo_col)
       n_vals  <- .get_col(grp, n_c)
-      se_bars <- ifelse(!is.na(up_vals) & !is.na(m_vals),
-                        up_vals - m_vals,
-                        ifelse(!is.na(m_vals) & !is.na(lo_vals),
-                               m_vals - lo_vals, NA_real_))
+      # each arm's SE as convert_df() reads its bar (gE-02)
+      se_bars <- .positive_or_na(.bar_half_width(m_vals, lo_vals, up_vals))
       derived_sds <- se_bars * sqrt(n_vals)
       ok <- !is.na(derived_sds) & !is.na(m_vals) & !is.na(n_vals)
       if (all(ok) && nrow(grp) >= 2) {               # every arm or nothing (F3)
@@ -1045,8 +2076,11 @@ pool_arms <- function(x,
       if (lo_col %in% colnames(grp)) result[[lo_col]] <- m_pooled - se_pooled
       if (up_col %in% colnames(grp)) result[[up_col]] <- m_pooled + se_pooled
     } else {
-      if (lo_col %in% colnames(grp)) result[[lo_col]] <- NA_real_
-      if (up_col %in% colnames(grp)) result[[up_col]] <- NA_real_
+      # named when a row gave them, as for the SD bars above (aE-02)
+      for (bc in intersect(c(lo_col, up_col), colnames(grp))) {
+        result[[bc]] <- NA_real_
+        if (any(!is.na(grp[[bc]])) && !bc %in% na_warned) na_warned <- c(na_warned, bc)
+      }
     }
   }
 
@@ -1177,6 +2211,18 @@ pool_arms <- function(x,
       na_warned <- c(na_warned, psd)
     }
   }
+  # A total given on the rows that the pooled row cannot rebuild (below: from the two group sizes),
+  # because the pooled row does not have both group sizes and its 2x2 cells, from which convert_df()
+  # derives them, do not give them either: set to NA, it was lost in silence. Named, as the split names
+  # it (the sister of the split's warning, fB-04 of the verification of the QH answers). A size read from
+  # n_sample (.pool_complete_arms()) is already in the pooled sizes.
+  if ("n_sample" %in% colnames(grp) && any(!is.na(grp[["n_sample"]])) && !"n_sample" %in% na_warned) {
+    known <- function(s) !is.na(.get_col(result, paste0("n_", s))) | !is.na(.pool_cells_n(result, s))
+    n_oth <- .get_col(result, paste0("n_", other_side))
+    if (is.na(.total_from_arms(NA_real_, n_pooled, n_oth)) && !(known("exp") && known("nexp"))) {
+      na_warned <- c(na_warned, "n_sample")
+    }
+  }
   if (length(na_warned) > 0) {
     warning(paste0("Study '", grp[[study_id_col]][1],
                    "': the following columns cannot be pooled and were set to NA: ",
@@ -1190,17 +2236,7 @@ pool_arms <- function(x,
                    ". Give the rows of one comparison the same direction flags."), call. = FALSE)
   }
 
-  # shared side taken from first row; warn if values differ across arms
-  other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
-  for (oc in other_cols) {
-    vals <- grp[[oc]]
-    if (length(unique(na.omit(vals))) > 1) {
-      warning(paste0("Shared-side column '", oc,
-                     "' differs across arms of study '",
-                     grp[[study_id_col]][1],
-                     "'. Using first row's value."))
-    }
-  }
+  # the shared side was read above, on the first row that gives each value (hC-05)
 
   # n_sample follows the pooled n; pooled-SD columns are no longer valid
   n_other <- if (paste0("n_", other_side) %in% colnames(result)) {
@@ -1225,31 +2261,62 @@ pool_arms <- function(x,
     result[["ancova_mean_sd_pooled"]] <- NA_real_
   }
 
+  # A pooled arm of SD 0: every arm pooled was without spread at one same value (an entered SD
+  # of 0 elsewhere is read as missing above), so the pooled arm is too, and its quantiles are
+  # that value. They are written back beside its SD of 0, which convert_df() accepts only beside
+  # them (Q-L2-1 of 2026-11-21). The shared arm keeps the quantiles it reads on its rows.
+  sdp <- paste0("mean_sd_", side)
+  if (sdp %in% colnames(result) && isTRUE(result[[sdp]] == 0) && all(flat_side)) {
+    for (qc in intersect(.quantile_cols(side), q_given)) result[[qc]] <- result[[paste0("mean_", side)]]
+  }
+
   return(result)
 }
 
 # Split one multi-arm group (method = "split")
+# `derived` and `not_read` list, as "<row>\r<column>", the sizes .pool_complete_arms() read from
+# n_sample and those it did not read (eE-01): the first are said to come from n_sample, the second
+# are named by their own warning, with the n_sample they leave NA.
 .split_one_group <- function(grp, side, pool_side_col, study_id_col, verbose = TRUE,
-                             med_to_mean = "luo", order_key = NULL) {
+                             med_to_mean = "luo", order_key = NULL, blanked = character(0),
+                             derived = character(0), not_read = character(0),
+                             marked_reads = NULL) {
 
   other_side <- ifelse(side == "exp", "nexp", "exp")
   k <- nrow(grp)
 
-  # The split method consumes only the first row's shared-side n / counts; if the
-  # duplicated shared-arm rows disagree, the extras are silently discarded. Warn,
-  # mirroring the pool method, whatever `verbose` (values are left out, QJ21).
+  # Each row of a split is read as entered: a value of the shared arm is never taken from another
+  # row of the study (the maintainer's answer Q-L2-2 of 2026-11-21, "nothing is filled, so that
+  # users are explicit", which withdraws gE-05 = B and, under the split, hC-05's reading of the
+  # shared size, counts and person-time on the row that gives them; the pooled row keeps it).
+  # Each row divides its own size, counts and person-time and converts its own quantiles at its
+  # own size. A cell a row leaves empty while another row gives it is named below, and the row
+  # has no estimate for what needs it. Rows that give different values are named whatever
+  # `verbose` (QJ21), with what the split does with them (hC-09).
   other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
-  for (oc in other_cols) {
-    vals <- grp[[oc]]
-    if (length(unique(na.omit(vals))) > 1) {
-      warning(paste0("Shared-side column '", oc,
-                     "' differs across arms of study '",
-                     grp[[study_id_col]][1],
-                     "'. Using first row's value."))
-    }
-  }
+  divided <- paste0(c("n_", "n_cases_", "n_controls_", "time_"), other_side)
+  # the size of the shared arm a row marked in 'discard' reads from its n_sample, with nothing that gives
+  # that arm, is compared with the sizes of the rows kept, as the same sheet without the mark compares it
+  # (bE-01 of the verification of the sixth round, the maintainer's answer A of 2026-11-27), when a row
+  # kept has a size of that arm to compare it with
+  mrk <- if (is.null(marked_reads)) NULL else marked_reads[marked_reads$col %in% other_cols, , drop = FALSE]
+  differs <- other_cols[vapply(other_cols, function(oc) {
+    kv <- stats::na.omit(grp[[oc]])
+    length(unique(c(kv, if (length(kv)) mrk$value[mrk$col == oc]))) > 1
+  }, logical(1))]
+  if (!is.null(mrk)) mrk <- mrk[mrk$col %in% differs, , drop = FALSE]
+  labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
+  .warn_shared_differs(grp[[study_id_col]][1], intersect(differs, divided), grp,
+                       "The split divides the value of each row by the number of comparisons.",
+                       derived = derived, labs = labs, marked = mrk)
+  .warn_shared_differs(grp[[study_id_col]][1], setdiff(differs, divided), grp,
+                       paste0("The split keeps each row's own value, so each comparison is ",
+                              "computed with the value of its row."))
+  # a size not read from n_sample is named by its own warning, which says to enter it (eE-01)
+  .warn_shared_left_empty(grp, other_side, side, labs, c(blanked, not_read), grp[[study_id_col]][1],
+                          derived = derived)
 
-  # quantile-only arms become means and SDs first, at their own (undivided) n; see
+  # quantile-only arms become means and SDs first, each row at its own (undivided) n; see
   # .convert_quantile_arms(). The shared arm's quantiles are blanked below. The note on the
   # conversion follows `verbose`, the direction taken from 'reverse_med' is always said (QJ21).
   cq <- .convert_quantile_arms(grp, med_to_mean = med_to_mean)
@@ -1257,35 +2324,28 @@ pool_arms <- function(x,
   if (verbose && length(cq$converted)) {
     .warn_quantiles_converted(grp[[study_id_col]][1], cq$converted, "the split", med_to_mean)
   }
-  labs <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp))
   .warn_quantile_direction(grp[[study_id_col]][1], cq, labs)
 
-  # Divide the shared (other) side's sample size by k
+  # Divide each row's own size of the shared (other) side by k, the remainder to the first
+  # rows (.split_share(): rows giving the same size get the allocation of one shared arm)
   n_col <- paste0("n_", other_side)
-  if (n_col %in% colnames(grp) && !all(is.na(grp[[n_col]]))) {
-    n_shared <- grp[[n_col]][1]
-    if (!is.na(n_shared)) {
-      n_each <- floor(n_shared / k)
-      remainder <- n_shared - n_each * k
-      grp[[n_col]] <- n_each
-      # Distribute remainder to first rows
-      if (remainder > 0) {
-        grp[[n_col]][seq_len(remainder)] <- n_each + 1
-      }
-      # A shared arm smaller than the number of comparisons leaves some of them an arm of 0
-      # participants, which is no group (Q-P2-1): its size is set to NA and named, so that no
-      # total and no standard error is built from it (audit 2026-11-07b, kC-03: a shared arm of
-      # 1 split in two gave n_nexp = 0 and n_sample = n_exp, with which a correlation was pooled).
-      empty_rows <- which(grp[[n_col]] <= 0)
-      if (length(empty_rows)) {
-        grp[[n_col]][empty_rows] <- NA_real_
-        labs0 <- if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(k)
-        warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's '", n_col,
-                       "' (", n_shared, ") is smaller than the number of comparisons (", k,
-                       "), so the split leaves row(s) ", paste(labs0[empty_rows], collapse = ", "),
-                       " with no participant in that arm: its size was set to NA, and these ",
-                       "comparisons have no total."), call. = FALSE)
-      }
+  n_old <- suppressWarnings(as.numeric(.get_col(grp, n_col)))   # each row's own shared size
+  empty_rows <- integer(0)
+  if (n_col %in% colnames(grp) && any(!is.na(n_old))) {
+    grp[[n_col]] <- .split_share(n_old)
+    # A shared arm smaller than the number of comparisons leaves some of them an arm of 0
+    # participants, which is no group (Q-P2-1): its size is set to NA and named, so that no
+    # total and no standard error is built from it (audit 2026-11-07b, kC-03: a shared arm of
+    # 1 split in two gave n_nexp = 0 and n_sample = n_exp, with which a correlation was pooled).
+    empty_rows <- which(grp[[n_col]] <= 0)
+    if (length(empty_rows)) {
+      grp[[n_col]][empty_rows] <- NA_real_
+      warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's '", n_col,
+                     "' (", paste(unique(n_old[empty_rows]), collapse = ", "),
+                     ") is smaller than the number of comparisons (", k,
+                     "), so the split leaves row(s) ", paste(labs[empty_rows], collapse = ", "),
+                     " with no participant in that arm: its size was set to NA, and these ",
+                     "comparisons have no total."), call. = FALSE)
     }
   }
 
@@ -1296,9 +2356,16 @@ pool_arms <- function(x,
   # plot SE bar are rescaled the same way about their mean. Left as they were, the
   # old SE beside the new n implied an SD of sqrt(2) instead of 2 and d = 1.155
   # instead of 1 (audit 2026-09-19 F2).
+  # Row by row, with each row's own size of the shared arm (n_shared, before the division) and
+  # its share (n_new). A row with no size of its own is not divided, so the columns rescaled
+  # with that size cannot be made consistent with a split: they become NA on that row, named
+  # below (kept as entered, they gave a comparison the whole shared arm, the dependency the
+  # split removes).
   quantiles_dropped <- character(0)
-  if (exists("n_shared", inherits = FALSE) && !is.na(n_shared) && n_shared > 0) {
-    n_new <- grp[[n_col]]
+  n_shared <- n_old
+  n_new <- if (n_col %in% colnames(grp)) grp[[n_col]] else rep(NA_real_, k)
+  rescaled_before <- grp
+  if (k > 0) {   # every row, divided or not (the rows not divided get NA from scale)
     scale <- sqrt(n_shared / n_new)
     for (se_info in .pool_cols(other_side)$ses) {
       sec <- se_info$se
@@ -1346,9 +2413,12 @@ pool_arms <- function(x,
       }
       grp
     }
+    # the other arm's ANCOVA interval moves with the model df of a divided row only (a row
+    # without its own shared size is not divided, and its model df is not changed)
+    model_own <- ifelse(is.na(n_old), 1, ratio[["model"]])
     for (cp in ci_pairs) {
       grp <- .rescale_about_mean(grp, other_side, cp, scale * ratio[[cp[4]]])
-      if (cp[4] == "model") grp <- .rescale_about_mean(grp, side, cp, ratio[["model"]])
+      if (cp[4] == "model") grp <- .rescale_about_mean(grp, side, cp, model_own)
     }
 
     # The shared arm's OWN test statistics carry its n as well: a paired t is
@@ -1366,8 +2436,8 @@ pool_arms <- function(x,
     for (pc in paste0(c("paired_t_pval_", "paired_f_pval_", "mean_change_pval_"), other_side)) {
       if (!pc %in% colnames(grp)) next
       p <- grp[[pc]]
-      ok <- !is.na(p) & p > 0 & p <= 1 & !is.na(n_new) & n_new >= 2 & n_shared >= 2
-      t_old <- qt(p[ok] / 2, n_shared - 1, lower.tail = FALSE)
+      ok <- !is.na(p) & p > 0 & p <= 1 & !is.na(n_new) & n_new >= 2 & !is.na(n_shared) & n_shared >= 2
+      t_old <- qt(p[ok] / 2, n_shared[ok] - 1, lower.tail = FALSE)
       p[ok] <- 2 * pt(t_old * t_ratio[ok], n_new[ok] - 1, lower.tail = FALSE)
       p[!is.na(p) & (is.na(n_new) | n_new < 2)] <- NA_real_   # no df left to read it on
       grp[[pc]] <- p
@@ -1400,24 +2470,32 @@ pool_arms <- function(x,
     # rescaling of the quantiles keeps both the mean and the SD. A quantile-only arm was
     # converted to a mean and SD at the undivided n above, so the arm is kept through
     # them; the warning is left for an arm the conversion could not reach (a mean or an
-    # SD without the other, or no sample size), which is lost with its quantiles.
+    # SD without the other, or quantiles out of order or incomplete), which is lost with its
+    # quantiles. On the divided rows only: a row without its own size is not divided, and its
+    # quantiles, which no method reads without that size, are left as entered. Kept too on a
+    # row whose arm has no spread (every quantile it gives at one value, .pool_flat_arm(), with its
+    # SD of 0): they give the same mean and the same SD of 0 at any size, and convert_df()
+    # accepts that SD of 0 only beside them (Q-L2-1 of 2026-11-21, gE-07).
     m_sh <- .get_col(grp, paste0("mean_", other_side))
     sd_sh <- .get_col(grp, paste0("mean_sd_", other_side))
-    for (qc in paste0(c("med_", "q1_", "q3_", "min_", "max_"), other_side)) {
+    drop_q <- !is.na(n_old) & !(.pool_flat_arm(grp, other_side) & sd_sh %in% 0)
+    for (qc in .quantile_cols(other_side)) {
       if (!qc %in% colnames(grp)) next
-      if (any(!is.na(grp[[qc]]) & (is.na(m_sh) | is.na(sd_sh)))) {
+      if (any(drop_q & !is.na(grp[[qc]]) & (is.na(m_sh) | is.na(sd_sh)))) {
         quantiles_dropped <- c(quantiles_dropped, qc)
       }
-      grp[[qc]] <- NA_real_
+      grp[[qc]][drop_q] <- NA_real_
     }
   }
+  # the columns rescaled with the shared size that a row without its own size loses
+  .warn_shared_not_divided(rescaled_before, grp, other_side, is.na(n_old), labs, grp[[study_id_col]][1])
   if (length(quantiles_dropped)) {
     warning(paste0("Study '", grp[[study_id_col]][1],
                    "': the shared arm's median / quartiles / range (",
                    paste(quantiles_dropped, collapse = ", "),
                    ") were set to NA after the split, and could not be converted to a ",
                    "mean and SD first (the arm reports a mean or an SD without the other, ",
-                   "or no sample size). The SD (and, from a range, the mean) that the ",
+                   "or its quantiles are out of order or incomplete). The SD (and, from a range, the mean) that the ",
                    "median routes estimate from them depends on the arm's sample size, so ",
                    "read at the divided n they would no longer describe the same arm."),
             call. = FALSE)
@@ -1431,63 +2509,52 @@ pool_arms <- function(x,
   # the events are known, so every row satisfies events + non-events = n while the
   # column totals are preserved. The non-events are allocated on their own only when
   # there is nothing to derive them from.
+  # Each row divides its own counts (Q-L2-2): rows giving the same table get the allocation of
+  # one shared arm, a row that leaves a count empty keeps it empty (named above).
   cases_col <- paste0("n_cases_", other_side)
   ctrl_col  <- paste0("n_controls_", other_side)
-  .allocate <- function(total) {
-    each <- floor(total / k)
-    out <- rep(each, k)
-    remainder <- total - each * k
-    if (remainder > 0) out[seq_len(remainder)] <- each + 1
-    out
-  }
   # A negative shared count is no count (audit 2026-11-07, mA-01): divided, -5 became
   # -2 / -3, the margins and the non-events (n - events = 27 / 28) were built from it, and
   # the impossible cell no longer reached the input checks of convert_df(). It is not
-  # divided: set to NA, and named in a warning.
+  # divided: set to NA on its row, and named in a warning.
   neg_shared <- character(0)
+  neg_rows <- integer(0)
   for (cc in c(cases_col, ctrl_col)) {
     if (!cc %in% colnames(grp)) next
-    v1 <- suppressWarnings(as.numeric(grp[[cc]][1]))
-    if (!is.na(v1) && v1 < 0) {
-      neg_shared <- c(neg_shared, paste0("'", cc, "' = ", format(v1)))
-      grp[[cc]] <- NA_real_
+    v1 <- suppressWarnings(as.numeric(grp[[cc]]))
+    neg <- which(!is.na(v1) & v1 < 0)
+    if (length(neg)) {
+      neg_shared <- c(neg_shared, paste0("'", cc, "' = ", paste(format(unique(v1[neg])), collapse = "/")))
+      neg_rows <- union(neg_rows, neg)
+      grp[[cc]][neg] <- NA_real_
     }
   }
   if (length(neg_shared)) {
     warning(paste0("Study '", grp[[study_id_col]][1], "': the shared arm's ",
                    paste(neg_shared, collapse = " and "), " cannot be a count of ",
                    "participants, so it was not divided across the comparisons: it was set ",
-                   "to NA, and no margin is built from it."), call. = FALSE)
+                   "to NA on ", if (length(neg_rows) > 1L) "rows " else "row ",
+                   paste(labs[sort(neg_rows)], collapse = ", "), ", and no margin is built from it."),
+            call. = FALSE)
   }
-  cases_alloc <- NULL
-  if (cases_col %in% colnames(grp) && !all(is.na(grp[[cases_col]]))) {
-    cnt_shared <- grp[[cases_col]][1]
-    if (!is.na(cnt_shared)) {
-      cases_alloc <- .allocate(cnt_shared)
-      grp[[cases_col]] <- cases_alloc
-    }
-  }
-  if (ctrl_col %in% colnames(grp) && !all(is.na(grp[[ctrl_col]]))) {
-    cnt_shared <- grp[[ctrl_col]][1]
+  cases_old <- suppressWarnings(as.numeric(.get_col(grp, cases_col)))
+  ctrl_old <- suppressWarnings(as.numeric(.get_col(grp, ctrl_col)))
+  if (cases_col %in% colnames(grp)) grp[[cases_col]] <- .split_share(cases_old)
+  if (ctrl_col %in% colnames(grp)) {
+    # the non-events of a row whose own table adds up are its divided size minus its divided
+    # events, so that events + non-events = n on every row (audit 2026-09-19 F5)
     n_alloc <- if (n_col %in% colnames(grp)) grp[[n_col]] else rep(NA_real_, k)
-    if (!is.na(cnt_shared)) {
-      if (!is.null(cases_alloc) && all(!is.na(n_alloc)) &&
-          isTRUE(all.equal(cnt_shared + sum(cases_alloc), sum(n_alloc)))) {
-        grp[[ctrl_col]] <- n_alloc - cases_alloc
-      } else {
-        grp[[ctrl_col]] <- .allocate(cnt_shared)
-      }
-    }
+    cases_new <- if (cases_col %in% colnames(grp)) grp[[cases_col]] else rep(NA_real_, k)
+    coherent <- !is.na(cases_old) & !is.na(ctrl_old) & !is.na(n_old) & !is.na(n_alloc) &
+      abs(cases_old + ctrl_old - n_old) < 1e-9
+    grp[[ctrl_col]] <- ifelse(coherent, n_alloc - cases_new, .split_share(ctrl_old))
   }
 
   # The shared arm's person-time is divided with its counts: dividing the events
   # alone halved the control rate and doubled every incidence rate ratio
-  # (AUDIT-2026-09-07). Continuous, so no floor / remainder handling.
+  # (AUDIT-2026-09-07). Continuous, so no floor / remainder handling; each row its own.
   tc <- paste0("time_", other_side)
-  if (tc %in% colnames(grp) && !all(is.na(grp[[tc]]))) {
-    t_shared <- grp[[tc]][1]
-    if (!is.na(t_shared)) grp[[tc]] <- t_shared / k
-  }
+  if (tc %in% colnames(grp)) grp[[tc]] <- suppressWarnings(as.numeric(grp[[tc]])) / k
 
   # Comparison-level statistics whose value depends on the shared arm's n (test
   # statistics, p-values, standard errors and confidence limits of a contrast) were
@@ -1545,8 +2612,43 @@ pool_arms <- function(x,
   if ("n_sample" %in% colnames(grp)) {
     n_exp_vals <- if ("n_exp" %in% colnames(grp)) grp[["n_exp"]] else NA_real_
     n_nexp_vals <- if ("n_nexp" %in% colnames(grp)) grp[["n_nexp"]] else NA_real_
+    ns_given <- suppressWarnings(as.numeric(grp[["n_sample"]]))
     # only from two arms of more than zero participants (S12, kC-03)
     grp[["n_sample"]] <- .total_from_arms(rep(NA_real_, k), n_exp_vals, n_nexp_vals)
+    # A total given on a row that the split cannot rebuild, because the row does not give the
+    # size of both groups (by their sizes or their 2x2 cells, which convert_df() reads) and the
+    # missing one could not be read from n_sample (.pool_complete_arms(): no group given, or
+    # n_sample not larger than the group given): set to NA, it was lost in silence (the fallback
+    # of fB-04). The rows of a shared arm smaller than the number of comparisons have their own
+    # warning above, and so have the rows whose size .pool_complete_arms() did not read (a study
+    # whose n_sample is a trial's total, a shared size entered on another row: eE-01, eE-04).
+    known <- function(s) !is.na(.get_col(grp, paste0("n_", s))) | !is.na(.pool_cells_n(grp, s))
+    lost <- !is.na(ns_given) & is.na(grp[["n_sample"]]) & !(known("exp") & known("nexp"))
+    lost[empty_rows] <- FALSE
+    # a row whose size was not read from n_sample has its own warning, which says that its
+    # n_sample is set to NA (eE-01, eE-04)
+    lost[labs %in% as.numeric(sub("\r.*$", "", not_read))] <- FALSE
+    if (any(lost)) {
+      bits <- vapply(which(lost), function(i) {
+        # the size of the group the row gives, before the division (its size or its 2x2 cells):
+        # the shared size is n_old, the 2x2 cells are divided after `rescaled_before`
+        one_row <- rescaled_before[i, , drop = FALSE]
+        gv <- vapply(c("exp", "nexp"), function(s) {
+          v <- if (s == other_side) n_old[i] else suppressWarnings(as.numeric(.get_col(one_row, paste0("n_", s))))
+          if (is.na(v)) .pool_cells_n(one_row, s) else v
+        }, numeric(1))
+        gv <- gv[!is.na(gv)]
+        paste0("row ", labs[i], " ('n_sample' = ", as.character(ns_given[i]),
+               if (length(gv)) paste0(" beside a group of ", as.character(gv[1])) else ", no group size",
+               ")")
+      }, character(1))
+      warning(paste0("Study '", grp[[study_id_col]][1], "': the split rebuilds 'n_sample' from the ",
+                     "two group sizes, and ", paste(bits, collapse = ", "), " ",
+                     if (sum(lost) > 1L) "do" else "does",
+                     " not give them (a group is read as 'n_sample' minus the other group only ",
+                     "when 'n_sample' is the larger), so 'n_sample' was set to NA there. Enter ",
+                     "'n_exp' and 'n_nexp' on every row."), call. = FALSE)
+    }
   }
 
   return(grp)

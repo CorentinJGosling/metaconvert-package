@@ -7,12 +7,12 @@
 es_from_fisher_z(
   fisher_z,
   n_sample,
-  unit_type = "raw_scale",
   n_exp,
   n_nexp,
   cor_to_smd = "viechtbauer",
   sd_iv,
   unit_increase_iv,
+  unit_type = "raw_scale",
   reverse_fisher_z
 )
 }
@@ -20,10 +20,6 @@ es_from_fisher_z(
 \item{fisher_z}{Fisher's z of a correlation}
 
 \item{n_sample}{Total number of participants}
-
-\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
-or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
-its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -40,6 +36,10 @@ value given under another formula is not used, with a warning}
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
 (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
 with a warning}
+
+\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
+its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{reverse_fisher_z}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }

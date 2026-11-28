@@ -16,8 +16,9 @@
 #' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see Details)
-#' @param n_sample Total number of participants. With one group size, or with one of
-#'   `n_cases` and `n_controls`, it gives the other one for the conversion into an odds ratio
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls
 #'
 #' @details
 #' The function converts the risk ratio (RR) and its standard error into an odds ratio (OR)
@@ -49,8 +50,9 @@
 #' measure is often given back by no table.
 #'
 #' Otherwise the OR is read from the table where the standard error is closest to the
-#' reported one. Its standard error is the reported one times the ratio of the Woolf to the
-#' Katz standard error of the table, so it stays proportional to the reported precision.
+#' reported one, or from the first table found when only Fisher's test gives the values back.
+#' Its standard error is the reported one times the ratio of the Woolf to the Katz standard
+#' error of the table, so it stays proportional to the reported precision.
 #'
 #' When the numbers of cases and controls add up to no more than the size of one group,
 #' the other group is empty. Such a row describes no table and is not used, and a warning
@@ -167,33 +169,18 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
                         est_log = is.na(rr) & !is.na(logrr), se = logrr_se)
   }
 
-  # n_sample with one margin of a pair gives the other one, when it is positive, as on the
-  # OR routes (audit of 2026-11-15, jF-07, the maintainer's answer QJ7)
-  n_nexp <- .fit_from_total(n_nexp, n_exp, n_sample)
-  n_exp <- .fit_from_total(n_exp, n_nexp, n_sample)
-  n_controls <- .fit_from_total(n_controls, n_cases, n_sample)
-  n_cases <- .fit_from_total(n_cases, n_controls, n_sample)
-
-  # Three margins determine the fourth, as on the OR routes (AUDIT-2026-09-07). The exact
-  # solve below needs both arms, so a missing arm beside n_cases + n_controls used to
-  # send an IDENTIFIED table to the enumeration, which reads the outcome margins only:
-  # RR = 4 on (n_exp = 200, n_cases = 60, n_controls = 540) returned OR = 5.134 where the
-  # table (40, 160, 20, 380) gives 4.75, and the OR then moved with the reported SE
-  # (audit 2026-09-23 #3). A derived margin is used only when it is positive, so
-  # incoherent margins keep the route's previous reading.
-  # Margins whose total does not exceed a known group leave the other group with 0 or fewer
-  # participants: the enumeration read them as the outcome margins of a table that has no
-  # such group, and gave the RR a converted OR (audit 2026-11-07b, kC-01). They are set
-  # aside, as on the OR routes (.margins_void()).
-  mg <- .drop_void_margins(n_cases, n_controls, n_exp, n_nexp,
-                           has_ratio = !is.na(rr) | !is.na(logrr))
-  n_cases <- mg$n_cases
-  n_controls <- mg$n_controls
-  .complete <- function(x, y) ifelse(is.na(x) & !is.na(y) & y > 0, y, x)
-  n_controls <- .complete(n_controls, n_exp + n_nexp - n_cases)
-  n_cases <- .complete(n_cases, n_exp + n_nexp - n_controls)
-  n_nexp <- .complete(n_nexp, n_cases + n_controls - n_exp)
-  n_exp <- .complete(n_exp, n_cases + n_controls - n_nexp)
+  # The four margins by the one rule of the package (.complete_margins(), I-1 of the broad
+  # audit of 59f8bb0), as on the OR routes. Three margins determine the fourth
+  # (AUDIT-2026-09-07): the exact solve below needs both arms, and a missing arm beside
+  # n_cases + n_controls sent an IDENTIFIED table to the enumeration (RR = 4 on n_exp = 200,
+  # n_cases = 60, n_controls = 540 returned OR = 5.134 where the table (40, 160, 20, 380)
+  # gives 4.75; audit 2026-09-23 #3). The total of the table is the sum of the two arms, else
+  # of the two outcomes, else n_sample (QJ7; hA-04). Margins that leave a group empty are set
+  # aside (audit 2026-11-07b, kC-01).
+  mg <- .complete_margins(n_exp, n_nexp, n_cases, n_controls, n_sample)
+  .warn_void_margins(mg$void, has_ratio = !is.na(rr) | !is.na(logrr))
+  n_exp <- mg$n_exp; n_nexp <- mg$n_nexp
+  n_cases <- mg$n_cases; n_controls <- mg$n_controls
 
   # case and spaces folded before the check (audit 2026-11-02b, C-11)
   rr_to_or <- .fold_option(rr_to_or)
@@ -349,8 +336,9 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see [es_from_rr_se()])
-#' @param n_sample Total number of participants. With one group size, or with one of
-#'   `n_cases` and `n_controls`, it gives the other one for the conversion into an odds ratio
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls
 #'
 #' @details
 #' The function computes the standard error of the log risk ratio from its 95% CI
@@ -504,11 +492,12 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #'   = "dipietrantonj"} (see also \code{n_cases})
 #' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
 #'   \code{rr_to_or = "grant"}, the risk difference and the NNT
-#' @param reverse_rr_pval If `TRUE`, the direction of the effect sizes is reversed
+#' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see [es_from_rr_se()])
-#' @param n_sample Total number of participants. With one group size, or with one of
-#'   `n_cases` and `n_controls`, it gives the other one for the conversion into an odds ratio
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls
 #'
 #' @details
 #' The function computes the standard error of the log risk ratio from its p-value
@@ -551,13 +540,15 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
                             rr_to_or = "metaumbrella",
-                            reverse_rr_pval, n_sample) {
+                            reverse_rr, n_sample) {
+  # The direction is the risk ratio's, so the flag is that of the 'rr' column (maintainer, QH9 of
+  # the broad audit of 59f8bb0, hF-04; reverse_rr_pval is gone): a p-value has no sign of its own.
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("rr", "logrr", "rr_pval", "baseline_risk", "n_exp", "n_nexp",
-                          "n_cases", "n_controls", "reverse_rr_pval", "n_sample"),
+                          "n_cases", "n_controls", "reverse_rr", "n_sample"),
                         environment(), "es_from_rr_pval")
   if (missing(rr)) rr <- rep(NA_real_, length(logrr))
   if (missing(logrr)) logrr <- rep(NA_real_, length(rr))
@@ -585,9 +576,9 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
   if (missing(n_controls)) {
     n_controls <- rep(NA_real_, length(rr))
   }
-  if (missing(reverse_rr_pval)) reverse_rr_pval <- rep(FALSE, length(rr))
+  if (missing(reverse_rr)) reverse_rr <- rep(FALSE, length(rr))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
-  reverse_rr_pval[is.na(reverse_rr_pval)] <- FALSE
+  reverse_rr[is.na(reverse_rr)] <- FALSE
 
   # the risk ratio and its p-value as printed, for the table reconstruction of rr_to_or =
   # "metaumbrella" (R/internal_or_rr_fit.R)
@@ -617,7 +608,7 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
     rr = rr, logrr_se = logrr_se, n_cases = n_cases,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
     n_controls = n_controls, n_sample = n_sample,
-    rr_to_or = rr_to_or, reverse_rr = reverse_rr_pval
+    rr_to_or = rr_to_or, reverse_rr = reverse_rr
   )
 
   es <- .blank_nnt(es, is.na(.positive_or_na(logrr_se)))

@@ -9,7 +9,11 @@
 #      unable to give the measure requested (reason "unreachable", or a value without a standard
 #      error under dw, gw or mdw whose type gives that measure with none: the help table);
 #  5b. every column the guidance asks to add is one the record names in `needs` (the study's
-#      standard error and its interval being one source of variance).
+#      standard error and its interval being one source of variance);
+#  5e. the measure requested is named as convert_df() is asked for it ('or'), never by the log scale
+#      it is stored on ('logor': eB-06 of the verification of 2026-11-23);
+#  5f. a value without a standard error whose cause reads the sizes is offered the study's standard
+#      error exactly where the record names it in `needs` (cB-01 of the verification of 2026-11-26).
 # It is a file of its own because the record sweep (test-sweep-user-record.R) already takes about a
 # minute; the grid is the same in kind, without the complete rows (which have an estimate).
 skip_on_cran()
@@ -59,7 +63,8 @@ skip_on_cran()
   s <- .ug_q(summary(res, flags = FALSE, guidance = TRUE))
   rec <- attr(res, "user_no_se")
   target <- attr(res, "measure")
-  bad <- list(a = character(0), b = character(0), n = 0L, reasons = unique(rec$reason[!rec$estimate]))
+  bad <- list(a = character(0), b = character(0), e = character(0), f = character(0), n = 0L,
+              nf = 0L, nf_named = 0L, reasons = unique(rec$reason[!rec$estimate]))
   for (k in which(!rec$estimate)) {
     sc <- rec$scope[k]; i <- rec$row[k]
     es <- s[[paste0("es_", sc)]][i]
@@ -77,7 +82,24 @@ skip_on_cran()
     if (grepl("cannot be converted", gd, fixed = TRUE) != unreach) {
       bad$a <- c(bad$a, paste(tag, "|", substr(gd, 1, 140)))
     }
+    # 5e: the measure requested is named as convert_df() is asked for it ('or'), never by the log
+    # scale it is stored on (eB-06 of the verification of 2026-11-23); a label typed 'logor' is
+    # quoted as typed
+    if (grepl("(to|no|measure =) 'log(or|rr|irr|hr)'", gd)) bad$e <- c(bad$e, paste(tag, "|", substr(gd, 1, 140)))
     sfx <- if (sc == "crude") "crude" else "adj"
+    # 5f: a value without a standard error whose cause reads the sizes (Hedges' correction on 1 df
+    # or less, a correlation of n_sample 3 or less, a model without residual df): the guidance
+    # offers the study's standard error exactly where the record names it in `needs`, read on the
+    # route with the row's sizes (cB-01 of the verification of 2026-11-26: it said only "check the
+    # group sizes", and a correlation's offer was read on a row without sizes)
+    if (!isTRUE(rec$has_var[k]) &&
+        rec$reason[k] %in% c("df_le_1", "within_df_le_1", "small_n", "no_residual_df")) {
+      named <- grepl(paste0("user_se_", sfx), rec$needs[k], fixed = TRUE)
+      said <- grepl(paste0("'user_se_", sfx, "'"), gd, fixed = TRUE)
+      bad$nf <- bad$nf + 1L
+      bad$nf_named <- bad$nf_named + named
+      if (!identical(named, said)) bad$f <- c(bad$f, paste(tag, "| needs", rec$needs[k], "|", substr(gd, 1, 160)))
+    }
     allowed <- c(if (!is.na(rec$needs[k])) trimws(strsplit(rec$needs[k], "+", fixed = TRUE)[[1]]),
                  paste0(c("user_se_", "user_ci_lo_", "user_ci_up_"), sfx))
     extra <- setdiff(.ug_asked(gd), allowed)
@@ -109,6 +131,56 @@ test_that("record sweep 5a: 'cannot be converted' exactly for a type that does n
 test_that("record sweep 5b: every column the guidance asks to add is in the record's 'needs'", {
   b <- unlist(lapply(.ug_measures, function(m) .ug_get(m)$b))
   expect_identical(head(b, 20), character(0))
+})
+
+test_that("record sweep 5f: a cause of the sizes offers the study's SE exactly where the record names it", {
+  f <- unlist(lapply(.ug_measures, function(m) .ug_get(m)$f))
+  expect_identical(head(f, 20), character(0))
+  # (both sides read: lines whose needs name the SE, and lines whose needs do not)
+  nf <- sum(vapply(.ug_measures, function(m) .ug_get(m)$nf, integer(1)))
+  named <- sum(vapply(.ug_measures, function(m) .ug_get(m)$nf_named, integer(1)))
+  expect_gt(named, 10L)
+  expect_gt(nf - named, 10L)
+})
+
+test_that("record sweep 5e: the guidance names the measure requested, not the log scale it is stored on", {
+  e <- unlist(lapply(.ug_measures, function(m) .ug_get(m)$e))
+  expect_identical(head(e, 20), character(0))
+})
+
+test_that("record sweep 5d: a value its baseline risk cannot convert is asked for no column, with or without an SE", {
+  # (fA-06 and fA-03 of the verification of 2026-11-22: a risk of the exposed group outside 0 to 1,
+  # or a baseline risk of 1 that the conversions read as missing, holds whatever the standard error,
+  # and the guidance asked for one, or for the baseline risk the row had). Every binary type whose
+  # conversion reads the baseline risk, under every measure it converts to, beside a baseline risk
+  # that leaves the exposed risk outside 0 to 1 and beside a baseline risk of 1, with its standard
+  # error and without; and the control, a baseline risk that converts, whose advice gives the estimate.
+  conv <- list(rr = c("rd", "nnt"), rd = c("or", "rr"), nnt = c("or", "rr"), or = c("rd", "nnt"))
+  bad_v <- list(rr = 4, rd = 0.4, nnt = 2.5, or = NA)
+  defects <- character(0)
+  for (tp in names(conv)) for (m in conv[[tp]]) for (br in c(0.3, 1)) for (se in c(NA, 0.2)) {
+    v <- if (br == 1) .ug_vals(tp)[1] else bad_v[[tp]]
+    if (is.na(v)) next
+    d <- data.frame(study_id = "a", user_es_crude = v, user_se_crude = se,
+                    user_es_original_measure_crude = tp, baseline_risk = br, n_exp = 100, n_nexp = 100)
+    res <- .ug_q(convert_df(d, measure = m, verbose = FALSE))
+    rec <- attr(res, "user_no_se")
+    g <- .ug_q(summary(res, flags = FALSE, guidance = TRUE))$es_guidance_crude
+    tag <- sprintf("%s %g under %s, baseline risk %g, SE %s: %s | %s", tp, v, m, br, se,
+                   paste(rec$reason, collapse = ","), substr(g, 1, 120))
+    if (isTRUE(rec$estimate) || length(.ug_asked(g)) ||
+        !rec$reason %in% c("exposed_risk_out_of_range", "baseline_risk_out_of_range") ||
+        !grepl("'baseline_risk'", g, fixed = TRUE)) defects <- c(defects, tag)
+  }
+  # the control: at a baseline risk of 0.3, a risk ratio of 2 without its SE is asked for it, and
+  # the SE added gives the risk difference 0.3 (1 - 2) = -0.3
+  d <- data.frame(study_id = "a", user_es_crude = 2, user_es_original_measure_crude = "rr", baseline_risk = 0.3)
+  g <- .ug_q(summary(.ug_q(convert_df(d, measure = "rd", verbose = FALSE)), guidance = TRUE))$es_guidance_crude
+  if (!"user_se_crude" %in% .ug_asked(g)) defects <- c(defects, paste("control: no SE asked |", g))
+  d$user_se_crude <- 0.2
+  e <- .ug_q(summary(.ug_q(convert_df(d, measure = "rd", verbose = FALSE))))$es_crude
+  if (!isTRUE(abs(e + 0.3) < 1e-8)) defects <- c(defects, paste("control: SE added gives", e))
+  expect_identical(defects, character(0))
 })
 
 test_that("record sweep 5c: a value outside the range of its type is said so, not 'cannot be converted'", {

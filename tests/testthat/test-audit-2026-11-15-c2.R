@@ -229,7 +229,10 @@ test_that("jE-10: ?convert_df says how the asymmetry of an interval is measured"
 })
 
 test_that("I-1 (Q-F4b-2): the record says what the route made of every value, with its SE or without", {
-  cols <- c("row", "scope", "type", "blank", "estimate", "source", "reason", "needs", "has_var", "df")
+  # (ci_crit: the quantile of the interval the route built, second correction round of the broad
+  # audit, interface I-A6)
+  cols <- c("row", "scope", "type", "blank", "estimate", "source", "reason", "needs", "has_var", "df",
+            "ci_crit")
   # under rr: an OR without margins (or_to_rr = "metaumbrella_cases", the default), an OR with
   # baseline_risk under or_to_rr = "grant", an md, an RR given by its interval, an unread label,
   # a proportion, an empty label, a d without SE (Q6), an OR without SE nor interval
@@ -251,8 +254,10 @@ test_that("I-1 (Q-F4b-2): the record says what the route made of every value, wi
   expect_identical(rec$source, c(NA, "entered_se", NA, "entered_ci", NA, NA, NA, NA, NA))
   expect_identical(rec$reason, c("no_margins", NA, "unreachable", NA, "label_unknown", "other_measure",
                                  "label_blank_refused", "unreachable", "no_se"))
+  # (the OR without SE nor interval needs its margins too, as row 1 with its SE does: eB-02 of the
+  # verification of 2026-11-23)
   expect_identical(rec$needs, c("n_cases + n_controls", NA, NA, NA, NA, NA,
-                                "user_es_original_measure_crude", NA, "user_se_crude"))
+                                "user_es_original_measure_crude", NA, "user_se_crude + n_cases + n_controls"))
   # under d: the degrees of freedom read, and the notes of a value with its SE that gives nothing
   d <- data.frame(study_id = letters[1:4], user_es_original_measure_crude = c("g", "md", "r", "r"),
                   user_es_crude = c(0.5, 2, 0.3, 0.3), user_se_crude = c(0.2, 0.8, 0.1, 0.1),
@@ -302,7 +307,9 @@ test_that("I-2, jC-04 (jI-01): the refusals of the 2x2 table are said once by co
   expect_equal(s$es_crude[6], 1.5, tolerance = 1e-9)
   expect_false(any(grepl("row 6", fit_w, fixed = TRUE)))
   ref <- attr(o, "or_rr_fit_refused")
-  expect_identical(names(ref), c("row", "scope", "route", "direction", "method", "cause"))
+  # (detail: second correction round of the broad audit, gA-01, a table read by its exact interval
+  # beside tables that cannot be ruled out)
+  expect_identical(names(ref), c("row", "scope", "route", "direction", "method", "cause", "detail"))
   expect_setequal(ref$row, c(4L, 5L, 6L))
   expect_identical(ref$route[ref$row == 6], "or_ci")
   expect_identical(ref$cause[ref$row == 4], "ambiguous")

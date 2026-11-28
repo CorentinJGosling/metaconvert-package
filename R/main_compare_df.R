@@ -62,7 +62,14 @@ compare_df <- function(df_extractor_1, df_extractor_2,
                        file_name = "comparison.xlsx") {
   # An unrecognised value used to fall through every branch and fail later with
   # "object 'res' not found", which says nothing about the argument that caused it.
-  output <- match.arg(output, c("wide", "long", "html", "html2", "xlsx"))
+  # Each option is checked under its own name, case and surrounding spaces folded and a
+  # factor read by its label (broad audit of 59f8bb0, hX-03 / hX-04): match.arg() refused
+  # 'Wide' without naming the argument and took output = NULL as "wide", and tolerance or
+  # tolerance_type of NA stopped on an internal error of R.
+  output <- .validate_choice_argument(output, "output", c("wide", "long", "html", "html2", "xlsx"))
+  tolerance_type <- .validate_choice_argument(tolerance_type, "tolerance_type",
+                                              c("ratio", "difference"))
+  tolerance <- .validate_number_argument(tolerance, "tolerance", lower = 0)
 
   df_extractor_1 = data.frame(df_extractor_1)
   df_extractor_2 = data.frame(df_extractor_2)

@@ -11,7 +11,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_beta_std If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -115,7 +117,9 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_beta_unstd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -177,9 +181,15 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
   # impossible input, e.g. |standardized beta| > 1, or the residual SD entered as sd_dv).
   # Such rows are set to NA rather than masked with abs(), which would fabricate a
   # plausible-looking effect size.
+  # Two groups of one participant leave the within-group variance no df: dividing by
+  # N - 2 = 0 gave an infinite SD and d = 0 for any coefficient, with the two-group SE
+  # (broad audit of 59f8bb0, hE-02). No estimate, as for the means of two groups of one;
+  # es_from_beta_std() goes through here.
+  df_within <- n_exp + n_nexp - 2
+  df_within <- ifelse(!is.na(df_within) & df_within > 0, df_within, NA_real_)
   within_var <- ((sd_dv^2 * (n_exp + n_nexp - 1)) -
                  (beta_unstd^2 * ((n_exp * n_nexp) / (n_exp + n_nexp)))) /
-                (n_exp + n_nexp - 2)
+                df_within
 
   n_impossible <- sum(within_var < 0, na.rm = TRUE)
   if (n_impossible > 0) {
@@ -210,7 +220,7 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' @param linreg_t t statistic of the predictor in a linear regression
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
-#'   interest
+#'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
@@ -245,9 +255,11 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #'
 #' ## Conversion to a Cohen's d
 #' The Cohen's d, the Hedges' g and the odds ratio are converted from the partial
-#' correlation as in [es_from_pearson_r()]. A partial correlation controls for covariates,
-#' so it measures a different quantity from a two-group comparison or a bivariate
-#' correlation (Aloe and Thompson, 2013).
+#' correlation with the formulas of [es_from_pearson_r()]. Their standard errors carry the
+#' variances given above, not those of a bivariate correlation of `n_sample` participants.
+#'
+#' A partial correlation controls for covariates, so it measures a different quantity from
+#' a two-group comparison or a bivariate correlation (Aloe and Thompson, 2013).
 #'
 #' Do not pool the converted d, g or OR with such effect sizes. For a meta-analysis of
 #' regression results, use `measure = "rp"` or `measure = "zp"` in [convert_df()].
@@ -295,6 +307,11 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  # An omitted or NA count of covariates is 0, a simple regression, as convert_df() reads a blank
+  # cell (with a note) and as the ANCOVA routes read n_cov_ancova (maintainer, QH7 of the broad
+  # audit of 59f8bb0, hE-06: an omitted count stopped on R's error)
+  if (missing(n_covariates)) n_covariates <- 0
+  n_covariates[is.na(n_covariates)] <- 0
   .recycle_present_args(c("linreg_t", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv", "n_exp",
                         "n_nexp", "reverse_linreg_t"),
                         environment(), "es_from_linreg_t")
@@ -334,25 +351,32 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   # (rp = 0.188 at n_covariates = -100 against 0.278 at 0); refused as NA, with a
   # warning, on the same terms as a non-positive df below. See .q_or_na().
   neg_q <- !is.na(n_covariates) & n_covariates < 0
-  if (any(neg_q)) {
+  # the two warnings count only the rows that carry a regression statistic: a blank count of
+  # covariates reads as 0 on every row (QH7), so a study of two participants with no linreg_t
+  # was said to have lost an estimate it never had (fG-04 of the verification of 2026-11-22).
+  # A row whose coefficient es_from_linreg_b_ci() or es_from_linreg_b_pval() could not turn into
+  # a t (a df of 0 or less, a negative count) carries a statistic too (.linreg_stat_take())
+  rec_stat <- .linreg_stat_take(length(linreg_t))
+  has_stat <- !is.na(linreg_t) | (if (is.null(rec_stat)) FALSE else rec_stat)
+  if (any(neg_q & has_stat)) {
     warning(sprintf(
       "es_from_linreg_t: %d row(s) had a negative n_covariates; their effect sizes were set to NA.",
-      sum(neg_q)), call. = FALSE)
-    df[neg_q] <- NA_real_
+      sum(neg_q & has_stat)), call. = FALSE)
   }
+  df[neg_q] <- NA_real_
 
   # A non-positive residual df makes the partial correlation undefined for that row.
   # convert_df() calls this function on the whole column, so a hard stop() would abort
   # the entire run because of one bad cell, against the package's convention that one
   # bad cell cannot abort a convert_df() run. NA the offending rows and warn instead, so
   # the valid rows still compute, as the sibling es_from_beta_unstd() does.
-  n_bad <- sum(df <= 0, na.rm = TRUE)
+  n_bad <- sum(has_stat & df <= 0, na.rm = TRUE)
   if (n_bad > 0) {
     warning(sprintf(
       "es_from_linreg_t: %d row(s) had a non-positive residual df (n_sample - n_covariates - 2 <= 0); their effect sizes were set to NA.",
       n_bad), call. = FALSE)
-    df[!is.na(df) & df <= 0] <- NA_real_
   }
+  df[!is.na(df) & df <= 0] <- NA_real_
 
   rp <- linreg_t / sqrt(linreg_t^2 + df)
   rp <- ifelse(reverse_linreg_t, -rp, rp)
@@ -433,6 +457,13 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 
   es <- .es_from_d(d = es$d, d_se = es$d_se, n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample_calc)
   es <- .blank_unsupported_se(es, no_var)
+  # The r and z columns .es_from_d() fills come back from the converted d (a biserial r by
+  # default), not the correlation this route computes: with no covariate, r = 0.662 for a
+  # correlation of 0.649, and above 1 at n = 4. The correlations of this route are rp and zp
+  # (its page lists no r or z), so r and z are left missing (broad audit of 59f8bb0, hX-02).
+  for (v in c("r", "r_se", "r_ci_lo", "r_ci_up", "z", "z_se", "z_ci_lo", "z_ci_up")) {
+    es[[v]] <- rep(NA_real_, nrow(es))
+  }
 
   es$rp <- rp
   es$rp_se <- rp_se
@@ -449,6 +480,26 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   return(es)
 }
 
+# The rows that carry a regression statistic, recorded by es_from_linreg_b_ci() and
+# es_from_linreg_b_pval() for es_from_linreg_t() (fG-04 of the verification of 2026-11-22). Those
+# routes turn their coefficient and its interval or p-value into a t with the residual df, so at a
+# df of 0 or less, or beside a negative count of covariates, the t they hand on is missing, and
+# es_from_linreg_t() could not tell such a row from one that carries no statistic at all: its two
+# warnings now count only the rows with a statistic. The pattern of the record of the printed
+# values of the 2x2 reconstruction (.fit_rec_set(), R/internal_or_rr_fit.R): set by the caller,
+# taken once by es_from_linreg_t() when its length is the number of rows, restored on exit.
+.linreg_stat_env <- new.env(parent = emptyenv())
+.linreg_stat_set <- function(stat) {
+  old <- get0("stat", envir = .linreg_stat_env, inherits = FALSE)
+  assign("stat", stat, envir = .linreg_stat_env)
+  old
+}
+.linreg_stat_take <- function(n) {
+  s <- get0("stat", envir = .linreg_stat_env, inherits = FALSE)
+  assign("stat", NULL, envir = .linreg_stat_env)
+  if (length(s) == n) s %in% TRUE else NULL
+}
+
 
 #' Convert an unstandardized regression coefficient and its standard error
 #'
@@ -456,7 +507,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #' @param linreg_b_se Standard error of the coefficient
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
-#'   interest
+#'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
@@ -514,6 +565,9 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  # an omitted or NA count of covariates is 0 (QH7, see es_from_linreg_t())
+  if (missing(n_covariates)) n_covariates <- 0
+  n_covariates[is.na(n_covariates)] <- 0
   .recycle_present_args(c("linreg_b", "linreg_b_se", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv",
                         "n_exp", "n_nexp", "reverse_linreg_b"),
                         environment(), "es_from_linreg_b_se")
@@ -556,7 +610,7 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' @param linreg_b_ci_up Upper bound of the 95% CI of the coefficient
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
-#'   interest
+#'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
@@ -618,6 +672,9 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  # an omitted or NA count of covariates is 0 (QH7, see es_from_linreg_t())
+  if (missing(n_covariates)) n_covariates <- 0
+  n_covariates[is.na(n_covariates)] <- 0
   .recycle_present_args(c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up", "n_sample", "n_covariates", "sd_iv",
                         "unit_increase_iv", "n_exp", "n_nexp", "reverse_linreg_b"),
                         environment(), "es_from_linreg_b_ci")
@@ -640,6 +697,9 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   df <- n_sample - n_covariates - 2
   df[!is.na(n_covariates) & n_covariates < 0] <- NA_real_   # see .q_or_na()
   linreg_b_se <- .ci_width(linreg_b_ci_lo, linreg_b_ci_up) / (2 * qt(.975, df))
+  # the rows that carry the statistic, for the warnings of es_from_linreg_t() (fG-04)
+  old_stat <- .linreg_stat_set(!is.na(linreg_b) & !is.na(linreg_b_ci_lo) & !is.na(linreg_b_ci_up))
+  on.exit(.linreg_stat_set(old_stat), add = TRUE)
 
   es <- es_from_linreg_b_se(
     linreg_b = linreg_b, linreg_b_se = linreg_b_se,
@@ -661,7 +721,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' @param linreg_b_pval Two-sided p-value of the coefficient
 #' @param n_sample Total number of participants
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
-#'   interest
+#'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is not used, with a warning
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
@@ -676,7 +736,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' @param cor_to_smd Formula that converts a correlation into a standardized mean
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
 #'   [es_from_pearson_r()])
-#' @param reverse_linreg_b_pval If `TRUE`, the direction of the effect sizes is reversed
+#' @param reverse_linreg_b If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' The function recovers the t statistic from the two-sided p-value, on
@@ -717,21 +777,27 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
                                   n_sample, n_covariates,
                                   sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                   n_exp, n_nexp, cor_to_smd = "viechtbauer",
-                                  reverse_linreg_b_pval) {
+                                  reverse_linreg_b) {
+  # The direction is the coefficient's, so the flag is that of the 'linreg_b' column, as on the
+  # SE and CI routes (maintainer, QH9 of the broad audit of 59f8bb0, hF-04; reverse_linreg_b_pval
+  # is gone): a p-value has no sign of its own.
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
+  # an omitted or NA count of covariates is 0 (QH7, see es_from_linreg_t())
+  if (missing(n_covariates)) n_covariates <- 0
+  n_covariates[is.na(n_covariates)] <- 0
   .recycle_present_args(c("linreg_b", "linreg_b_pval", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv",
-                        "n_exp", "n_nexp", "reverse_linreg_b_pval"),
+                        "n_exp", "n_nexp", "reverse_linreg_b"),
                         environment(), "es_from_linreg_b_pval")
 
-  if (missing(reverse_linreg_b_pval)) reverse_linreg_b_pval <- rep(FALSE, length(linreg_b))
-  reverse_linreg_b_pval[is.na(reverse_linreg_b_pval)] <- FALSE
-  if (length(reverse_linreg_b_pval) == 1) reverse_linreg_b_pval <- rep(reverse_linreg_b_pval, length(linreg_b))
-  if (length(reverse_linreg_b_pval) != length(linreg_b)) stop("The length of the 'reverse_linreg_b_pval' argument is incorrectly specified.")
+  if (missing(reverse_linreg_b)) reverse_linreg_b <- rep(FALSE, length(linreg_b))
+  reverse_linreg_b[is.na(reverse_linreg_b)] <- FALSE
+  if (length(reverse_linreg_b) == 1) reverse_linreg_b <- rep(reverse_linreg_b, length(linreg_b))
+  if (length(reverse_linreg_b) != length(linreg_b)) stop("The length of the 'reverse_linreg_b' argument is incorrectly specified.")
 
   if (missing(n_exp)) n_exp <- rep(NA, length(linreg_b))
   if (missing(n_nexp)) n_nexp <- rep(NA, length(linreg_b))
@@ -752,12 +818,15 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
   # sign(Inf) = 1 gave d, g and the log OR with their SEs (audit 2026-11-07b, parity sweep).
   linreg_b <- ifelse(is.na(linreg_b) | is.finite(linreg_b), linreg_b, NA_real_)
   linreg_t <- qt(linreg_b_pval / 2, df, lower.tail = FALSE) * sign(linreg_b)
+  # the rows that carry the statistic, for the warnings of es_from_linreg_t() (fG-04)
+  old_stat <- .linreg_stat_set(!is.na(linreg_b) & !is.na(linreg_b_pval))
+  on.exit(.linreg_stat_set(old_stat), add = TRUE)
 
   es <- es_from_linreg_t(
     linreg_t = linreg_t, n_sample = n_sample, n_covariates = n_covariates,
     sd_iv = sd_iv, unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     n_exp = n_exp, n_nexp = n_nexp, cor_to_smd = cor_to_smd,
-    reverse_linreg_t = reverse_linreg_b_pval
+    reverse_linreg_t = reverse_linreg_b
   )
 
   es$info_used <- "linreg_b_pval"

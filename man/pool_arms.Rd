@@ -8,7 +8,7 @@ pool_arms(
   x,
   study_id,
   pool_side,
-  method = c("pool", "split"),
+  method = "pool",
   verbose = TRUE,
   med_to_mean = "luo"
 )
@@ -25,14 +25,14 @@ pool_arms(
 \item \code{NA} marks a single comparison. The function returns it unchanged
 }
 
-A row with a value in this column needs a \code{study_id}}
+A row with a value in this column needs a \code{study_id}. A study with only one such row is
+returned as entered}
 
 \item{method}{\code{"pool"} (the default) or \code{"split"}. The Cochrane Handbook recommends
 pooling. See Details}
 
 \item{verbose}{If \code{TRUE} (the default), a warning says which arms were converted from a
-median and which studies have only one row to pool or split. The warnings about a
-column set to \code{NA}, a value read as missing or a value of the shared arm left out are
+median and which studies have only one row to pool or split. The other warnings are
 always given}
 
 \item{med_to_mean}{Estimator of the mean of an arm reported as a median. \code{"luo"} (the
@@ -60,26 +60,40 @@ The function combines the arms with the formulas of the Cochrane Handbook (Table
 \item Means and proportions are averaged with the sample sizes as weights
 \item SDs are pooled with the formula of the Cochrane Handbook, and SEs are recomputed
 from the pooled SD
+\item When the arms give different kinds of dispersion for one mean (an SD, an SE or a
+confidence interval) and every arm gives one, the SD of each arm is read from what it
+gives, as \code{\link[=convert_df]{convert_df()}} reads such a row, and these SDs are pooled. This holds for the
+endpoint means, the baseline means and the mean changes
+\item An interval that is inverted or does not contain its mean is not read, because the input
+checks of \code{\link[=convert_df]{convert_df()}} refuse it, and a warning names it
+\item An error bar gives the SD or the SE of its arm as the mean of its two half-widths, as
+\code{\link[=convert_df]{convert_df()}} reads it
 \item The pre-post correlation of the pooled arm is computed exactly when every arm
 reports it with its means and SDs
 \item A statistic is pooled only when every arm reports it. Otherwise it is set to \code{NA}
-\item Confidence intervals and paired statistics are set to \code{NA} because they cannot be
-pooled
+\item When every arm gives only a confidence interval for a mean, these intervals are set to
+\code{NA} because they cannot be pooled
+\item Paired statistics are set to \code{NA} because they cannot be pooled
 \item The statistics that compare two arms (\code{student_t}, \code{cohen_d}, \code{or}, ...) are set to
 \code{NA} because each describes one arm against the shared arm
 \item Where a direction flag (\verb{reverse_*}) differs between the rows, the statistics it
 governs are set to \code{NA}
+\item The shared arm keeps its values, each read on the first row that gives it
 }
 }
 
 \subsection{Splitting the shared arm (\code{method = "split"})}{
 
-The sample size and the 2x2 counts of the shared arm are divided equally between the
-comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler than pooling
-but slightly conservative.
+The sample size, the 2x2 counts and the person-time of the shared arm are divided
+equally between the comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler
+than pooling but slightly conservative.
 \itemize{
+\item Each row is read as entered. A value of the shared arm left empty on a row is not taken
+from another row, and a warning names it
 \item The shared arm keeps its mean and its SD. Its SEs, confidence intervals and paired
 statistics are rescaled to its new sample size
+\item On a row without the sample size of the shared arm, these SEs, intervals and paired
+statistics are set to \code{NA} because they cannot be rescaled
 \item Test statistics, p-values and the SEs of a contrast depend on the original sample
 size. They are set to \code{NA}
 \item The point estimates converted with the group sizes (\code{pt_bis_r}, \code{etasq}, \code{phi},
@@ -98,12 +112,43 @@ these estimates depend on the sample size.
 
 The conversion assumes an outcome with a roughly normal distribution. A converted row
 takes its direction from \code{reverse_med} when this column is filled.
+
+When the arms are pooled, the shared arm is converted with the sample size of the first
+row that gives it
+
+When an arm gives its quartiles or its range, and its median, quartiles and range all have
+one value, the arm has no spread. It is converted to an SD of 0, and these quantiles stay
+beside it because \code{\link[=convert_df]{convert_df()}} accepts an SD of 0 only next to them.
+}
+
+\subsection{A group size given by the total}{
+
+With either method, a group size left blank on a row that gives \code{n_sample} and the size of
+the other group is read as \code{n_sample} minus that size, when \code{n_sample} is the larger. This
+reading is made only in a study with several rows to pool or split.
+
+It is not made in a study where a row gives both group sizes beside an \code{n_sample} that is not
+their sum, because \code{n_sample} is then the total of a trial with more than two arms. It is not
+made either when \code{n_sample} minus the size of the arm on one row differs from the size of the
+shared arm on another row, because this also shows that \code{n_sample} is the total of the trial.
+
+Rows marked in \code{discard} count for these two rules. With pooling, a size of the shared arm read
+this way is not used when another row reads a different one, even when that row is marked in
+\code{discard}.
+
+With splitting, each row divides the size it reads. A warning names these sizes when two rows read
+different ones, even when one of them is marked in \code{discard}.
+
+A warning names each size that these exceptions leave blank
 }
 
 \subsection{Rows marked in \code{discard}}{
 
 The function excludes these rows from the pooling and from the split. It returns them
 unchanged, and \code{\link[=convert_df]{convert_df()}} then removes them.
+
+Their group sizes still count when the function checks whether \code{n_sample} is the total of the
+trial, and when it compares the sizes of the shared arm read from \code{n_sample}
 }
 }
 \examples{

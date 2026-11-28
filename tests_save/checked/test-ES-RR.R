@@ -532,7 +532,9 @@ test_that("RR - pval Reverse", {
   es.mcv_or_pval_or <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "rr_pval", measure = "logrr"), digits = 11)
   es.mcv_or_pval_nnt <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "rr_pval", measure = "nnt"), digits = 11)
 
-  dat$reverse_rr_pval <- TRUE
+  # the flag of the risk ratio reverses its p-value route too (QH9 of the broad audit of 59f8bb0,
+  # 2026-11-22, re-pinned: reverse_rr_pval is gone, the FALSE above is not read)
+  dat$reverse_rr <- TRUE
 
   es.mcv_or_pval_rr2_rv <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "rr_pval", rr_to_or = "grant", measure = "logor"), digits = 11)
   es.mcv_or_pval_rr4_rv <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy", hierarchy = "rr_pval", rr_to_or = "metaumbrella", measure = "logor"), digits = 11)

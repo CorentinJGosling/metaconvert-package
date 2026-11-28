@@ -55,9 +55,16 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                                   extension = c("data.frame", ".txt", ".csv", ".xlsx"),
                                   verbose = TRUE
                                   ) {
-  type_of_measure = type_of_measure[1]
-  extension = extension[1]
-  measure = measure[1]
+  # case and surrounding spaces folded, a factor read by its label, NA, a vector or an empty
+  # value refused on one line naming the argument (broad audit of 59f8bb0, hX-03 / hX-04:
+  # 'OR' and 'Natural' stopped, factor('alpha') gave the sheet of another measure, 3 the
+  # sheet of the third)
+  type_of_measure = .sheet_option(type_of_measure, "type_of_measure",
+                                  c("natural", "natural+converted"), !missing(type_of_measure))
+  extension = .sheet_extension(extension, !missing(extension))
+  measure = .sheet_option(measure, "measure", eval(formals(data_extraction_sheet)$measure),
+                          !missing(measure))
+  verbose = .validate_flag_argument(verbose, "verbose")
   # A misspelt value used to fall through to the natural+converted sheet in silence,
   # while see_input_data() refuses the same string (audit 2026-09-13, P2-15).
   if (!is.character(type_of_measure) || is.na(type_of_measure) ||
@@ -282,19 +289,18 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   inf_linreg = c(
     "whether the direction of the effect size generated from the regression t should be flipped - logical",
     "t-statistic from a linear regression model - numeric",
-    "number of covariates in the regression model (excluding predictor of interest) - numeric")
+    "number of covariates in the regression model (excluding predictor of interest), 0 when blank - numeric")
 
   cols_linreg_b = c("reverse_linreg_b", "linreg_b", "linreg_b_se",
                     "linreg_b_ci_lo", "linreg_b_ci_up",
-                    "reverse_linreg_b_pval", "linreg_b_pval")
+                    "linreg_b_pval")
   inf_linreg_b = c(
     "whether the direction of the effect size generated from the regression coefficient should be flipped - logical",
     "unstandardized regression coefficient from a linear regression model - numeric",
     "standard error of the regression coefficient - numeric",
     "lower bound of the 95% CI of the regression coefficient - numeric",
     "upper bound of the 95% CI of the regression coefficient - numeric",
-    "whether the direction of the effect size generated from the regression coefficient p-value should be flipped - logical",
-    "p-value of the regression coefficient - numeric")
+    "p-value of the regression coefficient (its direction is set by 'reverse_linreg_b') - numeric")
 
   # Names and descriptions are matched POSITIONALLY (data.frame(t(inf)) then
   # colnames <- cols), so the two vectors must be in the same order: this one had
@@ -416,7 +422,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "whether the direction of the effect size generated from the ANCOVA means should be flipped - logical",
     "adjusted pooled standard deviation - numeric",
     "correlation between the outcome and covariate(s) (multiple correlation when multiple covariates are included in the ANCOVA model) - numeric",
-    "number of covariates in the ANCOVA model - numeric",
+    "number of covariates in the ANCOVA model, 0 when blank - numeric",
 
     # statistic-major, in the order of cols_ancova_mean above (positional match)
     "adjusted mean of participants in the experimental/exposed group - numeric",
@@ -513,8 +519,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     cols_or = c(
     # or
     "reverse_or", "or", "logor", "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up",
-    "reverse_or_pval", "or_pval",
-    "reverse_logreg_t", "logreg_t")
+    "or_pval",
+    "logreg_t")
 
     inf_or = c(
       "whether the direction of the effect size generated from the odds ratio should be flipped - logical",
@@ -525,18 +531,16 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "upper bound of the 95% CI of the odds ratio - numeric",
       "lower bound of the 95% CI of the log odds ratio - numeric",
       "upper bound of the 95% CI of the log odds ratio - numeric",
-      "whether the direction of the effect size generated from the p-value of the odds ratio should be flipped - logical",
-      "p-value of an odds ratio - numeric",
-      "whether the direction of the effect size generated from the regression Wald statistic should be flipped - logical",
-      "Wald z or t statistic of the exposure coefficient, from a logistic regression (odds ratio) or a log-binomial or modified Poisson regression (risk ratio) - numeric"
+      "p-value of an odds ratio (its direction is set by 'reverse_or') - numeric",
+      "Wald z or t statistic of the exposure coefficient, from a logistic regression (odds ratio) or a log-binomial or modified Poisson regression (risk ratio), whose direction is set by 'reverse_or' or 'reverse_rr' - numeric"
     )
-    # the same two columns for the risk-ratio sheets that carry no odds-ratio block
-    cols_logreg <- cols_or[cols_or %in% c("reverse_logreg_t", "logreg_t")]
-    inf_logreg <- inf_or[cols_or %in% c("reverse_logreg_t", "logreg_t")]
+    # the same column for the risk-ratio sheets that carry no odds-ratio block
+    cols_logreg <- cols_or[cols_or %in% "logreg_t"]
+    inf_logreg <- inf_or[cols_or %in% "logreg_t"]
     cols_rr = c(
     # rr
     "reverse_rr", "rr", "logrr", "logrr_se",
-    "rr_ci_lo", "rr_ci_up", "logrr_ci_lo", "logrr_ci_up", "reverse_rr_pval", "rr_pval")
+    "rr_ci_lo", "rr_ci_up", "logrr_ci_lo", "logrr_ci_up", "rr_pval")
     inf_rr = c(
       "whether the direction of the effect size generated from the risk ratio should be flipped - logical",
       "risk ratio value - numeric",
@@ -546,15 +550,14 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "upper bound of the 95% CI of the risk ratio - numeric",
       "lower bound of the 95% CI of the log risk ratio - numeric",
       "upper bound of the 95% CI of the log risk ratio - numeric",
-      "whether the direction of the risk ratio generated from a p-value should be flipped - logical",
-      "p-value of a risk ratio -  numeric"
+      "p-value of a risk ratio (its direction is set by 'reverse_rr') -  numeric"
     )
 
     cols_rd = c(
     # rd (risk difference)
     "reverse_rd", "rd", "rd_se",
     "rd_ci_lo", "rd_ci_up",
-    "reverse_rd_pval", "rd_pval")
+    "rd_pval")
 
     inf_rd = c(
       "whether the direction of the effect size generated from the risk difference should be flipped - logical",
@@ -562,8 +565,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "standard error of the risk difference - numeric",
       "lower bound of the 95% CI of the risk difference - numeric",
       "upper bound of the 95% CI of the risk difference - numeric",
-      "whether the direction of the effect size generated from the risk difference p-value should be flipped - logical",
-      "p-value of the risk difference - numeric"
+      "p-value of the risk difference (its direction is set by 'reverse_rd') - numeric"
     )
 
     cols_r = c(
@@ -1047,9 +1049,13 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                           extension = c("data.frame", ".txt", ".csv", ".xlsx"),
                           verbose = TRUE) {
 
-  type_of_measure = type_of_measure[1]
-  extension = extension[1]
-  measure = measure[1]
+  # folded and checked as in data_extraction_sheet() (hX-03 / hX-04)
+  type_of_measure = .sheet_option(type_of_measure, "type_of_measure",
+                                  c("natural", "natural+converted"), !missing(type_of_measure))
+  extension = .sheet_extension(extension, !missing(extension))
+  measure = .sheet_option(measure, "measure", eval(formals(see_input_data)$measure),
+                          !missing(measure))
+  verbose = .validate_flag_argument(verbose, "verbose")
 
   # The switch() blocks below have no default, so an unmatched value silently produced a
   # NULL 'dat' and the subsequent order() failed with "argument 1 is not a vector". The
@@ -1649,4 +1655,28 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                          "\n\n Good luck with your research!"))
     }
   }
+}
+
+# The choice options of data_extraction_sheet() and see_input_data() (broad audit of 59f8bb0,
+# hX-03 / hX-04): a single value, read as text (a factor by its label), case and surrounding
+# spaces folded as for every other option of the package (Q5 of 2026-11-07, mM-01). NA, an
+# empty value or a vector stops on one line naming the argument. A value outside `choices` is
+# returned folded, for the function's own message (which says what each function covers). An
+# argument left at its default is the first choice.
+.sheet_option <- function(value, arg_name, choices, given) {
+  if (!given) return(choices[1])
+  v <- .fold_choice(value)
+  if (length(v) != 1L || is.na(v) || !is.character(v)) .validate_choice_argument(value, arg_name, choices)
+  v
+}
+
+# The extension: "data.frame", or a file extension starting with a point (".xlsx"), which
+# rio::export() reads; anything else stops on one line naming the argument.
+.sheet_extension <- function(value, given) {
+  choices <- c("data.frame", ".txt", ".csv", ".xlsx")
+  v <- .sheet_option(value, "extension", choices, given)
+  if (!identical(v, "data.frame") && !grepl("^\\.[a-z0-9]+$", v)) {
+    .validate_choice_argument(value, "extension", choices)
+  }
+  v
 }

@@ -141,7 +141,9 @@ test_that("direct RD routes recycle scalars before computing converted effects",
       pval = list(rd_pval = 2 * pnorm(-abs(rd / se))))
     got <- do.call(fn, c(list(rd = rd, baseline_risk = p0), args))
     expect_equal(got[names(expected)], expected, info = route)
-    reverse_name <- if (route == "pval") "reverse_rd_pval" else "reverse_rd"
+    # one direction flag per estimate column, its p-value route included (QH9 of the broad audit of
+    # 59f8bb0, 2026-11-22: reverse_rd_pval is gone)
+    reverse_name <- "reverse_rd"
     args[[reverse_name]] <- c(FALSE, TRUE)
     reversed <- do.call(fn, c(list(rd = rd, baseline_risk = p0), args))
     expect_equal(reversed$nnt, c(10, -10), info = route)

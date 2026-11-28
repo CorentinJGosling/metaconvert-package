@@ -8,7 +8,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see Details)
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants, used when a group size is missing. With
 #'   one group size, the other is `n_sample` minus it. With `n_sample` alone, the sample is
@@ -18,6 +20,10 @@
 #' @details
 #' The function computes the standard error of the Cohen's d (D) and the Hedges' g (G).
 #' The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
+#'
+#' The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d
+#' of the changes from baseline goes in the column `user_es_crude` of [convert_df()],
+#' with the type 'd'.
 #'
 #' The intervals of D and G use the t distribution with \eqn{n\_exp + n\_nexp - 2} degrees
 #' of freedom. Those of the log odds ratio and of Z use the normal distribution.
@@ -84,6 +90,9 @@
 #' The interval of R is the back-transformed interval of Z
 #' \deqn{R\_ci\_lo = tanh(Z\_ci\_lo)}
 #' \deqn{R\_ci\_up = tanh(Z\_ci\_up)}
+#'
+#' These are large-sample formulas. A point-biserial correlation entered in `pt_bis_r`
+#' therefore comes back a little closer to 0, the more so the smaller the sample.
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -184,7 +193,9 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants, used when a group size is missing, as in
 #'   [es_from_cohen_d()]. With one group size, the other is `n_sample` minus it. With
@@ -288,7 +299,9 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_g If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants, used when a group size is missing, as in
 #'   [es_from_cohen_d()]. With one group size, the other is `n_sample` minus it. With
@@ -357,7 +370,11 @@ es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 
   hedges_g <- ifelse(reverse_g, -hedges_g, hedges_g)
 
-  J <- .d_j(df)
+  # Hedges' correction on the rows that carry a g only: convert_df() calls this route on every
+  # row with its n_sample, and an alpha, ICC, SEM or proportion run with a sample of 3 or fewer
+  # was warned that Hedges' J is undefined for a g nobody entered (broad audit of 59f8bb0,
+  # hG-02). .es_from_d() takes J on the rows with a d the same way.
+  J <- .d_j(ifelse(is.na(hedges_g), NA_real_, df))
   d <- hedges_g / J
 
   es <- .es_from_d(d = d, n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, smd_var = smd_var)

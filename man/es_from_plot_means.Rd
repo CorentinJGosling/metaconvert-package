@@ -23,7 +23,8 @@ es_from_plot_means(
   plot_mean_ci_up_nexp,
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
-  reverse_plot_means
+  reverse_plot_means,
+  n_sample
 )
 }
 \arguments{
@@ -48,9 +49,14 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+from them but not that of the correlations, by about 10\% when the SD that
+standardizes the difference comes from 10 participants and by less than 2\% from 50}
 
 \item{reverse_plot_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{n_sample}{Total number of participants. With one group size, it gives the size of
+the other group when at least two participants are left}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -85,6 +91,10 @@ A bar gives the mean of the distances from the mean to its two ends, as in
 \deqn{mean\_sd\_exp = \frac{(plot\_mean\_exp - plot\_mean\_sd\_lo\_exp) + (plot\_mean\_sd\_up\_exp - plot\_mean\_exp)}{2}}
 or the distance to its only end when one end is read. The same holds for the SE bars and
 for the other group.
+
+When only one end of a bar is shown, leave the other end blank. The flags of
+\code{\link[=summary.metaConvert]{summary.metaConvert()}} name an end entered equal to the plotted mean, and a mean printed
+with fewer decimals than its bars can bring that note on a correct bar.
 
 The SDs then go through the calculations of \code{\link[=es_from_means_sd]{es_from_means_sd()}}, the SEs through those
 of \code{\link[=es_from_means_se]{es_from_means_se()}} and the CIs through those of \code{\link[=es_from_means_ci]{es_from_means_ci()}}

@@ -27,9 +27,10 @@ es_from_or_se(
 
 \item{logor_se}{Standard error of the log odds ratio}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group. The function needs it
-for \code{or_to_rr = "grant"}, the risk difference and the NNT. It is never derived from
-other columns}
+\item{baseline_risk}{Proportion of cases in the non-exposed group, never derived from other
+columns. The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT,
+and with \code{or_to_rr = "metaumbrella_exp"} it gives the number of cases that solves the
+2x2 table}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
 2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
@@ -43,10 +44,10 @@ other columns}
 \item{n_controls}{Number of controls (participants without the event) in the two
 groups together}
 
-\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
-Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}. With one
-group size, or with one of \code{n_cases} and \code{n_controls}, it gives the other one for the
-conversion into a risk ratio}
+\item{n_sample}{Total number of participants, read alone as two groups of equal size by
+\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
+sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
+group size and the missing number of cases or controls}
 
 \item{or_to_rr}{Formula that converts the odds ratio into a risk ratio (see Details)}
 
@@ -110,18 +111,29 @@ conditional maximum likelihood estimate.
 A standard error computed from a confidence interval is not a printed value, and no
 table gives it back. Enter the interval itself (\code{or_ci_lo}, \code{or_ci_up}).
 
-When these tables give risk ratios more than 10\% apart, when no table gives the values
-back, or when a margin is too large for the search, the risk ratio is \code{NA} and a warning
-says why. The search assumes a crude odds ratio, so an adjusted odds ratio or one
-converted from another measure is often given back by no table.
+When these tables give risk ratios more than 10\% apart, or when no table gives the values
+back, the risk ratio is \code{NA} and a warning says why. The search assumes a crude odds ratio,
+so an adjusted odds ratio or one converted from another measure is often given back by no
+table.
+
+The risk ratio is also \code{NA} when a margin is too large for the search, or when no Woolf
+interval gives the values back and the exact interval cannot be computed on tables that
+could give them back. Such a table counts when its risk ratio is more than 10\% from that
+of a table found, or when no table is found.
+
+The exact interval is not computed when a cell can take more than 2000 values given the
+margins. A table is then ruled out when its cells cannot give an exact interval of the
+printed width.
 
 Otherwise the function keeps the table where the standard error is closest to the
-reported one. The risk ratio is read off that table, and its standard error is rescaled
+reported one, or the first table found when only an exact interval or Fisher's test gives
+the values back. The risk ratio is read off that table, and its standard error is rescaled
 so that it follows the precision that the study reports.
 \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 
-Enter a margin of the other pair whenever the study reports it (\code{n_cases} beside
-\code{n_exp} and \code{n_nexp}, for example). The function then solves the table exactly.
+Enter a margin of the other pair whenever the study reports it (\code{n_cases}, \code{n_controls} or
+\code{baseline_risk} beside \code{n_exp} and \code{n_nexp}, for example). The function then solves the
+table exactly.
 
 This margin is required when the two margins entered are equal, because two tables
 then give the same odds ratio and different risk ratios. Without it, the risk ratio is
@@ -215,7 +227,8 @@ table, and they are slightly less accurate otherwise.
 \subsection{Formula of Bonett and Price (\code{"bonett"})}{
 
 \code{small_margin_prop} is the \eqn{p_{min}} of Bonett and Price (2005). Left blank, it is
-computed from the margins, and \code{n_sample} with one margin of each pair is enough.
+computed from the margins, and one margin of each pair with the total of the table is
+enough.
 
 A row without usable margins takes the \code{"digby"} correlation and Fisher's z, with a
 message

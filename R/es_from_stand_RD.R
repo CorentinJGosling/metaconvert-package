@@ -296,7 +296,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #'   computation
 #' @param n_sample Total number of participants, not used in the computation
 #' @param baseline_risk Proportion of cases in the non-exposed group
-#' @param reverse_rd_pval If `TRUE`, the direction of the effect sizes is reversed
+#' @param reverse_rd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
 #' The function computes the standard error of the risk difference from its p-value
@@ -335,7 +335,9 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 es_from_rd_pval <- function(rd, rd_pval,
                             baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls, n_sample,
-                            reverse_rd_pval) {
+                            reverse_rd) {
+  # The direction is the risk difference's, so the flag is that of the 'rd' column (maintainer,
+  # QH9 of the broad audit of 59f8bb0, hF-04; reverse_rd_pval is gone).
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -353,14 +355,14 @@ es_from_rd_pval <- function(rd, rd_pval,
   if (missing(n_cases)) n_cases <- rep(NA_real_, length(rd))
   if (missing(n_controls)) n_controls <- rep(NA_real_, length(rd))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rd))
-  if (missing(reverse_rd_pval)) reverse_rd_pval <- rep(FALSE, length(rd))
+  if (missing(reverse_rd)) reverse_rd <- rep(FALSE, length(rd))
   .a <- list(rd = rd, rd_pval = rd_pval, baseline_risk = baseline_risk,
              n_exp = n_exp, n_nexp = n_nexp, n_cases = n_cases,
              n_controls = n_controls, n_sample = n_sample,
-             reverse_rd_pval = reverse_rd_pval)
+             reverse_rd = reverse_rd)
   .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_pval")
   list2env(.a, environment())
-  reverse_rd_pval[is.na(reverse_rd_pval)] <- FALSE
+  reverse_rd[is.na(reverse_rd)] <- FALSE
 
   rd_pval <- .pval_or_na(rd_pval)  # p <= 0 or p >= 1: no finite se, see .pval_or_na()
   z_rd <- qnorm(rd_pval / 2, lower.tail = FALSE)
@@ -372,7 +374,7 @@ es_from_rd_pval <- function(rd, rd_pval,
     n_exp = n_exp, n_nexp = n_nexp,
     n_cases = n_cases, n_controls = n_controls,
     n_sample = n_sample,
-    reverse_rd = reverse_rd_pval
+    reverse_rd = reverse_rd
   )
 
   es <- .blank_nnt(es, is.na(rd_se))

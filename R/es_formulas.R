@@ -370,6 +370,11 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
   if (!inherits(object, "metaConvert")) {
     stop("'object' must be an object of class 'metaConvert' (see convert_df()).")
   }
+  # checked under their own names (hX-04 of the broad audit of 59f8bb0): verbose = 'yes' and
+  # digits = NULL stopped on an internal error of R, and digits = NA or -1 rounded every
+  # column of the result to NA or to tens without a word
+  verbose <- .validate_flag_argument(verbose, "verbose")
+  digits <- .validate_number_argument(digits, "digits", lower = 0, whole = TRUE)
   cargs <- attr(object, "conversion_args")
   if (is.null(cargs)) {
     stop("This 'metaConvert' object does not record its conversion parameters, ",

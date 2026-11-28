@@ -45,18 +45,40 @@ skip_on_cran()
 .rc_note <- function(label, r = "0.62", used = "0.80") paste0(
   "[INFO] Pre-post correlation of this row from its own data: ", r, " (pre/post SDs and ", label,
   ") - r_pre_post_exp = ", r, " passes it to the calculation, which uses ", used, " here")
+# The same note on a row whose estimate comes from a route that reads no correlation (a mean
+# change, retained before the pre/post means under mdw and under morris_dz since QH6): passing
+# r changes nothing of it, and the note says so (fE-01 of the verification of 2026-11-22,
+# re-pinned)
+.rc_note_none <- function(label, route, r = "0.62", used = "0.80") paste0(
+  "[INFO] Pre-post correlation of this row from its own data: ", r, " (pre/post SDs and ", label,
+  ") - the estimate of this row (from ", route, ") uses no correlation, which only the pre/post ",
+  "means route reads (", used, " here)")
+# the note expected on a row: the advice to pass r where passing it moves the estimate or its
+# SE, read on the summary of the row with r passed
+.rc_expect <- function(d, m, label, ...) {
+  s <- .rc_summary(d, m, ...)
+  s2 <- .rc_summary(transform(d, r_pre_post_exp = 0.62), m, ...)
+  moves <- !isTRUE(all.equal(c(s$es_crude, s$se_crude), c(s2$es_crude, s2$se_crude), tolerance = 1e-12))
+  list(f = .rc_flags(s)[[1]], want = if (moves) .rc_note(label) else .rc_note_none(label, s$info_used_crude),
+       moves = moves)
+}
 
 test_that("every change statistic gives the correlation of the row, and nothing else is said", {
+  n_none <- 0L
   for (label in names(.rc_stats)) {
     d <- cbind(.rc_base, as.data.frame(.rc_stats[[label]], stringsAsFactors = FALSE))
     for (m in c("dw", "gw", "mdw")) {
-      f <- .rc_flags(.rc_summary(d, m))[[1]]
-      expect_identical(f, .rc_note(label), info = paste(label, m))
+      e <- .rc_expect(d, m, label)
+      expect_identical(e$f, e$want, info = paste(label, m))
+      n_none <- n_none + !e$moves
     }
     # the same under the change-score standardizer
-    f <- .rc_flags(.rc_summary(d, "gw", pre_post_to_smd = "morris_dz"))[[1]]
-    expect_identical(f, .rc_note(label), info = paste(label, "morris_dz"))
+    e <- .rc_expect(d, "gw", label, pre_post_to_smd = "morris_dz")
+    expect_identical(e$f, e$want, info = paste(label, "morris_dz"))
+    n_none <- n_none + !e$moves
   }
+  # the rows whose estimate comes from a mean change (mdw, morris_dz) take the second form
+  expect_gt(n_none, 4)
   # Before, the pre/post means at the default correlation and the change statistic were
   # two estimates of one row: -0.79 against -0.50 here, "Low CI overlap" on a correct row.
   s <- .rc_summary(cbind(.rc_base, paired_t_exp = -5.19), "dw")
@@ -193,13 +215,17 @@ test_that("two change statistics are one pair when they give the same SD of the 
   d <- cbind(.rc_base, mean_change_exp = -4.1, mean_change_sd_exp = round(.rc_sdc, 2), paired_t_exp = -5.19)
   s <- .rc_summary(d, "dw", pre_post_to_smd = "morris_dz")
   expect_identical(s$n_estimations_crude, 3)
-  expect_identical(.rc_flags(s)[[1]], .rc_note("the SD of the change"))
+  # (the estimate comes from the SD of the change under morris_dz, which reads no correlation:
+  # the second form of the note, fE-01 of the verification of 2026-11-22, re-pinned)
+  e <- .rc_expect(d, "dw", "the SD of the change", pre_post_to_smd = "morris_dz")
+  expect_false(e$moves)
+  expect_identical(.rc_flags(s)[[1]], e$want)
   # a paired t that gives another SD of the change (6.5 against 4.99) is still compared
   # with it; each is a possible correlation, so neither is refused for itself
   d$paired_t_exp <- round(-4.1 / (6.5 / sqrt(40)), 2)
   f <- .rc_flags(.rc_summary(d, "dw", pre_post_to_smd = "morris_dz"))[[1]]
   expect_true(any(grepl("^\\[DISCORDANT\\] Low CI overlap between min/max estimates: .* - min: mean_change_sd_single_group, max: paired_t_single_group", f)))
-  expect_true(.rc_note("the SD of the change") %in% f)
+  expect_true(.rc_expect(d, "dw", "the SD of the change", pre_post_to_smd = "morris_dz")$want %in% f)
 })
 
 test_that("a within-group d or g of the raw-score type is read against the means and SDs", {

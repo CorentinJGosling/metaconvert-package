@@ -136,9 +136,12 @@ test_that("A-02: a pre/post or change arm of one participant gives a mean differ
   e4 <- es_from_means_sd_pre_post_single_group(10, 12, 3, 3, n_exp = 2, r_pre_post_exp = .5)
   expect_equal(e4$mdw_se, sqrt((9 + 9 - 2 * .5 * 9) / 2))
   expect_equal(e4$mdw_ci_up, 2 + qt(.975, 1) * sqrt(4.5))
-  # the endpoint route is not concerned: d is legitimate at n_exp = 1 there
+  # the endpoint route keeps d at n_exp = 1 (standardized by the other group's SD) and, since
+  # the broad audit of 59f8bb0 (hE-05, interface I-4), gives md no standard error there too
   e5 <- es_from_means_sd(14, 0, 10, 3, 1, 20)
-  expect_equal(e5$md_se, sqrt(0 / 1 + 9 / 20))
+  expect_equal(e5$d, (14 - 10) / 3)
+  expect_equal(e5$md, 4)
+  expect_true(is.na(e5$md_se))
   # through convert_df(): the mdw row is not pooled
   s <- suppressWarnings(summary(convert_df(data.frame(n_exp = 1, mean_pre_exp = 10, mean_exp = 12,
                                                       mean_pre_sd_exp = 3, mean_sd_exp = 3,

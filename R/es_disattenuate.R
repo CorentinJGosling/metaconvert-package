@@ -35,9 +35,10 @@
 #' inputs can be inspected.
 #'
 #' ## Typical use
-#' The function is usually applied to the results of `summary(convert_df(..., measure = "r"))`
+#' The function is usually applied to the results of `summary(convert_df(..., measure = "r"))`.
+#' With `split_adjusted = FALSE` the summary has one `es` and one `se` column.
 #' \preformatted{
-#' res <- summary(convert_df(my_data, measure = "r"))
+#' res <- summary(convert_df(my_data, measure = "r", split_adjusted = FALSE))
 #' corrected <- es_disattenuate(
 #'   r = res$es, r_se = res$se,
 #'   reliability_x = my_data$rel_target,

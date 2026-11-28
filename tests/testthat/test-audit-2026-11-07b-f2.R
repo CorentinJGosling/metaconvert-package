@@ -116,15 +116,20 @@ test_that("kC-02 (QD = B): two margins the user entered give their total beside 
     expect_equal(o$s$es_crude, 0.31, tolerance = 1e-12, info = ne)
     expect_equal(o$s$se_crude, sqrt(0.31 * 0.69 / 100), tolerance = 1e-9, info = ne)
   }
-  # a chi-square of 2.5 on N = 100 without the arms: phi = sqrt(2.5 / 100), SE (1 - r^2) / sqrt(N - 1)
-  o <- run_s(data.frame(study_id = "s", chisq = 2.5, n_cases = 31, n_controls = 69, n_exp = 0,
-                        n_nexp = 60), "r")
-  expect_equal(o$s$es_crude, sqrt(0.025), tolerance = 1e-9)
-  expect_equal(o$s$se_crude, (1 - 0.025) / sqrt(99), tolerance = 1e-6)
   # the OR route reads the same total: the arm is 100 - 60 = 40, g at N = 100
   o <- run_s(data.frame(study_id = "s", or = 2, logor_se = 0.3, n_cases = 31, n_controls = 69,
                         n_exp = 0, n_nexp = 60), "g")
   expect_equal(o$s$es_crude, d_or2 * J(98), tolerance = 1e-9)
+  # a chi-square of 2.5 beside the same margins: since the broad audit of 59f8bb0 (hF-01) the chi-square
+  # route reads the rule of the margins too, so the arm is 100 - 60 = 40 and the table is rebuilt (it was read
+  # as a Pearson r without margins, sqrt(2.5 / 100)): the tetrachoric r of metafor on that table
+  skip_if_not_installed("mvtnorm")
+  tab <- metafor::conv.2x2(x2i = 2.5, ni = 100, n1i = 40, n2i = 31, correct = FALSE)
+  rt <- metafor::escalc("RTET", ai = tab$ai, bi = tab$bi, ci = tab$ci, di = tab$di)
+  o <- run_s(data.frame(study_id = "s", chisq = 2.5, n_cases = 31, n_controls = 69, n_exp = 0,
+                        n_nexp = 60), "r")
+  expect_equal(o$s$es_crude, as.numeric(rt$yi), tolerance = 1e-9)
+  expect_equal(o$s$se_crude, sqrt(as.numeric(rt$vi)), tolerance = 1e-6)
 })
 
 test_that("kC-03: pool_arms() reads a group size of 0 or fewer as missing, every arm or nothing, and names it", {

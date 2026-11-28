@@ -65,9 +65,13 @@ test_that("jB-01 (QJ24): where the margins and the two arms agree, the n_sample 
                                           "100 = 'n_exp' + 'n_nexp'. The margins and the two arms agree, so the 'n_sample' ",
                                           "entered is set aside and the total of the arms is used"), ns), fixed = TRUE)
   }
-  # correct_inputs = FALSE keeps the value entered: no table, no estimate
+  # correct_inputs = FALSE keeps the value entered, and the route reads the table by the margin
+  # rule (I-1 of the broad audit of 59f8bb0, re-pinned by K2 for hF-01: convert_df() now passes
+  # n_nexp and n_controls to the phi route, and the sum of the two arms is the total of the table,
+  # n_sample not read): the table above, not "no estimate"
   rf <- .c3run(transform(base, n_sample = 55, phi = 0.3), "or", correct_inputs = FALSE)
-  expect_true(is.na(.c3sum(rf)$es_crude))
+  expect_equal(.c3sum(rf)$es_crude, or_h, tolerance = 1e-6)
+  expect_equal(.c3sum(rf)$se_crude, se_h, tolerance = 1e-6)
   expect_false(grepl("set aside", .c3iv(rf), fixed = TRUE))
 })
 
@@ -252,11 +256,17 @@ test_that("jB-07: a tied SD is read at the precision of its row, so an SD printe
   rows <- rbind(
     .c3_mk("A", 12.34, 5.11, 10.21, 12.57, 4.31, 12.13, 4.31),
     .c3_mk("B", 12.34, 5.10, 10.21, 12.57, 4.30, 12.13, 4.30),
-    .c3_mk("C", 12.34, 5.11, 10.21, 12.57, 4.37, 12.13, 4.82),
-    .c3_mk("D", 12.34, 5.10, 10.21, 12.57, 4.37, 12.13, 4.82),
+    .c3_mk("C", 12.34, 12.31, 10.21, 12.57, 4.37, 12.13, 4.82),
+    .c3_mk("D", 12.34, 12.30, 10.21, 12.57, 4.37, 12.13, 4.82),
     # one arm tied at 0.85 and its mean repeated: 85 units of 0.01, under 100 (QJ12), a note
     .c3_mk("E", 5.11, 0.85, 5.11, 5.23, 0.91, 5.07, 0.88),
     .c3_mk("F", 5.10, 0.85, 5.10, 5.23, 0.91, 5.07, 0.88))
+  # Rows C and D tie one arm, which needs 4 significant digits (the maintainer's QH3 = A of 2026-11-22,
+  # broad audit of 59f8bb0, hC-06): 12.31, and 12.30 stored 12.3 but read at the precision of its row
+  # (two decimals, four digits, the alarm; 12.3 read alone would have three, a note). Re-pinned from
+  # 5.11 / 5.10 in the third correction round (fH-01): at three digits both readings gave a note, so
+  # the block no longer told the row's precision from the value's own on one arm. Rows A and B, both
+  # arms tied, keep reading 5.10 at the row's precision (three digits, the alarm; 5.1 alone a note).
   expect_identical(unname(.c3_v30(rows)), c("UNUSUAL", "UNUSUAL", "UNUSUAL", "UNUSUAL", "INFO", "INFO"))
 })
 

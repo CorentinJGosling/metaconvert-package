@@ -176,7 +176,7 @@ A measure the function cannot build from the type entered is returned as \code{N
    dw \tab dw and d. Also gw and g when \code{n_exp} or \code{n_sample} is given \cr
    gw \tab gw and g. Also dw and d when \code{n_exp} or \code{n_sample} is given \cr
    mdw \tab mdw and md \cr
-   or, logor \tab or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in \code{\link[=es_from_or_se]{es_from_or_se()}} \cr
+   or, logor \tab or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in \code{\link[=es_from_or_se]{es_from_or_se()}}. Under \code{or_to_cor = "lipsey_cooper"} the r and z need the sample sizes too \cr
    rr, logrr \tab rr. Also or, nnt and rd with the inputs listed in \code{\link[=es_from_rr_se]{es_from_rr_se()}} \cr
    rd, nnt \tab rd and nnt. Also or and rr when \code{baseline_risk} is given \cr
    irr, logirr, hr, loghr \tab The value itself, without conversion \cr
@@ -216,6 +216,8 @@ against the range of that measure
 its log
 \item Under nnt, r and rp, its interval is read on the scale of a risk difference (nnt) or
 of Fisher's z (r, rp)
+\item Under alpha, omega, icc and prop it is refused unless the analysis scale is \code{"raw"},
+because the value is read on the scale of the coefficient or of the proportion
 \item Under the other measures, it is passed through unchanged
 }
 }
@@ -234,7 +236,7 @@ and \code{sd_iv}. \code{sd_iv} is not needed with \code{unit_type = "sd"}.
 A value outside the range of the measure it is entered as is returned as \code{NA} with a
 warning\tabular{ll}{
    Type \tab Values returned as \code{NA} \cr
-   rd, r \tab Below -1 or above 1 \cr
+   rd, r, rp \tab Below -1 or above 1 \cr
    nnt \tab An absolute value below 1 \cr
    prop \tab Below 0 or above 1 \cr
    alpha \tab Above 1 \cr

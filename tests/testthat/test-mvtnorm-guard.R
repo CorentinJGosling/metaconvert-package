@@ -119,3 +119,25 @@ test_that("the five mvtnorm-dependent blocks of test-table-2x2-to-cor.R stay gua
   }
   expect_equal(unguarded, character(0))
 })
+
+
+# The same pin for two blocks of the second correction round of the broad audit of 59f8bb0 that
+# assert a tetrachoric r and were left without the guard (third round, fH-03): measured with the
+# package's gate .has_mvtnorm() set to FALSE under NOT_CRAN = "true", gD-06 failed 2 of its 11
+# expectations and hF-07 6 of 13.
+test_that("the mvtnorm-dependent blocks of the second correction round stay guarded", {
+  pins <- list(c("test-audit-2026-11-17-l3.R", "gD-06: under r a 2x2 table with an empty cell"),
+               c("test-audit-2026-11-16-k3.R", "hF-07: a 2x2 table with an empty cell is named"))
+  unguarded <- character(0)
+  for (p in pins) {
+    skip_if(!file.exists(p[1]), paste(p[1], "not visible from the test working directory"))
+    src <- readLines(p[1], warn = FALSE)
+    starts <- grep("^test_that[(]", src)
+    ends <- c(starts[-1] - 1L, length(src))
+    i <- which(vapply(starts, function(s) grepl(p[2], src[s], fixed = TRUE), logical(1)))
+    if (length(i) != 1L) { unguarded <- c(unguarded, paste0(p[2], " <block not found>")); next }
+    blk <- src[starts[i]:ends[i]]
+    if (!any(grepl('skip_if_not_installed[(]["]mvtnorm', blk))) unguarded <- c(unguarded, p[2])
+  }
+  expect_equal(unguarded, character(0))
+})

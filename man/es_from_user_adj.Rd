@@ -118,12 +118,13 @@ used, with a warning}
 \item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
 \code{cor_to_smd = "mathur"}}
 
-\item{cov_outcome_r}{Correlation between the covariates and the outcome. It serves only
-for the standard error of a d or g entered without one (see \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}})}
+\item{cov_outcome_r}{Correlation between the covariates and the outcome. It serves for the
+standard error of a d or g entered without one (see \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}) and for the
+d of a mean difference (see Details)}
 
 \item{n_cov_ancova}{Number of covariates in the adjusted model. A blank counts as 0. It
-sets the degrees of freedom of a d or g and the variance of a partial correlation
-(see Details)}
+sets the degrees of freedom of a d, a g or the d of a mean difference, and the variance
+of a partial correlation (see Details)}
 
 \item{n_measurements}{Number of measurements (raters or occasions) behind an ICC
 entered as the value. It serves only to find the lowest value this ICC can take}
@@ -175,6 +176,15 @@ The correction for small samples of an entered d or g uses
 freedom of the adjusted model.
 }
 
+\subsection{Adjusted mean difference}{
+
+The standard error of an adjusted md gives the SD of the residuals of the model. As in
+\code{\link[=es_from_ancova_md_se]{es_from_ancova_md_se()}}, the d is standardized by the SD of the outcome (Borenstein, 2009, eq. 12.24)
+\deqn{SD = \frac{user\_se\_adj / \sqrt{1/n\_exp + 1/n\_nexp}}{\sqrt{1 - cov\_outcome\_r^2}}}
+
+Without \code{cov_outcome_r} the md is kept but gives no d, g, r, z or logor
+}
+
 \subsection{Value without a standard error}{
 
 A d or g with no usable standard error or interval is read as the same value entered
@@ -205,6 +215,8 @@ dat = data.frame(user_es_original_measure_adj = "or", user_es_adj = 2.5,
 summary(convert_df(dat, measure = "g"))
 }
 \references{
+Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
+
 van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
 variance of the partial correlation coefficient. Research Synthesis Methods, 14(3),
 520-525.

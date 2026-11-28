@@ -45,8 +45,9 @@ together}
 
 \item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{Total number of participants. With one group size, or with one of
-\code{n_cases} and \code{n_controls}, it gives the other one for the conversion into an odds ratio}
+\item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
+the missing group size and the missing number of cases or controls}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -99,8 +100,9 @@ why. The search assumes a crude RR, so an adjusted RR or one converted from anot
 measure is often given back by no table.
 
 Otherwise the OR is read from the table where the standard error is closest to the
-reported one. Its standard error is the reported one times the ratio of the Woolf to the
-Katz standard error of the table, so it stays proportional to the reported precision.
+reported one, or from the first table found when only Fisher's test gives the values back.
+Its standard error is the reported one times the ratio of the Woolf to the Katz standard
+error of the table, so it stays proportional to the reported precision.
 
 When the numbers of cases and controls add up to no more than the size of one group,
 the other group is empty. Such a row describes no table and is not used, and a warning

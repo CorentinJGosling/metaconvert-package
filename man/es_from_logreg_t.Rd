@@ -20,7 +20,8 @@ es_from_logreg_t(
   or_to_rr = "metaumbrella_cases",
   or_to_cor = "bonett",
   rr_to_or = "metaumbrella",
-  reverse_logreg_t
+  reverse_or,
+  reverse_rr
 )
 }
 \arguments{
@@ -35,9 +36,10 @@ es_from_logreg_t(
 \item{logreg_t}{Wald t statistic of a logistic, log-binomial or modified Poisson
 regression}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
-\code{or_to_rr = "grant"}, the risk difference and the NNT. It is never derived from
-other columns}
+\item{baseline_risk}{Proportion of cases in the non-exposed group, never derived from other
+columns. The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT,
+and with \code{or_to_rr = "metaumbrella_exp"} it gives the number of cases that solves the
+2x2 table}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
 2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
@@ -51,10 +53,10 @@ other columns}
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
-Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}.
-With one group size, or with one of \code{n_cases} and \code{n_controls}, it gives the
-other one for the conversion between the odds ratio and the risk ratio}
+\item{n_sample}{Total number of participants, read alone as two groups of equal size by
+\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
+sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
+group size and the missing number of cases or controls}
 
 \item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
 \code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
@@ -66,7 +68,8 @@ default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{
 \item{rr_to_or}{Formula that converts a risk ratio into an odds ratio, \code{"metaumbrella"}
 (the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
-\item{reverse_logreg_t}{If \code{TRUE}, the direction of the effect sizes is reversed}
+\item{reverse_or, reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed,
+\code{reverse_or} for an odds ratio and \code{reverse_rr} for a risk ratio}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

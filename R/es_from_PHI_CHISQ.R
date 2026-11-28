@@ -51,6 +51,56 @@
   out
 }
 
+# The margins of the table a phi coefficient or a chi-square is rebuilt on, for es_from_phi()
+# and es_from_chisq() (es_from_chisq_pval() delegates). They are completed by the one rule of
+# the package (.complete_margins(), R/internal_or_rr_fit.R; I-1 of the broad audit of
+# 59f8bb0): the table is identified by one margin of each pair and its total, whichever member
+# of a pair was entered. hF-01: the phi routes read n_exp and n_cases only, so a table entered
+# with n_nexp and n_controls beside n_sample was converted as if it had no margins (g 30%
+# smaller, no OR, RR, RD or NNT), where the OR and RR routes rebuilt it.
+# A margin of 0 or equal to the total (no cases, no controls, an empty group), or outcome
+# margins that leave a group empty, describe a table where no association exists: phi is not
+# defined there, and conv.2x2() returned the table of the continuity corrections alone, the same
+# OR for phi = 0.3 and -0.3 (hC-08). Such rows (`empty`) are rebuilt on no table, give no effect
+# size and are named by a warning (rows of `has_stat` only).
+# @return list(n_exp, n_cases, n_sample = the total of the table, missing = rows without one
+#   margin of each pair and a total, empty)
+.phi_margins <- function(n_exp, n_nexp, n_cases, n_controls, n_sample, has_stat, fn) {
+  mg <- .complete_margins(n_exp, n_nexp, n_cases, n_controls, n_sample)
+  tot <- mg$n_sample
+  at_end <- function(x) !is.na(x) & !is.na(tot) & (x == 0 | x == tot)
+  empty <- mg$void | at_end(mg$n_cases) | at_end(mg$n_controls) |
+    (!is.na(mg$n_exp) & !is.na(tot) & mg$n_exp == tot) |
+    (!is.na(mg$n_nexp) & !is.na(tot) & mg$n_nexp == tot)
+  named <- which(empty & has_stat %in% TRUE)
+  if (length(named)) {
+    .mcv_row_warning(named, function(r) paste0(
+      fn, "(): on row(s) ", paste(r, collapse = ", "), ", a margin of the 2x2 table is 0 ",
+      "(no cases, no controls or an empty group), so no association exists and the ",
+      "statistic describes no table. These rows give no effect size. Check 'n_cases', ",
+      "'n_controls', 'n_exp', 'n_nexp' and 'n_sample'."))
+  }
+  n1 <- mg$n_exp; n2 <- mg$n_cases
+  n1[empty] <- NA_real_; n2[empty] <- NA_real_
+  list(n_exp = n1, n_cases = n2, n_sample = tot,
+       missing = !empty & (is.na(mg$n_exp) | is.na(mg$n_cases) | is.na(tot)), empty = empty)
+}
+
+# Whether the 2x2 table a phi or chi-square route rebuilt (`cells`, the frame .conv_2x2_guarded()
+# returns) has a cell of 0, per row: TRUE or FALSE, and NA where the route rebuilt no table (no
+# statistic, the phi read as a Pearson r for want of margins, margins refused or a statistic they
+# cannot attain). It is the rule of es_from_2x2(), which adds 0.5 to every cell of such a table,
+# so the standard errors of the row are those of the corrected table. es_from_phi(),
+# es_from_chisq() and es_from_chisq_pval() (through es_from_chisq()) return it as
+# attr(, "table_empty_cell"), convert_df() copies it onto the rows of the data and summary()'s
+# checks read it instead of rebuilding the table (interface I-G1 of the fourth correction round of
+# the broad audit of 59f8bb0, eF-05, eF-06: B5's correction gap, E10's threshold of 3 and F4's skip
+# were granted to every phi or chi-square row, full tables included).
+.table_empty_cell <- function(cells) {
+  rebuilt <- !is.na(cells$ai) & !is.na(cells$bi) & !is.na(cells$ci) & !is.na(cells$di)
+  ifelse(rebuilt, cells$ai == 0 | cells$bi == 0 | cells$ci == 0 | cells$di == 0, NA)
+}
+
 .phi_family_fallback <- function(es, r_vec, n_sample, reverse, miss, fn, quantity, info) {
   if (length(miss) == 0) return(es)
 
@@ -64,6 +114,10 @@
     intersect(colnames(es), colnames(pr))
   )
   es[miss, fb_cols] <- pr[, fb_cols]
+  # the copied rows carry the quantiles of the Pearson route, as the CI-width check of
+  # summary() reads them (interface I-A6 of the second round of the broad audit of 59f8bb0;
+  # `miss` holds the row indices, `pr` one row per index)
+  es <- .ci_crit_copy(es, pr, miss, seq_len(nrow(pr)))
 
   # The estimand changes here, so the message says so. The reconstructed path returns the
   # tetrachoric correlation of the two latent continua, typically 1.5x-3.2x the supplied
@@ -78,20 +132,21 @@
     if (.mixed) {
       paste0(
         fn, "(): this call returned two different correlation estimands. ",
-        length(miss), " row(s) lack n_cases / n_exp, so their 2x2 table could not be ",
-        "reconstructed and R/Z are ", quantity, "; the remaining rows ",
+        length(miss), " row(s) lack a group size or an outcome margin, so their 2x2 ",
+        "table could not be reconstructed and R/Z are ", quantity, ". The remaining rows ",
         "have R/Z as the tetrachoric correlation derived from the reconstructed ",
         "table, which is typically 1.5-3x larger. Both are reported as ",
-        "info_used = '", info, "'. Do not pool them together: supply n_cases and n_exp ",
-        "for every row, or analyse the two groups separately. See ?", fn, ".")
+        "info_used = '", info, "'. Do not pool them together: supply the margins of the ",
+        "table for every row, or analyse the two groups separately. See ?", fn, ".")
     } else {
       paste0(
-        fn, "(): n_cases / n_exp are missing, so the 2x2 table could not be ",
-        "reconstructed. R and Z are ", quantity, ", not the tetrachoric ",
-        "correlation returned when the table is available. phi is bounded by the ",
-        "margins and is not comparable across studies with different event rates ",
-        "(see ?convert_df). OR, RR and NNT need the margins and are NA. Supply ",
-        "n_cases and n_exp to obtain the tetrachoric instead.")
+        fn, "(): the 2x2 table could not be reconstructed, because it needs one group ",
+        "size ('n_exp' or 'n_nexp'), one outcome margin ('n_cases' or 'n_controls') and ",
+        "the total ('n_sample', or the two members of a pair). R and Z are ", quantity,
+        ", not the tetrachoric correlation returned when the table is available. phi is ",
+        "bounded by the margins and is not comparable across studies with different event ",
+        "rates (see ?convert_df). OR, RR and NNT need the margins and are NA. Supply them ",
+        "to obtain the tetrachoric instead.")
     })
 
   es
@@ -100,10 +155,15 @@
 #' Convert a phi coefficient
 #'
 #' @param phi Value of the phi coefficient
-#' @param n_sample Total number of participants
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param reverse_phi If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_controls Number of controls (participants without the event) in the two groups
+#'   together
 #'
 #' @details
 #' The function rebuilds the 2x2 table from the phi coefficient and the margins (Viechtbauer,
@@ -116,15 +176,17 @@
 #' `NA` with a message.
 #'
 #' ## Without the margins
-#' Without `n_cases` or `n_exp` the table cannot be rebuilt. The phi coefficient is then read
-#' as a Pearson correlation and passed to [es_from_pearson_r()]
+#' The table cannot be rebuilt without one group size, one of `n_cases` and `n_controls`, and
+#' the total of the table. The phi coefficient is then read as a Pearson correlation and
+#' passed to [es_from_pearson_r()]
 #' \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 #'
 #' D and G then come from R as in [es_from_pearson_r()], with the groups read as balanced.
 #' The OR, RR, RD and NNT are `NA`.
 #'
 #' With the margins, a phi coefficient outside the range they allow describes no table and
-#' gives no effect size
+#' gives no effect size. A margin of 0 (no cases, no controls or an empty group) leaves no
+#' association to measure, so the row gives no effect size and a warning names it.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -155,23 +217,28 @@
 #' es_from_phi(phi = 0.3, n_sample = 120, n_cases = 20, n_exp = 40)
 es_from_phi <- function(phi, n_cases, n_exp,
                         n_sample,
-                        reverse_phi) {
+                        reverse_phi, n_nexp, n_controls) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03)
   if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
+  if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   if (missing(reverse_phi)) reverse_phi <- FALSE
   reverse_phi[is.na(reverse_phi)] <- FALSE
 
   if (missing(n_sample)) n_sample <- rep(NA, length(phi))
   if (missing(n_exp)) n_exp <- rep(NA, length(phi))
+  if (missing(n_nexp)) n_nexp <- rep(NA, length(phi))
   if (missing(n_cases)) n_cases <- rep(NA, length(phi))
+  if (missing(n_controls)) n_controls <- rep(NA, length(phi))
   # the reverse flag is recycled with the other per-row arguments: a vector flag beside
   # a scalar phi was refused (audit 2026-11-02b, MAIN-02)
   .a <- .recycle_rows(list(phi = phi, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases,
-                           reverse_phi = reverse_phi),
-                      .n_rows(phi, n_sample, n_exp, n_cases, reverse_phi), "es_from_phi")
+                           reverse_phi = reverse_phi, n_nexp = n_nexp, n_controls = n_controls),
+                      .n_rows(phi, n_sample, n_exp, n_cases, reverse_phi, n_nexp, n_controls),
+                      "es_from_phi")
   list2env(.a, environment())
 
   if (length(reverse_phi) == 1) reverse_phi = c(rep(reverse_phi, length(phi)))
@@ -186,9 +253,14 @@ es_from_phi <- function(phi, n_cases, n_exp,
   phi_valid <- phi
   phi_valid[!is.na(phi_valid) & abs(phi_valid) > 1] <- NA_real_
 
+  # the margins of the table by the rule of the package, and the total of the table
+  # (.phi_margins(), I-1 of the broad audit of 59f8bb0, hF-01, hC-08)
+  mg <- .phi_margins(n_exp, n_nexp, n_cases, n_controls, n_sample,
+                     has_stat = !is.na(phi), fn = "es_from_phi")
+  n_sample <- mg$n_sample
   cont_table <- .conv_2x2_guarded(
     ri = phi_valid, ni = n_sample,
-    n1i = n_exp, n2i = n_cases
+    n1i = mg$n_exp, n2i = mg$n_cases
   )
   bad_margins <- attr(cont_table, "bad_margins")
   es <- es_from_2x2(
@@ -218,8 +290,10 @@ es_from_phi <- function(phi, n_cases, n_exp,
   # converted as a Pearson r under a message asserting its margins were missing, and
   # reached summary() as an ordinary d (1.10, se 0.15) with no flag; it now stays NA,
   # and convert_df()'s Tier-1 check names the bound.
+  # The margins are missing when one member of a pair, or the total, is not known once the
+  # rule has completed them (.phi_margins()); a margin of 0 is not a missing one (hC-08).
   rebuilt <- !is.na(cont_table$ai)
-  margins_missing <- is.na(n_cases) | is.na(n_exp)
+  margins_missing <- mg$missing
   miss <- which(!rebuilt & margins_missing & !bad_margins &
                   !is.na(phi) & !is.na(n_sample) & abs(phi) < 1)
   es <- .phi_family_fallback(
@@ -228,6 +302,8 @@ es_from_phi <- function(phi, n_cases, n_exp,
   )
 
   es$info_used <- "phi"
+  # the empty cell of the table rebuilt above, NA on the rows read as a Pearson r (I-G1)
+  attr(es, "table_empty_cell") <- .table_empty_cell(cont_table)
 
   return(es)
 }
@@ -235,9 +311,14 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' Convert a chi-square statistic
 #'
 #' @param chisq Chi-square statistic, with one degree of freedom
-#' @param n_sample Total number of participants
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_controls Number of controls (participants without the event) in the two groups
+#'   together
 #' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
 #'   logical value or one per row. Missing values are read as `FALSE`
 #' @param reverse_chisq If `TRUE`, the association is negative, with fewer events among the
@@ -302,23 +383,30 @@ es_from_phi <- function(phi, n_cases, n_exp,
 es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                           yates_chisq = FALSE,
                           reverse_chisq,
-                          .caller = "es_from_chisq", .info = "chisq") {
+                          .caller = "es_from_chisq", .info = "chisq",
+                          n_nexp, n_controls) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # a margin below 0 is missing, a margin of 0 is data (audit 2026-11-07, mM-03);
   # es_from_chisq_pval() delegates here
   if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
+  if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   if (missing(n_sample)) n_sample <- rep(NA, length(chisq))
   if (missing(n_exp)) n_exp <- rep(NA, length(chisq))
+  if (missing(n_nexp)) n_nexp <- rep(NA, length(chisq))
   if (missing(n_cases)) n_cases <- rep(NA, length(chisq))
+  if (missing(n_controls)) n_controls <- rep(NA, length(chisq))
   if (missing(reverse_chisq)) reverse_chisq <- FALSE
   # the reverse flag and yates_chisq are recycled with the other per-row arguments: a
   # vector flag beside a scalar chi-square was refused (audit 2026-11-02b, MAIN-02).
   # yates_chisq does not set the number of rows, so a mismatch names it.
   .a <- .recycle_rows(list(chisq = chisq, n_sample = n_sample, n_exp = n_exp, n_cases = n_cases,
-                           reverse_chisq = reverse_chisq, yates_chisq = yates_chisq),
-                      .n_rows(chisq, n_sample, n_exp, n_cases, reverse_chisq),
+                           reverse_chisq = reverse_chisq, yates_chisq = yates_chisq,
+                           n_nexp = n_nexp, n_controls = n_controls),
+                      .n_rows(chisq, n_sample, n_exp, n_cases, reverse_chisq, n_nexp,
+                              n_controls),
                       .caller)
   list2env(.a, environment())
   reverse_chisq[is.na(reverse_chisq)] <- FALSE
@@ -346,9 +434,14 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   # negative association, so reverse_chisq signs the statistic, and the rebuilt table,
   # which then carries the direction itself, is not flipped a second time. With balanced
   # margins the two tables mirror each other and nothing changes.
+  # the margins of the table by the rule of the package, and the total of the table
+  # (.phi_margins(), I-1 of the broad audit of 59f8bb0, hF-01, hC-08)
+  mg <- .phi_margins(n_exp, n_nexp, n_cases, n_controls, n_sample,
+                     has_stat = !is.na(chisq), fn = .caller)
+  n_sample <- mg$n_sample
   cont_table <- .conv_2x2_guarded(
     x2i = ifelse(reverse_chisq, -chisq, chisq), ni = n_sample,
-    n1i = n_exp, n2i = n_cases,
+    n1i = mg$n_exp, n2i = mg$n_cases,
     correct = yates_chisq
   )
   bad_margins <- attr(cont_table, "bad_margins")
@@ -369,7 +462,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   # this entry point was silent about it for a release.
   r_chi <- suppressWarnings(sqrt(chisq / n_sample))
   rebuilt <- !is.na(cont_table$ai)
-  margins_missing <- is.na(n_cases) | is.na(n_exp)   # see es_from_phi()
+  margins_missing <- mg$missing   # see es_from_phi()
   miss <- which(!rebuilt & margins_missing & !bad_margins &
                   !is.na(r_chi) & is.finite(r_chi) & r_chi < 1 & !is.na(n_sample))
   es <- .phi_family_fallback(
@@ -381,6 +474,8 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   )
 
   es$info_used <- "chisq"
+  # the empty cell of the table rebuilt above, NA on the rows read as a Pearson r (I-G1)
+  attr(es, "table_empty_cell") <- .table_empty_cell(cont_table)
 
   return(es)
 }
@@ -388,9 +483,14 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' Convert the p-value of a chi-square test
 #'
 #' @param chisq_pval P-value of a chi-square test with one degree of freedom
-#' @param n_sample Total number of participants
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_controls Number of controls (participants without the event) in the two groups
+#'   together
 #' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
 #'   logical value or one per row. Missing values are read as `FALSE`
 #' @param reverse_chisq_pval If `TRUE`, the association is negative, with fewer events among
@@ -434,17 +534,23 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' es_from_chisq_pval(chisq_pval = 0.2, n_sample = 42, n_exp = 25, n_cases = 13)
 es_from_chisq_pval <- function(chisq_pval, n_sample, n_cases, n_exp,
                                yates_chisq = FALSE,
-                               reverse_chisq_pval) {
+                               reverse_chisq_pval, n_nexp, n_controls) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   # recycled here, so a length mismatch names the arguments of this route (MAIN-02)
   # (yates_chisq is recycled by es_from_chisq(), where it does not set the row count)
   .recycle_present_args(c("chisq_pval", "n_sample", "n_cases", "n_exp",
-                          "reverse_chisq_pval"),
+                          "reverse_chisq_pval", "n_nexp", "n_controls"),
                         environment(), "es_from_chisq_pval")
   if (missing(reverse_chisq_pval)) reverse_chisq_pval <- rep(FALSE, length(chisq_pval))
   reverse_chisq_pval[is.na(reverse_chisq_pval)] <- FALSE
+  if (missing(n_sample)) n_sample <- rep(NA_real_, length(chisq_pval))
+  if (missing(n_cases)) n_cases <- rep(NA_real_, length(chisq_pval))
+  if (missing(n_exp)) n_exp <- rep(NA_real_, length(chisq_pval))
+  if (missing(n_nexp)) n_nexp <- rep(NA_real_, length(chisq_pval))
+  if (missing(n_controls)) n_controls <- rep(NA_real_, length(chisq_pval))
 
   chisq_pval <- .pval_or_na(chisq_pval, se_from_ratio = FALSE)  # p <= 0 -> chisq = Inf -> NA
   chisq <- stats::qchisq(p = chisq_pval, df = 1, lower.tail = FALSE)
@@ -457,10 +563,13 @@ es_from_chisq_pval <- function(chisq_pval, n_sample, n_cases, n_exp,
     reverse_chisq = reverse_chisq_pval,
     # so the phi-family fallback message names THIS entry point and this row's
     # info_used, not the function it happens to delegate through
-    .caller = "es_from_chisq_pval", .info = "chisq_pval"
+    .caller = "es_from_chisq_pval", .info = "chisq_pval",
+    n_nexp = n_nexp, n_controls = n_controls
   )
 
   es$info_used <- "chisq_pval"
+  # attr(es, "table_empty_cell") is the record es_from_chisq() made of the table it rebuilt from
+  # the chi-square of this p-value (I-G1): it is kept, not computed again
   return(es)
 }
 

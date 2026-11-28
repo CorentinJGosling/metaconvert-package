@@ -159,7 +159,9 @@ test_that("logreg_t - reverse flag", {
     hierarchy = "logreg_t", or_to_cor = "bonett", measure = "z"), digits = 11)
 
   # With reverse
-  dat$reverse_logreg_t <- TRUE
+  # the flag of the odds ratio the statistic belongs to (QH9 of the broad audit of 59f8bb0,
+  # 2026-11-22, re-pinned: reverse_logreg_t is gone)
+  dat$reverse_or <- TRUE
 
   es_d_r <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy",
     hierarchy = "logreg_t", measure = "d"), digits = 11)

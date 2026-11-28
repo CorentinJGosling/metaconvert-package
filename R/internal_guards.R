@@ -438,6 +438,39 @@
   if (length(value) == 1L && !is.na(value)) .fold_option(value) else value
 }
 
+# A numeric argument of an exported function that is not a route (digits, tolerance,
+# level...): a single finite number inside [lower, upper] (an open end when lower_open /
+# upper_open), a whole number when `whole`, else one line that names the argument (broad
+# audit of 59f8bb0, hX-04: NA, a text or a vector reached an internal error of R, or was
+# read as something else without a word). Returns the value.
+.validate_number_argument <- function(value, arg_name, lower = -Inf, upper = Inf,
+                                      lower_open = FALSE, upper_open = FALSE,
+                                      whole = FALSE) {
+  ok <- length(value) == 1L && is.numeric(value) && !is.na(value) && is.finite(value)
+  if (ok) {
+    ok <- (if (lower_open) value > lower else value >= lower) &&
+      (if (upper_open) value < upper else value <= upper) &&
+      (!whole || value == round(value))
+  }
+  if (!ok) {
+    kind <- if (whole) "whole number" else "number"
+    lo <- if (is.finite(lower)) {
+      paste0(if (lower_open) "above " else "of ", format(lower), if (lower_open) "" else " or more")
+    } else ""
+    up <- if (is.finite(upper)) {
+      paste0(if (upper_open) "below " else "of ", format(upper), if (upper_open) "" else " or less")
+    } else ""
+    rng <- paste(c(lo, up)[nzchar(c(lo, up))], collapse = " and ")
+    what <- paste0("single ", kind, if (nzchar(rng)) paste0(" ", rng) else "", ".")
+    if (length(value) == 0L) {
+      stop("The '", arg_name, "' argument is empty. It must be a ", what, call. = FALSE)
+    }
+    stop("'", paste(as.character(value), collapse = "', '"), "' not in tolerated values ",
+         "for the '", arg_name, "' argument. It must be a ", what, call. = FALSE)
+  }
+  value
+}
+
 
 # ---- Row recycling ----------------------------------------------------------------
 #
@@ -557,5 +590,63 @@
     if (!is.null(rec) && !is.null(route)) rec$route <- route
     .mcv_row_warning(idx[w$rows], w$build, rec)
     invokeRestart("muffleWarning")
+  }, mcv_row_message = function(m) {
+    .mcv_row_message(idx[m$rows], m$build)
+    invokeRestart("muffleMessage")
   })
+}
+
+# The same for a note shown as a message (broad audit of 59f8bb0, hX-09: the or_to_cor
+# fallback note of es_from_or_se(), called by the user routes on the rows of one type, named
+# "row(s) 1, 2" for rows 4 and 5 of the data). A route signals it with .mcv_row_message();
+# .mcv_remap_rows() re-signals it on the caller's rows, and an uncaught one prints as a
+# message().
+.mcv_row_message <- function(rows, build) {
+  cond <- structure(class = c("mcv_row_message", "message", "condition"),
+                    list(message = paste0(build(rows), "\n"), call = NULL, rows = rows,
+                         build = build))
+  message(cond)
+}
+
+# The spread a plotted error bar gives its group (an SD for an SD bar, an SE for an SE bar), as
+# every reader of a plotted bar reads it: the mean of the half-widths it shows, plotted mean -
+# lower end and upper end - plotted mean, the one half-width shown when the other end is blank, NA
+# without the plotted mean or without an end. The routes keep it only above 0 (.positive_or_na()).
+# Read by the routes of plotted means (es_from_plot_means(), es_from_plot_ancova_means()), by
+# pool_arms() and by the input check of plotted bars: three readings written apart disagreed until
+# the second correction round of the broad audit of 59f8bb0 (gE-02, gE-01, point 1 of L2's handoff).
+.bar_half_width <- function(m, lo, up) {
+  h_lo <- m - lo
+  h_up <- up - m
+  ifelse(is.na(h_lo), h_up, ifelse(is.na(h_up), h_lo, (h_lo + h_up) / 2))
+}
+
+# A group without spread: equal first and third quartiles, or an equal minimum and maximum, on the
+# same row, with EVERY other quantile the group gives (median, quartiles, minimum, maximum) at the
+# same value. Only then is its SD 0 at any size, so an SD of 0 beside it is kept (the maintainer's
+# answer Q-L2-1 of 2026-11-21 to gE-07): read by the check of zero SDs of the input checks and by
+# pool_arms(), which writes the SD of 0 a conversion of such a group gives (Q-L2-5 of the second
+# correction round of the broad audit, one rule for both). Equal quartiles beside a range of 0 to 12
+# are not a group without spread: the five-number median route reads an SD above 0 there, and
+# equal quartiles out of order beside a larger minimum are not one either (fB-01 of the
+# verification of 2026-11-22, interface I-F1 of its third correction round). An infinite value
+# equals nothing. `m`, the endpoint mean of the group when the caller has it: a group without spread
+# has its mean at that value, within the rounding of the printed mean (.print_pad()), so a mean of 3
+# beside quartiles 0 / 0 / 0 is no such group (Q-M3-3 of the third correction round, decided by the
+# main session: the rule of fB-01, every value given is read, the mean included). Returns by_q (the
+# quartiles) and by_r (the minimum and maximum, where the quartiles do not say it).
+.flat_arm <- function(q1, q3, med, lo, hi, m = NULL) {
+  same <- function(v, ref) is.na(v) | v == ref
+  near <- function(v, ref) {
+    if (is.null(v)) return(TRUE)
+    ok <- is.finite(v)
+    pad <- rep(0, length(v))
+    if (any(ok)) pad[ok] <- .print_pad(v[ok])
+    is.na(v) | (ok & abs(v - ref) <= pad + 1e-12)
+  }
+  by_q <- is.finite(q1) & is.finite(q3) & q1 == q3 & same(med, q1) & same(lo, q1) & same(hi, q1) &
+    near(m, q1)
+  by_r <- !by_q & is.finite(lo) & is.finite(hi) & lo == hi & same(med, lo) & same(q1, lo) & same(q3, lo) &
+    near(m, lo)
+  list(by_q = by_q, by_r = by_r)
 }

@@ -8,9 +8,14 @@
 #  1. every value of a read scope has exactly one line, and nothing else has one;
 #  2. `estimate` is what summary() gives on the user route (an estimate and an SE, both finite);
 #  3. `reason` is never NA (nor "other") when `estimate` is FALSE;
-#  4. adding the columns of `needs` gives the estimate, or a reason of its own;
+#  4. adding the columns of `needs` gives the estimate (a 2x2 table the reconstruction refuses
+#     aside: eB-02 of the verification of 2026-11-23, dB-01 and dB-02 of that of 2026-11-25);
 #  6. every (type, measure) pair of the table of the help page (.user_type_gives) gives an
-#     estimate from a complete row, and no pair outside it ever does.
+#     estimate from a complete row, and no pair outside it ever does;
+#  8. a value without a standard error whose cause reads the sizes (Hedges' correction on 1 df or
+#     less, a correlation of n_sample 3 or less, a model without residual df) and whose `needs`
+#     does not name the study's standard error: that standard error, added, gives no estimate
+#     (cB-01 of the verification of 2026-11-26).
 # (Assertion 5, the guidance, is a block of its own, written by the guidance's owner.)
 skip_on_cran()
 
@@ -38,21 +43,66 @@ skip_on_cran()
     sem = c(3, 0.3, 2.4, 3.6),
     stop("no value for ", tp))
 }
+# (df1a, two groups of 2 beside the covariate of the grid, is 1 residual df in the adjusted scope
+# and 2 in the crude one, read without a standard error only: an adjusted md, d or g there under g
+# was asked for cov_outcome_r, which added gave no g, cG-01 of the verification of 2026-11-26)
+# (five, two groups of 5 beside a value of 2.6 without a standard error, mode "big": under z its d has
+# a biserial correlation above 1, which holds whatever cov_outcome_r is added, so the adjusted scope is
+# not asked for it, bB-02 of the verification of 2026-11-27)
 .ur_sizes <- list(both = c(40, 45, NA), ns = c(NA, NA, 85), none = c(NA, NA, NA),
-                  df1 = c(2, 1, NA))
-# The grid: every type x size with an SE or an interval, every type without either at two
+                  df1 = c(2, 1, NA), df1a = c(2, 2, NA), five = c(5, 5, NA))
+# The null and the bounds of the range of each type (those of the values -1, 0 and 1 that its
+# range admits, read from .user_out_of_domain()) and its usual value, with its SE, every size
+# and two baseline risks, under every value of the two conversion options of a ratio (or_to_rr,
+# rr_to_or, read from .method_option_values()): the values where a conversion is lost for a
+# cause of its own, an infinite NNT, a risk of the exposed group outside 0 to 1, a table with
+# no real solution (broad audit of 59f8bb0, hB-03: the grid drew none of them, and the record
+# said "other" there). Assertion 3.
+.ur_edges <- function() {
+  mo <- metaConvert:::.method_option_values()
+  k_max <- max(length(mo$or_to_rr), length(mo$rr_to_or))
+  out <- NULL
+  for (tp in setdiff(.ur_types[!is.na(.ur_types)], "xyz")) {
+    v <- c(-1, 0, 1)
+    v <- unique(c(v[!metaConvert:::.user_out_of_domain(tp, v)], .ur_vals(tp)[1]))
+    ks <- if (tp %in% c("or", "logor", "rr", "logrr")) seq_len(k_max) else 1L
+    # (a baseline risk of 1, which the conversions read as missing, beside the types that read one:
+    # fA-03 of the verification of 2026-11-22, a reason of its own, not a missing baseline risk; and
+    # no baseline risk beside a ratio, whose null value of 1 gives an NNT of no baseline risk: dB-01 of
+    # the verification of 2026-11-25, the record asked for one)
+    brs <- if (tp %in% c("or", "logor", "rr", "logrr")) c(0.2, 0.6, 1, NA) else
+      if (tp %in% c("rd", "nnt")) c(0.2, 0.6, 1) else c(0.2, 0.6)
+    for (br in brs) for (k in if (is.na(br) || br == 1) 1L else ks) {
+      out <- rbind(out, data.frame(type = tp, val = v, br = br,
+                                   or_to_rr = mo$or_to_rr[min(k, length(mo$or_to_rr))],
+                                   rr_to_or = mo$rr_to_or[min(k, length(mo$rr_to_or))],
+                                   stringsAsFactors = FALSE))
+    }
+  }
+  out
+}
+# The grid: every type x size with an SE or an interval, every type without either at three
 # sizes, then a complete row per type (every size, the margins, baseline_risk, the ANCOVA
 # inputs, an SE and an interval, the conversions that need no table: assertion 6).
 .ur_build <- function(measure) {
-  g <- rbind(expand.grid(type = .ur_types, size = names(.ur_sizes), mode = c("se", "ci"),
+  # (without either at the sizes of one degree of freedom too: a model without residual df, or a
+  # Hedges' correction on 1 df, holds whatever the standard error, dB-02 of the verification of
+  # 2026-11-25: the record of an md asked for its standard error, which added gave nothing)
+  g <- rbind(expand.grid(type = .ur_types, size = setdiff(names(.ur_sizes), c("df1a", "five")), mode = c("se", "ci"),
                          stringsAsFactors = FALSE),
-             expand.grid(type = .ur_types, size = c("both", "ns"), mode = "none", stringsAsFactors = FALSE),
+             # (a large d or g at 5 + 5, without either: bB-02)
+             expand.grid(type = c("d", "g", NA), size = "five", mode = "big", stringsAsFactors = FALSE),
+             expand.grid(type = .ur_types, size = c("both", "ns", "df1"), mode = "none", stringsAsFactors = FALSE),
+             # (df1a for the types whose standardized measures read the residual df, and the empty label)
+             expand.grid(type = c("d", "g", "md", "r", "z", "or", NA), size = "df1a", mode = "none",
+                         stringsAsFactors = FALSE),
              expand.grid(type = setdiff(.ur_types[!is.na(.ur_types)], "xyz"), size = "both", mode = "full",
                          stringsAsFactors = FALSE))
   n <- nrow(g)
   d <- data.frame(study_id = sprintf("s%04d", seq_len(n)), stringsAsFactors = FALSE)
   v <- t(vapply(ifelse(is.na(g$type), measure, ifelse(g$type == "xyz", "d", g$type)), .ur_vals,
                 numeric(4)))
+  v[g$mode == "big", 1] <- 2.6
   for (sfx in c("crude", "adj")) {
     d[[paste0("user_es_", sfx)]] <- v[, 1]
     d[[paste0("user_se_", sfx)]] <- ifelse(g$mode %in% c("se", "full"), v[, 2], NA)
@@ -70,6 +120,22 @@ skip_on_cran()
   d$n_cov_ancova <- 1
   d$or_to_rr <- ifelse(full, "grant", NA); d$rr_to_or <- ifelse(full, "grant", NA)
   d$n_items <- 10; d$n_measurements <- 2
+  # the edge rows (.ur_edges()): every size, the margins, a baseline risk, both scopes
+  e <- .ur_edges()
+  de <- data.frame(study_id = sprintf("e%04d", seq_len(nrow(e))), stringsAsFactors = FALSE)
+  for (sfx in c("crude", "adj")) {
+    de[[paste0("user_es_", sfx)]] <- e$val
+    de[[paste0("user_se_", sfx)]] <- vapply(e$type, function(tp) .ur_vals(tp)[2], numeric(1))
+    de[[paste0("user_ci_lo_", sfx)]] <- NA_real_
+    de[[paste0("user_ci_up_", sfx)]] <- NA_real_
+    de[[paste0("user_es_original_measure_", sfx)]] <- e$type
+  }
+  de$n_exp <- 40; de$n_nexp <- 45; de$n_sample <- 85; de$n_cases <- 30; de$n_controls <- 55
+  de$baseline_risk <- e$br; de$cov_outcome_r <- 0.4; de$n_cov_ancova <- 1
+  de$or_to_rr <- e$or_to_rr; de$rr_to_or <- e$rr_to_or
+  de$n_items <- 10; de$n_measurements <- 2
+  d <- rbind(d, de[names(d)])
+  g <- rbind(g, data.frame(type = e$type, size = "both", mode = "edge", stringsAsFactors = FALSE))
   list(d = d, g = g)
 }
 .ur_run <- function(d, measure, ...) {
@@ -101,13 +167,15 @@ skip_on_cran()
   out <- .ur_run(d, measure)
   rec <- attr(out$res, "user_no_se"); s <- out$s
   bad <- list(a1 = character(0), a2 = character(0), a3 = character(0), a4 = character(0),
-              a6 = character(0))
+              a6 = character(0), a7 = character(0), a8 = character(0))
   tag <- function(i, sc) sprintf("%s %s row %d (%s, %s, %s)", measure, sc, i, g$type[i], g$size[i], g$mode[i])
   read <- c(crude = FALSE, adjusted = FALSE)
   for (sc in c("crude", "adjusted")) {
     sfx <- if (sc == "crude") "crude" else "adj"
     r <- rec[rec$scope == sc, , drop = FALSE]
-    entered <- !is.na(d[[paste0("user_es_", sfx)]])
+    # the values the routes received: the input checks set some to missing (a correlation of
+    # 1 or -1 of the edge rows, with its interval)
+    entered <- !is.na(attr(out$res, "raw_data")[[paste0("user_es_", sfx)]])
     cnt <- tabulate(r$row, nbins = nrow(d))
     for (i in which(cnt != entered)) bad$a1 <- c(bad$a1, paste(tag(i, sc), "lines:", cnt[i]))
     read[sc] <- !all(r$reason %in% c("scope_not_read", "no_user_route"))
@@ -122,6 +190,37 @@ skip_on_cran()
     for (k in which(!r$estimate & (is.na(r$reason) | r$reason == "other"))) {
       bad$a3 <- c(bad$a3, sprintf("%s: reason %s", tag(r$row[k], sc), r$reason[k]))
     }
+    # 7: the quantile of the interval the route built (`ci_crit`, interface I-A6 of the second
+    # correction round of the broad audit): (a) it gives the width of the interval the route
+    # returns for the measure requested, 2 x ci_crit x SE; (b) an interval entered on the type
+    # requested is handed back, so it has none; (c) a standard error entered on that type gives
+    # the Wald interval; (d) a d or g without one, read as the native column, has its quantile
+    fr <- Filter(function(f) identical(as.character(unique(f$info_used)[1]), paste0("user_input_", sfx)),
+                 unclass(out$res))
+    if (length(fr) && "ci_crit" %in% names(r)) {
+      v <- .ur_q(metaConvert:::.extract_es(fr[[1]], attr(out$res, "measure"), exp = FALSE))
+      w <- as.numeric(v$value_ci_up) - as.numeric(v$value_ci_lo)
+      tg <- vapply(g$type[r$row], function(tp) if (is.na(tp)) NA_character_ else .ur_target(tp), character(1))
+      same <- !is.na(tg) & tg == .ur_target(measure) & !g$type[r$row] %in% c("r", "rp", "nnt")
+      for (k in seq_len(nrow(r))) {
+        i <- r$row[k]; cc <- r$ci_crit[k]
+        if (is.finite(cc) && !isTRUE(abs(w[i] - 2 * cc * as.numeric(v$se_value)[i]) <= 1e-8 * max(1, abs(w[i])))) {
+          bad$a7 <- c(bad$a7, sprintf("%s: ci_crit %g, width %g", tag(i, sc), cc, w[i]))
+        }
+        if (!r$estimate[k] || !same[k]) next
+        if (g$mode[i] %in% c("ci", "full") && !is.na(cc)) bad$a7 <- c(bad$a7, sprintf("%s: entered interval, ci_crit %g", tag(i, sc), cc))
+        if (g$mode[i] %in% "se" && !isTRUE(abs(cc - qnorm(.975)) < 1e-10)) {
+          bad$a7 <- c(bad$a7, sprintf("%s: entered SE, ci_crit %s", tag(i, sc), format(cc)))
+        }
+        if (g$mode[i] %in% "none" && g$type[i] %in% c("d", "g") && !is.finite(cc)) {
+          bad$a7 <- c(bad$a7, sprintf("%s: native column, ci_crit NA", tag(i, sc)))
+        }
+      }
+      bad$n7 <- c(bad$n7, sum(is.finite(r$ci_crit)))
+    }
+    # (a scope the measure does not read has no user route in the hierarchy, but its lines have
+    # the column)
+    if (!"ci_crit" %in% names(rec)) bad$a7 <- c(bad$a7, sprintf("%s %s: no ci_crit in the record", measure, sc))
     # 6: the complete rows, against the table (alpha, omega and icc are refused on the default
     # Bonett scale: see the block on the analysis scales below)
     if (read[sc]) {
@@ -139,9 +238,17 @@ skip_on_cran()
   # lacks are asked alike under every measure: they are re-run under three measures only, and
   # every other column under every measure that names it (the run is the cost of the sweep)
   r <- rec[!rec$estimate & !is.na(rec$needs) & !rec$row %in% which(g$mode == "full"), , drop = FALSE]
-  # (dw: the study's own SE a within-group value lacks, H-C4-1)
-  if (!measure %in% c("d", "or", "prop", "dw")) r <- r[!grepl("^user_", r$needs), , drop = FALSE]
-  if (nrow(r)) {
+  # (dw: the study's own SE a within-group value lacks, H-C4-1; g: Hedges' correction on 1 df, which
+  # holds whatever is added, cG-01 of the verification of 2026-11-26, and the study's SE a g at 1 df
+  # under g needs, cB-01)
+  if (!measure %in% c("d", "or", "prop", "dw", "g")) r <- r[!grepl("^user_", r$needs), , drop = FALSE]
+  # 8: the values without a standard error whose cause reads the sizes and whose `needs` does not
+  # name the study's standard error, re-run with it, on copies of their rows after those of 4
+  rv <- rec[!rec$estimate & !rec$has_var & !rec$row %in% which(g$mode == "full") &
+              rec$reason %in% c("df_le_1", "within_df_le_1", "small_n", "no_residual_df") &
+              !grepl("user_se_", rec$needs, fixed = TRUE), , drop = FALSE]
+  bad$n8 <- nrow(rv)
+  if (nrow(r) || nrow(rv)) {
     rows <- unique(r$row)
     d2 <- d[rows, , drop = FALSE]
     for (k in seq_len(nrow(r))) {
@@ -151,12 +258,36 @@ skip_on_cran()
         d2[[cl]][i] <- .ur_fill(d2[i, , drop = FALSE], cl, measure, g$type[r$row[k]])
       }
     }
-    rec2 <- attr(.ur_run(d2, measure)$res, "user_no_se")
+    rows_v <- unique(rv$row)
+    d3 <- d[rows_v, , drop = FALSE]
+    for (k in seq_len(nrow(rv))) {
+      sfx <- if (rv$scope[k] == "crude") "crude" else "adj"
+      i <- match(rv$row[k], rows_v)
+      d3[[paste0("user_se_", sfx)]][i] <- .ur_fill(d3[i, , drop = FALSE], paste0("user_se_", sfx), measure,
+                                                    g$type[rv$row[k]])
+    }
+    for (cl in setdiff(names(d2), names(d3))) d3[[cl]] <- NA
+    n4 <- nrow(d2)
+    rec2 <- attr(.ur_run(rbind(d2, d3[names(d2)]), measure)$res, "user_no_se")
+    for (k in seq_len(nrow(rv))) {
+      r3 <- rec2[rec2$row == n4 + match(rv$row[k], rows_v) & rec2$scope == rv$scope[k], , drop = FALSE]
+      if (nrow(r3) != 1 || r3$estimate) {
+        bad$a8 <- c(bad$a8, sprintf("%s: %s, needs %s, the study's SE added gives %s", tag(rv$row[k], rv$scope[k]),
+                                    rv$reason[k], rv$needs[k], if (nrow(r3)) r3$estimate else "no line"))
+      }
+    }
     bad$needs_seen <- unique(r$reason)
     for (k in seq_len(nrow(r))) {
       i <- match(r$row[k], rows)
       r2 <- rec2[rec2$row == i & rec2$scope == r$scope[k], , drop = FALSE]
-      if (nrow(r2) != 1 || (!r2$estimate && identical(r2$reason, r$reason[k]))) {
+      # (nor a reason that asks for another column: `needs` names every column the estimate needs,
+      # so a value without SE whose conversion reads a baseline risk, margins or a size is asked for
+      # both at once, eB-02 of the verification of 2026-11-23; nor any other reason: `needs` names the
+      # columns whose addition gives the estimate, so a cause that holds whatever is added is said in
+      # their place, the NNT of a ratio of 1 and a model without residual df, dB-01 and dB-02 of the
+      # verification of 2026-11-25; a refused 2x2 table depends on the values entered, not on a
+      # missing column)
+      if (nrow(r2) != 1 || (!r2$estimate && !startsWith(r2$reason, "table_"))) {
         bad$a4 <- c(bad$a4, sprintf("%s: %s, adding %s gives %s", tag(r$row[k], r$scope[k]), r$reason[k],
                                     r$needs[k], if (nrow(r2)) paste(r2$estimate, r2$reason) else "no line"))
       }
@@ -187,23 +318,34 @@ test_that("record sweep 3: every value without an estimate has a reason, never '
   expect_identical(head(.ur_all("a3"), 20), character(0))
   # the grid reaches the causes of the record (at least these, under some measure)
   seen <- unique(unlist(lapply(.ur_measures, function(m) names(.ur_check(m)$reasons))))
-  expect_true(all(c("label_unknown", "other_measure", "label_blank_refused", "scale_blocked",
-                    "unreachable", "no_se", "no_sizes", "no_arms", "no_margins", "no_baseline_risk",
-                    "df_le_1", "small_n", "within_df_le_1", "within_measure", "scope_not_read",
-                    "no_user_route") %in% seen),
-              info = paste(setdiff(c("label_unknown", "other_measure", "label_blank_refused",
-                                     "scale_blocked", "unreachable", "no_se", "no_sizes", "no_arms",
-                                     "no_margins", "no_baseline_risk", "df_le_1", "small_n",
-                                     "within_df_le_1", "within_measure", "scope_not_read",
-                                     "no_user_route"), seen), collapse = ", "))
+  # (with the causes of the broad audit of 59f8bb0: hB-03 on the edge rows, hB-10 for an
+  # adjusted md without cov_outcome_r)
+  want <- c("label_unknown", "other_measure", "label_blank_refused", "scale_blocked",
+            "unreachable", "no_se", "no_sizes", "no_arms", "no_margins", "no_baseline_risk",
+            "df_le_1", "small_n", "within_df_le_1", "within_measure", "scope_not_read",
+            "no_user_route", "null_effect_nnt", "exposed_risk_out_of_range",
+            "dipietrantonj_no_solution", "no_cov_outcome_r", "baseline_risk_out_of_range")
+  expect_true(all(want %in% seen), info = paste(setdiff(want, seen), collapse = ", "))
 })
 
-test_that("record sweep 4: adding the columns of 'needs' gives the estimate or a reason of its own", {
+test_that("record sweep 4: adding the columns of 'needs' gives the estimate", {
   expect_identical(head(.ur_all("a4"), 20), character(0))
   # the causes whose columns were added, under some measure
   seen <- unique(unlist(lapply(.ur_measures, function(m) .ur_check(m)$needs_seen)))
   expect_true(all(c("no_sizes", "no_arms", "no_margins", "no_baseline_risk", "no_se",
                     "label_blank_refused", "within_measure") %in% seen), info = paste(seen, collapse = ", "))
+})
+
+test_that("record sweep 8: a cause of the sizes whose 'needs' names no SE holds with the study's SE", {
+  expect_identical(head(.ur_all("a8"), 20), character(0))
+  # (lines read, over every measure: the grid reaches these causes without a standard error)
+  expect_gt(sum(.ur_all("n8")), 50L)
+})
+
+test_that("record sweep 7: the quantile of each interval the route built is recorded, and none for an interval entered", {
+  expect_identical(head(.ur_all("a7"), 20), character(0))
+  # (lines with a quantile, over every measure)
+  expect_gt(sum(.ur_all("n7")), 500L)
 })
 
 test_that("record sweep 6: the table of the measures each type gives is exact on complete rows", {

@@ -15,7 +15,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -152,7 +154,7 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 
   g <- g_se <- g_var <- g_ci_lo <- g_ci_up <-
     d <- d_se <- d_var <- d_ci_lo <- d_ci_up <-
-    mdw <- mdw_se <- mdw_ci_lo <- mdw_ci_up <- rep(NA, length(mean_pre_exp))
+    mdw <- mdw_se <- mdw_ci_lo <- mdw_ci_up <- crit_k <- crit_mdw <- rep(NA, length(mean_pre_exp))
 
   nn_miss <- which(!is.na(mean_pre_exp) & !is.na(mean_pre_sd_exp) &
     !is.na(mean_exp) & !is.na(mean_sd_exp) &
@@ -193,6 +195,7 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
     g_se[nn_miss] <- sqrt(smd_pp[, 6])
     g_ci_lo[nn_miss] <- smd_pp[, 7]
     g_ci_up[nn_miss] <- smd_pp[, 8]
+    crit_k[nn_miss] <- smd_pp[, 9]   # the kernel's quantile (interface I-A6)
 
     # The mdw arithmetic sits outside the SMD kernel, so it needs the kernel's own SD
     # predicate applied here: a negative SD leaves the two squared terms untouched but
@@ -218,16 +221,22 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
     # pooled under measure = "mdw" (audit 2026-11-02b A-02). mdw itself is kept.
     n_ok <- is.finite(n_exp[nn_miss]) & n_exp[nn_miss] >= 2
     mdw_var[!n_ok] <- NA_real_
+    # A change variance of 0 (both SDs of the row at 0, or a change SD of 0) gives no
+    # standard error rather than 0, a zero-width interval and an infinite weight, as
+    # es_from_means_sd() refuses its own (broad audit of 59f8bb0, hE-01)
+    mdw_var[!is.na(mdw_var) & mdw_var <= 0] <- NA_real_
+    n_ok <- n_ok & !is.na(mdw_var)
     df_mdw <- ifelse(n_ok, n_exp[nn_miss] - 1, NA_real_)
     mdw_se[nn_miss] <- sqrt(mdw_var)
     mdw_ci_lo[nn_miss] <- mdw[nn_miss] - qt(0.975, df_mdw) * mdw_se[nn_miss]
     mdw_ci_up[nn_miss] <- mdw[nn_miss] + qt(0.975, df_mdw) * mdw_se[nn_miss]
+    crit_mdw[nn_miss] <- qt(0.975, df_mdw)   # interface I-A6
   }
 
   # r and z read the "borenstein" variance of d whatever smd_var says, as on the endpoint
   # routes (QJ2, jE-05, see .vd_for_cor())
   vd_cor <- .vd_for_cor(d_se, dat_smd_pre_post$smd_var,
-                        function(i) kernel(i, "LS2")[, 2])
+                        function(i) kernel(i, "LS2")[, 2], d = d)
   es <- .es_from_d(
     d = d, d_se = d_se, n_exp = n_exp, n_nexp = n_exp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_means_pre_post,
@@ -244,12 +253,16 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   es$g_se <- g_se
   es$g_ci_lo <- ifelse(reverse_means_pre_post, -g_ci_up, g_ci_lo)
   es$g_ci_up <- ifelse(reverse_means_pre_post, -g_ci_lo, g_ci_up)
-  es <- .blank_unsupported_se(es, !is.na(d) & is.na(d_se))
+  es <- .ci_crit_set(es, "d", crit_k)
+  es <- .ci_crit_set(es, "g", crit_k)
+  # a d without a variance in either convention lends none (hD-03, see the two-group route)
+  es <- .blank_unsupported_se(es, !is.na(d) & is.na(vd_cor))
 
   es$mdw <- ifelse(reverse_means_pre_post, -mdw, mdw)
   es$mdw_se <- mdw_se
   es$mdw_ci_lo <- ifelse(reverse_means_pre_post, -mdw_ci_up, mdw_ci_lo)
   es$mdw_ci_up <- ifelse(reverse_means_pre_post, -mdw_ci_lo, mdw_ci_up)
+  es <- .ci_crit_set(es, "mdw", crit_mdw)
 
   es$info_used <- "means_sd_pre_post_single_group"
 
@@ -273,7 +286,9 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -362,6 +377,18 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
     pre_post_to_smd = pre_post_to_smd,
     reverse_means_pre_post = reverse_means_pre_post
   )
+  # The mean change and its SE need no group size: with SD = SE sqrt(n), the change
+  # variance is se_pre^2 + se_post^2 - 2 r se_pre se_post, the SE of the mean change itself
+  # on the mean-change route, which passes a baseline SE of 0 (hE-03,
+  # .md_from_reported_se(), as the two-group route)
+  se_pre_g <- .nonneg_or_na(mean_pre_se_exp)
+  se_post_g <- .positive_or_na(mean_se_exp)
+  mdw_var <- se_pre_g^2 + se_post_g^2 -
+    .pre_post_cross(.guard_r_pre_post(r_pre_post_exp), se_pre_g, se_post_g)
+  mdw_raw <- mean_exp - mean_pre_exp
+  es <- .md_from_reported_se(es, ifelse(reverse_means_pre_post, -mdw_raw, mdw_raw),
+                             sqrt(ifelse(mdw_var > 0, mdw_var, NA_real_)),
+                             use = is.na(n_exp), col = "mdw")
 
   es$info_used <- "means_se_pre_post_single_group"
 
@@ -387,7 +414,9 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
 #'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
 #'   raises a warning and does not change the computation
@@ -500,7 +529,9 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -617,7 +648,9 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -719,7 +752,9 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -835,7 +870,9 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -940,7 +977,9 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -1061,7 +1100,7 @@ es_from_paired_t_single_group <- function(paired_t_exp, n_exp, r_pre_post_exp = 
   # routes (QJ2, jE-05, see .vd_for_cor())
   vd_cor <- .vd_for_cor(d_se, smd_var, function(i)
     .paired_t_to_smd(paired_t_exp[i], n_exp[i], r_pre_post_exp[i], pre_post_to_smd[i],
-                     smd_var = "LS2")[, "var_d"])
+                     smd_var = "LS2")[, "var_d"], d = d)
   es <- .es_from_d(
     d = d, d_se = d_se, n_exp = n_exp, n_nexp = n_exp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_paired_t,
@@ -1077,7 +1116,11 @@ es_from_paired_t_single_group <- function(paired_t_exp, n_exp, r_pre_post_exp = 
   es$g_se <- g_se
   es$g_ci_lo <- ifelse(reverse_paired_t, -g_ci_up, g_ci_lo)
   es$g_ci_up <- ifelse(reverse_paired_t, -g_ci_lo, g_ci_up)
-  es <- .blank_unsupported_se(es, !is.na(d) & is.na(d_se))
+  es <- .ci_crit_set(es, "d", res[, "crit"])   # the kernel's quantile (interface I-A6)
+  es <- .ci_crit_set(es, "g", res[, "crit"])
+  # a d without a variance in either convention lends none (hD-03, see
+  # es_from_means_sd_pre_post())
+  es <- .blank_unsupported_se(es, !is.na(d) & is.na(vd_cor))
 
   # Named mdw, like the within-group mean difference of the sibling routes (these
   # columns were md; audit 2026-10-07). Not recoverable from the t statistic alone, so

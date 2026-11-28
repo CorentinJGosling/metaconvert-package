@@ -1644,7 +1644,9 @@
     # left to the help page: smd_to_cor = "lipsey_cooper" uses d/sqrt(d^2 + a), which is
     # bounded by construction, so every study stays in and the affected rows come back
     # as distinct values rather than the shared constant the old clamp produced.
-    if (any(saturated)) {
+    # (not inside convert_df() under a measure other than r and z, which reads no correlation:
+    # QH17 of the broad audit of 59f8bb0, hJ-05)
+    if (any(saturated) && !isTRUE(get0("cor_not_read", envir = .mcv_notices, ifnotfound = FALSE))) {
       .notify_once(
         "viechtbauer_biserial_out_of_range",
         # No count: .smd_to_cor() is called ONE ROW AT A TIME (via mapply in
@@ -1935,10 +1937,11 @@
   # rows is output-identical (checked branch by branch) and leaves the .d_j() warning
   # stream above untouched, since that call sits outside the filter on purpose.
   ok <- is.finite(nn) & nn >= 2 & !is.na(rec(paired_t))
-  out <- matrix(NA_real_, nrow = k, ncol = 8L)
+  # column 9, "crit": the quantile of the d and g intervals (interface I-A6)
+  out <- matrix(NA_real_, nrow = k, ncol = 9L)
   if (!any(ok)) {
     colnames(out) <- c("d", "var_d", "d_ci_lo", "d_ci_up",
-                       "g", "var_g", "g_ci_lo", "g_ci_up")
+                       "g", "var_g", "g_ci_lo", "g_ci_up", "crit")
     return(out)
   }
   res <- t(mapply(.single_group_pre_post_to_smd,
@@ -1954,7 +1957,7 @@
   out[ok, ] <- res
   storage.mode(out) <- "double"
   colnames(out) <- c("d", "var_d", "d_ci_lo", "d_ci_up",
-                     "g", "var_g", "g_ci_lo", "g_ci_up")
+                     "g", "var_g", "g_ci_lo", "g_ci_up", "crit")
   out
 }
 
@@ -2003,10 +2006,11 @@
   d_ci_up <- d_final + sqrt(vd_final) * qt(.975, n_exp + n_nexp - 2)
   g_ci_lo <- g_final - sqrt(vg_final) * qt(.975, n_exp + n_nexp - 2)
   g_ci_up <- g_final + sqrt(vg_final) * qt(.975, n_exp + n_nexp - 2)
+  crit <- suppressWarnings(qt(.975, n_exp + n_nexp - 2))   # interface I-A6
 
   res <- cbind(
     d_final, vd_final, d_ci_lo, d_ci_up,
-    g_final, vg_final, g_ci_lo, g_ci_up
+    g_final, vg_final, g_ci_lo, g_ci_up, crit
   )
 
   return(res)
@@ -2231,10 +2235,11 @@
   d_ci_up <- d + sqrt(var_d) * qt(.975, m)
   g_ci_lo <- g - sqrt(var_g) * qt(.975, m)
   g_ci_up <- g + sqrt(var_g) * qt(.975, m)
+  crit <- qt(.975, m)   # the quantile of both intervals (interface I-A6)
 
   res <- cbind(
     d, var_d, d_ci_lo, d_ci_up,
-    g, var_g, g_ci_lo, g_ci_up
+    g, var_g, g_ci_lo, g_ci_up, crit
   )
 
   return(res)
@@ -2251,7 +2256,8 @@
 #' @param r_pre_post pre-post correlation
 #' @param pre_post_to_smd method to use: "bonett" or "cooper"
 #'
-#' @return matrix with columns: d, var_d, d_ci_lo, d_ci_up, g, var_g, g_ci_lo, g_ci_up
+#' @return matrix with columns: d, var_d, d_ci_lo, d_ci_up, g, var_g, g_ci_lo, g_ci_up,
+#'   crit (the quantile of the two intervals, interface I-A6)
 #'
 #' @noRd
 # Sampling variance on the two conventions the package offers through `smd_var`, from
@@ -2337,7 +2343,8 @@
 
     res <- cbind(
       d = d, var_d = var_d, d_ci_lo = d_ci_lo, d_ci_up = d_ci_up,
-      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up
+      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up,
+      crit = suppressWarnings(qt(.975, n - 1))   # quantile of both intervals (I-A6)
     )
 
     return(res)
@@ -2371,7 +2378,8 @@
 
     res <- cbind(
       d = d, var_d = var_d, d_ci_lo = d_ci_lo, d_ci_up = d_ci_up,
-      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up
+      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up,
+      crit = suppressWarnings(qt(.975, n - 1))   # quantile of both intervals (I-A6)
     )
 
     return(res)
@@ -2398,7 +2406,8 @@
 
     res <- cbind(
       d = d, var_d = var_d, d_ci_lo = d_ci_lo, d_ci_up = d_ci_up,
-      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up
+      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up,
+      crit = suppressWarnings(qt(.975, n - 1))   # quantile of both intervals (I-A6)
     )
 
     return(res)
@@ -2443,7 +2452,8 @@
 
     res <- cbind(
       d = d, var_d = var_d, d_ci_lo = d_ci_lo, d_ci_up = d_ci_up,
-      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up
+      g = g, var_g = var_g, g_ci_lo = g_ci_lo, g_ci_up = g_ci_up,
+      crit = suppressWarnings(qt(.975, n - 1))   # quantile of both intervals (I-A6)
     )
 
     return(res)

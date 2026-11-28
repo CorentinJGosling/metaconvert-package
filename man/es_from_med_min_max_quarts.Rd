@@ -54,12 +54,15 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+from them but not that of the correlations, by about 10\% when the SD that
+standardizes the difference comes from 10 participants and by less than 2\% from 50}
 
 \item{reverse_med}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{med_to_mean}{Estimator of the means, \code{"luo"} (the default) or \code{"wan"} (see
-Details). The SDs do not depend on it}
+\item{med_to_mean}{Estimator of the means, \code{"luo"} (the default) or \code{"wan"}. Under
+\code{"wan"} the mean is less precise in large groups (see Details), and the SDs do not
+depend on it}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -98,6 +101,10 @@ depend on the size n of the group. With \code{"wan"}, it is that of Wan et al. (
 \deqn{mean_{luo} = w_1 \times \frac{min + max}{2} + w_2 \times \frac{q1 + q3}{2} + (1 - w_1 - w_2) \times med}
 \deqn{w_1 = \frac{2.2}{2.2 + n^{0.75}} \qquad w_2 = 0.7 - \frac{0.72}{n^{0.55}}}
 \deqn{mean_{wan} = \frac{min + 2 q1 + 2 med + 2 q3 + max}{8}}
+
+With \code{"wan"}, the minimum and the maximum keep the same weight whatever the size of the
+group, where \code{"luo"} lowers it as the group grows. In large groups the \code{"wan"} mean from
+the five numbers is therefore less precise than the mean from the quartiles alone.
 }
 
 \subsection{SDs}{

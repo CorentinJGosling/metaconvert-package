@@ -367,9 +367,13 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
   var_sem_exact <- sem^2 / (2 * df_sem)
 
   # icc > 1: no defensible variance (NA, not the old maximally-confident 0);
-  # icc == 1 exactly: the coherent degenerate case sem = 0, se = 0.
+  # icc == 1 exactly: the coherent degenerate case sem = 0, se = 0 in the same-sample regime
+  # (a residual mean square of 0). With an external icc_se the delta variance has the factor
+  # 1 / (1 - ICC), which has no finite value at 1 (an SE of 50 at 0.999999 for SD 10 and
+  # icc_se 0.01): NA, not an SEM known exactly from a reliability given with an SE (hG-11 of
+  # the broad audit of 59f8bb0).
   var_sem <- ifelse(!is.na(icc) & icc > 1, NA_real_,
-                    ifelse(!is.na(icc) & icc == 1, 0,
+                    ifelse(!is.na(icc) & icc == 1, ifelse(is.na(icc_se), 0, NA_real_),
                            ifelse(!is.na(icc_se), var_sem_delta, var_sem_exact)))
   sem_se <- sqrt(var_sem)
 
@@ -411,7 +415,8 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #'   `0.90` gives the MDC90 (z = 1.645), and the MDC67 of de Vet et al. (2011),
 #'   \eqn{\sqrt{2} \times SEM} with z = 1, is any level from 0.665 to 0.685, as in
 #'   [es_from_sdc()]. The level scales the SDC, its standard error and its rescaled interval,
-#'   and the interval around the SDC estimate itself stays at 95%
+#'   and the interval around the SDC estimate itself stays at 95%. A level below 0.5 is an
+#'   error
 #'
 #' @details
 #' The SDC is the smallest change in scores that can be detected beyond measurement error at
@@ -444,8 +449,10 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #'             sem_ci_lo = sem_res$sem_ci_lo, sem_ci_up = sem_res$sem_ci_up)
 compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 
-  if (!is.numeric(level) || length(level) != 1L || is.na(level) || level <= 0 || level >= 1) {
-    stop("`level` must be a single number in (0, 1)", call. = FALSE)
+  # a level below 0.5 is a critical value typed in place of the level, as .sdc_z() reads it
+  # (maintainer, QH11 of the broad audit of 59f8bb0, hG-07)
+  if (!is.numeric(level) || length(level) != 1L || is.na(level) || level < 0.5 || level >= 1) {
+    stop("`level` must be a single number of at least 0.5 and below 1", call. = FALSE)
   }
   if (missing(sem_se)) sem_se <- NA_real_
   if (missing(sem_ci_lo)) sem_ci_lo <- NA_real_
@@ -632,13 +639,11 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
                                       pi_type = "riley", n_measurements = NULL) {
 
   # case and spaces folded before the checks, as the other options (mM-01 of the audit of
-  # 2026-11-07)
-  method <- .fold_choice(method)
+  # 2026-11-07), and NULL or two values refused on one line that names the argument (hX-04 of
+  # the broad audit of 59f8bb0: an internal error of R)
+  method <- .validate_choice_argument(method, "method",
+                                      c("bonett", "raw", "hakstian_whalen", "fisher_tf"))
   pi_type <- .fold_choice(pi_type)
-  if (!method %in% c("bonett", "raw", "hakstian_whalen", "fisher_tf")) {
-    stop(paste0("'", method, "' not in tolerated values for the 'method' argument. ",
-                "Possible inputs are: 'bonett', 'raw', 'hakstian_whalen', 'fisher_tf'"))
-  }
   .check_pi_type(pi_type)
   if (identical(method, "fisher_tf")) .check_fisher_k(n_measurements)
 
@@ -974,11 +979,10 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #' }
 reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
                                       pi_type = "riley", n_measurements = NULL) {
-  method <- .fold_choice(method)       # case and spaces, as the other options (mM-01)
+  # case and spaces folded (mM-01), NULL or two values refused on one line (hX-04)
+  method <- .validate_choice_argument(method, "method",
+                                      c("bonett", "raw", "hakstian_whalen", "fisher_tf"))
   pi_type <- .fold_choice(pi_type)
-  if (!method %in% c("bonett", "raw", "hakstian_whalen", "fisher_tf")) {
-    stop("'method' must be 'bonett', 'raw', 'hakstian_whalen' or 'fisher_tf'.", call. = FALSE)
-  }
   .check_pi_type(pi_type)
   .check_int_only_rma(x, "reliability estimates")
   if (identical(method, "fisher_tf")) {
@@ -1059,8 +1063,8 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #' half a unit of its last printed decimal. A reported total alpha inside this band cannot
 #' be told apart from the stratified one.
 #'
-#' R does not keep trailing zeros, so a value printed 0.90 counts as one decimal and widens
-#' the band a little.
+#' R does not keep trailing zeros, so a value printed 0.90 counts as one decimal and an SD
+#' printed 3.0 counts as a whole number. Both widen the band.
 #'
 #' ## No standard error
 #' `alpha_stratified_se` is always `NA`, because the sampling variance depends on the
@@ -1129,10 +1133,15 @@ alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NUL
     out$mean_between_r <- (sd_total^2 - sum(sd^2)) / (2 * pairs)
     # half a unit in the last printed decimal of every input, in the direction that moves
     # the result: stratified alpha rises with the subscale alphas and the total SD and falls
-    # with the subscale SDs
+    # with the subscale SDs. An SD stored as a whole number is an SD printed without
+    # decimals, so it moves by 0.5 (.print_pad()): .count_decimals() reads it as printed to
+    # one decimal, a move of 0.05, and the band of SDs printed 3, 5, 4... was five times too
+    # narrow (hG-04 of the broad audit of 59f8bb0, the rule of nD-01). The alphas keep
+    # .count_decimals(): a coefficient stored as 0 or 1 is not printed without decimals.
     h <- function(v) 0.5 * 10^(-vapply(v, .count_decimals, integer(1)))
-    lo <- strat(alpha - h(alpha), sd + h(sd), sd_total - h(sd_total))
-    hi <- strat(pmin(alpha + h(alpha), 1), pmax(sd - h(sd), 0), sd_total + h(sd_total))
+    lo <- strat(alpha - h(alpha), sd + .print_pad(sd), sd_total - .print_pad(sd_total))
+    hi <- strat(pmin(alpha + h(alpha), 1), pmax(sd - .print_pad(sd), 0),
+                sd_total + .print_pad(sd_total))
     out$alpha_stratified_lo <- lo
     out$alpha_stratified_hi <- hi
   }

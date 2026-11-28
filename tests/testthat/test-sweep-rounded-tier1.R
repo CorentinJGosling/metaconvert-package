@@ -9,7 +9,9 @@
 ##  G2 2x2 tables with and without an empty cell, the chi-square or the phi printed (V48, V5, V7);
 ##  G3 a user mean difference or OR with its SE and its interval printed at p decimals (V4, V11
 ##     at Tier 1; A6 is Tier 2's sweep);
-##  G6 a reported SEM, SDC, SD of the differences or limits of agreement beside the scale SD (V56).
+##  G6 a reported SEM, SDC, SD of the differences or limits of agreement beside the scale SD (V56);
+##  G7 plotted SD and SE bars with both ends, narrow enough to show one end at the mean by rounding
+##     (V63 and its sister of an end at the plotted mean, fB-03 of the verification of 2026-11-22).
 ## Three generators approach the bounds that G1 and G3 never reach (audit of the diff
 ## 0e78fae..0222fd2, jB-10: the pads of V28, V67 (c) and V3 could be removed without the sweep
 ## failing):
@@ -20,6 +22,13 @@
 ##  G3b a mean difference printed one decimal finer than its interval, its lower bound a little
 ##     under half a unit of the interval's last decimal below it (V3: a value outside its interval
 ##     as printed).
+## One generator pins the levels of V30, which G1 almost never reaches (broad audit of 59f8bb0,
+## hC-07: the sweep passed with the threshold of V30 lowered from 3 to 2 significant digits):
+##  G1t a baseline SD repeated at the endpoint by construction, on one group or both, with 1 to 4
+##     significant digits at the row's precision, each row against the decided level (one group
+##     needs 4 for the alarm since QH3 of 2026-11-22, both groups 3). A guard
+##     pin: the rule holds on 59f8bb0, and the block fails on a copy of the tree with the threshold
+##     lowered (audit/2026-11-16-audit-large/fix/K3/).
 ## Every message of .validate_input_data() is read: a tagged one, or one setting a value to
 ## missing, fails the sweep, and so does the note of an asymmetric interval (V4) on the
 ## intervals of G3 printed in integers or to two decimals (on one decimal the triplet is read at
@@ -202,6 +211,37 @@ skip_on_cran()
              md_ci_lo = round(md - stats::runif(k, 0.35, 0.45) * u, p),
              md_ci_up = round(md + stats::runif(k, 3, 8) * u, p), n_exp = 50, n_nexp = 50)
 }
+# G1t: a baseline SD repeated at the endpoint by construction, on one group or on both, printed in
+# integers, to one or to two decimals, with 1, 2 or 3 significant digits at the row's precision
+# (broad audit of 59f8bb0, hC-07: G1 almost never draws a tie of 2 significant digits, and the sweep
+# passed with the threshold of V30 lowered from 3 to 2). The level each row must get is the decided
+# rule (Q9, QI = A, jB-07, QH3): a tie on one group is read only at 2 decimals or more; [INFO] when
+# every tied SD has fewer than 3 significant digits (both groups) or fewer than 4 (one group, the
+# maintainer's QH3 = A of 2026-11-22, hC-06), [UNUSUAL] otherwise. The means move between the two
+# time points (a repeated mean is not part of this generator).
+.rnd_g1t <- function() {
+  # tied SD values per precision, with their significant digits at that precision (a stored 5 at
+  # one decimal is 5.0, two digits)
+  ties <- list(`0` = list(v = c(4, 12, 123), sig = c(1, 2, 3)),
+               `1` = list(v = c(5, 3.7, 12.3), sig = c(2, 2, 3)),
+               `2` = list(v = c(0.07, 0.85, 1.25, 12.34), sig = c(1, 2, 3, 4)))
+  # the second group's tie, one printing unit above: the same number of significant digits
+  rows <- list()
+  for (p in 0:2) for (j in seq_along(ties[[as.character(p)]]$v)) for (arms in c("one", "both")) {
+    u <- 10^(-p); v <- ties[[as.character(p)]]$v[j]; sg <- ties[[as.character(p)]]$sig[j]
+    # the means of the row at exactly p decimals (none ends in 0, which a stored value loses)
+    m <- switch(as.character(p), `0` = c(20, 23, 21, 22), `1` = c(20.4, 23.4, 21.1, 22.6),
+                `2` = c(2.04, 2.34, 2.11, 2.26))
+    rows[[length(rows) + 1]] <- data.frame(
+      study_id = sprintf("g1t_%d_%d_%s", p, j, arms), n_exp = 30, n_nexp = 30,
+      mean_pre_exp = m[1], mean_exp = m[2], mean_pre_nexp = m[3], mean_nexp = m[4],
+      mean_pre_sd_exp = v, mean_sd_exp = v,
+      mean_pre_sd_nexp = round(v + u, p),
+      mean_sd_nexp = round(if (arms == "both") v + u else v + 2 * u, p),
+      expect = if (arms == "one" && p < 2) "none" else if (sg < (if (arms == "one") 4 else 3)) "INFO" else "UNUSUAL")
+  }
+  do.call(rbind, rows)
+}
 # G6: the SEM a reported value gives beside the scale SD, the two printed at p decimals
 .rnd_g6 <- function(p) {
   set.seed(20261110 + p)
@@ -219,11 +259,50 @@ skip_on_cran()
              n_sample = 60, sem_basis = "test_retest")
 }
 
+# G7: plotted error bars of correct data, both ends printed at p decimals, the half-width from 0.55 to
+# 4 printing units (third correction round of the broad audit of 59f8bb0, fB-03: a bar with one end
+# at the plotted mean and the other not is named, and a bar narrower than one unit can show one end at
+# the mean by rounding alone). SD and SE bars of plotted means, SE bars of plotted ANCOVA means.
+.rnd_g7 <- function(p) {
+  set.seed(20261122 + p)
+  k <- 150; u <- 10^(-p)
+  m1 <- stats::runif(k, 5, 20); m2 <- m1 - stats::runif(k, 0.5, 2)
+  h1 <- stats::runif(k, 0.55, 4) * u; h2 <- stats::runif(k, 0.55, 4) * u
+  typ <- rep(c("plot_mean_sd", "plot_mean_se", "plot_ancova_mean_se"), length.out = k)
+  d <- data.frame(study_id = paste0("g7_", 1:k), n_exp = 30, n_nexp = 30)
+  for (cc in c("plot_mean_exp", "plot_mean_nexp", "plot_ancova_mean_exp", "plot_ancova_mean_nexp",
+               paste0(rep(unique(typ), each = 4), c("_lo_exp", "_up_exp", "_lo_nexp", "_up_nexp")))) d[[cc]] <- NA_real_
+  for (i in seq_len(k)) {
+    mc <- if (typ[i] == "plot_ancova_mean_se") "plot_ancova_mean" else "plot_mean"
+    d[i, paste0(mc, "_exp")] <- round(m1[i], p); d[i, paste0(mc, "_nexp")] <- round(m2[i], p)
+    d[i, paste0(typ[i], "_lo_exp")] <- round(m1[i] - h1[i], p); d[i, paste0(typ[i], "_up_exp")] <- round(m1[i] + h1[i], p)
+    d[i, paste0(typ[i], "_lo_nexp")] <- round(m2[i] - h2[i], p); d[i, paste0(typ[i], "_up_nexp")] <- round(m2[i] + h2[i], p)
+  }
+  d$cov_outcome_r <- ifelse(typ == "plot_ancova_mean_se", 0.5, NA)
+  d$n_cov_ancova <- ifelse(typ == "plot_ancova_mean_se", 1, NA)
+  d
+}
+
+test_that("fB-03, sweep G7: correct plotted bars printed in integers or decimals raise no Tier-1 alarm", {
+  for (p in 0:2) .rnd_expect_none(.rnd_run(.rnd_g7(p), "md"), sprintf("G7, %d decimals", p))
+})
+
 test_that("sweep G1: correct sum scores printed in integers or decimals raise no arithmetic Tier-1 alarm (V30 included, kM-11)", {
   for (p in 0:2) {
     d <- .rnd_g1(p)
     .rnd_expect_none(.rnd_run(d, "md"), sprintf("G1, %d decimals", p), data = d)
   }
+})
+
+test_that("hC-07, sweep G1t: a baseline SD repeated at the endpoint gets the decided level, whatever its digits and precision (V30)", {
+  d <- .rnd_g1t()
+  iv <- .rnd_run(d[, setdiff(names(d), "expect")], "md")
+  got <- ifelse(grepl("[UNUSUAL] Baseline SD copied", iv, fixed = TRUE), "UNUSUAL",
+                ifelse(grepl("[INFO] Baseline SD repeated", iv, fixed = TRUE), "INFO", "none"))
+  expect_identical(got, d$expect, info = paste(sprintf("%s: %s, expected %s", d$study_id, got, d$expect)[got != d$expect],
+                                               collapse = " | "))
+  # and no other alarm on these correct rows (the [UNUSUAL] of 3 significant digits is the decided one)
+  .rnd_expect_none(iv, "G1t", data = d)
 })
 
 test_that("sweep G1x, G1y: samples at the bounds of V67 (c) and V28, printed in integers or decimals, raise no arithmetic alarm (jB-10)", {

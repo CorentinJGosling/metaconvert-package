@@ -10,7 +10,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -79,8 +81,10 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 
   es$md <- ifelse(reverse_md, -md, md)
   es$md_se <- ifelse(!is.na(es$md), md_sd * sqrt(1 / n_exp + 1 / n_nexp), NA)
-  es$md_ci_lo <- ifelse(!is.na(es$md), es$md - qt(.975, n_exp + n_nexp - 2) * es$md_se, NA)
-  es$md_ci_up <- ifelse(!is.na(es$md), es$md + qt(.975, n_exp + n_nexp - 2) * es$md_se, NA)
+  md_crit <- qt(.975, n_exp + n_nexp - 2)
+  es$md_ci_lo <- ifelse(!is.na(es$md), es$md - md_crit * es$md_se, NA)
+  es$md_ci_up <- ifelse(!is.na(es$md), es$md + md_crit * es$md_se, NA)
+  es <- .ci_crit_set(es, "md", md_crit)   # interface I-A6
 
   return(es)
 }
@@ -96,8 +100,12 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function converts the standard error of the mean difference into an SD (Cochrane
@@ -132,15 +140,27 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' @examples
 #' es_from_md_se(md = 4, md_se = 2, n_exp = 20, n_nexp = 22)
 es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
-                          smd_var = "borenstein", reverse_md) {
+                          smd_var = "borenstein", reverse_md, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
-  .recycle_present_args(c("md", "md_se", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
+  .recycle_present_args(c("md", "md_se", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md",
+                          "n_sample"),
                         environment(), "es_from_md_se")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
   reverse_md[is.na(reverse_md)] <- FALSE
+  # n_sample with one group size gives the other (.fill_one_arm()): the row is the study
+  # written with its two sizes, whose md interval is on t, not the one of a row without
+  # sizes (second round of the broad audit of 59f8bb0, gF-01). n_sample alone is not split.
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
 
   md_se <- .positive_or_na(md_se)
   md_sd <- md_se / sqrt(1 / n_exp + 1 / n_nexp)
@@ -150,6 +170,9 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
     n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_md = reverse_md
   )
+  # the md and the SE the study reports need no group size (hE-03, .md_from_reported_se())
+  es <- .md_from_reported_se(es, ifelse(reverse_md, -md, md), md_se,
+                             use = is.na(n_exp) | is.na(n_nexp))
 
   es$info_used <- "md_se"
 
@@ -168,7 +191,9 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
@@ -247,7 +272,9 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details

@@ -9,7 +9,7 @@ es_from_sd_reliability(
   reliability,
   n_sample,
   k,
-  reliability_type = c("icc", "alpha", "omega"),
+  reliability_type = "icc",
   icc_type,
   alpha_type,
   omega_matrix,
@@ -33,8 +33,8 @@ It is the k of \code{sem_df = "nk"} and of the conversion of an average-measures
 label such as \code{"ICC(2,3)"} gives k when it is missing. A different \code{k}, or an
 average-measures ICC without any k, gives \code{NA} with a warning}
 
-\item{reliability_type}{\code{"icc"}, \code{"alpha"} or \code{"omega"}, with case and surrounding
-spaces ignored}
+\item{reliability_type}{\code{"icc"} (the default), \code{"alpha"} or \code{"omega"}, with case and
+surrounding spaces ignored}
 
 \item{icc_type}{Type of the ICC, as in \code{\link[=es_from_icc]{es_from_icc()}}, absolute agreement by default}
 

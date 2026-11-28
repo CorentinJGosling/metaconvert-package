@@ -130,7 +130,12 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
                                    alpha_to_es = "bonett",
                                    alpha_se_source = "closed_form") {
 
-  alpha_se_source <- match.arg(.fold_choice(alpha_se_source), c("closed_form", "reported"))
+  # the two options checked under their own names, a vector or NULL included (hX-04 of the
+  # broad audit of 59f8bb0: two values stopped on an internal error of R or of match.arg())
+  alpha_se_source <- .validate_choice_argument(alpha_se_source, "alpha_se_source",
+                                               c("closed_form", "reported"))
+  alpha_to_es <- .validate_choice_argument(alpha_to_es, "alpha_to_es",
+                                           c("bonett", "raw", "hakstian_whalen"))
 
   len <- length(cronbach_alpha)
   if (missing(n_sample)) n_sample <- rep(NA, len)
@@ -179,11 +184,7 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   ci_lo[!is.na(ci_lo) & ci_lo > 1] <- NA_real_
   ci_up[!is.na(ci_up) & ci_up > 1] <- NA_real_
 
-  alpha_to_es <- .fold_choice(alpha_to_es)      # case and spaces, as convert_df() (Q5)
-  if (!alpha_to_es %in% c("bonett", "raw", "hakstian_whalen")) {
-    stop(paste0("'", alpha_to_es, "' not in tolerated values for the 'alpha_to_es' argument. ",
-                "Possible inputs are: 'bonett', 'raw', 'hakstian_whalen'"))
-  }
+  # alpha_to_es was checked, folded, at the top
 
   # P16: per-element guards. alpha > 1 is impossible (V11 upper bound), n <= 2 makes
   # the SE denominator (n - 2) non-positive, and a single item (k < 2) leaves alpha

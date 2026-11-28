@@ -15,6 +15,10 @@
 #      row pools them, and the columns it does not govern are untouched. The table itself is
 #      checked against the routes: every registered flag that a route reads beside an arm
 #      column pool_arms() combines is in it (jC-08: a flag removed from the table passed).
+#  (3) The reader of the checks after the computation (.route_reversed()) takes the flag of the
+#      ratio the logistic-regression route read on the row, as the route recorded it (fF-01 of
+#      the verification of 2026-11-22: a copy of the route's rule read 'reverse_or' beside an
+#      odds ratio of 0 or an infinite one, which the route does not read).
 skip_on_cran()
 
 q <- function(e) suppressWarnings(suppressMessages(e))
@@ -116,13 +120,21 @@ test_that("direction sweep: every reverse_* flag of every exported route gives t
     arm <- rev[grepl("_(exp|nexp)$", rev)]
     cmp <- setdiff(rev, arm)
     for (r in cmp) {
-      a2 <- a; a2[[r]] <- TRUE
+      # A route that reads an odds ratio or a risk ratio (es_from_logreg_t()) takes the flag of the
+      # ratio it reads (QH9 of the broad audit of 59f8bb0, 2026-11-22): each of the two flags is read
+      # with the inputs of its own ratio only, so a flag that ignores its ratio is still seen
+      a_r <- a; base_r <- base; est_r <- est
+      if (all(c("reverse_or", "reverse_rr") %in% rev) && r %in% c("reverse_or", "reverse_rr")) {
+        a_r <- a[setdiff(names(a), if (r == "reverse_rr") c("or", "logor") else c("rr", "logrr"))]
+        base_r <- call1(fn, a_r); est_r <- est_of(base_r)
+      }
+      a2 <- a_r; a2[[r]] <- TRUE
       b <- call1(fn, a2)
       n_flags <- n_flags + 1L
       if (r %in% sign_only) {
-        for (k in est) expect_true(sign(b[[k]][1]) == -sign(base[[k]][1]), info = paste(fn, r, k))
+        for (k in est_r) expect_true(sign(b[[k]][1]) == -sign(base_r[[k]][1]), info = paste(fn, r, k))
       } else {
-        p <- mirror_problems(base, b, est)
+        p <- mirror_problems(base_r, b, est_r)
         if (length(p)) problems <- c(problems, paste(fn, r, paste(p, collapse = " | ")))
       }
     }
@@ -244,4 +256,38 @@ test_that("direction sweep: pool_arms() pools a statistic only when its directio
     }
   }
   expect_equal(n_rules, 2L * length(.pool_direction_cols("exp")))
+})
+
+test_that("direction sweep: the post-computation checks read the flag the logistic-regression route read (fF-01)", {
+  # (3) of the third round of the broad audit of 59f8bb0 (verification of 2026-11-22, fF-01): the
+  # reader of the checks after the computation (.route_reversed(), B5's side and D2's table) takes
+  # the flag of the ratio es_from_logreg_t() read on the row, from the route's record
+  # (attr(<metaConvert>, "logreg_ratio_read")), on every arrangement of the two ratios, the
+  # degenerate cells kept under correct_inputs = FALSE included: the flag is reversed by the reader
+  # exactly where the route's estimate is the mirror of the one without the flag
+  cells <- list(or_only = list(or = 2), rr_only = list(rr = 1.5), both = list(or = 2, rr = 1.5),
+                logor_only = list(logor = log(2)), rr_or_zero = list(rr = 1.5, or = 0),
+                rr_or_inf = list(rr = 1.5, or = Inf), rr_logor_minf = list(rr = 1.5, logor = -Inf))
+  est_lr <- function(o) {
+    fr <- Filter(function(f) "info_used" %in% names(f) && identical(as.character(f$info_used[1]), "logreg_t"),
+                 unclass(o))[[1]]
+    v <- c(fr$logor[1], fr$logrr[1])
+    v[is.finite(v)][1]
+  }
+  n_cases <- 0L
+  for (k in names(cells)) for (fl in c("reverse_or", "reverse_rr")) {
+    d0 <- data.frame(c(list(study_id = "a", n_exp = 100, n_nexp = 100, n_cases = 40, n_controls = 160,
+                            logreg_t = 2.5), cells[[k]]))
+    d1 <- d0; d1[[fl]] <- TRUE
+    o0 <- q(convert_df(d0, measure = "logor", correct_inputs = FALSE, verbose = FALSE))
+    o1 <- q(convert_df(d1, measure = "logor", correct_inputs = FALSE, verbose = FALSE))
+    e0 <- est_lr(o0); e1 <- est_lr(o1)
+    if (!length(e0) || !length(e1) || is.na(e0) || is.na(e1)) next
+    n_cases <- n_cases + 1L
+    route_rev <- isTRUE(all.equal(e1, -e0, tolerance = 1e-9)) && abs(e0) > 1e-12
+    read_rev <- .route_reversed("logreg_t", attr(o1, "raw_data"), 1L,
+                                ratio_read = attr(o1, "logreg_ratio_read"))
+    expect_identical(read_rev, route_rev, info = paste(k, fl))
+  }
+  expect_gt(n_cases, 10)
 })

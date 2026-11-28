@@ -19,7 +19,8 @@ Details)}
 \code{0.90} gives the MDC90 (z = 1.645), and the MDC67 of de Vet et al. (2011),
 \eqn{\sqrt{2} \times SEM} with z = 1, is any level from 0.665 to 0.685, as in
 \code{\link[=es_from_sdc]{es_from_sdc()}}. The level scales the SDC, its standard error and its rescaled interval,
-and the interval around the SDC estimate itself stays at 95\%}
+and the interval around the SDC estimate itself stays at 95\%. A level below 0.5 is an
+error}
 }
 \value{
 A data.frame with the SDC, its standard error and 95\% CI.

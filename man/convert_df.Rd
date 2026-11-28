@@ -77,8 +77,9 @@ computed separately. If \code{FALSE}, the two kinds of input data are treated al
 \item{max_asymmetry}{Tolerance for the asymmetry of a reported 95\% CI, the difference
 between its two half-widths in percent of their mean, on the log scale for a ratio
 (default 50). An interval more asymmetric than this and than the rounding of its printed
-values allows is flagged, never modified. The intervals of an ICC, an SEM and an SDC are
-not checked, because their exact form is asymmetric}
+values allows is flagged, never modified. The intervals of a Cronbach's alpha, a
+McDonald's omega, an ICC, an SEM and an SDC are not checked, because their usual forms
+are asymmetric}
 
 \item{hierarchy}{Order of preference of the methods when \code{es_selected = "hierarchy"},
 as method names separated by \code{">"} (see Details). The names are those of the
@@ -109,8 +110,11 @@ Fisher's z of its own correlation (see \code{\link[=es_from_cohen_d]{es_from_coh
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from
-50. The standardizer is set by \code{smd_denom}}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+from them but not that of the correlations, by about 10\% when the SD that
+standardizes the difference comes from 10 participants and by less than 2\% from 50.
+The standardizer is set by \code{smd_denom}, and under \code{"glass_robust"} this option has
+no effect}
 
 \item{smd_denom}{SD that standardizes a mean difference between two groups.
 \code{"pooled"} (the default) gives Cohen's d or Hedges' g, \code{"glass"} (also \code{"control"})
@@ -194,12 +198,16 @@ SE under a floor effect (see \code{\link[=es_from_sem]{es_from_sem()}})}
 
 \item{med_to_mean}{Estimator of the mean of a group reported as a median with
 quartiles or a range. \code{"luo"} (the default) uses Luo et al. (2018). \code{"wan"} uses
-Wan et al. (2014), and Hozo et al. (2005) for a range. The SD is that of Wan et al.
-(2014) either way (see \code{\link[=es_from_med_quarts]{es_from_med_quarts()}})}
+Wan et al. (2014), and Hozo et al. (2005) for a range. Under \code{"wan"} the mean from the
+five numbers keeps a fixed weight on the minimum and the maximum, so in large groups
+it is less precise than the mean from the quartiles (see
+\code{\link[=es_from_med_min_max_quarts]{es_from_med_min_max_quarts()}}). The SD is that of Wan et al. (2014) either way (see
+\code{\link[=es_from_med_quarts]{es_from_med_quarts()}})}
 
 \item{correct_inputs}{If \code{TRUE} (the default), invalid input values (a negative SD,
 inverted CI bounds...) are set to \code{NA} before the calculations. With \code{FALSE}, they
-are kept and flagged}
+are kept and flagged. An infinite value is never used in a calculation, whatever this
+setting}
 
 \item{flag_options}{Named list of thresholds of the quality flags (see
 \code{\link[=summary.metaConvert]{summary.metaConvert()}}). The options of the checks of the input data have an
@@ -325,7 +333,8 @@ With \code{es_selected = "auto"}, the methods are ranked as follows
 \item ANOVA/Student's t-test/point biserial correlation statistics
 \item Linear regression estimates
 \item Mean difference values
-\item Quartiles/median/maximum values
+\item Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
+range
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
@@ -350,7 +359,8 @@ With \code{es_selected = "auto"}, the methods are ranked as follows
 \item ANOVA/Student's t-test/point biserial correlation
 \item Linear regression estimates
 \item Mean difference values
-\item Quartiles/median/maximum values
+\item Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
+range
 \item Post-test means extracted from a plot
 \item Adjusted (ANCOVA) estimates and the user's adjusted effect size value
 \item Odds ratio value
@@ -432,7 +442,8 @@ mean difference.
 \item ANOVA/Student's t-test/point biserial correlation
 \item Linear regression estimates
 \item Mean difference values
-\item Quartiles/median/maximum values
+\item Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
+range
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test, and within-group d or g values reported by the study
@@ -450,6 +461,11 @@ mean difference.
 \item Paired t-test statistic of the group (no mean difference)
 \item Within-group d or g value reported by the study (no mean difference)
 }
+
+When a row gives both the pre-test and post-test means and the mean changes, the mean
+changes come first under md and mdw, and under d, g, dw and gw when the standardizer is
+\code{"morris_dz"}, because their standard error needs no pre-post correlation. These orders
+also rank the methods a user hierarchy does not name.
 }
 
 \subsection{Variability ratios (\code{measure=c("logvr", "logcvr")})}{
@@ -495,6 +511,40 @@ the control rate is taken from the sample when \code{baseline_rate} is not given
 }
 }
 
+\subsection{Standard error of measurement (\code{measure=c("sem")})}{
+\enumerate{
+\item SEM value
+\item SDC value, converted into an SEM
+\item SD of the differences between two measurements, or limits of agreement
+\item SD of the scores and ICC
+\item SD of the scores and Cronbach's alpha
+\item SD of the scores and McDonald's omega
+}
+
+No effect size entered by the user is read under this measure
+}
+
+\subsection{Partial correlation (\code{measure=c("rp", "zp")})}{
+\enumerate{
+\item User's input effect size value
+\item t-value of a regression coefficient
+\item Regression coefficient with its standard error
+\item Regression coefficient with its 95\% CI
+\item Regression coefficient with its p-value
+}
+}
+
+\subsection{Proportion (\code{measure=c("prop")})}{
+\enumerate{
+\item User's input effect size value
+\item Proportion
+\item Number of cases
+}
+
+Under alpha, omega and icc, the user's input value comes before the coefficient of the
+study. Under hr, the crude effect size entered by the user comes before the adjusted one.
+}
+
 }
 
 \subsection{Hierarchy given by the user}{
@@ -528,6 +578,10 @@ the group size, then the CI.
 
 The \code{info_used} column then names the method of the least direct kind used, such as
 \code{means_se_pre_post} when an SE was converted
+
+The group sizes are read as that method reads them. For two groups, a method from SEs
+takes a missing group size from \code{n_sample} minus the other group when at least two
+participants are left, and a method from CIs needs both sizes.
 }
 
 \subsection{Within-group d or g reported by a study}{

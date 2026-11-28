@@ -103,7 +103,11 @@
   big <- !is.na(lv) & lv > 1
   lv[big] <- lv[big] / 100
   lv[blank] <- 0.95
-  ok <- !is.na(lv) & lv > 0 & lv < 1
+  # A level below 50% is no confidence level of an SDC: it is the critical value or the
+  # multiplier typed in place of the level (1.96, 1.645, 2.77, read as 1.96% and giving an SEM
+  # 56 to 80 times too large), so it gives no z (maintainer, QH11 of the broad audit of
+  # 59f8bb0, hG-07). The input check names it, compute_sdc() and sem_backtransform() refuse it.
+  ok <- !is.na(lv) & lv >= 0.5 & lv < 1
   z <- rep(NA_real_, length(lv))
   z[ok] <- stats::qnorm(1 - (1 - lv[ok]) / 2)
   z[ok & lv >= 0.665 & lv <= 0.685] <- 1
@@ -333,7 +337,8 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
 #' @param sdc Smallest detectable change, in the units of the instrument
 #' @param sdc_level Confidence level of the SDC, 95, 90 or 67 (or 0.95, 0.90, 0.67). The
 #'   MDC67 is \eqn{\sqrt{2} \times SEM}, so 67 and 68 are read as z = 1. A missing level is
-#'   read as 95%, and `summary(flags = TRUE)` says so
+#'   read as 95%, and `summary(flags = TRUE)` says so. A level below 50%, such as 1.96 typed
+#'   in place of 95, gives no SEM
 #' @param sdc_ci_lo,sdc_ci_up Bounds of the 95% confidence interval of the SDC (optional),
 #'   rescaled with it
 #' @return As [es_from_sem()], with `info_used = "sdc"`
@@ -434,8 +439,8 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #'   It is the k of `sem_df = "nk"` and of the conversion of an average-measures ICC. A
 #'   label such as `"ICC(2,3)"` gives k when it is missing. A different `k`, or an
 #'   average-measures ICC without any k, gives `NA` with a warning
-#' @param reliability_type `"icc"`, `"alpha"` or `"omega"`, with case and surrounding
-#'   spaces ignored
+#' @param reliability_type `"icc"` (the default), `"alpha"` or `"omega"`, with case and
+#'   surrounding spaces ignored
 #' @param icc_type Type of the ICC, as in [es_from_icc()], absolute agreement by default
 #' @param alpha_type,omega_matrix,omega_type Type of the coefficient, as in
 #'   [es_from_cronbach_alpha()] and [es_from_omega()], optional. A coefficient that is not
@@ -519,7 +524,7 @@ es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log"
 #' es_from_sd_reliability(scale_sd = 5.4, reliability = 0.87, n_sample = 1562, k = 10,
 #'                        reliability_type = "alpha")
 es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
-                                   reliability_type = c("icc", "alpha", "omega"),
+                                   reliability_type = "icc",
                                    icc_type, alpha_type, omega_matrix, omega_type,
                                    retest_mean_diff,
                                    sem_to_es = "log", sem_df = "n") {
@@ -527,9 +532,13 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
   sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)
   # case and spaces folded before the check, as the other options (mM-01 of the audit of
-  # 2026-11-07); the default, the vector of the three choices, goes to match.arg() as is
-  if (length(reliability_type) == 1L) reliability_type <- .fold_choice(reliability_type)
-  reliability_type <- match.arg(reliability_type)
+  # 2026-11-07); two values or NULL are refused on one line that names the argument, as the
+  # *_to_es options (hX-04 of the broad audit of 59f8bb0: match.arg() said "'arg' must be of
+  # length 1"). The default is "icc", one value, so the usage line of the help page is a call
+  # that runs as printed (it showed the vector of the three choices, which this check refuses;
+  # decision gE-03 = A of 2026-11-17)
+  reliability_type <- .validate_choice_argument(reliability_type, "reliability_type",
+                                                c("icc", "alpha", "omega"))
   if (missing(n_sample)) n_sample <- NA_real_
   if (missing(k)) k <- NA_real_
   # a size given as text or as a factor stops, naming the argument (jH-03): a factor k was
@@ -629,7 +638,7 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
 #'   refused, as in [sdc_mic_probability()]
 #' @param ci_lo,ci_up Confidence bounds on the analysis scale, when `x` is numeric
 #' @param level Confidence level of the SDC, 0.95 (the default), 0.90, or 0.67 for the MDC67
-#'   (\eqn{\sqrt{2} \times SEM}). Percentages are accepted
+#'   (\eqn{\sqrt{2} \times SEM}). Percentages are accepted, and a level below 50% is an error
 #' @param sem_to_es Analysis scale of the estimates, as passed to [convert_df()], `"log"`
 #'   (the default) or `"raw"`
 #' @inheritParams reliability_backtransform
@@ -673,9 +682,17 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
   .sem_check_args(sem_to_es, "n")
   .check_pi_type(pi_type)
   if (is.null(z)) {
-    z <- .sdc_z(level)
+    # a missing level is not read as the 95% default of the sdc_level column here: the
+    # argument has its own default, so NA (or an empty text) is a level not given (hX-04 of
+    # the broad audit of 59f8bb0: it was read as 95% without a word)
+    blank <- length(level) == 1L && (is.na(level) ||
+                                       (is.character(level) && !nzchar(trimws(level))))
+    # (.sdc_z() names the column 'sdc_level' when it cannot read a text: the error below
+    # names the argument instead)
+    z <- if (blank) NA_real_ else suppressWarnings(.sdc_z(level))
     if (length(z) != 1L || is.na(z))
-      stop("'level' must be a single confidence level in (0, 1) or a percentage.", call. = FALSE)
+      stop("'level' must be a single confidence level of at least 0.5 and below 1, or the same as a percentage.",
+           call. = FALSE)
   } else if (!(is.numeric(z) && length(z) == 1L && is.finite(z) && z > 0)) {
     stop("'z' must be a single positive number (the critical value of the SDC).", call. = FALSE)
   }

@@ -26,7 +26,7 @@ es_from_linreg_b_se(
 \item{n_sample}{Total number of participants}
 
 \item{n_covariates}{Number of covariates in the model, not counting the predictor of
-interest}
+interest, 0 when missing}
 
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
 value given under another formula is not used, with a warning}

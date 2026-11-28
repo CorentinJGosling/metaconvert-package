@@ -13,7 +13,7 @@ es_from_rd_pval(
   n_cases,
   n_controls,
   n_sample,
-  reverse_rd_pval
+  reverse_rd
 )
 }
 \arguments{
@@ -36,7 +36,7 @@ computation}
 
 \item{n_sample}{Total number of participants, not used in the computation}
 
-\item{reverse_rd_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
+\item{reverse_rd}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
