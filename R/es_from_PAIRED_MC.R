@@ -17,7 +17,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -158,7 +160,9 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -166,6 +170,8 @@ es_from_mean_change_sd <- function(mean_change_exp, mean_change_sd_exp,
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
 #' @param reverse_mean_change If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function converts the standard error of each mean change into an SD, then computes
@@ -214,16 +220,25 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    pre_post_to_smd = "cooper",
                                    pool_sd = FALSE,
-                                   reverse_mean_change) {
+                                   reverse_mean_change, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_change_exp", "mean_change_se_exp", "mean_change_nexp",
                           "mean_change_se_nexp", "r_pre_post_exp", "r_pre_post_nexp",
                           "n_exp", "n_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
-                          "pool_sd", "reverse_mean_change"),
+                          "pool_sd", "reverse_mean_change", "n_sample"),
                         environment(), "es_from_mean_change_se")
+  # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_change_exp))
@@ -287,7 +302,9 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
 #'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
 #'   raises a warning and does not change the computation
@@ -429,7 +446,9 @@ es_from_mean_change_ci <- function(mean_change_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)

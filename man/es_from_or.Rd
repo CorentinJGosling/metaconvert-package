@@ -29,17 +29,17 @@ es_from_or(
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
-Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}. With one
-group size, or with one of \code{n_cases} and \code{n_controls}, it gives the other one for the
-standard error and for the conversion into a risk ratio}
+\item{n_sample}{Total number of participants, read alone as two groups of equal size by
+\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
+sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
+group size and the missing number of cases or controls}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
 2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
-\code{or_to_rr = "grant"}, the risk difference and the NNT. It gives no standard error, so
-\code{n_cases} and \code{n_controls} are needed beside it. It is never derived from other columns}
+\item{baseline_risk}{Proportion of cases in the non-exposed group, never derived from other
+columns. It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT, which also
+need the margins that give the standard error (see Standard error)}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -82,13 +82,16 @@ The function computes the standard error of the log odds ratio, then the risk ra
 \code{\link[=es_from_or_se]{es_from_or_se()}}.
 \subsection{Standard error}{
 
-With \code{n_exp} and \code{n_nexp} beside \code{n_cases} or \code{n_controls}, the four margins determine
-the 2x2 table, and the standard error is the Woolf standard error of that table.
+When the margins give the two group sizes and the number of cases or controls, the 2x2
+table is determined, and the standard error is the Woolf standard error of that table.
 
 Otherwise the function averages the variance of the log odds ratio over every 2x2 table
 compatible with the odds ratio and the numbers of cases and controls (Gosling et al.,
 2023). Near-empty tables, with a very large variance, count as much as plausible ones,
 so this standard error is too wide and the study gets too little weight.
+
+Above 100 million cases this average is not computed. The row then has no standard error
+and no estimate that can be pooled, and a warning says so.
 
 Prefer \code{\link[=es_from_or_se]{es_from_or_se()}}, \code{\link[=es_from_or_ci]{es_from_or_ci()}} or \code{\link[=es_from_or_pval]{es_from_or_pval()}} whenever the study
 reports a standard error, a confidence interval or a p-value. \code{\link[=convert_df]{convert_df()}} skips this

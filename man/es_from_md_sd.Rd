@@ -30,7 +30,9 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+from them but not that of the correlations, by about 10\% when the SD that
+standardizes the difference comes from 10 participants and by less than 2\% from 50}
 
 \item{reverse_md}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }

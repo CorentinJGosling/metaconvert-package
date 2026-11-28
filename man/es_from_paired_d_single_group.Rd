@@ -35,7 +35,9 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+from them but not that of the correlations, by about 10\% when the SD that
+standardizes the difference comes from 10 participants and by less than 2\% from 50}
 
 \item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
 default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
@@ -70,8 +72,9 @@ Convert the within-group Cohen's d of a single group
 }
 \details{
 The function reads a within-group Cohen's d reported by a study and returns a
-within-group Cohen's d (dw) and Hedges' g (gw). \code{\link[=convert_df]{convert_df()}} uses it only for a row
-that gives neither the pre-post means and SDs nor a paired t statistic.
+within-group Cohen's d (dw) and Hedges' g (gw). With the default hierarchy,
+\code{\link[=convert_df]{convert_df()}} uses it only for a row that gives neither the pre-post means and SDs nor
+a paired t statistic.
 \subsection{Two kinds of standard deviation}{
 
 Studies divide the mean change by the SD of the change or by an SD of the raw scores

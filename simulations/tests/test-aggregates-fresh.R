@@ -166,7 +166,10 @@ test_that("a namespaced call to an internal is seeded too", {
   # reads the groups through the route's own helper (.smd_native_arms(), in
   # es_from_stand_SMD.R, which calls .fill_arms() in internal_es_from_d.R) rather than a
   # copy of it, so those two files are genuine dependencies of the input checks.
-  expect_lt(length(.pkg_files_for(s10)), 12L)
+  # 12 files since the broad audit of 59f8bb0 (hC-08): the bound of phi reads the margins of
+  # the 2x2 table through the rule the routes read (.complete_margins(), in
+  # internal_or_rr_fit.R), so that file is a genuine dependency too.
+  expect_lt(length(.pkg_files_for(s10)), 13L)
 
   # Study 01's arithmetic does not depend on the flag layer.
   s1 <- .study_file_for("01a_smd_to_cor_r_nrep1000.csv")

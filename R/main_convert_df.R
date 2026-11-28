@@ -65,8 +65,11 @@
 #'   Fisher's z of its own correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from
-#'   50. The standardizer is set by `smd_denom`
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50.
+#'   The standardizer is set by `smd_denom`, and under `"glass_robust"` this option has
+#'   no effect
 #' @param smd_denom SD that standardizes a mean difference between two groups.
 #'   `"pooled"` (the default) gives Cohen's d or Hedges' g, `"glass"` (also `"control"`)
 #'   the Glass's delta of the control group, and `"glass_robust"` (also
@@ -107,8 +110,11 @@
 #'   SE under a floor effect (see [es_from_sem()])
 #' @param med_to_mean Estimator of the mean of a group reported as a median with
 #'   quartiles or a range. `"luo"` (the default) uses Luo et al. (2018). `"wan"` uses
-#'   Wan et al. (2014), and Hozo et al. (2005) for a range. The SD is that of Wan et al.
-#'   (2014) either way (see [es_from_med_quarts()])
+#'   Wan et al. (2014), and Hozo et al. (2005) for a range. Under `"wan"` the mean from the
+#'   five numbers keeps a fixed weight on the minimum and the maximum, so in large groups
+#'   it is less precise than the mean from the quartiles (see
+#'   [es_from_med_min_max_quarts()]). The SD is that of Wan et al. (2014) either way (see
+#'   [es_from_med_quarts()])
 #' @param icc_agreement_se Standard error of an absolute-agreement ICC computed from the
 #'   sample size and the number of measurements. `"compute"` (the default) returns it,
 #'   and `"drop"` returns `NA`, so the row is excluded from the pool in a sensitivity
@@ -124,13 +130,15 @@
 #' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
 #'   between its two half-widths in percent of their mean, on the log scale for a ratio
 #'   (default 50). An interval more asymmetric than this and than the rounding of its printed
-#'   values allows is flagged, never modified. The intervals of an ICC, an SEM and an SDC are
-#'   not checked, because their exact form is asymmetric
+#'   values allows is flagged, never modified. The intervals of a Cronbach's alpha, a
+#'   McDonald's omega, an ICC, an SEM and an SDC are not checked, because their usual forms
+#'   are asymmetric
 #' @param verbose If `TRUE` (the default), the function prints messages. Set it to
 #'   `FALSE` only after reading them once
 #' @param correct_inputs If `TRUE` (the default), invalid input values (a negative SD,
 #'   inverted CI bounds...) are set to `NA` before the calculations. With `FALSE`, they
-#'   are kept and flagged
+#'   are kept and flagged. An infinite value is never used in a calculation, whatever this
+#'   setting
 #' @param flag_options Named list of thresholds of the quality flags (see
 #'   [summary.metaConvert()]). The options of the checks of the input data have an
 #'   effect only here
@@ -231,7 +239,8 @@
 #' 4. ANOVA/Student's t-test/point biserial correlation statistics
 #' 5. Linear regression estimates
 #' 6. Mean difference values
-#' 7. Quartiles/median/maximum values
+#' 7. Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
+#'    range
 #' 8. Post-test means extracted from a plot
 #' 9. Pre-test+post-test means
 #' 10. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
@@ -253,7 +262,8 @@
 #' 7. ANOVA/Student's t-test/point biserial correlation
 #' 8. Linear regression estimates
 #' 9. Mean difference values
-#' 10. Quartiles/median/maximum values
+#' 10. Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
+#'     range
 #' 11. Post-test means extracted from a plot
 #' 12. Adjusted (ANCOVA) estimates and the user's adjusted effect size value
 #' 13. Odds ratio value
@@ -320,7 +330,8 @@
 #' 8. ANOVA/Student's t-test/point biserial correlation
 #' 9. Linear regression estimates
 #' 10. Mean difference values
-#' 11. Quartiles/median/maximum values
+#' 11. Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
+#'     range
 #' 12. Post-test means extracted from a plot
 #' 13. Pre-test+post-test means
 #' 14. Paired ANOVA/t-test, and within-group d or g values reported by the study
@@ -334,6 +345,11 @@
 #' 3. Mean change values of the group
 #' 4. Paired t-test statistic of the group (no mean difference)
 #' 5. Within-group d or g value reported by the study (no mean difference)
+#'
+#' When a row gives both the pre-test and post-test means and the mean changes, the mean
+#' changes come first under md and mdw, and under d, g, dw and gw when the standardizer is
+#' `"morris_dz"`, because their standard error needs no pre-post correlation. These orders
+#' also rank the methods a user hierarchy does not name.
 #'
 #' #### Variability ratios (\code{measure=c("logvr", "logcvr")})
 #' 1.	User's input effect size value
@@ -369,6 +385,31 @@
 #' 7.	Phi/chi-square value
 #' 8.	User's input adjusted effect size value
 #'
+#' #### Standard error of measurement (\code{measure=c("sem")})
+#' 1. SEM value
+#' 2. SDC value, converted into an SEM
+#' 3. SD of the differences between two measurements, or limits of agreement
+#' 4. SD of the scores and ICC
+#' 5. SD of the scores and Cronbach's alpha
+#' 6. SD of the scores and McDonald's omega
+#'
+#' No effect size entered by the user is read under this measure
+#'
+#' #### Partial correlation (\code{measure=c("rp", "zp")})
+#' 1. User's input effect size value
+#' 2. t-value of a regression coefficient
+#' 3. Regression coefficient with its standard error
+#' 4. Regression coefficient with its 95% CI
+#' 5. Regression coefficient with its p-value
+#'
+#' #### Proportion (\code{measure=c("prop")})
+#' 1. User's input effect size value
+#' 2. Proportion
+#' 3. Number of cases
+#'
+#' Under alpha, omega and icc, the user's input value comes before the coefficient of the
+#' study. Under hr, the crude effect size entered by the user comes before the adjusted one.
+#'
 #' ### Hierarchy given by the user
 #'
 #' With `es_selected = "hierarchy"`, list the methods in `hierarchy` in your order of
@@ -396,6 +437,10 @@
 #'
 #' The `info_used` column then names the method of the least direct kind used, such as
 #' `means_se_pre_post` when an SE was converted
+#'
+#' The group sizes are read as that method reads them. For two groups, a method from SEs
+#' takes a missing group size from `n_sample` minus the other group when at least two
+#' participants are left, and a method from CIs needs both sizes.
 #'
 #' ## Within-group d or g reported by a study
 #'
@@ -517,7 +562,16 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # yates_chisq = FALSE
   # max_asymmetry = 5
   # selection_auto = c("crude", "paired", "adjusted")
-  measure = measure[1]
+  # One measure, checked under its own name like the other arguments below (broad audit of
+  # 59f8bb0, hX-04): measure = NULL stopped on R's internal "missing value where TRUE/FALSE
+  # needed", NA reached the same error further on, and a vector of two measures was read as
+  # its first one without a word. Case and surrounding spaces are folded.
+  measure <- if (missing(measure)) "d" else
+    .validate_choice_argument(measure, "measure",
+                              c("d", "g", "md", "dw", "gw", "mdw", "or", "rr", "irr", "hr",
+                                "logor", "logrr", "logirr", "loghr", "nnt", "rd", "r", "z",
+                                "rp", "zp", "logvr", "logcvr", "prop", "alpha", "omega",
+                                "icc", "sem"))
   # Whether the pre-post correlation and the pre/post standardizer were stated in this
   # call or left at their defaults. summary() reads a within-group effect entered by the
   # user against the pre/post means of its row for any usual convention only while the
@@ -533,6 +587,19 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   es_selected <- if (missing(es_selected)) "auto" else
     .validate_choice_argument(es_selected, "es_selected",
                               c("auto", "hierarchy", "minimum", "maximum"))
+  # hierarchy: one string of method names separated by ">", read below to keep the OR-alone
+  # route a user names and by summary() under es_selected = "hierarchy". 3, NA or NULL stopped
+  # in strsplit() on R's internal "non-character argument" (broad audit of 59f8bb0, hH-05). A
+  # factor is read by its label. Not assigned when missing: hierarchy_supplied below reads
+  # missing(hierarchy), which an assignment would turn FALSE.
+  if (!missing(hierarchy)) {
+    if (length(hierarchy) != 1L || !(is.character(hierarchy) || is.factor(hierarchy)) ||
+        is.na(hierarchy) || !nzchar(trimws(as.character(hierarchy)))) {
+      stop("The 'hierarchy' argument must be a single character string of method names ",
+           "separated by '>', for example \"means_sd > means_se\".", call. = FALSE)
+    }
+    hierarchy <- as.character(hierarchy)
+  }
   selection_auto <- if (missing(selection_auto)) "crude" else
     .validate_choice_argument(selection_auto, "selection_auto",
                               c("crude", "paired", "adjusted"))
@@ -619,6 +686,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   .old_skip_tet <- get0("skip_tetrachoric", envir = .mcv_notices, ifnotfound = FALSE)
   assign("skip_tetrachoric", !measure %in% c("r", "z"), envir = .mcv_notices)
   on.exit(assign("skip_tetrachoric", .old_skip_tet, envir = .mcv_notices), add = TRUE)
+  # The note on a biserial correlation outside -1 to 1 (its Fisher's z is NA) concerns the r and
+  # z measures only: under g, d, md or or no correlation is read and no row loses its estimate,
+  # yet it was the first message of the example of the README (maintainer, QH17 of the broad
+  # audit of 59f8bb0, hJ-05). A direct call of a route, which returns r and z, still prints it.
+  .old_cor_note <- get0("cor_not_read", envir = .mcv_notices, ifnotfound = FALSE)
+  assign("cor_not_read", !measure %in% c("r", "z"), envir = .mcv_notices)
+  on.exit(assign("cor_not_read", .old_cor_note, envir = .mcv_notices), add = TRUE)
   # The routes run inside convert_df() leave to Tier 1 what Tier 1 names (an average-
   # measures ICC with no usable k, audit 2026-11-07 mC-03): .icc_inside_convert_df() reads
   # this flag rather than the call stack.
@@ -966,6 +1040,22 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     x$icc_type[keep_na | unrec | blank] <- NA
   }
 
+  # Read before the input checks, which may set these cells to missing and remove the record
+  # of the sizes .check_data() derived (interface I-4 of the corrections of the audit of
+  # 2026-11-15, read here as interface I-7 of the broad audit of 59f8bb0 asks):
+  # - the covariate counts entered, so that a count the checks set to missing (negative or not
+  #   finite) is not then called "not provided" by the q = 0 fill below (hD-01);
+  # - the rows whose two group sizes were drawn from the four cells of their 2x2 table, on
+  #   which the route from the cases and the group sizes reads the same table again (hF-06).
+  .ncov_entered <- if ("n_cov_ancova" %in% colnames(x)) !is.na(x$n_cov_ancova) else
+    rep(FALSE, nrow(x))
+  # (the same for the covariates of a regression, QH7 of the broad audit of 59f8bb0)
+  .ncovr_entered <- if ("n_covariates" %in% colnames(x)) !is.na(x$n_covariates) else
+    rep(FALSE, nrow(x))
+  .dsz <- attr(x, "derived_sizes")
+  .arms_from_cells <- if (is.data.frame(.dsz) && all(c("n_exp", "n_nexp") %in% names(.dsz))) {
+    .dsz$n_exp %in% "cells" & .dsz$n_nexp %in% "cells"
+  } else rep(FALSE, nrow(x))
   validation <- .validate_input_data(x, max_asymmetry = max_asymmetry, verbose = verbose,
                                       icc_type_unrecognised = .icc_unrec,
                                       icc_k_label = .icc_k_lab,
@@ -1006,6 +1096,34 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       icc_agreement_se = icc_agreement_se,
                                       correct_inputs = correct_inputs)
   x <- validation$data
+  # Under correct_inputs = FALSE an infinite input is kept in the data, for inspection, but no
+  # route reads it: a mean of Inf gave es = Inf beside a finite SE, a Cronbach's alpha of -Inf
+  # es = Inf (maintainer, QH18 of the broad audit of 59f8bb0, hX-05). The routes get NA in its
+  # place, as under correct_inputs = TRUE, and a user value takes its interval with it there too
+  # (hB-05: the route reads an estimate from the two bounds alone). The cells are put back in
+  # the data the object keeps (attr "raw_data") once the routes have run.
+  .inf_kept <- list()
+  if (!correct_inputs) {
+    for (col in colnames(x)) {
+      v <- x[[col]]
+      if (!is.numeric(v)) next
+      bad <- which(is.infinite(v))
+      if (!length(bad)) next
+      .inf_kept[[col]] <- list(row = bad, value = v[bad])
+      x[[col]][bad] <- NA_real_
+    }
+    for (col in intersect(c("user_es_crude", "user_es_adj"), names(.inf_kept))) {
+      bad <- .inf_kept[[col]]$row
+      for (cc in intersect(paste0(c("user_ci_lo_", "user_ci_up_"), sub("^user_es_", "", col)),
+                           colnames(x))) {
+        b2 <- bad[is.finite(suppressWarnings(as.numeric(x[[cc]][bad])))]
+        if (!length(b2)) next
+        prev <- .inf_kept[[cc]]
+        .inf_kept[[cc]] <- list(row = c(prev$row, b2), value = c(prev$value, x[[cc]][b2]))
+        x[[cc]][b2] <- NA_real_
+      }
+    }
+  }
 
   # V11's bounded-column check may have set an out-of-range r_pre_post to NA, AFTER the
   # default fill near the top of this function. Such a row is operationally a defaulted
@@ -1112,19 +1230,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # and return byte-identical output, leaving the guard to fire only on a direct
   # es_from_2x2() call. Validate it on this path too, so a typo is reported rather
   # than absorbed. Case and surrounding spaces are folded first, as for the other
-  # options (Q5 of 2026-11-07; 'Tetrachoric' was an error, audit 2026-11-07, mM-01).
-  .t2c_typed <- table_2x2_to_cor
-  table_2x2_to_cor <- .fold_choice(table_2x2_to_cor)
-  if (!all(table_2x2_to_cor %in% c("tetrachoric"))) {
-    stop(paste0(
-      "'",
-      paste(unique(.t2c_typed[!table_2x2_to_cor %in% c("tetrachoric")]),
-            collapse = "', '"),
-      "' not in tolerated values for the 'table_2x2_to_cor' argument. ",
-      "The only possible input is 'tetrachoric' (see ?convert_df for why this is ",
-      "by design rather than a temporary restriction)."
-    ), call. = FALSE)
-  }
+  # options (Q5 of 2026-11-07; 'Tetrachoric' was an error, audit 2026-11-07, mM-01). A single
+  # value, like the other options: a vector of two was accepted (broad audit of 59f8bb0, hX-04).
+  table_2x2_to_cor <- .validate_choice_argument(table_2x2_to_cor, "table_2x2_to_cor",
+                                                "tetrachoric")
 
   if (measure %in% c("or", "rr", "irr", "hr")) {
     exp <- TRUE
@@ -1183,12 +1292,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     .fill_q <- which(is.na(x$n_cov_ancova) & .has_adj)
     if (length(.fill_q) > 0) {
       x$n_cov_ancova[.fill_q] <- 0
-      for (i in .fill_q) {
-        msg <- "[INFO] 'n_cov_ancova' not provided: the adjusted degrees of freedom are computed with q = 0 covariates beyond the grouping factor"
-        validation$issues[i] <- if (nzchar(validation$issues[i])) paste(validation$issues[i], msg, sep = "; ") else msg
-      }
+      # The note is written after the routes, on the rows an adjusted route of the hierarchy
+      # gives the measure requested (fE-05 of the verification of 2026-11-22): see below, where
+      # the notes of the routes are written.
     }
-  }
+  } else .fill_q <- integer(0)
+  # The covariates of a linear regression (QH7 of the broad audit of 59f8bb0, hE-06): a blank
+  # n_covariates beside a regression input is 0, filled and said by a note after the routes,
+  # under the measures whose hierarchy reads a regression route (below). The four regression
+  # routes read an omitted or NA count as 0, so the routes give the same numbers either way.
 
   # Every route below is evaluated on every row, so a row with n = 2 or an arm of one
   # participant made base R warn "NaNs produced" from each t quantile and square root
@@ -1250,11 +1362,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # es_selected = "minimum"/"maximum", and enters the Category-E cross-method
   # dispersion and CI-overlap checks as a spurious second method. Suppress it there.
   #
-  # p-values are excluded from the suppression, even though or_list_L2 now ranks
-  # es_odds_ratio_pval above es_odds_ratio: the hierarchy already prefers the exact
-  # p-value SE, so the reconstruction is no longer selected on those rows, and leaving
-  # it running keeps it available as a cross-method comparator (and as a fallback when
-  # the p-value is unusable -- see the or_pval <= 0 guard below).
+  # p-values and the Wald statistic of a logistic regression (logreg_t) are excluded from
+  # the suppression, even though or_list_L2 now ranks es_odds_ratio_pval and es_logreg_t
+  # above es_odds_ratio: the hierarchy already prefers the exact SE they give, so the
+  # reconstruction is no longer selected on those rows, and leaving it running keeps it
+  # available as a cross-method comparator (and as a fallback when the p-value is
+  # unusable -- see the or_pval <= 0 guard below).
   #
   # The suppression must also never remove a route the user explicitly asked for. With
   # es_selected = "hierarchy" and "or" named in `hierarchy`, the marginal
@@ -1308,7 +1421,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     or = or, logor = logor, or_pval = .or_pval_usable, small_margin_prop = small_margin_prop,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
     n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
-    or_to_rr = or_to_rr, or_to_cor = or_to_cor, reverse_or_pval = reverse_or_pval
+    or_to_rr = or_to_rr, or_to_cor = or_to_cor, reverse_or = reverse_or
   ))
   es_logreg_t <- with(x, es_from_logreg_t(
     or = or, logor = logor, rr = rr, logrr = logrr,
@@ -1317,7 +1430,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
     or_to_rr = or_to_rr, or_to_cor = or_to_cor,
     rr_to_or = rr_to_or,
-    reverse_logreg_t = reverse_logreg_t
+    # the flag of the ratio the statistic belongs to (QH9 of the broad audit of 59f8bb0)
+    reverse_or = reverse_or, reverse_rr = reverse_rr
   ))
   # R ----------------------------------------------
   es_pearson_r <- with(x, es_from_pearson_r(
@@ -1356,7 +1470,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       n_exp = n_exp, n_nexp = n_nexp,
       mean_exp = mean_exp, mean_se_exp = mean_se_exp,
       mean_nexp = mean_nexp, mean_se_nexp = mean_se_nexp,
-      smd_var = smd_var, smd_denom = smd_denom, smd_to_cor = smd_to_cor, reverse_means = reverse_means
+      smd_var = smd_var, smd_denom = smd_denom, smd_to_cor = smd_to_cor, reverse_means = reverse_means,
+      # n_sample completes a missing group before the route chooses the quantile of its interval
+      # (second correction round of the broad audit, gF-01, L4's handoff), as in the seven calls below
+      n_sample = n_sample
     )
   )
   es_means_ci_raw <- with(
@@ -1373,11 +1490,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # the other): none of the three routes above reads the row, which each take one kind in
   # both arms. Each arm is then read with the first it reports of the SD, the SE and the
   # CI (.mixed_dispersion()), and the row is reported under the least direct kind it used.
-  # A row one of the three routes can read does not come here.
+  # A row one of the three routes can read does not come here. The SD route reads the group
+  # sizes the route of that kind reads (.mixed_dispersion()$n): under the SE route a missing
+  # group is completed from n_sample, as es_from_means_se() does (sixth correction round of the
+  # broad audit, cF-02, interface I-I1).
   .mix_ep <- .mixed_dispersion(x, stems = c(end = "mean"), arms = c("exp", "nexp"))
   if (any(.mix_ep$mixed)) {
     .es_mix_ep <- with(x, es_from_means_sd(
-      n_exp = n_exp, n_nexp = n_nexp,
+      n_exp = .mix_ep$n$exp, n_nexp = .mix_ep$n$nexp,
       mean_exp = mean_exp, mean_sd_exp = .mix_ep$sd$end_exp,
       mean_nexp = mean_nexp, mean_sd_nexp = .mix_ep$sd$end_nexp,
       smd_var = smd_var, smd_denom = smd_denom, smd_to_cor = smd_to_cor, reverse_means = reverse_means
@@ -1405,7 +1525,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     plot_mean_ci_lo_exp = plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp = plot_mean_ci_lo_nexp,
     plot_mean_ci_up_exp = plot_mean_ci_up_exp, plot_mean_ci_up_nexp = plot_mean_ci_up_nexp,
     smd_var = smd_var, smd_to_cor = smd_to_cor,
-    reverse_plot_means = reverse_plot_means
+    reverse_plot_means = reverse_plot_means, n_sample = n_sample
   ))
   # PRE POST MEANS ----------------------------------------------
   es_means_sd_pre_post <- with(
@@ -1435,7 +1555,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
       smd_to_cor = smd_to_cor, reverse_means_pre_post = reverse_means_pre_post,
       pre_post_to_smd = pre_post_to_smd, smd_var = smd_var,
-      pool_sd = pool_sd
+      pool_sd = pool_sd, n_sample = n_sample
     )
   )
   es_means_ci_pre_post <- with(
@@ -1453,7 +1573,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       smd_to_cor = smd_to_cor, reverse_means_pre_post = reverse_means_pre_post,
       pre_post_to_smd = pre_post_to_smd, smd_var = smd_var,
       pool_sd = pool_sd,
-      max_asymmetry = max_asymmetry
+      # The asymmetry of the intervals is read once in convert_df(), by the input checks, with
+      # the rounding of the printed values; the routes' own warning has no such margin and named
+      # 5.7% of correct integer-printed intervals (broad audit of 59f8bb0, hD-02). The same on
+      # the three other routes that warn on it (mean changes, and both single-group routes).
+      max_asymmetry = Inf
     )
   )
   # A row whose time points or arms report different kinds of dispersion (an SD at
@@ -1462,12 +1586,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # reports of the SD, the SE and the CI (.pre_post_mixed_dispersion()), and the row is
   # reported under the least direct kind it used: the SE route when an SE was converted,
   # the CI route when a CI was. A row one of the three routes can read does not come here.
+  # The group sizes are those of the SE or CI route (.mixed_dispersion()$n, cF-02).
   .mix_2g <- .pre_post_mixed_dispersion(x, arms = c("exp", "nexp"))
   if (any(.mix_2g$mixed)) {
     .es_mix_2g <- with(
       x,
       es_from_means_sd_pre_post(
-        n_exp = n_exp, n_nexp = n_nexp,
+        n_exp = .mix_2g$n$exp, n_nexp = .mix_2g$n$nexp,
         mean_pre_exp = mean_pre_exp, mean_exp = mean_exp,
         mean_pre_sd_exp = .mix_2g$sd$pre_exp, mean_sd_exp = .mix_2g$sd$post_exp,
         mean_pre_nexp = mean_pre_nexp, mean_nexp = mean_nexp,
@@ -1562,7 +1687,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
     smd_to_cor = smd_to_cor, reverse_mean_change = reverse_mean_change,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var,
-    pool_sd = pool_sd
+    pool_sd = pool_sd, n_sample = n_sample
   ))
   es_mean_change_ci <- with(x, es_from_mean_change_ci(
     n_exp = n_exp, n_nexp = n_nexp,
@@ -1575,14 +1700,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     smd_to_cor = smd_to_cor, reverse_mean_change = reverse_mean_change,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var,
     pool_sd = pool_sd,
-    max_asymmetry = max_asymmetry
+    # read by the input checks only (hD-02, see es_from_means_ci_pre_post() above)
+    max_asymmetry = Inf
   ))
   # the two arms report different kinds of dispersion for their mean change: as for the
-  # endpoint means above
+  # endpoint means above, group sizes included (cF-02)
   .mix_chg <- .mixed_dispersion(x, stems = c(chg = "mean_change"), arms = c("exp", "nexp"))
   if (any(.mix_chg$mixed)) {
     .es_mix_chg <- with(x, es_from_mean_change_sd(
-      n_exp = n_exp, n_nexp = n_nexp,
+      n_exp = .mix_chg$n$exp, n_nexp = .mix_chg$n$nexp,
       mean_change_exp = mean_change_exp, mean_change_sd_exp = .mix_chg$sd$chg_exp,
       mean_change_nexp = mean_change_nexp, mean_change_sd_nexp = .mix_chg$sd$chg_nexp,
       r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
@@ -1630,17 +1756,18 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     mean_ci_lo_exp = mean_ci_lo_exp, mean_ci_up_exp = mean_ci_up_exp,
     n_exp = n_exp, r_pre_post_exp = r_pre_post_exp,
     pre_post_to_smd = pre_post_to_smd, smd_var = smd_var, smd_to_cor = smd_to_cor,
-    max_asymmetry = max_asymmetry,
+    # read by the input checks only (hD-02, see es_from_means_ci_pre_post() above)
+    max_asymmetry = Inf,
     reverse_means_pre_post = reverse_means_pre_post
   ))
   # the two time points of the group report different kinds of dispersion: see the
-  # two-group routes above
+  # two-group routes above (one group: its size as entered, cF-02)
   .mix_sg <- .pre_post_mixed_dispersion(x, arms = "exp")
   if (any(.mix_sg$mixed)) {
     .es_mix_sg <- with(x, es_from_means_sd_pre_post_single_group(
       mean_pre_exp = mean_pre_exp, mean_exp = mean_exp,
       mean_pre_sd_exp = .mix_sg$sd$pre_exp, mean_sd_exp = .mix_sg$sd$post_exp,
-      n_exp = n_exp, r_pre_post_exp = r_pre_post_exp,
+      n_exp = .mix_sg$n$exp, r_pre_post_exp = r_pre_post_exp,
       pre_post_to_smd = pre_post_to_smd, smd_var = smd_var, smd_to_cor = smd_to_cor,
       reverse_means_pre_post = reverse_means_pre_post
     ))
@@ -1670,7 +1797,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     mean_change_exp = mean_change_exp,
     mean_change_ci_lo_exp = mean_change_ci_lo_exp, mean_change_ci_up_exp = mean_change_ci_up_exp,
     n_exp = n_exp, r_pre_post_exp = r_pre_post_exp,
-    smd_to_cor = smd_to_cor, max_asymmetry = max_asymmetry,
+    # read by the input checks only (hD-02, see es_from_means_ci_pre_post() above)
+    smd_to_cor = smd_to_cor, max_asymmetry = Inf,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var,
     reverse_mean_change = reverse_mean_change
   ))
@@ -1889,7 +2017,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   ))
   es_md_se <- with(x, es_from_md_se(
     md = md, md_se = md_se, n_exp = n_exp, n_nexp = n_nexp,
-    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_md = reverse_md
+    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_md = reverse_md, n_sample = n_sample
   ))
   es_md_ci <- with(x, es_from_md_ci(
     md = md, md_ci_lo = md_ci_lo, md_ci_up = md_ci_up, n_exp = n_exp, n_nexp = n_nexp,
@@ -1933,7 +2061,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
     ancova_mean_se_exp = ancova_mean_se_exp, ancova_mean_se_nexp = ancova_mean_se_nexp,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova, n_exp = n_exp, n_nexp = n_nexp,
-    smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_ancova_means = reverse_ancova_means
+    smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_ancova_means = reverse_ancova_means,
+    n_sample = n_sample
   ))
   es_ancova_means_ci <- with(x, es_from_ancova_means_ci(
     ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
@@ -1964,7 +2093,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     plot_ancova_mean_ci_lo_exp = plot_ancova_mean_ci_lo_exp, plot_ancova_mean_ci_lo_nexp = plot_ancova_mean_ci_lo_nexp,
     plot_ancova_mean_ci_up_exp = plot_ancova_mean_ci_up_exp, plot_ancova_mean_ci_up_nexp = plot_ancova_mean_ci_up_nexp,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
-    smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_plot_ancova_means = reverse_plot_ancova_means
+    smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_plot_ancova_means = reverse_plot_ancova_means,
+    n_sample = n_sample
   ))
   # ANCOVA MD ------------------------------------------------------------------
   es_ancova_md_sd <- with(x, es_from_ancova_md_sd(ancova_md = ancova_md, ancova_md_sd = ancova_md_sd,
@@ -1976,7 +2106,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
          cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
          n_exp = n_exp, n_nexp = n_nexp,
          smd_var = smd_var, smd_to_cor = smd_to_cor,
-         reverse_ancova_md = reverse_ancova_md))
+         reverse_ancova_md = reverse_ancova_md, n_sample = n_sample))
   es_ancova_md_ci <- with(x, es_from_ancova_md_ci(ancova_md = ancova_md,
          ancova_md_ci_lo = ancova_md_ci_lo, ancova_md_ci_up = ancova_md_ci_up,
          cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
@@ -2014,24 +2144,32 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # yates_chisq was checked at the top of the function (a single TRUE or FALSE)
   yates_chisq_vec[is.na(yates_chisq_vec)] <- yates_chisq
 
+  # The five sizes of the 2x2 table, which the three routes complete into its four margins with
+  # the rule of the OR and RR routes (.complete_margins(), interface I-1 of the broad audit of
+  # 59f8bb0, hF-01): n_nexp and n_controls were not passed, so a table written by n_nexp,
+  # n_controls and n_sample gave no table at all, and n_sample was read as its total beside two
+  # arms that say otherwise.
   es_chisq <- with(x, es_from_chisq(
     chisq = chisq, n_sample = n_sample,
     n_cases = n_cases, n_exp = n_exp,
     yates_chisq = yates_chisq_vec,
-    reverse_chisq = reverse_chisq
+    reverse_chisq = reverse_chisq,
+    n_nexp = n_nexp, n_controls = n_controls
   ))
 
   es_chisq_pval <- with(x, es_from_chisq_pval(
     chisq_pval = chisq_pval,
     n_cases = n_cases, n_exp = n_exp,
     yates_chisq = yates_chisq_vec,
-    n_sample = n_sample, reverse_chisq_pval = reverse_chisq_pval
+    n_sample = n_sample, reverse_chisq_pval = reverse_chisq_pval,
+    n_nexp = n_nexp, n_controls = n_controls
   ))
 
   es_phi <- with(x, es_from_phi(
     phi = phi, n_sample = n_sample,
     n_cases = n_cases, n_exp = n_exp,
-    reverse_phi = reverse_phi
+    reverse_phi = reverse_phi,
+    n_nexp = n_nexp, n_controls = n_controls
   ))
 
   # COR-PB   --------------------------------------------------------
@@ -2055,8 +2193,18 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # table_2x2_to_cor = table_2x2_to_cor,
     reverse_2x2 = reverse_2x2
   ))
+  # On a row whose two group sizes .check_data() drew from the four cells, this route reads
+  # the table of es_from_2x2() a second time: it counted as a second method, summary() showed
+  # "overlap: 100%, max dev: 0" for one table entered once, and the cross-method checks read a
+  # spurious pair (broad audit of 59f8bb0, hF-06). Suppressed there, as the OR-alone route is
+  # beside a reported SE or CI, unless the user names it in `hierarchy`. A row with one group
+  # size entered keeps the route, which reads that size against the cells.
+  .sum_route_requested <- "2x2_sum" %in% trimws(strsplit(hierarchy, ">", fixed = TRUE)[[1]])
+  .sum_duplicate <- .arms_from_cells & !.sum_route_requested
   es_2x2_sum <- with(x, es_from_2x2_sum(
-    n_cases_exp = n_cases_exp, n_cases_nexp = n_cases_nexp, n_exp = n_exp, n_nexp = n_nexp,
+    n_cases_exp = n_cases_exp, n_cases_nexp = n_cases_nexp,
+    n_exp = ifelse(.sum_duplicate, NA_real_, n_exp),
+    n_nexp = ifelse(.sum_duplicate, NA_real_, n_nexp),
     # table_2x2_to_cor = table_2x2_to_cor,
     reverse_2x2 = reverse_2x2
   ))
@@ -2067,24 +2215,27 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   ))
 
   # RR --------------------------------------------------------
+  # n_sample completes the margins of the table behind the risk ratio by the rule of the OR
+  # routes (.complete_margins(), I-1): the three routes took it since QJ7, convert_df() did not
+  # pass it, so a row the direct call converts lost its OR (broad audit of 59f8bb0, hM-01)
   es_rr_se <- with(x, es_from_rr_se(
     rr = rr, logrr = logrr, logrr_se = logrr_se,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
     n_cases = n_cases, n_controls = n_controls,
-    rr_to_or = rr_to_or, reverse_rr = reverse_rr
+    rr_to_or = rr_to_or, reverse_rr = reverse_rr, n_sample = n_sample
   ))
   es_rr_ci <- with(x, es_from_rr_ci(
     rr = rr, logrr = logrr,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
     rr_ci_lo = rr_ci_lo, logrr_ci_lo = logrr_ci_lo, rr_ci_up = rr_ci_up, logrr_ci_up = logrr_ci_up, n_cases = n_cases, n_controls = n_controls,
     rr_to_or = rr_to_or, reverse_rr = reverse_rr,
-    max_asymmetry = max_asymmetry
+    max_asymmetry = max_asymmetry, n_sample = n_sample
   ))
   es_rr_pval <- with(x, es_from_rr_pval(
     rr = rr, logrr = logrr, rr_pval = rr_pval,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
     n_cases = n_cases, n_controls = n_controls,
-    rr_to_or = rr_to_or, reverse_rr_pval = reverse_rr_pval
+    rr_to_or = rr_to_or, reverse_rr = reverse_rr, n_sample = n_sample
   ))
 
   # RD (risk difference) --------------------------------------------------------
@@ -2108,7 +2259,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     baseline_risk = baseline_risk,
     n_exp = n_exp, n_nexp = n_nexp,
     n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
-    reverse_rd_pval = reverse_rd_pval
+    reverse_rd = reverse_rd
   ))
 
   # regression
@@ -2149,7 +2300,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_sample = n_sample, n_covariates = n_covariates,
     sd_iv = sd_iv, unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     n_exp = n_exp, n_nexp = n_nexp, cor_to_smd = cor_to_smd,
-    reverse_linreg_b_pval = reverse_linreg_b_pval
+    reverse_linreg_b = reverse_linreg_b
   ))
 
   # user input
@@ -2242,19 +2393,23 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   smd_list_L1 = list(es_cohen_d = es_cohen_d,
                 es_hedges_g = es_hedges_g)
-  # Reported precision (a logOR SE, a reported CI, or a reported p-value) outranks
-  # es_odds_ratio, whose SE is *simulated* from the cell marginals (es_from_or) and runs
-  # ~1.5x wide. A p-value recovers the SE exactly -- |logOR / qnorm(p/2)| -- so it belongs
-  # with the SE and the CI, not below the reconstruction: on the (40,160,20,180) table the
+  # Reported precision (a logOR SE, a reported CI, a reported p-value, or the Wald statistic
+  # of a logistic regression) outranks es_odds_ratio, whose SE is *simulated* from the cell
+  # marginals (es_from_or) and runs ~1.5x wide. A p-value recovers the SE exactly --
+  # |logOR / qnorm(p/2)| -- and a Wald statistic too, |logOR / t|, so both belong with the SE
+  # and the CI, not below the reconstruction: on the (40,160,20,180) table the
   # reconstruction gives 0.4390 against the exact 0.2946, i.e. 2.22x too little weight, and
-  # the inflation grows with study size. This is what the @note on es_from_or() already
-  # tells the user to do. It also aligns the OR order with the RR list
-  # (es_rr_se, es_rr_ci, es_rr_pval first).
+  # the inflation grows with study size. The Wald statistic was left below it (broad audit of
+  # 59f8bb0, hA-01: OR 2.09 with logreg_t = 1.91 and its margins took the SE 0.529 of the
+  # reconstruction for the 0.386 of the statistic). This is what the @note on es_from_or()
+  # already tells the user to do. It also aligns the OR order with the RR list
+  # (es_rr_se, es_rr_ci, es_rr_pval first). Every measure reads the OR routes through this
+  # one list.
   or_list_L2 = list(es_odds_ratio_se = es_odds_ratio_se,
                  es_odds_ratio_ci = es_odds_ratio_ci,
                  es_odds_ratio_pval = es_odds_ratio_pval,
-                 es_odds_ratio = es_odds_ratio,
-                 es_logreg_t = es_logreg_t)
+                 es_logreg_t = es_logreg_t,
+                 es_odds_ratio = es_odds_ratio)
   rr_list_L3 = list(es_rr_se = es_rr_se,
                      es_rr_ci = es_rr_ci,
                      es_rr_pval = es_rr_pval)
@@ -2293,9 +2448,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                     es_anova_f_pval = es_anova_f_pval,
                     es_r_point_bis_pval = es_r_point_bis_pval,
                     es_etasq = es_etasq)
-  medians_list_L12 = list(es_med_quarts = es_med_quarts,
-                      es_med_min_max = es_med_min_max,
-                      es_med_min_max_quarts = es_med_min_max_quarts)
+  # The five numbers first: a row that gives them was converted from its quartiles alone, and
+  # the route that reads all five is the one meta::metacont() takes and the nearest to the d of
+  # the raw data (maintainer, QH8 of the broad audit of 59f8bb0, hE-07). The order is that of
+  # es_selected = "auto" and of the methods a user hierarchy does not name; pool_arms() reads
+  # the quantiles of an arm in the same order (.mean_sd_from_quantiles()).
+  medians_list_L12 = list(es_med_min_max_quarts = es_med_min_max_quarts,
+                      es_med_quarts = es_med_quarts,
+                      es_med_min_max = es_med_min_max)
   regression_list_L13 = list(es_std_beta = es_std_beta,
                            es_unstd_beta = es_unstd_beta)
   partial_cor_list_L27 = list(es_linreg_t = es_linreg_t,
@@ -2681,18 +2841,82 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # The rows a cohen_d, hedges_g or cohen_d_adj column read as two groups of n_sample / 2
   # (maintainer's answer QJ11 of 2026-11-16, audit jA-11), as the note of a user value says
   .split_note <- .native_split_notes(
-    list(cohen_d = es_cohen_d, hedges_g = es_hedges_g, cohen_d_adj = es_cohen_d_adj), res, measure)
+    list(cohen_d = es_cohen_d, hedges_g = es_hedges_g, cohen_d_adj = es_cohen_d_adj,
+         user_es_crude = es_user_crude, user_es_adj = es_user_adj), res, measure)
   .add_issue <- function(i, msg) {
     validation$issues[i] <<- if (nzchar(validation$issues[i])) {
       paste(validation$issues[i], msg, sep = "; ")
     } else msg
   }
+  # The notes of a covariate count read as 0, written where a route of the hierarchy reads it
+  # (fE-05 of the verification of 2026-11-22): the notes fell under every measure, beside a row
+  # that gives no estimate and the guidance "No partial input data found". The hierarchy holds
+  # every family, those below its "not used" line too, so it is read by what the routes returned.
+  # n_cov_ancova: on the rows an adjusted route (the adjusted scope summary() gives a route by its
+  # name, .route_scope()) gives the measure requested. The count stays filled on every row with an
+  # adjusted input (above), since the routes read it. A count entered and set to missing by the
+  # input checks (negative, or not finite) is named for what happened to it, as an r_pre_post set
+  # to missing is (nD-06; broad audit of 59f8bb0, hD-01): the row takes q = 0 either way.
+  if (length(.fill_q)) {
+    .adj_gives <- rep(FALSE, nrow(x))
+    for (fr in res) if (.route_scope(.frame_method(fr)) == "adjusted") {
+      .adj_gives <- .adj_gives | .frame_gives(fr, measure)
+    }
+    for (i in .fill_q[.adj_gives[.fill_q]]) {
+      .add_issue(i, if (.ncov_entered[i]) {
+        "[INFO] 'n_cov_ancova' entered and set to missing: the adjusted degrees of freedom are computed with q = 0 covariates beyond the grouping factor, in place of the value entered"
+      } else {
+        "[INFO] 'n_cov_ancova' not provided: the adjusted degrees of freedom are computed with q = 0 covariates beyond the grouping factor"
+      })
+    }
+  }
+  # n_covariates (QH7 of the broad audit of 59f8bb0, hE-06): a blank count beside a regression
+  # input is 0 (a simple regression), filled and said by a note, as a blank n_cov_ancova is, under
+  # the measures whose hierarchy holds a regression route (rp and zp: the regression routes give
+  # nothing else), before the record of the inputs without an estimate, which reads the count.
+  .reg_read <- any(vapply(list(es_linreg_t, es_linreg_b_se, es_linreg_b_ci, es_linreg_b_pval),
+                          function(fr) .in_hier(.frame_method(fr)), logical(1)))
+  if (.reg_read && "n_covariates" %in% colnames(x)) {
+    .has_reg <- rep(FALSE, nrow(x))
+    for (cc in intersect(c("linreg_t", "linreg_b"), colnames(x))) .has_reg <- .has_reg | !is.na(x[[cc]])
+    for (i in which(is.na(x$n_covariates) & .has_reg)) {
+      x$n_covariates[i] <- 0
+      .add_issue(i, if (.ncovr_entered[i]) {
+        "[INFO] 'n_covariates' entered and set to missing: the partial correlation and its degrees of freedom are computed with 0 covariates beyond the predictor, in place of the value entered"
+      } else {
+        "[INFO] 'n_covariates' not provided: the partial correlation and its degrees of freedom are computed with 0 covariates beyond the predictor"
+      })
+    }
+  }
   for (k in which(nzchar(.uns_note))) .add_issue(.uns$row[k], .uns_note[k])
   for (k in seq_len(nrow(.split_note))) .add_issue(.split_note$row[k], .split_note$note[k])
+  # The routes of a complete input that give the row no estimate of the measure requested, for a
+  # cause the input names (a group of 2 under a g, a 2x2 table with an empty cell under r or z, a
+  # partial correlation without degrees of freedom under zp, a null effect under nnt, a risk of
+  # the exposed group outside 0 to 1): one record read by summary()'s guidance, and its notes
+  # (interface I-N of the second correction round of the broad audit of 59f8bb0). These notes were
+  # written by the input checks, before the routes, on a condition of the data that restated the
+  # route's (gC-01, gC-02, gC-06, gG-02); they now read what each route returned.
+  .no_est <- .no_estimate_record(
+    res, x, measure, split_adjusted,
+    single = vapply(within_group_list_L25, .frame_method, character(1)),
+    two = vapply(SMD_paired, .frame_method, character(1)),
+    bad_row = .method_bad_row, exp = exp, sum_withdrawn = .sum_duplicate)
+  # (one note per row: the routes of one table, the 2x2 and the 2x2_sum, share theirs. An empty cell
+  # is one property of one table, whichever of its writings a route read, the cells, the cases
+  # beside the group sizes or the proportions: one note per row and scope, that of the first route,
+  # the cells, where three notes said the same thing of three writings. The record keeps a line per
+  # route, which the guidance reads.)
+  .ne_key <- ifelse(.no_est$cause %in% "empty_cell_tetrachoric",
+                    paste(.no_est$row, .no_est$scope, .no_est$cause, sep = "\r"),
+                    paste(.no_est$row, .no_est$note, sep = "\r"))
+  for (k in which(!duplicated(.ne_key))) .add_issue(.no_est$row[k], .no_est$note[k])
   # The refusals of the 2x2 reconstruction (interface I-2), said once, on the rows without an
   # estimate of the measure requested
   .fit_refused <- .or_rr_fit_refused(.fit_col$get(), res, measure, split_adjusted)
   class(res) <- "metaConvert"
+  # the infinite cells kept under correct_inputs = FALSE, handed to the routes as NA (QH18)
+  for (col in names(.inf_kept)) x[[col]][.inf_kept[[col]]$row] <- .inf_kept[[col]]$value
   attr(res, "raw_data") <- x
   attr(res, "exp") <- exp
   attr(res, "measure") <- measure
@@ -2711,6 +2935,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # the same for the exposed arm alone: the single-group routes read r_pre_post_exp only,
   # and a within-group row may carry an unrelated second arm
   attr(res, "r_defaulted_exp") <- .r_defaulted_exp & .v6_arms$exp
+  # the groups whose pre-post correlation the user entered (and no input check set to missing), on each
+  # row of the data: read by summary()'s E14 to tell an r typed equal to the default from the default
+  # itself (interface I-G3 of the fourth round of the broad audit of 59f8bb0, eD-04). Not ANDed with the
+  # groups that read r, unlike r_defaulted_exp.
+  attr(res, "r_pre_post_entered") <- data.frame(exp = !.r_defaulted_exp, nexp = !.r_defaulted_nexp)
   attr(res, "pre_post_explicit") <- .pre_post_explicit
   # per row, the formula-option cells that could not be read ("" when none): such a row
   # gives no effect size (decision Q3), for summary()'s flags and guidance to name
@@ -2720,6 +2949,79 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   attr(res, "user_no_se") <- .uns
   # the refusals of the 2x2 reconstruction behind an odds ratio or a risk ratio (above)
   attr(res, "or_rr_fit_refused") <- .fit_refused
+  # the routes of a complete input that give no estimate, with their cause and note (above)
+  attr(res, "no_estimate") <- .no_est
+  # the ratio es_from_logreg_t() read on each row of the data, "or" (reverse_or), "rr"
+  # (reverse_rr) or NA: summary()'s checks read the direction flag the route read instead of
+  # copying its rule (interface I-F2 of the third correction round of the broad audit of
+  # 59f8bb0, fF-01). Absent on an object of an earlier version.
+  .lr_read <- attr(es_logreg_t, "ratio_read")
+  attr(res, "logreg_ratio_read") <- if (length(.lr_read) == nrow(x)) as.character(.lr_read) else
+    rep(NA_character_, nrow(x))
+  # whether the 2x2 table each phi or chi-square route rebuilt has an empty cell, on each row of
+  # the data: TRUE or FALSE, NA where the route rebuilt no table. One column per route, named as
+  # its info_used. summary()'s checks read the table the route used instead of rebuilding it
+  # (interface I-G1 of the fourth correction round of the broad audit of 59f8bb0, eF-05, eF-06).
+  # Absent on an object of an earlier version.
+  .tec_read <- function(es) {
+    v <- attr(es, "table_empty_cell")
+    if (length(v) == nrow(x)) as.logical(v) else rep(NA, nrow(x))
+  }
+  attr(res, "table_empty_cell") <- data.frame(phi = .tec_read(es_phi),
+                                              chisq = .tec_read(es_chisq),
+                                              chisq_pval = .tec_read(es_chisq_pval))
+  # the rows of the SE and CI routes of means, pre/post means and mean changes that the SD route
+  # computed on the dispersions read in each cell (.mixed_dispersion(), above), and those SDs: a
+  # check that calls such a route again calls the route that computed the row, on these SDs, not the
+  # route of the frame on the raw columns (interface I-H1 of the fifth correction round of the broad
+  # audit of 59f8bb0, dF-02, dF-04). `rows` has one logical column per spliced route, named as its
+  # info_used, `sd` the six SD columns (NA where the row was not spliced), `computed_by` the route
+  # that computed the rows of each spliced route. Absent on an object of an earlier version.
+  # `n` (sixth correction round, cF-02, interface I-I1): the group sizes passed to the SD route on
+  # the spliced rows, columns n_exp and n_nexp, NA elsewhere; a missing group completed from
+  # n_sample where the row is reported under an SE route. A row spliced by two families takes the
+  # first size a family gives (in the order of `sd`): a family gives a group's size only as
+  # entered or completed by the same rule, so two families that both give one give the same.
+  # Absent on an object of an earlier version: the readers then read n_exp and n_nexp.
+  .mix_lab <- function(es) as.character(es$info_used[1])
+  .mix_or <- function(...) {
+    v <- list(...)
+    out <- rep(NA_real_, nrow(x))
+    for (vi in v) if (length(vi) == nrow(x)) out <- ifelse(is.na(out), vi, out)
+    out
+  }
+  # the sizes a family passed to its SD route, on the rows it spliced (kind 2 or 3)
+  .mix_n <- function(fam, arm) {
+    v <- fam$n[[arm]]
+    if (is.null(v)) NULL else ifelse(fam$kind %in% c(2L, 3L), v, NA_real_)
+  }
+  .mix_rows <- data.frame(.mix_ep$kind %in% 2L, .mix_ep$kind %in% 3L,
+                          .mix_2g$kind %in% 2L, .mix_2g$kind %in% 3L,
+                          .mix_chg$kind %in% 2L, .mix_chg$kind %in% 3L,
+                          .mix_sg$kind %in% 2L, .mix_sg$kind %in% 3L)
+  names(.mix_rows) <- c(.mix_lab(es_means_se_raw), .mix_lab(es_means_ci_raw),
+                        .mix_lab(es_means_se_pre_post), .mix_lab(es_means_ci_pre_post),
+                        .mix_lab(es_mean_change_se), .mix_lab(es_mean_change_ci),
+                        .mix_lab(es_means_se_pp_sg), .mix_lab(es_means_ci_pp_sg))
+  .mix_by <- c("means_sd", "means_sd", "means_sd_pre_post", "means_sd_pre_post",
+               "mean_change_sd", "mean_change_sd",
+               "means_sd_pre_post_single_group", "means_sd_pre_post_single_group")
+  names(.mix_by) <- names(.mix_rows)
+  attr(res, "mixed_dispersion") <- list(
+    rows = .mix_rows,
+    sd = data.frame(
+      mean_sd_exp = .mix_or(.mix_ep$sd$end_exp, .mix_2g$sd$post_exp, .mix_sg$sd$post_exp),
+      mean_sd_nexp = .mix_or(.mix_ep$sd$end_nexp, .mix_2g$sd$post_nexp),
+      mean_pre_sd_exp = .mix_or(.mix_2g$sd$pre_exp, .mix_sg$sd$pre_exp),
+      mean_pre_sd_nexp = .mix_or(.mix_2g$sd$pre_nexp),
+      mean_change_sd_exp = .mix_or(.mix_chg$sd$chg_exp),
+      mean_change_sd_nexp = .mix_or(.mix_chg$sd$chg_nexp)),
+    computed_by = .mix_by,
+    n = data.frame(
+      n_exp = .mix_or(.mix_n(.mix_ep, "exp"), .mix_n(.mix_2g, "exp"), .mix_n(.mix_chg, "exp"),
+                      .mix_n(.mix_sg, "exp")),
+      n_nexp = .mix_or(.mix_n(.mix_ep, "nexp"), .mix_n(.mix_2g, "nexp"),
+                       .mix_n(.mix_chg, "nexp"))))
   attr(res, "alpha_to_es") <- alpha_to_es
   attr(res, "omega_to_es") <- omega_to_es
   attr(res, "icc_to_es") <- icc_to_es
@@ -2737,6 +3039,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   attr(res, "sem_df") <- sem_df
   # standardizer used by the pre/post routes (drives the E6/E7 mixing flags)
   attr(res, "pre_post_to_smd") <- pre_post_to_smd
+  # the rows whose mean changes summary() reads before their pre/post means (QH6)
+  attr(res, "prefer_change") <- .prefer_change_record(
+    x, measure,
+    change = c(md_paired_list_L14, within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
+                                                           "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
+    prepost = c(means_paired_list_L15, within_group_list_L25[c("es_means_pp_sg", "es_means_se_pp_sg",
+                                                               "es_means_ci_pp_sg")]))
   # Which transform each route put in the `z` column. Since C-10 (audit 2026-11-02) every
   # route gives Fisher's atanh(r) of its own correlation, the SMD family included (metafor
   # ZBIS under smd_to_cor = "viechtbauer"), so the E8 mixing flag that reads this attribute
@@ -2845,34 +3154,27 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 # competes for a row. Returns every refusal, one line per row, route, direction, formula and cause
 # (0 lines when none): attr(<metaConvert>, "or_rr_fit_refused"), which summary()'s guidance reads.
 .or_rr_fit_refused <- function(kept, frames, measure, split_adjusted) {
+  # (`detail`: NA, or "read" where a table read by its exact interval gives the values back and
+  # other, unread tables cannot be ruled out; set by the reconstruction, read by the guidance,
+  # second correction round of the broad audit, gA-01, L1's handoff)
   empty <- data.frame(row = integer(0), scope = character(0), route = character(0),
                       direction = character(0), method = character(0), cause = character(0),
-                      stringsAsFactors = FALSE)
+                      detail = character(0), stringsAsFactors = FALSE)
   if (!length(kept)) return(empty)
   refs <- do.call(rbind, lapply(seq_along(kept), function(i) {
     r <- kept[[i]]$rec
     col <- function(nm) if (nm %in% names(r)) as.character(r[[nm]]) else rep(NA_character_, nrow(r))
     data.frame(row = as.integer(r$row), route = .fit_route_name(col("route")),
                direction = col("direction"), method = col("method"), cause = col("cause"),
-               .k = i, stringsAsFactors = FALSE)
+               detail = col("detail"), .k = i, stringsAsFactors = FALSE)
   }))
-  adj_route <- function(rt) grepl("adj", rt, fixed = TRUE) | grepl("ancova", rt, fixed = TRUE)
-  refs$scope <- ifelse(adj_route(refs$route), "adjusted", "crude")
+  refs$scope <- .route_scope(refs$route)
   refs <- refs[!duplicated(refs[c("row", "route", "direction", "method", "cause")]), , drop = FALSE]
   # which rows some route gives the measure requested, per scope, as summary() reads it (an NNT
-  # may stand without its standard error)
-  n <- max(vapply(frames, nrow, integer(1)))
-  has <- list(crude = rep(FALSE, n), adjusted = rep(FALSE, n))
-  for (fr in frames) {
-    v <- suppressWarnings(.extract_es(fr, measure, exp = FALSE))
-    ok <- is.finite(suppressWarnings(as.numeric(v$value))) &
-      (measure == "nnt" | is.finite(suppressWarnings(as.numeric(v$se_value))))
-    sc <- if (any(adj_route(unique(fr$info_used)))) "adjusted" else "crude"
-    has[[sc]] <- has[[sc]] | ok
-  }
-  est <- if (isTRUE(split_adjusted)) {
-    ifelse(refs$scope == "adjusted", has$adjusted[refs$row], has$crude[refs$row])
-  } else (has$crude | has$adjusted)[refs$row]
+  # may stand without its standard error): the reading the record of the inputs without an
+  # estimate makes too (R/internal_no_estimate.R)
+  has <- .rows_with_estimate(frames, measure)
+  est <- .has_estimate_at(has, refs$row, refs$scope, split_adjusted)
   say <- refs[!est, , drop = FALSE]
   rows_txt <- function(r) {
     r <- sort(unique(r))
@@ -2895,29 +3197,92 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                      paste(by_route, collapse = ", "), "."), call. = FALSE)
     }
   }
-  out <- refs[c("row", "scope", "route", "direction", "method", "cause")]
+  out <- refs[c("row", "scope", "route", "direction", "method", "cause", "detail")]
   rownames(out) <- NULL
   out
+}
+
+.prefer_change_record <- function(x, measure, change, prepost) {
+  # The rows whose mean changes are read before their pre/post means (maintainer, QH6 of the
+  # broad audit of 59f8bb0, hE-04). A mean change with its SD, SE, interval or p-value gives the
+  # standard error of a mean difference without any pre-post correlation, where the pre/post
+  # means rebuild the SD of the change with an r the row rarely states (0.8 by default): with the
+  # study's own r the two give the same standard error, with another r the mean change is the
+  # study's own figure. Under md and mdw on every row. Under d, g, dw and gw on the rows whose
+  # standardizer is morris_dz, the SD of the change: under the other standardizers the change
+  # route reads r in the point estimate (d_rm) and the pre/post route only in its variance.
+  # summary() reads it under es_selected = "auto" and for the routes a user hierarchy does not
+  # name (.change_first()). `change`, `prepost`: the frames of the two families of routes.
+  rows <- if (measure %in% c("md", "mdw")) {
+    rep(TRUE, nrow(x))
+  } else if (measure %in% c("d", "g", "dw", "gw") && "pre_post_to_smd" %in% colnames(x)) {
+    as.character(x[, "pre_post_to_smd"]) %in% "morris_dz"
+  } else rep(FALSE, nrow(x))
+  # Only the rows that give both: a pre/post means route AND a mean change route give the measure
+  # requested (an estimate and its SE, as summary() reads them, .frame_gives()). .change_first()
+  # moves the change routes before every route between them and the first pre/post route (the
+  # paired t, d, g and F of the study), so on a row without pre/post means the order of the change
+  # routes and of the paired statistics changed with no pre/post route to rank them against, and a
+  # change p-value of 0.001 took the place of the paired t (fE-02 of the verification of
+  # 2026-11-22, interface I-F6). Both families are crude routes.
+  gives_any <- function(frames) {
+    out <- rep(FALSE, nrow(x))
+    for (fr in frames) if (is.data.frame(fr) && nrow(fr) == nrow(x)) out <- out | .frame_gives(fr, measure)
+    out
+  }
+  if (any(rows)) rows <- rows & gives_any(change) & gives_any(prepost)
+  list(rows = rows,
+       change = unname(vapply(change, .frame_method, character(1))),
+       prepost = unname(vapply(prepost, .frame_method, character(1))))
+}
+
+# The ordering of a row whose mean changes come first (attr(, "prefer_change"), QH6): the change
+# routes are moved just before the first pre/post means route, among the routes after the first
+# `n_fixed`, those a user hierarchy names (always tried first, in the user's order).
+.change_first <- function(ord, pc, n_fixed = 0L) {
+  if (is.null(pc) || !any(pc$rows %in% TRUE)) return(ord)
+  fixed <- ord[seq_len(min(n_fixed, length(ord)))]
+  rest <- ord[!ord %in% fixed]
+  ch <- rest[rest %in% pc$change]
+  pp <- rest[rest %in% pc$prepost]
+  if (!length(ch) || !length(pp)) return(ord)
+  rest <- rest[!rest %in% ch]
+  c(fixed, append(rest, ch, after = match(pp[1], rest) - 1L))
 }
 
 # The note of a cohen_d, hedges_g or cohen_d_adj row read as two groups of n_sample / 2
 # (maintainer's answer QJ11 of 2026-11-16, audit jA-11): the standard error, and under r and z
 # the correlation too, assume two equal groups, which the note of the same value entered by the
 # user already said (Q6). On a row the route gives the measure requested, from the attribute the
-# route sets (attr(, "arms_from_n_sample"), see .smd_native_arms()). `frames`: the three route
-# frames as returned; `hier`: the routes of the hierarchy (a route outside it gives nothing).
+# route sets (attr(, "arms_from_n_sample"), see .smd_native_arms()). `frames`: the route frames as
+# returned, named by the column the note quotes (the user frames since QH1 of the broad audit of
+# 59f8bb0: a d or g entered with its standard error, under r and z); `hier`: the routes of the
+# hierarchy (a route outside it gives nothing).
 .native_split_notes <- function(frames, hier, measure) {
   out <- data.frame(row = integer(0), note = character(0), stringsAsFactors = FALSE)
   in_hier <- vapply(hier, function(fr) as.character(unique(fr$info_used)[1]), character(1))
   for (col in names(frames)) {
     fr <- frames[[col]]
     split <- attr(fr, "arms_from_n_sample")
-    k <- match(col, in_hier)
+    # a frame is found in the hierarchy by the route it is (its info_used), quoted by its column
+    k <- match(as.character(unique(fr$info_used)[1]), in_hier)
+    # A d or g the user entered with its own standard error (QH1 of the broad audit of
+    # 59f8bb0, hB-06): only the correlation converted from it assumes the split, so the note is
+    # written under r and z only
+    user <- grepl("^user_es_", col)
+    if (user && !measure %in% c("r", "z")) next
     if (is.null(split) || !any(split %in% TRUE) || is.na(k)) next
     v <- suppressWarnings(.extract_es(hier[[k]], measure, exp = FALSE))
     ok <- split %in% TRUE & is.finite(suppressWarnings(as.numeric(v$value))) &
       is.finite(suppressWarnings(as.numeric(v$se_value)))
     if (!any(ok)) next
+    if (user) {
+      out <- rbind(out, data.frame(row = which(ok), note = paste0(
+        "[INFO] '", col, "' is read with 'n_sample' alone: the correlation converted from it ",
+        "assumes two groups of n_sample / 2 - enter 'n_exp' and 'n_nexp' if the study reports them"),
+        stringsAsFactors = FALSE))
+      next
+    }
     what <- if (measure %in% c("r", "z")) {
       "its standard error and the correlation converted from it assume"
     } else "its standard error assumes"

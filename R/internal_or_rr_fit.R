@@ -136,11 +136,56 @@
   isTRUE(get0(paste0("skip_", direction), envir = .mcv_notices, ifnotfound = FALSE))
 }
 
-# a margin of a pair from the total and the other margin, when it is above 0: the
-# conversions between an odds ratio and a risk ratio read the four margins (QJ7, audit of
-# 2026-11-15, jF-07)
-.fit_from_total <- function(x, y, total) {
-  ifelse(is.na(x) & !is.na(y) & !is.na(total) & total - y > 0, total - y, x)
+# ---- the four margins of a 2x2 table --------------------------------------------------------
+# The one rule for the margins (I-1 of the broad audit of 59f8bb0, hA-04, hF-01). A 2x2 table
+# has four margins, the arms n_exp, n_nexp and the outcomes n_cases, n_controls, with
+# n_exp + n_nexp = n_cases + n_controls. The total of the table is:
+#   (2) the sum of the two arms when both are known: n_sample is then not read, whether it is
+#       equal, larger (a trial with more arms) or smaller (an analysis subset);
+#   (3) otherwise the sum of the two outcomes when both are known;
+#   (4) otherwise n_sample (QJ7 of the audit of 2026-11-15, jF-07).
+# The missing member of each pair is that total minus the other member (1: three margins give
+# the fourth), kept when it is above 0 for an arm and 0 or more for an outcome. Outcome margins
+# whose total does not exceed a known group leave the other group with 0 or fewer participants
+# (.margins_void(), audit 2026-11-07b, kC-01): they are set aside, before the completion (the
+# entered ones) and after it (those completed from an n_sample smaller than a group), and the
+# rows are returned in `void` for the caller's warning (.warn_void_margins()).
+# hA-04: the routes completed an outcome from n_sample before the two arms did, so a row of a
+# trial with more arms (n_sample = 500 beside arms 120 / 80 and n_controls = 159) had 341 cases
+# and no risk ratio, and an analysis subset (n_sample = 180) a table solved on 21 cases, RR 1.948
+# for 1.818. Every route that reads the margins calls this function (the five OR routes, the
+# three RR routes, the phi and chi-square routes), and so does the guidance of summary(): the
+# rule is written here only.
+# @return list(n_exp, n_nexp, n_cases, n_controls, n_sample = the total of the table, NA when
+#   none is known, void = rows whose outcome margins were set aside)
+.complete_margins <- function(n_exp, n_nexp, n_cases, n_controls, n_sample) {
+  n <- max(length(n_exp), length(n_nexp), length(n_cases), length(n_controls), length(n_sample))
+  num <- function(x) {
+    x <- if (is.null(x) || !length(x)) rep(NA_real_, n) else rep_len(x, n)
+    suppressWarnings(as.numeric(x))
+  }
+  n_exp <- num(n_exp); n_nexp <- num(n_nexp)
+  n_cases <- num(n_cases); n_controls <- num(n_controls); n_sample <- num(n_sample)
+  void <- .margins_void(n_cases, n_controls, n_exp, n_nexp)
+  n_cases[void] <- NA_real_
+  n_controls[void] <- NA_real_
+  # two outcome margins of 0 give no total (S12 of 2026-11-05, as .margin_total() reads them)
+  tot_out <- n_cases + n_controls
+  total <- ifelse(!is.na(n_exp) & !is.na(n_nexp), n_exp + n_nexp,
+                  ifelse(!is.na(tot_out) & tot_out > 0, tot_out, n_sample))
+  fill <- function(x, y, arm) {
+    v <- total - y
+    ok <- !is.na(v) & (if (arm) v > 0 else v >= 0)
+    ifelse(is.na(x) & ok, v, x)
+  }
+  e <- fill(n_exp, n_nexp, TRUE); ne <- fill(n_nexp, n_exp, TRUE)
+  ca <- fill(n_cases, n_controls, FALSE); co <- fill(n_controls, n_cases, FALSE)
+  void2 <- .margins_void(ca, co, e, ne)
+  ca[void2] <- NA_real_
+  co[void2] <- NA_real_
+  total <- ifelse(!is.na(e) & !is.na(ne), e + ne, total)
+  list(n_exp = e, n_nexp = ne, n_cases = ca, n_controls = co, n_sample = total,
+       void = void | void2)
 }
 
 # ---- printed precision -------------------------------------------------------------------
@@ -307,6 +352,33 @@
 .fit_max_margin <- 5e6
 .fit_max_tables <- 2e6
 .fit_max_work <- 2e7
+# the largest support (number of values of x11 given the margins and m) on which the exact
+# tails and the conditional MLE are read. Beyond it a table printed with an exact interval is
+# not read, and a row whose values no Woolf reading gives back is refused as too large rather
+# than kept on another reading (broad audit of 59f8bb0, hA-05)
+.fit_exact_support <- 2000
+
+# gA-01 (verification of the broad audit, 2026-11-17). A table beyond .fit_exact_support is
+# not read by its exact interval, so the reconstruction asks whether its exact interval could be
+# the printed one, from its cells (.fit_width_unread()). With S = 1/a + 1/b + 1/c + 1/d and
+# q = sqrt(S), the log-width of the exact interval over the Woolf one (2 z q) lies between
+# 1 + q / (2 z) - 0.104 S and 1 + q / (2 z) + 0.121 S: the term q / (2 z) is the discreteness
+# of the exact tails (each bound moves out by half a step of the first cell, S / 2 on the log
+# scale). The mid-p width lies between 1 and 1 + 0.171 S times the Woolf one, and the
+# conditional MLE within 0.256 S of the sample odds ratio on the log scale. Measured on 22 800
+# tables with both rows (or every margin) of at least 1000 or 2000 and every cell from 1 up
+# (q from 0.004 to 1.5, support 3 to 907 393), the intervals solved to 1e-12 on the log scale
+# (audit/2026-11-16-audit-large/fix2/L1/01_width_ratio.R, out/02_envelope*.txt). The bounds
+# keep about twice the measured distance to the limit 1 + q / (2 z). The tables the bounds are
+# read on have both rows above 2000, so q stays below 1.42. Before, a table beyond the support
+# was admitted when its Woolf width was 0.7 to 1.8 times the printed one (a prefilter measured
+# on small tables), and rows whose own table was read and gave the values back were refused
+# (RR 3.65 on 2105/6104 against 163/1726 printed by fisher.test(), gA-01).
+.fit_unread_k0 <- 1 / (2 * stats::qnorm(.975))
+.fit_unread_exact <- c(lo = 0.2, hi = 0.25)
+.fit_unread_midp <- c(lo = 0.05, hi = 0.35)
+.fit_unread_cmle <- 0.5
+.fit_unread_q_max <- 1.5
 
 # smallest x in [lo, hi] where pred is TRUE, for pred FALSE then TRUE along x (hi + 1 when
 # none), vectorised over runs: pred(i, x) evaluates the runs i at the positions x
@@ -695,8 +767,10 @@
 # @return list(status = "ok" / "ambiguous" / "none" / "too_large", table = the cells of the
 #   table kept or NULL, rr = the range of the risk ratios of the tables found)
 .fit_or_tables <- function(fit, r1, r2, orient, v = NA_real_) {
-  res <- function(status, table = NULL, rr = c(NA_real_, NA_real_)) {
-    list(status = status, table = table, rr = rr)
+  # `detail` "read" on a refusal as too large: a table read by its exact interval gives the
+  # values back, others could and are not read (gA-01, for the text of the refusal)
+  res <- function(status, table = NULL, rr = c(NA_real_, NA_real_), detail = NA_character_) {
+    list(status = status, table = table, rr = rr, detail = detail)
   }
   if (!is.finite(r1) || !is.finite(r2)) return(res("none"))
   r1 <- round(r1); r2 <- round(r2)
@@ -713,8 +787,23 @@
   if (w_est[2] <= 0) return(res("none"))
   in_w <- function(x, w) !is.na(x) & x >= w[1] & x <= w[2]
 
+  # hA-02 (broad audit of 59f8bb0). x11 walks the first row, and the walk of the conditional
+  # MLE reads, for each x11, a support of at most the second margin: with a first margin of
+  # 200 000 and a second of 1500 every x11 was read (13 s a row by default, 74 s under
+  # metaumbrella_exp). Above .fit_exact_support, a first margin larger than the second is
+  # walked as the second row of the table turned 180 degrees, (a, b, c, d) -> (d, c, b, a):
+  # the odds ratio, its intervals, the conditional MLE, the p-values and the variances are those
+  # of the same table, and the risk ratio still falls along x21, so every reading below is
+  # unchanged. The cells are read back in the order of the rows given (`cells()`). Only the
+  # order in which tables are read changes, on these rows only.
+  rot <- r1 > r2 && r1 > .fit_exact_support
+  if (rot) { r0 <- r1; r1 <- r2; r2 <- r0 }
   cells <- function(x, y) {
-    if (orient == "exp") list(a = x, b = r1 - x, c = y, d = r2 - y)
+    if (rot) {
+      # x is d and y the cell beside a in its row: b (arms) or c (cases and controls)
+      if (orient == "exp") list(a = r2 - y, b = y, c = r1 - x, d = x)
+      else list(a = r2 - y, b = r1 - x, c = y, d = x)
+    } else if (orient == "exp") list(a = x, b = r1 - x, c = y, d = r2 - y)
     else list(a = x, b = y, c = r1 - x, d = r2 - y)
   }
   rr_at <- function(x, y) { k <- cells(x, y); .fit_rr_of(k$a, k$b, k$c, k$d) }
@@ -760,8 +849,8 @@
     .fit_runs_c(.fit_runs_keep(s, function(x, y) rr_at(x, y) > hi_t, "down"),
                 .fit_runs_keep(s, function(x, y) rr_at(x, y) < lo_t, "up"))
   }
-  done <- function(status) {
-    if (status != "ok") return(res(status, NULL, rng(H)))
+  done <- function(status, detail = NA_character_) {
+    if (status != "ok") return(res(status, NULL, rng(H), detail))
     var_of <- function(x, y) { k <- cells(x, y); .fit_woolf(k$a, k$b, k$c, k$d, 1)$se^2 }
     roots <- function(s) {
       tt <- v - (1 / s$x + 1 / (r1 - s$x))
@@ -783,13 +872,29 @@
   # an empty cell). With `open_only`, the tables beyond C are searched only where they lie
   # outside the 10% band of the tables found (an interval read after the found tables).
   nc <- .fit_nchg_row(r1, r2)
-  e_sets <- function(width_ok = NULL, open_only = FALSE) {
-    none <- list(inC = .fit_runs(), out = .fit_runs())
+  # `skip` (returned): the x11 whose first table the width prefilter admits are not walked when
+  # that table is beyond .fit_exact_support values of support (hA-05), so the tables of E may
+  # be incomplete. gA-01: `skip` holds the tables E could add on them. Their conditional MLE
+  # lies in the window, so their sample OR lies within exp(.fit_unread_cmle S) of it, S at most
+  # `s_max` (.fit_width_unread()): for each such x11 the run of x21 of those sample ORs. The
+  # caller keeps the ones whose cells allow the printed width (`unread()`), outside the band.
+  e_sets <- function(width_ok = NULL, open_only = FALSE, s_max = .fit_unread_q_max^2) {
     lo_e <- w_est[1] - .fit_w_exact(w_est[2]); hi_e <- w_est[2] + .fit_w_exact(w_est[2])
     mid <- sqrt(max(w_est[1], 1e-12) * w_est[2])
     st <- pmin(pmax(1, round(c_of(mid))), r2 - 1)
-    ok <- nc$size(x11 + st) <= 2000
-    if (!is.null(width_ok)) ok <- ok & width_ok(x11, r1 - x11, st, r2 - st, loose = TRUE)
+    ok <- if (is.null(width_ok)) rep(TRUE, length(x11)) else
+      width_ok(x11, r1 - x11, st, r2 - st, loose = TRUE)
+    small <- nc$size(x11 + st) <= .fit_exact_support
+    xs <- x11[ok & !small]
+    skip <- .fit_runs()
+    if (length(xs)) {
+      reach <- exp(.fit_unread_cmle * s_max)
+      c_xs <- function(psi) xs * r2 / (xs + psi * (r1 - xs))
+      skip <- .fit_runs(xs, pmax(1, ceiling(c_xs(hi_e * reach) - 1e-9)),
+                        pmin(r2 - 1, floor(if (lo_e > 0) c_xs(lo_e / reach) + 1e-9 else r2 - 1)))
+    }
+    none <- list(inC = .fit_runs(), out = .fit_runs(), skip = skip)
+    ok <- ok & small
     a <- x11[ok]; st <- st[ok]
     if (!length(a)) return(none)
     # E is the x21 where the MLE is at most hi_e (from some x21 on) and at least lo_e (up to
@@ -897,7 +1002,8 @@
     tc <- sequence(len, from = as.vector(rbind(clo[jf], s_lo)))
     k <- if (length(tc)) which(in_hi(tc, a[tj]) & in_lo(tc, a[tj])) else integer(0)
     list(inC = .fit_runs(a[tj][k], tc[k], tc[k]),
-         out = .fit_runs(a[pj[o]], plo[o], phi[o], 2L, NA_real_, st[pj[o]]))
+         out = .fit_runs(a[pj[o]], plo[o], phi[o], 2L, NA_real_, st[pj[o]]),
+         skip = skip)
   }
   wald_mono <- w_est[1] >= exp(-2) && w_est[2] <= exp(2)
 
@@ -978,6 +1084,9 @@
     H <- .fit_runs_c(H, hit, z_take(zs))
     if (bad(H)) return(done("ambiguous"))
   }
+  # a table found by the Woolf reading (hA-05: without one, an exact reading that could not be
+  # made leaves the row refused)
+  w_found <- .fit_runs_n(H) > 0
   # P, the profile-likelihood interval: the deviance falls to 0 at the estimate and crosses
   # qchisq(.95, 1) at each bound; then C, Cornfield's interval, with and without the
   # continuity correction (Stata cc, Epi Info), when .fit_more_methods. Each bound is read
@@ -1040,20 +1149,43 @@
   # on the tables of S and E with at most 2000 values of support and a Woolf interval of a
   # width the printed one can have (.fit_width_ok()).
   width_ok <- .fit_width_ok(w_lo, w_up, has_lo, has_up)
-  part <- function(nm) function(x, y) width_ok(x, r1 - x, y, r2 - y, part = nm)
-  readable <- function(cand) {
-    if (min(r1, r2) + 1 > 2000) {
-      # the support is at most 2000 up to m = 1999 and from m = N - 1999
-      cand <- .fit_runs_c(.fit_runs(cand$x, cand$lo, pmin(cand$hi, 1999 - cand$x), cand$g,
-                                    cand$zi, cand$st),
-                          .fit_runs(cand$x, pmax(cand$lo, r1 + r2 - 1999 - cand$x), cand$hi,
-                                    cand$g, cand$zi, cand$st))
-    }
-    # the Woolf width falls up to x21 = r2 / 2 and rises after it
+  # the tables of a set that pass a test of their Woolf width (`test`: width_ok, or the test of
+  # the tables not read, .fit_width_unread()$ok), its two halves ("ge" and "le") read as runs:
+  # the Woolf width falls up to x21 = r2 / 2 and rises after it
+  by_width <- function(cand, test) {
+    part <- function(nm) function(x, y) test(x, r1 - x, y, r2 - y, part = nm)
     wpieces <- .fit_runs_split(cand, rep(floor(r2 / 2), length(cand$x)))
     .fit_runs_c(
       .fit_runs_keep(.fit_runs_keep(wpieces[[1]], part("ge"), "down"), part("le"), "up"),
       .fit_runs_keep(.fit_runs_keep(wpieces[[2]], part("ge"), "up"), part("le"), "down"))
+  }
+  # the tables of a set whose Woolf width the printed one can have
+  wide_ok <- function(cand) by_width(cand, width_ok)
+  ms <- .fit_exact_support - 1
+  readable <- function(cand) {
+    if (min(r1, r2) > ms) {
+      # the support is at most .fit_exact_support up to m = ms and from m = N - ms
+      cand <- .fit_runs_c(.fit_runs(cand$x, cand$lo, pmin(cand$hi, ms - cand$x), cand$g,
+                                    cand$zi, cand$st),
+                          .fit_runs(cand$x, pmax(cand$lo, r1 + r2 - ms - cand$x), cand$hi,
+                                    cand$g, cand$zi, cand$st))
+    }
+    wide_ok(cand)
+  }
+  # the tables of a set beyond the support (the complement of the support test of readable())
+  beyond <- function(cand) {
+    if (min(r1, r2) <= ms) return(.fit_runs())
+    .fit_runs(cand$x, pmax(cand$lo, ms + 1 - cand$x), pmin(cand$hi, r1 + r2 - ms - 1 - cand$x),
+              cand$g, cand$zi, cand$st)
+  }
+  # hA-05, gA-01: is there a table the exact readings could admit and could not read? The
+  # tables of `cand` beyond the support and every table of `skip` (the x11 the walk of the
+  # conditional MLE did not read, e_sets()), when their cells allow an exact interval of the
+  # printed width (.fit_width_unread(): about 1 + q / (2 z) times the Woolf width, where the
+  # prefilter of the readings takes 0.7 to 1.8 times)
+  wu <- .fit_width_unread(w_lo, w_up, has_lo, has_up)
+  unread <- function(cand, skip = .fit_runs()) {
+    .fit_runs_n(by_width(beyond(cand), wu$ok)) > 0 || .fit_runs_n(by_width(skip, wu$ok)) > 0
   }
   wle <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2]); wue <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
   xfit <- function(s, mid) {
@@ -1077,20 +1209,32 @@
     if (.fit_more_methods) f <- .fit_runs_c(f, xfit(s, TRUE))
     f
   }
+  # hA-05. Beyond .fit_exact_support values of support the exact readings are not made, so a
+  # table printed with an exact interval (fisher.test()) is never found, and another table that
+  # the widened profile window admits was kept as if it were the only one (RR 3.11 for 4.83 on
+  # 2148/3600 against 362/2933 printed by fisher.test() at 3 decimals). Without a table found
+  # by the Woolf reading, a row whose exact readings could not all be made is refused as too
+  # large: a table not read that could give the values back (unread()), outside the band of
+  # the tables found (or anywhere, when none is found).
   if (.fit_runs_n(H)) {
     # a table outside the band of the tables found that fits makes the answer ambiguous:
     # those of S first, then those E adds
     if (.fit_runs_n(fits(open(readable(S))))) return(done("ambiguous"))
-    es <- e_sets(width_ok, open_only = TRUE)
-    if (.fit_runs_n(fits(open(readable(.fit_runs_c(es$inC, es$out)))))) return(done("ambiguous"))
+    es <- e_sets(width_ok, open_only = TRUE, s_max = wu$s_max)
+    eo <- .fit_runs_c(es$inC, es$out)
+    if (.fit_runs_n(fits(open(readable(eo))))) return(done("ambiguous"))
+    if (!w_found && unread(open(.fit_runs_c(S, eo)), open(es$skip))) return(done("too_large"))
     return(done("ok"))
   }
-  es <- e_sets(width_ok)
-  f <- fits(readable(.fit_runs_c(S, es$inC, es$out)))
-  if (!.fit_runs_n(f)) return(done("none"))
+  es <- e_sets(width_ok, s_max = wu$s_max)
+  cand <- .fit_runs_c(S, es$inC, es$out)
+  f <- fits(readable(cand))
+  if (!.fit_runs_n(f)) return(done(if (unread(cand, es$skip)) "too_large" else "none"))
   t1 <- .fit_first_table(f, r2)
   H <- .fit_runs(t1$x, t1$y, t1$y, t1$g, t1$zi, t1$st)
   if (.fit_runs_n(open(f))) return(done("ambiguous"))
+  # the table kept was read by its exact interval: the refusal says so (gA-01)
+  if (unread(open(cand), open(es$skip))) return(done("too_large", detail = "read"))
   done("ok")
 }
 
@@ -1118,6 +1262,46 @@
   }
 }
 
+# The tables not read by their exact interval (gA-01): can their exact interval be the printed
+# one? Its log-width is the Woolf one, 2 z q, times a ratio the cells bound (.fit_unread_exact,
+# and .fit_unread_midp when .fit_more_methods): a table is admitted when that range of widths
+# meets the printed width, taken at the ends of the windows of its bounds as in .fit_width_ok().
+# Both 2 z q times the lower ratio and 2 z q times the upper one rise with q up to
+# .fit_unread_q_max (the first up to q = 1.78), so along x21 each half of the test holds up to
+# or from some x21, on each side of r2 / 2. Without both bounds every table is admitted.
+# @return list(ok = function(x11, x12, x21, x22, part = "both" / "ge" / "le"), s_max = the
+#   largest S of an admitted table, for the reach of the conditional MLE in e_sets())
+.fit_width_unread <- function(w_lo, w_up, has_lo, has_up) {
+  q_max <- .fit_unread_q_max
+  if (!has_lo || !has_up || w_lo[1] <= 0 || w_lo[2] <= 0) {
+    return(list(ok = function(x11, x12, x21, x22, part = "both") rep(TRUE, length(x11)),
+                s_max = q_max^2))
+  }
+  wlo <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2])
+  wup <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
+  p_min <- log(max(wup[1], 1e-300) / wlo[2])
+  p_max <- if (wlo[1] > 0) log(wup[2] / wlo[1]) else Inf
+  z2 <- 2 * qnorm(.975)
+  k0 <- .fit_unread_k0
+  ce <- .fit_unread_exact; cm <- .fit_unread_midp
+  lo_w <- function(q) {
+    r <- 1 + k0 * q - ce[["lo"]] * q^2
+    z2 * q * (if (.fit_more_methods) pmin(r, 1 - cm[["lo"]] * q^2) else r)
+  }
+  hi_w <- function(q) {
+    r <- 1 + k0 * q + ce[["hi"]] * q^2
+    z2 * q * (if (.fit_more_methods) pmax(r, 1 + cm[["hi"]] * q^2) else r)
+  }
+  ok <- function(x11, x12, x21, x22, part = "both") {
+    q <- sqrt(1 / x11 + 1 / x12 + 1 / x21 + 1 / x22)
+    switch(part, both = hi_w(q) >= p_min & lo_w(q) <= p_max, ge = hi_w(q) >= p_min,
+           le = lo_w(q) <= p_max)
+  }
+  q_hi <- if (!is.finite(p_max) || lo_w(q_max) <= p_max) q_max else if (p_max <= 0) 0 else
+    stats::uniroot(function(q) lo_w(q) - p_max, c(0, q_max), tol = 1e-12)$root
+  list(ok = ok, s_max = q_hi^2)
+}
+
 # the risk ratio of a table as es_from_2x2() computes it (0.5 added on a zero cell)
 .fit_rr_of <- function(a, b, c, d) {
   k <- 0.5 * (a == 0 | b == 0 | c == 0 | d == 0)
@@ -1142,7 +1326,11 @@
 #' @noRd
 .fit_or_select <- function(fit, or, logor_se, r1, r2, orient) {
   if (is.null(fit)) fit <- .fit_default_rec(or, logor_se)
-  .fit_or_tables(fit, r1, r2, orient, v = logor_se^2)
+  out <- .fit_or_tables(fit, r1, r2, orient, v = logor_se^2)
+  # .or_to_rr() signals a refusal with its status alone (.fit_signal()): the detail of the
+  # refusal travels as an attribute of the status (gA-01)
+  if (!is.null(out$detail) && !is.na(out$detail)) attr(out$status, "detail") <- out$detail
+  out
 }
 
 # ---- risk ratio: the tables that give the printed values back --------------------------------
@@ -1302,10 +1490,14 @@
 # (status "none", "ambiguous", "too_large" or "rotation"), and es_from_or_se() /
 # es_from_rr_se() gather the rows into one warning per method and cause (.fit_warn()).
 .fit_signal <- function(status, method, value = NA_real_, kind = NA_character_) {
+  # the detail a status of .fit_or_select() carries ("read", gA-01), for the text
+  detail <- attr(status, "detail", exact = TRUE)
+  if (is.null(detail)) detail <- NA_character_
+  status <- as.character(status)
   cond <- structure(class = c("mcv_fit_refusal", "warning", "condition"),
                     list(message = paste0("2x2 reconstruction refused (", method, ", ", status, ")"),
                          call = NULL, status = status, method = method, value = value,
-                         kind = kind))
+                         kind = kind, detail = detail))
   warning(cond)
 }
 
@@ -1322,8 +1514,12 @@
 # R/internal_guidance.R), one text for both (H-C4-2 of the audit of 2026-11-15). `direction`
 # "or_to_rr" or "rr_to_or", `method` the option, `cause` the status, `se_read` TRUE when the
 # values read were a ratio and its standard error, `value` the size of the equal margins of a
-# rotation (none named when NA).
-.fit_refusal_why <- function(direction, method, cause, se_read = FALSE, value = NA) {
+# rotation (none named when NA), `detail` "read" for a refusal as too large where a table read
+# by its exact interval gives the values back (gA-01: the text then does not say that an
+# exact interval was too large to be computed; without the detail, as in the guidance, the
+# text lists every cause).
+.fit_refusal_why <- function(direction, method, cause, se_read = FALSE, value = NA,
+                             detail = NA_character_) {
   or_rr <- identical(direction, "or_to_rr")
   exp_m <- isTRUE(method == "metaumbrella_exp")
   ratio <- if (or_rr) "odds ratio" else "risk ratio"
@@ -1337,10 +1533,18 @@
                      "precision as entered, and their ", other, "s differ by more than 10%."),
       remedy = paste0("Supply ", fix, " to identify the table, or use ", opt, " = 'transpose' if ",
                       "the outcome is rare."))
+  } else if (cause == "too_large" && identical(as.character(detail), "read")) {
+    c(cause = paste0("a 2x2 table with ", margins, " gives back the ", ratio, " and its ",
+                     "precision as entered, but other tables with these margins and a ", other,
+                     " more than 10% away cannot be ruled out, because their first cell can ",
+                     "take more than 2000 values and their exact interval is not computed."),
+      remedy = paste0("Supply ", fix, " to identify the table exactly, or use ", opt,
+                      " = 'transpose' if the outcome is rare."))
   } else if (cause == "too_large") {
     c(cause = paste0("the 2x2 table is too large to be searched from the ", ratio, " and its ",
-                     "precision (a margin above ", .fit_max_margin / 1e6, " million, or too many ",
-                     "tables to read one by one)."),
+                     "precision (a margin above ", .fit_max_margin / 1e6, " million, too many ",
+                     "tables to read one by one, or an exact interval too large to be computed ",
+                     "and no Woolf interval that gives the values back)."),
       remedy = paste0("Supply ", fix, " to identify the table exactly, or use ", opt,
                       " = 'transpose' if the outcome is rare."))
   } else if (cause == "rotation") {
@@ -1368,8 +1572,9 @@
 
 # The text of a refusal, for the rows `rows` (the other arguments as in .fit_refusal_why()):
 # the option and the rows, the cause, the missing ratio, the remedy.
-.fit_refusal_msg <- function(rows, direction, method, cause, se_read = FALSE, value = NA) {
-  why <- .fit_refusal_why(direction, method, cause, se_read, value)
+.fit_refusal_msg <- function(rows, direction, method, cause, se_read = FALSE, value = NA,
+                             detail = NA_character_) {
+  why <- .fit_refusal_why(direction, method, cause, se_read, value, detail)
   opt <- if (direction == "or_to_rr") "or_to_rr" else "rr_to_or"
   other <- if (direction == "or_to_rr") "risk ratio" else "odds ratio"
   paste0(opt, " = '", method, "': for ", .fit_rows_txt(rows), ", ", why[["cause"]],
@@ -1380,7 +1585,8 @@
 # route), as a row-naming warning (.mcv_row_warning(), R/internal_guards.R) with a record a
 # collector such as convert_df() can keep: kind "or_rr_fit", row, route (the exported
 # function that left the record of the printed values, else the core route), direction,
-# method, cause (I-2 of the audit of 2026-11-15).
+# method, cause (I-2 of the audit of 2026-11-15), detail (NA, or "read" for a refusal as too
+# large where a table read by its exact interval gives the values back, gA-01).
 .fit_warn <- function(hits, direction, route) {
   if (!length(hits)) return(invisible(NULL))
   st <- vapply(hits, `[[`, character(1), "status")
@@ -1388,17 +1594,21 @@
   rw <- vapply(hits, `[[`, numeric(1), "row")
   va <- vapply(hits, function(h) as.numeric(h$value), numeric(1))
   se_read <- vapply(hits, function(h) identical(h$kind, "se"), logical(1))
-  for (g in unique(paste(me, st))) {
-    sel <- paste(me, st) == g
-    method <- me[sel][1]; cause <- st[sel][1]
+  # one text per detail of a cause (gA-01), the record keeps the cause
+  de <- vapply(hits, function(h) if (is.null(h$detail)) NA_character_ else as.character(h$detail),
+               character(1))
+  key <- paste(me, st, de)
+  for (g in unique(key)) {
+    sel <- key == g
+    method <- me[sel][1]; cause <- st[sel][1]; detail <- de[sel][1]
     rows <- rw[sel]; vals <- va[sel]; ser <- any(se_read[sel])
     build <- local({
-      m <- method; ca <- cause; v <- vals; s <- ser
-      function(r) .fit_refusal_msg(r, direction, m, ca, s, v)
+      m <- method; ca <- cause; v <- vals; s <- ser; dt <- detail
+      function(r) .fit_refusal_msg(r, direction, m, ca, s, v, dt)
     })
     .mcv_row_warning(rows, build, data.frame(
       kind = "or_rr_fit", row = rows, route = route, direction = direction, method = method,
-      cause = cause, stringsAsFactors = FALSE))
+      cause = cause, detail = detail, stringsAsFactors = FALSE))
   }
   invisible(NULL)
 }
@@ -1419,7 +1629,8 @@
       } else w$value
       hits[[length(hits) + 1L]] <<- list(row = as.numeric(idx[k]), status = w$status,
                                          method = w$method, value = as.numeric(value),
-                                         kind = if (is.null(kind)) NA_character_ else kind)
+                                         kind = if (is.null(kind)) NA_character_ else kind,
+                                         detail = if (is.null(w$detail)) NA_character_ else w$detail)
       invokeRestart("muffleWarning")
     }
   )

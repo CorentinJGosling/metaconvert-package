@@ -140,8 +140,9 @@
 }
 
 # The mean and SD of one arm from whatever quantiles it carries, trying the estimators in
-# the order the default hierarchy tries the median methods (quartiles, then range, then
-# the five-number summary) and keeping the first with a finite mean and a positive SD; a
+# the order the default hierarchy tries the median methods (the five-number summary, then
+# quartiles, then range, since QH8 of the broad audit of 59f8bb0, hE-07) and keeping the
+# first with a finite mean and a positive SD; a
 # zero SD is kept only when no estimator gives a positive one (a zero SD in one arm is
 # kept by es_from_means_sd(), as by metafor). The returned `method` names the estimator
 # used; the argument `method` is the estimator of the mean ("luo" or "wan"). Every cell of
@@ -149,9 +150,9 @@
 # too (S1, 2026-11-05).
 .mean_sd_from_quantiles <- function(min, q1, med, q3, max, n, method = "luo") {
   unordered <- .quantiles_unordered(min, q1, med, q3, max)
-  est <- list(med_quarts = .mean_sd_from_quarts(q1, med, q3, n, method = method),
-              med_min_max = .mean_sd_from_range(min, med, max, n, method = method),
-              med_min_max_quarts = .mean_sd_from_five(min, q1, med, q3, max, n, method = method))
+  est <- list(med_min_max_quarts = .mean_sd_from_five(min, q1, med, q3, max, n, method = method),
+              med_quarts = .mean_sd_from_quarts(q1, med, q3, n, method = method),
+              med_min_max = .mean_sd_from_range(min, med, max, n, method = method))
   k <- max(length(min), length(q1), length(med), length(q3), length(max), length(n))
   mean <- sd <- rep(NA_real_, k)
   method <- rep(NA_character_, k)
@@ -184,7 +185,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean Estimator of the means, `"luo"` (the default) or `"wan"` (see
 #'   Details). The SDs do not depend on it
@@ -302,10 +305,13 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
-#' @param med_to_mean Estimator of the means, `"luo"` (the default) or `"wan"` (see
-#'   Details). The SDs do not depend on it
+#' @param med_to_mean Estimator of the means, `"luo"` (the default) or `"wan"`. Under
+#'   `"wan"` the mean is less precise in large groups (see Details), and the SDs do not
+#'   depend on it
 #'
 #' @details
 #' The function recreates the mean and the SD of each group from its five-number summary,
@@ -323,6 +329,10 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #' \deqn{mean_{luo} = w_1 \times \frac{min + max}{2} + w_2 \times \frac{q1 + q3}{2} + (1 - w_1 - w_2) \times med}
 #' \deqn{w_1 = \frac{2.2}{2.2 + n^{0.75}} \qquad w_2 = 0.7 - \frac{0.72}{n^{0.55}}}
 #' \deqn{mean_{wan} = \frac{min + 2 q1 + 2 med + 2 q3 + max}{8}}
+#'
+#' With `"wan"`, the minimum and the maximum keep the same weight whatever the size of the
+#' group, where `"luo"` lowers it as the group grows. In large groups the `"wan"` mean from
+#' the five numbers is therefore less precise than the mean from the quartiles alone.
 #'
 #' ## SDs
 #' The SD is that of Wan et al. (2014) under both settings
@@ -420,7 +430,9 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean Estimator of the means, `"luo"` (the default) or `"wan"` (see
 #'   Details). The SDs do not depend on it

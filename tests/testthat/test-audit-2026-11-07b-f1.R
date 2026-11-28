@@ -353,8 +353,10 @@ test_that("kM-03: an adjusted d without an SE nor cov_outcome_r says, in the fla
 test_that("I-1: attr(convert_df(), 'user_no_se') records what the user route made of each value without a usable SE", {
   # (since the audit of 2026-11-15, interface I-1, every value is recorded, with its SE or not:
   # two columns more, has_var and df, a line for the row with its own SE and for the scope a
-  # measure does not read)
-  cols <- c("row", "scope", "type", "blank", "estimate", "source", "reason", "needs", "has_var", "df")
+  # measure does not read; since the second correction round of the broad audit, interface I-A6,
+  # ci_crit, the quantile of the interval the route built)
+  cols <- c("row", "scope", "type", "blank", "estimate", "source", "reason", "needs", "has_var", "df",
+            "ci_crit")
   d <- data.frame(study_id = letters[1:7],
                   user_es_original_measure_crude = c("d", "g", "r", NA, "d", "r", "r"),
                   user_es_crude = c(0.45, 0.45, 0.3, 0.45, 0.45, 0.3, 0.3),
@@ -366,7 +368,7 @@ test_that("I-1: attr(convert_df(), 'user_no_se') records what the user route mad
   expect_identical(vapply(rec, class, ""), c(row = "integer", scope = "character", type = "character",
                                              blank = "logical", estimate = "logical", source = "character",
                                              reason = "character", needs = "character",
-                                             has_var = "logical", df = "numeric"))
+                                             has_var = "logical", df = "numeric", ci_crit = "numeric"))
   # the row with its own SE is recorded too, as a value with a variance
   expect_identical(rec$row, 1:7)
   expect_identical(rec$estimate, c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, TRUE))

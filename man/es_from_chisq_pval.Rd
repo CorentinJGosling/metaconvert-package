@@ -10,13 +10,17 @@ es_from_chisq_pval(
   n_cases,
   n_exp,
   yates_chisq = FALSE,
-  reverse_chisq_pval
+  reverse_chisq_pval,
+  n_nexp,
+  n_controls
 )
 }
 \arguments{
 \item{chisq_pval}{P-value of a chi-square test with one degree of freedom}
 
-\item{n_sample}{Total number of participants}
+\item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
+the missing group size and the missing number of cases or controls}
 
 \item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
@@ -27,6 +31,11 @@ logical value or one per row. Missing values are read as \code{FALSE}}
 
 \item{reverse_chisq_pval}{If \code{TRUE}, the association is negative, with fewer events among
 the exposed than their share of the sample (see \code{\link[=es_from_chisq]{es_from_chisq()}})}
+
+\item{n_nexp}{Number of participants in the non-exposed group}
+
+\item{n_controls}{Number of controls (participants without the event) in the two groups
+together}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

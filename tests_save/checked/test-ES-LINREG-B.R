@@ -257,7 +257,9 @@ test_that("linreg_b_pval - reverse flag", {
   es_rp <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy",
     hierarchy = "linreg_b_pval", measure = "rp"), digits = 11)
 
-  dat$reverse_linreg_b_pval <- TRUE
+  # the flag of the coefficient, on its p-value route too (QH9 of the broad audit of 59f8bb0,
+  # 2026-11-22, re-pinned: reverse_linreg_b_pval is gone)
+  dat$reverse_linreg_b <- TRUE
   es_rp_r <- summary(convert_df(dat, verbose = FALSE, es_selected = "hierarchy",
     hierarchy = "linreg_b_pval", measure = "rp"), digits = 11)
 

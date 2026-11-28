@@ -314,11 +314,28 @@
       rep(NA_character_, nrow(x))
     }
   }
+  # The quantile by which the route built the interval of the estimate, which the CI-width
+  # check of summary() reads in place of a rule it would guess (interface I-A6 of the second
+  # round of the broad audit of 59f8bb0, .ci_crit_set()). .generate_df() carries it for the
+  # route each row ends with. A user route is read through its record instead
+  # (attr(<object>, "user_no_se")$ci_crit), never through the frame: the interval of a user
+  # value is the one the study prints unless the record says the route built it.
+  crit_col <- .ci_crit_column[measure]
+  x$ci_crit_value <- if (!is.na(crit_col) &&
+                         !any(grepl("^user_input", as.character(x$info_used)))) {
+    .ci_crit_get(x, crit_col)
+  } else {
+    rep(NA_real_, nrow(x))
+  }
   return(x)
 }
 
 # The measures whose routes name the source of their standard error.
 .se_source_measures <- c("alpha", "omega", "icc", "sem")
+
+# The estimate column whose recorded quantile (interface I-A6) each measure reads: the
+# within-group d and g are in the d and g columns of the single-group routes.
+.ci_crit_column <- c(d = "d", g = "g", md = "md", dw = "d", gw = "g", mdw = "mdw")
 
 
 ##########################################################################################
@@ -328,7 +345,7 @@
 .generate_df <- function(x, main_es = TRUE, list_df_es_enh, list_df, ordering,
                          measure, suffix = "",
                          es_selected,
-                         exp, digits) {
+                         exp, digits, ordering_alt = NULL, prefer = NULL) {
   # se_source exists for the measures whose routes record where their standard error
   # came from. Created before the early return, so a scope with no route (the adjusted
   # one of a reliability measure) still has the column and the long format's rbind()
@@ -337,6 +354,12 @@
   if (se_src && !paste0("se_source", suffix) %in% colnames(x)) {
     x[, paste0("se_source", suffix)] <- NA_character_
   }
+  # the recorded quantile of the interval of the route each row ends with (interface I-A6,
+  # see .extract_es()), for the CI-width check of summary(); an internal column, dropped from
+  # the output of summary() with dispersion_es_log*. Created here for the same reason as
+  # se_source (the long layout binds the two scopes).
+  crit_name <- paste0(".ci_crit", suffix)
+  if (!crit_name %in% colnames(x)) x[, crit_name] <- NA_real_
 
   # Early return if ordering is empty (e.g., no adjusted entries for single-group measures)
   if (length(ordering) == 0) return(x)
@@ -376,12 +399,24 @@
   # rows still empty, so the exemption keeps a bare NNT visible without outranking a
   # poolable one.
   passes <- if (measure == "nnt") 1:2 else 1L
-  for (pass in passes) for (i in 1:length(ordering)) {
+  # The rows whose mean changes come before their pre/post means take their own ordering
+  # (`ordering_alt`, `prefer`: QH6 of the broad audit of 59f8bb0, hE-04, see .change_first());
+  # the other rows keep `ordering`. Under es_selected = "minimum" / "maximum" the choice is
+  # replaced below anyway.
+  sel_sets <- list(list(rows = rep(TRUE, nrow(x)), ord = ordering))
+  if (!is.null(ordering_alt) && !is.null(prefer) && length(prefer) == nrow(x) &&
+      any(prefer %in% TRUE) && !identical(ordering_alt, ordering) &&
+      setequal(ordering_alt, ordering)) {
+    sel_sets <- list(list(rows = !(prefer %in% TRUE), ord = ordering),
+                     list(rows = prefer %in% TRUE, ord = ordering_alt))
+  }
+  for (pass in passes) for (ss in sel_sets) for (i in seq_along(ss$ord)) {
     # i = 1
     # print(i);
     # print(ordering[i]);
-    df_temp <- list_df_restrict[[which(df_info_min_max[1, ] == ordering[i])[1]]]
+    df_temp <- list_df_restrict[[which(df_info_min_max[1, ] == ss$ord[i])[1]]]
     row <- which(
+      ss$rows &
       # info non-missing in the selected results
       !is.na(df_temp$value) & (!is.na(df_temp$se_value) | pass == 2) &
       # info missing in user datasets
@@ -573,8 +608,11 @@
   }
   # NNT: a bare estimate only on rows without an estimate carrying its SE (see above)
   long_has_se <- stats::ave(!is.na(dat_long$es) & !is.na(dat_long$se), dat_long$row_id, FUN = any)
+  # A route with an estimate and an SE is kept whatever its interval: n_estimations counts
+  # it, and an interval can be missing by construction (a biserial correlation above 1). The
+  # route view gave one row for three routes, and the dispersion left out a route that the
+  # minimum and maximum read (broad audit of 59f8bb0, hH-07)
   dat_long = dat_long[(!is.na(dat_long$es) & !is.na(dat_long$se) &
-                         !is.na(dat_long$es_ci_lo) & !is.na(dat_long$es_ci_up) &
                          measure != "nnt") |
                         (!is.na(dat_long$es) & measure == "nnt" &
                            (!is.na(dat_long$se) | !long_has_se)), ]
@@ -773,6 +811,20 @@
     src[is.na(src) & !is.na(sel) & grepl("user_input", sel, fixed = TRUE)] <- "user_input"
     src[is.na(suppressWarnings(as.numeric(as.character(x[, paste0("es", suffix)]))))] <- NA_character_
     x[, paste0("se_source", suffix)] <- src
+  }
+  # the quantile of the final route's interval, read like se_source (interface I-A6)
+  if (!is.na(.ci_crit_column[measure])) {
+    route_names <- as.character(df_info_min_max[1, ])
+    crit_mat <- do.call(cbind, lapply(list_df_restrict, function(d) {
+      if (is.null(d$ci_crit_value)) rep(NA_real_, nrow(d)) else as.numeric(d$ci_crit_value)
+    }))
+    sel <- as.character(x[, paste0("info_used", suffix)])
+    rid <- suppressWarnings(as.integer(as.character(x$row_id)))
+    j <- match(sel, route_names)
+    crit <- rep(NA_real_, nrow(x))
+    ok <- !is.na(j) & !is.na(rid) & rid >= 1L & rid <= nrow(crit_mat)
+    crit[ok] <- crit_mat[cbind(rid[ok], j[ok])]
+    x[, crit_name] <- crit
   }
 
   # Note: rounding was moved to summary() so that quality flags operate on

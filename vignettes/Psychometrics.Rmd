@@ -117,7 +117,7 @@ Each row represents one study reporting one measurement property. The `outcome` 
 
 # Data preparation
 
-Before data extraction, you can generate a template extraction sheet for each psychometric measure. These templates list all column names that `metaConvert` recognises.
+Before data extraction, you can generate a template extraction sheet for each psychometric measure. Each template lists the columns that estimate its measure, and `measure = "all"` gives every column.
 
 ```{r, eval=FALSE}
 # Extraction sheet for Cronbach's alpha
@@ -492,8 +492,8 @@ merge them back afterwards.
 ```{r, eval = FALSE}
 # df.psychom has one ICC per study, so on these rows the call returns them unchanged,
 # with a warning. With several rows per study_id it returns one row per study.
-# name the moderators you want kept: col_fact for categorical (must be constant
-# within the cluster), col_mean and friends for numeric
+# name the moderators you want kept: col_fact for categorical (the distinct values
+# of a cluster are joined with "/"), col_mean and friends for numeric
 agg <- aggregate_df(summary_icc, dependence = 'outcomes', agg_fact = 'study_id',
                     es = 'es', se = 'se',
                     col_fact = c('population', 'language'),

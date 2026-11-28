@@ -187,7 +187,12 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
                           omega_se_source = "reported",
                           omega_matrix = "unspecified") {
 
-  omega_se_source <- match.arg(.fold_choice(omega_se_source), c("reported", "closed_form"))
+  # the two options checked under their own names, a vector or NULL included (hX-04 of the
+  # broad audit of 59f8bb0: two values stopped on an internal error of R or of match.arg())
+  omega_se_source <- .validate_choice_argument(omega_se_source, "omega_se_source",
+                                               c("reported", "closed_form"))
+  omega_to_es <- .validate_choice_argument(omega_to_es, "omega_to_es",
+                                           c("bonett", "raw", "hakstian_whalen"))
 
   len <- length(omega)
   if (missing(omega_se)) omega_se <- rep(NA_real_, len)
@@ -231,11 +236,7 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   omega_type <- .normalise_omega_type(omega_type)
   omega_estimator <- .normalise_omega_estimator(omega_estimator)
   omega_matrix <- .normalise_omega_matrix(omega_matrix)
-  omega_to_es <- .fold_choice(omega_to_es)      # case and spaces, as convert_df() (Q5)
-  if (!omega_to_es %in% c("bonett", "raw", "hakstian_whalen")) {
-    stop(paste0("'", omega_to_es, "' not in tolerated values for the 'omega_to_es' argument. ",
-                "Possible inputs are: 'bonett', 'raw', 'hakstian_whalen'"))
-  }
+  # omega_to_es was checked, folded, at the top
 
   # A non-positive dispersion cannot be a standard error; a transposed interval is the
   # same interval (R/internal_guards.R).

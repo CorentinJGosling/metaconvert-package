@@ -14,7 +14,8 @@ es_from_means_se(
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
   smd_denom = "pooled",
-  reverse_means
+  reverse_means,
+  n_sample
 )
 }
 \arguments{
@@ -36,8 +37,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from 50.
-The standardizer is set by \code{smd_denom}}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted from
+them but not that of the correlations, by about 10\% when the SD that standardizes
+the difference comes from 10 participants and by less than 2\% from 50. The
+standardizer is set by \code{smd_denom}, and under \code{"glass_robust"} this option has no
+effect}
 
 \item{smd_denom}{SD that standardizes the mean difference. \code{"pooled"} (the default) uses
 the pooled SD and gives the Cohen's d and Hedges' g. \code{"glass"} (also \code{"control"}) uses
@@ -46,6 +50,9 @@ the SD of the non-exposed group and gives Glass's delta, and \code{"glass_robust
 variance}
 
 \item{reverse_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{n_sample}{Total number of participants. With one group size, it gives the size of
+the other group when at least two participants are left}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

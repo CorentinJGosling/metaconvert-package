@@ -104,32 +104,51 @@
   # into NA and took the robust SE with it (audit 2026-09-23 #6). A negative or
   # non-finite SD is still impossible and still blanked.
   mean_sd_exp <- .nonneg_or_na(mean_sd_exp)
+  # A control group of one participant has no SD, and Glass's delta has no standardizer
+  # without it: the route divided by the SD entered for that participant (broad audit of
+  # 59f8bb0, hE-09 and interface I-4: the SD of a group of one is not read).
+  mean_sd_nexp[!is.na(n_nexp) & n_nexp < 2] <- NA_real_
 
   di   <- (mean_exp - mean_nexp) / mean_sd_nexp           # uncorrected Glass delta
   df_g <- n_nexp - 1
   cm_g <- .d_j(df_g)                                      # cm(n_nexp - 1)
   g    <- cm_g * di
 
-  # g-scale sampling variance
+  # Sampling variances. Under "borenstein" (LS2) the variance of d carries no J and is
+  # written directly, and that of g is J^2 times it: a control group of two has d with its
+  # SE and no g, as the pooled routes at one df. It was computed as g_se / J, so d lost its
+  # SE with g (broad audit of 59f8bb0, hE-10; metafor SMD1, correct = FALSE, vtype = LS2).
+  # Under "hedges_olkin" (LS) the variance of d is var(g) / J^2, which does not exist at one
+  # df, and the robust variance (SMD1H) has one form only.
+  vd_ls2 <- 1 / n_exp + 1 / n_nexp + di^2 / (2 * n_nexp)                 # SMD1, vtype "LS2"
   vg_hom <- ifelse(smd_var == "LS",
     1 / n_exp + 1 / n_nexp + g^2 / (2 * n_nexp),                          # SMD1, vtype "LS"
-    cm_g^2 * (1 / n_exp + 1 / n_nexp + di^2 / (2 * n_nexp))               # SMD1, vtype "LS2"
+    cm_g^2 * vd_ls2
   )
   vg_rob <- (mean_sd_exp^2 / mean_sd_nexp^2) / (n_exp - 1) +
     1 / (n_nexp - 1) + g^2 / (2 * (n_nexp - 1))                           # SMD1H
+  # The robust variance of d is Bonett's (2008) formula evaluated at d (metafor SMD1H with
+  # correct = FALSE), the variance of g the same formula at g (SMD1H, correct = TRUE). It was
+  # var(g) / J^2, larger by 8% at a control group of 10 and missing at a control group of two,
+  # where J does not exist, while "glass" keeps d with its SE there (second round of the broad
+  # audit of 59f8bb0, gF-03, decided A by the maintainer on 2026-11-17).
+  vd_rob <- (mean_sd_exp^2 / mean_sd_nexp^2) / (n_exp - 1) +
+    1 / (n_nexp - 1) + di^2 / (2 * (n_nexp - 1))                          # SMD1H at d
   vg   <- if (robust) vg_rob else vg_hom
+  vd   <- if (robust) vd_rob else ifelse(smd_var == "LS", vg_hom / cm_g^2, vd_ls2)
+  vg[!is.finite(vg)] <- NA_real_
+  vd[!is.finite(vd)] <- NA_real_
+  g_se <- sqrt(vg)
+  d_se <- sqrt(vd)
+  # the r / z conversion reads the "borenstein" variance of d whatever smd_var says (QJ2,
+  # jE-05, see .vd_for_cor()); the robust variance has one form only
+  vd_cor <- .vd_for_cor(d_se, if (robust) "LS2" else smd_var,
+                        function(i) vd_ls2[i], d = di)
   # No usable variance -- under glass_robust, an experimental SD that is missing -- means
   # no SE at all. d_se = NA used to reach .es_from_d(), which fills a missing d_se with
   # its POOLED-SD default, so d, r, z and logOR carried a non-robust SE while g carried
   # none (audit 2026-09-23 #6). The point estimate needs only the control SD and stays.
-  no_var <- !is.na(di) & !is.finite(vg)
-  vg[no_var] <- NA_real_
-  g_se <- sqrt(vg)
-  d_se <- g_se / cm_g                                     # d-scale SE (g_se = cm * d_se)
-  # the r / z conversion reads the "borenstein" variance of d whatever smd_var says (QJ2,
-  # jE-05, see .vd_for_cor()); the robust variance has one form only
-  vd_cor <- .vd_for_cor(d_se, if (robust) "LS2" else smd_var,
-                        function(i) 1 / n_exp[i] + 1 / n_nexp[i] + di[i]^2 / (2 * n_nexp[i]))
+  no_var <- !is.na(di) & is.na(vd_cor)
 
   # r / z / logOR / d scaffolding from the uncorrected Glass delta + its SE
   es <- .es_from_d(
@@ -143,13 +162,17 @@
 
   # override g with the control-df correction (.es_from_d used the pooled df)
   g_signed <- ifelse(reverse, -g, g)
+  t_g <- qt(.975, ifelse(!is.na(df_g) & df_g > 0, df_g, NA_real_))
   es$g      <- g_signed
   es$g_se   <- g_se
-  es$g_ci_lo <- g_signed - qt(.975, df_g) * g_se
-  es$g_ci_up <- g_signed + qt(.975, df_g) * g_se
+  es$g_ci_lo <- g_signed - t_g * g_se
+  es$g_ci_up <- g_signed + t_g * g_se
   # keep the d CI on the same (control) df as g for internal consistency
-  es$d_ci_lo <- es$d - qt(.975, df_g) * es$d_se
-  es$d_ci_up <- es$d + qt(.975, df_g) * es$d_se
+  es$d_ci_lo <- es$d - t_g * es$d_se
+  es$d_ci_up <- es$d + t_g * es$d_se
+  # both intervals are on the control df (interface I-A6)
+  es <- .ci_crit_set(es, "d", t_g)
+  es <- .ci_crit_set(es, "g", t_g)
   es
 }
 
@@ -180,11 +203,18 @@
 # for 0.281 on a mean-change row at n = 10 per group). `ls2_var(rows)` returns the
 # "borenstein" variance of d of those rows, from the route's own kernel; it is called only
 # for the rows whose smd_var is "hedges_olkin". The result goes to .es_from_d(vd_cor = ).
-.vd_for_cor <- function(d_se, smd_var, ls2_var) {
+# `d`: the route's d. Its rows under "hedges_olkin" are read even where their d_se is NA,
+# because at one degree of freedom J does not exist, so the "hedges_olkin" variance of d
+# (var(g) / J^2) is NA while the "borenstein" one is not: r and z lost their SE there (or
+# disappeared), where the default kept them (broad audit of 59f8bb0, hD-03). The
+# "borenstein" kernel is a second call on rows the route has already computed, so its
+# warnings (Hedges' J at one df) are those the route has already given and are not repeated.
+.vd_for_cor <- function(d_se, smd_var, ls2_var, d = NULL) {
   vd <- d_se^2
   smd_var <- .smd_var_canonical(rep_len(smd_var, length(d_se)))
-  ls <- which(smd_var == "LS" & !is.na(d_se))
-  if (length(ls)) vd[ls] <- ls2_var(ls)
+  has_d <- if (is.null(d)) !is.na(d_se) else !is.na(d)
+  ls <- which(smd_var == "LS" & has_d)
+  if (length(ls)) vd[ls] <- suppressWarnings(ls2_var(ls))
   vd
 }
 
@@ -203,6 +233,86 @@
     if (!is.null(es[[v]])) es[[v]][bad] <- NA_real_
   }
   es
+}
+
+# A mean difference whose standard error comes from standard errors the study reports (an
+# md with its SE, the means or adjusted means of two groups with their SEs, the pre/post
+# means or the mean changes with their SEs, of one group or two). The SE of a raw
+# difference does not depend on the group sizes, because SD^2 / n is the SE^2 the study
+# printed: md_se = sqrt(se_exp^2 + se_nexp^2), and the SE of a change itself. The routes
+# turned each SE into an SD (SE sqrt(n)) and back, so without the sizes the SE the study
+# reports was lost and the row gave no estimate under measure = "md" or "mdw", while the
+# same value entered as a user md kept it (broad audit of 59f8bb0, hE-03, interface I-7;
+# the reasoning of A-04 of 2026-11-02, where cov_outcome_r cancels in the same SE). Called
+# by each route on the rows `use` where a group size is missing (where every size is known
+# the route's own interval, on t with the df of the design, stands): `md` the signed
+# difference, `se` its standard error from the SEs, the interval on the normal quantile,
+# since no df is known. `col` is "md" or "mdw".
+.md_from_reported_se <- function(es, md, se, use, col = "md") {
+  use <- use %in% TRUE & !is.na(md) & is.finite(se) & se > 0
+  if (!any(use)) return(es)
+  z <- qnorm(.975)
+  es[[col]][use] <- md[use]
+  es[[paste0(col, "_se")]][use] <- se[use]
+  es[[paste0(col, "_ci_lo")]][use] <- md[use] - z * se[use]
+  es[[paste0(col, "_ci_up")]][use] <- md[use] + z * se[use]
+  .ci_crit_set(es, col, z, which(use))
+}
+
+# The quantile by which a route built the interval of an estimate column (interface I-A6 of
+# the second round of the broad audit of 59f8bb0). The CI-width check of summary() compared
+# each interval with 2 x quantile x SE and guessed the quantile by copying the rules of the
+# routes (t on N - 2, on the control df under Glass, on N - 2 - q on an adjusted route, z on
+# a user value): it wrote "[DISCORDANT] CI width inconsistent with SE" on the package's own
+# intervals wherever a route did otherwise (gB-02, gB-03, gF-01, gF-02). A route that builds
+# the interval of a column as estimate +/- quantile x SE now records that quantile, per row,
+# in attr(<route output>, "ci_crit"): a list named by the estimate column ("d", "g", "md",
+# "mdw"), each element a numeric vector of the length of the output, NA where the interval is
+# not built that way. Every route that rebuilds an interval after .es_from_d() updates its
+# element (.ci_crit_set()). The attribute of a data.frame survives es$x <- and es[[x]][i] <-,
+# not df[i, ], data.frame(), cbind() or rbind(): read it before such a step and set it again.
+# Kept by test-sweep-ci-crit.R (every exported route, width = 2 x ci_crit x SE where finite).
+# `rows`: the rows the quantile is set on (all rows by default); `crit` is recycled over them.
+.ci_crit_set <- function(es, col, crit, rows = NULL) {
+  n <- nrow(es)
+  cc <- attr(es, "ci_crit")
+  if (!is.list(cc)) cc <- list()
+  cur <- cc[[col]]
+  if (is.null(cur) || length(cur) != n) cur <- rep(NA_real_, n)
+  if (is.null(rows)) rows <- seq_len(n)
+  if (length(rows)) cur[rows] <- rep_len(as.numeric(crit), length(rows))
+  cc[[col]] <- as.numeric(cur)
+  attr(es, "ci_crit") <- cc
+  es
+}
+
+# The recorded quantile of a column, NA where none is recorded or where the interval of the
+# column is not finite (a route that blanks an interval after recording it leaves no
+# quantile behind). A frame without the attribute (an object saved by an earlier version, a
+# route that hands back the interval a study reports) gives NA everywhere.
+.ci_crit_get <- function(es, col) {
+  n <- nrow(es)
+  cc <- attr(es, "ci_crit")
+  out <- if (is.list(cc) && length(cc[[col]]) == n) as.numeric(cc[[col]]) else rep(NA_real_, n)
+  lo <- es[[paste0(col, "_ci_lo")]]; up <- es[[paste0(col, "_ci_up")]]
+  if (is.null(lo) || is.null(up)) return(rep(NA_real_, n))
+  lo <- suppressWarnings(as.numeric(lo)); up <- suppressWarnings(as.numeric(up))
+  out[!(is.finite(lo) & is.finite(up))] <- NA_real_
+  out
+}
+
+# Carry the recorded quantiles of `from` (rows `rows`) onto the same rows of `to`, for the
+# columns `from` records: the splicing of route rows (.splice_route_rows()) and the routes
+# that assemble their output from several frames (rbind() drops the attribute).
+.ci_crit_copy <- function(to, from, rows = NULL, from_rows = rows) {
+  cc <- attr(from, "ci_crit")
+  if (!is.list(cc)) return(to)
+  if (is.null(rows)) { rows <- seq_len(nrow(to)); from_rows <- rows }
+  for (col in names(cc)) {
+    if (length(cc[[col]]) != nrow(from)) next
+    to <- .ci_crit_set(to, col, cc[[col]][from_rows], rows)
+  }
+  to
 }
 
 # Complete the arm sizes from whatever the caller supplied, in the one order every
@@ -276,16 +386,15 @@
   ifelse(ok, tot, NA_real_)
 }
 
-# The routes that complete an arm from the margins (es_from_or_se(), es_from_or(),
-# es_from_rr_se()) first set aside margins that leave a group empty or negative, and name
-# the rows that carry a ratio: those rows lose the estimates that need a total or a table
-# (a g, a risk ratio converted from an odds ratio or the reverse), and a direct call shows
-# nothing else (Tier 1 names the empty group only when it is entered as two zero cells).
-# One text whatever the route, so that convert_df() shows it once. Returns the margins, NA on
-# the void rows.
-.drop_void_margins <- function(n_cases, n_controls, n_exp, n_nexp, has_ratio) {
-  void <- .margins_void(n_cases, n_controls, n_exp, n_nexp)
-  named <- which(void & has_ratio %in% TRUE)
+# The routes that complete the margins (.complete_margins(), R/internal_or_rr_fit.R) set aside
+# margins that leave a group empty or negative (`void`, returned by it), and name the rows that
+# carry a ratio: those rows lose the estimates that need a total or a table (a g, a risk ratio
+# converted from an odds ratio or the reverse), and a direct call shows nothing else (Tier 1
+# names the empty group only when it is entered as two zero cells). One text whatever the
+# route, so that convert_df() shows it once. (.drop_void_margins() until the broad audit of
+# 59f8bb0, I-1: the margins are now set aside by the one function of the rule.)
+.warn_void_margins <- function(void, has_ratio) {
+  named <- which(void %in% TRUE & has_ratio %in% TRUE)
   if (length(named)) {
     # a row-naming warning (.mcv_row_warning(), internal_guards.R), so that a caller passing a
     # subset of the rows (the user routes) names the rows of the data (jC-04)
@@ -295,19 +404,77 @@
       "These margins give no total and no 2x2 table, and the estimates converted from ",
       "the ratio that need one are left missing."))
   }
-  n_cases[void] <- NA_real_
-  n_controls[void] <- NA_real_
-  list(n_cases = n_cases, n_controls = n_controls)
+  invisible(NULL)
 }
 
 .fill_arms <- function(n_exp, n_nexp, n_sample) {
-  n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp), n_sample - n_exp, n_nexp)
-  n_exp  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
+  # min_arm = NULL: the completion of this rule is unguarded, as it has always been for its
+  # readers (Cohen's d, the correlations, the regressions), which the guard of the routes of an
+  # md whose SE is reported (fC-01, below) does not concern (interface I-F7)
+  .one <- .fill_one_arm(n_exp, n_nexp, n_sample, min_arm = NULL)
+  n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
   # an arm of 0 or fewer gives no total (audit 2026-11-06, nA-05), see .total_from_arms()
   n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
   n_exp <- ifelse(!is.na(n_exp), n_exp, n_sample / 2)
   n_nexp <- ifelse(!is.na(n_nexp), n_nexp, n_sample / 2)
   list(n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample)
+}
+
+# The first step of .fill_arms(): n_sample with ONE known arm determines the other. The routes
+# of an md whose SE the study reports (hE-03) complete their arms this way only, because the
+# standardized estimates they give from SEs read each group's own size (an SD is SE x sqrt(n))
+# and a 50/50 split of n_sample alone would be an assumption, not the design: with n_exp 3 and
+# n_sample 6 the row is the study written n_exp 3 + n_nexp 3 (second round of the broad audit
+# of 59f8bb0, gF-01).
+# A group is completed only when n_sample minus the known group leaves at least `min_arm`
+# participants (2 by default): with n_exp 30 beside n_sample 30 or 31 the completed group had 0 or
+# 1 participant, the route then refused it, and the md whose SE the study reports lost the estimate
+# it has without n_sample (fC-01 of the verification of 2026-11-22, interface I-F7). Such a group
+# stays missing, read as absent, so the route reads the reported md and SE on the normal quantile
+# (.md_from_reported_se()). The routes of hE-03, the user md and the reading of a mixed row reported under an SE
+# route (.mixed_dispersion(), cF-02) read this guard; .fill_arms() passes
+# min_arm = NULL, the unguarded completion it has always had.
+.fill_one_arm <- function(n_exp, n_nexp, n_sample, min_arm = 2) {
+  if (is.null(n_sample)) return(list(n_exp = n_exp, n_nexp = n_nexp))
+  usable <- function(v) if (is.null(min_arm)) TRUE else !is.na(v) & v >= min_arm
+  n_nexp <- ifelse(is.na(n_nexp) & !is.na(n_sample) & !is.na(n_exp) & usable(n_sample - n_exp),
+                   n_sample - n_exp, n_nexp)
+  n_exp  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp) & usable(n_sample - n_nexp),
+                   n_sample - n_nexp, n_exp)
+  list(n_exp = n_exp, n_nexp = n_nexp)
+}
+
+# The routes that complete one group from n_sample with .fill_one_arm(min_arm = 2), named as their
+# rows' info_used (interface I-J1 of the seventh correction round of the broad audit). A check
+# after the computation (F2, E10, the chance gap of E14, the own correlation of a group under
+# morris_dz) and the guidance read the group sizes of a row as its route read them through
+# .route_read_sizes() below, never the columns as entered beside a route that completed a group
+# (bF-02, bF-03, bF-04, bF-05, bF-07 of the verification of 2026-11-27). A row of mixed
+# dispersions is read with the sizes of the route it sits under (I-I1), so the same reading holds
+# there. The list is the one source of this fact: test-audit-2026-11-27-integration.R scans every
+# es_from_* route of the namespace for the ones whose body completes a group this way and fails
+# when the two differ.
+.n_sample_fill_routes <- function() {
+  c("md_se", "ancova_md_se", "means_se", "ancova_means_se", "means_se_pre_post",
+    "mean_change_se", "means_plot", "ancova_means_plot")
+}
+
+# The group sizes each row's route read: on the routes of .n_sample_fill_routes(), n_sample with
+# one known group completes the other when at least two participants are left (.fill_one_arm());
+# on every other route the sizes as given. `routes` is one route name per row (or one for all
+# rows); the three size vectors are recycled to its length. Returns list(n_exp, n_nexp).
+.route_read_sizes <- function(routes, n_exp, n_nexp, n_sample) {
+  len <- max(length(routes), length(n_exp), length(n_nexp), length(n_sample))
+  rec <- function(v) {
+    v <- suppressWarnings(as.numeric(if (is.null(v)) NA_real_ else v))
+    if (!length(v)) v <- NA_real_
+    rep_len(v, len)
+  }
+  n_exp <- rec(n_exp); n_nexp <- rec(n_nexp); n_sample <- rec(n_sample)
+  routes <- rep_len(as.character(if (length(routes)) routes else NA_character_), len)
+  fill <- routes %in% .n_sample_fill_routes()
+  one <- .fill_one_arm(n_exp, n_nexp, n_sample, min_arm = 2)
+  list(n_exp = ifelse(fill, one$n_exp, n_exp), n_nexp = ifelse(fill, one$n_nexp, n_nexp))
 }
 
 .es_from_d <- function(d, d_se, n_exp, n_nexp, n_sample, smd_to_cor = "viechtbauer",
@@ -435,9 +602,14 @@
   # LS2 convention, kept separately because the conversion needs it whichever convention
   # smd_var selected -- see the note on dat_r.
   d_se_supplied <- !is.na(d_se)
+  # A caller that hands its own conversion variance (vd_cor, see .vd_for_cor()) has its own
+  # d_se: where that d_se is NA but vd_cor is not (smd_var = "hedges_olkin" at one df, where
+  # J does not exist), the two-group default below must not fill d_se, and the conversion
+  # reads vd_cor (broad audit of 59f8bb0, hD-03).
+  vd_given <- if (missing(vd_cor)) rep(FALSE, length(d)) else !is.na(vd_cor)
   vd_ls2 <- leading + d^2 / (2 * (n_exp + n_nexp))
   d_se <- ifelse(
-    d_se_supplied,
+    d_se_supplied | vd_given,
     d_se,
     ifelse(use_LS,
       d_se_ls,
@@ -497,29 +669,35 @@
   vd_sup <- d_se^2
   if (!missing(vd_cor)) vd_sup <- ifelse(is.na(vd_cor), vd_sup, vd_cor)
   dat_r <- data.frame(
-    d = d, vd = ifelse(d_se_supplied, vd_sup, vd_ls2),
+    d = d, vd = ifelse(d_se_supplied | vd_given, vd_sup, vd_ls2),
     n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, n_cov_ancova = n_cov_ancova
   )
 
-  if (length(nn_miss) != 0) {
+  # The conversion runs where its own variance exists, not only where d_se does: under
+  # smd_var = "hedges_olkin" at one df the d_se of that convention is NA (no J) while the
+  # "borenstein" variance the conversion reads is not, and r and z disappeared there while
+  # the default kept them (broad audit of 59f8bb0, hD-03, QJ2). Everywhere else the two
+  # index sets are the same.
+  nn_cor <- which(!is.na(d) & !is.na(dat_r$vd) & !is.na(n_exp) & !is.na(n_nexp))
+  if (length(nn_cor) != 0) {
     cor <- t(mapply(.smd_to_cor,
-      d = dat_r$d[nn_miss],
-      vd = dat_r$vd[nn_miss],
-      n_exp = dat_r$n_exp[nn_miss],
-      n_nexp = dat_r$n_nexp[nn_miss],
-      smd_to_cor = dat_r$smd_to_cor[nn_miss],
-      n_cov_ancova = dat_r$n_cov_ancova[nn_miss]
+      d = dat_r$d[nn_cor],
+      vd = dat_r$vd[nn_cor],
+      n_exp = dat_r$n_exp[nn_cor],
+      n_nexp = dat_r$n_nexp[nn_cor],
+      smd_to_cor = dat_r$smd_to_cor[nn_cor],
+      n_cov_ancova = dat_r$n_cov_ancova[nn_cor]
     ))
 
-    r[nn_miss] <- cor[, 1]
-    r_se[nn_miss] <- sqrt(cor[, 2])
-    r_ci_lo[nn_miss] <- cor[, 3]
-    r_ci_up[nn_miss] <- cor[, 4]
-    z[nn_miss] <- cor[, 5]
-    z_se[nn_miss] <- sqrt(cor[, 6])
-    z_ci_lo[nn_miss] <- cor[, 7]
-    z_ci_up[nn_miss] <- cor[, 8]
+    r[nn_cor] <- cor[, 1]
+    r_se[nn_cor] <- sqrt(cor[, 2])
+    r_ci_lo[nn_cor] <- cor[, 3]
+    r_ci_up[nn_cor] <- cor[, 4]
+    z[nn_cor] <- cor[, 5]
+    z_se[nn_cor] <- sqrt(cor[, 6])
+    z_ci_lo[nn_cor] <- cor[, 7]
+    z_ci_up[nn_cor] <- cor[, 8]
   }
 
   res <- data.frame(
@@ -529,6 +707,11 @@
     z, z_se, z_ci_lo, z_ci_up,
     logor, logor_se, logor_ci_lo, logor_ci_up
   )
+  # the quantiles of the d and g intervals built above (interface I-A6, .ci_crit_set())
+  g_crit <- rep(NA_real_, length(d))
+  g_crit[nn_miss] <- qt(.975, df_t[nn_miss])
+  res <- .ci_crit_set(res, "d", .crit_d)
+  res <- .ci_crit_set(res, "g", g_crit)
 
   return(res)
 }

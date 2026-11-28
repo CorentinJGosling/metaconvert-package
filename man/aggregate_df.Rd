@@ -113,7 +113,7 @@ publication, the country or the risk of bias.
 
 \subsection{Checks}{
 
-A row with a missing effect size or standard error, or with a standard error that is
+A row with a missing or infinite effect size, or with a standard error that is missing or
 not a positive finite number, is dropped from its cluster with a warning. A cluster
 with no usable row, or with an invalid correlation structure, gets \code{NA} with a warning.
 

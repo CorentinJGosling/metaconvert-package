@@ -17,7 +17,7 @@ es_from_or_pval(
   n_sample,
   or_to_rr = "metaumbrella_cases",
   or_to_cor = "bonett",
-  reverse_or_pval
+  reverse_or
 )
 }
 \arguments{
@@ -49,10 +49,10 @@ n_controls}}
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants. Hedges' g needs it, or the two group sizes.
-Alone, it is read as two groups of equal size by \code{or_to_cor = "lipsey_cooper"}.
-With one group size, or with one of \code{n_cases} and \code{n_controls}, it gives the
-other one for the conversion into a risk ratio}
+\item{n_sample}{Total number of participants, read alone as two groups of equal size by
+\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
+sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
+group size and the missing number of cases or controls}
 
 \item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
 \code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
@@ -61,7 +61,7 @@ or \code{"dipietrantonj"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 \item{or_to_cor}{Formula that converts an odds ratio into a correlation, \code{"bonett"} (the
 default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
-\item{reverse_or_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
+\item{reverse_or}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

@@ -8,7 +8,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_pt_bis_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -65,6 +67,10 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
   pt_bis_r[!is.na(pt_bis_r) & abs(pt_bis_r) >= 1] <- NA_real_
 
   df <- n_exp + n_nexp - 2
+  # Two groups of one participant: the pooled SD has no df, h = 0 and d came back 0 for any
+  # r, with the two-group SE (broad audit of 59f8bb0, hE-02, hF-02). No estimate, as on
+  # es_from_pt_bis_r_pval(), whose t has no df there either.
+  df <- ifelse(!is.na(df) & df > 0, df, NA_real_)
   h <- df / n_exp + df / n_nexp
   p <- n_exp / (n_exp + n_nexp)
   q <- n_nexp / (n_exp + n_nexp)
@@ -89,7 +95,9 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_pt_bis_r_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details

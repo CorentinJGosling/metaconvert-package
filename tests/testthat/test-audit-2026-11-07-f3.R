@@ -240,10 +240,12 @@ test_that("mM-01: every option of the reliability functions folds case and surro
   # The functions defined in the six psychometric files of the tree under test, found by
   # parsing those files: an option added later is swept without being listed here.
   root <- tryCatch(getNamespaceInfo(asNamespace("metaConvert"), "path"), error = function(e) "")
-  skip_if(!(length(root) == 1L && nzchar(root) && dir.exists(file.path(root, "R"))),
-          "package sources not available")
   files <- c("es_from_ICC.R", "es_from_SEM.R", "es_from_ALPHA.R", "es_from_OMEGA.R",
              "psychometric_utils.R", "internal_labels.R")
+  # an installed package has an R/ folder without any .R file: test the files, not the
+  # folder (gH-03 of the verification of 2026-11-17)
+  skip_if(!(length(root) == 1L && nzchar(root) && all(file.exists(file.path(root, "R", files)))),
+          "package sources not available")
   defs <- unlist(lapply(file.path(root, "R", files), function(f) {
     ex <- parse(f, keep.source = FALSE)
     nm <- vapply(ex, function(e) {

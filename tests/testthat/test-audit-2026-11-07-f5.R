@@ -255,12 +255,16 @@ test_that("Q6 (mB-01): under dw / gw an entered value without SE points to paire
       row, "user_input_crude", metaConvert:::.row_required_columns(mc, row, measure, type))
   }
   b <- list(user_es_crude = 0.5, user_es_original_measure_crude = "d", n_exp = 40, n_nexp = 60)
-  expect_match(near(b, "d", "d"), "^No partial input data found")
+  # re-pinned by the broad audit of 59f8bb0 (hX-06): a complete input is no longer "No partial
+  # input data found" but said complete; the point pinned here, no SE asked, is unchanged
+  expect_match(near(b, "d", "d"), "[complete input] gives no effect size", fixed = TRUE)
+  expect_false(grepl("add '", near(b, "d", "d"), fixed = TRUE))
   expect_match(near(b[c("user_es_crude", "n_exp", "n_nexp")], "d", NA_character_),
                "only add 'user_es_original_measure_crude'$")
   expect_match(near(b, "dw", "d"), "only add 'user_se_crude'", fixed = TRUE)
   r <- list(user_es_crude = 0.3, user_es_original_measure_crude = "r", n_sample = 50)
-  expect_match(near(r, "r", "r"), "^No partial input data found")
+  expect_match(near(r, "r", "r"), "[complete input] gives no effect size", fixed = TRUE)
+  expect_false(grepl("add '", near(r, "r", "r"), fixed = TRUE))
   # what the sizes give: sqrt(1/40 + 1/60 + 0.25/200) = 0.2072, (1 - 0.09) / sqrt(49) = 0.13
   expect_equal(.f5_sum(as.data.frame(b), "d")$se_crude, sqrt(1 / 40 + 1 / 60 + 0.25 / 200), tolerance = 1e-10)
   expect_equal(.f5_sum(as.data.frame(r), "r")$se_crude, (1 - 0.09) / sqrt(49), tolerance = 1e-10)

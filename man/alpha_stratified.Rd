@@ -66,8 +66,8 @@ a subgroup, or a typing error.
 half a unit of its last printed decimal. A reported total alpha inside this band cannot
 be told apart from the stratified one.
 
-R does not keep trailing zeros, so a value printed 0.90 counts as one decimal and widens
-the band a little.
+R does not keep trailing zeros, so a value printed 0.90 counts as one decimal and an SD
+printed 3.0 counts as a whole number. Both widen the band.
 }
 
 \subsection{No standard error}{

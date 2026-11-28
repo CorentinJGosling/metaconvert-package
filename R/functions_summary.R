@@ -61,16 +61,20 @@
   ci_up_col <- paste0("es_ci_up", suffix)
   out_col <- paste0("es_summary", suffix)
   label <- .compact_measure_label(measure, exp, rel_method)
+  lo <- suppressWarnings(as.numeric(as.character(res[[ci_lo_col]])))
+  up <- suppressWarnings(as.numeric(as.character(res[[ci_up_col]])))
+  # An interval missing by construction (the disjoint interval of an NNT whose risk
+  # difference interval includes 0, a biserial correlation above 1) is said, not printed
+  # "[NA, NA]" (broad audit of 59f8bb0, hH-07)
+  ci_txt <- ifelse(!is.na(lo) & !is.na(up),
+                   paste0(" [", round(lo, digits), ", ", round(up, digits), "]"),
+                   " (no confidence interval)")
 
   res[[out_col]] <- ifelse(
     is.na(res[[es_col]]), NA_character_,
     paste0(label, " = ",
            round(as.numeric(as.character(res[[es_col]])), digits),
-           " [",
-           round(as.numeric(as.character(res[[ci_lo_col]])), digits),
-           ", ",
-           round(as.numeric(as.character(res[[ci_up_col]])), digits),
-           "]")
+           ci_txt)
   )
   res
 }
@@ -97,11 +101,13 @@
     ifelse(!is.na(n_est) & n_est > 1,
       paste0("min: ", res[[min_info_col]], " = ", round(min_val, digits),
              ", max: ", res[[max_info_col]], " = ", round(max_val, digits),
-             ", overlap: ", round(overlap_raw * 100), "%",
+             # an overlap or a dispersion that cannot be computed (an interval missing by
+             # construction) is left out rather than printed "NA" (hH-07)
+             ifelse(is.na(overlap_raw), "", paste0(", overlap: ", round(overlap_raw * 100), "%")),
              # 'dispersion_es' is .dispersion_stat() = max|v - median(v)|, not a
              # sample SD (see the rationale at internal_generate_df.R). Label it
              # for what it is; this string is the one place a user reads it.
-             ", max dev: ", round(disp_raw, digits)),
+             ifelse(is.na(disp_raw), "", paste0(", max dev: ", round(disp_raw, digits)))),
       "")
   )
   res
@@ -212,12 +218,12 @@
 #'
 #' | Option | Default | Effect |
 #' |---|---|---|
-#' | `smd_max` | 3 | Largest absolute d or g |
-#' | `smd_within_max` | `Inf` | Largest absolute dw or gw. The change of one group over time is often several SDs, so the default checks nothing |
+#' | `smd_max` | 3 | Largest absolute d or g, and largest mean difference in SDs. For a mean difference the SD is that of the scores pooled over the two groups, as the same method gives it with the default standardizers whatever `pre_post_to_smd`, `pool_sd` and `smd_denom`. A difference entered with its SE alone, and a method that gives no d such as an ANCOVA without `cov_outcome_r`, are read in the SD that their SE and the group sizes give. For that ANCOVA this is the residual SD and not the SD of the scores |
+#' | `smd_within_max` | `Inf` | Largest absolute dw or gw, and largest within-group mean difference in SDs. The change of one group over time is often several SDs, so the default checks nothing |
 #' | `r_max` | 0.95 | Largest absolute r |
 #' | `log_or_max` | 5 | Largest absolute logOR, logRR, logIRR or logHR |
 #' | `n_min` | 10 | A smaller sample gets a note with `enable_informational = TRUE` |
-#' | `group_ratio_max` | 10 | Largest ratio of `n_exp` to `n_nexp` |
+#' | `group_ratio_max` | 10 | Largest ratio of the larger group to the smaller one, for d, g, or, rr, nnt and rd |
 #' | `alpha_max`, `icc_max`, `omega_max` | 0.99 | A larger coefficient is flagged as near-perfect |
 #' | `se_event_floor` | `TRUE` | Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its events allow, such as 2/sqrt(E) with E events. The usual cause is an estimate per unit of a continuous exposure, pooled with comparisons of two groups |
 #' | `se_event_floor_margin`, `se_event_floor_min_events`, `se_event_floor_min_n` | 0.75, 10, 20 | Share of that floor below which the SE is flagged, and smallest numbers of events and participants used |
@@ -229,14 +235,15 @@
 #' | Option | Default | Effect |
 #' |---|---|---|
 #' | `dispersion_max_smd`, `dispersion_max_r`, `dispersion_max_logor` | 0.5, 0.15, 1.0 | Largest deviation of the estimates from their median, for the SMDs, r and the log ratios. The other measures use the SMD value. md, mdw and nnt are not checked, because each study has its own units |
-#' | `diff_max_smd`, `diff_max_r`, `diff_max_logor` | 1.0, 0.3, 2.0 | Largest difference between the smallest and the largest estimate, read by measure as the deviation above |
-#' | `overlap_min` | 0.85 | Smallest overlap of their confidence intervals, between 0 and 1. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference. Two intervals that do not overlap at all are reported without these two conditions |
-#' | `overlap_min_diff_smd`, `overlap_min_diff_r`, `overlap_min_diff_logor`, `overlap_min_diff_prop`, `overlap_min_diff_rel` | 0.1, 0.03, 0.05, 0.01, 0.05 | Smallest difference between two estimates for their intervals to be compared. The last one applies to mean differences, as a share of the larger value |
-#' | `se_route_ratio_max`, `se_route_ratio_max_empty_cell` | 2, 3 | Largest ratio between the SEs of two methods of a row. The second applies to a 2x2 table with an empty cell |
+#' | `diff_max_smd`, `diff_max_r`, `diff_max_logor` | 1.0, 0.3, 2.0 | Largest difference between the smallest and the largest estimate, read by measure as the deviation above. Two estimates rebuilt from the medians of one row are not compared by these two checks, because they differ by the estimator and the skew of the scores |
+#' | `overlap_min` | 0.85 | Smallest overlap of their confidence intervals, between 0 and 1. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference. Two intervals that do not overlap at all are reported without these two conditions. Two estimates rebuilt from the medians of one row are not compared for a standardized mean difference, a correlation or an odds ratio, because these divide by two SDs rebuilt from different summaries |
+#' | `overlap_min_diff_smd`, `overlap_min_diff_r`, `overlap_min_diff_logor`, `overlap_min_diff_prop`, `overlap_min_diff_rel` | 0.1, 0.03, 0.05, 0.01, 0.05 | Smallest difference between two estimates for their intervals to be compared. The last one applies to mean differences, as a share of the larger value. For the odds ratio, two estimates from continuous data are read on their standardized mean difference, at the first value |
+#' | `estimand_gap_z`, `estimand_gap_z_small`, `estimand_gap_small_n`, `estimand_gap_med_n_max` | 3.29, 2.58, 40, 100 | An endpoint estimate and a change estimate, or an estimate from the means and one from the medians, measure different things. The four checks above compare only methods that measure the same thing, and the difference between the two kinds (read on their mean difference for the means against the medians when both methods give one, otherwise on the effect size analysed, or on their d under r, z and or) is reported beyond `estimand_gap_z` standard errors of what chance gives. An endpoint and a change estimate are read at `estimand_gap_z_small` below `estimand_gap_small_n` participants in all. The chance gap of a mean rebuilt from medians reads each group at `estimand_gap_med_n_max` participants at most, because the skewness of the scores does not shrink with the sample. On a row where the smallest and the largest estimate are of two kinds, an effect entered by the user that no method of its row gives back is reported only when it disagrees with every kind of estimate of the row, an estimate that rests on the default pre-post correlation left aside |
+#' | `se_route_ratio_max`, `se_route_ratio_max_empty_cell` | 2, 3 | Largest ratio between the SEs of two methods of a row. The second applies to a 2x2 table with an empty cell and, for a mean difference, to two estimates rebuilt from the medians of one row |
 #' | `pool_sd_diff_max` | 0.2 | With `pool_sd = FALSE`, a note gives the d or g of the pre/post means or mean changes of two groups under both settings of `pool_sd` when they differ in sign or by more than this value. `Inf` switches the note off |
 #' | `r_implied_range`, `r_implied_tolerance`, `r_implied_share`, `r_implied_rel_tolerance` | `c(0, 0.95)`, 0.2, 0.75, 0.10 | Reading of a within-group effect entered by the user (see below) |
 #' | `r_row_range`, `r_row_rel_tolerance` | `c(0, 0.99)`, 0.05 | Pre-post correlation that a within-group row gives itself (see below) |
-#' | `direction_disagreement_min` | 0.1 | Two estimates point in opposite directions only when both are at least this far from the null |
+#' | `direction_disagreement_min` | 0.1 | Two estimates point in opposite directions only when both are at least this far from the null, in SDs for a mean difference. Two estimates rebuilt from the medians of one row are not opposed, because they read the same medians |
 #' | `ignore_sign_reversal` | `FALSE` | With `TRUE`, when the two estimates of every row are exact sign reversals of each other, the difference is read as a coding of direction and not reported |
 #'
 #' #### Standard errors of two methods
@@ -331,7 +338,7 @@
 #' | `identical_es_n_ratio` | 1.5 | Two studies with the same effect size and CI are flagged when their sample sizes differ by this ratio, or when they belong to one pool and the values have three decimals or more. Otherwise they are noted |
 #' | `paired_as_indep_tol` | 0.07 | Tolerance of the check that finds a within-subject CI built with the SE of two independent groups |
 #' | `range_sd_lo_mult`, `range_sd_hi_mult` | 0.5, 2.5 | Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged |
-#' | `margin_range_min` | 0.3 | Spread of event rates above which an r or z pool built from 2x2 tables gets a note on the tetrachoric correlation |
+#' | `margin_range_min` | 0.3 | Spread of event rates above which an r or z pool built from 2x2 tables gets a note on the tetrachoric correlation, when a rate is below 0.10 or above 0.90 |
 #' | `floor_position_severe`, `floor_position_mild` | 0.20, 0.28 | Positions of `scale_mean` below which the SE of a reliability computed from n and k is flagged (`[UNUSUAL]`, `[INFO]`). See below |
 #' | `omega_hs_suspect_max` | 0.40 | A total or subscale omega at or below this value is flagged as a possible omega_hierarchical_subscale. `0` switches the check off |
 #' | `overlap_tol` | 0.02 | With a `cohort_id` column, flags a cohort reported by two papers, and a row with an `n_sample` equal to the sum of other rows of the cohort within `max(2, overlap_tol x n)` |
@@ -453,6 +460,14 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
   #                     verbose = FALSE, hierarchy = "2x2", measure = "nnt")
   # rio::export(data.frame(do.call(rbind, lapply(object, function(x) x[1, "info_used"]))),
   #             "possible_inputs.xlsx", overwrite = TRUE)
+  # Every argument under its own name (broad audit of 59f8bb0, hX-04, interface I-5):
+  # flags = NA stopped on an internal error of R, digits = NA wrote "d = NA [NA, NA]" and
+  # include_raw = 'zzz' was read as FALSE, without a word
+  digits <- .validate_number_argument(digits, "digits", lower = 0, whole = TRUE)
+  flags <- .validate_flag_argument(flags, "flags")
+  guidance <- .validate_flag_argument(guidance, "guidance")
+  include_raw <- .validate_flag_argument(include_raw, "include_raw")
+  formulas <- .validate_flag_argument(formulas, "formulas")
   raw_data <- attr(object, "raw_data")
   hierarchy <- attr(object, "hierarchy")
   exp <- attr(object, "exp")
@@ -538,6 +553,15 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
   idx_adj <- which(ordering_tot %in% adj_list)
   ordering_crude <- if (length(idx_adj) > 0) as.character(ordering_tot[-idx_adj]) else as.character(ordering_tot)
   ordering_adj <- as.character(ordering_tot[idx_adj])
+  # The rows whose mean changes are read before their pre/post means (maintainer, QH6 of the
+  # broad audit of 59f8bb0, hE-04; attr(, "prefer_change"), .prefer_change_record()), with the
+  # ordering they take: the routes a user hierarchy names stay first, in the user's order. Both
+  # families are crude routes. An object of an earlier version has no record: nothing moves.
+  pc <- attr(object, "prefer_change")
+  n_named <- if (es_selected == "auto") 0L else sum(ordering_tot %in% ordering_raw)
+  prefer_rows <- if (is.null(pc)) NULL else pc$rows
+  ordering_crude_alt <- .change_first(ordering_crude, pc, sum(ordering_crude %in% ordering_tot[seq_len(n_named)]))
+  ordering_tot_alt <- .change_first(ordering_tot, pc, n_named)
 
   # -----------------------------------------------------------------------
 
@@ -545,7 +569,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     res1 <- .generate_df(
       x = raw_data, list_df = df_es, ordering = ordering_crude, exp = exp,
       digits = digits, suffix = "_crude", measure = measure,
-      es_selected = es_selected, list_df_es_enh = list_df_es_enh
+      es_selected = es_selected, list_df_es_enh = list_df_es_enh,
+      ordering_alt = ordering_crude_alt, prefer = prefer_rows
     )
     # x = raw_data; list_df = df_es; ordering = ordering_crude; exp = exp;
     # digits = 3; suffix = "_crude"; measure = measure; main_es=TRUE
@@ -561,7 +586,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
       x = raw_data, list_df = df_es, ordering = ordering_crude, exp = exp,
       digits = digits, suffix = "", measure = measure,
       es_selected = es_selected, list_df_es_enh = list_df_es_enh,
-      main_es = TRUE
+      main_es = TRUE, ordering_alt = ordering_crude_alt, prefer = prefer_rows
     )
     res1$adjusted_input = FALSE
     # x = raw_data; list_df = df_es; ordering = ordering_crude; exp = exp;
@@ -584,7 +609,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     res <- .generate_df(
       x = raw_data, list_df = df_es, ordering = ordering_tot, exp = exp,
       digits = digits, suffix = "", measure = measure,
-      es_selected = es_selected, list_df_es_enh = list_df_es_enh
+      es_selected = es_selected, list_df_es_enh = list_df_es_enh,
+      ordering_alt = ordering_tot_alt, prefer = prefer_rows
     )
 
     res = subset(res, select = -c(adjusted_input))
@@ -672,6 +698,13 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     opts <- .default_flag_options()
     if (!is.null(stored_opts)) opts[names(stored_opts)] <- stored_opts
     opts[names(flag_options)] <- flag_options
+    # A flag_group given here, other than the one convert_df() read (and named there when a
+    # column was absent), is checked against the data once (broad audit of 59f8bb0, hX-11,
+    # K3's handoff): a column it names that the data do not have was read as no grouping
+    if ("flag_group" %in% names(flag_options) &&
+        !identical(flag_options$flag_group, stored_opts$flag_group)) {
+      invisible(.build_group_key(raw_data, opts$flag_group, warn_absent = TRUE))
+    }
     input_val <- attr(object, "input_validation")
     r_def <- attr(object, "r_defaulted")
     alpha_method <- attr(object, "alpha_to_es")
@@ -701,14 +734,29 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
       d[, intersect(c("value", "se_value", "value_ci_lo", "value_ci_up"), names(d)), drop = FALSE]
     })
     names(route_es) <- list_order
-    # Under r and z, the d and d_se of every route: a correlation converted from an
-    # adjusted SMD carries the variance ratio of its d, which the comparison of a crude
-    # and an adjusted route reads (audit 2026-11-07, mE-01)
-    route_d <- if (measure %in% c("r", "z")) {
-      rd_l <- lapply(object, function(d) d[, intersect(c("d", "d_se"), names(d)), drop = FALSE])
-      names(rd_l) <- list_order
-      rd_l
-    } else NULL
+    # The d and d_se of every route, under every measure: under r and z a correlation
+    # converted from an adjusted SMD carries the variance ratio of its d, which the comparison
+    # of a crude and an adjusted route reads (audit 2026-11-07, mE-01); under r, z and the log
+    # odds ratio two estimands of one row are compared on their d, and under md the magnitude
+    # of a mean difference is read in the SD its route's d is standardized by (fD-04, fD-03 of
+    # the verification of 2026-11-22); the md and md_se of every route too, on which a means /
+    # medians pair is read under every measure (Q-M1-4 of the third round). The g, r, z and log
+    # odds ratio of each route too: a value the user entered is compared with the routes of its
+    # row on the scale of its own type (a d typed 'd' with the d of each route, whatever the
+    # measure analysed; eA-01 of the verification of 2026-11-23), with their SEs: a value is
+    # represented by the route that gives it back only when that route gives back its precision
+    # too, read on the column of its type (cA-03 of the verification of 2026-11-26)
+    route_d <- lapply(object, function(d) {
+      d[, intersect(c("d", "d_se", "md", "md_se", "g", "g_se", "r", "r_se", "z", "z_se", "logor",
+                      "logor_se"), names(d)), drop = FALSE]
+    })
+    names(route_d) <- list_order
+    # the mean the median routes rebuilt (E14 reads its chance gap to the sample mean), the
+    # routes of each scope, and the ratio the logistic-regression route read on each row
+    med_mean_used <- attr(object, "conversion_args")$med_to_mean
+    if (is.null(med_mean_used)) med_mean_used <- "luo"
+    scope_routes_used <- list(crude = ordering_crude, adjusted = ordering_adj)
+    lr_ratio_used <- attr(object, "logreg_ratio_read")
     r_def_exp <- attr(object, "r_defaulted_exp")
     pp_explicit <- attr(object, "pre_post_explicit")
     # the pre-post correlation convert_df() ran with (its argument, 0.8 when not passed)
@@ -716,6 +764,15 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     # the user values without a usable SE or interval, and what the route gave them (Q6;
     # NULL on an object of an earlier version)
     user_no_se_rec <- attr(object, "user_no_se")
+    # whether the 2x2 table a phi or chi-square route rebuilt has an empty cell (interface I-G1 of
+    # the fourth round, eF-05, eF-06), and which arms' pre-post correlation the user entered
+    # (I-G3, eD-04); NULL on an object of an earlier version (the checks then keep their reading)
+    tec_used <- attr(object, "table_empty_cell")
+    r_entered_used <- attr(object, "r_pre_post_entered")
+    # the rows the SD route computed on mixed dispersions, and the SDs it read (interface I-H1 of
+    # the fifth round, dF-02, dF-04): a check that calls such a route again calls the route that
+    # computed the row on those SDs; NULL on an object of an earlier version
+    mixed_used <- attr(object, "mixed_dispersion")
 
     # info_used values ranked by the hierarchy actually in force -- the same
     # ordering_crude / ordering_adj this function already uses to select the reported
@@ -735,7 +792,10 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
                               r_pre_post_value = r_pp_value, route_d = route_d,
-                              user_no_se = user_no_se_rec)
+                              user_no_se = user_no_se_rec, scope_routes = scope_routes_used,
+                              med_to_mean = med_mean_used, logreg_ratio_read = lr_ratio_used,
+                              table_empty_cell = tec_used, r_pre_post_entered = r_entered_used,
+                              mixed_dispersion = mixed_used)
       res <- .flag_es_quality(res, measure, exp, "_adjusted", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
                               prop_to_es = prop_method, pre_post_to_smd = pp_method,
@@ -746,7 +806,10 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
                               r_pre_post_value = r_pp_value, route_d = route_d,
-                              user_no_se = user_no_se_rec)
+                              user_no_se = user_no_se_rec, scope_routes = scope_routes_used,
+                              med_to_mean = med_mean_used, logreg_ratio_read = lr_ratio_used,
+                              table_empty_cell = tec_used, r_pre_post_entered = r_entered_used,
+                              mixed_dispersion = mixed_used)
     } else {
       res <- .flag_es_quality(res, measure, exp, "", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
@@ -758,7 +821,10 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               route_es = route_es, r_defaulted_exp = r_def_exp,
                               pre_post_explicit = pp_explicit,
                               r_pre_post_value = r_pp_value, route_d = route_d,
-                              user_no_se = user_no_se_rec)
+                              user_no_se = user_no_se_rec, scope_routes = scope_routes_used,
+                              med_to_mean = med_mean_used, logreg_ratio_read = lr_ratio_used,
+                              table_empty_cell = tec_used, r_pre_post_entered = r_entered_used,
+                              mixed_dispersion = mixed_used)
     }
   }
 
@@ -864,7 +930,9 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
   # point. It is not a user-facing diagnostic (dispersion_es is the one es_consistency
   # reports, on the displayed scale), so it is dropped here rather than appended to the
   # output by include_raw, which defaults to TRUE.
-  internal_only <- grep("^dispersion_es_log", all_cols, value = TRUE)
+  # .ci_crit* carries the quantile of each interval from the route to the CI-width check
+  # (interface I-A6 of the second round of the broad audit of 59f8bb0), internal too.
+  internal_only <- grep("^dispersion_es_log|^\\.ci_crit", all_cols, value = TRUE)
   if (length(internal_only)) {
     all_cols <- all_cols[!all_cols %in% internal_only]
     res <- res[, !colnames(res) %in% internal_only, drop = FALSE]

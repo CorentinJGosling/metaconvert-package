@@ -9,7 +9,7 @@
 #' @noRd
 .method_required_columns <- function(omega_se_source = "reported",
                                      alpha_se_source = "closed_form") {
-  list(
+  out <- list(
     # smd
     # the two groups, or n_sample, which the route splits in two (decision QA of the audit
     # of 2026-11-07b, kM-01: one arm and n_sample give the other arm)
@@ -255,21 +255,30 @@
       specific = c("beta_unstd", "sd_dv"),
       shared   = c("n_exp", "n_nexp")
     ),
+    # A blank n_covariates is 0 (QH7 of the broad audit of 59f8bb0), so it is not asked for; it is
+    # a column the routes read, `optional`, which the search of the cause of a complete input
+    # reads (a negative n_covariates kept under correct_inputs = FALSE, fE-03 of the verification
+    # of 2026-11-22: the guidance said that no check names the cause, where the sister ANCOVA
+    # routes, whose n_cov_ancova is shared, named it)
     linreg_t = list(
       specific = c("linreg_t"),
-      shared   = c("n_sample", "n_covariates")
+      shared   = c("n_sample"),
+      optional = "n_covariates"
     ),
     linreg_b_se = list(
       specific = c("linreg_b", "linreg_b_se"),
-      shared   = c("n_sample", "n_covariates")
+      shared   = c("n_sample"),
+      optional = "n_covariates"
     ),
     linreg_b_ci = list(
       specific = c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up"),
-      shared   = c("n_sample", "n_covariates")
+      shared   = c("n_sample"),
+      optional = "n_covariates"
     ),
     linreg_b_pval = list(
       specific = c("linreg_b", "linreg_b_pval"),
-      shared   = c("n_sample", "n_covariates")
+      shared   = c("n_sample"),
+      optional = "n_covariates"
     ),
 
     # 2x2 table
@@ -577,6 +586,22 @@
       shared   = c("n_sample")
     )
   )
+  # The routes that complete a group from n_sample when at least two participants are left
+  # (.n_sample_fill_routes(), interface I-J1, read and never copied): one group and n_sample give
+  # their sizes as the two groups do, so the sizes are a set of alternatives (bF-05 of the
+  # verification of 2026-11-27: a row with n_exp and n_sample was told to add n_nexp, which, added as
+  # n_sample - n_exp, gave nothing more, and the cause of the row went unsaid). Whether a row read so
+  # has both sizes is read on the sizes the route reads (.route_read_sizes(), in
+  # .diagnose_missing_data()): n_sample beside a group that leaves fewer than two participants
+  # completes nothing.
+  for (m in intersect(.n_sample_fill_routes(), names(out))) {
+    sz <- intersect(c("n_exp", "n_nexp"), out[[m]]$shared)
+    if (length(sz) != 2L) next
+    out[[m]]$shared <- setdiff(out[[m]]$shared, sz)
+    out[[m]]$shared_any <- c(out[[m]]$shared_any,
+                             list(c("n_exp", "n_nexp"), c("n_exp", "n_sample"), c("n_nexp", "n_sample")))
+  }
+  out
 }
 
 
@@ -883,32 +908,147 @@
 }
 
 
+#' The columns an input-check message cites
+#'
+#' The quoted names of the message, without the type a user value is entered or read as
+#' ("entered as 'rd'"), and the group size a message on a group of one names without quotes
+#' ("[INVALID] n_exp = 1: ...").
+#' @param msg one message
+#' @noRd
+.guidance_msg_cols <- function(msg) {
+  z <- gsub("(entered|read|typed) as '[^']*'", "", msg)
+  cols <- gsub("'", "", unlist(regmatches(z, gregexpr("'[A-Za-z0-9_.]+'", z))), fixed = TRUE)
+  lead <- regmatches(msg, regexec("^\\[[A-Z]+\\] (n_exp|n_nexp|n_sample) = ", msg))[[1]]
+  if (length(lead) == 2L) cols <- c(cols, lead[2])
+  unique(cols)
+}
+
+#' The input-check message that says why a complete input gives no estimate
+#'
+#' Broad audit of 59f8bb0, hX-06 (interface I-2): a row that carries every column of a
+#' method and gets no estimate was told "No partial input data found". The cause is read in
+#' the messages of the input checks on the row: one that cites a column of the method and
+#' says what happens to it (it gives no effect size, no standard error, a quantity that does
+#' not exist), else an [INVALID] or [UNUSUAL] one that cites a column of the method.
+#' @param cols the columns of the method
+#' @param msgs the input-check messages of the row
+#' @return the message, or NA
+#' @noRd
+.guidance_complete_cause <- function(cols, msgs) {
+  if (!length(msgs)) return(NA_character_)
+  tag <- sub("^\\[([A-Z]+)\\].*$", "\\1", msgs)
+  cites <- vapply(msgs, function(m) any(.guidance_msg_cols(m) %in% cols), logical(1))
+  says <- grepl(paste0("no effect size|gives? no |no estimate|does not exist|no standard error|",
+                       "not defined|no degree of freedom|has no |cannot be "), msgs)
+  ok <- cites & (says | tag %in% c("INVALID", "UNUSUAL"))
+  if (!any(ok)) return(NA_character_)
+  ord <- order(!(ok & says), match(tag, c("INVALID", "UNUSUAL", "DISCORDANT", "INFO"), nomatch = 5L))
+  msgs[ord[ok[ord]][1]]
+}
+
+#' The guidance of a complete input whose cause neither the record of the routes nor the input
+#' checks name (the fallback of hX-06). It said "see the warnings of convert_df()", which
+#' convert_df() had not given on 35 of the 52 rows of the audit's grid (second round of the broad
+#' audit of 59f8bb0, gD-02). One text, read by test-sweep-mute-rows.R through this function.
+#' @param lab the label of the method(s), `verb` " gives" or " give"
+#' @noRd
+.guidance_unnamed_cause <- function(lab = "", verb = " gives") {
+  paste0(lab, " [complete input]", verb, " no effect size from the values entered, for a reason ",
+         "the input checks do not name: check these values")
+}
+
+#' The messages that a later block of the guidance says in its own words: a complete input
+#' they explain is left to that block (the reliability interval the scale cannot read, the
+#' ANCOVA model without residual degrees of freedom, two numbers of measurements of an ICC)
+#' @noRd
+.guidance_cause_said_elsewhere <- function(msg) {
+  grepl(paste0("^\\[INFO\\] '(cronbach_alpha|omega|icc)' reported with ",
+               "(a confidence interval that|one confidence bound only)|",
+               "^\\[INVALID\\] ANCOVA residual df <= 0: |",
+               "^\\[INVALID\\] ('n_measurements' = .* disagrees with the 'icc_type' value|",
+               "'icc_type' value .* names two numbers of measurements)"), msg)
+}
+
+#' Every column a method reads, specific, shared and optional (a column the route reads that is
+#' never asked for, such as n_covariates, a blank one read as 0)
+#' @noRd
+.guidance_method_cols <- function(mc) {
+  unique(c(unlist(mc$specific), mc$shared, unlist(mc$shared_any), mc$optional))
+}
+
 #' near-miss methods for one row
+#'
+#' A method whose every column is present and that gave no estimate is a complete input
+#' without estimate (hX-06, interface I-2): it is said first, with the cause the input checks
+#' give on the row (`row_msgs`), and the near misses that read the column of that cause (a
+#' sister route with the same cause: the same group of 2, the same empty cell) are not
+#' offered. A cause no check names is said so.
 #' @param row_data one row of raw_data
 #' @param methods_to_check method names
 #' @param method_cols output of .method_required_columns()
 #' @param descriptions output of .method_descriptions()
 #' @param max_suggestions max near-misses shown
+#' @param row_msgs the input-check messages of the row
+#' @param margin_row NULL, or the row with the margins of the 2x2 table completed by the rule
+#'   of the margins (.complete_margins()), read for `margin_methods`, the routes that read it
+#'   (interface I-1)
+#' @param margin_methods the methods whose margins are read on `margin_row`
+#' @param real_row NULL, or the row as entered, where `row_data` holds values read as present
+#'   for the search (the SD of a group of one): a method is offered only when one of its own
+#'   columns is entered
+#' @param ne_lines NULL, or the lines of attr(<object>, "no_estimate") for this row and the
+#'   scopes the guidance reads (interface I-N of the second round of the broad audit of
+#'   59f8bb0): the cause of a complete method is read there first, from what the route
+#'   returned, then in the input checks
+#' @param measure NULL, or the measure as convert_df() stores it, with `conv_args` (attr
+#'   "conversion_args" of the object): the advices that the cause of a complete method may share
+#'   (they read a column the routes share that the cause cites: a group of 2, a covariate count, a
+#'   baseline risk) and the advice of the logistic-regression statistic (it reads whichever ratio
+#'   the row gives) are replayed on their route before they are written (.guidance_replay_gives();
+#'   fC-03, fC-04 of the verification of 2026-11-22). NULL: no replay
+#' @param mixed_methods the routes the row is reported under by the reading of its mixed
+#'   dispersions (attr(<object>, "mixed_dispersion")$rows, interface I-H1): complete inputs in
+#'   their dispersion columns, whatever of them the row lacks (cF-03 of the verification of
+#'   2026-11-26)
+#' @param mixed_n NULL, or list(n_exp, n_nexp), the group sizes the SD route received on this row
+#'   (attr(<object>, "mixed_dispersion")$n, interface I-I1): a route of `mixed_methods` has its
+#'   sizes only where these give them (bF-01 of the verification of 2026-11-27). NULL (an object
+#'   of an earlier version, without `n`): the route is complete in its sizes too, as before
 #' @return character
 #' @noRd
 .diagnose_missing_data <- function(row_data, methods_to_check, method_cols,
                                     descriptions = .method_descriptions(),
-                                    max_suggestions = 3) {
+                                    max_suggestions = 3, row_msgs = character(0),
+                                    margin_row = NULL, margin_methods = character(0),
+                                    real_row = NULL, ne_lines = NULL,
+                                    measure = NULL, conv_args = NULL,
+                                    mixed_methods = character(0), mixed_n = NULL) {
   near_misses <- list()
+  complete <- list()
+  row_all <- row_data
+  v16_arms <- unique(sub("^\\[INVALID\\] n_(exp|nexp) = 1: .*$", "\\1",
+                         row_msgs[grepl("^\\[INVALID\\] n_(exp|nexp) = 1: ", row_msgs)]))
 
   for (method in methods_to_check) {
     if (!method %in% names(method_cols)) next
+    row_data <- if (!is.null(margin_row) && method %in% margin_methods) margin_row else row_all
 
     mc <- method_cols[[method]]
     spec <- mc$specific
     shared <- mc$shared
+    # a group size of the row as the search reads it (NA when absent)
+    size_of <- function(nm) {
+      v <- row_data[[nm]]
+      if (is.null(v) || length(v) != 1L) NA_real_ else suppressWarnings(as.numeric(v))
+    }
 
     all_specific <- character(0)
     has_any_specific <- FALSE
+    row_spec <- if (is.null(real_row)) row_data else real_row
 
     if (is.list(spec)) {
       for (entry in spec) {
-        if (.has_any_value(entry, row_data)) {
+        if (.has_any_value(entry, row_spec)) {
           has_any_specific <- TRUE
         }
         all_specific <- c(all_specific, entry)
@@ -916,7 +1056,7 @@
     } else {
       all_specific <- spec
       for (col in spec) {
-        if (col %in% names(row_data) && !is.na(row_data[[col]])) {
+        if (col %in% names(row_spec) && !is.na(row_spec[[col]])) {
           has_any_specific <- TRUE
           break
         }
@@ -959,16 +1099,54 @@
     # fewest columns is named. Listing every column of every set told the user to add
     # all of them (audit 2026-10-07).
     if (!is.null(mc$shared_any)) {
-      .present <- function(col) col %in% names(row_data) && !is.na(row_data[[col]])
+      # (a column the method needs anyway, already asked, completes a set too: the margins of
+      # the odds ratio alone give the total of or_to_cor = "lipsey_cooper", gG-07)
+      .present <- function(col) (col %in% names(row_data) && !is.na(row_data[[col]])) ||
+        col %in% missing_cols
       miss_sets <- lapply(mc$shared_any, function(set) set[!vapply(set, .present, logical(1))])
-      if (!any(lengths(miss_sets) == 0)) {
+      sets_done <- any(lengths(miss_sets) == 0)
+      if (!sets_done) {
         missing_cols <- c(missing_cols, miss_sets[[which.min(lengths(miss_sets))]])
       }
       shared <- unique(c(shared, unlist(mc$shared_any)))
+      # A route that completes a group from n_sample (.n_sample_fill_routes(), interface I-J1)
+      # has its two sizes only where the sizes it reads (.route_read_sizes()) give them: one group
+      # and an n_sample that leaves fewer than two participants complete nothing, and the size
+      # still missing is asked (bF-05 of the verification of 2026-11-27)
+      if (sets_done && method %in% .n_sample_fill_routes() &&
+          any(c("n_exp", "n_nexp") %in% unlist(mc$shared_any))) {
+        rs <- .route_read_sizes(method, size_of("n_exp"), size_of("n_nexp"), size_of("n_sample"))
+        missing_cols <- c(missing_cols, c("n_exp", "n_nexp")[c(is.na(rs$n_exp), is.na(rs$n_nexp))])
+      }
     }
     # a column of a shared_any set can already be in shared (the margins of an odds ratio
     # under measure = "rr"): it is named once (audit 2026-11-06, nE-06)
     missing_cols <- unique(missing_cols)
+    # A route the row is reported under by the reading of its mixed dispersions (an SD in one
+    # cell, an SE or an interval in another, read in each cell and computed by the SD route of the
+    # family, attr "mixed_dispersion"$rows): complete in its dispersion columns, whatever of them
+    # the row lacks. Its columns were read as missing, so the routes of the family were offered as
+    # near misses and, followed, gave nothing (cF-03 of the verification of 2026-11-26). Its group
+    # sizes are those the SD route received (`mixed_n`, the record's `n`, interface I-I1), on the
+    # route's own reading of the sizes (.route_read_sizes(): an SE route completes a group from
+    # n_sample, a CI route does not): a size missing there stays missing, and is asked (bF-01 of
+    # the verification of 2026-11-27: a row with a group size missing was called complete "for a
+    # reason the input checks do not name", where the same row in one kind was told to add it).
+    # An object without `n` (an earlier version) keeps the route complete, as before.
+    if (method %in% mixed_methods) {
+      missing_cols <- character(0)
+      if (!is.null(mixed_n)) {
+        arms <- if (any(grepl("_nexp$", unlist(spec)))) c("exp", "nexp") else "exp"
+        rs <- .route_read_sizes(method, size_of("n_exp"), size_of("n_nexp"), size_of("n_sample"))
+        for (arm in arms) {
+          n_col <- paste0("n_", arm)
+          if (!is.finite(suppressWarnings(as.numeric(mixed_n[[n_col]]))) || !is.finite(rs[[n_col]])) {
+            missing_cols <- c(missing_cols, n_col)
+          }
+        }
+        shared <- union(shared, paste0("n_", arms))
+      }
+    }
 
     missing_specific <- character(0)
     missing_shared   <- character(0)
@@ -987,12 +1165,83 @@
         missing_specific = missing_specific,
         missing_shared   = missing_shared,
         only_shared = length(missing_specific) == 0,
-        n_missing = length(missing_cols)
+        n_missing = length(missing_cols),
+        cols = .guidance_method_cols(mc),
+        spec_cols = unique(unlist(spec))
       )
+    } else {
+      # a complete input without estimate (hX-06)
+      m_cols <- .guidance_method_cols(mc)
+      # The cause the record of the routes gives (interface I-N): the note written from what the
+      # route returned, with the columns it cites
+      ne_hit <- if (is.data.frame(ne_lines) && nrow(ne_lines)) which(ne_lines$method == method) else integer(0)
+      if (length(ne_hit)) {
+        cause <- as.character(ne_lines$note[ne_hit[1]])
+        ne_cols <- trimws(strsplit(as.character(ne_lines$cols[ne_hit[1]]), "+", fixed = TRUE)[[1]])
+        msg_cols <- unique(c(ne_cols[nzchar(ne_cols)], .guidance_msg_cols(cause)))
+      } else {
+        # a route that reads the SD, SE or interval of a group of one is read by the message on
+        # that group, which names its size (V16)
+        for (arm in v16_arms) {
+          if (any(grepl(paste0("_(sd|se|ci_lo|ci_up)_", arm, "$"), m_cols))) m_cols <- c(m_cols, paste0("n_", arm))
+        }
+        cause <- .guidance_complete_cause(m_cols, row_msgs)
+        msg_cols <- if (is.na(cause)) character(0) else .guidance_msg_cols(cause)
+      }
+      if (length(ne_hit) || is.na(cause) || !.guidance_cause_said_elsewhere(cause)) {
+        # The sisters of the cause are the near misses that read one of the columns of the
+        # method the cause cites, among its own columns (the same group of 2 of a paired g, the
+        # same empty cell), never a column the routes share (a group size), and none when no
+        # cause is named: the near misses a correct row could follow were withdrawn with them
+        # (second round of the broad audit of 59f8bb0, gD-07: the change SDs that give z beside
+        # the change intervals of a group of 2)
+        # The columns the routes share (a group size, a covariate count, a baseline risk) that a
+        # named cause cites: a near miss that reads one of them may have the same cause, which
+        # only its route can tell (a group of 2 gives no g on a route of changes, it gives one on
+        # a route of endpoint means): such near misses are replayed below (fC-03 of the
+        # verification of 2026-11-22: the sisters of an ANCOVA model with one residual degree of
+        # freedom were offered, and, followed, gave nothing)
+        complete[[length(complete) + 1]] <- list(
+          method = method, cause = cause,
+          cause_cols = intersect(msg_cols, unique(unlist(spec))),
+          shared_cited = if (is.na(cause)) character(0) else
+            setdiff(intersect(msg_cols, m_cols), unique(unlist(spec))))
+      }
+    }
+  }
+  row_data <- row_all
+
+  complete_txt <- character(0)
+  if (length(complete)) {
+    # the near misses that read the column of a cause have that cause too; a group of one
+    # participant (V16) is read by every route that reads its SD, SE or interval
+    cause_cols <- unique(unlist(lapply(complete, `[[`, "cause_cols")))
+    one_arm <- unique(sub("^\\[INVALID\\] n_(exp|nexp) = 1: .*$", "\\1",
+                          Filter(function(cz) !is.na(cz) && grepl("^\\[INVALID\\] n_(exp|nexp) = 1: ", cz),
+                                 lapply(complete, `[[`, "cause"))))
+    one_pat <- if (length(one_arm)) paste0("_(sd|se|ci_lo|ci_up)_(", paste(unlist(one_arm), collapse = "|"), ")$") else NA
+    near_misses <- Filter(function(nm) !any(nm$spec_cols %in% cause_cols) &&
+                            !(!is.na(one_pat) && any(grepl(one_pat, nm$cols))), near_misses)
+    lab_of <- function(m) if (m %in% names(descriptions)) descriptions[[m]] else m
+    causes <- vapply(complete, function(x) if (is.na(x$cause)) "" else x$cause, character(1))
+    for (cz in unique(causes)) {
+      labs <- vapply(complete[causes == cz], function(x) lab_of(x$method), character(1))
+      lab <- if (length(labs) > 2) paste0(paste(labs[-length(labs)], collapse = ", "), " and ",
+                                          labs[length(labs)]) else paste(labs, collapse = " and ")
+      verb <- if (length(labs) > 1) " give" else " gives"
+      complete_txt <- c(complete_txt, if (nzchar(cz)) {
+        paste0(lab, " [complete input]", verb, " no effect size. ", sub("^\\[[A-Z]+\\] ", "", cz))
+      } else {
+        # no record of the routes and no input check names the cause: the text says so, and
+        # sends to no warning convert_df() may not have given (second round of the broad audit
+        # of 59f8bb0, gD-02: 35 of 52 rows of the audit's grid had none)
+        .guidance_unnamed_cause(lab, verb)
+      })
     }
   }
 
   if (length(near_misses) == 0) {
+    if (length(complete_txt)) return(paste(complete_txt, collapse = "; "))
     return("No partial input data found. See data_extraction_sheet() for required columns.")
   }
 
@@ -1001,6 +1250,35 @@
   n_miss <- vapply(near_misses, function(x) x$n_missing, integer(1))
   near_misses <- near_misses[order(!only_shared, n_miss)]
 
+  # The replay of an advice before it is written (fC-03, fC-04 of the verification of
+  # 2026-11-22): a near miss that reads a shared column a named cause cites, and under d, g, r and
+  # z the advice of the logistic-regression statistic, whose route reads the odds ratio or the
+  # risk ratio the row gives (a statistic read on a risk ratio gives no d, g, r or z), are offered
+  # only when their route, given the row and the columns asked for, gives the measure. Under the
+  # other measures the logistic route converts the ratio it reads with the columns of the other
+  # routes of that ratio, which are not replayed, so its advice is replayed only by the general
+  # rule (the maintainer's decision on eB-05 of the verification of 2026-11-23: the replay cost
+  # four to six times the guidance of verif2/tree_qh under or, and withdrew advices that work). An
+  # advice that cannot be replayed is kept. The replays stop once `max_suggestions` advices are
+  # kept.
+  if (!is.null(measure)) {
+    replay_cols <- unique(unlist(lapply(complete, `[[`, "shared_cited")))
+    replay_row <- if (is.null(real_row)) row_data else real_row
+    logreg_replay <- measure %in% c("d", "g", "r", "z")
+    kept <- list()
+    for (nm in near_misses) {
+      if (length(kept) >= max_suggestions) break
+      if ((logreg_replay && identical(nm$method, "logreg_t")) || any(nm$cols %in% replay_cols)) {
+        if (identical(.guidance_replay_gives(nm$method, replay_row, nm$missing, measure, conv_args), FALSE)) next
+      }
+      kept[[length(kept) + 1]] <- nm
+    }
+    near_misses <- kept
+    if (length(near_misses) == 0) {
+      if (length(complete_txt)) return(paste(complete_txt, collapse = "; "))
+      return("No partial input data found. See data_extraction_sheet() for required columns.")
+    }
+  }
   near_misses <- near_misses[seq_len(min(length(near_misses), max_suggestions))]
 
   msgs <- vapply(near_misses, function(nm) {
@@ -1017,9 +1295,318 @@
     }
   }, character(1))
 
-  paste(msgs, collapse = "; ")
+  paste(c(complete_txt, msgs), collapse = "; ")
 }
 
+
+#' The routes that read the margins of a 2x2 table through the rule of the margins
+#' (.complete_margins(), interface I-1 of the broad audit of 59f8bb0): the odds-ratio and
+#' risk-ratio routes and the phi and chi-square routes
+#' @noRd
+.guidance_margin_methods <- function() {
+  c("or", "or_se", "or_ci", "or_pval", "logreg_t", "rr_se", "rr_ci", "rr_pval",
+    "phi", "chisq", "chisq_pval")
+}
+
+#' A risk difference that gives no odds ratio or risk ratio beside its baseline risk
+#' (broad audit of 59f8bb0, hF-03)
+#'
+#' The route of the risk difference is called on the row: where it gives the risk
+#' difference but not the ratio requested, the risk of the event in the exposed group it
+#' implies (baseline_risk minus the risk difference) lies outside 0 to 1, and the guidance
+#' says so as the cause of the complete input, quoting 'rd' (the near misses that read it,
+#' the other routes of the risk difference, have the same cause).
+#' @param row_data the row, `measure` the measure requested, `probe` NULL or the frame of that
+#'   route for this row computed with every row (.guidance_ratio_probes(), the same call)
+#' @return a message in the form of an input check, or character(0)
+#' @noRd
+.guidance_rd_ratio_lost <- function(row_data, measure, probe = NULL) {
+  num <- function(nm) {
+    v <- row_data[[nm]]
+    if (is.null(v) || length(v) != 1) NA_real_ else suppressWarnings(as.numeric(v))
+  }
+  rd <- num("rd"); br <- num("baseline_risk")
+  if (!is.finite(rd) || !is.finite(br)) return(character(0))
+  rev <- isTRUE(as.logical(row_data[["reverse_rd"]]))
+  r <- if (!is.null(probe)) probe else
+    .guidance_quietly(es_from_rd_se(rd = rd, rd_se = 0.05, baseline_risk = br, reverse_rd = rev), measure)
+  if (!is.data.frame(r) || !is.finite(r$rd[1])) return(character(0))
+  tgt <- if (measure %in% c("or", "logor")) "logor" else "logrr"
+  if (!tgt %in% names(r) || is.finite(r[[tgt]][1])) return(character(0))
+  # the risk difference as entered, before reverse_rd (the risk of the exposed group is
+  # computed in that labelling); a baseline risk of 0 or 1 is not this case
+  p_t <- br - rd
+  if (!(br > 0 && br < 1) || (p_t > 0 && p_t < 1)) return(character(0))
+  fmt <- function(x) format(signif(x, 4), trim = TRUE, scientific = FALSE)
+  paste0("[INVALID] 'rd' = ", fmt(rd), " with 'baseline_risk' = ", fmt(br),
+         " gives a risk of the event in the exposed group (baseline_risk - rd) of ",
+         fmt(p_t), ", not strictly between 0 and 1, where no odds ratio or risk ratio is defined: ",
+         "check 'rd' and 'baseline_risk'")
+}
+
+#' Which ratio the logistic-regression route reads on a row: "or", "rr" or NA
+#'
+#' Read on the route (es_from_logreg_t(), the ratio it records in attr "ratio_read", interface
+#' I-F2 of the third correction round of the broad audit of 59f8bb0), called with the ratios of
+#' the row and a stand-in statistic, not on a copy of its rule
+#' @noRd
+.guidance_logreg_ratio <- function(row_data) {
+  num <- function(nm) {
+    v <- row_data[[nm]]
+    if (is.null(v) || length(v) != 1) NA_real_ else suppressWarnings(as.numeric(v))
+  }
+  if (!any(is.finite(c(num("or"), num("logor"), num("rr"), num("logrr"))))) return(NA_character_)
+  # (the ratio read does not depend on a 2x2 reconstruction: none is run, measure NA)
+  r <- .guidance_quietly(es_from_logreg_t(
+    or = num("or"), logor = num("logor"), rr = num("rr"), logrr = num("logrr"), logreg_t = 2,
+    n_exp = num("n_exp"), n_nexp = num("n_nexp"), n_sample = num("n_sample")))
+  rd <- if (is.null(r)) NULL else attr(r, "ratio_read", exact = TRUE)
+  if (length(rd) == 1 && !is.na(rd)) return(as.character(rd))
+  # (a route without the record: the ratio its frame carries)
+  if (is.data.frame(r) && "logor" %in% names(r) && is.finite(r$logor[1])) return("or")
+  if (is.data.frame(r) && "logrr" %in% names(r) && is.finite(r$logrr[1])) return("rr")
+  NA_character_
+}
+
+#' A ratio or a risk difference that its baseline risk cannot convert, on a row whose routes of
+#' that value are partial (fA-06 and fA-03 of the verification of 2026-11-22, the sisters of
+#' gD-03)
+#'
+#' The route of the value is called with the row and a stand-in standard error (the conversion
+#' through the baseline risk does not depend on it, the bound of an interval under rr_to_or =
+#' "grant" aside, which is left to the record of a complete row): where it gives the value but
+#' not the measure requested, the cause is a baseline risk the route reads as missing or a risk
+#' of the exposed group outside 0 to 1, said as a cause, and the routes of that value are not
+#' offered (their standard error, p-value or interval, added, give nothing either). Read for a
+#' risk ratio under rd and nnt (and under or with rr_to_or = "grant"), an odds ratio under rd
+#' and nnt (and under rr with or_to_rr = "grant"), and a risk difference under or and rr, whose
+#' exposed risk is gD-03's. Under nnt, a null effect too (eB-04 of the verification of
+#' 2026-11-23, the sister of the user value of hB-03): a risk difference of 0, or a risk ratio or
+#' an odds ratio whose route gives a risk difference of 0 with the baseline risk (with the stand-in
+#' one where the row gives none the routes read: a ratio of 1 is null whatever the baseline risk),
+#' has an infinite number needed to treat whatever its dispersion, so the routes of that value are
+#' not offered, for every null value of the row (dB-01 of the verification of 2026-11-25).
+#' @param row_data the row, `measure` the measure requested, `probe` NULL or the frames of the
+#'   routes of the values for this row (rr, or, rd) and the ratio the logistic route reads (lg),
+#'   computed once for every row by .guidance_ratio_probes() with the same calls (eB-05 of the
+#'   verification of 2026-11-23: one call per row made the guidance under rd and nnt twice as
+#'   slow as on verif2/tree_qh)
+#' @return list(msg = a message in the form of an input check or character(0), routes = the
+#'   methods not offered)
+#' @noRd
+.guidance_ratio_lost <- function(row_data, measure, probe = NULL) {
+  none <- list(msg = character(0), routes = character(0))
+  num <- function(nm) {
+    v <- row_data[[nm]]
+    if (is.null(v) || length(v) != 1) NA_real_ else suppressWarnings(as.numeric(v))
+  }
+  txt <- function(nm) {
+    v <- row_data[[nm]]
+    if (is.null(v) || length(v) != 1 || is.na(v)) NA_character_ else tolower(trimws(as.character(v)))
+  }
+  br_in <- num("baseline_risk")
+  fmt <- function(x) format(signif(x, 4), trim = TRUE, scientific = FALSE)
+  m_lab <- .guidance_measure_label(measure)
+  rev <- function(nm) isTRUE(as.logical(row_data[[nm]]))
+  first_of <- function(cols) {
+    for (cc in cols) if (is.finite(num(cc))) return(list(col = cc, val = num(cc)))
+    NULL
+  }
+  call_q <- function(expr) .guidance_quietly(expr, measure)
+  # the frame a route of the value gives on this row: computed with every row by
+  # .guidance_ratio_probes() (`probe`), or here, by the same call (a probe not computed for the
+  # measure included)
+  rr_opt <- if (identical(txt("rr_to_or"), "grant")) "grant" else "metaumbrella"
+  or_opt <- if (identical(txt("or_to_rr"), "grant")) "grant" else "metaumbrella_cases"
+  nat <- function(v) if (startsWith(v$col, "log")) exp(v$val) else v$val
+  rr_frame <- function(v) if (!is.null(probe$rr)) probe$rr else
+    call_q(es_from_rr_se(rr = nat(v), logrr_se = 1e-3, baseline_risk = br_in, rr_to_or = rr_opt,
+                         reverse_rr = rev("reverse_rr")))
+  or_frame <- function(v) if (!is.null(probe$or)) probe$or else
+    call_q(es_from_or_se(or = nat(v), logor_se = 1e-3, baseline_risk = br_in, or_to_rr = or_opt,
+                         reverse_or = rev("reverse_or")))
+  rd_frame <- function(v) if (!is.null(probe$rd)) probe$rd else
+    call_q(es_from_rd_se(rd = v$val, rd_se = 0.05, baseline_risk = br_in, reverse_rd = rev("reverse_rd")))
+  lg <- NULL
+  logreg_on <- function(ratio) {
+    if (is.null(lg)) lg <<- if (!is.null(probe$lg)) probe$lg else .guidance_logreg_ratio(row_data)
+    if (identical(lg, ratio)) "logreg_t" else character(0)
+  }
+  # (eB-04) under nnt, a null effect: the risk difference the route of the value gives, with a
+  # stand-in standard error (the point does not depend on it), is 0. Every null value of the row is
+  # read, and the routes of each are not offered: the routes of a second null value (an odds ratio
+  # of 1 beside a risk ratio of 1, a risk ratio of 1 beside a risk difference of 0) were offered
+  # and, followed, gave no NNT (dB-01 of the verification of 2026-11-25).
+  if (identical(measure, "nnt")) {
+    rd0 <- function(r) is.data.frame(r) && "rd" %in% names(r) && isTRUE(r$rd[1] == 0)
+    nulls <- list()
+    rd_v <- first_of("rd")
+    if (!is.null(rd_v) && rd0(rd_frame(rd_v))) {
+      nulls[[length(nulls) + 1]] <- list(v = rd_v, routes = c("rd_se", "rd_ci", "rd_pval"))
+    }
+    # (a ratio is a null effect at 1 only: a risk difference of 0 from a baseline risk of 0, an
+    # open point of CLAUDE.md, is not called one, as for the user value). A ratio of 1 gives a risk
+    # difference of 0 whatever the baseline risk, so without one (or beside one the routes read as
+    # missing, as the user value is read) its route is called with the baseline risk of the
+    # stand-in study (dB-01: the advices of a risk ratio of 1 without a baseline risk were offered
+    # and, followed with any baseline risk, gave no NNT).
+    br_ok <- is.finite(.baseline_risk_or_na(br_in))
+    br_null <- if (br_ok) NULL else .guidance_stand_in()$baseline_risk
+    rr_v <- first_of(c("rr", "logrr"))
+    if (!is.null(rr_v) && isTRUE(nat(rr_v) == 1) &&
+        rd0(if (is.null(br_null)) rr_frame(rr_v) else
+          call_q(es_from_rr_se(rr = 1, logrr_se = 1e-3, baseline_risk = br_null, rr_to_or = rr_opt,
+                               reverse_rr = rev("reverse_rr"))))) {
+      nulls[[length(nulls) + 1]] <- list(v = rr_v, routes = c("rr_se", "rr_ci", "rr_pval", logreg_on("rr")))
+    }
+    or_v <- first_of(c("or", "logor"))
+    if (!is.null(or_v) && isTRUE(nat(or_v) == 1) &&
+        rd0(if (is.null(br_null)) or_frame(or_v) else
+          call_q(es_from_or_se(or = 1, logor_se = 1e-3, baseline_risk = br_null, or_to_rr = or_opt,
+                               reverse_or = rev("reverse_or"))))) {
+      nulls[[length(nulls) + 1]] <- list(v = or_v, routes = c("or", "or_se", "or_ci", "or_pval", logreg_on("or")))
+    }
+    if (length(nulls)) {
+      vals <- vapply(nulls, function(z) paste0("'", z$v$col, "' = ", fmt(z$v$val)), character(1))
+      ratio_in <- any(vapply(nulls, function(z) z$v$col != "rd", logical(1)))
+      msg <- paste0("[INFO] ", if (length(vals) > 1) paste0(paste(vals[-length(vals)], collapse = ", "),
+                                                           " and ", vals[length(vals)]) else vals,
+                    if (ratio_in && br_ok) paste0(" with 'baseline_risk' = ", fmt(br_in)) else "",
+                    " under measure = 'nnt': ", .null_effect_nnt_txt())
+      return(list(msg = msg, routes = unique(unlist(lapply(nulls, `[[`, "routes")))))
+    }
+  }
+  if (!is.finite(br_in)) return(none)
+  br_unread <- is.na(.baseline_risk_or_na(br_in))
+  lost <- function(r, src, tgt) {
+    is.data.frame(r) && all(c(src, tgt) %in% names(r)) && is.finite(r[[src]][1]) && !is.finite(r[[tgt]][1])
+  }
+  br_msg <- function(v) {
+    paste0("[INFO] '", v$col, "' = ", fmt(v$val), " under measure = '", m_lab, "': ",
+           .baseline_risk_read_txt(br_in))
+  }
+  # a risk ratio
+  rr_v <- first_of(c("rr", "logrr"))
+  grant_rr <- identical(txt("rr_to_or"), "grant")
+  if (!is.null(rr_v) && (measure %in% c("rd", "nnt") || (measure %in% c("or", "logor") && grant_rr))) {
+    rr <- nat(rr_v)
+    tgt <- if (measure %in% c("or", "logor")) "logor" else "rd"
+    r <- rr_frame(rr_v)
+    if (lost(r, "logrr", tgt)) {
+      routes <- c("rr_se", "rr_ci", "rr_pval", logreg_on("rr"))
+      if (br_unread) return(list(msg = br_msg(rr_v), routes = routes))
+      p_t <- rr * br_in
+      if (br_in > 0 && (p_t <= 0 || p_t >= 1)) {
+        return(list(msg = paste0(
+          "[INVALID] '", rr_v$col, "' = ", fmt(rr_v$val), " with 'baseline_risk' = ", fmt(br_in),
+          " gives a risk of the event in the exposed group (rr x baseline_risk) of ", fmt(p_t),
+          ", not strictly between 0 and 1, where ",
+          if (tgt == "logor") "rr_to_or = 'grant' gives no odds ratio" else
+            "no risk difference or number needed to treat is defined",
+          ": check '", rr_v$col, "' and 'baseline_risk'"), routes = routes))
+      }
+    }
+  }
+  # an odds ratio: its risk of the exposed group is inside 0 to 1 whatever the baseline risk, so
+  # only a baseline risk read as missing is a cause
+  or_v <- first_of(c("or", "logor"))
+  grant_or <- identical(txt("or_to_rr"), "grant")
+  if (!is.null(or_v) && br_unread && (measure %in% c("rd", "nnt") || (measure %in% c("rr", "logrr") && grant_or))) {
+    tgt <- if (measure %in% c("rr", "logrr")) "logrr" else "rd"
+    r <- or_frame(or_v)
+    if (lost(r, "logor", tgt)) {
+      return(list(msg = br_msg(or_v), routes = c("or", "or_se", "or_ci", "or_pval", logreg_on("or"))))
+    }
+  }
+  # a risk difference under a ratio (gD-03, .guidance_rd_ratio_lost()), and beside a baseline risk
+  # read as missing
+  if (measure %in% c("or", "logor", "rr", "logrr")) {
+    rd_v <- first_of("rd")
+    if (!is.null(rd_v) && br_unread) {
+      r <- rd_frame(rd_v)
+      tgt <- if (measure %in% c("or", "logor")) "logor" else "logrr"
+      if (lost(r, "rd", tgt)) return(list(msg = br_msg(rd_v), routes = c("rd_se", "rd_ci", "rd_pval")))
+    }
+    m_rd <- .guidance_rd_ratio_lost(row_data, measure, probe = probe$rd)
+    # (gD-03's rule, said on a complete row too: kind "rd_exposed")
+    if (length(m_rd)) return(list(msg = m_rd, routes = c("rd_se", "rd_ci", "rd_pval"), kind = "rd_exposed"))
+  }
+  none
+}
+
+#' The routes .guidance_ratio_lost() reads, called once for every row of the data (eB-05 of the
+#' verification of 2026-11-23: one call per row and per scope made the guidance under rd and nnt
+#' twice as slow as on verif2/tree_qh)
+#'
+#' The same calls as in .guidance_ratio_lost(), with the columns of every row: es_from_rr_se(),
+#' es_from_or_se() and es_from_rd_se() with a stand-in standard error and the row's baseline risk,
+#' formula option and reverse flag, and es_from_logreg_t() with a stand-in statistic for the ratio
+#' it reads (attr "ratio_read"). The routes compute each row on its own. Only the routes the rule
+#' reads under the measure are called (a frame left NULL is called by the row itself). NULL when
+#' the data hold no ratio or risk difference, or when a call fails (each row then calls its routes
+#' itself).
+#' @param x the rows of the data (raw_data) the guidance reads, `measure` as convert_df() stores it
+#' @return NULL, or list(rr, or, rd = route frames of nrow(x) rows or NULL, lg = character)
+#' @noRd
+.guidance_ratio_probes <- function(x, measure) {
+  n <- nrow(x)
+  num <- function(nm) if (nm %in% names(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+  txt <- function(nm) if (nm %in% names(x)) tolower(trimws(as.character(x[[nm]]))) else rep(NA_character_, n)
+  rev <- function(nm) if (nm %in% names(x)) as.logical(x[[nm]]) %in% TRUE else rep(FALSE, n)
+  first <- function(nat, lg) ifelse(is.finite(num(nat)), num(nat), ifelse(is.finite(num(lg)), exp(num(lg)), NA_real_))
+  # the routes .guidance_ratio_lost() reads under the measure: a risk ratio under rd, nnt and or
+  # (rr_to_or = "grant"), an odds ratio under rd, nnt and rr (or_to_rr = "grant"), a risk
+  # difference under nnt, or and rr
+  rr <- if (measure %in% c("rd", "nnt", "or", "logor")) first("rr", "logrr") else rep(NA_real_, n)
+  or <- if (measure %in% c("rd", "nnt", "rr", "logrr")) first("or", "logor") else rep(NA_real_, n)
+  rd <- if (measure %in% c("nnt", "or", "logor", "rr", "logrr")) ifelse(is.finite(num("rd")), num("rd"), NA_real_) else
+    rep(NA_real_, n)
+  if (!n || !any(is.finite(c(rr, or, rd)))) return(NULL)
+  br <- num("baseline_risk")
+  q <- function(expr) .guidance_quietly(expr, measure)
+  out <- list(rr = NULL, or = NULL, rd = NULL, lg = rep(NA_character_, n))
+  if (any(is.finite(rr))) {
+    out$rr <- q(es_from_rr_se(rr = rr, logrr_se = rep(1e-3, n), baseline_risk = br,
+                              rr_to_or = ifelse(txt("rr_to_or") %in% "grant", "grant", "metaumbrella"),
+                              reverse_rr = rev("reverse_rr")))
+    if (!is.data.frame(out$rr) || nrow(out$rr) != n) return(NULL)
+  }
+  if (any(is.finite(or))) {
+    out$or <- q(es_from_or_se(or = or, logor_se = rep(1e-3, n), baseline_risk = br,
+                              or_to_rr = ifelse(txt("or_to_rr") %in% "grant", "grant", "metaumbrella_cases"),
+                              reverse_or = rev("reverse_or")))
+    if (!is.data.frame(out$or) || nrow(out$or) != n) return(NULL)
+  }
+  if (any(is.finite(rd))) {
+    out$rd <- q(es_from_rd_se(rd = rd, rd_se = rep(0.05, n), baseline_risk = br, reverse_rd = rev("reverse_rd")))
+    if (!is.data.frame(out$rd) || nrow(out$rd) != n) return(NULL)
+  }
+  if (any(is.finite(c(first("rr", "logrr"), first("or", "logor"))))) {
+    # (as .guidance_logreg_ratio(), measure NA: the ratio read needs no 2x2 reconstruction)
+    r <- .guidance_quietly(es_from_logreg_t(
+      or = num("or"), logor = num("logor"), rr = num("rr"), logrr = num("logrr"), logreg_t = rep(2, n),
+      n_exp = num("n_exp"), n_nexp = num("n_nexp"), n_sample = num("n_sample")))
+    if (!is.data.frame(r) || nrow(r) != n) return(NULL)
+    lg <- attr(r, "ratio_read", exact = TRUE)
+    if (length(lg) != n) {
+      lg <- ifelse("logor" %in% names(r) & is.finite(suppressWarnings(as.numeric(r$logor))), "or",
+                   ifelse("logrr" %in% names(r) & is.finite(suppressWarnings(as.numeric(r$logrr))), "rr", NA_character_))
+    }
+    lg <- as.character(lg)
+    # (no ratio on the row: NA, as .guidance_logreg_ratio() returns)
+    lg[!is.finite(num("or")) & !is.finite(num("logor")) & !is.finite(num("rr")) & !is.finite(num("logrr"))] <- NA_character_
+    out$lg <- lg
+  }
+  out
+}
+
+#' The probes of .guidance_ratio_probes() for row i of the data (a frame of one row each)
+#' @noRd
+.guidance_probe_row <- function(probes, i) {
+  if (is.null(probes) || length(i) != 1L || is.na(i)) return(NULL)
+  one <- function(fr) if (is.data.frame(fr)) fr[i, , drop = FALSE] else NULL
+  list(rr = one(probes$rr), or = one(probes$or), rd = one(probes$rd), lg = probes$lg[i])
+}
 
 #' add the es_guidance column to the summary result
 #' @param res the assembled summary result
@@ -1135,8 +1722,44 @@
         all(c("row", "scope", "route", "direction", "method", "cause") %in% names(fit_ref)))) {
     fit_ref <- NULL
   }
+  # The complete inputs that give no estimate, as convert_df() recorded them from what the
+  # routes returned (interface I-N of the second round of the broad audit of 59f8bb0): the
+  # cause of a complete method is read there first. An object of an earlier version has no
+  # record: the input checks are read, as before.
+  ne_rec <- if (is.null(object)) NULL else attr(object, "no_estimate")
+  if (!(is.data.frame(ne_rec) && nrow(ne_rec) > 0L &&
+        all(c("row", "scope", "method", "cols", "note") %in% names(ne_rec)))) {
+    ne_rec <- NULL
+  }
+  # The rows of the SE and CI routes that the SD route of their family computed on the dispersion
+  # read in each cell (interface I-H1, attr "mixed_dispersion"$rows, one logical column per route,
+  # named as its info_used): such a route is a complete input of its row (cF-03 of the
+  # verification of 2026-11-26). An object of an earlier version has no record: no route is.
+  mix_rec <- if (is.null(object)) NULL else attr(object, "mixed_dispersion")
+  mix_rows <- if (is.list(mix_rec) && is.data.frame(mix_rec$rows) &&
+                  nrow(mix_rec$rows) == nrow(raw_data)) mix_rec$rows else NULL
+  # the group sizes the SD route received on those rows (interface I-I1, the record's `n`): a route
+  # of a mixed row has a size only where it received one (bF-01 of the verification of
+  # 2026-11-27). An object without `n` (an earlier version) reads the route as complete in its sizes
+  # too, as before.
+  mix_n <- if (!is.null(mix_rows) && is.data.frame(mix_rec$n) && nrow(mix_rec$n) == nrow(raw_data) &&
+               all(c("n_exp", "n_nexp") %in% names(mix_rec$n))) mix_rec$n else NULL
 
   res[[guidance_col]] <- rep("", n)
+
+  # the routes .guidance_ratio_lost() reads, called once for every row of the data, under the
+  # measures where it reads them and in a scope whose routes include them (eB-05)
+  # (only the rows without an estimate, whose guidance is written: probe_at maps a row of the data
+  # to its row in the probes)
+  ratio_probes <- NULL
+  probe_at <- rep(NA_integer_, nrow(raw_data))
+  if (measure %in% c("rd", "nnt", "or", "logor", "rr", "logrr") && !identical(suffix, "_adjusted")) {
+    na_rows <- which(raw_data$row_id %in% res$row_id[is.na(suppressWarnings(as.numeric(as.character(res[[es_col]]))))])
+    if (length(na_rows)) {
+      ratio_probes <- .guidance_ratio_probes(raw_data[na_rows, , drop = FALSE], measure)
+      probe_at[na_rows] <- seq_along(na_rows)
+    }
+  }
 
   # only rows with NA es
   for (i in seq_len(n)) {
@@ -1218,7 +1841,10 @@
         fit_i <- if (is.null(fit_ref)) NULL else
           fit_ref[fit_ref$row == row_id & (fit_ref$scope == scope_nm | !nzchar(suffix)), , drop = FALSE]
         rec_i <- NULL
-        if (has_u && rec_full) {
+        # the record has a line for every value the user route read, a value read from its two
+        # bounds alone included (Q-C2-3): it is read whether user_es_* is filled or not (broad
+        # audit of 59f8bb0, hB-02)
+        if (rec_full) {
           hit <- which(u_rec$row == row_id & u_rec$scope == scope_nm)
           if (length(hit)) rec_i <- u_rec[hit[1], , drop = FALSE]
         }
@@ -1231,7 +1857,9 @@
               rec_i, raw_lab = raw_lab_i, v = row_data[[paste0("user_es_", sfx)]],
               measure = measure, sfx = sfx, row_data = row_data, scale_val = scale_val,
               fit_method = if (!is.null(fit_u) && nrow(fit_u)) as.character(fit_u$method[1]) else NA_character_,
-              mathur_small_n = attr(cols_i, "mathur_small_n"))
+              mathur_small_n = attr(cols_i, "mathur_small_n"),
+              fit_detail = if (!is.null(fit_u) && nrow(fit_u) && "detail" %in% names(fit_u))
+                as.character(fit_u$detail[1]) else NA_character_)
           }
         } else if (has_u && (u_meth %in% methods_i || isTRUE(blocked))) {
           # an object of an earlier version: its record holds the values without a usable
@@ -1258,13 +1886,97 @@
           f1 <- fit_nat[1, , drop = FALSE]
           what <- paste0("The ", if (identical(f1$direction, "or_to_rr")) "odds ratio" else "risk ratio",
                          " entered (route '", f1$route, "')")
-          fit_txt <- .guidance_fit_refusal(f1$cause, f1$direction, f1$method, what)
+          fit_txt <- .guidance_fit_refusal(f1$cause, f1$direction, f1$method, what,
+                                           detail = if (is.null(f1$detail)) NA_character_ else f1$detail)
           methods_near <- setdiff(methods_near, unlist(lapply(unique(fit_nat$direction),
                                                               .guidance_fit_routes, row_data = row_data)))
           u_txt <- .guidance_join(fit_txt, u_txt)
         }
-        res[[guidance_col]][i] <- .guidance_join(u_txt, .diagnose_missing_data(
-          row_data, methods_near, cols_i, descriptions
+        # A group of one participant (the input checks name it, V16): no route reads its SD,
+        # SE or interval (a single value has none), so the guidance does not ask for them, and
+        # a route complete without them says the cause the check gives (no standard error of a
+        # difference, no pre/post estimate with one; broad audit of 59f8bb0, hE-09, I-4)
+        # (read as present in the search below: a route complete but for them is complete, and
+        # the routes that read them are the sisters of its cause)
+        one_arm <- sub("^\\[INVALID\\] (n_exp|n_nexp) = 1: .*$", "\\1",
+                       iv_row[grepl("^\\[INVALID\\] (n_exp|n_nexp) = 1: the SD of a single", iv_row)])
+        row_search <- row_data
+        for (arm in unique(sub("^n_", "", one_arm))) {
+          disp_arm <- unique(unlist(lapply(cols_i, .guidance_method_cols)))
+          disp_arm <- disp_arm[grepl(paste0("_(sd|se|ci_lo|ci_up)_", arm, "$"), disp_arm)]
+          for (cl in disp_arm) {
+            if (is.null(row_search[[cl]]) || is.na(row_search[[cl]])) row_search[[cl]] <- 1
+          }
+        }
+        # Quantiles out of order (V24): the input checks set every quantile of the group to
+        # missing, and its message names the group, not the columns, so the routes of a median
+        # are not offered (the columns were entered): the guidance says what happened (hE-08)
+        q_txt <- NA_character_
+        q_grp <- sub("^\\[INVALID\\] Non-monotonic quantile summary for '(exp|nexp)'.*$", "\\1",
+                     iv_row[grepl("^\\[INVALID\\] Non-monotonic quantile summary for '(exp|nexp)'.*set to missing", iv_row)])
+        if (length(q_grp)) {
+          methods_near <- setdiff(methods_near, c("med_quarts", "med_min_max", "med_min_max_quarts"))
+          q_txt <- paste0(
+            "The quantiles entered for the ", paste(ifelse(q_grp == "exp", "exposed", "non-exposed"),
+                                                     collapse = " and the "),
+            " group", if (length(q_grp) > 1) "s", " were",
+            " set to missing by the input checks because they are out of order (see the flags), ",
+            "so the routes of a median give no effect size: correct the quantiles")
+        }
+        # A risk difference that its baseline risk cannot give, under a ratio (hF-03): the
+        # route of the risk difference is read on the row, and a ratio it does not give from a
+        # risk of the exposed group outside 0 to 1 is said, as a cause of the complete input
+        # the lines of the record of the routes for this row (any scope in a layout without a
+        # suffix, as for the refusals of the 2x2 reconstruction)
+        ne_i <- if (is.null(ne_rec)) NULL else
+          ne_rec[ne_rec$row == row_id & (ne_rec$scope == scope_nm | !nzchar(suffix)), , drop = FALSE]
+        # ... and said at once, on a partial row too, where the routes of the risk difference are
+        # not offered: their standard error, p-value or interval, added, give no ratio either
+        # (second round of the broad audit of 59f8bb0, gD-03; the cause served a complete row only).
+        # The same for a risk ratio under rd and nnt (and under or with rr_to_or = "grant"), an
+        # odds ratio beside a baseline risk read as missing, and a risk difference beside one
+        # (fA-06, fA-03 of the verification of 2026-11-22): where a route of that value is complete,
+        # the record of the routes says the cause (interface I-N) and this rule stays out. Read only
+        # in a scope whose routes include those of the value (the native ratios and risk differences
+        # are crude inputs): the adjusted column of the wide layout said the cause of a crude value,
+        # and the probes on every row of that scope made the guidance twice as slow as on
+        # verif2/tree_qh under rd and nnt (eB-05 of the verification of 2026-11-23).
+        lost_routes <- c("or", "or_se", "or_ci", "or_pval", "rr_se", "rr_ci", "rr_pval",
+                         "rd_se", "rd_ci", "rd_pval", "logreg_t")
+        lost_i <- if (any(lost_routes %in% methods_i)) {
+          .guidance_ratio_lost(row_data, measure, probe = .guidance_probe_row(ratio_probes, probe_at[raw_row_idx]))
+        } else list(msg = character(0), routes = character(0))
+        if (length(lost_i$msg) && !identical(lost_i$kind, "rd_exposed") && !is.null(ne_i) &&
+            any(ne_i$method %in% lost_i$routes)) {
+          lost_i <- list(msg = character(0), routes = character(0))
+        }
+        rd_msgs <- lost_i$msg
+        if (length(rd_msgs)) {
+          methods_near <- setdiff(methods_near, lost_i$routes)
+          u_txt <- .guidance_join(u_txt, sub("^\\[[A-Z]+\\] ", "", rd_msgs[1]))
+        }
+        # The margins of a 2x2 table completed by the rule of the margins (interface I-1),
+        # read for the routes that read them through .complete_margins()
+        num_m <- function(nm) {
+          v <- row_data[[nm]]
+          if (is.null(v) || length(v) != 1) NA_real_ else suppressWarnings(as.numeric(v))
+        }
+        cm <- .complete_margins(num_m("n_exp"), num_m("n_nexp"), num_m("n_cases"),
+                                num_m("n_controls"), num_m("n_sample"))
+        margin_row <- row_search
+        for (k in c("n_exp", "n_nexp", "n_cases", "n_controls", "n_sample")) {
+          if (is.na(num_m(k)) && !is.na(cm[[k]][1])) margin_row[[k]] <- cm[[k]][1]
+        }
+        mixed_i <- if (is.null(mix_rows)) character(0) else
+          names(mix_rows)[vapply(mix_rows, function(v) isTRUE(v[raw_row_idx]), logical(1))]
+        res[[guidance_col]][i] <- .guidance_join(.guidance_join(u_txt, q_txt), .diagnose_missing_data(
+          row_search, methods_near, cols_i, descriptions, row_msgs = c(iv_row, rd_msgs),
+          margin_row = margin_row, margin_methods = .guidance_margin_methods(),
+          real_row = row_data, ne_lines = ne_i,
+          measure = measure, conv_args = if (is.null(object)) NULL else attr(object, "conversion_args"),
+          mixed_methods = mixed_i,
+          mixed_n = if (is.null(mix_n)) NULL else
+            list(n_exp = mix_n$n_exp[raw_row_idx], n_nexp = mix_n$n_nexp[raw_row_idx])
         ))
         if (!is.na(sem_refused)) {
           res[[guidance_col]][i] <- .guidance_join(sem_refused, res[[guidance_col]][i])
@@ -1348,8 +2060,14 @@
         # An ANCOVA model without residual degrees of freedom: the adjusted inputs of the row
         # are complete and give nothing, which the input checks say (data kept); the guidance
         # said "No partial input data found" (C3's handoff of the audit of 2026-11-15, after
-        # jA-10). Said in the adjusted scope, where those inputs are read.
-        if (identical(sfx, "adj") && length(iv_row)) {
+        # jA-10). Said in the adjusted scope, where those inputs are read, and in a layout without
+        # a suffix (split_adjusted = FALSE, format_adjusted = "long") on the row that carries the
+        # adjusted inputs: the complete-input text leaves this cause to this block, which ran in
+        # the wide layout only, so the two others said "No partial input data found" (second
+        # round of the broad audit of 59f8bb0, gD-05)
+        adj_row_elsewhere <- !nzchar(suffix) && "adjusted_input" %in% colnames(res) &&
+          !isTRUE(res$adjusted_input[i]) && any(res$row_id == row_id & res$adjusted_input %in% TRUE)
+        if ((identical(sfx, "adj") || (!nzchar(suffix) && !adj_row_elsewhere)) && length(iv_row)) {
           v53 <- iv_row[grepl("^\\[INVALID\\] ANCOVA residual df <= 0: ", iv_row)]
           if (length(v53)) {
             v53_txt <- paste0(
@@ -1527,6 +2245,31 @@
          what, " gives no effect size")
 }
 
+#' The measure as convert_df() is asked for it: a ratio by its natural name ('or', 'rr', 'irr',
+#' 'hr'), which convert_df() stores on the log scale ('logor'...). The notes of the routes say
+#' it so, and the guidance of a user value named the stored one (eB-06 of the verification of
+#' 2026-11-23). 'logvr' and 'logcvr' are measures of their own and keep their name.
+#' @noRd
+.guidance_measure_label <- function(measure) {
+  m <- as.character(measure)
+  ifelse(m %in% c("logor", "logrr", "logirr", "loghr"), sub("^log", "", m), m)
+}
+
+#' What the columns a conversion reads are, in words, for the guidance of a user value whose
+#' record names them in `needs` (eB-02 of the verification of 2026-11-23)
+#' @param cols column names
+#' @noRd
+.guidance_needs_what <- function(cols) {
+  w <- c(if (any(cols %in% c("n_exp", "n_nexp"))) "the sizes of the two groups",
+         if ("n_sample" %in% cols) "the sample size",
+         if (any(cols %in% c("n_cases", "n_controls"))) "the margins of its 2x2 table",
+         if ("baseline_risk" %in% cols) "the risk of the event in the non-exposed group",
+         if ("cov_outcome_r" %in% cols) "the correlation between the covariate and the outcome",
+         if (any(cols %in% c("sd_iv", "unit_increase_iv"))) "the unit and the standard deviation of the predictor")
+  if (!length(w)) return("other columns")
+  if (length(w) == 1L) w else paste0(paste(w[-length(w)], collapse = ", "), " and ", w[length(w)])
+}
+
 #' Guidance that says nothing was found ("No partial input data found ...", or empty)
 #' @noRd
 .guidance_generic <- function(x) {
@@ -1566,7 +2309,10 @@
 .guidance_cleared_cols <- function(msgs) {
   lapply(msgs, function(z) {
     if (!grepl("set to (NA|missing)", z)) return(character(0))
-    z2 <- gsub("(entered|read|typed) as '[^']*'", "", z)
+    # a column a message says is needed is a missing one, not a cleared one ("Average-measures
+    # ICC needs 'n_measurements' ... set to NA": the ICC is dropped, n_measurements was never
+    # entered; broad audit of 59f8bb0, hG-01)
+    z2 <- gsub("(entered|read|typed) as '[^']*'|needs '[^']*'", "", z)
     cols <- gsub("'", "", unlist(regmatches(z2, gregexpr("'[A-Za-z0-9_.]+'", z2))), fixed = TRUE)
     v7 <- regmatches(z, regexec(
       "^\\[INVALID\\] 2x2 inconsistency: ([a-z_]+) \\+ ([a-z_]+) != ([a-z_]+) \\(sum=", z))[[1]]
@@ -1590,13 +2336,15 @@
 #' @param method the value of that option on the row
 #' @param what who gave the ratio ("The odds ratio entered", a user value)
 #' @noRd
-.guidance_fit_refusal <- function(cause, direction, method, what) {
+.guidance_fit_refusal <- function(cause, direction, method, what, detail = NA_character_) {
   or_rr <- identical(direction, "or_to_rr")
   other <- if (or_rr) "risk ratio" else "odds ratio"
   opt <- if (or_rr) "or_to_rr" else "rr_to_or"
   # the cause and the remedy are those of the warning (.fit_refusal_why(),
-  # R/internal_or_rr_fit.R: one text for both, H-C4-2), without its final full stop
-  why <- .fit_refusal_why(if (or_rr) "or_to_rr" else "rr_to_or", method, cause)
+  # R/internal_or_rr_fit.R: one text for both, H-C4-2), without its final full stop; `detail`
+  # is the record's ("read": a table read by its exact interval gives the values back, others
+  # cannot be ruled out; L1's handoff of the second round of the broad audit of 59f8bb0)
+  why <- .fit_refusal_why(if (or_rr) "or_to_rr" else "rr_to_or", method, cause, detail = detail)
   sub("\\.$", "", paste0(what, " gives no ", other, " (", opt, " = '", method, "'): ",
                          why[["cause"]], " ", why[["remedy"]]))
 }
@@ -1641,7 +2389,7 @@
 #' @noRd
 .guidance_user_record <- function(rec, raw_lab, v, measure, sfx, row_data,
                                   scale_val = NA_character_, fit_method = NA_character_,
-                                  mathur_small_n = NA_real_) {
+                                  mathur_small_n = NA_real_, fit_detail = NA_character_) {
   mathur_small_n <- suppressWarnings(as.numeric(mathur_small_n))
   if (length(mathur_small_n) != 1) mathur_small_n <- NA_real_
   num <- function(nm) {
@@ -1655,9 +2403,11 @@
   df <- suppressWarnings(as.numeric(rec$df[1]))
   type <- as.character(rec$type[1])
   has_var <- isTRUE(rec$has_var[1])
+  # (every text names the measure as convert_df() is asked for it, .guidance_measure_label(): 'or',
+  # not the 'logor' it stores, eB-06 of the verification of 2026-11-23)
   lab_set <- length(raw_lab) == 1 && !is.na(raw_lab) && nzchar(raw_lab)
   who <- if (lab_set) paste0("the value entered as '", raw_lab, "'") else
-    paste0("the value in 'user_es_", sfx, "' (no type entered, read as '", type,
+    paste0("the value in 'user_es_", sfx, "' (no type entered, read as '", .guidance_measure_label(type),
            "', the measure requested)")
   Who <- paste0(toupper(substr(who, 1, 1)), substring(who, 2))
   no_var <- paste0(Who, " has neither a usable standard error nor a usable confidence interval")
@@ -1668,8 +2418,9 @@
     if (!length(cs)) NA_character_ else paste0("'", cs, "'", collapse = " + ")
   }
   need_txt <- cols_txt(needs)
-  unreach <- paste0("The value entered as '", if (lab_set) raw_lab else type, "' cannot be converted to '",
-                    measure, "' (see ?es_from_user_", sfx, " for the conversions available)")
+  unreach <- paste0("The value entered as '", if (lab_set) raw_lab else .guidance_measure_label(type),
+                    "' cannot be converted to '", .guidance_measure_label(measure), "' (see ?es_from_user_",
+                    sfx, " for the conversions available)")
   se_cols <- paste0("the standard error ('user_se_", sfx, "') or the interval ('user_ci_lo_", sfx,
                     "' + 'user_ci_up_", sfx, "') the study reports")
   q_cov <- num("n_cov_ancova")
@@ -1682,59 +2433,136 @@
     if (has_var || is.na(type)) return("")
     if (isTRUE(.user_type_reaches(if (lab_set) type else NA, measure, "none"))) paste0(lead, se_cols) else ""
   }
+  # a cause that reads the sizes (Hedges' correction on 1 df or less, a correlation of n_sample 3
+  # or less, a model without residual df), where the record says that the study's standard error
+  # gives the estimate (`needs`, read on the route with the row's own sizes): the two ways are
+  # said, as for a missing size (cB-01 of the verification of 2026-11-26)
+  se_rec <- function(lead) {
+    if (has_var || is.na(needs) || !grepl(paste0("user_se_", sfx), needs, fixed = TRUE)) return("")
+    paste0(lead, se_cols)
+  }
+  # an interval entered beside the value, which the route found unusable (zero width, a
+  # value outside it)
+  ci_entered <- !is.na(num(paste0("user_ci_lo_", sfx))) || !is.na(num(paste0("user_ci_up_", sfx)))
   switch(reason,
     unreachable = unreach,
     # dw, gw, mdw: a d under dw or a g under gw without a standard error, which the study's own
-    # gives (needs "user_se_<scope>"): the search of the user route asks for it. A type that never
-    # gives the measure is recorded "unreachable" by the route itself (C4's handoff H-C4-1)
-    within_measure = NA_character_,
-    no_se = paste0(no_var, ": add ", se_cols),
+    # gives (needs "user_se_<scope>"). A type that never gives the measure is recorded
+    # "unreachable" by the route itself (C4's handoff H-C4-1). Said from the record (broad
+    # audit of 59f8bb0, hB-04): the near-miss search read an unusable interval as a variance
+    within_measure = if (is.na(need_txt) || !ci_entered) NA_character_ else paste0(
+      no_var, " (the interval entered cannot be used): add ", se_cols),
+    # (with the column its conversion reads besides, which the row does not give: both are asked
+    # at once, eB-02 of the verification of 2026-11-23)
+    no_se = {
+      extra <- if (is.na(needs)) character(0) else trimws(strsplit(needs, "+", fixed = TRUE)[[1]])
+      extra <- extra[nzchar(extra) & !startsWith(extra, "user_")]
+      if (!length(extra)) paste0(no_var, ": add ", se_cols) else paste0(
+        no_var, ", and its conversion to '", .guidance_measure_label(measure), "' needs ",
+        .guidance_needs_what(extra), ", which the row does not give: add ", se_cols, ", and ",
+        paste0("'", extra, "'", collapse = " + "))
+    },
     no_sizes = if (is.na(need_txt)) NA_character_ else paste0(
-      if (has_var) paste0(Who, " is converted to '", measure, "' with ") else
+      if (has_var) paste0(Who, " is converted to '", .guidance_measure_label(measure), "' with ") else
         paste0(no_var, ", and its standard error is computed from "),
       if (grepl("n_exp|n_nexp", needs)) "the group sizes" else "the sample size",
       ", which the row does not give: add ", need_txt, se_alt(", or ")),
     no_arms = if (is.na(need_txt)) NA_character_ else paste0(
-      Who, " is converted to '", measure, "' with the sizes of the two groups, which the row ",
+      Who, " is converted to '", .guidance_measure_label(measure), "' with ",
+      .guidance_needs_what(trimws(strsplit(needs, "+", fixed = TRUE)[[1]])), ", which the row ",
       "does not give: add ", need_txt),
     no_baseline_risk = paste0(
-      Who, " is converted to '", measure, "' with the risk of the event in the non-exposed ",
+      Who, " is converted to '", .guidance_measure_label(measure), "' with the risk of the event in the non-exposed ",
       "group, which the row does not give: add ", if (is.na(need_txt)) "'baseline_risk'" else need_txt),
     no_margins = if (is.na(need_txt)) paste0(
-      Who, " is converted to '", measure, "' through its 2x2 table, and the margins entered ",
+      Who, " is converted to '", .guidance_measure_label(measure), "' through its 2x2 table, and the margins entered ",
       "leave a group empty: check 'n_cases', 'n_controls' and the group sizes") else paste0(
-      Who, " is converted to '", measure, "' through its 2x2 table, which needs the margins ",
+      Who, " is converted to '", .guidance_measure_label(measure), "' through its 2x2 table, which needs the margins ",
       "the row does not give: add ", need_txt),
     mathur_inputs = if (is.na(need_txt)) NA_character_ else paste0(
-      Who, " is converted to '", measure, "' with cor_to_smd = 'mathur', which needs the ",
+      Who, " is converted to '", .guidance_measure_label(measure), "' with cor_to_smd = 'mathur', which needs the ",
       "unit and the standard deviation of the predictor: add ", need_txt),
-    no_cov_outcome_r = paste0(
+    # an adjusted mean difference with its standard error (broad audit of 59f8bb0, hB-10, I-6):
+    # its d is standardized by the SD of the outcome, which the SD of the residuals its
+    # standard error gives reaches only with the correlation of the covariate
+    no_cov_outcome_r = if (has_var) paste0(
+      Who, " is an adjusted mean difference, whose d is standardized by the SD of the outcome: ",
+      "its standard error gives the SD of the residuals, which needs the correlation between ",
+      "the covariate and the outcome, as for 'ancova_md': add ",
+      if (is.na(need_txt)) "'cov_outcome_r'" else need_txt) else paste0(
       no_var, ", and its standard error computed from the group sizes needs the ",
       "correlation between the covariate and the outcome, as for 'cohen_d_adj': add ",
       if (is.na(need_txt)) "'cov_outcome_r'" else need_txt, se_alt(", or ")),
+    # the NNT of a null effect, a risk of the exposed group outside 0 to 1, a 2x2 table
+    # without a real solution (broad audit of 59f8bb0, hB-03, interface I-6): no column lifts
+    # these causes, the value and its companions are to be checked
+    null_effect_nnt = paste0(
+      Who, " is a null effect (a risk difference of 0, or a ratio of 1), whose number needed ",
+      "to treat is infinite, so it gives no '", .guidance_measure_label(measure), "': pool the risk differences, odds ",
+      "ratios or risk ratios instead"),
+    exposed_risk_out_of_range = paste0(
+      Who, " gives, with 'baseline_risk'",
+      if (is.finite(num("baseline_risk"))) paste0(" = ", fmt(num("baseline_risk"))) else "",
+      ", a risk of the event in the exposed group outside 0 to 1, where no ratio, risk ",
+      "difference or number needed to treat is defined, so it gives no '", .guidance_measure_label(measure),
+      "': check the value and 'baseline_risk'"),
+    # a risk ratio converted to an odds ratio under rr_to_or = "grant" whose own exposed risk is
+    # inside 0 to 1 and the upper bound of its interval is not (second round of the broad audit
+    # of 59f8bb0, gB-01: the route refuses for the bound, the value is not out of range)
+    exposed_risk_bound_out_of_range = paste0(
+      Who, " gives, with 'baseline_risk'",
+      if (is.finite(num("baseline_risk"))) paste0(" = ", fmt(num("baseline_risk"))) else "",
+      ", a risk of the event in the exposed group inside 0 to 1, but the upper bound of its ",
+      "interval gives one of 1 or more, which rr_to_or = 'grant' cannot convert to an odds ratio, ",
+      "so it gives no '", .guidance_measure_label(measure), "': check the interval and 'baseline_risk'"),
+    # a baseline risk entered and read as missing by the conversion, 1 or more or below 0 (fA-03 of
+    # the verification of 2026-11-22): no column lifts it, the baseline risk is to be checked
+    baseline_risk_out_of_range = paste0(
+      Who, " is converted to '", .guidance_measure_label(measure), "' with the risk of the event in the non-exposed group, ",
+      "and ", .baseline_risk_read_txt(num("baseline_risk"))),
+    dipietrantonj_no_solution = {
+      opt <- if (measure %in% c("or", "logor")) "rr_to_or" else "or_to_rr"
+      paste0(Who, " gives no '", .guidance_measure_label(measure), "': the 2x2 table that ", opt, " = 'dipietrantonj' ",
+             "rebuilds has no real solution for this value and these group sizes. Use another ",
+             "value of '", opt, "' (its column or the argument of convert_df())")
+    },
+    # (no pointer to warnings convert_df() may not give, as for the fallback of a complete
+    # input: a risk ratio beside a baseline risk of 0 gives none; gD-02 of the second round)
+    other = paste0(
+      Who, " is read but gives no '", .guidance_measure_label(measure), "', for a reason the input checks do not name: ",
+      "check the value and the columns entered beside it"),
     no_residual_df = paste0(
       Who, " gives no effect size: ",
       if (is.finite(q_cov) && q_cov < 0) paste0("'n_cov_ancova' = ", fmt(q_cov),
                                                  " is not a number of covariates")
       else paste0(
         "'n_cov_ancova' = ", fmt(q_cov), " leaves no residual degrees of freedom (",
-        if (smd) "n_exp + n_nexp - 2 - n_cov_ancova" else "n_sample - 3 - n_cov_ancova",
+        # an adjusted r or z with its standard error reads the df of the model (QH2 of the broad
+        # audit of 59f8bb0), one without the df of the variance of its Fisher's z
+        if (smd) "n_exp + n_nexp - 2 - n_cov_ancova" else if (has_var) "n_sample - 2 - n_cov_ancova"
+        else "n_sample - 3 - n_cov_ancova",
         if (is.finite(df)) paste0(" = ", fmt(df)) else " is 0 or less", ")"),
-      ". Check 'n_cov_ancova' and the ", if (smd) "group sizes" else "sample size", se_alt(", or add ")),
+      ". Check 'n_cov_ancova' and the ", if (smd) "group sizes" else "sample size",
+      # a typed d, g or md gives nothing without residual degrees of freedom, with its standard
+      # error or without (jA-04, Q-C2-1, hB-10): the study's SE is offered only where the record
+      # says that, entered, it gives the estimate (an adjusted r of n_sample - 2 - n_cov_ancova
+      # above 0, a value with no type passed through; cB-01)
+      se_rec(", or add ")),
     df_le_1 = paste0(
       "Hedges' correction needs more than 1 degree of freedom (",
       if (type %in% c("r", "z")) "n_sample - 2" else if (identical(rec$scope[1], "adjusted"))
         "n_exp + n_nexp - 2 - n_cov_ancova" else "n_exp + n_nexp - 2",
       if (is.finite(df)) paste0(" = ", fmt(df)) else " is 1 or less",
-      "), so ", who, " gives no effect size: check the group sizes"),
+      "), so ", who, " gives no effect size: check the group sizes", se_rec(", or add ")),
     within_df_le_1 = paste0(
       "Hedges' correction of a within-group effect needs more than 1 degree of freedom ",
       "(n_exp - 1", if (is.finite(df)) paste0(" = ", fmt(df)) else " is 1 or less",
-      "), so ", who, " gives no effect size: check the size of the group"),
-    small_n = if (is.finite(mathur_small_n)) paste0(
+      "), so ", who, " gives no effect size: check the size of the group", se_rec(", or add ")),
+    small_n = paste0(if (is.finite(mathur_small_n)) paste0(
       "'n_sample' = ", fmt(mathur_small_n), " is too small for cor_to_smd = 'mathur' (the variance ",
       "needs n_sample above 3), so ", who, " gives no effect size") else
       .guidance_cor_small_n(.user_cor_n(num("n_exp"), num("n_nexp"), num("n_sample")), who),
+      se_rec(": add ")),
     table_none = , table_ambiguous = , table_rotation = , table_too_large = {
       # the direction of the conversion is that of the measure requested (a risk ratio from an
       # odds ratio under rr, the reverse under or), the option that of the refusal
@@ -1746,7 +2574,11 @@
           meth <- if (dir == "or_to_rr") "metaumbrella_cases" else "metaumbrella"
         }
       }
-      .guidance_fit_refusal(sub("^table_", "", reason), dir, meth, Who)
+      # the detail of the refusal ("read": a table read by its exact interval gives the values
+      # back, others cannot be ruled out), as the warning and the guidance of the native route
+      # say it (H-C4-2; fA-05 of the verification of 2026-11-22: the user value had the general
+      # text of a table too large to be searched)
+      .guidance_fit_refusal(sub("^table_", "", reason), dir, meth, Who, detail = fit_detail)
     },
     scale_blocked = .guidance_scale_blocked(measure, scale_val, if (lab_set) raw_lab else type,
                                             blank = !lab_set, sfx = sfx),
@@ -1754,26 +2586,36 @@
       fl <- if (identical(type, "icc")) {
         .user_icc_floor(num("n_measurements"), num("n_sample"), row_data[["icc_type"]])
       } else -1
-      .guidance_user_out_of_range(type, v, raw_lab, sfx, icc_floor = fl)
+      # said from the reason of the record, not by testing the value again (broad audit of
+      # 59f8bb0, hB-04: a z of 20, whose correlation is 1 in double precision, and an infinite
+      # value fell back to the generic text)
+      .guidance_user_out_of_range(type, v, raw_lab, sfx, icc_floor = fl, reason = reason)
     },
     cor_out_of_range = paste0(
       Who, " is converted to a correlation outside -1 to 1 (the biserial correlation of a large ",
       "d under smd_to_cor = 'viechtbauer'), which has no Fisher's z, so it gives no effect size ",
       "under measure = 'z'. Use smd_to_cor = 'lipsey_cooper', or check the value"),
     label_unknown = .guidance_unread_label(raw_lab, .user_normalise_type(raw_lab)$refused_kind, sfx),
-    label_blank_refused = paste0(
-      "The value in 'user_es_", sfx, "' has no type, and under measure = '", measure,
-      "' an entered value is read only with its type (a ratio on its natural or its log ",
-      "scale): add ", if (is.na(need_txt)) paste0("'user_es_original_measure_", sfx, "'") else need_txt),
+    label_blank_refused = {
+      # (a value without a standard error is asked for it too, eB-02 of the verification of 2026-11-23)
+      cs <- if (is.na(needs)) character(0) else trimws(strsplit(needs, "+", fixed = TRUE)[[1]])
+      lab_need <- setdiff(cs[nzchar(cs)], paste0("user_se_", sfx))
+      paste0(
+        "The value in 'user_es_", sfx, "' has no type, and under measure = '", .guidance_measure_label(measure),
+        "' an entered value is read only with its type (a ratio on its natural or its log ",
+        "scale): add ", if (length(lab_need)) paste0("'", lab_need, "'", collapse = " + ") else
+          paste0("'user_es_original_measure_", sfx, "'"),
+        if (paste0("user_se_", sfx) %in% cs) paste0(", and ", se_cols) else "")
+    },
     other_measure = paste0(
       "The value entered as '", if (lab_set) raw_lab else type, "' is a measure of its own, used ",
       "only under measure = ", if (type %in% c("rp", "zp")) "'rp' or 'zp'" else paste0("'", type, "'"),
       " (see ?es_from_user_", sfx, ")"),
     scope_not_read = paste0(
-      "Under measure = '", measure, "' the adjusted user columns are not read, so the value in ",
+      "Under measure = '", .guidance_measure_label(measure), "' the adjusted user columns are not read, so the value in ",
       "'user_es_", sfx, "' gives no effect size"),
     no_user_route = paste0(
-      "Under measure = '", measure, "' no user column is read, so the value in 'user_es_", sfx,
+      "Under measure = '", .guidance_measure_label(measure), "' no user column is read, so the value in 'user_es_", sfx,
       "' gives no effect size", if (identical(measure, "sem")) paste0(
         ": enter the standard error of measurement in 'sem', with 'n_sample' (or its 'sem_se', ",
         "or 'sem_ci_lo' + 'sem_ci_up')") else ""),
@@ -1822,8 +2664,7 @@
     a <- c(a, list(n_exp = 50, n_nexp = 50, n_sample = 100, n_cases = 40, n_controls = 60,
                    baseline_risk = 0.3))
   }
-  r <- tryCatch(suppressWarnings(suppressMessages(do.call(es_from_user_crude, a))),
-                error = function(e) NULL)
+  r <- .guidance_quietly(do.call(es_from_user_crude, a), measure)
   ok <- FALSE
   if (is.data.frame(r) && nrow(r) > 0L) {
     e <- tryCatch(.extract_es(r, measure, FALSE), error = function(e) NULL)
@@ -1859,7 +2700,7 @@
     paste0("the value in 'user_es_", sfx, "' (no type entered, read as '", t_eff,
            "', the measure requested)")
   Who <- paste0(toupper(substr(who, 1, 1)), substring(who, 2))
-  unreach <- paste0("The value entered as '", raw_lab, "' cannot be converted to '", measure,
+  unreach <- paste0("The value entered as '", raw_lab, "' cannot be converted to '", .guidance_measure_label(measure),
                     "' (see ?es_from_user_", sfx, " for the conversions available)")
   no_var <- paste0(Who, " has neither a usable standard error nor a usable confidence interval")
   # the study's own standard error or interval, where the type gives the measure with it
@@ -1933,7 +2774,7 @@
         if (t_eff %in% c("r", "z")) "sample size" else "group sizes",
         ", which the row does not give: add ", cols_txt(needs), se_add(", or ")),
       mathur_inputs = if (is.na(cols_txt(needs))) NA_character_ else paste0(
-        Who, " is converted to '", measure, "' with cor_to_smd = 'mathur', which needs the ",
+        Who, " is converted to '", .guidance_measure_label(measure), "' with cor_to_smd = 'mathur', which needs the ",
         "unit and the standard deviation of the predictor: add ", cols_txt(needs)),
       df_le_1 = {
         ar <- .fill_arms(num("n_exp"), num("n_nexp"), num("n_sample"))
@@ -1956,7 +2797,7 @@
   # a value with its standard error converted with the sample size, which the row does not
   # give (kD-08): it can be converted
   if (has_var && lab_set && no_size && !.user_type_reaches(u_typ$type, measure, "none")) {
-    return(paste0(Who, " is converted to '", measure, "' with the sample size, which the row ",
+    return(paste0(Who, " is converted to '", .guidance_measure_label(measure), "' with the sample size, which the row ",
                   "does not give: add 'n_sample' (or 'n_exp' + 'n_nexp')"))
   }
   # a complete row otherwise not converted, for a reason the route does not record
@@ -2059,6 +2900,16 @@
       if (length(nn_m) == 1 && is.finite(nn_m) && nn_m <= 3) mathur_small_n <- nn_m
     }
   }
+  # or_to_cor = "lipsey_cooper" converts an odds ratio to a correlation with the total sample
+  # size (n_sample, the two groups or the two margins): without it the odds-ratio routes give
+  # no r or z, and the guidance called them complete (second round of the broad audit of
+  # 59f8bb0, gG-07; the pattern of G-15 and F-08)
+  if (measure %in% c("r", "z") && identical(txt("or_to_cor"), "lipsey_cooper")) {
+    for (m in intersect(c("or", "or_se", "or_ci", "or_pval", "logreg_t"), names(method_cols))) {
+      method_cols[[m]]$shared_any <- c(method_cols[[m]]$shared_any,
+                                       list("n_sample", c("n_exp", "n_nexp"), c("n_cases", "n_controls")))
+    }
+  }
   if (isTRUE(icc_drop) && "icc" %in% names(method_cols)) {
     ty <- suppressWarnings(.normalise_icc_type(cell("icc_type"), warn = FALSE))
     if (is.na(ty) || .icc_is_agreement(ty)) {
@@ -2101,11 +2952,543 @@
       cor_small_what <- paste0("'", paste(native, collapse = "' and '"), "'")
     }
   }
+  # The log ratio of two SDs reads no mean: only the log ratio of two coefficients of
+  # variation does (broad audit of 59f8bb0, hX-07: a row with the two SDs was asked for the
+  # two means under logvr)
+  if (identical(measure, "logvr")) {
+    for (m in intersect(c("variability_means_sd", "variability_means_se", "variability_means_ci"),
+                        names(method_cols))) {
+      method_cols[[m]]$specific <- setdiff(method_cols[[m]]$specific, c("mean_exp", "mean_nexp"))
+    }
+  }
+  # Under md and mdw a mean difference entered with standard errors keeps them: its SE is
+  # computed from the SEs received, interval on 1.96 without a group size (broad audit of
+  # 59f8bb0, hE-03, interface I-7). The group sizes are not asked there; the interval routes
+  # still read them (the df of the interval), and the plotted means only from two SE bars.
+  if (measure %in% c("md", "mdw")) {
+    se_routes <- c("md_se", "ancova_md_se", "means_se", "ancova_means_se", "mean_change_se",
+                   "means_se_pre_post", "mean_change_se_single_group", "means_se_pre_post_single_group")
+    for (pl in c("means_plot", "ancova_means_plot")) {
+      stem <- if (identical(pl, "means_plot")) "plot_mean_" else "plot_ancova_mean_"
+      se_only <- vapply(c("exp", "nexp"), function(arm) {
+        bars <- paste0(stem, c("sd_up_", "sd_lo_", "ci_up_", "ci_lo_"), arm)
+        se_b <- paste0(stem, c("se_up_", "se_lo_"), arm)
+        any(vapply(se_b, has, logical(1))) && !any(vapply(bars, has, logical(1)))
+      }, logical(1))
+      if (all(se_only)) se_routes <- c(se_routes, pl)
+    }
+    # (the routes that complete a group from n_sample carry their sizes as a set of alternatives,
+    # bF-05, which are not asked either)
+    sz_set <- function(s) any(s %in% c("n_exp", "n_nexp"))
+    for (m in intersect(se_routes, names(method_cols))) {
+      method_cols[[m]]$shared <- setdiff(method_cols[[m]]$shared, c("n_exp", "n_nexp"))
+      sa <- Filter(Negate(sz_set), method_cols[[m]]$shared_any)
+      method_cols[[m]]$shared_any <- if (length(sa)) sa else NULL
+    }
+    # The correlation between the covariate and the outcome cancels in the SE of a raw mean
+    # difference (A-04, jE-03, Q-C6-2): the adjusted routes that give md without it are not
+    # asked for it, read on the routes themselves (.guidance_md_without_r(); second round of
+    # the broad audit of 59f8bb0, gD-11)
+    for (m in intersect(.guidance_md_without_r(), names(method_cols))) {
+      method_cols[[m]]$shared <- setdiff(method_cols[[m]]$shared, "cov_outcome_r")
+    }
+  }
   attr(method_cols, "mathur_user") <- mathur_user
   attr(method_cols, "mathur_small_n") <- mathur_small_n
   attr(method_cols, "cor_small_n") <- cor_small_n
   attr(method_cols, "cor_small_what") <- cor_small_what
   method_cols
+}
+
+#' The adjusted routes that give a mean difference with its standard error without
+#' 'cov_outcome_r', read on the routes (second round of the broad audit of 59f8bb0, gD-11)
+#'
+#' Every exported route with a `cov_outcome_r` argument is called once per session on one
+#' valid row with that correlation missing; the routes that return a finite md and md_se are
+#' named by their `info_used`. Cached in `.guidance_cache`.
+#' @return character vector of method names
+#' @noRd
+.guidance_md_without_r <- function() {
+  if (!is.null(.guidance_cache$md_free)) return(.guidance_cache$md_free)
+  v <- list(n_exp = 30, n_nexp = 30, n_cov_ancova = 1, cov_outcome_r = NA_real_,
+            ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .78, ancova_md_ci_lo = .44,
+            ancova_md_ci_up = 3.56, ancova_md_pval = .012, ancova_mean_exp = 10,
+            ancova_mean_nexp = 8, ancova_mean_sd_exp = 3, ancova_mean_sd_nexp = 3,
+            ancova_mean_se_exp = .55, ancova_mean_se_nexp = .55, ancova_mean_ci_lo_exp = 8.9,
+            ancova_mean_ci_up_exp = 11.1, ancova_mean_ci_lo_nexp = 6.9, ancova_mean_ci_up_nexp = 9.1,
+            ancova_mean_sd_pooled = 3, mean_sd_pooled = 3.2, plot_ancova_mean_exp = 10,
+            plot_ancova_mean_nexp = 8, plot_ancova_mean_sd_lo_exp = 7, plot_ancova_mean_sd_up_exp = 13,
+            plot_ancova_mean_sd_lo_nexp = 5, plot_ancova_mean_sd_up_nexp = 11)
+  ns <- asNamespace("metaConvert")
+  fns <- grep("^es_from_", ls(ns), value = TRUE)
+  fns <- setdiff(fns, c("es_from_user_crude", "es_from_user_adj"))
+  out <- character(0)
+  for (fn in fns) {
+    f <- get(fn, envir = ns)
+    fm <- names(formals(f))
+    if (!"cov_outcome_r" %in% fm) next
+    a <- v[intersect(names(v), fm)]
+    r <- .guidance_quietly(do.call(f, a))
+    if (is.data.frame(r) && all(c("md", "md_se", "info_used") %in% names(r)) &&
+        is.finite(r$md[1]) && is.finite(r$md_se[1])) {
+      out <- c(out, as.character(r$info_used[1]))
+    }
+  }
+  .guidance_cache$md_free <- unique(out)
+  .guidance_cache$md_free
+}
+.guidance_cache <- new.env(parent = emptyenv())
+
+#' A call of a route made by the guidance (a probe or the replay of an advice), which changes no
+#' state of the session (eB-01 of the verification of 2026-11-23)
+#'
+#' A route can mark the key of a note shown once per session (.notify_once()), set or take a
+#' record of the values it was given (.or_rr_fit_env, .linreg_stat_env), and it reads the switches
+#' convert_df() sets for the measure it converts to (.mcv_notices: quiet, skip_tetrachoric,
+#' cor_not_read, skip_or_to_rr, skip_rr_to_or; .icc_notices: in_convert_df). The replay of an advice
+#' swallowed the note of an out-of-range biserial correlation and marked its key, so the next
+#' convert_df() of the session did not show it. The call here runs with the notes quiet (a quiet
+#' note marks no key) and the switches set as convert_df() sets them for `measure`, so the route
+#' reads the row as convert_df() reads it and rebuilds no 2x2 table the measure does not read; with
+#' `measure` NA (a probe that reads no measure: the map of the routes, the ratio a route reads) the
+#' optional parts are skipped. Every warning and message is muffled and an error is read as NULL.
+#' On exit the four environments hold exactly what they held before.
+#' @param expr the call (evaluated here)
+#' @param measure the measure as convert_df() stores it ("logor" for "or"), or NA
+#' @return the value of the call, or NULL on an error
+#' @noRd
+.guidance_quietly <- function(expr, measure = NA_character_) {
+  envs <- list(.mcv_notices, .icc_notices, .or_rr_fit_env, .linreg_stat_env)
+  snap <- lapply(envs, function(e) as.list(e, all.names = TRUE))
+  on.exit(for (k in seq_along(envs)) {
+    e <- envs[[k]]
+    rm(list = setdiff(ls(e, all.names = TRUE), names(snap[[k]])), envir = e)
+    for (nm in names(snap[[k]])) assign(nm, snap[[k]][[nm]], envir = e)
+  }, add = TRUE)
+  m <- if (length(measure) == 1L && !is.na(measure)) as.character(measure) else NA_character_
+  need <- if (is.na(m)) c(or_to_rr = FALSE, rr_to_or = FALSE) else .or_rr_fit_needed(m)
+  assign("quiet", TRUE, envir = .mcv_notices)
+  assign("skip_tetrachoric", !m %in% c("r", "z"), envir = .mcv_notices)
+  assign("cor_not_read", !m %in% c("r", "z"), envir = .mcv_notices)
+  assign("skip_or_to_rr", !isTRUE(need[["or_to_rr"]]), envir = .mcv_notices)
+  assign("skip_rr_to_or", !isTRUE(need[["rr_to_or"]]), envir = .mcv_notices)
+  assign("in_convert_df", TRUE, envir = .icc_notices)
+  tryCatch(suppressWarnings(suppressMessages(expr)), error = function(e) NULL)
+}
+
+#' Stand-in values of the input columns, for the replay of an advice (fC-03, fC-04 of the
+#' verification of 2026-11-22)
+#'
+#' One coherent study (two groups of 40 and 60, one 2x2 table 16/24 against 15/45, the statistics
+#' they imply). A replay takes the row's own values, and for the columns the advice asks for the
+#' values .guidance_replay_values() builds around them; these numbers serve where the row gives
+#' nothing to build on (and as the width of an interval, the spread of the quantiles), so that what
+#' decides is the row (its group sizes, its covariate count, its ratio and baseline risk).
+#' @noRd
+.guidance_stand_in <- function() {
+  list(
+    n_exp = 40, n_nexp = 60, n_sample = 100, n_cases = 31, n_controls = 69,
+    n_cases_exp = 16, n_cases_nexp = 15, n_controls_exp = 24, n_controls_nexp = 45,
+    prop_cases_exp = .4, prop_cases_nexp = .25, baseline_risk = .25, time_exp = 400, time_nexp = 600,
+    mean_exp = 10, mean_nexp = 8, mean_sd_exp = 3, mean_sd_nexp = 3.2, mean_se_exp = .47,
+    mean_se_nexp = .41, mean_ci_lo_exp = 9, mean_ci_up_exp = 11, mean_ci_lo_nexp = 7.2,
+    mean_ci_up_nexp = 8.8, mean_sd_pooled = 3.1,
+    md = 2, md_sd = 3.1, md_se = .63, md_ci_lo = .77, md_ci_up = 3.23, md_pval = .002,
+    student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06,
+    etasq_adj = .07, pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5,
+    hedges_g = .5, cov_outcome_r = .3, n_cov_ancova = 1,
+    ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2,
+    ancova_md_pval = .002, ancova_t = 2.5, ancova_t_pval = .014, ancova_f = 6.25, ancova_f_pval = .014,
+    ancova_mean_exp = 10, ancova_mean_nexp = 8, ancova_mean_sd_exp = 3, ancova_mean_sd_nexp = 3.2,
+    ancova_mean_se_exp = .47, ancova_mean_se_nexp = .41, ancova_mean_ci_lo_exp = 9,
+    ancova_mean_ci_up_exp = 11, ancova_mean_ci_lo_nexp = 7.2, ancova_mean_ci_up_nexp = 8.8,
+    ancova_mean_sd_pooled = 3.1, beta_std = .25, beta_unstd = 2, sd_dv = 4,
+    mean_pre_exp = 8, mean_pre_nexp = 8, mean_pre_sd_exp = 3, mean_pre_sd_nexp = 3,
+    mean_pre_se_exp = .47, mean_pre_se_nexp = .39, mean_pre_ci_lo_exp = 7, mean_pre_ci_up_exp = 9,
+    mean_pre_ci_lo_nexp = 7.2, mean_pre_ci_up_nexp = 8.8, r_pre_post_exp = .6, r_pre_post_nexp = .6,
+    mean_change_exp = 2, mean_change_nexp = .5, mean_change_sd_exp = 3, mean_change_sd_nexp = 3,
+    mean_change_se_exp = .47, mean_change_se_nexp = .39, mean_change_ci_lo_exp = 1.05,
+    mean_change_ci_up_exp = 2.95, mean_change_ci_lo_nexp = -.27, mean_change_ci_up_nexp = 1.27,
+    mean_change_pval_exp = .001, mean_change_pval_nexp = .3, paired_t_exp = 4.2, paired_t_nexp = 1.1,
+    paired_t_pval_exp = .0002, paired_t_pval_nexp = .28, paired_f_exp = 17.6, paired_f_nexp = 1.2,
+    paired_f_pval_exp = .0002, paired_f_pval_nexp = .28, paired_d_exp = .67, paired_d_nexp = .15,
+    paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
+    med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
+    med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
+    plot_mean_exp = 10, plot_mean_nexp = 8, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13,
+    plot_mean_sd_lo_nexp = 4.8, plot_mean_sd_up_nexp = 11.2, plot_mean_se_lo_exp = 9.5,
+    plot_mean_se_up_exp = 10.5, plot_mean_se_lo_nexp = 7.6, plot_mean_se_up_nexp = 8.4,
+    plot_ancova_mean_exp = 10, plot_ancova_mean_nexp = 8, plot_ancova_mean_se_lo_exp = 9.5,
+    plot_ancova_mean_se_up_exp = 10.5, plot_ancova_mean_se_lo_nexp = 7.6,
+    plot_ancova_mean_se_up_nexp = 8.4, plot_ancova_mean_sd_lo_exp = 7, plot_ancova_mean_sd_up_exp = 13,
+    plot_ancova_mean_sd_lo_nexp = 4.8, plot_ancova_mean_sd_up_nexp = 11.2,
+    pearson_r = .3, fisher_z = .31, spearman_r = .3,
+    or = 2, logor_se = .4394, or_ci_lo = .845, or_ci_up = 4.73, or_pval = .115,
+    rr = 1.6, logrr_se = .2958, rr_ci_lo = .896, rr_ci_up = 2.86, rr_pval = .112,
+    rd = -.15, rd_se = .0955, rd_ci_lo = -.337, rd_ci_up = .037, rd_pval = .116,
+    phi = .159, chisq = 2.53, chisq_pval = .112, logreg_t = 1.577,
+    n_covariates = 1, linreg_t = 2.5, linreg_b = .8, linreg_b_se = .3, linreg_b_ci_lo = .21,
+    linreg_b_ci_up = 1.39, linreg_b_pval = .009, sd_iv = 2, unit_increase_iv = 1)
+}
+
+#' The exported route of each method (its info_used), read on the routes: each is called once
+#' per session with the stand-in values its formals take. Cached in `.guidance_cache`.
+#' @noRd
+.guidance_route_of <- function() {
+  if (!is.null(.guidance_cache$route_of)) return(.guidance_cache$route_of)
+  v <- .guidance_stand_in()
+  ns <- asNamespace("metaConvert")
+  fns <- setdiff(grep("^es_from_", ls(ns), value = TRUE),
+                 c("es_from_user_crude", "es_from_user_adj", "es_from_sd_reliability"))
+  out <- character(0)
+  for (fn in fns) {
+    f <- get(fn, envir = ns)
+    if (!is.function(f)) next
+    a <- v[intersect(names(v), names(formals(f)))]
+    if (!length(a)) next
+    r <- .guidance_quietly(do.call(f, a))
+    if (is.data.frame(r) && "info_used" %in% names(r) && nrow(r)) {
+      m <- as.character(r$info_used[1])
+      if (!is.na(m) && !m %in% names(out)) out[m] <- fn
+    }
+  }
+  .guidance_cache$route_of <- out
+  out
+}
+
+#' The intervals .guidance_replay_values() builds and reads: per element, the column of the
+#' estimate, of its lower bound and of its upper bound (a ratio, "or" or "rr", is read on the log
+#' scale). One list, read by the replay and by the tests that scan it.
+#' @noRd
+.guidance_interval_triplets <- function() {
+  list(c("mean_exp", "mean_ci_lo_exp", "mean_ci_up_exp"), c("mean_nexp", "mean_ci_lo_nexp", "mean_ci_up_nexp"),
+       c("mean_pre_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp"),
+       c("mean_pre_nexp", "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp"),
+       c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp"),
+       c("mean_change_nexp", "mean_change_ci_lo_nexp", "mean_change_ci_up_nexp"),
+       c("ancova_mean_exp", "ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp"),
+       c("ancova_mean_nexp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp"),
+       c("md", "md_ci_lo", "md_ci_up"), c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up"),
+       c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up"), c("rd", "rd_ci_lo", "rd_ci_up"),
+       c("or", "or_ci_lo", "or_ci_up"), c("rr", "rr_ci_lo", "rr_ci_up"),
+       c("plot_mean_exp", "plot_mean_sd_lo_exp", "plot_mean_sd_up_exp"),
+       c("plot_mean_nexp", "plot_mean_sd_lo_nexp", "plot_mean_sd_up_nexp"),
+       c("plot_mean_exp", "plot_mean_se_lo_exp", "plot_mean_se_up_exp"),
+       c("plot_mean_nexp", "plot_mean_se_lo_nexp", "plot_mean_se_up_nexp"),
+       c("plot_ancova_mean_exp", "plot_ancova_mean_sd_lo_exp", "plot_ancova_mean_sd_up_exp"),
+       c("plot_ancova_mean_nexp", "plot_ancova_mean_sd_lo_nexp", "plot_ancova_mean_sd_up_nexp"),
+       c("plot_ancova_mean_exp", "plot_ancova_mean_se_lo_exp", "plot_ancova_mean_se_up_exp"),
+       c("plot_ancova_mean_nexp", "plot_ancova_mean_se_lo_nexp", "plot_ancova_mean_se_up_nexp"))
+}
+
+#' The values a replay gives the columns an advice asks for, built around the values of the row
+#' (eB-03 and eG-01 of the verification of 2026-11-23)
+#'
+#' The stand-in study (.guidance_stand_in()) is read only where the row gives nothing to build
+#' on: quartiles 8 to 12 beside a median of 25 are out of order, 16 cases beside a group of 2
+#' exceed it, and the route then gave nothing for the stand-in values, not for the row, so an
+#' advice that works was withdrawn. A group size is the total minus the other group (else the
+#' other group, else half the total); the cells of a group are half of it (the other cell its
+#' remainder); a margin is the sum of the cells of the row, else the total minus the other
+#' margin, else a third of the total; a proportion is a count of its group; the quantiles of a
+#' group are spread around those it gives (or its mean), with its SD when it gives no two; an
+#' interval is centred on its estimate (on the log scale for a ratio), an estimate asked beside
+#' its interval is the centre of it, and one asked beside a single bound lies half the width of
+#' the stand-in interval inside that bound (dB-04 of the verification of 2026-11-25); an odds
+#' ratio or a risk ratio beside the statistic of
+#' a model has the sign of that statistic, and the reverse; a phi, a chi-square and its p-value
+#' stay within what the margins allow; a baseline risk is that of the non-exposed cells, else
+#' one with which the ratio or the risk difference of the row gives a risk of the exposed group
+#' inside 0 to 1.
+#' @param add the columns the advice asks for, `row_data` the row
+#' @return a named list (one value per column of `add`), or NULL where the row itself rules out
+#'   any coherent value (quantiles out of order, a group larger than its total, a negative cell):
+#'   the replay then keeps the advice
+#' @noRd
+.guidance_replay_values <- function(add, row_data) {
+  v <- .guidance_stand_in()
+  if (!all(add %in% names(v))) return(NULL)
+  num <- function(nm) {
+    x <- row_data[[nm]]
+    if (is.null(x) || length(x) != 1) NA_real_ else suppressWarnings(as.numeric(x))
+  }
+  out <- list()
+  # the value of the row, or the value built for a column asked (NA while it is not built)
+  cur <- function(nm) if (!is.null(out[[nm]])) out[[nm]] else if (nm %in% add) NA_real_ else num(nm)
+  ok <- function(x) length(x) == 1 && !is.na(x) && is.finite(x)
+  put <- function(nm, x) if (nm %in% add && is.null(out[[nm]])) out[[nm]] <<- x
+  sides <- c("exp", "nexp")
+  other <- c(exp = "nexp", nexp = "exp")
+  # the sizes of the groups and the total
+  for (s in sides) {
+    n_s <- paste0("n_", s); n_o <- paste0("n_", other[[s]])
+    cells <- cur(paste0("n_cases_", s)) + cur(paste0("n_controls_", s))
+    put(n_s, if (ok(cells)) cells else if (ok(cur("n_sample")) && ok(cur(n_o))) cur("n_sample") - cur(n_o) else
+      if (ok(cur(n_o))) cur(n_o) else if (ok(cur("n_sample")) && cur("n_sample") >= 4) floor(cur("n_sample") / 2) else v[[n_s]])
+    if (n_s %in% add && ok(cur(n_s)) && cur(n_s) <= 0) return(NULL)
+  }
+  put("n_sample", if (ok(cur("n_exp")) && ok(cur("n_nexp"))) cur("n_exp") + cur("n_nexp") else
+    if (ok(num("n_cases")) && ok(num("n_controls"))) num("n_cases") + num("n_controls") else
+      if (ok(cur("n_exp"))) 2 * cur("n_exp") else if (ok(cur("n_nexp"))) 2 * cur("n_nexp") else v$n_sample)
+  # the cells of each group: half the group, the other cell its remainder
+  for (s in sides) {
+    ca <- paste0("n_cases_", s); co <- paste0("n_controls_", s); n_s <- cur(paste0("n_", s))
+    put(ca, if (ok(n_s) && ok(cur(co))) n_s - cur(co) else if (ok(n_s)) floor(n_s / 2) else
+      if (ok(cur(co))) cur(co) else v[[ca]])
+    put(co, if (ok(n_s) && ok(cur(ca))) n_s - cur(ca) else if (ok(cur(ca))) max(1, cur(ca)) else v[[co]])
+    if ((ca %in% add && ok(cur(ca)) && cur(ca) < 0) || (co %in% add && ok(cur(co)) && cur(co) < 0)) return(NULL)
+    p <- paste0("prop_cases_", s)
+    put(p, if (ok(cur(ca)) && ok(n_s) && n_s > 0) cur(ca) / n_s else
+      if (ok(n_s) && n_s > 0) max(1, round(v[[p]] * n_s)) / n_s else v[[p]])
+  }
+  # the margins: the cells of the row, else the total minus the other margin, else a third of it
+  tot <- if (ok(cur("n_sample"))) cur("n_sample") else cur("n_exp") + cur("n_nexp")
+  cc <- cur("n_cases_exp") + cur("n_cases_nexp"); kk <- cur("n_controls_exp") + cur("n_controls_nexp")
+  put("n_cases", if (ok(cc)) cc else if (ok(tot) && ok(cur("n_controls"))) tot - cur("n_controls") else
+    if (ok(tot)) max(1, round(tot / 3)) else if (ok(cur("n_controls"))) max(1, round(cur("n_controls") / 2)) else v$n_cases)
+  put("n_controls", if (ok(kk)) kk else if (ok(tot) && ok(cur("n_cases"))) tot - cur("n_cases") else
+    if (ok(cur("n_cases"))) 2 * cur("n_cases") else v$n_controls)
+  if (("n_cases" %in% add && ok(cur("n_cases")) && cur("n_cases") < 0) ||
+      ("n_controls" %in% add && ok(cur("n_controls")) && cur("n_controls") < 0)) return(NULL)
+  # a ratio of the row on its natural scale
+  ratio_of <- function(nat, lg) if (ok(cur(nat))) cur(nat) else if (ok(num(lg))) exp(num(lg)) else NA_real_
+  # the baseline risk: that of the non-exposed cells, else one that converts the row's value
+  if ("baseline_risk" %in% add) {
+    br <- if (ok(cur("n_cases_nexp")) && ok(cur("n_nexp")) && cur("n_nexp") > 0) cur("n_cases_nexp") / cur("n_nexp") else v$baseline_risk
+    rr <- ratio_of("rr", "logrr")
+    if (ok(rr) && rr > 0 && rr * br >= 1) br <- 0.5 / rr
+    rd <- cur("rd")
+    if (ok(rd) && abs(rd) < 1 && !(br - rd > 0 && br - rd < 1)) br <- 0.5 + rd / 2
+    put("baseline_risk", br)
+  }
+  # an estimate asked beside its two bounds is their centre (geometric for a ratio)
+  ivs <- .guidance_interval_triplets()
+  mult <- function(iv) iv[1] %in% c("or", "rr")
+  for (iv in ivs) {
+    lo <- cur(iv[2]); up <- cur(iv[3])
+    if (ok(lo) && ok(up)) put(iv[1], if (mult(iv)) sqrt(lo * up) else (lo + up) / 2)
+  }
+  # An estimate the row does not give, beside the one bound of its interval the row gives: half
+  # the width of the stand-in interval inside that bound (on the log scale for a ratio). The
+  # stand-in estimate made the interval impossible beside a bound far from it (a mean of 8 beside
+  # a lower bound of 25.1), the values were read as ruled out by the row and the advice was kept
+  # although, followed, it gave nothing (dB-04 of the verification of 2026-11-25, a regression of
+  # eB-03). Every estimate is built before any bound, because one estimate has two intervals (the
+  # SD and the SE bars of a plotted mean).
+  # A risk difference lies within -1 to 1 (its route gives nothing beyond, B-03) and, beside a
+  # baseline risk the routes read, leaves the risk of the exposed group, baseline_risk - rd, inside
+  # 0 to 1 (the rule the baseline risk built above follows): beside a bound nearer an end of that
+  # range than the half-width, it lies half-way between the bound and that end (cB-03 of the
+  # verification of 2026-11-26: -1.007 beside an upper bound of -0.82, the replay gave nothing and
+  # an advice that works was withdrawn; -0.91 is inside -1 to 1 and gives no odds ratio beside a
+  # baseline risk of 0.15, -0.835 does)
+  # The range is kept on both sides of the bound given (bB-03 of the verification of 2026-11-27): a
+  # bound beyond the end of the range on its own side (an upper bound of 0.40 beside a baseline risk
+  # of 0.15, whose risk differences lie in -0.85 to 0.15) left the estimate half a width inside the
+  # bound and still outside the range (0.213, an exposed risk of -0.063), the replay gave nothing and
+  # an advice that works was withdrawn. The estimate is then read from that end of the range, as
+  # from a bound there. A risk ratio beside a baseline risk the routes read lies below
+  # 1 / baseline_risk (its exposed risk, the ratio times the baseline risk, below 1), on the log scale
+  # its interval is built on.
+  br_cur <- .baseline_risk_or_na(cur("baseline_risk"))
+  bounded <- list(rd = if (ok(br_cur)) c(max(-1, br_cur - 1), min(1, br_cur)) else c(-1, 1),
+                  rr = if (ok(br_cur) && br_cur > 0) c(-Inf, log(1 / br_cur)) else NULL)
+  from_bound <- function(iv) {
+    lo <- cur(iv[2]); up <- cur(iv[3])
+    # (a ratio is built on the log scale: its bounds and the stand-in half-width there)
+    if (mult(iv)) {
+      lo <- if (ok(lo) && lo > 0) log(lo) else NA_real_
+      up <- if (ok(up) && up > 0) log(up) else NA_real_
+      h <- log(v[[iv[3]]] / v[[iv[2]]]) / 2
+    } else {
+      h <- (v[[iv[3]]] - v[[iv[2]]]) / 2
+    }
+    rg <- bounded[[iv[1]]]
+    # (a bound beyond the far end of the range is the row's own incoherence: the estimate is left
+    # half a width inside it)
+    step <- function(room) if (is.null(rg) || !(room > 0)) h else min(h, room / 2)
+    e <- if (ok(lo)) {
+      b <- if (is.null(rg)) lo else max(lo, rg[1])
+      b + step(if (is.null(rg)) NA else rg[2] - b)
+    } else if (ok(up)) {
+      b <- if (is.null(rg)) up else min(up, rg[2])
+      b - step(if (is.null(rg)) NA else b - rg[1])
+    } else NA_real_
+    if (mult(iv)) exp(e) else e
+  }
+  for (iv in ivs) {
+    if (iv[1] %in% add && !ok(cur(iv[1]))) {
+      e <- from_bound(iv)
+      if (ok(e)) put(iv[1], e)
+    }
+  }
+  # an odds ratio or a risk ratio beside the statistic of a model has its sign, and the reverse
+  t_row <- cur("logreg_t")
+  for (nm in c("or", "rr")) {
+    if (nm %in% add && ok(t_row)) put(nm, if (t_row < 0) 1 / v[[nm]] else v[[nm]])
+  }
+  if ("logreg_t" %in% add) {
+    rt <- ratio_of("or", "logor")
+    if (!ok(rt)) rt <- ratio_of("rr", "logrr")
+    put("logreg_t", if (ok(rt) && rt > 0 && rt < 1) -v$logreg_t else v$logreg_t)
+  }
+  # the bounds of an interval, centred on its estimate (the other bound mirrored when it is given;
+  # an estimate neither given nor asked is read from the bound given, as above, and the stand-in
+  # estimate serves only where the row gives no bound of that interval)
+  for (iv in ivs) {
+    if (!any(iv[2:3] %in% add)) next
+    est <- cur(iv[1])
+    if (!ok(est)) est <- from_bound(iv)
+    if (!ok(est)) est <- v[[iv[1]]]
+    if (mult(iv)) {
+      if (est <= 0) return(NULL)
+      f <- sqrt(v[[iv[3]]] / v[[iv[2]]])
+      put(iv[2], if (ok(cur(iv[3]))) est^2 / cur(iv[3]) else est / f)
+      put(iv[3], if (ok(cur(iv[2]))) est^2 / cur(iv[2]) else est * f)
+    } else {
+      h <- (v[[iv[3]]] - v[[iv[2]]]) / 2
+      put(iv[2], if (ok(cur(iv[3]))) 2 * est - cur(iv[3]) else est - h)
+      put(iv[3], if (ok(cur(iv[2]))) 2 * est - cur(iv[2]) else est + h)
+    }
+    if (ok(cur(iv[2])) && ok(cur(iv[3])) && cur(iv[2]) >= cur(iv[3])) return(NULL)
+  }
+  # the quantiles of a group: spread around those the group gives, on the positions of a normal
+  # five-number summary (minimum and maximum 3 half-IQRs from the median)
+  pos <- c(min = -3, q1 = -1, med = 0, q3 = 1, max = 3)
+  for (s in sides) {
+    nms <- paste0(names(pos), "_", s)
+    if (!any(nms %in% add)) next
+    q <- vapply(nms, cur, numeric(1))
+    kn <- which(is.finite(q))
+    if (length(kn) >= 2 && is.unsorted(q[kn])) return(NULL)
+    u <- if (length(kn) >= 2) (q[max(kn)] - q[min(kn)]) / (pos[max(kn)] - pos[min(kn)]) else NA_real_
+    if (!ok(u) || u <= 0) {
+      sd_s <- cur(paste0("mean_sd_", s))
+      u <- if (ok(sd_s) && sd_s > 0) 0.6745 * sd_s else if (length(kn)) max(abs(q[kn[1]]) / 5, 1) else
+        (v[[nms[4]]] - v[[nms[2]]]) / 2
+    }
+    m_s <- cur(paste0("mean_", s))
+    c0 <- if (length(kn)) q[kn[1]] - pos[kn[1]] * u else if (ok(m_s)) m_s else v[[nms[3]]]
+    for (k in seq_along(nms)) put(nms[k], unname(c0 + pos[k] * u))
+    q2 <- vapply(nms, cur, numeric(1))
+    if (is.unsorted(q2[is.finite(q2)])) return(NULL)
+  }
+  # a phi, a chi-square and its p-value within what the margins allow (the largest phi of the
+  # margins, halved)
+  if (any(c("phi", "chisq", "chisq_pval") %in% add)) {
+    mg <- .complete_margins(cur("n_exp"), cur("n_nexp"), cur("n_cases"), cur("n_controls"), cur("n_sample"))
+    n_t <- mg$n_exp + mg$n_nexp
+    phi <- v$phi
+    if (ok(n_t) && n_t > 0 && ok(mg$n_cases)) {
+      a_p <- min(mg$n_exp, mg$n_cases) / n_t; b_p <- max(mg$n_exp, mg$n_cases) / n_t
+      phi_max <- if (b_p > 0 && a_p < 1) sqrt(a_p * (1 - b_p) / (b_p * (1 - a_p))) else NA_real_
+      if (ok(phi_max) && phi_max / 2 < phi) phi <- phi_max / 2
+      put("chisq", n_t * phi^2)
+      put("chisq_pval", stats::pchisq(n_t * phi^2, 1, lower.tail = FALSE))
+    }
+    put("phi", phi)
+  }
+  for (nm in add) put(nm, v[[nm]])
+  out[add]
+}
+
+#' The standardizer convert_df() gives the routes that read no baseline SD, read in its body
+#'
+#' convert_df() calls the mean-change and paired routes with `pre_post_to_smd_restricted`, a
+#' standardizer of the change in place of a baseline one ("cooper" for "bonett" or "morris_dav":
+#' those routes refuse a baseline standardizer by an error). The replay of an advice calls a route
+#' as convert_df() calls it (dB-03 of the verification of 2026-11-25: it passed "bonett", the route
+#' stopped, the replay read NA and kept advices that, followed, gave nothing). The routes and the
+#' rule are read in the body of convert_df(), not copied: the routes are the calls whose
+#' `pre_post_to_smd` is that variable, the rule the expression assigned to it, evaluated on the
+#' value the replay holds. Cached in `.guidance_cache` for the session.
+#' @return list(routes = the names of the route functions called so, rule = function(value) the
+#'   standardizer they receive; the identity where the body assigns no such variable)
+#' @noRd
+.guidance_pre_post_restricted <- function() {
+  if (!is.null(.guidance_cache$pp_restricted)) return(.guidance_cache$pp_restricted)
+  var <- as.name("pre_post_to_smd_restricted")
+  routes <- character(0)
+  rhs <- NULL
+  walk <- function(e) {
+    if (!is.call(e)) return(invisible(NULL))
+    if (identical(e[[1]], as.name("<-")) && identical(e[[2]], var)) rhs <<- e[[3]]
+    nms <- names(e)
+    if (is.name(e[[1]]) && !is.null(nms) && "pre_post_to_smd" %in% nms &&
+        identical(e[["pre_post_to_smd"]], var)) routes <<- c(routes, as.character(e[[1]]))
+    for (k in seq_along(e)) {
+      # (an empty argument cannot be read)
+      if (identical(e[[k]], quote(expr = ))) next
+      walk(e[[k]])
+    }
+    invisible(NULL)
+  }
+  walk(body(convert_df))
+  rule <- if (is.null(rhs)) function(value) value else function(value) {
+    # the expression reads the per-row option column of convert_df()'s data, x[, "pre_post_to_smd"]
+    out <- tryCatch(eval(rhs, list(x = data.frame(pre_post_to_smd = as.character(value),
+                                                  stringsAsFactors = FALSE)), environment(convert_df)),
+                    error = function(e) value)
+    if (length(out) == length(value)) as.character(out) else value
+  }
+  .guidance_cache$pp_restricted <- list(routes = unique(routes), rule = rule)
+  .guidance_cache$pp_restricted
+}
+
+#' Whether an advice, followed, gives the measure: the route of the method is called with the
+#' row's own values, values built around them for the columns the advice asks for (`add`,
+#' .guidance_replay_values()), and the row's formula options (fC-03, fC-04 of the verification of
+#' 2026-11-22: advices whose route, completed, gives nothing, a sister of a complete input on the
+#' same group of 2, covariate count or ratio)
+#'
+#' The call changes no state of the session (.guidance_quietly(), eB-01). A route that convert_df()
+#' calls with the standardizer of the change (the mean-change and paired routes, which refuse a
+#' baseline standardizer) receives the standardizer convert_df() gives it
+#' (.guidance_pre_post_restricted(), dB-03). A 2x2 table the route
+#' refuses to rebuild because no table, or more than one, gives the values back, or after a size
+#' or a margin was built, says nothing of the advice: those values are not the study's, so the
+#' advice is kept (NA), as where a built value would contradict the row (eB-03, eG-01).
+#' @param method the near miss, `row_data` the row (the per-row option columns included), `add`
+#'   the columns the advice asks for, `measure` as convert_df() stores it, `args` the arguments
+#'   of convert_df() the routes take (attr "conversion_args")
+#' @return TRUE, FALSE, or NA where the advice cannot be replayed (no route, no value for an asked
+#'   column, values that contradict the row, a refused 2x2 table, an error)
+#' @noRd
+.guidance_replay_gives <- function(method, row_data, add, measure, args = NULL) {
+  fn <- .guidance_route_of()[method]
+  if (is.na(fn)) return(NA)
+  vals <- .guidance_replay_values(add, row_data)
+  if (is.null(vals)) return(NA)
+  f <- get(fn, envir = asNamespace("metaConvert"))
+  fm <- names(formals(f))
+  given <- function(nm) {
+    x <- row_data[[nm]]
+    !is.null(x) && length(x) == 1 && !is.na(x) && nzchar(as.character(x))
+  }
+  a <- list()
+  for (nm in fm) {
+    if (nm %in% add) a[[nm]] <- vals[[nm]] else if (given(nm)) a[[nm]] <- row_data[[nm]] else
+      if (!is.null(args) && nm %in% names(args) && length(args[[nm]]) == 1 && !is.na(args[[nm]])) a[[nm]] <- args[[nm]]
+  }
+  if ("max_asymmetry" %in% fm) a$max_asymmetry <- Inf
+  # a route convert_df() calls with the standardizer of the change receives it here too (dB-03 of
+  # the verification of 2026-11-25)
+  pp <- .guidance_pre_post_restricted()
+  if ("pre_post_to_smd" %in% names(a) && unname(fn) %in% pp$routes) a$pre_post_to_smd <- pp$rule(a$pre_post_to_smd)
+  # the refusals of the 2x2 reconstruction behind a converted ratio (interface I-2)
+  causes <- character(0)
+  r <- .guidance_quietly(withCallingHandlers(do.call(f, a), mcv_row_warning = function(w) {
+    rec <- w$record
+    if (is.data.frame(rec) && all(c("kind", "cause") %in% names(rec)) && any(rec$kind %in% "or_rr_fit")) {
+      causes <<- c(causes, as.character(rec$cause))
+    }
+  }), measure)
+  if (!is.data.frame(r) || !nrow(r)) return(NA)
+  gives <- isTRUE(.frame_gives(r, measure)[1])
+  if (!gives && length(causes) &&
+      (any(causes %in% c("none", "ambiguous")) ||
+       any(add %in% c("n_exp", "n_nexp", "n_sample", "n_cases", "n_controls")))) return(NA)
+  gives
 }
 
 #' Guidance for a complete user row refused by the analysis scale (audit 2026-11-02b,
@@ -2123,7 +3506,7 @@
   arg <- paste0(measure, "_to_es")
   paste0(if (isTRUE(blank)) paste0("The value in 'user_es_", sfx, "' (no type entered, read as '",
                                    measure, "', the measure requested)") else
-    paste0("The value entered as '", raw_lab, "'"), " is not used: measure = '", measure,
+    paste0("The value entered as '", raw_lab, "'"), " is not used: measure = '", .guidance_measure_label(measure),
          "' is analysed on the '", scale_val, "' scale (", arg, " = '", scale_val,
          "'), and an entered value is read on the scale of the coefficient. Enter the ",
          "coefficient in ", native, ", or set ", arg, " = 'raw', which changes the scale ",
@@ -2145,8 +3528,24 @@
 #' @param type the canonical type (.user_normalise_type()), `v` the value, `raw_lab` the
 #'   label as entered, `sfx` "crude" or "adj", `icc_floor` the lower bound of the row's ICC
 #' @noRd
-.guidance_user_out_of_range <- function(type, v, raw_lab, sfx, icc_floor = -1) {
+.guidance_user_out_of_range <- function(type, v, raw_lab, sfx, icc_floor = -1, reason = NA_character_) {
   v <- suppressWarnings(as.numeric(v))
+  col <- paste0("'user_es_", sfx, "'")
+  lab_txt <- if (length(raw_lab) != 1 || is.na(raw_lab) || !nzchar(raw_lab)) {
+    paste0(", with no type entered, read as '", type, "', the measure requested")
+  } else paste0(", entered as '", raw_lab, "'")
+  # The reason the user route recorded (hB-04): a value that is not a finite number, and a
+  # Fisher's z whose correlation is 1 or -1, are said from it
+  if (identical(reason, "out_of_domain") && length(v) == 1 && !is.na(v) && !is.finite(v)) {
+    return(paste0("The value entered in ", col, " (", format(v), lab_txt, ") is not a finite ",
+                  "number, so it gives no effect size: check the value"))
+  }
+  if (identical(reason, "cor_edge") && identical(type, "z") && length(v) == 1 && is.finite(v)) {
+    return(paste0("The value entered in ", col, " (", format(v, digits = 15, trim = TRUE,
+                  scientific = FALSE, drop0trailing = TRUE), lab_txt, ") is the Fisher's z of a ",
+                  "perfect correlation (its correlation is 1 or -1 to the precision of the ",
+                  "computation), which has no standard error, so it gives no effect size: check the value"))
+  }
   if (length(type) != 1 || is.na(type) || length(v) != 1 || !is.finite(v)) return(NA_character_)
   # A ratio entered on its natural scale (or, rr, irr, hr) is above 0, and an omega lies in
   # [0, 1] and an ICC in [-1, 1], the ranges of the input check and of the user route

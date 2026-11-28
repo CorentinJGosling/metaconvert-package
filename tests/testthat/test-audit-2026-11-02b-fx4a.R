@@ -137,8 +137,9 @@ test_that("E-08 / Q9: a lone-arm SD tie with fewer than 3 significant digits is 
   # 0.85: 2 significant digits, one arm
   expect_true(startsWith(v[1], "[INFO] Baseline SD repeated in the endpoint slot"))
   expect_false(.has4(v[1], "[UNUSUAL]"))
-  # 1.05: 3 significant digits
-  expect_true(startsWith(v[2], "[UNUSUAL] Baseline SD copied into endpoint slot"))
+  # 1.05: 3 significant digits on one arm, a note since the maintainer's QH3 = A (broad audit of
+  # 59f8bb0, hC-06, 2026-11-22, re-pinned: a tie on one arm needs 4 significant digits for the alarm)
+  expect_true(startsWith(v[2], "[INFO] Baseline SD repeated in the endpoint slot"))
   # both arms, 2 significant digits each, the exposed arm's mean moving: [INFO] too since the
   # maintainer's QI = A (audit 2026-11-07b, kM-11, re-pinned; it was [UNUSUAL] under Q9)
   expect_true(startsWith(v[3], "[INFO] Baseline SD repeated in the endpoint slot"))

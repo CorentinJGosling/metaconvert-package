@@ -22,7 +22,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
@@ -174,7 +176,7 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
   mean_sd_nexp <- .nonneg_or_na(mean_sd_nexp)
 
   g <- g_se <- g_ci_lo <- g_ci_up <-
-    d <- d_se <- d_ci_lo <- d_ci_up <- rep(NA, length(mean_pre_exp))
+    d <- d_se <- d_ci_lo <- d_ci_up <- crit_k <- rep(NA, length(mean_pre_exp))
 
   nn_miss <- which(!is.na(mean_pre_exp) & !is.na(mean_pre_sd_exp) &
     !is.na(mean_pre_nexp) & !is.na(mean_pre_sd_nexp) &
@@ -225,12 +227,13 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
     g_se[nn_miss] <- sqrt(smd_pp[, 6])
     g_ci_lo[nn_miss] <- smd_pp[, 7]
     g_ci_up[nn_miss] <- smd_pp[, 8]
+    crit_k[nn_miss] <- smd_pp[, 9]   # the kernel's quantile (interface I-A6)
   }
 
   # r and z read the "borenstein" variance of d whatever smd_var says, as on the endpoint
   # routes (QJ2, jE-05, see .vd_for_cor())
   vd_cor <- .vd_for_cor(d_se, dat_smd_pre_post$smd_var,
-                        function(i) kernel(i, "LS2")[, 2])
+                        function(i) kernel(i, "LS2")[, 2], d = d)
   es <- .es_from_d(
     d = d, d_se = d_se, n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_means_pre_post,
@@ -247,7 +250,12 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
   es$g_se <- g_se
   es$g_ci_lo <- ifelse(reverse_means_pre_post, -g_ci_up, g_ci_lo)
   es$g_ci_up <- ifelse(reverse_means_pre_post, -g_ci_lo, g_ci_up)
-  es <- .blank_unsupported_se(es, !is.na(d) & is.na(d_se))
+  es <- .ci_crit_set(es, "d", crit_k)
+  es <- .ci_crit_set(es, "g", crit_k)
+  # a d without a variance in either convention lends none (vd_cor is NA where d_se is,
+  # except under "hedges_olkin" at one df, where r and z keep the "borenstein" variance,
+  # hD-03)
+  es <- .blank_unsupported_se(es, !is.na(d) & is.na(vd_cor))
 
   # The md arithmetic sits outside the SMD kernel, so it needs the kernel's own SD
   # predicate applied here: a negative SD flips the sign of the -2*r*sd_pre*sd_post
@@ -274,10 +282,15 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
   # kernel already refuses such an arm (n >= 2 per arm), and md_se was computed from the
   # SD of a single participant beside d = NA (audit 2026-11-02b A-02). md itself is kept.
   n_ok <- is.finite(n_exp) & n_exp >= 2 & is.finite(n_nexp) & n_nexp >= 2
+  # Two change variances of 0 (every SD of the row at 0) give no standard error rather than
+  # 0, a zero-width interval and an infinite weight, as es_from_means_sd() refuses its own
+  # (broad audit of 59f8bb0, hE-01; the mean-change routes come through here)
+  n_ok <- n_ok & !is.na(md_var_exp + md_var_nexp) & (md_var_exp + md_var_nexp) > 0
   df_md <- ifelse(n_ok, n_exp + n_nexp - 2, NA_real_)
   es$md_se <- ifelse(n_ok, sqrt(md_var_exp + md_var_nexp), NA_real_)
   es$md_ci_lo <- es$md - es$md_se * qt(.975, df_md)
   es$md_ci_up <- es$md + es$md_se * qt(.975, df_md)
+  es <- .ci_crit_set(es, "md", qt(.975, df_md))   # interface I-A6
 
   es$info_used <- "means_sd_pre_post"
 
@@ -308,11 +321,15 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function converts the standard error of each mean into an SD (Cochrane Handbook,
@@ -365,17 +382,26 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
                                       smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                       pre_post_to_smd = "bonett",
                                       pool_sd = FALSE,
-                                      reverse_means_pre_post) {
+                                      reverse_means_pre_post, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_se_exp", "mean_se_exp",
                           "mean_pre_nexp", "mean_nexp", "mean_pre_se_nexp", "mean_se_nexp",
                           "n_exp", "n_nexp", "r_pre_post_exp", "r_pre_post_nexp",
                           "smd_to_cor", "smd_var", "pre_post_to_smd", "pool_sd",
-                          "reverse_means_pre_post"),
+                          "reverse_means_pre_post", "n_sample"),
                         environment(), "es_from_means_se_pre_post")
+  # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
   pre_post_to_smd <- .validate_pre_post_to_smd(
     pre_post_to_smd,
     allowed_methods = c("bonett", "morris_drm", "morris_dz", "morris_dav"),
@@ -416,6 +442,20 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
     pool_sd = pool_sd,
     reverse_means_pre_post = reverse_means_pre_post
   )
+  # The mean difference and its SE need no group size: with SD = SE sqrt(n), the change
+  # variance (sd_pre^2 + sd_post^2 - 2 r sd_pre sd_post) / n is
+  # se_pre^2 + se_post^2 - 2 r se_pre se_post, the SE of a mean change itself on the
+  # mean-change route, which passes a baseline SE of 0 (hE-03, .md_from_reported_se())
+  chg_var <- function(se_pre, se_post, r) {
+    se_pre <- .nonneg_or_na(se_pre); se_post <- .positive_or_na(se_post)
+    se_pre^2 + se_post^2 - .pre_post_cross(.guard_r_pre_post(r), se_pre, se_post)
+  }
+  md_var <- chg_var(mean_pre_se_exp, mean_se_exp, r_pre_post_exp) +
+    chg_var(mean_pre_se_nexp, mean_se_nexp, r_pre_post_nexp)
+  md_raw <- (mean_exp - mean_pre_exp) - (mean_nexp - mean_pre_nexp)
+  es <- .md_from_reported_se(es, ifelse(reverse_means_pre_post, -md_raw, md_raw),
+                             sqrt(ifelse(md_var > 0, md_var, NA_real_)),
+                             use = is.na(n_exp) | is.na(n_nexp))
 
   es$info_used <- "means_se_pre_post"
 
@@ -461,7 +501,9 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)

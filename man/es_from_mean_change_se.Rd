@@ -17,7 +17,8 @@ es_from_mean_change_se(
   smd_var = "borenstein",
   pre_post_to_smd = "cooper",
   pool_sd = FALSE,
-  reverse_mean_change
+  reverse_mean_change,
+  n_sample
 )
 }
 \arguments{
@@ -47,7 +48,9 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+from them but not that of the correlations, by about 10\% when the SD that
+standardizes the difference comes from 10 participants and by less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
@@ -58,6 +61,9 @@ of that arm before the difference. With \code{TRUE}, the difference is divided b
 pooled across the arms (see Details)}
 
 \item{reverse_mean_change}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{n_sample}{Total number of participants. With one group size, it gives the size of
+the other group when at least two participants are left}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

@@ -22,7 +22,8 @@ es_from_sdc(
 
 \item{sdc_level}{Confidence level of the SDC, 95, 90 or 67 (or 0.95, 0.90, 0.67). The
 MDC67 is \eqn{\sqrt{2} \times SEM}, so 67 and 68 are read as z = 1. A missing level is
-read as 95\%, and \code{summary(flags = TRUE)} says so}
+read as 95\%, and \code{summary(flags = TRUE)} says so. A level below 50\%, such as 1.96 typed
+in place of 95, gives no SEM}
 
 \item{sdc_ci_lo, sdc_ci_up}{Bounds of the 95\% confidence interval of the SDC (optional),
 rescaled with it}

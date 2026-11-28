@@ -64,7 +64,7 @@
 #' publication, the country or the risk of bias.
 #'
 #' ## Checks
-#' A row with a missing effect size or standard error, or with a standard error that is
+#' A row with a missing or infinite effect size, or with a standard error that is missing or
 #' not a positive finite number, is dropped from its cluster with a warning. A cluster
 #' with no usable row, or with an invalid correlation structure, gets `NA` with a warning.
 #'
@@ -113,10 +113,29 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   # col_mean = NA; col_weighted_mean = NA; weights = NA;
   # col_sum = NA; col_min = NA; col_max = NA;
   # col_fact = "row_index"; na.rm = TRUE
-  if (!dependence %in% c("outcomes", "times", "subgroups")) {
-    stop(paste0("'", paste(dependence, collapse = "', '"),
-                "' not in tolerated values for the 'dependence' argument. Possible inputs are: ",
-                "'outcomes', 'times' or 'subgroups'."), call. = FALSE)
+  # The arguments are checked under their own names, case and surrounding spaces folded and
+  # a factor read by its label, as the options of convert_df() (broad audit of 59f8bb0,
+  # hX-03 / hX-04: 'Outcomes' stopped, NULL or two values stopped on an internal error of R,
+  # and na.rm = 'zzz' was read as FALSE without a word).
+  dependence <- .validate_choice_argument(dependence, "dependence",
+                                          c("outcomes", "times", "subgroups"))
+  na.rm <- .validate_flag_argument(na.rm, "na.rm")
+  if (!is.data.frame(x)) {
+    stop("'x' must be a data frame.", call. = FALSE)
+  }
+  # A tibble (readxl, readr) or a data.table is read as a data frame: on a tibble,
+  # x[, agg_fact] stays a table of one column, so split() put every cluster with several
+  # rows into ONE group (es 0.35 for two clusters of 0.55 and 0.15) and the moderators
+  # stopped on an internal error of R (hX-08). .check_data() does the same for convert_df().
+  x <- as.data.frame(x)
+  # cor_unit is read under "outcomes", and under "times" when the data have no cor_unit
+  # column. An empty value (NULL) stopped there on an internal error of R; any other value
+  # that is not a correlation keeps the per-cluster NA and its warning (the 2026-09-12 rule,
+  # pinned in test-audit-2026-09-12-aggregation.R).
+  if ((dependence == "outcomes" || (dependence == "times" && !"cor_unit" %in% colnames(x))) &&
+      length(cor_unit) == 0L) {
+    stop("The 'cor_unit' argument is empty. It must be a single number, the correlation ",
+         "between two effect sizes of a cluster.", call. = FALSE)
   }
 
   if ((missing(es) & !"es" %in% colnames(x)) | (missing(se) & !"se" %in% colnames(x))) {
@@ -159,6 +178,18 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   }
   moderators <- as.character(na.omit(c(col_mean, col_weighted_mean, col_sum,
                                         col_min, col_max, col_fact)))
+  # a column named in a col_* argument or in weights that is not in x stopped on R's
+  # "undefined columns selected", which names no argument (hX-04)
+  named <- list(col_mean = col_mean, col_weighted_mean = col_weighted_mean, weights = weights,
+                col_sum = col_sum, col_min = col_min, col_max = col_max, col_fact = col_fact)
+  absent <- vapply(names(named), function(a) {
+    miss <- setdiff(as.character(na.omit(named[[a]])), names(x))
+    if (length(miss)) paste0(a, " ('", paste(miss, collapse = "', '"), "')") else ""
+  }, character(1))
+  if (any(nzchar(absent))) {
+    stop("Column(s) named in ", paste(absent[nzchar(absent)], collapse = ", "),
+         " not found in 'x'.", call. = FALSE)
+  }
   collisions <- intersect(moderators, c("es", "se", "row_index", "agg", agg_fact))
   if (length(collisions)) {
     stop(sprintf("Moderator column(s) %s use reserved or already returned names; rename these columns or remove them from col_*.",
@@ -250,7 +281,10 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
 # 400 participants and its mean age to the cluster's moderators, while
 # metafor::aggregate.escalc() drops such a row from every variable.
 .agg_usable <- function(x) {
-  !is.na(x$es) & !is.na(x$se) & is.finite(x$se) & x$se > 0
+  # a finite estimate too (hX-10 of the broad audit of 59f8bb0): an es of Inf entered the
+  # combination and gave the cluster es = Inf beside a finite SE, without a warning, while
+  # an SE of Inf was dropped and counted
+  !is.na(x$es) & !is.na(x$se) & is.finite(x$es) & is.finite(x$se) & x$se > 0
 }
 
 # The moderator summaries of the aggregated clusters, over the rows `x` passed in (the
@@ -572,10 +606,11 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   # becomes Inf/NaN, which turns the combined estimate into Inf/Inf = NaN paired with
   # se = 0, which is incoherent. Drop such rows and warn so the loss is visible; se = 0
   # is itself pathological and is flagged upstream by the Tier-2 'SE is zero' check.
-  bad_se <- !is.finite(x$se) | x$se <= 0
+  # and an infinite estimate, the rule of .agg_usable() (hX-10)
+  bad_se <- !.agg_usable(x)
   if (any(bad_se)) {
     warning(sprintf(
-      "aggregate_df: dropped %d effect size(s) with a non-positive/non-finite SE from a subgroup cluster before inverse-variance combination.",
+      "aggregate_df: dropped %d effect size(s) with an infinite value or a non-positive/non-finite SE from a subgroup cluster before inverse-variance combination.",
       sum(bad_se)))
     x <- x[!bad_se, , drop = FALSE]
   }
@@ -593,10 +628,10 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   row_index <- x$row_index[1]
 
   x <- x[!is.na(x$es) & !is.na(x$se), , drop = FALSE]   # whatever na.rm (see aggregate_df())
-  bad_se <- !is.finite(x$se) | x$se <= 0
+  bad_se <- !.agg_usable(x)    # an infinite estimate too (hX-10)
   if (any(bad_se)) {
     warning(sprintf(
-      "aggregate_df: dropped %d effect size(s) with a non-positive/non-finite SE from an outcome cluster before combination.",
+      "aggregate_df: dropped %d effect size(s) with an infinite value or a non-positive/non-finite SE from an outcome cluster before combination.",
       sum(bad_se)), call. = FALSE)
     x <- x[!bad_se, , drop = FALSE]
   }
@@ -651,10 +686,10 @@ aggregate_df <- function(x, dependence = "outcomes", cor_unit = 0.8,
   x <- x[!is.na(x[, "es"]) & !is.na(x[, "se"]), , drop = FALSE]   # whatever na.rm (see aggregate_df())
   # the same guard as .unique_es_subgroups(): a non-positive SE makes V singular and
   # used to abort the whole aggregate_df() call, every other cluster included
-  bad_se <- !is.finite(x[, "se"]) | x[, "se"] <= 0
+  bad_se <- !.agg_usable(x)    # an infinite estimate too (hX-10)
   if (any(bad_se)) {
     warning(sprintf(
-      "aggregate_df: dropped %d effect size(s) with a non-positive/non-finite SE from a time cluster before GLS combination.",
+      "aggregate_df: dropped %d effect size(s) with an infinite value or a non-positive/non-finite SE from a time cluster before GLS combination.",
       sum(bad_se)), call. = FALSE)
     x <- x[!bad_se, , drop = FALSE]
   }

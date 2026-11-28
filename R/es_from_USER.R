@@ -457,6 +457,41 @@
   .user_why(res, target, reason, needs, if (identical(target, "g")) n_s - 2 else NA_real_)
 }
 
+# The rows of an "r" or "z" batch of the adjusted scope whose model leaves no residual degrees
+# of freedom: n_cov_ancova negative, or n_sample - 2 - n_cov_ancova of 0 or less, the df of a
+# partial correlation (van Aert & Goos 2023, df = N - M - 1 with M = q + 1 predictors). Such a
+# correlation with its standard error gives no estimate, like an adjusted d, g or md with its
+# standard error and like the same correlation without one: no model without residual df
+# produced that value, the error is in n_cov_ancova or in the sample size (maintainer, QH2 of
+# the broad audit of 59f8bb0, hB-09). Only rows with a standard error: a value without one is
+# read by .user_no_se(), whose partial correlation needs n_sample - 3 - n_cov_ancova above 0.
+.user_cor_no_df_rows <- function(adj_scope, r, se, n_s, q) {
+  adj_scope & !is.na(r) & !is.na(se) & (q < 0 | (!is.na(n_s) & n_s - 2 - q <= 0))
+}
+
+# The why and the warning of the rows .user_cor_no_df_rows() found, on the frame the "r" or "z"
+# branch returns (reason "no_residual_df", the df of the partial correlation)
+.user_cor_no_df <- function(res, target, no_df, df, warn) {
+  if (!any(no_df)) return(res)
+  if (isTRUE(warn)) {
+    warning(sprintf(paste0(
+      "%d user-entered adjusted correlation(s) give no effect size: 'n_cov_ancova' is negative ",
+      "or leaves no residual degrees of freedom (n_sample - 2 - n_cov_ancova is 0 or less)."),
+      sum(no_df)), call. = FALSE)
+  }
+  if (is.null(target)) return(res)
+  n <- nrow(res)
+  for (nm in c("reason", "needs", "df")) {
+    if (is.null(attr(res, paste0("user_", nm)))) {
+      attr(res, paste0("user_", nm)) <- rep(if (nm == "df") NA_real_ else NA_character_, n)
+    }
+  }
+  attr(res, "user_reason")[no_df] <- "no_residual_df"
+  attr(res, "user_needs")[no_df] <- NA_character_
+  attr(res, "user_df")[no_df] <- rep_len(df, n)[no_df]
+  res
+}
+
 # "a + b" of two "+"-joined column lists, either of which may be ""
 .user_join_needs <- function(a, b) ifelse(nzchar(a) & nzchar(b), paste(a, "+", b), paste0(a, b))
 
@@ -489,7 +524,8 @@
 # es_from_rr_se() read it. A table the reconstruction refused is said by the record of the
 # refusal (reason "table_*", see .user_record()), which this does not see.
 .user_why_binary <- function(res, target, from, n_exp, n_nexp, n_cases, n_controls,
-                             n_sample, baseline_risk, or_to_rr, rr_to_or) {
+                             n_sample, baseline_risk, or_to_rr, rr_to_or,
+                             or_to_cor = NA_character_) {
   if (is.null(res) || is.null(target)) return(res)
   len <- nrow(res)
   reason <- rep(NA_character_, len)
@@ -501,19 +537,32 @@
     needs[sel] <<- need[sel]
   }
   na_br <- is.na(baseline_risk)
-  # Margins that leave a group empty are set aside by the route, which names them
-  # (.drop_void_margins()): no column lifts that, the margins entered are to be checked.
-  void <- .margins_void(n_cases, n_controls, n_exp, n_nexp)
-  n_cases[void] <- NA_real_
-  n_controls[void] <- NA_real_
-  # n_exp and n_nexp complete each other from n_sample, n_cases and n_controls likewise
-  ne <- ifelse(is.na(n_exp) & !is.na(n_nexp) & !is.na(n_sample), n_sample - n_nexp, n_exp)
-  nn <- ifelse(is.na(n_nexp) & !is.na(n_exp) & !is.na(n_sample), n_sample - n_exp, n_nexp)
-  nca <- ifelse(is.na(n_cases) & !is.na(n_controls) & !is.na(n_sample), n_sample - n_controls, n_cases)
-  nco <- ifelse(is.na(n_controls) & !is.na(n_cases) & !is.na(n_sample), n_sample - n_cases, n_controls)
+  # The four margins and the total of the table as the OR and RR routes read them, by the one
+  # rule of the package (.complete_margins(), interface I-1 of the broad audit of 59f8bb0): the
+  # copy of the earlier rule that stood here read n_sample before two arms that give the total.
+  # Margins that leave a group empty are set aside by the route, which names them: no column
+  # lifts that, the margins entered are to be checked.
+  mg <- .complete_margins(n_exp, n_nexp, n_cases, n_controls, n_sample)
+  void <- mg$void
+  ne <- mg$n_exp; nn <- mg$n_nexp; nca <- mg$n_cases; nco <- mg$n_controls
   arms_need <- .user_missing_cols(n_exp = ne, n_nexp = nn)
   marg_need <- .user_missing_cols(n_cases = nca, n_controls = nco)
   no_need <- rep(NA_character_, len)
+  # A conversion the frame shows lost: the value is in the frame, the measure requested is not,
+  # with every input the conversion reads (broad audit of 59f8bb0, hB-03, interface I-6: these
+  # rows said "other" and their guidance "No partial input data found"). No column lifts the
+  # causes below, so `needs` is empty.
+  num_col <- function(nm) if (nm %in% names(res)) suppressWarnings(as.numeric(res[[nm]])) else rep(NA_real_, len)
+  src <- num_col(switch(from, or = "logor", rr = "logrr", "rd"))
+  lost <- is.finite(src) & !(is.finite(num_col(target)) & is.finite(num_col(paste0(target, "_se"))))
+  # the NNT of a null effect (a risk difference of 0, or a ratio of 1) is infinite: no NNT,
+  # whatever the inputs. A ratio of 1 gives a risk difference of 0 whatever the baseline risk, so
+  # the cause is said before a missing baseline risk, which, added, would give nothing (dB-01 of
+  # the verification of 2026-11-25: the record asked for the baseline risk)
+  # (a ratio counts as null at a log of 0 only: a risk difference of 0 from a baseline risk of 0,
+  # an open point of CLAUDE.md, is not called a null effect)
+  null_eff <- src == 0
+  if (target == "nnt") set(lost & null_eff %in% TRUE, "null_effect_nnt", no_need)
   if (target %in% c("nnt", "rd") && from %in% c("or", "rr")) {
     set(na_br, "no_baseline_risk", rep("baseline_risk", len))
   }
@@ -536,15 +585,55 @@
     set(m == "dipietrantonj" & nzchar(arms_need), "no_margins", arms_need)
   }
   if (from == "or" && target == "g") {
-    # the g of an odds ratio is corrected on the total the route completes (n_sample, the
-    # total of the margins, .margin_total(), or the two groups), as .es_from_d() reads it
-    tot_m <- .margin_total(nca, nco, ne, nn)
-    N <- ifelse(!is.na(n_sample), n_sample, ifelse(!is.na(tot_m), tot_m,
-                                                   ifelse(!is.na(ne) & !is.na(nn), ne + nn, NA_real_)))
-    ar <- .fill_arms(n_exp, n_nexp, N)
+    # the g of an odds ratio is corrected on the arms and the total the route completes
+    # (.complete_margins() above), as .es_from_d() reads them
+    ar <- .fill_arms(ne, nn, mg$n_sample)
     df <- ar$n_exp + ar$n_nexp - 2
     set(is.na(df), "no_sizes", rep("n_sample", len))
     set(!is.na(df) & df <= 1, "df_le_1", rep(NA_character_, len))
+  }
+  if (from == "or" && target %in% c("r", "z")) {
+    # or_to_cor = "lipsey_cooper" converts the odds ratio to a correlation with the sizes of the
+    # two groups (n_sample alone read as two equal groups), the arms and the total the route
+    # completes (.complete_margins() above), as .es_from_d() reads them; the other formulas read
+    # no size. The native routes ask for 'n_sample' (gG-07); the user value said "other" (fA-04 of
+    # the verification of 2026-11-22)
+    lc <- .fold_option(rep_len(or_to_cor, len)) %in% "lipsey_cooper"
+    ar <- .fill_arms(ne, nn, mg$n_sample)
+    set(lc & (is.na(ar$n_exp) | is.na(ar$n_nexp)), "no_sizes", rep("n_sample", len))
+  }
+  # (the other causes of a conversion lost, said after a missing input: `src`, `lost` above)
+  # the risk of the exposed group the value implies with baseline_risk (baseline_risk minus a
+  # risk difference, or a risk ratio times baseline_risk, under rr_to_or = "grant" for an odds
+  # ratio) is 0 or less, or 1 or more: no ratio, risk difference or NNT is defined from it
+  m_rr <- .fold_option(rep_len(rr_to_or, len))
+  risk_conv <- (from %in% c("rd", "nnt") && target %in% c("logor", "logrr")) ||
+    (from == "rr" && target %in% c("nnt", "rd"))
+  grant_rr <- from == "rr" & target == "logor" & m_rr %in% "grant"
+  # The risk of the exposed group at the point (baseline_risk minus the risk difference of the
+  # frame, or the risk ratio times baseline_risk): the reason says that this risk is outside 0
+  # to 1, so it is set only where it is (second correction round of the broad audit, gB-01: under
+  # rr_to_or = "grant" it was set on every row lost beside a baseline risk, RR 3 at 0.2 included,
+  # whose exposed risk is 0.6 and whose odds ratio Grant's transform refuses for the upper bound
+  # of its interval).
+  risk_pt <- if (from == "rr") exp(src) * baseline_risk else baseline_risk - src
+  pt_out <- (risk_pt <= 0 | risk_pt >= 1) %in% TRUE
+  # (a baseline risk of 0 is a cause of its own, an open point of CLAUDE.md, not named here)
+  set(lost & (baseline_risk > 0) %in% TRUE & pt_out & (risk_conv | grant_rr),
+      "exposed_risk_out_of_range", no_need)
+  # Grant's transform reads the two bounds of the interval too, and the upper one leaves the
+  # domain first: a point inside 0 to 1 beside an upper bound whose exposed risk is 1 or more
+  # gives no odds ratio, which the route says in its warning; the reason names the bound
+  up_risk <- exp(num_col("logrr_ci_up")) * baseline_risk
+  set(lost & (baseline_risk > 0) %in% TRUE & !pt_out & grant_rr & (up_risk >= 1) %in% TRUE,
+      "exposed_risk_bound_out_of_range", no_need)
+  # or_to_rr / rr_to_or = "dipietrantonj": the reconstruction of the table has no real solution
+  # for the value and the group sizes (the route says so in a warning)
+  if (from == "or" && target == "logrr") {
+    set(lost & .fold_option(rep_len(or_to_rr, len)) %in% "dipietrantonj", "dipietrantonj_no_solution", no_need)
+  }
+  if (from == "rr" && target == "logor") {
+    set(lost & m_rr %in% "dipietrantonj", "dipietrantonj_no_solution", no_need)
   }
   .user_why(res, target, reason, needs, df)
 }
@@ -673,7 +762,27 @@
 .user_passthrough_ci <- function(es_val, se_val, user_ci_lo, user_ci_up) {
   read <- !is.na(user_ci_lo) & !is.na(user_ci_up) & user_ci_lo != user_ci_up
   list(lo = ifelse(read, .ci_lower(user_ci_lo, user_ci_up), es_val - qnorm(.975) * se_val),
-       up = ifelse(read, .ci_upper(user_ci_lo, user_ci_up), es_val + qnorm(.975) * se_val))
+       up = ifelse(read, .ci_upper(user_ci_lo, user_ci_up), es_val + qnorm(.975) * se_val),
+       read = read)
+}
+
+# The quantile by which a user route built the interval of the measure requested (interface
+# I-A6 of the second correction round of the broad audit of 59f8bb0, gB-02 / gB-03): on the
+# rows where the route computed the interval from a standard error, (ci_up - ci_lo) / (2 se) of
+# the interval it returns for that measure (qnorm(.975) for the Wald interval of an entered
+# standard error, qt(.975, N - 2 - q) for the d of an adjusted mean difference or the g of an
+# adjusted d, the quantile of the native column for a value read as that column); NA where the
+# interval is the one the study printed (`handed`: a passthrough with both bounds, or the bounds
+# restored on the type entered), and where the interval is not the estimate plus or minus a
+# multiple of its standard error (a back-transformed correlation, an NNT). The CI-width check
+# of summary() reads it beside the record, so it no longer restates the route's construction.
+.user_ci_crit <- function(res, target, handed) {
+  v <- suppressWarnings(.extract_es(res, target, exp = FALSE))
+  num <- function(z) suppressWarnings(as.numeric(z))
+  es <- num(v$value); se <- num(v$se_value); lo <- num(v$value_ci_lo); up <- num(v$value_ci_up)
+  ok <- !(handed %in% TRUE) & is.finite(es) & is.finite(se) & se > 0 & is.finite(lo) &
+    is.finite(up) & up > lo & abs((lo + up) / 2 - es) <= 1e-8 * pmax(1, abs(es))
+  ifelse(ok, (up - lo) / (2 * ifelse(ok, se, 1)), NA_real_)
 }
 
 .user_domain_label <- c(
@@ -812,9 +921,24 @@
       res <- set_cols(res, src, i)
     }
   }
+  # Under z, an adjusted d or g without a usable cov_outcome_r: whether the biserial correlation of
+  # its d exceeds 1 at its groups, read on the native column itself, called with a stand-in
+  # correlation of 0 (the d and its biserial correlation do not depend on that correlation, only the
+  # standard error does). Such a value gives no z whatever cov_outcome_r is added, so that cause is
+  # said first and nothing is asked (bB-02 of the verification of 2026-11-27, the sister of cG-01: the
+  # record asked for cov_outcome_r, which added gave no z)
+  cor_out_any <- rep(FALSE, len)
+  if (adj && identical(target, "z") && length(smd_rows)) {
+    i <- smd_rows[!(is.finite(cov_outcome_r[smd_rows]) & abs(cov_outcome_r[smd_rows]) < 1)]
+    if (length(i)) {
+      pr <- .user_smd_native(orig_type[i], es_val[i], n_exp[i], n_nexp[i], n_sample[i], adj, q[i],
+                             rep(0, length(i)), smd_to_cor[i], smd_var[i])
+      cor_out_any[i] <- .user_cor_out(pr, target)
+    }
+  }
   rec <- .user_no_se_record(res, rows, orig_type, target, blank, n_exp, n_nexp, n_sample,
                             suffix, q, cov_outcome_r, cor_to_smd, sd_iv, unit_increase_iv,
-                            unit_type, dom)
+                            unit_type, dom, cor_out_any = cor_out_any)
   .user_no_se_warn(rec, suffix, target)
   list(res = res, rec = rec)
 }
@@ -831,7 +955,7 @@
   data.frame(row = integer(0), scope = character(0), type = character(0),
              blank = logical(0), estimate = logical(0), source = character(0),
              reason = character(0), needs = character(0), has_var = logical(0),
-             df = numeric(0), stringsAsFactors = FALSE)
+             df = numeric(0), ci_crit = numeric(0), stringsAsFactors = FALSE)
 }
 
 # The sample size of a correlation, as es_from_pearson_r() reads it: n_sample, else the two
@@ -921,8 +1045,11 @@
 # d, g, r, z and the log OR only), then the inputs of the native column.
 .user_no_se_record <- function(res, rows, orig_type, target, blank, n_exp, n_nexp, n_sample,
                                suffix, q, cov_outcome_r, cor_to_smd, sd_iv, unit_increase_iv,
-                               unit_type, dom) {
+                               unit_type, dom, cor_out_any = NULL) {
   ty <- orig_type[rows]
+  # (see .user_no_se(): an adjusted d or g whose biserial correlation exceeds 1 whatever
+  # cov_outcome_r, under z)
+  c_out <- if (is.null(cor_out_any)) rep(FALSE, length(rows)) else cor_out_any[rows] %in% TRUE
   est <- .user_frame_estimate(res, target)[rows]
   adj <- identical(suffix, "adj")
   smd <- ty %in% c("d", "g")
@@ -947,10 +1074,16 @@
   size_need <- ifelse(smd, ifelse(!is.na(ne) & is.na(nn), "n_nexp",
                                   ifelse(is.na(ne) & !is.na(nn), "n_exp", "n_exp + n_nexp")),
                       "n_sample")
+  # (Hedges' correction on 1 df or less holds whatever cov_outcome_r is, so it is said before a
+  # missing cov_outcome_r, as a model without residual df is: cG-01 of the verification of
+  # 2026-11-26, the record asked for cov_outcome_r, which added gave no g)
+  # (a biserial correlation above 1 under z holds whatever cov_outcome_r is, as it does with one:
+  # said before a missing cov_outcome_r, bB-02 of the verification of 2026-11-27)
   reason_smd <- ifelse(!arms_ok, ifelse(arms_bad, "other", "no_sizes"),
                 ifelse(adj & (qq < 0 | df <= 0), "no_residual_df",
-                ifelse(adj & !cov_ok, "no_cov_outcome_r",
-                ifelse(g_in & df <= 1, "df_le_1", "other"))))
+                ifelse(g_in & df <= 1, "df_le_1",
+                ifelse(adj & !cov_ok & c_out, "cor_out_of_range",
+                ifelse(adj & !cov_ok, "no_cov_outcome_r", "other")))))
   reason_cor <- ifelse(!is.finite(n_c), "no_sizes",
                 ifelse(n_c <= 3, "small_n",
                 ifelse(part & (qq < 0 | n_c - 3 - qq <= 0), "no_residual_df",
@@ -1002,10 +1135,20 @@
 # cell (.user_no_se_table()). The guidance, the input note and the CI-width check read this
 # record: none restates the route's conditions.
 .user_record <- function(res, target, suffix, typ, orig_type, has_known_type, entered, has_var,
-                         se_entered, refused, dom, why, fit_ref, q6) {
+                         se_entered, refused, dom, why, fit_ref, q6, ci_crit = NULL,
+                         br_entered = NULL) {
   rows <- which(entered)
   if (!length(rows)) return(.user_no_se_empty())
   len <- length(entered)
+  # A baseline risk entered and read as missing by the conversion (1 or more, or below 0, as
+  # .baseline_risk_or_na() reads it) is not a missing baseline risk: the guidance asked for the
+  # column the row had (fA-03 of the verification of 2026-11-22, the sister of the native routes)
+  if (!is.null(br_entered)) {
+    br_e <- suppressWarnings(as.numeric(rep_len(br_entered, len)))
+    unread <- why$reason %in% "no_baseline_risk" & is.finite(br_e) & is.na(.baseline_risk_or_na(br_e))
+    why$reason[unread] <- "baseline_risk_out_of_range"
+    why$needs[unread] <- NA_character_
+  }
   est <- .user_frame_estimate(res, target)
   reason <- rep(NA_character_, len)
   needs <- rep(NA_character_, len)
@@ -1018,7 +1161,10 @@
   lab_col <- paste0("user_es_original_measure_", suffix)
   say(at(refused$label_unknown), "label_unknown")
   say(at(refused$other_measure), "other_measure")
-  say(at(refused$label_blank), "label_blank_refused", lab_col)
+  # (a value without a standard error needs one too: both are asked at once, eB-02 of the
+  # verification of 2026-11-23)
+  say(at(refused$label_blank), "label_blank_refused",
+      ifelse(has_var, lab_col, paste0(lab_col, " + user_se_", suffix)))
   say(at(refused$scale), "scale_blocked")
   say(at(dom$out), "out_of_domain")
   say(at(dom$edge), "cor_edge")
@@ -1034,6 +1180,29 @@
                   ifelse(fr$direction == "or_to_rr" & fr$method %in% "metaumbrella_exp", "n_cases", "n_exp"))
     for (k in seq_len(nrow(fr))) say(at(fr$row[k]), paste0("table_", fr$cause[k]), fix[k])
   }
+  # A cause that holds whatever the standard error, read on the value and its baseline risk by the
+  # branch (.user_why_binary()): a risk of the exposed group outside 0 to 1, the NNT of a null
+  # effect, a baseline risk read as missing. The record said "no_se" first, and the guidance
+  # asked for a standard error that, added, gave nothing (fA-06 of the verification of
+  # 2026-11-22, the sister of gD-03). The bound of an interval under rr_to_or = "grant" depends on
+  # the standard error and stays after it. A model without residual degrees of freedom, and a
+  # Hedges' correction on 1 degree of freedom or less (of two groups, or of one group), read the
+  # sizes and the covariate count, never the standard error: the record of an md without one asked
+  # for it, and added it gave nothing (dB-02 of the verification of 2026-11-25).
+  sure <- why$reason %in% c("exposed_risk_out_of_range", "null_effect_nnt", "baseline_risk_out_of_range",
+                            "no_residual_df", "df_le_1", "within_df_le_1")
+  say(sure, why$reason, why$needs)
+  # A conversion that reads a column the row does not give (a baseline risk, the margins of the
+  # 2x2 table, a sample size, the sizes of the two groups, the correlation of an adjusted mean
+  # difference with its covariate) needs it whatever the standard error: a value without one is
+  # asked for both at once, as the native route of the same value is (eB-02 of the verification
+  # of 2026-11-23: the record asked the standard error alone, and added it gave nothing). Margins
+  # that leave a group empty are lifted by no column: that cause is said first, as above.
+  conv_need <- !has_var & why$reason %in% c("no_baseline_risk", "no_margins", "no_sizes", "no_arms",
+                                            "no_cov_outcome_r")
+  lifted <- conv_need & !is.na(why$needs) & nzchar(why$needs)
+  say(conv_need & !lifted, why$reason, why$needs)
+  say(lifted, "no_se", paste0("user_se_", suffix, " + ", why$needs))
   say(!has_var, "no_se", paste0("user_se_", suffix))
   say(!is.na(why$reason), why$reason, why$needs)
   say(.user_cor_out(res, target), "cor_out_of_range")
@@ -1051,9 +1220,44 @@
     k <- match(q6$row, out$row)
     out[k[!is.na(k)], ] <- q6[!is.na(k), names(out), drop = FALSE]
   }
+  # the quantile of the interval the route built for the measure requested (.user_ci_crit(),
+  # interface I-A6), on the lines with an estimate
+  out$ci_crit <- if (is.null(ci_crit)) NA_real_ else
+    ifelse(out$estimate %in% TRUE, as.numeric(ci_crit)[out$row], NA_real_)
   rownames(out) <- NULL
   out
 }
+
+# A value without a usable standard error or interval whose cause reads the sizes (Hedges'
+# correction on 1 df or less, a correlation of n_sample 3 or less, a model without residual df):
+# the standard error the study reports can still give the estimate (a g under g keeps its value,
+# an r with its standard error needs no n_sample above 3, an adjusted r with one reads n_sample -
+# 2 - n_cov_ancova and not n_sample - 3 - n_cov_ancova), and `needs` then names it, as it names
+# the columns of a missing size (cB-01 of the verification of 2026-11-26: needs was NA and the
+# guidance said only "check the group sizes"). Read on the route itself, called again on those
+# rows with a standard error (`probe(k)`, the rows of the record, returns the route's frame), never
+# on a copy of its conditions. The call changes no state of the session and says nothing
+# (.guidance_quietly()). The probe's values all carry a standard error, so it asks no probe itself:
+# only finite values are probed (`es`, the values of the route, one per row of its input). An
+# infinite value had an infinite stand-in standard error, which the route reads as missing, so the
+# probe's line had no variance either and the probe called itself again until R's evaluation limit
+# stopped it (bB-01 of the verification of 2026-11-27: 209 levels, 3.4 s). An infinite value gives
+# no estimate whatever its standard error, so there is nothing to probe on it.
+.user_se_lifts <- function(rec, suffix, target, probe, es = NULL) {
+  fin <- if (is.null(es)) rep(TRUE, nrow(rec)) else is.finite(suppressWarnings(as.numeric(es)))[rec$row]
+  k <- which(!rec$estimate %in% TRUE & !rec$has_var %in% TRUE & is.na(rec$needs) & fin %in% TRUE &
+               rec$reason %in% c("df_le_1", "within_df_le_1", "small_n", "no_residual_df"))
+  if (!length(k)) return(rec)
+  got <- .guidance_quietly(probe(rec$row[k]), sub("^log(or|rr|irr|hr)$", "\\1", target))
+  r2 <- if (is.data.frame(got)) attr(got, "user_no_se") else NULL
+  if (!is.data.frame(r2) || !nrow(r2)) return(rec)
+  lift <- r2$estimate[match(seq_along(k), r2$row)] %in% TRUE
+  rec$needs[k[lift]] <- paste0("user_se_", suffix)
+  rec
+}
+
+# The standard error a value is probed with (.user_se_lifts()): a tenth of the value, at least 0.1
+.user_stand_in_se <- function(es) 0.1 * pmax(1, abs(es), na.rm = TRUE)
 
 # The reasons a branch set on its frame (.user_why()), copied onto the rows `idx` of the route
 .user_keep_why <- function(why, converted, idx) {
@@ -1124,14 +1328,19 @@
   say(rec$reason %in% "no_residual_df" & !smd, "an r or a z", paste0(
     ": 'n_cov_ancova' is negative or leaves no degrees of freedom for the variance of a ",
     "partial correlation (n_sample - 3 - n_cov_ancova is 0 or less)."))
+  # (the adjusted scope reads the value as 'cohen_d_adj', cB-04 of the verification of 2026-11-26)
+  # The measure is named as convert_df() received it, never its log ('or', not 'logor': bB-04 of
+  # the verification of 2026-11-27, the rule of eB-06 that the guidance of the same row follows)
+  m_lab <- .guidance_measure_label(target)
   say(rec$reason %in% "df_le_1", "a d or a g", paste0(
-    " under measure = '", target, "': Hedges' correction is undefined when the degrees of ",
+    " under measure = '", m_lab, "': Hedges' correction is undefined when the degrees of ",
     "freedom (n_exp + n_nexp - 2", if (identical(suffix, "adj")) " - n_cov_ancova" else "",
-    ") are 1 or less, as on the 'cohen_d' and 'hedges_g' columns."))
+    ") are 1 or less, as ", if (identical(suffix, "adj")) "for 'cohen_d_adj'." else
+      "on the 'cohen_d' and 'hedges_g' columns."))
   say(rec$reason %in% "small_n", "an r or a z", paste0(
     ": the standard error of a correlation needs n_sample above 3, as for 'pearson_r'."))
   say(rec$reason %in% "mathur_inputs", "an r or a z", paste0(
-    " under measure = '", target, "' with cor_to_smd = 'mathur', which needs ",
+    " under measure = '", m_lab, "' with cor_to_smd = 'mathur', which needs ",
     "'unit_increase_iv' and, unless unit_type = 'sd', 'sd_iv', as for 'pearson_r'."))
   invisible(NULL)
 }
@@ -1159,6 +1368,7 @@
     rec$estimate[hit] <- FALSE
     rec$source[hit] <- NA_character_
     rec$needs[hit] <- NA_character_
+    rec$ci_crit[hit] <- NA_real_
     rec$reason[bad] <- "method_cell"
     rec$reason[off] <- if (none_read) "no_user_route" else "scope_not_read"
     rec[names(.user_no_se_empty())]
@@ -1182,7 +1392,11 @@
   num <- function(nm) {
     if (nm %in% names(x)) suppressWarnings(as.numeric(x[[nm]][rec$row])) else rep(NA_real_, nrow(rec))
   }
-  ne <- num("n_exp"); nn <- num("n_nexp"); ns <- num("n_sample")
+  # the sizes as the user routes read them: a group of 0 or fewer is missing (.size_or_na(), at the
+  # top of es_from_user_crude() / _adj()), so that the note says how the route read the groups
+  # (broad audit of 59f8bb0, hB-04 case d: n_exp = 0 and n_sample = 85 under correct_inputs = FALSE
+  # were two groups of 42.5, and the note said "the missing group taken as n_sample minus the other")
+  ne <- .size_or_na(num("n_exp")); nn <- .size_or_na(num("n_nexp")); ns <- .size_or_na(num("n_sample"))
   q <- num("n_cov_ancova"); q[is.na(q)] <- 0
   cr <- num("cov_outcome_r")
   fa <- .fill_arms(ne, nn, ns)
@@ -1201,14 +1415,22 @@
          ifelse(!is.na(ne) | !is.na(nn), ", the missing group taken as n_sample minus the other",
                 ", read from n_sample as two groups of n_sample / 2"))
   n_txt <- ifelse(!is.na(ns), "n_sample", "n_sample (n_exp + n_nexp)")
+  # The formula printed is that of smd_var = "borenstein", the default, read on the row's own
+  # option (a column of the data, or the argument): under "hedges_olkin" the SE given is another
+  # one, and the note printed the borenstein formula beside it (broad audit of 59f8bb0, hB-11).
+  # It then names the column only.
+  sv <- if ("smd_var" %in% names(x)) .fold_option(x$smd_var[rec$row]) else rep(NA_character_, nrow(rec))
+  bor <- is.na(sv) | sv %in% "borenstein"
   src_txt <- ifelse(rec$source %in% "group_sizes", paste0(
     ": SE computed from the group sizes, assuming two independent groups", how,
-    ifelse(g, ", as for 'hedges_g'", " (sqrt(1/n_exp + 1/n_nexp + d^2/(2N)), as for 'cohen_d')")),
+    ifelse(g, ", as for 'hedges_g'",
+           ifelse(bor, " (sqrt(1/n_exp + 1/n_nexp + d^2/(2N)), as for 'cohen_d')", ", as for 'cohen_d'"))),
     ifelse(rec$source %in% "group_sizes_cov", paste0(
       ": SE computed from the group sizes and 'cov_outcome_r', assuming two independent groups", how,
       ifelse(g, paste0(", as for 'cohen_d_adj' with the g divided by Hedges' correction on ",
                        "n_exp + n_nexp - 2 - n_cov_ancova"),
-             " (sqrt((1 - R^2)(1/n_exp + 1/n_nexp) + d^2/(2N)), as for 'cohen_d_adj')")),
+             ifelse(bor, " (sqrt((1 - R^2)(1/n_exp + 1/n_nexp) + d^2/(2N)), as for 'cohen_d_adj')",
+                    ", as for 'cohen_d_adj'"))),
     ifelse(rec$source %in% "n_sample", paste0(
       ": SE computed from ", n_txt, ", as for a Pearson correlation entered in 'pearson_r' ",
       "((1 - r^2)/sqrt(n - 1) for r, 1/sqrt(n - 3) for z)"),
@@ -1217,7 +1439,12 @@
       "((1 - r^2)/sqrt(n - 2 - n_cov_ancova) for r, 1/sqrt(n - 3 - n_cov_ancova) for its ",
       "Fisher's z)"), ""))))
   none <- ", so it gives no effect size: "
-  smd <- rec$type %in% c("d", "g")
+  # (an md without its standard error has the cause of its model too, said before its standard
+  # error since dB-02 of the verification of 2026-11-25: its model is that of 'ancova_md')
+  smd <- rec$type %in% c("d", "g", "md")
+  as_for <- ifelse(rec$type %in% "md", ", as for 'ancova_md'", ", as for 'cohen_d_adj'")
+  # (the df of an md is that its branch read, rec$df: its groups are not drawn from n_sample alone)
+  df_smd <- ifelse(rec$type %in% "md" & is.finite(rec$df), rec$df, N - 2 - ifelse(adj, q, 0))
   why <- ifelse(rec$reason %in% "no_cov_outcome_r", paste0(
     none, "the standard error of an adjusted d computed from the group sizes needs ",
     ifelse(is.na(cr), "'cov_outcome_r'",
@@ -1226,16 +1453,19 @@
     ifelse(rec$reason %in% "no_residual_df", paste0(
       none, ifelse(q < 0, sprintf("'n_cov_ancova' = %g is not a number of covariates", q),
              ifelse(smd, sprintf(paste0("'n_cov_ancova' = %g leaves no residual degrees of freedom ",
-                                        "(n_exp + n_nexp - 2 - n_cov_ancova = %g)"), q, N - 2 - q),
+                                        "(n_exp + n_nexp - 2 - n_cov_ancova = %g)"), q, df_smd),
                     sprintf(paste0("'n_cov_ancova' = %g leaves no degrees of freedom for the variance ",
                                    "of a partial correlation (n_sample - 3 - n_cov_ancova = %g)"),
                             q, n_c - 3 - q))),
-      ifelse(smd, ", as for 'cohen_d_adj'", "")),
+      ifelse(smd, as_for, "")),
+    # (an adjusted value is read as its native column, 'ancova_md' for an md, 'cohen_d_adj' for a
+    # d or a g, whose df carry n_cov_ancova: cB-04 of the verification of 2026-11-26, the note
+    # named the crude columns, which do not read it)
     ifelse(rec$reason %in% "df_le_1", paste0(
-      none, sprintf("Hedges' correction is undefined when %s is 1 or less (here %g), as on the ",
+      none, sprintf("Hedges' correction is undefined when %s is 1 or less (here %g)",
                     ifelse(adj, "n_exp + n_nexp - 2 - n_cov_ancova", "n_exp + n_nexp - 2"),
-                    N - 2 - ifelse(adj, q, 0)),
-      "'cohen_d' and 'hedges_g' columns"),
+                    df_smd),
+      ifelse(adj, as_for, ", as on the 'cohen_d' and 'hedges_g' columns")),
     ifelse(rec$reason %in% "small_n", paste0(
       none, sprintf("the standard error of a correlation needs n_sample above 3 (here %g), ", n_c),
       "as for 'pearson_r'"),
@@ -1267,7 +1497,8 @@
     if (nm %in% names(x)) as.character(x[[nm]][rec$row]) else rep(NA_character_, nrow(rec))
   }
   q <- num("n_cov_ancova"); q[is.na(q)] <- 0
-  n_c <- .user_cor_n(num("n_exp"), num("n_nexp"), num("n_sample"))
+  # (the sizes as the routes read them, a group of 0 or fewer missing: see .user_no_se_notes())
+  n_c <- .user_cor_n(.size_or_na(num("n_exp")), .size_or_na(num("n_nexp")), .size_or_na(num("n_sample")))
   adj <- rec$scope == "adjusted"
   ucol <- ifelse(adj, "user_es_adj", "user_es_crude")
   lab <- ifelse(rec$blank %in% TRUE, sprintf("with no type entered, read as '%s',", rec$type),
@@ -1276,6 +1507,10 @@
                   ucol, lab)
   r <- ifelse(is.na(rec$reason), "", rec$reason)
   smd <- rec$type %in% c("d", "g", "md", "dw", "gw")
+  # the native column an adjusted value is read as: an md as 'ancova_md' (hB-10), a d or a g
+  # as 'cohen_d_adj'
+  as_for <- ifelse(rec$type %in% "md", "'ancova_md'", "'cohen_d_adj'")
+  cr <- num("cov_outcome_r")
   # the ratio entered and the one the 2x2 table would have given
   is_or <- rec$type %in% c("or", "logor")
   ratio <- ifelse(is_or, "odds ratio", "risk ratio")
@@ -1289,10 +1524,13 @@
   why <- ifelse(r == "no_residual_df",
            ifelse(q < 0, sprintf("'n_cov_ancova' = %g is not a number of covariates", q),
            ifelse(smd, sprintf(paste0("'n_cov_ancova' = %g leaves no residual degrees of freedom ",
-                                      "(n_exp + n_nexp - 2 - n_cov_ancova = %g), as for 'cohen_d_adj' - ",
-                                      "check 'n_cov_ancova' and the group sizes"), q, rec$df),
-                  sprintf(paste0("'n_cov_ancova' = %g leaves no degrees of freedom for the variance ",
-                                 "of a partial correlation (n_sample - 3 - n_cov_ancova = %g)"),
+                                      "(n_exp + n_nexp - 2 - n_cov_ancova = %g), as for %s - ",
+                                      "check 'n_cov_ancova' and the group sizes"), q, rec$df, as_for),
+                  # an adjusted r or z with its standard error (QH2 of the broad audit of 59f8bb0,
+                  # hB-09): the df of the partial correlation, .user_cor_no_df_rows()
+                  sprintf(paste0("'n_cov_ancova' = %g leaves no residual degrees of freedom ",
+                                 "(n_sample - 2 - n_cov_ancova = %g), as for a partial correlation - ",
+                                 "check 'n_cov_ancova' and the sample size"),
                           q, rec$df))),
          ifelse(r == "df_le_1", sprintf(paste0(
            "Hedges' correction is undefined when its degrees of freedom are 1 or less (here %g) - ",
@@ -1313,7 +1551,24 @@
            "back the %s alike"), ratio), not_from),
          ifelse(r == "table_too_large", paste0(
            "the groups are too large for the 2x2 table behind the ratio to be rebuilt", not_from),
-           ""))))))))
+         # the reasons of the broad audit of 59f8bb0 (hB-10, hB-03, interface I-6)
+         ifelse(r == "no_cov_outcome_r", paste0(
+           "the d of an adjusted mean difference needs ",
+           ifelse(is.na(cr), "'cov_outcome_r'",
+                  sprintf("a 'cov_outcome_r' strictly between -1 and 1 (it is %g)", cr)),
+           ", because its standard error gives the SD of the residuals and not the SD of the ",
+           "outcome, as for 'ancova_md' - supply it"),
+         # (one text with the native routes, R/internal_no_estimate.R)
+         ifelse(r == "null_effect_nnt", .null_effect_nnt_txt(),
+         ifelse(r == "exposed_risk_out_of_range", .exposed_risk_txt(num("baseline_risk")),
+         ifelse(r == "exposed_risk_bound_out_of_range", .exposed_risk_bound_txt(num("baseline_risk")),
+         # a baseline risk of 1 or more, or below 0, read as missing by the conversion (fA-03 of
+         # the verification of 2026-11-22, the sister of the native routes)
+         ifelse(r == "baseline_risk_out_of_range", .baseline_risk_read_txt(num("baseline_risk")),
+         ifelse(r == "dipietrantonj_no_solution", sprintf(paste0(
+           "the 2x2 table that %s rebuilds has no real solution for this %s and these group ",
+           "sizes, so no %s is derived from it"), opt, ratio, other),
+           ""))))))))))))))
   ifelse(!(rec$estimate %in% TRUE) & nzchar(why), paste0(head, why), "")
 }
 
@@ -1342,7 +1597,8 @@
                                        smd_var = "borenstein",
                                        sd_iv = NA_real_, unit_increase_iv = NA_real_,
                                        unit_type = "raw_scale",
-                                       n_cov_ancova = NULL, var_z = NULL, target = NULL) {
+                                       n_cov_ancova = NULL, var_z = NULL, target = NULL,
+                                       cov_outcome_r = NULL) {
   len <- length(es_val)
   no_reverse <- rep(FALSE, len)
   # `target`: the measure requested, for the reasons each branch gives when it leaves that
@@ -1496,7 +1752,7 @@
                       or_to_rr = or_to_rr, or_to_cor = or_to_cor,
                       reverse_or = no_reverse),
         target, "or", n_exp, n_nexp, n_cases, n_controls, n_sample, baseline_risk,
-        or_to_rr, rr_to_or)
+        or_to_rr, rr_to_or, or_to_cor)
     },
     "or" = {
       # se on the log scale
@@ -1510,7 +1766,7 @@
                       or_to_rr = or_to_rr, or_to_cor = or_to_cor,
                       reverse_or = no_reverse),
         target, "or", n_exp, n_nexp, n_cases, n_controls, n_sample, baseline_risk,
-        or_to_rr, rr_to_or)
+        or_to_rr, rr_to_or, or_to_cor)
     },
     "logrr" = {
       # A risk ratio is a ratio-family measure: convert to OR, NNT and RD only,
@@ -1561,6 +1817,12 @@
       n_exp_k  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
       .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
       n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
+      # an adjusted correlation with its standard error and no residual df gives nothing (QH2,
+      # see .user_cor_no_df_rows())
+      no_df_r <- .user_cor_no_df_rows(adj_scope, r, r_se_user, n_s, q_adj)
+      r[no_df_r] <- NA_real_
+      r_se_user[no_df_r] <- NA_real_
+      r_edge[no_df_r] <- FALSE
 
       # no d of Mathur at n_sample <= 3 (audit 2026-11-06, nB-06), see .user_mathur_small_n()
       mathur_small <- .user_mathur_small_n(cor_to_smd, n_s, r, r_se_user)
@@ -1601,7 +1863,8 @@
       # user-supplied r CI is restored verbatim by .user_preserved_ci() afterwards
       es$r_ci_lo <- tanh(es$z_ci_lo)
       es$r_ci_up <- tanh(es$z_ci_up)
-      .user_why_cor(es, target, n_s, cor_to_smd, sd_iv, unit_increase_iv, unit_type)
+      .user_cor_no_df(.user_why_cor(es, target, n_s, cor_to_smd, sd_iv, unit_increase_iv, unit_type),
+                      target, no_df_r, n_s - 2 - q_adj, conv_smd)
     },
     "z" = {
       z_user <- es_val
@@ -1621,6 +1884,13 @@
       n_exp_k  <- ifelse(is.na(n_exp)  & !is.na(n_sample) & !is.na(n_nexp), n_sample - n_nexp, n_exp)
       .arms <- .fill_arms(n_exp_k, n_nexp_k, n_sample)
       n_s <- .arms$n_sample; n_e <- .arms$n_exp; n_ne <- .arms$n_nexp
+      # an adjusted Fisher's z with its standard error and no residual df gives nothing (QH2)
+      no_df_r <- .user_cor_no_df_rows(adj_scope, r, z_se_user, n_s, q_adj)
+      r[no_df_r] <- NA_real_
+      r_se_user[no_df_r] <- NA_real_
+      z_user[no_df_r] <- NA_real_
+      z_se_user[no_df_r] <- NA_real_
+      r_edge[no_df_r] <- FALSE
 
       # no d of Mathur at n_sample <= 3 (audit 2026-11-06, nB-06), see .user_mathur_small_n()
       mathur_small <- .user_mathur_small_n(cor_to_smd, n_s, r, r_se_user)
@@ -1657,7 +1927,8 @@
       es$z_ci_up <- z_user + qnorm(.975) * z_se_user
       es$r_ci_lo <- tanh(es$z_ci_lo)
       es$r_ci_up <- tanh(es$z_ci_up)
-      .user_why_cor(es, target, n_s, cor_to_smd, sd_iv, unit_increase_iv, unit_type)
+      .user_cor_no_df(.user_why_cor(es, target, n_s, cor_to_smd, sd_iv, unit_increase_iv, unit_type),
+                      target, no_df_r, n_s - 2 - q_adj, conv_smd)
     },
     # A partial correlation and its Fisher z convert into each other exactly as r and z
     # do (atanh / tanh, delta method on the SE, back-transformed interval), and into
@@ -1702,19 +1973,73 @@
         or_to_rr, rr_to_or)
     },
     "md" = {
-      can_convert <- !is.na(n_exp) & !is.na(n_nexp) & n_exp > 0 & n_nexp > 0
-      # the standardized measures of an md need the two groups, entered: n_sample does not
-      # split it (the why of .user_why())
+      # one group size and n_sample give the other, as the native md columns read them since the
+      # second correction round of the broad audit (.fill_one_arm(), gF-01; n_sample alone is not
+      # split): the md of the user value gets what md + md_se or ancova_md + ancova_md_se give
+      one_md <- .fill_one_arm(n_exp, n_nexp, n_sample)
+      n_exp_md <- one_md$n_exp; n_nexp_md <- one_md$n_nexp
+      can_convert <- !is.na(n_exp_md) & !is.na(n_nexp_md) & n_exp_md > 0 & n_nexp_md > 0
+      # An adjusted mean difference (es_from_user_adj()) is standardized as the ancova_md +
+      # ancova_md_se columns standardize it (broad audit of 59f8bb0, hB-10): its SE gives the
+      # residual SD, which Borenstein (2009, eq. 12.24) brings back to the SD of the outcome
+      # with sqrt(1 - R^2), R = cov_outcome_r, with the variance of eq. 12.26 and the residual df
+      # n_exp + n_nexp - 2 - n_cov_ancova. The crude formula of es_from_md_se() standardized it
+      # by the residual SD, 1/sqrt(1 - R^2) times the d of the native columns (25% at R = 0.6).
+      # Without a usable cov_outcome_r the md is kept and gives no d, g, r, z or log OR, as on
+      # the native columns. The md itself, its SE and its interval are those entered, in both
+      # scopes.
+      cov_r <- if (adj_scope && !is.null(cov_outcome_r)) rep_len(cov_outcome_r, len) else rep(NA_real_, len)
+      cov_ok <- is.finite(cov_r) & abs(cov_r) < 1
+      df_md <- n_exp_md + n_nexp_md - 2 - q_adj
+      no_df_md <- adj_scope & (q_adj < 0 | (!is.na(df_md) & df_md <= 0))
+      # The degrees of freedom any two groups of the row give: those of its groups (entered, or
+      # one beside n_sample), else n_sample - 2 - q, since two groups entered beside n_sample add
+      # up to it. A model without residual df, and Hedges' correction on 1 df or less under g,
+      # hold whatever is added (the groups, the standard error, cov_outcome_r), so they are said
+      # before what is missing, as dB-02 of the verification of 2026-11-25 has them said before a
+      # missing standard error (cG-01 of the verification of 2026-11-26: an adjusted md at 3 + 3
+      # with 3 covariates and no cov_outcome_r under g asked for the standard error and
+      # cov_outcome_r, which added gave no g; with n_sample alone it asked for the groups).
+      ns_md <- if (is.null(n_sample)) rep(NA_real_, len) else rep_len(n_sample, len)
+      df_any <- ifelse(is.na(df_md), ns_md - 2 - q_adj, df_md)
+      no_df_any <- adj_scope & (q_adj < 0 | (!is.na(df_any) & df_any <= 0))
+      g_df1 <- identical(target, "g") & !is.na(df_any) & df_any <= 1
+      # the standardized measures of an md need the two groups, entered or one of them beside
+      # n_sample: n_sample alone does not split it (the why of .user_why())
       md_why <- list(
         reason = ifelse(!conv_v, NA_character_,
+                 ifelse(no_df_any, "no_residual_df",
+                 ifelse(g_df1, "df_le_1",
                  ifelse(!can_convert, "no_arms",
-                 ifelse(identical(target, "g") & n_exp + n_nexp - 2 <= 1, "df_le_1",
-                        NA_character_))),
-        needs = ifelse(conv_smd & !can_convert,
-                       .user_missing_cols(n_exp = n_exp, n_nexp = n_nexp), NA_character_))
+                 ifelse(adj_scope & !cov_ok, "no_cov_outcome_r",
+                        NA_character_))))),
+        # (an adjusted md without its groups nor cov_outcome_r needs the three: eB-02 of the
+        # verification of 2026-11-23, the groups added alone gave the next reason)
+        needs = ifelse(conv_smd & (no_df_any | g_df1), NA_character_,
+                ifelse(conv_smd & !can_convert,
+                       .user_join_needs(.user_missing_cols(n_exp = n_exp_md, n_nexp = n_nexp_md),
+                                        ifelse(adj_scope & !cov_ok, "cov_outcome_r", "")),
+                       ifelse(conv_smd & can_convert & adj_scope & !cov_ok,
+                              "cov_outcome_r", NA_character_))))
+      lost_md <- conv_v & adj_scope & can_convert & !is.na(es_val) & !is.na(se_val) &
+        (no_df_md | !cov_ok)
+      if (any(lost_md & no_df_md)) {
+        warning(sprintf(paste0(
+          "%d user-entered adjusted mean difference(s) give no standardized mean difference: ",
+          "'n_cov_ancova' is negative or leaves no residual degrees of freedom (n_exp + n_nexp ",
+          "- 2 - n_cov_ancova is 0 or less), as for 'ancova_md'."), sum(lost_md & no_df_md)),
+          call. = FALSE)
+      }
+      if (any(lost_md & !no_df_md)) {
+        warning(sprintf(paste0(
+          "%d user-entered adjusted mean difference(s) give no standardized mean difference: ",
+          "the standard error of an adjusted mean difference gives the SD of the residuals, which ",
+          "is brought back to the SD of the outcome with 'cov_outcome_r' (a correlation strictly ",
+          "between -1 and 1), as for 'ancova_md'."), sum(lost_md & !no_df_md)), call. = FALSE)
+      }
       if (any(can_convert)) {
         res_md <- es_from_md_se(md = es_val, md_se = se_val,
-                      n_exp = n_exp, n_nexp = n_nexp,
+                      n_exp = n_exp_md, n_nexp = n_nexp_md,
                       smd_to_cor = smd_to_cor, smd_var = smd_var,
                       reverse_md = no_reverse)
         no_convert <- which(!can_convert)
@@ -1732,11 +2057,24 @@
           md_ci_up = es_val + qnorm(.975) * se_val
         )
       }
+      if (adj_scope && any(can_convert)) {
+        # the d, g, r, z and log OR of the native route, on the rows with both groups (see
+        # above); its md columns are not read (the md entered is kept, and the md of a model
+        # without residual df is a decision of its own, QH2 of the broad audit, unanswered)
+        anc <- es_from_ancova_md_se(ancova_md = ifelse(can_convert, es_val, NA_real_),
+                                    ancova_md_se = ifelse(can_convert, se_val, NA_real_),
+                                    cov_outcome_r = cov_r, n_cov_ancova = q_adj,
+                                    n_exp = n_exp_md, n_nexp = n_nexp_md,
+                                    smd_to_cor = smd_to_cor, smd_var = smd_var)
+        for (v in .user_native_cols) {
+          res_md[[v]] <- if (v %in% names(anc)) anc[[v]] else rep(NA_real_, len)
+        }
+      }
       res_md$mdw       <- res_md$md
       res_md$mdw_se    <- res_md$md_se
       res_md$mdw_ci_lo <- res_md$md_ci_lo
       res_md$mdw_ci_up <- res_md$md_ci_up
-      .user_why(res_md, target, md_why$reason, md_why$needs, n_exp + n_nexp - 2)
+      .user_why(res_md, target, md_why$reason, md_why$needs, df_any)
     },
     "logirr" = {
       data.frame(
@@ -1942,7 +2280,7 @@
 #' | dw | dw and d. Also gw and g when `n_exp` or `n_sample` is given |
 #' | gw | gw and g. Also dw and d when `n_exp` or `n_sample` is given |
 #' | mdw | mdw and md |
-#' | or, logor | or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in [es_from_or_se()] |
+#' | or, logor | or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in [es_from_or_se()]. Under `or_to_cor = "lipsey_cooper"` the r and z need the sample sizes too |
 #' | rr, logrr | rr. Also or, nnt and rd with the inputs listed in [es_from_rr_se()] |
 #' | rd, nnt | rd and nnt. Also or and rr when `baseline_risk` is given |
 #' | irr, logirr, hr, loghr | The value itself, without conversion |
@@ -1978,6 +2316,8 @@
 #'   its log
 #' - Under nnt, r and rp, its interval is read on the scale of a risk difference (nnt) or
 #'   of Fisher's z (r, rp)
+#' - Under alpha, omega, icc and prop it is refused unless the analysis scale is `"raw"`,
+#'   because the value is read on the scale of the coefficient or of the proportion
 #' - Under the other measures, it is passed through unchanged
 #'
 #' ## Correlations
@@ -1995,7 +2335,7 @@
 #'
 #' | Type | Values returned as `NA` |
 #' |---|---|
-#' | rd, r | Below -1 or above 1 |
+#' | rd, r, rp | Below -1 or above 1 |
 #' | nnt | An absolute value below 1 |
 #' | prop | Below 0 or above 1 |
 #' | alpha | Above 1 |
@@ -2095,6 +2435,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # Divided by, not merely reported: outside [0, 1) the grant conversions stay finite
   # and positive while returning a negative standard error and a transposed interval.
   # See R/internal_guards.R.
+  # (the value entered, for the record: a baseline risk read as missing is said so, fA-03)
+  baseline_risk_entered <- baseline_risk
   baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(small_margin_prop)) small_margin_prop <- rep(NA_real_, len)
   # The inputs of cor_to_smd = "mathur" for an entered r or z (audit 2026-11-02b, C-06).
@@ -2118,6 +2460,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     user_ci_lo_crude = user_ci_lo_crude, user_ci_up_crude = user_ci_up_crude,
     n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample, n_cases = n_cases,
     n_controls = n_controls, baseline_risk = baseline_risk,
+    baseline_risk_entered = baseline_risk_entered,
     small_margin_prop = small_margin_prop, sd_iv = sd_iv,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     n_measurements = n_measurements, icc_type = icc_type), n_row, "es_from_user_crude")
@@ -2434,10 +2777,14 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   dom <- .user_domain_rows(orig_type, target, es_val, has_known_type, passthrough_idx,
                            "crude", .user_icc_floor(n_measurements, n_sample, icc_type))
   passthrough_idx <- setdiff(passthrough_idx, dom$out)
+  # the rows whose interval of the measure requested is the one the study printed (see
+  # .user_ci_crit())
+  handed <- rep(FALSE, len)
   if (length(passthrough_idx) > 0) {
     # the interval entered when both bounds are given and apart, else the Wald interval of
     # the standard error (see .user_passthrough_ci())
     pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_crude, user_ci_up_crude)
+    handed[passthrough_idx] <- pci$read[passthrough_idx]
     res[[target]][passthrough_idx] <- es_val[passthrough_idx]
     res[[paste0(target, "_se")]][passthrough_idx] <- se_val[passthrough_idx]
     res[[paste0(target, "_ci_lo")]][passthrough_idx] <- pci$lo[passthrough_idx]
@@ -2533,6 +2880,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
       } else idx
       res[[lo_col]][idx_p] <- pres$lo[idx_p]
       res[[up_col]][idx_p] <- pres$up[idx_p]
+      if (prefix == target) handed[idx_p] <- pres$user_gave_ci[idx_p]
     }
   }
 
@@ -2545,17 +2893,45 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                      blank = typ$blank, dom = dom)
   # under dw / gw the d / g columns that summary() reads carry the dw / gw computed
   res <- .user_within_mirror(nse$res, target)
+  # the quantile of each interval the route built (interface I-A6), read by the CI-width check
+  handed[nse$rec$row] <- FALSE
+  ci_crit <- .user_ci_crit(res, target, handed)
 
   # The canonical type the label was read as (.user_normalise_type()), not the label as
   # typed: 'OR', 'odds ratio' and 'log OR' were copied into summary()'s measure column,
   # and 'log OR' was not renamed to 'or' beside a natural-scale OR (audit 2026-11-06,
   # nB-08). NA for an empty or unread label; .generate_df() decides what such a row is.
   attr(res, "measure") <- typ$type
+  # The rows whose d or g, entered with a usable standard error or interval, was converted with
+  # two groups of n_sample / 2 (the groups read from n_sample alone, the rule of the cohen_d and
+  # hedges_g columns, .smd_native_arms()): convert_df() writes the note of those columns on them
+  # under r and z, where the correlation assumes the split (maintainer, QH1 of the broad audit of
+  # 59f8bb0, hB-06). A value without a usable standard error has the note of the record (Q6).
+  attr(res, "arms_from_n_sample") <- has_known_type & orig_type %in% c("d", "g") & has_var &
+    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split
   # what the route made of every value entered (interface I-1 of the audit of 2026-11-15)
-  attr(res, "user_no_se") <- .user_record(
+  rec <- .user_record(
     res, target, "crude", typ, orig_type, has_known_type, entered, has_var,
     se_entered = !is.na(user_se_crude), refused = refused, dom = dom, why = why,
-    fit_ref = fit_ref, q6 = nse$rec)
+    fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered)
+  # a value without a standard error whose cause reads the sizes: this route, called again on it
+  # with one, says whether the study's standard error gives the estimate (cB-01, .user_se_lifts())
+  attr(res, "user_no_se") <- .user_se_lifts(rec, "crude", target, function(k) {
+    at <- function(v) if (length(v) == len) v[k] else v
+    na_k <- rep(NA_real_, length(k))
+    es_from_user_crude(
+      user_es_original_measure_crude = at(user_es_original_measure_crude),
+      user_es_crude = es_val[k], user_se_crude = .user_stand_in_se(es_val[k]),
+      user_ci_lo_crude = na_k, user_ci_up_crude = na_k, user_es_target_measure_crude = target,
+      n_exp = at(n_exp), n_nexp = at(n_nexp), n_sample = at(n_sample), n_cases = at(n_cases),
+      n_controls = at(n_controls), baseline_risk = at(baseline_risk_entered),
+      small_margin_prop = at(small_margin_prop), or_to_rr = at(or_to_rr), or_to_cor = at(or_to_cor),
+      smd_to_cor = at(smd_to_cor), cor_to_smd = at(cor_to_smd), rr_to_or = at(rr_to_or),
+      alpha_to_es = alpha_to_es, icc_to_es = icc_to_es, prop_to_es = prop_to_es,
+      omega_to_es = omega_to_es, smd_var = at(smd_var), sd_iv = at(sd_iv),
+      unit_increase_iv = at(unit_increase_iv), unit_type = at(unit_type),
+      n_measurements = at(n_measurements), icc_type = at(icc_type))
+  }, es = es_val)
   return(res)
 }
 
@@ -2614,11 +2990,12 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   used, with a warning
 #' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
 #'   `cor_to_smd = "mathur"`
-#' @param cov_outcome_r Correlation between the covariates and the outcome. It serves only
-#'   for the standard error of a d or g entered without one (see [es_from_cohen_d_adj()])
+#' @param cov_outcome_r Correlation between the covariates and the outcome. It serves for the
+#'   standard error of a d or g entered without one (see [es_from_cohen_d_adj()]) and for the
+#'   d of a mean difference (see Details)
 #' @param n_cov_ancova Number of covariates in the adjusted model. A blank counts as 0. It
-#'   sets the degrees of freedom of a d or g and the variance of a partial correlation
-#'   (see Details)
+#'   sets the degrees of freedom of a d, a g or the d of a mean difference, and the variance
+#'   of a partial correlation (see Details)
 #' @param n_measurements Number of measurements (raters or occasions) behind an ICC
 #'   entered as the value. It serves only to find the lowest value this ICC can take
 #' @param icc_type Definition of an ICC entered as the value, `"agreement"` (the default
@@ -2645,6 +3022,14 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' `n_exp + n_nexp - 2 - n_cov_ancova` degrees of freedom. These are the degrees of
 #' freedom of the adjusted model.
 #'
+#' ## Adjusted mean difference
+#'
+#' The standard error of an adjusted md gives the SD of the residuals of the model. As in
+#' [es_from_ancova_md_se()], the d is standardized by the SD of the outcome (Borenstein, 2009, eq. 12.24)
+#' \deqn{SD = \frac{user\_se\_adj / \sqrt{1/n\_exp + 1/n\_nexp}}{\sqrt{1 - cov\_outcome\_r^2}}}
+#'
+#' Without `cov_outcome_r` the md is kept but gives no d, g, r, z or logor
+#'
 #' ## Value without a standard error
 #'
 #' A d or g with no usable standard error or interval is read as the same value entered
@@ -2666,6 +3051,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' `paired_g_exp`, with `paired_d_type`.
 #'
 #' @references
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
+#'
 #' van Aert, R. C. M., & Goos, C. (2023). A critical reflection on computing the sampling
 #' variance of the partial correlation coefficient. Research Synthesis Methods, 14(3),
 #' 520-525.
@@ -2760,6 +3147,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # Divided by, not merely reported: outside [0, 1) the grant conversions stay finite
   # and positive while returning a negative standard error and a transposed interval.
   # See R/internal_guards.R.
+  # (the value entered, for the record: a baseline risk read as missing is said so, fA-03)
+  baseline_risk_entered <- baseline_risk
   baseline_risk <- .baseline_risk_or_na(baseline_risk)
   if (missing(small_margin_prop)) small_margin_prop <- rep(NA_real_, len)
   # The inputs of cor_to_smd = "mathur" for an entered r or z (audit 2026-11-02b, C-06).
@@ -2788,6 +3177,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     user_ci_lo_adj = user_ci_lo_adj, user_ci_up_adj = user_ci_up_adj,
     n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample, n_cases = n_cases,
     n_controls = n_controls, baseline_risk = baseline_risk,
+    baseline_risk_entered = baseline_risk_entered,
     small_margin_prop = small_margin_prop, sd_iv = sd_iv,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
@@ -3065,9 +3455,12 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   dom <- .user_domain_rows(orig_type, target, es_val, has_known_type, passthrough_idx,
                            "adj", .user_icc_floor(n_measurements, n_sample, icc_type))
   passthrough_idx <- setdiff(passthrough_idx, dom$out)
+  # See es_from_user_crude(): the rows whose interval is the one the study printed
+  handed <- rep(FALSE, len)
   if (length(passthrough_idx) > 0) {
     # See es_from_user_crude() and .user_passthrough_ci() (kA-04).
     pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_adj, user_ci_up_adj)
+    handed[passthrough_idx] <- pci$read[passthrough_idx]
     res[[target]][passthrough_idx] <- es_val[passthrough_idx]
     res[[paste0(target, "_se")]][passthrough_idx] <- se_val[passthrough_idx]
     res[[paste0(target, "_ci_lo")]][passthrough_idx] <- pci$lo[passthrough_idx]
@@ -3113,8 +3506,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       smd_var = .user_method_by_row(smd_var, idx, len),
       sd_iv = sd_iv[idx], unit_increase_iv = unit_increase_iv[idx],
       unit_type = unit_type[idx],
-      # a d or a g of the adjusted scope is read on the model's residual df (kA-03)
-      n_cov_ancova = n_cov_ancova[idx], target = target
+      # a d or a g of the adjusted scope is read on the model's residual df (kA-03), and an
+      # adjusted md is standardized with the covariate-outcome correlation (hB-10)
+      n_cov_ancova = n_cov_ancova[idx], target = target, cov_outcome_r = cov_outcome_r[idx]
     )), idx, route = "user_input_adj"),
     mcv_row_warning = function(w) fit_ref <<- .user_keep_fit_refusal(fit_ref, w))
 
@@ -3159,6 +3553,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       } else idx
       res[[lo_col]][idx_p] <- pres$lo[idx_p]
       res[[up_col]][idx_p] <- pres$up[idx_p]
+      if (prefix == target) handed[idx_p] <- pres$user_gave_ci[idx_p]
     }
   }
 
@@ -3171,14 +3566,39 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                      cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
                      blank = typ$blank, dom = dom)
   res <- .user_within_mirror(nse$res, target)
+  # See es_from_user_crude(): the quantile of each interval the route built (I-A6)
+  handed[nse$rec$row] <- FALSE
+  ci_crit <- .user_ci_crit(res, target, handed)
 
   # See es_from_user_crude(): the canonical type, NA for an empty or unread label
   # (audit 2026-11-06, nB-08).
   attr(res, "measure") <- typ$type
-  # See es_from_user_crude(): what the route made of every value entered (I-1)
-  attr(res, "user_no_se") <- .user_record(
+  # See es_from_user_crude(): the d or g with a standard error read with n_sample alone (QH1)
+  attr(res, "arms_from_n_sample") <- has_known_type & orig_type %in% c("d", "g") & has_var &
+    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split
+  # See es_from_user_crude(): what the route made of every value entered (I-1), and whether the
+  # study's standard error gives the estimate of a value without one whose cause reads the sizes
+  # (cB-01, .user_se_lifts())
+  rec <- .user_record(
     res, target, "adj", typ, orig_type, has_known_type, entered, has_var,
     se_entered = !is.na(user_se_adj), refused = refused, dom = dom, why = why,
-    fit_ref = fit_ref, q6 = nse$rec)
+    fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered)
+  attr(res, "user_no_se") <- .user_se_lifts(rec, "adj", target, function(k) {
+    at <- function(v) if (length(v) == len) v[k] else v
+    na_k <- rep(NA_real_, length(k))
+    es_from_user_adj(
+      user_es_original_measure_adj = at(user_es_original_measure_adj),
+      user_es_adj = es_val[k], user_se_adj = .user_stand_in_se(es_val[k]),
+      user_ci_lo_adj = na_k, user_ci_up_adj = na_k, user_es_target_measure_adj = target,
+      n_exp = at(n_exp), n_nexp = at(n_nexp), n_sample = at(n_sample), n_cases = at(n_cases),
+      n_controls = at(n_controls), baseline_risk = at(baseline_risk_entered),
+      small_margin_prop = at(small_margin_prop), or_to_rr = at(or_to_rr), or_to_cor = at(or_to_cor),
+      smd_to_cor = at(smd_to_cor), cor_to_smd = at(cor_to_smd), rr_to_or = at(rr_to_or),
+      alpha_to_es = alpha_to_es, icc_to_es = icc_to_es, prop_to_es = prop_to_es,
+      omega_to_es = omega_to_es, smd_var = at(smd_var), sd_iv = at(sd_iv),
+      unit_increase_iv = at(unit_increase_iv), unit_type = at(unit_type),
+      cov_outcome_r = at(cov_outcome_r), n_cov_ancova = at(n_cov_ancova),
+      n_measurements = at(n_measurements), icc_type = at(icc_type))
+  }, es = es_val)
   return(res)
 }

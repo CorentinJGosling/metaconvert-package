@@ -72,13 +72,11 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
     stop("The length of the 'reverse_prop' argument is incorrectly specified.")
   }
 
-  # case and spaces folded before the check (audit 2026-11-02b, C-11)
-  prop_to_es <- .fold_option(prop_to_es)
-  if (length(prop_to_es) != 1 || is.na(prop_to_es) ||
-      !prop_to_es %in% c("raw", "logit", "freeman_tukey")) {
-    stop(paste0("'", prop_to_es, "' not in tolerated values for the 'prop_to_es' argument. ",
-                "Possible inputs are: 'raw', 'logit', 'freeman_tukey'"))
-  }
+  # case and spaces folded before the check (audit 2026-11-02b, C-11), a factor read by its
+  # label, and one line naming the argument for anything else: two values gave a message
+  # saying that two valid values were not tolerated (broad audit of 59f8bb0, hX-04, I-5)
+  prop_to_es <- .validate_choice_argument(prop_to_es, "prop_to_es",
+                                          c("raw", "logit", "freeman_tukey"))
 
   # P9: per-row NA + warning instead of a hard stop. convert_df() calls this
   # function for every measure with no tryCatch, so a stop() here would abort

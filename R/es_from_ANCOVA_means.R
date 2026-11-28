@@ -17,7 +17,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -117,8 +119,11 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
   n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
   df <- n_exp + n_nexp - 2 - n_cov_ancova
   df <- ifelse(!is.na(df) & df > 0, df, NA_real_)
-  ancova_mean_sd_pooled <- sqrt(((n_exp - 1) * ancova_mean_sd_exp^2 +
-    (n_nexp - 1) * ancova_mean_sd_nexp^2) / (n_exp + n_nexp - 2))
+  # A group of one participant has no SD: its weight n - 1 is 0 whether or not an SD was
+  # entered for it, as in es_from_means_sd() (broad audit of 59f8bb0, hE-09, I-4)
+  .ss <- function(n, s) ifelse(!is.na(n) & n == 1, 0, (n - 1) * s^2)
+  ancova_mean_sd_pooled <- sqrt((.ss(n_exp, ancova_mean_sd_exp) +
+    .ss(n_nexp, ancova_mean_sd_nexp)) / (n_exp + n_nexp - 2))
 
   es <- es_from_ancova_means_sd_pooled_adj(
     ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
@@ -131,9 +136,15 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
   es$md <- ifelse(reverse_ancova_means,
                   ancova_mean_nexp - ancova_mean_exp,
                   ancova_mean_exp - ancova_mean_nexp)
-  es$md_se <- sqrt(ancova_mean_sd_exp^2/n_exp + ancova_mean_sd_nexp^2/n_nexp)
+  # md_se as in es_from_means_sd(): no standard error from two SDs of 0 (an infinite
+  # weight; hE-01) nor from the SD of a group of one participant, which does not exist
+  # (A-02; hE-05). md is kept. Broad audit of 59f8bb0, I-4.
+  md_var <- ancova_mean_sd_exp^2/n_exp + ancova_mean_sd_nexp^2/n_nexp
+  n_ok <- !is.na(n_exp) & n_exp >= 2 & !is.na(n_nexp) & n_nexp >= 2
+  es$md_se <- ifelse(n_ok & !is.na(md_var) & md_var > 0, sqrt(md_var), NA_real_)
   es$md_ci_lo <- es$md - qt(.975, df) * es$md_se
   es$md_ci_up <- es$md + qt(.975, df) * es$md_se
+  es <- .ci_crit_set(es, "md", qt(.975, df))   # interface I-A6
   es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, q_raw)
 
   es$info_used <- "ancova_means_sd"
@@ -159,8 +170,12 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function converts the standard error of each adjusted mean into an SD (Cochrane
@@ -210,16 +225,27 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
                                     ancova_mean_exp, ancova_mean_nexp,
                                     ancova_mean_se_exp, ancova_mean_se_nexp,
                                     cov_outcome_r, n_cov_ancova,
-                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means,
+                                    n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   if (missing(n_cov_ancova)) n_cov_ancova <- 0   # as convert_df() reads a blank (jE-03)
   n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp",
                         "ancova_mean_se_exp", "ancova_mean_se_nexp", "cov_outcome_r",
-                        "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_ancova_means"),
+                        "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_ancova_means",
+                        "n_sample"),
                         environment(), "es_from_ancova_means_se")
+  # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
@@ -239,6 +265,14 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_ancova_means
   )
+  # the difference of the adjusted means and its SE need no group size,
+  # sqrt(se_exp^2 + se_nexp^2) (hE-03, .md_from_reported_se()); a negative covariate count
+  # still gives no md (A-01)
+  es <- .md_from_reported_se(
+    es, ifelse(reverse_ancova_means, ancova_mean_nexp - ancova_mean_exp,
+               ancova_mean_exp - ancova_mean_nexp),
+    sqrt(.positive_or_na(ancova_mean_se_exp)^2 + .positive_or_na(ancova_mean_se_nexp)^2),
+    use = (is.na(n_exp) | is.na(n_nexp)) & !(!is.na(n_cov_ancova) & n_cov_ancova < 0))
 
   es$info_used <- "ancova_means_se"
 
@@ -269,7 +303,9 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -376,7 +412,9 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -476,6 +514,7 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
   df_md <- ifelse(!is.na(df_md) & df_md > 0, df_md, NA_real_)
   es$md_ci_lo <- es$md - qt(.975, df_md) * es$md_se
   es$md_ci_up <- es$md + qt(.975, df_md) * es$md_se
+  es <- .ci_crit_set(es, "md", qt(.975, df_md))   # interface I-A6
   # no residual df, or a negative covariate count: md as d (audit 2026-11-02b A-01)
   es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, n_cov_ancova)
 
@@ -500,7 +539,9 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -557,6 +598,10 @@ es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_ne
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   if (missing(n_cov_ancova)) n_cov_ancova <- 0   # as convert_df() reads a blank (jE-03)
   n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
+  # An omitted correlation is unknown, as cov_outcome_r = NA: d and md do not need it and are
+  # returned without their standard errors, where the omitted argument stopped the function on
+  # R's error (maintainer, QH5 of the broad audit of 59f8bb0, hD-05)
+  if (missing(cov_outcome_r)) cov_outcome_r <- NA_real_
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("ancova_mean_exp", "ancova_mean_nexp", "mean_sd_pooled", "cov_outcome_r",
@@ -595,6 +640,7 @@ es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_ne
   df_md <- ifelse(!is.na(df_md) & df_md > 0, df_md, NA_real_)
   es$md_ci_lo <- es$md - qt(.975, df_md) * es$md_se
   es$md_ci_up <- es$md + qt(.975, df_md) * es$md_se
+  es <- .ci_crit_set(es, "md", qt(.975, df_md))   # interface I-A6
   # no residual df, or a negative covariate count: md as d (audit 2026-11-02b A-01)
   es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, n_cov_ancova)
 

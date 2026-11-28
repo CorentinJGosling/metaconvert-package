@@ -17,8 +17,12 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_plot_means If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function reads a standard deviation from the error bars of each group, then
@@ -32,6 +36,10 @@
 #' \deqn{mean\_sd\_exp = \frac{(plot\_mean\_exp - plot\_mean\_sd\_lo\_exp) + (plot\_mean\_sd\_up\_exp - plot\_mean\_exp)}{2}}
 #' or the distance to its only end when one end is read. The same holds for the SE bars and
 #' for the other group.
+#'
+#' When only one end of a bar is shown, leave the other end blank. The flags of
+#' [summary.metaConvert()] name an end entered equal to the plotted mean, and a mean printed
+#' with fewer decimals than its bars can bring that note on a correct bar.
 #'
 #' The SDs then go through the calculations of [es_from_means_sd()], the SEs through those
 #' of [es_from_means_se()] and the CIs through those of [es_from_means_ci()]
@@ -73,10 +81,15 @@ es_from_plot_means <- function(n_exp, n_nexp,
                                plot_mean_se_up_exp, plot_mean_se_up_nexp,
                                plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp,
                                plot_mean_ci_up_exp, plot_mean_ci_up_nexp,
-                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_means) {
+                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_means,
+                               n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   # Every supplied per-row argument, the reverse flag included, is recycled before the
   # missing bars are filled from length(n_exp): a reverse_plot_means vector beside scalar
   # means was refused (audit 2026-11-02b MAIN-02).
@@ -87,8 +100,13 @@ es_from_plot_means <- function(n_exp, n_nexp,
                           "plot_mean_se_up_exp", "plot_mean_se_up_nexp",
                           "plot_mean_ci_lo_exp", "plot_mean_ci_lo_nexp",
                           "plot_mean_ci_up_exp", "plot_mean_ci_up_nexp",
-                          "smd_to_cor", "smd_var", "reverse_plot_means"),
+                          "smd_to_cor", "smd_var", "reverse_plot_means", "n_sample"),
                         environment(), "es_from_plot_means")
+  # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
   if (missing(plot_mean_sd_lo_exp)) plot_mean_sd_lo_exp <- rep(NA_real_, length(n_exp))
   if (missing(plot_mean_sd_lo_nexp)) plot_mean_sd_lo_nexp <- rep(NA_real_, length(n_exp))
   if (missing(plot_mean_sd_up_exp)) plot_mean_sd_up_exp <- rep(NA_real_, length(n_exp))
@@ -121,36 +139,12 @@ es_from_plot_means <- function(n_exp, n_nexp,
     "es_from_plot_means")
   list2env(.a, environment())
 
-  ## SD ------
-  #### exp
-  mean_sd_exp_lo <- plot_mean_exp - plot_mean_sd_lo_exp
-  mean_sd_exp_up <- plot_mean_sd_up_exp - plot_mean_exp
-  mean_sd_exp_transit <- apply(cbind(mean_sd_exp_lo, mean_sd_exp_up), 1, mean, na.rm = TRUE)
-  mean_sd_exp <- ifelse(is.na(mean_sd_exp_lo) &
-                          is.na(mean_sd_exp_up), NA_real_,
-                        mean_sd_exp_transit)
-  #### nexp
-  mean_sd_nexp_lo <- plot_mean_nexp - plot_mean_sd_lo_nexp
-  mean_sd_nexp_up <- plot_mean_sd_up_nexp - plot_mean_nexp
-  mean_sd_nexp_transit <- apply(cbind(mean_sd_nexp_lo, mean_sd_nexp_up), 1, mean, na.rm = TRUE)
-  mean_sd_nexp <- ifelse(is.na(mean_sd_nexp_lo) &
-                           is.na(mean_sd_nexp_up), NA_real_,
-                         mean_sd_nexp_transit)
-
-  ## SE ------
-  #### exp
-
-  mean_se_exp_lo <- plot_mean_exp - plot_mean_se_lo_exp
-  mean_se_exp_up <- plot_mean_se_up_exp - plot_mean_exp
-  mean_se_exp_transit <- apply(cbind(mean_se_exp_lo, mean_se_exp_up), 1, mean, na.rm = TRUE)
-  mean_se_exp <- ifelse(is.na(mean_se_exp_lo) & is.na(mean_se_exp_up),
-                        NA_real_, mean_se_exp_transit)
-  #### nexp
-  mean_se_nexp_lo <- plot_mean_nexp - plot_mean_se_lo_nexp
-  mean_se_nexp_up <- plot_mean_se_up_nexp - plot_mean_nexp
-  mean_se_nexp_transit <- apply(cbind(mean_se_nexp_lo, mean_se_nexp_up), 1, mean, na.rm = TRUE)
-  mean_se_nexp <- ifelse(is.na(mean_se_nexp_lo) & is.na(mean_se_nexp_up), NA_real_,
-                         mean_se_nexp_transit)
+  ## SD and SE ------ the mean of the half-widths each bar shows (.bar_half_width(), the one reading
+  ## of a plotted bar, shared with pool_arms() and the input checks)
+  mean_sd_exp <- .bar_half_width(plot_mean_exp, plot_mean_sd_lo_exp, plot_mean_sd_up_exp)
+  mean_sd_nexp <- .bar_half_width(plot_mean_nexp, plot_mean_sd_lo_nexp, plot_mean_sd_up_nexp)
+  mean_se_exp <- .bar_half_width(plot_mean_exp, plot_mean_se_lo_exp, plot_mean_se_up_exp)
+  mean_se_nexp <- .bar_half_width(plot_mean_nexp, plot_mean_se_lo_nexp, plot_mean_se_up_nexp)
 
   ## CI ------ the SE each interval implies, on the df es_from_means_ci() uses
   mean_se_ci_exp  <- .ci_width(plot_mean_ci_lo_exp, plot_mean_ci_up_exp) / (2 * qt(.975, n_exp - 1))
@@ -178,6 +172,13 @@ es_from_plot_means <- function(n_exp, n_nexp,
     mean_nexp = plot_mean_nexp, mean_sd_nexp = sd_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_means = reverse_plot_means
   )
+  # Two arms read from SE bars give the mean difference and its SE without any group size,
+  # as es_from_means_se() does (broad audit of 59f8bb0, hE-03, .md_from_reported_se())
+  se_only_exp <- ifelse(is.na(sd_bar_exp), .positive_or_na(mean_se_exp), NA_real_)
+  se_only_nexp <- ifelse(is.na(sd_bar_nexp), .positive_or_na(mean_se_nexp), NA_real_)
+  es <- .md_from_reported_se(
+    es, ifelse(reverse_plot_means, plot_mean_nexp - plot_mean_exp, plot_mean_exp - plot_mean_nexp),
+    sqrt(se_only_exp^2 + se_only_nexp^2), use = is.na(n_exp) | is.na(n_nexp))
 
   es$info_used <- "means_plot"
 
@@ -210,9 +211,13 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_plot_ancova_means If `TRUE`, the direction of the effect sizes is
 #'   reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function reads a standard deviation from the error bars of each group, then
@@ -227,6 +232,10 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #' \deqn{ancova\_mean\_sd\_exp = \frac{(plot\_ancova\_mean\_exp - plot\_ancova\_mean\_sd\_lo\_exp) + (plot\_ancova\_mean\_sd\_up\_exp - plot\_ancova\_mean\_exp)}{2}}
 #' or the distance to its only end when one end is read. The same holds for the SE bars and
 #' for the other group.
+#'
+#' When only one end of a bar is shown, leave the other end blank. The flags of
+#' [summary.metaConvert()] name an end entered equal to the plotted mean, and a mean printed
+#' with fewer decimals than its bars can bring that note on a correct bar.
 #'
 #' The SDs then go through the calculations of [es_from_ancova_means_sd()], the SEs through
 #' those of [es_from_ancova_means_se()] and the CIs through those of
@@ -271,10 +280,15 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
                                       plot_ancova_mean_ci_lo_exp, plot_ancova_mean_ci_lo_nexp,
                                       plot_ancova_mean_ci_up_exp, plot_ancova_mean_ci_up_nexp,
                                       cov_outcome_r, n_cov_ancova,
-                                      smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_ancova_means) {
+                                      smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_ancova_means,
+                                      n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   # an omitted covariate count is 0, as a blank cell in convert_df() and on the 16 ANCOVA
   # routes (audit 2026-11-15, jE-03)
   if (missing(n_cov_ancova)) n_cov_ancova <- 0
@@ -288,8 +302,14 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
                         "plot_ancova_mean_se_up_exp", "plot_ancova_mean_se_up_nexp",
                         "plot_ancova_mean_ci_lo_exp", "plot_ancova_mean_ci_lo_nexp",
                         "plot_ancova_mean_ci_up_exp", "plot_ancova_mean_ci_up_nexp", "cov_outcome_r",
-                        "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_plot_ancova_means"),
+                        "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_plot_ancova_means",
+                        "n_sample"),
                         environment(), "es_from_plot_ancova_means")
+  # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(plot_ancova_mean_sd_lo_exp)) plot_ancova_mean_sd_lo_exp <- rep(NA_real_, length(n_exp))
@@ -308,33 +328,13 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
   if (missing(reverse_plot_ancova_means)) reverse_plot_ancova_means <- rep(FALSE, length(n_exp))
   reverse_plot_ancova_means[is.na(reverse_plot_ancova_means)] <- FALSE
 
-  ## SD ------
-  #### exp
-  ancova_mean_sd_exp_lo <- plot_ancova_mean_exp - plot_ancova_mean_sd_lo_exp
-  ancova_mean_sd_exp_up <- plot_ancova_mean_sd_up_exp - plot_ancova_mean_exp
-  ancova_mean_sd_exp_transit <- apply(cbind(ancova_mean_sd_exp_lo, ancova_mean_sd_exp_up), 1, mean, na.rm = TRUE)
-  ancova_mean_sd_exp <- ifelse(is.na(ancova_mean_sd_exp_lo) & is.na(ancova_mean_sd_exp_up), NA_real_, ancova_mean_sd_exp_transit)
-  #### nexp
-  ancova_mean_sd_nexp_lo <- plot_ancova_mean_nexp - plot_ancova_mean_sd_lo_nexp
-  ancova_mean_sd_nexp_up <- plot_ancova_mean_sd_up_nexp - plot_ancova_mean_nexp
-  ancova_mean_sd_nexp_transit <- apply(cbind(ancova_mean_sd_nexp_lo, ancova_mean_sd_nexp_up), 1, mean, na.rm = TRUE)
-  ancova_mean_sd_nexp <- ifelse(is.na(ancova_mean_sd_nexp_lo) & is.na(ancova_mean_sd_nexp_up), NA_real_, ancova_mean_sd_nexp_transit)
-
-  ## SE ------
-  #### exp
-  ancova_mean_se_exp_lo <- plot_ancova_mean_exp - plot_ancova_mean_se_lo_exp
-  ancova_mean_se_exp_up <- plot_ancova_mean_se_up_exp - plot_ancova_mean_exp
-  ancova_mean_se_exp_transit <- apply(cbind(ancova_mean_se_exp_lo, ancova_mean_se_exp_up), 1, mean, na.rm = TRUE)
-  ancova_mean_se_exp <- ifelse(is.na(ancova_mean_se_exp_lo) & is.na(ancova_mean_se_exp_up), NA_real_, ancova_mean_se_exp_transit)
-  # ancova_mean_sd_conv_exp = ancova_mean_se_exp * sqrt(n_exp)
-  # ancova_mean_sd_conv_exp = ancova_mean_se_exp * sqrt(n_exp - 1)
-  #### nexp
-  ancova_mean_se_nexp_lo <- plot_ancova_mean_nexp - plot_ancova_mean_se_lo_nexp
-  ancova_mean_se_nexp_up <- plot_ancova_mean_se_up_nexp - plot_ancova_mean_nexp
-  ancova_mean_se_nexp_transit <- apply(cbind(ancova_mean_se_nexp_lo, ancova_mean_se_nexp_up), 1, mean, na.rm = TRUE)
-  ancova_mean_se_nexp <- ifelse(is.na(ancova_mean_se_nexp_lo) & is.na(ancova_mean_se_nexp_up), NA_real_, ancova_mean_se_nexp_transit)
-  # ancova_mean_sd_conv_nexp = ancova_mean_se_nexp * sqrt(n_nexp - 1)
-  # ancova_mean_sd_conv_nexp = ancova_mean_se_nexp * sqrt(n_nexp)
+  ## SD and SE ------ the mean of the half-widths each bar shows (.bar_half_width())
+  ancova_mean_sd_exp <- .bar_half_width(plot_ancova_mean_exp, plot_ancova_mean_sd_lo_exp, plot_ancova_mean_sd_up_exp)
+  ancova_mean_sd_nexp <- .bar_half_width(plot_ancova_mean_nexp, plot_ancova_mean_sd_lo_nexp,
+                                         plot_ancova_mean_sd_up_nexp)
+  ancova_mean_se_exp <- .bar_half_width(plot_ancova_mean_exp, plot_ancova_mean_se_lo_exp, plot_ancova_mean_se_up_exp)
+  ancova_mean_se_nexp <- .bar_half_width(plot_ancova_mean_nexp, plot_ancova_mean_se_lo_nexp,
+                                         plot_ancova_mean_se_up_nexp)
 
   ## CI ------ the SE each interval implies, on the df es_from_ancova_means_ci() uses
   df_model <- n_exp + n_nexp - 2 - .q_or_na(n_cov_ancova)
@@ -361,6 +361,15 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_plot_ancova_means
   )
+  # two arms read from SE bars: as es_from_ancova_means_se() (hE-03, .md_from_reported_se());
+  # a negative covariate count still gives no md (A-01)
+  se_only_exp <- ifelse(is.na(sd_bar_exp), .positive_or_na(ancova_mean_se_exp), NA_real_)
+  se_only_nexp <- ifelse(is.na(sd_bar_nexp), .positive_or_na(ancova_mean_se_nexp), NA_real_)
+  es <- .md_from_reported_se(
+    es, ifelse(reverse_plot_ancova_means, plot_ancova_mean_nexp - plot_ancova_mean_exp,
+               plot_ancova_mean_exp - plot_ancova_mean_nexp),
+    sqrt(se_only_exp^2 + se_only_nexp^2),
+    use = (is.na(n_exp) | is.na(n_nexp)) & !(!is.na(n_cov_ancova) & n_cov_ancova < 0))
   es$info_used <- "ancova_means_plot"
 
   return(es)

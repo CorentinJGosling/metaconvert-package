@@ -23,7 +23,7 @@ es_from_linreg_t(
 \item{n_sample}{Total number of participants}
 
 \item{n_covariates}{Number of covariates in the model, not counting the predictor of
-interest}
+interest, 0 when missing}
 
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
 value given under another formula is not used, with a warning}
@@ -81,9 +81,11 @@ meta-analysis.
 \subsection{Conversion to a Cohen's d}{
 
 The Cohen's d, the Hedges' g and the odds ratio are converted from the partial
-correlation as in \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}. A partial correlation controls for covariates,
-so it measures a different quantity from a two-group comparison or a bivariate
-correlation (Aloe and Thompson, 2013).
+correlation with the formulas of \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}. Their standard errors carry the
+variances given above, not those of a bivariate correlation of \code{n_sample} participants.
+
+A partial correlation controls for covariates, so it measures a different quantity from
+a two-group comparison or a bivariate correlation (Aloe and Thompson, 2013).
 
 Do not pool the converted d, g or OR with such effect sizes. For a meta-analysis of
 regression results, use \code{measure = "rp"} or \code{measure = "zp"} in \code{\link[=convert_df]{convert_df()}}.

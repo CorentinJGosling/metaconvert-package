@@ -39,14 +39,23 @@ test_that("V30 notes a both-arm integer SD tie as [INFO] when the means move, wi
 })
 
 test_that("V30 fires on a lone arm only when the tied SD has >= 2 decimals", {
-  # exp copied with 2 decimals (distinctive), nexp genuinely different
+  # exp copied with 2 decimals and 4 significant digits (distinctive), nexp genuinely different.
+  # Re-pinned for QH3 of the broad audit of 59f8bb0 (2026-11-22): a lone-arm tie needs 4 significant
+  # digits for the [UNUSUAL], so 6.25 (3 digits) is now the [INFO] note and 16.25 fires.
   df_fire <- data.frame(
-    mean_pre_sd_exp  = 6.25, mean_sd_exp  = 6.25,
-    mean_pre_sd_nexp = 6,    mean_sd_nexp = 9
+    mean_pre_sd_exp  = 16.25, mean_sd_exp  = 16.25,
+    mean_pre_sd_nexp = 6,     mean_sd_nexp = 9
   )
   out_fire <- metaConvert:::.validate_input_data(df_fire, verbose = FALSE)
   expect_match(out_fire$issues[1], "Baseline SD copied into endpoint slot",
-               info = "A lone multi-decimal SD tie is distinctive enough to fire")
+               info = "A lone four-digit SD tie is distinctive enough to fire")
+  df_note <- data.frame(
+    mean_pre_sd_exp  = 6.25, mean_sd_exp  = 6.25,
+    mean_pre_sd_nexp = 6,    mean_sd_nexp = 9
+  )
+  out_note <- metaConvert:::.validate_input_data(df_note, verbose = FALSE)
+  expect_match(out_note$issues[1], "^\\[INFO\\] Baseline SD repeated in the endpoint slot",
+               info = "A lone three-digit SD tie is a note")
 
   # exp copied but only an integer (1 decimal) -> not distinctive enough
   df_silent <- data.frame(

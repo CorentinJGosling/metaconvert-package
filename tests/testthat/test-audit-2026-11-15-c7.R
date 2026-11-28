@@ -198,7 +198,10 @@ test_that("jF-10: the phi page reads a phi as a Pearson correlation only when a 
   skip_if(is.null(b), "sources of the package not available")
   txt <- .c7_flat(b)
   expect_false(grepl("When the table cannot be rebuilt, for example without", txt, fixed = TRUE))
-  expect_true(grepl("Without `n_cases` or `n_exp` the table cannot be rebuilt", txt, fixed = TRUE))
+  # re-pinned in the broad audit of 59f8bb0 (hF-01, I-1): any member of each pair with the total
+  # rebuilds the table, so the page names what is missing rather than n_cases and n_exp
+  expect_true(grepl("The table cannot be rebuilt without one group size, one of `n_cases` and `n_controls`, and the total of the table",
+                    txt, fixed = TRUE))
   expect_true(grepl("a phi coefficient outside the range they allow describes no table and gives no effect size",
                     txt, fixed = TRUE))
   # what the page says, checked: with n_sample 100, n_exp 50 and n_cases 10 the phi coefficient lies

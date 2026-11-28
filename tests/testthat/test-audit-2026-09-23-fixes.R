@@ -437,7 +437,13 @@ test_that("#6: glass_robust accepts a zero experimental SD (it is not the denomi
   expect_equal(x$d, .5)
   expect_equal(x$g, g, tolerance = 1e-12)
   expect_equal(x$g_se, sqrt(vg), tolerance = 1e-12)
-  expect_equal(x$d_se, sqrt(vg) / J, tolerance = 1e-12)
+  # the variance of d is Bonett's formula at d (metafor SMD1H, correct = FALSE), decided A
+  # by the maintainer on 2026-11-17 (gF-03); it was sqrt(vg) / J
+  vd <- (0^2 / 2^2) / 19 + 1 / 19 + .5^2 / (2 * 19)
+  expect_equal(x$d_se, sqrt(vd), tolerance = 1e-12)
+  expect_equal(x$d_se^2, as.numeric(metafor::escalc("SMD1H", m1i = 1, sd1i = 0, n1i = 20, m2i = 0,
+                                                    sd2i = 2, n2i = 20, correct = FALSE)$vi),
+               tolerance = 1e-12)
   mf <- metafor::escalc("SMD1H", m1i = 1, sd1i = 0, n1i = 20, m2i = 0, sd2i = 2, n2i = 20)
   expect_equal(x$g, as.numeric(mf$yi), tolerance = 1e-12)
   expect_equal(x$g_se^2, as.numeric(mf$vi), tolerance = 1e-12)

@@ -27,7 +27,9 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-only the standard error, by about 10\% with 10 participants and less than 2\% from 50}
+the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+from them but not that of the correlations, by about 10\% when the SD that
+standardizes the difference comes from 10 participants and by less than 2\% from 50}
 
 \item{reverse_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
@@ -60,6 +62,10 @@ Convert a Cohen's d
 \details{
 The function computes the standard error of the Cohen's d (D) and the Hedges' g (G).
 The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
+
+The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d
+of the changes from baseline goes in the column \code{user_es_crude} of \code{\link[=convert_df]{convert_df()}},
+with the type 'd'.
 
 The intervals of D and G use the t distribution with \eqn{n\_exp + n\_nexp - 2} degrees
 of freedom. Those of the log odds ratio and of Z use the normal distribution.
@@ -132,6 +138,9 @@ Borenstein et al. (2009). It stays within -1 to 1
 The interval of R is the back-transformed interval of Z
 \deqn{R\_ci\_lo = tanh(Z\_ci\_lo)}
 \deqn{R\_ci\_up = tanh(Z\_ci\_up)}
+
+These are large-sample formulas. A point-biserial correlation entered in \code{pt_bis_r}
+therefore comes back a little closer to 0, the more so the smaller the sample.
 }
 }
 \examples{

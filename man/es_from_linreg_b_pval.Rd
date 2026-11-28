@@ -15,7 +15,7 @@ es_from_linreg_b_pval(
   n_exp,
   n_nexp,
   cor_to_smd = "viechtbauer",
-  reverse_linreg_b_pval
+  reverse_linreg_b
 )
 }
 \arguments{
@@ -26,7 +26,7 @@ es_from_linreg_b_pval(
 \item{n_sample}{Total number of participants}
 
 \item{n_covariates}{Number of covariates in the model, not counting the predictor of
-interest}
+interest, 0 when missing}
 
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
 value given under another formula is not used, with a warning}
@@ -48,7 +48,7 @@ its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is
 difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see
 \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{reverse_linreg_b_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
+\item{reverse_linreg_b}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

@@ -42,7 +42,18 @@ test_that("pool: n_sample is NA'd (not stale) when the shared-side n is absent",
   res <- pool_arms(dat, study_id = "study_id", pool_side = "pool_side",
                    method = "pool", verbose = FALSE)
   expect_equal(res$n_exp, 55)
-  expect_true(is.na(res$n_sample))           # was 58 (stale first-row value)
+  # Re-pinned by fB-04 of the third correction round of the broad audit (fix3/M4/repins.md): each row
+  # gives its shared arm as n_sample - n_exp (58 - 30 = 53 - 25 = 28), read as convert_df() reads the
+  # row, so the total is rebuilt from the composite arm and the shared arm, 55 + 28, never the stale
+  # first-row value 58
+  expect_equal(res$n_nexp, 28)
+  expect_equal(res$n_sample, 83)             # was 58 (stale first-row value)
+  # where no row gives the shared arm (n_sample not larger than n_exp), the total is NA, not stale
+  dat0 <- dat; dat0$n_sample <- c(30, 25)
+  res0 <- suppressWarnings(pool_arms(dat0, study_id = "study_id", pool_side = "pool_side",
+                                     method = "pool", verbose = FALSE))
+  expect_equal(res0$n_exp, 55)
+  expect_true(is.na(res0$n_sample))
 })
 
 ## ---- split: warns on inconsistent shared-side values -----------------------

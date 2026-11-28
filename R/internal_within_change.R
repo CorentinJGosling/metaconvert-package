@@ -23,19 +23,31 @@
 #' @noRd
 .printed_dec <- function(v) {
   v <- suppressWarnings(as.numeric(v))
-  vapply(v, function(z) {
-    if (!is.finite(z)) return(NA_real_)
-    s <- format(z, scientific = FALSE, drop0trailing = TRUE, digits = 15)
-    if (!grepl(".", s, fixed = TRUE)) 0 else min(nchar(sub(".*\\.", "", s)), 10)
-  }, numeric(1))
+  out <- rep(NA_real_, length(v))
+  ok <- which(is.finite(v))
+  if (!length(ok)) return(out)
+  # One call for the whole vector, each value written on its own (formatC works element by
+  # element): fixed notation, 15 significant digits, trailing zeros dropped. The same string
+  # format(z, scientific = FALSE, drop0trailing = TRUE, digits = 15) gives value by value
+  # (checked identical on 580000 stored values), which a vapply over format() took 18 times as
+  # long to give: the cost of summary(flags = TRUE) grew with the size of the data (eG-04 of
+  # the verification of 2026-11-23)
+  s <- trimws(formatC(v[ok], digits = 15, format = "fg"))
+  dot <- grepl(".", s, fixed = TRUE)
+  s[dot] <- sub("\\.?0+$", "", s[dot])
+  out[ok] <- pmin(ifelse(grepl(".", s, fixed = TRUE), nchar(sub(".*\\.", "", s)), 0), 10)
+  out
 }
 
 #' Row-wise largest number of printed decimals over several vectors (NA when all missing)
 #' @noRd
 .printed_dec_max <- function(...) {
-  m <- do.call(cbind, lapply(list(...), .printed_dec))
-  if (!nrow(m)) return(numeric(0))
-  out <- suppressWarnings(apply(m, 1, max, na.rm = TRUE))
+  ps <- lapply(list(...), .printed_dec)
+  ps <- ps[lengths(ps) > 0L]
+  if (!length(ps)) return(numeric(0))
+  # pmax over the vectors (the apply() over a matrix it replaces signalled a warning per row
+  # with no value, eG-04)
+  out <- do.call(pmax, c(ps, list(na.rm = TRUE)))
   out[!is.finite(out)] <- NA_real_
   out
 }
@@ -45,6 +57,53 @@
 .pval_is_bound <- function(p) {
   conv <- c(0.1, 0.05, 0.01, 0.005, 0.001, 0.0005, 0.0001)
   is.finite(p) & (p <= 0.001 | vapply(p, function(z) any(abs(z - conv) < 1e-12), logical(1)))
+}
+
+#' A mean change entered beside pre/post means that is not the difference of those means
+#'
+#' TRUE where the entered change and the difference of the two means differ by more than 5% of
+#' that difference and more than the rounding of the printed values (`chg_pad` half a unit of
+#' the change's last decimal, `D_pad` a unit of the means', the two means being rounded). One
+#' rule for the within-group mean change (E11 under mdw) and for each group of a two-group row
+#' under the change-SD standardizer (cD-02 of the verification of 2026-11-26), which also
+#' decides whether a change statistic says anything of the row's correlation (`same_chg` of
+#' .within_change_stats()).
+#' @param chg,D the entered change and the difference of the means (signed or not, as the caller
+#'   reads them)
+#' @noRd
+.change_off_means <- function(chg, D, chg_pad, D_pad) {
+  pad <- function(v) ifelse(is.finite(v), v, 0)
+  abs(chg - D) > pmax(0.05 * abs(D), pad(chg_pad) + pad(D_pad))
+}
+
+#' The message of a mean change that is not the difference of its pre/post means
+#'
+#' E11 (mdw) and the two-group rows under the change-SD standardizer (cD-02): the entered change,
+#' the difference of the means, and the group for a row of two groups. The severity follows the
+#' gap (bD-05 of the verification of 2026-11-27, A, decided by the maintainer on 2026-11-27): a gap
+#' under twice the SE of the group's baseline mean, s0 / sqrt(n), is the one a change of the
+#' completers beside the baseline mean of all participants assessed at baseline gives (under
+#' missingness completely at random their baseline means differ by an SD of
+#' s0 sqrt(1 / n_c - 1 / N)), and is [UNUSUAL] with that sentence; a larger gap is [DISCORDANT].
+#' Without the SE (`se0` NA) [DISCORDANT]. "Assessed at baseline" and not "randomised" (aD-03 of
+#' the verification of the seventh round, the maintainer's answer of 2026-11-28): the sentence is
+#' also given under mdw, where most studies have one group and no randomisation.
+#' @param chg,D the entered change and the difference of the means, as printed
+#' @param group NULL, "exp" or "nexp"
+#' @param se0 the SE of the group's baseline mean, s0 / sqrt(n) with the SD and the size the route
+#'   reads (NA when unknown)
+#' @param gap the gap the rule read (.change_off_means(): magnitudes or signed values); |chg - D|
+#'   by default
+#' @noRd
+.change_off_means_msg <- function(chg, D, group = NULL, se0 = NA_real_, gap = NULL) {
+  num <- function(v) format(round(v, 3), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+  if (is.null(gap)) gap <- abs(chg - D)
+  small <- length(se0) == 1L && is.finite(se0) && se0 > 0 && is.finite(gap) && gap < 2 * se0
+  paste0(if (small) "[UNUSUAL] " else "[DISCORDANT] ",
+         "Mean change differs from the pre/post means: ", num(chg), " against ", num(D),
+         if (is.null(group)) "" else if (identical(group, "exp")) " (exposed group)" else " (non-exposed group)",
+         if (small) paste0(" - a change of the completers beside the baseline mean of all participants ",
+                           "assessed at baseline gives such a gap, check which participants each value describes") else "")
 }
 
 #' The change statistics of a within-group row, as SDs of the change
@@ -61,12 +120,16 @@
 #' @param x the raw data of the object
 #' @param idx row map from the result rows to the rows of `x`
 #' @param n_arm,mean_pre,mean_post group size and pre/post means, one per result row
+#' @param arm "exp" (the single-group routes read the exposed arm) or "nexp": the columns of
+#'   the other group of a two-group row (E14 reads the correlation of each group, fG-03 of the
+#'   verification of 2026-11-22)
 #' @return list of n x K matrices (present, sdc, sdc_lo, sdc_hi, dz, dz_lo, dz_hi,
 #'   chg_ok) and of length-K vectors (stat, route, label, sd_type, bound_ok)
 #' @noRd
-.within_change_stats <- function(x, idx, n_arm, mean_pre, mean_post) {
+.within_change_stats <- function(x, idx, n_arm, mean_pre, mean_post, arm = "exp") {
   n <- length(idx)
   num <- function(nm) {
+    nm <- sub("_exp$", paste0("_", arm), nm)
     if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]])))[idx] else rep(NA_real_, n)
   }
   stat <- c("chg_sd", "chg_se", "chg_ci", "paired_t", "paired_d", "paired_g", "paired_f",
@@ -107,9 +170,14 @@
   cm <- ifelse(is.finite(chg), chg, D); cm_pad <- ifelse(is.finite(chg), chg_pad, D_pad)
   dm <- ifelse(is.finite(D), D, chg); dm_pad <- ifelse(is.finite(D), D_pad, chg_pad)
   # a reported change that is not the difference of the two means (another sample, another
-  # time point) is not the change of these SDs: such a statistic says nothing of r
+  # time point) is not the change of these SDs: such a statistic says nothing of r. The rounding of
+  # the change is read on the change alone (bD-04 of the verification of 2026-11-27: read on the
+  # change, its SD, SE and interval together, a change printed 0.4 beside an SD printed 8.55 had a
+  # pad of 0.005, and the correct 0.37 of its means was "differs"); a decimal lost when stored (0.40
+  # arrives as 0.4) only widens it. The statistics of the change keep the pad of the set
   same_chg <- ifelse(is.finite(chg) & is.finite(D),
-                     abs(chg - D) <= pmax(0.05 * D, chg_pad + D_pad), NA)
+                     !.change_off_means(chg, D, 0.5 * 10^(-.printed_dec(mc)), D_pad), NA)
+  out$same_chg <- same_chg
 
   put <- function(k, ok, s, lo, hi, z, z_lo, z_hi) {
     ok <- ok %in% TRUE
@@ -199,11 +267,13 @@
 #' @param x the raw data of the object
 #' @param idx row map from the result rows to the rows of `x`
 #' @param n_arm group size, one per result row
+#' @param arm "exp", or "nexp" for the other group of a two-group row (E14, fG-03)
 #' @return list(pre, post): the pad of each SD, NA where the time point has no dispersion
 #' @noRd
-.within_sd_pad <- function(x, idx, n_arm) {
+.within_sd_pad <- function(x, idx, n_arm, arm = "exp") {
   n <- length(idx)
   num <- function(nm) {
+    nm <- sub("_exp$", paste0("_", arm), nm)
     if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]])))[idx] else rep(NA_real_, n)
   }
   cells <- lapply(c(pre = "mean_pre", post = "mean"), function(s) {
@@ -278,6 +348,46 @@
     if (abs(x) < 1) return(fmt(x, d))
   }
   NA_character_
+}
+
+#' The correlation a change estimate was brought to the SD of the scores with, as printed
+#'
+#' The rule of .r_advice_txt() (no 1.00 for a correlation below 1) for a correlation that sets a
+#' factor sqrt(2 (1 - r)): the fewest decimals, two at least, at which the factor computed from
+#' the printed number gives back the factor used to half a unit of the fourth significant digit
+#' of `v`, the scaled value the message prints. Near 1 two decimals are far from it: 0.99 for
+#' 0.99486 moves the factor by 39% (dD-01 of the verification of 2026-11-25); a correlation
+#' entered 0.994 or 0.855 is printed as entered.
+#' A value set by two correlations (two groups each brought back with its own, or one group left as
+#' it stands beside a group brought back) is not one factor times a number: the caller gives a
+#' tolerance on the correlation itself (`tol_abs`), half a unit of the fourth significant digit of
+#' the value over the sum of what each correlation moves it by, so that the two printed
+#' correlations together give the value back (cD-01 of the verification of 2026-11-26).
+#' @param r the correlations used (vector)
+#' @param v the scaled values printed beside them (recycled)
+#' @param tol_abs NULL, or the largest distance of the printed correlation from `r` (recycled; NA
+#'   where the one-factor reading holds)
+#' @return character vector, NA where r is not a correlation below 1 in absolute value
+#' @noRd
+.r_scale_txt <- function(r, v, tol_abs = NULL) {
+  r <- suppressWarnings(as.numeric(r))
+  v <- rep_len(suppressWarnings(as.numeric(v)), length(r))
+  ta <- if (is.null(tol_abs)) rep(NA_real_, length(r)) else rep_len(suppressWarnings(as.numeric(tol_abs)), length(r))
+  vapply(seq_along(r), function(k) {
+    rk <- r[k]
+    if (!is.finite(rk) || abs(rk) >= 1) return(NA_character_)
+    vk <- v[k]
+    tol <- if (is.finite(vk) && vk != 0) 0.5 * 10^(floor(log10(abs(vk))) - 3) / abs(vk) else 5e-4
+    for (d in 2:8) {
+      x <- round(rk, d)
+      ok <- if (is.finite(ta[k])) abs(x - rk) <= ta[k] + 1e-15 else
+        abs(sqrt((1 - x) / (1 - rk)) - 1) <= tol + 1e-12
+      if (abs(x) < 1 && ok) {
+        return(formatC(x + 0, format = "f", digits = d))
+      }
+    }
+    formatC(rk + 0, format = "f", digits = 8)
+  }, "")
 }
 
 #' The correlation of each row from its pre/post SDs and its change statistics

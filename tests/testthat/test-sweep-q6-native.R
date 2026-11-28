@@ -232,3 +232,54 @@ test_that("Q6 sweep, opts: every value of the options the conversions read, unde
   expect_true(n_sets >= 18)
   expect_identical(head(bad, 20), character(0))
 })
+
+test_that("adjusted md sweep: an md entered in user_es_adj gets what ancova_md + ancova_md_se give (hB-10)", {
+  # The same rule for a value WITH its standard error (broad audit of 59f8bb0, hB-10): an adjusted
+  # mean difference and its SE, typed 'md' (or any label the user routes read as md), give under
+  # each standardized measure an md gives (.user_type_gives, md and mdw aside: the md entered is
+  # kept as such) what the native columns ancova_md + ancova_md_se give with the same inputs, the
+  # SD of the outcome being the residual SD over sqrt(1 - R^2) (Borenstein 2009, eq. 12.24).
+  # Covariate-outcome correlations missing, usable and impossible, covariate counts blank, usual
+  # and without residual df, group sizes both, one, small; every option value that changes them.
+  ms <- setdiff(metaConvert:::.user_type_gives$md, c("md", "mdw"))
+  ms <- sub("^logor$", "or", ms)
+  expect_true(all(c("d", "g", "r", "z", "or") %in% ms))
+  labs <- names(.s_map)[.s_map == "md"]
+  grid <- expand.grid(cov = c(NA, 0.5, 1.2), q = c(NA, 2, 98), size = c("arms", "arm_n", "small"),
+                      stringsAsFactors = FALSE)
+  rows <- list()
+  for (k in seq_len(nrow(grid))) {
+    sz <- .s_sizes[[grid$size[k]]]
+    for (L in if (k == 1) labs else "md") {
+      base <- list(pair = length(rows) / 2 + 1, n_exp = sz[1], n_nexp = sz[2], n_sample = sz[3],
+                   cov_outcome_r = grid$cov[k], n_cov_ancova = grid$q[k], label = L)
+      u <- base; u$role <- "user"; u$user_es_adj <- 2; u$user_se_adj <- 0.8; u$user_es_original_measure_adj <- L
+      nt <- base; nt$role <- "native"; nt$ancova_md <- 2; nt$ancova_md_se <- 0.8
+      rows[[length(rows) + 1]] <- u; rows[[length(rows) + 1]] <- nt
+    }
+  }
+  nm <- unique(unlist(lapply(rows, names)))
+  df <- do.call(rbind, lapply(rows, function(r) { r[setdiff(nm, names(r))] <- NA; as.data.frame(r[nm], stringsAsFactors = FALSE) }))
+  df$study_id <- paste0(df$role, "_", df$pair)
+  sets <- list(list(), list(smd_var = "hedges_olkin"), list(smd_to_cor = "lipsey_cooper"))
+  bad <- character(0)
+  n_cmp <- 0
+  for (m in ms) for (st in sets) {
+    s <- .sq(summary(.sq(do.call(convert_df, c(list(df, measure = m, verbose = FALSE), st))),
+                     flags = FALSE, guidance = FALSE))
+    for (p in unique(df$pair)) {
+      vu <- .s_get(s, "wide", paste0("user_", p), "adj")
+      vn <- .s_get(s, "wide", paste0("native_", p), "adj")
+      n_cmp <- n_cmp + 1
+      if (!.s_same(vu, vn)) {
+        u <- df[df$study_id == paste0("user_", p), ]
+        bad <- c(bad, sprintf("%s %s | '%s' cov=%s q=%s n=%s/%s/%s: user %s, native %s", m,
+                              paste(names(st), unlist(st)), u$label, u$cov_outcome_r, u$n_cov_ancova,
+                              u$n_exp, u$n_nexp, u$n_sample, paste(signif(vu, 4), collapse = " "),
+                              paste(signif(vn, 4), collapse = " ")))
+      }
+    }
+  }
+  expect_true(n_cmp >= 400)
+  expect_identical(head(bad, 20), character(0))
+})

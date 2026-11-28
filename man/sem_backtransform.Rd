@@ -23,7 +23,7 @@ refused, as in \code{\link[=sdc_mic_probability]{sdc_mic_probability()}}}
 \item{ci_lo, ci_up}{Confidence bounds on the analysis scale, when \code{x} is numeric}
 
 \item{level}{Confidence level of the SDC, 0.95 (the default), 0.90, or 0.67 for the MDC67
-(\eqn{\sqrt{2} \times SEM}). Percentages are accepted}
+(\eqn{\sqrt{2} \times SEM}). Percentages are accepted, and a level below 50\% is an error}
 
 \item{sem_to_es}{Analysis scale of the estimates, as passed to \code{\link[=convert_df]{convert_df()}}, \code{"log"}
 (the default) or \code{"raw"}}

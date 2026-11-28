@@ -206,7 +206,38 @@ PKG_ROOT <- .check_package_root()
 ## test-audit-2026-11-15-c1 a c7 et -integration, deux nouveaux balayages, les balayages etendus),
 ## archived 7361. Le soir, les six decisions du mainteneur sur les questions de la ronde :
 ## main 21513 (+87, le fichier test-audit-2026-11-15-decisions.R, aucun bloc re-epingle).
-BASELINE <- c(main = 21513L, archived = 7361L, sims = 1826L)
+## 2026-11-17, corrections de l'audit large de 59f8bb0 : main 22800 (+1287, les fichiers
+## test-audit-2026-11-16-k1 a k6 et -integration, trois nouveaux balayages, les balayages etendus,
+## dix blocs re-epingles), archived 7362 (+1, un bloc re-epingle), sims 1826 (la sentinelle de
+## l'etude 10 relevee de 12 a 13 fichiers).
+## 2026-11-22, deuxieme ronde de corrections de l'audit large (constats g) : main 23466 (+666, les
+## fichiers test-audit-2026-11-17-l1 a l4 et -integration, le balayage nouveau test-sweep-ci-crit, les
+## balayages etendus, les blocs re-epingles), archived 7362, sims 1826.
+## 2026-11-22, les reponses aux questions QH de l'audit large : main 23581 (+115, le fichier
+## test-audit-2026-11-22-qh.R et douze blocs re-epingles, voir qh/repins.md), archived 7363 (+1, le
+## bloc V30 re-epingle ; cinq blocs de QH9 a compte egal), sims 1826.
+## 2026-11-23, troisieme ronde de corrections de l'audit large (constats f) : main 24131 (+550, les
+## fichiers test-audit-2026-11-22-m1 a m4 et -integration, les balayages etendus, les blocs re-epingles
+## et les cas de fH-02, voir fix3/M<n>/repins.md), archived 7366 (+3, test-pool-arms-regression.R
+## re-epingle par M4), sims 1826.
+## 2026-11-25, quatrieme ronde de corrections de l'audit large (constats e) : main 24498 (+367, les
+## fichiers test-audit-2026-11-23-n1 a n4, les balayages etendus, les lignes eH-02/04/05/06 de m1 et m3,
+## les blocs re-epingles, voir fix4/N<n>/repins.md et fix4/integration/CHANGES_main.md), archived 7366,
+## sims 1826. Puis Q-N4-2 (reponse B du mainteneur, 2026-11-25) : main 24540 (+42, le bloc Q-N4-2 de
+## test-audit-2026-11-23-n4.R, 44, moins les deux attentes retirees du bloc eE-02).
+## 2026-11-26, cinquieme ronde de corrections de l'audit large (constats d) : main 24945 (+405, les
+## fichiers test-audit-2026-11-25-p1, p2, p4 et integration, le balayage user-record etendu, les deux
+## blocs re-epingles de n1, voir fix5/P<n>/repins.md et fix5/integration/CHANGES_main.md), archived 7366,
+## sims 1826.
+## 2026-11-27, sixieme ronde de corrections de l'audit large (constats c) : main 25413 (+468, les
+## cinq fichiers nouveaux test-audit-2026-11-26-q1 .. q4 et -integration, et les balayages etendus
+## user-record, user-record-guidance, mute-rows), archived 7366, sims 1825 + l'echec de fraicheur attendu.
+## 2026-11-27, septieme ronde de corrections de l'audit large (constats b) : main 25993 (+580, les
+## quatre fichiers nouveaux test-audit-2026-11-27-r1, r2, r4 et -integration, les balayages etendus
+## mute-rows et user-record, les blocs re-epingles de q1, l4 et des deux fichiers -integration
+## precedents, voir fix7/R<n>/repins.md et fix7/integration/CHANGES_main.md), archived 7366,
+## sims 1825 + l'echec de fraicheur attendu.
+BASELINE <- c(main = 26138L, archived = 7366L, sims = 1826L)
 
 
 .report <- function(label, r, key = NULL) {

@@ -34,7 +34,14 @@ test_that("es_from_med_quarts: corruption also blocked via the control-arm (n_ne
     q1_nexp = c(12, 12, 12), med_nexp = c(22, 22, 22), q3_nexp = c(41, 41, 41), n_nexp = c(1, 9, 13)
   )
   expect_equal(batch$d[2:3], standalone$d[1:2])
-  expect_true(is.na(batch$d[1]))
+  # A control group of one participant: its SD is not read (weight n - 1 = 0), so d is
+  # standardized by the exposed group's SD alone (broad audit of 59f8bb0, hE-09, I-4; it was
+  # NA because the SD of the group of one was missing). The mean of each group is the one its
+  # own quartiles give, and md has no standard error (hE-05).
+  m_e <- metaConvert:::.mean_sd_from_quarts(10, 20, 40, 9)
+  m_n <- metaConvert:::.mean_sd_from_quarts(12, 22, 41, 1)
+  expect_equal(batch$d[1], (m_e$mean - m_n$mean) / m_e$sd)
+  expect_true(is.na(batch$md_se[1]))
 })
 
 test_that("es_from_med_min_max_quarts: an n=1 row does not corrupt neighbouring rows", {

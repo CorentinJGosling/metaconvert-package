@@ -15,7 +15,9 @@
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -127,6 +129,7 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
   df_md <- ifelse(!is.na(df_md) & df_md > 0, df_md, NA_real_)
   es$md_ci_lo <- es$md - qt(.975, df_md) * es$md_se
   es$md_ci_up <- es$md + qt(.975, df_md) * es$md_se
+  es <- .ci_crit_set(es, "md", qt(.975, df_md))   # interface I-A6
   # no residual df, or a negative covariate count: md as d (audit 2026-11-02b A-01)
   es <- .blank_ancova_md_no_df(es, n_exp, n_nexp, q_raw)
 
@@ -151,8 +154,12 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
+#' @param n_sample Total number of participants. With one group size, it gives the size of
+#'   the other group when at least two participants are left
 #'
 #' @details
 #' The function converts the standard error of the adjusted mean difference into an SD, then
@@ -197,10 +204,14 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
                                  cov_outcome_r, n_cov_ancova,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
-                                 reverse_ancova_md) {
+                                 reverse_ancova_md, n_sample) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
+  # an omitted group size is missing, so that n_sample with the other one completes it (fC-02)
+  if (missing(n_exp)) n_exp <- NA_real_
+  if (missing(n_nexp)) n_nexp <- NA_real_
   if (missing(n_cov_ancova)) n_cov_ancova <- 0   # as convert_df() reads a blank (jE-03)
   n_cov_ancova[is.na(n_cov_ancova)] <- 0   # NA in a direct call reads as 0 too (Q-C6-1)
   # An omitted correlation is unknown: the mean difference and its standard error do not need
@@ -208,8 +219,13 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
   if (missing(cov_outcome_r)) cov_outcome_r <- NA_real_
   # every per-row argument recycled first, reverse flag included (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("ancova_md", "ancova_md_se", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
-                        "smd_to_cor", "smd_var", "reverse_ancova_md"),
+                        "smd_to_cor", "smd_var", "reverse_ancova_md", "n_sample"),
                         environment(), "es_from_ancova_md_se")
+  # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
+  if (!missing(n_sample)) {
+    .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
+    n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
+  }
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
@@ -227,6 +243,12 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
                              n_exp = n_exp, n_nexp = n_nexp,
                              smd_to_cor = smd_to_cor, smd_var = smd_var,
                              reverse_ancova_md = reverse_ancova_md)
+  # the adjusted md and the SE the study reports need no group size (hE-03,
+  # .md_from_reported_se()); a negative covariate count still gives no md (A-01)
+  es <- .md_from_reported_se(es, ifelse(reverse_ancova_md, -ancova_md, ancova_md),
+                             ancova_md_se,
+                             use = (is.na(n_exp) | is.na(n_nexp)) &
+                               !(!is.na(n_cov_ancova) & n_cov_ancova < 0))
 
   es$info_used <- "ancova_md_se"
 
@@ -252,7 +274,9 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -365,7 +389,9 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
 #'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   only the standard error, by about 10% with 10 participants and less than 2% from 50
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
