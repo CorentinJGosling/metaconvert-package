@@ -153,9 +153,9 @@
     }
     x <- rep(x, n)
   }
-  x <- as.logical(x)
-  x[is.na(x)] <- FALSE
-  x
+  # a flag given as text is read as convert_df() reads its cell ("yes" was read FALSE in silence:
+  # yC-01 of the verification of the change-t and Mann-Whitney batches, 2026-11-29)
+  .read_flag_argument(x, arg_name)
 }
 
 # A baseline risk is the proportion of cases in the non-exposed group, so it must lie

@@ -238,12 +238,12 @@
 #' | `diff_max_smd`, `diff_max_r`, `diff_max_logor` | 1.0, 0.3, 2.0 | Largest difference between the smallest and the largest estimate, read by measure as the deviation above. Two estimates rebuilt from the medians of one row are not compared by these two checks, because they differ by the estimator and the skew of the scores |
 #' | `overlap_min` | 0.85 | Smallest overlap of their confidence intervals, between 0 and 1. A low overlap is reported only for two estimates from the same kind of data that differ by a quarter of the SE of their difference. Two intervals that do not overlap at all are reported without these two conditions. Two estimates rebuilt from the medians of one row are not compared for a standardized mean difference, a correlation or an odds ratio, because these divide by two SDs rebuilt from different summaries |
 #' | `overlap_min_diff_smd`, `overlap_min_diff_r`, `overlap_min_diff_logor`, `overlap_min_diff_prop`, `overlap_min_diff_rel` | 0.1, 0.03, 0.05, 0.01, 0.05 | Smallest difference between two estimates for their intervals to be compared. The last one applies to mean differences, as a share of the larger value. For the odds ratio, two estimates from continuous data are read on their standardized mean difference, at the first value |
-#' | `estimand_gap_z`, `estimand_gap_z_small`, `estimand_gap_small_n`, `estimand_gap_med_n_max` | 3.29, 2.58, 40, 100 | An endpoint estimate and a change estimate, or an estimate from the means and one from the medians, measure different things. The four checks above compare only methods that measure the same thing, and the difference between the two kinds (read on their mean difference for the means against the medians when both methods give one, otherwise on the effect size analysed, or on their d under r, z and or) is reported beyond `estimand_gap_z` standard errors of what chance gives. An endpoint and a change estimate are read at `estimand_gap_z_small` below `estimand_gap_small_n` participants in all. The chance gap of a mean rebuilt from medians reads each group at `estimand_gap_med_n_max` participants at most, because the skewness of the scores does not shrink with the sample. On a row where the smallest and the largest estimate are of two kinds, an effect entered by the user that no method of its row gives back is reported only when it disagrees with every kind of estimate of the row, an estimate that rests on the default pre-post correlation left aside |
+#' | `estimand_gap_z`, `estimand_gap_z_small`, `estimand_gap_small_n`, `estimand_gap_med_n_max` | 3.29, 2.58, 40, 100 | An endpoint estimate and a change estimate, or an estimate from the means and one from the medians, measure different things. The four checks above compare only methods that measure the same thing, and the difference between the two kinds (read on their mean difference for the means against the medians when both methods give one, otherwise on the effect size analysed, or on their d under r, z and or) is reported beyond `estimand_gap_z` standard errors of what chance gives. An estimate from a Mann-Whitney test is compared with no other method by these checks, because it is the effect size of the ranks. An endpoint and a change estimate are read at `estimand_gap_z_small` below `estimand_gap_small_n` participants in all. The chance gap of a mean rebuilt from medians reads each group at `estimand_gap_med_n_max` participants at most, because the skewness of the scores does not shrink with the sample. On a row where the smallest and the largest estimate are of two kinds, an effect entered by the user that no method of its row gives back is reported only when it disagrees with every kind of estimate of the row, an estimate that rests on the default pre-post correlation left aside |
 #' | `se_route_ratio_max`, `se_route_ratio_max_empty_cell` | 2, 3 | Largest ratio between the SEs of two methods of a row. The second applies to a 2x2 table with an empty cell and, for a mean difference, to two estimates rebuilt from the medians of one row |
 #' | `pool_sd_diff_max` | 0.2 | With `pool_sd = FALSE`, a note gives the d or g of the pre/post means or mean changes of two groups under both settings of `pool_sd` when they differ in sign or by more than this value. `Inf` switches the note off |
 #' | `r_implied_range`, `r_implied_tolerance`, `r_implied_share`, `r_implied_rel_tolerance` | `c(0, 0.95)`, 0.2, 0.75, 0.10 | Reading of a within-group effect entered by the user (see below) |
 #' | `r_row_range`, `r_row_rel_tolerance` | `c(0, 0.99)`, 0.05 | Pre-post correlation that a within-group row gives itself (see below) |
-#' | `direction_disagreement_min` | 0.1 | Two estimates point in opposite directions only when both are at least this far from the null, in SDs for a mean difference. Two estimates rebuilt from the medians of one row are not opposed, because they read the same medians |
+#' | `direction_disagreement_min` | 0.1 | Two estimates point in opposite directions only when both are at least this far from the null, in SDs for a mean difference. Two estimates rebuilt from the medians of one row are not opposed, because they read the same medians. An estimate from a Mann-Whitney test is opposed to another only when the test is significant at 5% |
 #' | `ignore_sign_reversal` | `FALSE` | With `TRUE`, when the two estimates of every row are exact sign reversals of each other, the difference is read as a coding of direction and not reported |
 #'
 #' #### Standard errors of two methods
@@ -774,6 +774,8 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     # the fifth round, dF-02, dF-04): a check that calls such a route again calls the route that
     # computed the row on those SDs; NULL on an object of an earlier version
     mixed_used <- attr(object, "mixed_dispersion")
+    # the |z| each route of a rank test read (E5 reads such a route where its test is significant)
+    mw_z_used <- attr(object, "mann_whitney_z")
 
     # info_used values ranked by the hierarchy actually in force -- the same
     # ordering_crude / ordering_adj this function already uses to select the reported
@@ -796,7 +798,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               user_no_se = user_no_se_rec, scope_routes = scope_routes_used,
                               med_to_mean = med_mean_used, logreg_ratio_read = lr_ratio_used,
                               table_empty_cell = tec_used, r_pre_post_entered = r_entered_used,
-                              mixed_dispersion = mixed_used)
+                              mixed_dispersion = mixed_used, mann_whitney_z = mw_z_used)
       res <- .flag_es_quality(res, measure, exp, "_adjusted", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
                               prop_to_es = prop_method, pre_post_to_smd = pp_method,
@@ -810,7 +812,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               user_no_se = user_no_se_rec, scope_routes = scope_routes_used,
                               med_to_mean = med_mean_used, logreg_ratio_read = lr_ratio_used,
                               table_empty_cell = tec_used, r_pre_post_entered = r_entered_used,
-                              mixed_dispersion = mixed_used)
+                              mixed_dispersion = mixed_used, mann_whitney_z = mw_z_used)
     } else {
       res <- .flag_es_quality(res, measure, exp, "", raw_data, opts, input_val,
                               alpha_to_es = alpha_method, icc_to_es = icc_method, omega_to_es = omega_method,
@@ -825,7 +827,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
                               user_no_se = user_no_se_rec, scope_routes = scope_routes_used,
                               med_to_mean = med_mean_used, logreg_ratio_read = lr_ratio_used,
                               table_empty_cell = tec_used, r_pre_post_entered = r_entered_used,
-                              mixed_dispersion = mixed_used)
+                              mixed_dispersion = mixed_used, mann_whitney_z = mw_z_used)
     }
   }
 

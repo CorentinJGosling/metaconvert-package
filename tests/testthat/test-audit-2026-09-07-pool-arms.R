@@ -123,6 +123,9 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
                 "user_es_original_measure_adj", "user_es_target_measure_adj",
                 "sd_dv", "n_covariates", "sd_iv", "unit_increase_iv", "unit_type",
                 "cov_outcome_r", "n_cov_ancova", "small_margin_prop", "yates_chisq",
+                # whether a Mann-Whitney p-value is exact (2026-11-29): it describes the p-value,
+                # a statistic of the comparison that pool_arms() sets to NA, as yates_chisq does
+                "mann_whitney_pval_exact",
                 # how the within-group d or g of the row was standardized: it describes
                 # the arm-level values (paired_d_*, paired_g_*), which are handled by arm
                 "paired_d_type",

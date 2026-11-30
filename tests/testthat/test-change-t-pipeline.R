@@ -72,17 +72,18 @@ test_that("convert_df() reads the four statistics under d, g, md, or, r and z, a
   expect_equal(.cp_run(d, "d")$s$es_crude, c(d_z, d_rm, d_z, d_rm), tolerance = 1e-8)
 })
 
-test_that("the hierarchy has 82 methods, the four at the end of the paired family, and no selection moves", {
+test_that("the hierarchy has 86 methods, the four at the end of the paired family, and no selection moves", {
   d <- .cp_four()
   r <- .cp_q(convert_df(d, measure = "d", verbose = FALSE))
-  expect_length(r, 82L)
+  # 86 since the four routes of a Mann-Whitney test (2026-11-29), at the end of the hierarchy
+  expect_length(r, 86L)
   ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
   k <- match(.cp_routes, ord)
   expect_identical(k, k[1] + 0:3)
   expect_identical(unname(ord[k[1] - 1L]), "mean_change_pval")
   expect_identical(unname(ord[k[4] + 1L]), "or_se")
   for (m in c("g", "md", "or", "r", "z", "rr", "rd", "nnt", "irr", "logvr")) {
-    expect_length(.cp_q(convert_df(d, measure = m, verbose = FALSE)), 82L)
+    expect_length(.cp_q(convert_df(d, measure = m, verbose = FALSE)), 86L)
   }
   for (m in c("dw", "gw", "mdw")) expect_length(.cp_q(convert_df(d, measure = m, verbose = FALSE)), 11L)
   # a row that had an estimate keeps it: the mean changes with their SDs come before the t
@@ -505,10 +506,12 @@ test_that("guidance: the group sizes, the mean changes under md, a group of one,
   # one mean change entered: the other is asked for
   d1 <- .cp_four()[1, ]; d1$mean_change_exp <- -6.1
   expect_match(.cp_run(d1, "md")$s$es_guidance_crude, "only add 'mean_change_nexp'", fixed = TRUE)
-  # a group of one participant: no estimate, and the cause is the message on that group
+  # a group of one participant: no estimate, and the cause is the message on that group (since the
+  # answer to question 5 of the Mann-Whitney batch, 2026-11-29, a row with no summary of that group
+  # says only that the group has one participant, not that its SD is undefined)
   o <- .cp_run(data.frame(study_id = "one", n_exp = 1, n_nexp = 34, student_t_change = -2.6), "g")
   expect_true(is.na(o$s$es_crude))
-  expect_match(o$s$es_guidance_crude, "Two-group t of the mean changes [complete input] gives no effect size. n_exp = 1: the SD of a single participant is undefined",
+  expect_match(o$s$es_guidance_crude, "Two-group t of the mean changes [complete input] gives no effect size. n_exp = 1: a group of a single participant - verify the group size",
                fixed = TRUE)
   # under md, a t of 0 or a difference of 0 leaves the mean difference without a standard error
   z <- data.frame(study_id = c("t0", "d0", "p1"), n_exp = 30, n_nexp = 34,
@@ -616,7 +619,7 @@ test_that("the sheets and the table of input data list the columns where a route
   expect_match(as.character(sh$anova_f_change[1]), "group by time interaction")
   # the table of input data: one row per route, under the card of the input page
   tab <- suppressMessages(see_input_data(measure = "all", extension = "data.frame"))
-  expect_identical(nrow(tab), 82L)
+  expect_identical(nrow(tab), 86L)
   rows <- tab[match(.cp_routes, tab$hierarch_name), ]
   expect_false(anyNA(rows$hierarch_name))
   expect_identical(as.character(rows$list_input_data),

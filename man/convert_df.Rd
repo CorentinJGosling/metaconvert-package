@@ -59,7 +59,8 @@ row. If \code{FALSE}, every method that applies gives its own row}
 \item{es_selected}{Rule that chooses the main effect size of a row when several
 methods give one. \code{"auto"} (the default) and \code{"hierarchy"} take the first method
 of a hierarchy (see Details). \code{"minimum"} and \code{"maximum"} take the smallest or the
-largest effect size}
+largest effect size. They read a Mann-Whitney test only on a row where no other method
+gives the effect size, as the hierarchy does}
 
 \item{selection_auto}{Built-in hierarchy that \code{es_selected = "auto"} uses for d, g
 and md, \code{"crude"} (the default), \code{"paired"} or \code{"adjusted"} (see Details)}
@@ -126,9 +127,9 @@ other methods keep the pooled SD, with a message}
 \item{pre_post_to_smd}{Formula that standardizes a pre-post change, \code{"bonett"} (the
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
 \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}). Mean changes, paired statistics, within-group d or g
-values and a t or F comparing the changes of the two groups carry no separate pre and
-post SDs. For these rows, \code{"bonett"} and \code{"morris_dav"} are replaced by \code{"cooper"},
-with a message}
+values, and a t, an F or a Mann-Whitney z comparing the changes of the two groups
+carry no separate pre and post SDs. For these rows, \code{"bonett"} and \code{"morris_dav"} are
+replaced by \code{"cooper"}, with a message}
 
 \item{r_pre_post}{Pre-post correlation used for rows without \code{r_pre_post_exp} or
 \code{r_pre_post_nexp} (default 0.8). The standard errors of pre/post effect sizes
@@ -218,7 +219,7 @@ effect only here}
 The function returns an object of class \code{metaConvert}. It is a list with one data
 frame per calculation method of the requested measure.
 
-The list holds 82 data frames for the SMD, MD, correlation, OR and RR families, and
+The list holds 86 data frames for the SMD, MD, correlation, OR and RR families, and
 down to two for hr, alpha, omega and icc.
 
 The columns of these data frames are described in \link{metaConvert-package}. Pass the
@@ -316,7 +317,7 @@ one of them is not read.
 
 \subsection{Hierarchy}{
 
-Up to 82 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 86 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 
@@ -346,6 +347,8 @@ range
 \item Phi/chi-square value
 \item Adjusted (ANCOVA) estimates
 \item User's input adjusted effect size value
+\item Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+difference)
 }
 }
 
@@ -368,6 +371,8 @@ range
 \item Contingency table
 \item Correlation coefficients
 \item Phi/chi-square value
+\item Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+difference)
 }
 }
 
@@ -382,6 +387,8 @@ range
 \item Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 \item Estimated marginal means from ANCOVA extracted from a plot
 \item Then the crude inputs, in the order of the crude hierarchy (its items 1 to 15)
+\item Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+difference)
 }
 
 Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
@@ -405,9 +412,10 @@ standard error (Lai & Kelley, 2012).
 reported by the study, and mean changes (items 9 to 11 of the crude SMD
 hierarchy)
 \item Adjusted (ANCOVA) estimates
+\item Mann-Whitney test statistics, then the z of such a test on the changes
 }
 
-The inputs of items 8, 10 and 11 give an odds ratio through their standardized
+The inputs of items 8, 10, 11 and 12 give an odds ratio through their standardized
 mean difference.
 }
 
@@ -451,6 +459,7 @@ range
 \item Mean change values, then the t or F comparing the changes of the two groups
 \item User's input adjusted effect size value
 \item Adjusted (ANCOVA) estimates
+\item Mann-Whitney test statistics, then the z of such a test on the changes
 }
 }
 

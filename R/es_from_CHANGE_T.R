@@ -90,8 +90,9 @@
                              pre_post_to_smd, reverse, info, stat_col) {
   n_row <- length(t)
   full <- function(v, fill) if (is.null(v)) rep(fill, n_row) else v
-  reverse <- as.logical(full(reverse, FALSE))
-  reverse[is.na(reverse)] <- FALSE
+  # a flag given as text is read as convert_df() reads its cell (yC-01, 2026-11-29)
+  reverse <- .read_flag_argument(full(reverse, FALSE), paste0("reverse_", stat_col),
+                                 paste0("es_from_", info))
   mce <- suppressWarnings(as.numeric(full(mean_change_exp, NA_real_)))
   mcn <- suppressWarnings(as.numeric(full(mean_change_nexp, NA_real_)))
   n_exp <- full(n_exp, NA_real_)

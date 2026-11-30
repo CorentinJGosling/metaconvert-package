@@ -9,6 +9,11 @@
 ## to missing (correct_inputs = TRUE). Expected values come from the inputs themselves,
 ## a hand formula, metafor, or the same study entered without the invalid value.
 
+# Long-running file (about 22 s): run locally and by checks.R, which set NOT_CRAN = "true",
+# and skipped on CRAN to keep the check time reasonable (the maintainer's answer to point 14
+# of the change-t batch, 2026-11-29).
+skip_on_cran()
+
 .zs_summary <- function(d, measure, ...) {
   suppressWarnings(suppressMessages(summary(
     convert_df(d, measure = measure, verbose = FALSE, ...), flags = TRUE)))

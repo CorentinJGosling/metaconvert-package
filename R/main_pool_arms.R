@@ -623,6 +623,8 @@ pool_arms <- function(x,
     "pt_bis_r", "pt_bis_r_pval",
     # the t or F that compares the changes of the two groups
     "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+    # the statistics of a Mann-Whitney test of the two groups
+    "mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change",
     # ANCOVA
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md", "ancova_md_sd", "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up",
@@ -2573,6 +2575,8 @@ pool_arms <- function(x,
     "student_t", "student_t_pval", "anova_f", "anova_f_pval", "pt_bis_r_pval",
     # (the t or F that compares the changes of the two groups reads both group sizes too)
     "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+    # (and a Mann-Whitney statistic: its z, U and p-value depend on the two group sizes)
+    "mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change",
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up", "ancova_md_pval",
     "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up", "or_pval",

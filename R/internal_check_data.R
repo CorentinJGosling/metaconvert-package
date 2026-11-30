@@ -98,6 +98,12 @@
     "reverse_student_t_change_pval", "student_t_change_pval",
     "reverse_anova_f_change", "anova_f_change",
     "reverse_anova_f_change_pval", "anova_f_change_pval",
+    # the z, U and p-value of a Mann-Whitney test of two groups, and the z of such a test on
+    # their changes (R/es_from_MANN_WHITNEY.R)
+    "reverse_mann_whitney_z", "mann_whitney_z",
+    "reverse_mann_whitney_u", "mann_whitney_u",
+    "reverse_mann_whitney_pval", "mann_whitney_pval", "mann_whitney_pval_exact",
+    "reverse_mann_whitney_z_change", "mann_whitney_z_change",
 
     "r_pre_post_exp", "r_pre_post_nexp",
     "paired_t_exp", "paired_t_nexp", "reverse_paired_t",
@@ -276,6 +282,9 @@
   expected_cols_type[which(expected_cols == "pool_side")] <- "char"
   # per-row Yates flag for chi-square back-derivation
   expected_cols_type[which(expected_cols == "yates_chisq")] <- "logical"
+  # whether a Mann-Whitney p-value is exact (question 7 of the Mann-Whitney batch, 2026-11-29):
+  # matched by no pattern above, so numeric by the fall-through without this line
+  expected_cols_type[which(expected_cols == "mann_whitney_pval_exact")] <- "logical"
   # View(cbind(expected_cols, expected_cols_type))
   # colnames(x) <- tolower(colnames(x))
 
@@ -575,6 +584,38 @@
   lg[raw_l %in% c("0", "false", "f", "no", "n")] <- FALSE
   if (isTRUE(discard)) lg[raw_l %in% c("remove", "removed")] <- TRUE
   lg
+}
+
+# A flag argument of a route in a direct call (a reverse_* flag, mann_whitney_pval_exact): a
+# logical or a number is read as R reads it; a text or a factor is read with the vocabulary of the
+# logical columns, .read_logical_cells(), so a direct call reads "yes" as convert_df() reads the
+# same cell. A word that is neither TRUE nor FALSE gives one warning naming the argument and is
+# read as FALSE, the default, as a blank is (yC-01 and yC-03 of the verification of the change-t
+# and Mann-Whitney batches, 2026-11-29: "yes" was read FALSE in silence by the routes of the two
+# batches and by the four routes of a paired d or g). Returns a logical vector without NA, NULL
+# for NULL.
+.read_flag_argument <- function(v, arg, fn = NULL) {
+  if (is.null(v)) return(NULL)
+  if (is.character(v) || is.factor(v)) {
+    raw <- as.character(v)
+    lg <- .read_logical_cells(raw)
+    bad <- which(is.na(lg) & !is.na(raw) & nzchar(trimws(raw)) &
+                   !trimws(raw) %in% .na_cell_spellings)
+    if (length(bad)) {
+      vals <- unique(raw[bad])
+      warning(sprintf(
+        "%s'%s' %s %s (row%s %s) %s neither TRUE nor FALSE, so read as FALSE.",
+        if (is.null(fn)) "" else paste0(fn, "(): "), arg,
+        if (length(vals) > 1) "values" else "value",
+        paste0("'", vals, "'", collapse = ", "),
+        if (length(bad) > 1) "s" else "", paste(bad, collapse = ", "),
+        if (length(vals) > 1) "are" else "is"), call. = FALSE)
+    }
+    v <- lg
+  }
+  out <- as.logical(v)
+  out[is.na(out)] <- FALSE
+  out
 }
 
 # The spellings of a missing cell in a text or factor column, read as NA by .check_data() (in
