@@ -1330,14 +1330,12 @@ each picks up ~0.10 of apparent bias — which is what the legacy pipeline repor
 as Lipsey-Cooper "bias". Consistent with Jacobs & Viechtbauer (2017), so this
 doubles as an implementation check.
 
-⚠️ **The two `z` outputs are on different transforms and must not be pooled.**
-`lipsey_cooper` returns Fisher's z, `atanh(r)`. `viechtbauer` returns Jacobs &
-Viechtbauer's *variance-stabilising* transform
-`z = (a/2)·log((1+a·r)/(1−a·r))`, `a = √dnorm(qnorm(p))/(p(1−p))^¼`, with
-`vz = 1/(N−1)` rescaled by `vd/vd_crude` (`R/internal_multiple_formulas.R:844-851`; the rescaling is exactly 1 on crude two-group rows, so this study is unaffected — see NEWS.md 2.0.1). So under
-`measure = "z"` the value returned depends on which route fired, and a review
-whose rows resolve to different routes pools incommensurable quantities. This is
-not documented in `?convert_df` and is a candidate metaDETECT check.
+**The two `z` outputs are on one transform but remain two estimands.** Both
+routes return Fisher's z of their own correlation: `lipsey_cooper` returns
+`atanh(r)` of the point-biserial, `viechtbauer` returns `atanh(r_bis)` of the
+biserial, with metafor's `ZBIS` variance. So under `measure = "z"` every row
+holds Fisher's z, but a review that mixes the two `smd_to_cor` settings still
+pools a biserial with a point-biserial correlation.
 
 ### Study 04/05 result: a no-go map for OR ⇄ RR
 

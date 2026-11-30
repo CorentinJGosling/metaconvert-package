@@ -219,7 +219,7 @@
 40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_bias","Bias of P(alpha >= 0.70), parametric",0,0.0053672120114876,0.00189741011312631,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
 40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_rmse","RMSE of P(alpha >= 0.70), parametric",0,0.0602110615836731,0.00130187937483152,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
 40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_new","P(alpha >= 0.70) for a new population",NA,0.775842501903314,0.00186250627019504,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
-40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_new_bias","Bias of P(alpha >= 0.70) for a new population",0,-0.000432508070002661,0.00186250627019504,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
+40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_new_bias","Bias of P(alpha >= 0.70) for a new population",0,-0.000432508070002662,0.00186250627019504,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
 40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_new_rmse","RMSE of P(alpha >= 0.70) for a new population",0,0.0588697523363226,0.00127218339740816,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
 40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_cal","P(alpha >= 0.70), calibrated estimates",NA,0.7796,0.00228945006094948,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
 40,0.06,"normal_bonett",1,"narrow","REML_HK_t",NA,"p_above_cal_bias","Bias of P(alpha >= 0.70), calibrated estimates",0,0.00332499002668334,0.00228945006094948,1000,0.243965691495305,0.776275009973317,"14_pi_coverage",1000
