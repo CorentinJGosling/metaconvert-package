@@ -226,7 +226,10 @@ test_that("a t or F comparing the changes of two groups goes through the pooled 
     es_from_student_t_change = c(tg, list(student_t_change = c(2.4, -1.1, 0.3))),
     es_from_student_t_change_pval = c(tg, list(student_t_change_pval = c(0.02, 0.27, 0.76))),
     es_from_anova_f_change = c(tg, list(anova_f_change = c(5.76, 1.21, 0.09))),
-    es_from_anova_f_change_pval = c(tg, list(anova_f_change_pval = c(0.02, 0.27, 0.76))))
+    es_from_anova_f_change_pval = c(tg, list(anova_f_change_pval = c(0.02, 0.27, 0.76))),
+    ## the z of a Mann-Whitney test of the changes (2026-11-29, R/es_from_MANN_WHITNEY.R) is read
+    ## as the t of the changes its correlation gives and handed to es_from_student_t_change()
+    es_from_mann_whitney_z_change = c(tg, list(mann_whitney_z_change = c(2.4, -1.1, 0.3))))
   for (f in names(calls)) {
     for (pp in c("cooper", "morris_dz")) {
       n <- .count_kernel_calls(do.call(f, c(calls[[f]], list(pre_post_to_smd = pp))))
@@ -237,17 +240,18 @@ test_that("a t or F comparing the changes of two groups goes through the pooled 
 })
 
 
-test_that("the 27 routes taking pre_post_to_smd split 7 / 10 / 9 / 4 across the paths", {
+test_that("the 28 routes taking pre_post_to_smd split 7 / 10 / 9 / 4 / 1 across the paths", {
   .needs_pkg()
   ns <- asNamespace("metaConvert")
   ex <- sort(grep("^es_from_", getNamespaceExports("metaConvert"), value = TRUE))
   pp <- ex[vapply(ex, function(f)
     "pre_post_to_smd" %in% names(formals(get(f, envir = ns))), logical(1))]
-  ## The README quotes 27 (19 until the four routes of a reported within-group d or g
+  ## The README quotes 28 (19 until the four routes of a reported within-group d or g
   ## were added on 2026-10-12, 23 until the four routes of a t or F comparing the changes of
-  ## two groups were added on 2026-11-28). Asserting it here rather than trusting the prose
-  ## is the whole point: adding a pre/post route now edits a test, not just a paragraph.
-  expect_equal(length(pp), 27L)
+  ## two groups were added on 2026-11-28, 27 until the z of a Mann-Whitney test of the changes
+  ## was added on 2026-11-29). Asserting it here rather than trusting the prose is the whole
+  ## point: adding a pre/post route now edits a test, not just a paragraph.
+  expect_equal(length(pp), 28L)
 
   ## Only the two-group means / mean-change routes can pool. The single-group and
   ## paired families expose no pool_sd -- a paired t does not identify the two arms'
@@ -261,6 +265,10 @@ test_that("the 27 routes taking pre_post_to_smd split 7 / 10 / 9 / 4 across the 
   change_t <- grep("^es_from_(student_t|anova_f)_change(_pval)?$", pp, value = TRUE)
   expect_equal(length(change_t), 4L)
   expect_false(any(change_t %in% poolable))
+  ## nor the z of a Mann-Whitney test of the changes, which goes through them
+  mw <- grep("^es_from_mann_whitney_z_change$", pp, value = TRUE)
+  expect_equal(length(mw), 1L)
+  expect_false(any(mw %in% poolable))
 
   ## 10 single-group-named routes, but only 7 reach the kernel directly: the three
   ## others, es_from_paired_t_single_group and the single-group routes of a reported d

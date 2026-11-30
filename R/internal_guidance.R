@@ -197,6 +197,27 @@
       shared   = c("n_exp", "n_nexp"),
       optional = c("mean_change_exp", "mean_change_nexp")
     ),
+    # The z, U and p-value of a Mann-Whitney test, and its z on the changes (the pre-post
+    # correlations are optional: they serve the raw-score metric of the changes only)
+    mann_whitney_z = list(
+      specific = c("mann_whitney_z"),
+      shared   = c("n_exp", "n_nexp")
+    ),
+    mann_whitney_u = list(
+      specific = c("mann_whitney_u"),
+      shared   = c("n_exp", "n_nexp")
+    ),
+    mann_whitney_pval = list(
+      specific = c("mann_whitney_pval"),
+      shared   = c("n_exp", "n_nexp"),
+      # whether the p-value is exact (2026-11-29): read when given, never asked for
+      optional = c("mann_whitney_pval_exact")
+    ),
+    mann_whitney_z_change = list(
+      specific = c("mann_whitney_z_change"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("r_pre_post_exp", "r_pre_post_nexp")
+    ),
 
     # anova / student t
     student_t = list(
@@ -673,6 +694,11 @@
     student_t_change_pval  = "Two-group t of the mean changes, p-value",
     anova_f_change_pval    = "Group by time interaction F of a mixed ANOVA, p-value",
 
+    mann_whitney_z         = "Mann-Whitney z",
+    mann_whitney_u         = "Mann-Whitney U",
+    mann_whitney_pval      = "Mann-Whitney p-value",
+    mann_whitney_z_change  = "Mann-Whitney z of the changes",
+
     student_t              = "Student's t-value",
     student_t_pval         = "Student's t p-value",
     anova_f                = "ANOVA F-value",
@@ -803,6 +829,9 @@
     "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval"
   )
 
+  # the routes of a rank test (R/es_from_MANN_WHITNEY.R): d, g, the correlations and the OR, no md
+  rank_cat <- .mann_whitney_routes()
+
   or_cat  <- c("or", "or_se", "or_ci", "or_pval", "logreg_t")
   cor_cat <- c("pearson_r", "fisher_z", "spearman_r")
   cont_cat <- c("2x2", "2x2_sum", "2x2_prop")
@@ -882,11 +911,11 @@
     measure,
     "md" = md_crude,
     "d" =, "g" =
-      c(smd_post, smd_paired, or_cat, cont_cat, cor_cat, phi_cat),
+      c(smd_post, smd_paired, or_cat, cont_cat, cor_cat, phi_cat, rank_cat),
     # the pre/post, mean-change and paired routes give an OR from their d (audit
     # 2026-11-02b, G-01: the hierarchy runs them, the maintainer's decision Q11 A)
     "logor" =, "or" =
-      c(or_cat, cont_cat, rr_cat, rd_cat, phi_cat, cor_cat, smd_post, smd_paired),
+      c(or_cat, cont_cat, rr_cat, rd_cat, phi_cat, cor_cat, smd_post, smd_paired, rank_cat),
     "logrr" =, "rr" =
       c(rr_cat, cont_cat, or_cat, rd_cat, phi_cat),
     "logirr" =, "irr" =
@@ -896,7 +925,7 @@
     "rd" =
       c(rd_cat, cont_cat, or_cat, rr_cat, irr_cat, phi_cat),
     "r" =, "z" =
-      c(cor_cat, cont_cat, or_cat, phi_cat, smd_post, smd_paired),
+      c(cor_cat, cont_cat, or_cat, phi_cat, smd_post, smd_paired, rank_cat),
     # Only the variability routes produce a VR: suggesting an SMD, figure or median
     # route told a user to extract data that could never yield the estimate.
     "logvr" =, "logcvr" =
@@ -1009,6 +1038,20 @@
   unique(c(unlist(mc$specific), mc$shared, unlist(mc$shared_any), mc$optional))
 }
 
+# The groups of one participant that the input checks name (V16), "exp" / "nexp", under both of
+# the texts of the check: "[INVALID] n_exp = 1: the SD of a single participant ..." on a row that
+# reports a summary of that group, "[UNUSUAL] n_exp = 1: a group of a single participant ..." on
+# a row that does not (question 5 of the Mann-Whitney batch, 2026-11-29). The three readers of the
+# guidance read the [INVALID] text only, so on the second the guidance asked for the SD of a
+# single participant (yG-03 of the verification of the change-t and Mann-Whitney batches).
+.v16_one_arm_re <- paste0("^\\[(INVALID|UNUSUAL)\\] n_(exp|nexp) = 1: ",
+                          "(the SD of a single participant|a group of a single participant)")
+.v16_one_arms <- function(msgs) {
+  msgs <- as.character(unlist(msgs))
+  msgs <- msgs[!is.na(msgs)]
+  unique(sub(paste0(.v16_one_arm_re, ".*$"), "\\2", msgs[grepl(.v16_one_arm_re, msgs)]))
+}
+
 #' near-miss methods for one row
 #'
 #' A method whose every column is present and that gave no estimate is a complete input
@@ -1059,8 +1102,7 @@
   near_misses <- list()
   complete <- list()
   row_all <- row_data
-  v16_arms <- unique(sub("^\\[INVALID\\] n_(exp|nexp) = 1: .*$", "\\1",
-                         row_msgs[grepl("^\\[INVALID\\] n_(exp|nexp) = 1: ", row_msgs)]))
+  v16_arms <- .v16_one_arms(row_msgs)
 
   for (method in methods_to_check) {
     if (!method %in% names(method_cols)) next
@@ -1249,9 +1291,7 @@
     # the near misses that read the column of a cause have that cause too; a group of one
     # participant (V16) is read by every route that reads its SD, SE or interval
     cause_cols <- unique(unlist(lapply(complete, `[[`, "cause_cols")))
-    one_arm <- unique(sub("^\\[INVALID\\] n_(exp|nexp) = 1: .*$", "\\1",
-                          Filter(function(cz) !is.na(cz) && grepl("^\\[INVALID\\] n_(exp|nexp) = 1: ", cz),
-                                 lapply(complete, `[[`, "cause"))))
+    one_arm <- .v16_one_arms(lapply(complete, `[[`, "cause"))
     one_pat <- if (length(one_arm)) paste0("_(sd|se|ci_lo|ci_up)_(", paste(unlist(one_arm), collapse = "|"), ")$") else NA
     near_misses <- Filter(function(nm) !any(nm$spec_cols %in% cause_cols) &&
                             !(!is.na(one_pat) && any(grepl(one_pat, nm$cols))), near_misses)
@@ -1931,10 +1971,10 @@
         # difference, no pre/post estimate with one; broad audit of 59f8bb0, hE-09, I-4)
         # (read as present in the search below: a route complete but for them is complete, and
         # the routes that read them are the sisters of its cause)
-        one_arm <- sub("^\\[INVALID\\] (n_exp|n_nexp) = 1: .*$", "\\1",
-                       iv_row[grepl("^\\[INVALID\\] (n_exp|n_nexp) = 1: the SD of a single", iv_row)])
+        # (both texts of the check, .v16_one_arms(): yG-03, 2026-11-29)
+        one_arm <- .v16_one_arms(iv_row)
         row_search <- row_data
-        for (arm in unique(sub("^n_", "", one_arm))) {
+        for (arm in one_arm) {
           disp_arm <- unique(unlist(lapply(cols_i, .guidance_method_cols)))
           disp_arm <- disp_arm[grepl(paste0("_(sd|se|ci_lo|ci_up)_", arm, "$"), disp_arm)]
           for (cl in disp_arm) {
@@ -3157,6 +3197,8 @@
     paired_f_pval_exp = .0002, paired_f_pval_nexp = .28, paired_d_exp = .67, paired_d_nexp = .15,
     paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
     student_t_change = 2.45, student_t_change_pval = .016, anova_f_change = 6, anova_f_change_pval = .016,
+    # a Mann-Whitney test of the two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
+    mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
     med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
     med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
     plot_mean_exp = 10, plot_mean_nexp = 8, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13,

@@ -434,7 +434,8 @@ test_that("G-01 / G-05 / H-15 / B-09 / B-10 / D-11 / H-09 / H-10 / H-11: help pa
   # the OR list names the pre/post, paired and ANCOVA inputs that produce an OR (Q11 A)
   expect_match(cdf, "#' 11.\tAdjusted (ANCOVA) estimates", fixed = TRUE)
   expect_match(cdf, "#' 17. User's input adjusted effect size value", fixed = TRUE)
-  expect_match(cdf, "SMD_paired, SMD_adjusted,\n              #not used\n              IRR, VAR)", fixed = TRUE)
+  # (re-pinned on 2026-11-29: the routes of a Mann-Whitney test come after them, above the line)
+  expect_match(cdf, "SMD_paired, SMD_adjusted,\n              RANK,\n              #not used\n              IRR, VAR)", fixed = TRUE)
   agg <- .fx5_src("main_aggregate_df.R")
   expect_match(agg, "first-order autoregressive", fixed = TRUE)
   # re-pinned on 2026-11-14: the rewritten help page states it in a sentence of its own,

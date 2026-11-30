@@ -25,6 +25,8 @@ skip_on_cran()
   md = 2, md_sd = 3.1, md_se = .63, md_ci_lo = .77, md_ci_up = 3.23, md_pval = .002,
   student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06, etasq_adj = .07,
   student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
+  # the statistics of a Mann-Whitney test of two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
+  mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
   pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
   cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
   ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2,
@@ -98,6 +100,13 @@ skip_on_cran()
   "[INVALID] 'chisq' =" = "pair",
   "[INVALID] 'chisq_pval' =" = "pair",
   "[INVALID] Non-monotonic quantile summary for" = "pair",
+  # the statistics of a Mann-Whitney test against the sizes of the two groups (V69): a U above
+  # n_exp x n_nexp, a z above sqrt(N - 1)
+  "[INVALID] 'mann_whitney_u' =" = "pair",
+  "[INVALID] '%s' = %s: |z| is above sqrt(N - 1)" = "pair",
+  # an exact p-value (mann_whitney_pval_exact = TRUE) below the smallest one of the two groups
+  # (question 7 of the Mann-Whitney batch, 2026-11-29)
+  "[INVALID] 'mann_whitney_pval' =" = "pair",
   # an interval or a bar: the routes read its width (a transposed interval is the same
   # interval) and refuse a zero width, pinned by test-input-guards.R and test-zero-se.R
   "[INVALID] Inverted CI for" = "interval",
@@ -161,7 +170,17 @@ skip_on_cran()
        na = c("min_exp", "med_exp", "max_exp"), args = list(min_exp = 4, med_exp = 10, max_exp = 9)),
   list(rule = "Non-monotonic quantile summary for", route = "es_from_med_min_max_quarts",
        na = c("min_exp", "q1_exp", "med_exp", "q3_exp", "max_exp"),
-       args = list(min_exp = 9, q1_exp = 8, med_exp = 10, q3_exp = 12, max_exp = 16)))
+       args = list(min_exp = 9, q1_exp = 8, med_exp = 10, q3_exp = 12, max_exp = 16)),
+  # a U above 40 x 60 = 2400, a z (and a z of the changes) above sqrt(99) = 9.95 (V69)
+  list(rule = "'mann_whitney_u' =", route = "es_from_mann_whitney_u", na = "mann_whitney_u",
+       args = list(mann_whitney_u = 2401)),
+  list(rule = "'%s' = %s: |z| is above sqrt(N - 1)", route = "es_from_mann_whitney_z", na = "mann_whitney_z",
+       args = list(mann_whitney_z = 10.5)),
+  list(rule = "'%s' = %s: |z| is above sqrt(N - 1)", route = "es_from_mann_whitney_z_change",
+       na = "mann_whitney_z_change", args = list(mann_whitney_z_change = -10.5)),
+  # an exact p-value of 1e-30 at 40 and 60, below 2 / choose(100, 40) = 1.5e-28
+  list(rule = "'mann_whitney_pval' =", route = "es_from_mann_whitney_pval", na = "mann_whitney_pval",
+       args = list(mann_whitney_pval = 1e-30, mann_whitney_pval_exact = TRUE)))
 
 .par_rules <- function() {
   ns <- asNamespace("metaConvert")

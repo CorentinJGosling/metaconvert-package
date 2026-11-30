@@ -701,6 +701,24 @@
   format(v, digits = 15)
 }
 
+#' The columns of a row that summarise the scores or the changes of one group (V16)
+#'
+#' A mean, a mean change, an SD, an SE, an interval, an error bar, a quantile or a paired
+#' statistic of the group, endpoint, baseline or ANCOVA-adjusted. A group of one participant
+#' has no SD, which matters only where the row reports such a summary of that group: a row
+#' that gives only statistics comparing the groups (a t, an F, a rank test, a point-biserial
+#' r, a 2x2 table) reads no SD of the group (Mann-Whitney batch, question 5, 2026-11-29).
+#' The sizes, the counts, the proportion of cases, the person-time, the pre-post correlation
+#' and the reverse_* flags are not summaries of the scores.
+#' @param cn the column names of the data
+#' @param g "exp" or "nexp"
+#' @return the column names, possibly empty
+#' @noRd
+.v16_group_summary_cols <- function(cn, g) {
+  stems <- "(mean|ancova_mean|plot_mean|plot_ancova_mean|med|min|max|q1|q3|paired)"
+  grep(paste0("^", stems, "(_[a-z0-9_]+)?_", g, "$"), cn, value = TRUE)
+}
+
 #' A value and the threshold it was compared with, each printed (V18, V21, V44)
 #'
 #' The threshold is printed with its own decimals, two at least (a user threshold of
@@ -835,7 +853,10 @@
     # metric with the two correlations under "cooper". Statistics of the comparison, without
     # a group suffix: .r_consuming_arms() counts them for both groups.
     "student_t_change", "student_t_change_pval",
-    "anova_f_change", "anova_f_change_pval"
+    "anova_f_change", "anova_f_change_pval",
+    # the z of a Mann-Whitney test of the changes, read as the t of the changes it gives
+    # (es_from_mann_whitney_z_change())
+    "mann_whitney_z_change"
   )
 }
 
@@ -876,6 +897,8 @@
     "n_covariates", "n_cov_ancova",
     # the F of the group by time interaction (its p-value is in .bounded_columns())
     "anova_f_change",
+    # the U of a Mann-Whitney test, a count of pairs (its upper bound, n_exp x n_nexp, is V69's)
+    "mann_whitney_u",
     # Standard error of measurement (measure = "sem"): an SEM, an SDC and the SD of
     # test-retest differences are spreads, and so are their standard errors and
     # interval bounds. The limits of agreement are not here: a lower limit is
@@ -1034,6 +1057,7 @@
     list(col = "mean_change_pval_nexp", lo = 0, up = 1, label = "p-value"),
     list(col = "student_t_change_pval", lo = 0, up = 1, label = "p-value"),
     list(col = "anova_f_change_pval",   lo = 0, up = 1, label = "p-value"),
+    list(col = "mann_whitney_pval",     lo = 0, up = 1, label = "p-value"),
     list(col = "rr_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "rd_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "linreg_b_pval",         lo = 0, up = 1, label = "p-value"),
@@ -3824,14 +3848,29 @@
   # means gives the mean difference its standard error and the SMD its standardizer, 1 / 1
   # included; under Glass's delta a control group of one gives no SMD), and the sentence that
   # said it restated the endpoint routes and was false on those two.
+  # The SD sentence is written only where the row reports a summary of that group's scores or
+  # changes (a mean, a mean change, an SD, an SE, an interval, an error bar, a quantile or a paired
+  # statistic of the group: .v16_group_summary_cols()). A row that gives only statistics comparing
+  # the groups (a t, an F, a rank test, a point-biserial r, a 2x2 table) reads no SD of that group,
+  # and a group of one is legal for most of them: the message says only that the group has one
+  # participant, as [UNUSUAL] (question 5 of the Mann-Whitney batch, the maintainer's answer of
+  # 2026-11-29: a Mann-Whitney z beside groups of 1 and 5 keeps its estimate, and the row carried
+  # an [INVALID] about an SD it does not have).
   for (ncol in c("n_exp", "n_nexp")) {
     if (!ncol %in% colnames(x)) next
     one_rows <- which(!is.na(x[[ncol]]) & x[[ncol]] == 1)
     if (length(one_rows) > 0) {
+      g <- sub("^n_", "", ncol)
+      sum_cols <- .v16_group_summary_cols(colnames(x), g)
       for (i in one_rows) {
-        row_issues[[i]] <- c(row_issues[[i]],
+        has_sum <- length(sum_cols) > 0 &&
+          any(vapply(sum_cols, function(cc) !is.na(x[[cc]][i]), logical(1)))
+        row_issues[[i]] <- c(row_issues[[i]], if (has_sum) {
           sprintf("[INVALID] %s = 1: the SD of a single participant is undefined (df = 0) - verify the group size",
-                  ncol))
+                  ncol)
+        } else {
+          sprintf("[UNUSUAL] %s = 1: a group of a single participant - verify the group size", ncol)
+        })
       }
     }
   }
@@ -4237,6 +4276,129 @@
         sprintf("[UNUSUAL] Range/IQR ratio implausible: ('%s' - '%s') / ('%s' - '%s') = %s (expected ~%.1f for n = %d, accepted from %s). The range is hardly wider than the interquartile range - check that the minimum and the maximum are those of the whole group",
                 arm$max, arm$min, arm$q3, arm$q1, f68(r_obs), b68$expect, as.integer(nv[i]), f68(thr68))
       })
+    }
+  }
+
+  # V69: the statistics of a Mann-Whitney test against what two groups of their sizes allow (decisions
+  # of the maintainer, 2026-11-25, audit/2026-11-25-mann-whitney/DECISIONS.md). One function for
+  # each bound, read by the routes too (R/es_from_MANN_WHITNEY.R), never a copy of it:
+  #   - a U above n_exp x n_nexp: [INVALID], set to missing (the route gives nothing from it). A
+  #     sum of ranks, such as the Wilcoxon W of SPSS, entered as U is the probable cause;
+  #   - a z (or a z of the changes) whose |z| is above sqrt(N - 1), at the end of the rounding of
+  #     its printing nearer to 0: [INVALID], set to missing. No Mann-Whitney z without the
+  #     continuity correction exceeds it, ties included;
+  #   - a p-value whose |z| is above sqrt(N - 1): [UNUSUAL], data kept, the route gives nothing
+  #     (an exact p-value near complete separation is a true value the normal approximation
+  #     cannot read); above the |z| of complete separation without ties: [UNUSUAL], data kept,
+  #     the estimate kept and said to be overstated (decision 7).
+  num69 <- function(cc) if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
+  ne69 <- num69("n_exp"); nn69 <- num69("n_nexp")
+  b69 <- .mann_whitney_z_bounds(ne69, nn69)
+  fmt69 <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+  sz69 <- function(i) sprintf("%s and %s", fmt69(ne69[i]), fmt69(nn69[i]))
+  if ("mann_whitney_u" %in% colnames(x)) {
+    u69 <- num69("mann_whitney_u")
+    bad <- which(is.finite(u69) & is.finite(ne69) & is.finite(nn69) & ne69 > 0 & nn69 > 0 &
+                 u69 > ne69 * nn69)
+    for (i in bad) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] 'mann_whitney_u' = %s is above n_exp x n_nexp = %s, the largest U two groups of ",
+        "%s allow%s. A sum of ranks, such as the Wilcoxon W of SPSS, entered as U gives such a value"),
+        fmt69(u69[i]), fmt69(ne69[i] * nn69[i]), sz69(i), if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs && length(bad)) x$mann_whitney_u[bad] <- NA_real_
+  }
+  for (zc in intersect(c("mann_whitney_z", "mann_whitney_z_change"), colnames(x))) {
+    az69 <- .mann_whitney_abs_z(x[[zc]], "z", ne69, nn69)
+    bad <- which(.mann_whitney_z_zone(az69$low, ne69, nn69) %in% "above_max")
+    for (i in bad) {
+      dz <- .cross_digits(az69$z[i], b69$max[i], below = FALSE)
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] '%s' = %s: |z| is above sqrt(N - 1) = %s, the largest Mann-Whitney z two groups ",
+        "of %s allow%s"), zc, fmt69(num69(zc)[i]), formatC(b69$max[i], digits = dz, format = "f"),
+        sz69(i), if (correct_inputs) ", set to missing" else ""))
+    }
+    if (correct_inputs && length(bad)) x[[zc]][bad] <- NA_real_
+  }
+  if ("mann_whitney_pval" %in% colnames(x)) {
+    az69 <- .mann_whitney_abs_z(x$mann_whitney_pval, "p", ne69, nn69)
+    zone69 <- .mann_whitney_z_zone(az69$low, ne69, nn69)
+    # A p-value said to be exact (mann_whitney_pval_exact, question 7 of the batch, the
+    # maintainer's answer of 2026-11-29) is read through the exact distribution of U by the route,
+    # with the function read here (.mann_whitney_exact_u()): such a row is not read through the
+    # normal approximation, so the two notes below do not concern it, and a p-value below the
+    # smallest exact p-value of the two groups gives no effect size. Above
+    # .mann_whitney_exact_max_n per group ("not_read") the normal reading and its notes stay.
+    # (.check_data() has typed the column logical, a blank FALSE: read as it stands, so that the
+    # input checks take no dependency on the reading of the cells)
+    exact69 <- if ("mann_whitney_pval_exact" %in% colnames(x)) {
+      x$mann_whitney_pval_exact %in% TRUE
+    } else rep(FALSE, n)
+    ex69 <- list(status = rep(NA_character_, n))
+    if (any(exact69)) {
+      ex69 <- .mann_whitney_exact_u(ifelse(exact69, x$mann_whitney_pval, NA_real_), ne69, nn69)
+    }
+    read_exact69 <- ex69$status %in% c("ok", "below_min")
+    # The two notes below advise 'mann_whitney_pval_exact' = TRUE only where the exact
+    # distribution of U gives the p-value back ("ok"). Below the smallest exact p-value of the two
+    # groups the p-value cannot be exact, and the notes say so; above .mann_whitney_exact_max_n
+    # per group the column changes nothing (yG-06 of the verification of the change-t and
+    # Mann-Whitney batches, 2026-11-29: at 5 and 5, p = 0.0036, the advice followed removed the
+    # estimate)
+    zone_rows69 <- !is.na(zone69) & !read_exact69 & !exact69
+    exn69 <- list(status = rep(NA_character_, n))
+    if (any(zone_rows69)) {
+      exn69 <- .mann_whitney_exact_u(ifelse(zone_rows69, x$mann_whitney_pval, NA_real_), ne69, nn69)
+    }
+    advice69 <- ifelse(zone_rows69 & exn69$status %in% "ok",
+                       ", or set 'mann_whitney_pval_exact' to TRUE if the p-value is exact", "")
+    p_min69 <- function(i) format(signif(2 / choose(round(ne69[i]) + round(nn69[i]), round(ne69[i])), 3),
+                                  trim = TRUE, scientific = FALSE)
+    for (i in which(!is.na(zone69) & !read_exact69)) {
+      thr <- if (zone69[i] == "above_max") b69$max[i] else b69$no_ties[i]
+      dz <- .cross_digits(az69$z[i], thr, below = FALSE)
+      fz <- function(v) formatC(v, digits = dz, format = "f")
+      row_issues[[i]] <- c(row_issues[[i]], if (exn69$status[i] %in% "below_min") {
+        if (zone69[i] == "above_max") {
+          sprintf(paste0(
+            "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above sqrt(N - 1) = %s, the largest z ",
+            "the normal approximation of a Mann-Whitney test of two groups of %s reaches, and it is ",
+            "below %s, the smallest exact p-value of these groups. It gives no effect size, check ",
+            "the p-value and the group sizes, or enter U or z if the study reports them"),
+            fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i), p_min69(i))
+        } else {
+          sprintf(paste0(
+            "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above %s, the largest z a ",
+            "Mann-Whitney test of two groups of %s reaches without tied scores, and it is below %s, ",
+            "the smallest exact p-value of these groups, so it is not exact: probably a p-value ",
+            "corrected for many tied scores. Enter U or z if the study reports them"),
+            fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i), p_min69(i))
+        }
+      } else if (zone69[i] == "above_max") {
+        sprintf(paste0(
+          "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above sqrt(N - 1) = %s, the largest z ",
+          "the normal approximation of a Mann-Whitney test of two groups of %s reaches: probably an ",
+          "exact p-value near complete separation. It gives no effect size, enter U or z if the ",
+          "study reports them%s"), fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i),
+          advice69[i])
+      } else {
+        sprintf(paste0(
+          "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above %s, the largest z a ",
+          "Mann-Whitney test of two groups of %s reaches without tied scores: probably an exact ",
+          "p-value near complete separation, which overstates the effect size. Enter U or z if the ",
+          "study reports them%s"), fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i),
+          advice69[i])
+      })
+    }
+    for (i in which(ex69$status %in% "below_min")) {
+      p_min <- 2 / choose(round(ne69[i]) + round(nn69[i]), round(ne69[i]))
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INVALID] 'mann_whitney_pval' = %s is below %s, the smallest exact p-value a Mann-Whitney ",
+        "test of two groups of %s gives, so this exact p-value ('mann_whitney_pval_exact' = TRUE) ",
+        "gives no effect size. Check the p-value and the group sizes, or leave ",
+        "'mann_whitney_pval_exact' blank if the p-value is not exact"),
+        fmt69(x$mann_whitney_pval[i]), format(signif(p_min, 3), trim = TRUE, scientific = FALSE),
+        sz69(i)))
     }
   }
 
@@ -9075,7 +9237,9 @@
               "mean_change_ci_single_group", "mean_change_pval_single_group",
               "paired_t_single_group",
               # the t or F that compares the changes of the two groups (.change_t_routes())
-              .change_t_routes())
+              .change_t_routes(),
+              # the z of a Mann-Whitney test of the changes, read as the t of the changes it gives
+              "mann_whitney_z_change")
   pd <- c("paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group")
   dz <- rep_len(eff_method, n) %in% "morris_dz"
   ty <- rep_len(as.character(pd_type), n)
@@ -9426,7 +9590,9 @@
               "paired_t_single_group",
               # the t or F that compares the changes of the two groups: d_z without any
               # correlation, brought to the raw-score metric with r under "cooper"
-              .change_t_routes())
+              .change_t_routes(),
+              # and the z of a Mann-Whitney test of the changes, read as that t
+              "mann_whitney_z_change")
   # A within-group d or g reported by the study is read as the paired t that gives it, so its
   # standard error is built with r like a paired t's, with one difference: a value standardized
   # by an SD of the raw scores is CONVERTED with r when the change-SD metric (morris_dz) is
@@ -9634,6 +9800,14 @@
     adj <- .route_adjusted(rts)
     bin <- .route_binary(rts)
     pp_m <- rts %in% pp_set
+    # The routes of a rank test (R/es_from_MANN_WHITNEY.R) are compared with no other route by the
+    # checks of one estimand nor by E14 (decision 6 c of the maintainer, 2026-11-25): their d is that
+    # of the ranks, which differs from the d of the means of the same sample beyond the threshold of
+    # overlap on 13 to 19% of correct rows of 10 to 30 per group with normal scores, and on 25 to 100%
+    # with skewed or heavy-tailed ones (audit/2026-11-25-mann-whitney/mesure_02_flags.txt). They are
+    # left out as a represented value is (`xr` below), and no value the user entered takes one of
+    # them as its twin. E5 reads them apart, where the test is significant.
+    rk <- rts %in% .mann_whitney_routes()
     known <- !usr
     twin <- rep(NA_integer_, R)
     # the values a route gives back with their precision (`rep_v`, cA-03 below)
@@ -9658,7 +9832,7 @@
       # value no plan (bA-01 of the verification of 2026-11-27: the g of a change printed by the
       # review that fell on the g of an endpoint 2x2 table within its rounding took the endpoint
       # plan and was paired with the endpoint means it does not give back)
-      cand <- which(!usr & is.finite(col) & adj == adj[k] & bin == bin[k])
+      cand <- which(!usr & !rk & is.finite(col) & adj == adj[k] & bin == bin[k])
       if (!length(cand)) next
       gaps <- abs(col[cand] - pv)
       if (min(gaps) <= pad + 1e-9 * max(1, abs(pv))) {
@@ -9712,6 +9886,8 @@
     # read a value as the route that gives its point back (`twin` of the result, read by
     # .flag_internal_consistency(); dA-01)
     tw <- usr & rep_v
+    # the routes the checks leave out: a represented value, and a route of a rank test (`rk`)
+    xr <- tw | rk
     pt <- usr & !is.na(twin)
     if (any(pt)) out$twin[[i]] <- stats::setNames(rts[twin[pt]], rts[pt])
     # the values a route represents, and that route (`rep`: the note on a represented value whose
@@ -9728,9 +9904,9 @@
       if (length(fx) >= 2L) { k_mi <- fx[which.min(x[fx])]; k_ma <- fx[which.max(x[fx])] }
     }
     # a represented value at an end of the row: the end passes to the next route (cA-08)
-    mm_moved <- any(tw) && ((!is.na(k_mi) && tw[k_mi]) || (!is.na(k_ma) && tw[k_ma]))
+    mm_moved <- any(xr) && ((!is.na(k_mi) && xr[k_mi]) || (!is.na(k_ma) && xr[k_ma]))
     if (mm_moved) {
-      fx <- which(is.finite(base_mm) & is.finite(if (on_d) xse else rw$se) & !tw)
+      fx <- which(is.finite(base_mm) & is.finite(if (on_d) xse else rw$se) & !xr)
       if (length(fx) >= 2L) {
         k_mi <- fx[which.min(base_mm[fx])]; k_ma <- fx[which.max(base_mm[fx])]
       } else {
@@ -9750,7 +9926,7 @@
     KK <- outer(known, known, `&`)
     CROSS <- KK & (outer(des, des, `!=`) | outer(smm, smm, `!=`))
     # a represented value is not paired by E14: its twin is (cA-04)
-    CROSS[tw, ] <- FALSE; CROSS[, tw] <- FALSE
+    CROSS[xr, ] <- FALSE; CROSS[, xr] <- FALSE
     # two routes of one plan that differ only by the correlation one of them imputes (the pre/post
     # means at the default r beside the SD of the change) are not compared, as E10 does not
     # compare their SEs: on correct rows of 5 to 20 per group with the change, 57% were "Low CI
@@ -9769,7 +9945,7 @@
     # the pairs the checks of one estimand do not compare: two plans, a route that uses the imputed
     # correlation, two groups of routes above, or a route of no known plan
     H <- !KK | CROSS | outer(ur, ur, `|`) | outer(grp, grp, `!=`)
-    H[tw, ] <- TRUE; H[, tw] <- TRUE
+    H[xr, ] <- TRUE; H[, xr] <- TRUE
     diag(H) <- FALSE
     plan_lab <- plan_of(des, smm)
     # the value of no known plan against each route of each plan of the row, a pair of two
@@ -9788,10 +9964,10 @@
     back <- function(v) if (on_exp) exp(v) else v
     user_cands <- function(vv, ll, uu) {
       cand <- list()
-      readable <- known & is.finite(vv) & is.finite(rw$se)
+      readable <- known & !rk & is.finite(vv) & is.finite(rw$se)
       out$un_plans[[i]] <<- unique(plan_lab[readable])
       for (k in which(!known & is.finite(vv) & is.finite(rw$se))) {
-        for (j in which(readable & !tw & !ur & adj == adj[k] & bin == bin[k])) {
+        for (j in which(readable & !xr & !ur & adj == adj[k] & bin == bin[k])) {
           st2 <- .within_e_stats(vv[c(k, j)], rw$se[c(k, j)], ll[c(k, j)], uu[c(k, j)], rts[c(k, j)],
                                  matrix(FALSE, 2L, 2L))
           if (is.null(st2)) next
@@ -9818,16 +9994,16 @@
         # A row with a represented value is read as without it (cA-08: its minimum and maximum, as
         # above, and the dispersion of the row): the statistics of the routes the minimum and the
         # maximum are taken from, a represented value left out, as .generate_df() gives them
-        if (any(tw)) {
+        if (any(xr)) {
           tfm <- function(v) if (on_exp) ifelse(is.finite(v) & v > 0, log(v), NA_real_) else v
           vvm <- tfm(rw$v); llm <- tfm(rw$lo); uum <- tfm(rw$up)
           Hm <- matrix(FALSE, R, R)
-          Hm[tw, ] <- TRUE; Hm[, tw] <- TRUE
+          Hm[xr, ] <- TRUE; Hm[, xr] <- TRUE
           diag(Hm) <- FALSE
           stm <- .within_e_stats(vvm, rw$se, llm, uum, rts, Hm)
           if (is.null(stm)) { out$mm$n[i] <- 1; next }
           backm <- function(v) if (on_exp) exp(v) else v
-          okm <- which(is.finite(vvm) & is.finite(rw$se) & !tw)
+          okm <- which(is.finite(vvm) & is.finite(rw$se) & !xr)
           out$mm$n[i] <- length(okm)
           out$mm$min_info[i] <- stm$min_info; out$mm$max_info[i] <- stm$max_info
           out$mm$min_es[i] <- backm(stm$min_es); out$mm$max_es[i] <- backm(stm$max_es)
@@ -9848,7 +10024,7 @@
       # endpoint means and named "two endpoint estimates"); a value a route gives back is represented
       # by that route (dA-03)
       H1 <- outer(bin, bin, `!=`) | (KK & outer(plan_lab, plan_lab, `!=`))
-      H1[!known | tw, ] <- TRUE; H1[, !known | tw] <- TRUE
+      H1[!known | xr, ] <- TRUE; H1[, !known | xr] <- TRUE
       diag(H1) <- FALSE
       tf1 <- function(v) if (on_exp) ifelse(is.finite(v) & v > 0, log(v), NA_real_) else v
       vv1 <- tf1(rw$v); ll1 <- tf1(rw$lo); uu1 <- tf1(rw$up)
@@ -9869,7 +10045,7 @@
       key1 <- paste(plan_lab, grp1)
       disp1 <- NA_real_
       for (g in unique(key1[known])) {
-        mem <- which(full1 & known & !tw & key1 == g)
+        mem <- which(full1 & known & !xr & key1 == g)
         if (length(mem) < 2L || all(smm[mem])) next
         ds <- .dispersion_stat(vv1[mem])
         if (is.finite(ds) && (is.na(disp1) || ds > disp1)) {
@@ -10068,7 +10244,7 @@
     full <- is.finite(vv) & is.finite(ll) & is.finite(uu) & is.finite(rw$se)
     disp <- NA_real_
     for (g in unique(grp[known])) {
-      mem <- which(full & known & !tw & grp == g & !ur)
+      mem <- which(full & known & !xr & grp == g & !ur)
       if (length(mem) < 2L || all(smm[mem])) next
       ds <- .dispersion_stat(vv[mem])
       if (is.finite(ds) && (is.na(disp) || ds > disp)) {
@@ -11979,9 +12155,18 @@
                              logreg_ratio_read = NULL,
                              table_empty_cell = NULL,
                              r_pre_post_entered = NULL,
-                             mixed_dispersion = NULL) {
+                             mixed_dispersion = NULL,
+                             mann_whitney_z = NULL) {
   n <- nrow(res)
   flag_col <- paste0("flags", suffix)
+  # the |z| each route of a rank test read on each row of raw_data (attr "mann_whitney_z" of the
+  # object, one column per route): E5 opposes such a route to another only where the test is
+  # significant (.mann_whitney_significant(), decision 6 c of the maintainer, 2026-11-25). NULL for
+  # an object of an earlier version, which has no such route
+  if (!is.null(mann_whitney_z) &&
+      (is.null(raw_data) || !is.data.frame(mann_whitney_z) || nrow(mann_whitney_z) != nrow(raw_data))) {
+    mann_whitney_z <- NULL
+  }
   # the rows of the SE and CI routes the SD route computed on mixed dispersions, and the SDs
   # convert_df() passed to it (interface I-H1 of the fifth round, dF-02, dF-04): a check that calls
   # such a route again calls the route that computed the row, on those SDs (.reread_target()). NULL
@@ -12687,7 +12872,9 @@
                      # the t or F of the changes: its SE under "cooper" carries sqrt(2 (1 - r)),
                      # r the mean of the two correlations weighted by the degrees of freedom,
                      # never above the larger of the two
-                     .change_t_routes())
+                     .change_t_routes(),
+                     # the z of a Mann-Whitney test of the changes, read as that t
+                     "mann_whitney_z_change")
     r_n_row <- if ("r_pre_post_nexp" %in% colnames(raw_data)) {
       suppressWarnings(as.numeric(raw_data$r_pre_post_nexp[row_idx_map]))
     } else rep(NA_real_, n)
@@ -14285,8 +14472,9 @@
       # a within-group d or g reported by the study is returned on the requested
       # standardizer whatever the one it was computed with (converted with r if needed)
       "paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group",
-      # the t or F that compares the changes of the two groups (d_z under morris_dz)
-      .change_t_routes()
+      # the t or F that compares the changes of the two groups (d_z under morris_dz), and the z
+      # of a Mann-Whitney test of the changes, read as that t
+      .change_t_routes(), "mann_whitney_z_change"
     )
     # A row is on the change-SD metric iff it used a change-eligible method AND its
     # effective standardizer is morris_dz (a means_sd_pre_post row on bonett/d_rm is
@@ -14343,8 +14531,9 @@
     pooled_capable_methods <- c(
       "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
       "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
-      # a t or F that compares the changes of the two groups always pools one SD of the change
-      .change_t_routes()
+      # a t or F that compares the changes of the two groups always pools one SD of the change, as
+      # the z of a Mann-Whitney test of the changes read as that t
+      .change_t_routes(), "mann_whitney_z_change"
     )
     valid_idx <- which(!is.na(info_used) & nchar(info_used) > 0 & !is.na(es))
     # P25: under pool_sd = TRUE the per-arm fallback contradicts the user's explicit
@@ -14401,7 +14590,7 @@
   for (i in seq_len(n)) f_change_t_pool[[i]] <- character(0)
   if (isTRUE(opts$enable_cross_row) && measure %in% c("d", "g") &&
       !is.null(info_used) && !isTRUE(pool_sd)) {
-    pooled_only_methods <- .change_t_routes()
+    pooled_only_methods <- c(.change_t_routes(), "mann_whitney_z_change")
     # the routes that standardize each group by its own SD under pool_sd = FALSE
     per_arm_methods <- c(
       "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
@@ -14419,21 +14608,44 @@
       for (i in gsel) {
         if (!info_used[i] %in% pooled_only_methods) next
         msuf <- .method_suffix(info_used[i])
+        # (the z of a Mann-Whitney test of the changes is read as the t of the changes it gives)
+        what <- if (identical(info_used[i], "mann_whitney_z_change")) {
+          "a Mann-Whitney test comparing the two groups' changes"
+        } else "a t or F comparing the two groups' changes"
         f_change_t_pool[[i]] <- if (has_per_arm) {
           paste0(
-            "[INFO] Pooled standardizer: a t or F comparing the two groups' changes does not ",
+            "[INFO] Pooled standardizer: ", what, " does not ",
             "identify the SD of each group", msuf, ", so this row divides the difference by ",
             "one SD pooled across the groups, while other rows in this pool standardize each ",
             "group by its own SD (pool_sd = FALSE). The two constructions coincide only when a ",
             "study's group SDs are equal", gtxt)
         } else {
           paste0(
-            "[INFO] Pooled standardizer: a t or F comparing the two groups' changes does not ",
+            "[INFO] Pooled standardizer: ", what, " does not ",
             "identify the SD of each group", msuf, ", so this row divides the difference by ",
             "one SD pooled across the groups although pool_sd = FALSE. The two constructions ",
             "coincide only when a study's group SDs are equal", gtxt)
         }
       }
+    }
+  }
+
+  # E16: an effect size from a rank test (decision 6 a of the maintainer, 2026-11-25). The d of the
+  # ranks equals the d of the scores only under normal scores: it is larger when the scores are
+  # skewed or heavy-tailed, smaller for a large effect when the groups differ much in size, and
+  # slightly smaller when many scores are tied and the z was not corrected for them
+  # (audit/2026-11-25-mann-whitney/mesure_01_simulation.txt). The figures stay in that folder, the
+  # message says it in words. On every row whose route is one of .mann_whitney_routes(), under the
+  # measures they give.
+  f_rank <- vector("list", n)
+  for (i in seq_len(n)) f_rank[[i]] <- character(0)
+  if (!is.null(info_used) && measure %in% .mann_whitney_measures()) {
+    for (i in which(as.character(info_used) %in% .mann_whitney_routes() & !is.na(es))) {
+      f_rank[[i]] <- paste0(
+        "[INFO] Effect size from a rank test", .method_suffix(info_used[i]), ": the conversion ",
+        "assumes normal scores, so it overstates the effect when the scores are skewed or ",
+        "heavy-tailed, and understates a large effect when the groups differ much in size or ",
+        "when many scores are tied")
     }
   }
 
@@ -14745,11 +14957,26 @@
       b <- if (is.null(max_info_vec)) NA_character_ else rt5(max_info_vec[i])
       !is.na(a) && !is.na(b) && grepl("^med_", a) && grepl("^med_", b)
     }
+    # A route of a rank test is opposed to another route only where its test is significant at 5%,
+    # read on the |z| the route read (.mann_whitney_significant(), decision 6 c of the maintainer,
+    # 2026-11-25): below it the sign of the ranks and that of the means disagree by chance. Without
+    # the record (a direct call) such a pair is not read.
+    rank_e5 <- function(i) {
+      for (rt in c(if (is.null(min_info_vec)) NA_character_ else as.character(min_info_vec[i]),
+                   if (is.null(max_info_vec)) NA_character_ else as.character(max_info_vec[i]))) {
+        if (is.na(rt) || !rt %in% .mann_whitney_routes()) next
+        z <- if (is.null(mann_whitney_z) || !rt %in% names(mann_whitney_z) || is.na(row_idx_map[i])) {
+          NA_real_
+        } else mann_whitney_z[[rt]][row_idx_map[i]]
+        if (!.mann_whitney_significant(z)) return(TRUE)
+      }
+      FALSE
+    }
     if (min_es_col %in% colnames(res) && max_es_col %in% colnames(res)) {
       min_es <- suppressWarnings(as.numeric(as.character(res[[min_es_col]])))
       max_es <- suppressWarnings(as.numeric(as.character(res[[max_es_col]])))
       for (i in seq_len(n)) {
-        if (!med_e5(i) && !is.na(min_es[i]) && !is.na(max_es[i]) &&
+        if (!med_e5(i) && !rank_e5(i) && !is.na(min_es[i]) && !is.na(max_es[i]) &&
             is.finite(min_es[i]) && is.finite(max_es[i]) &&
             min_es[i] < null_ref && max_es[i] > null_ref &&
             e5_dist(min_es[i], if (is.null(min_se_vec)) NA_real_ else min_se_vec[i], i,
@@ -14817,7 +15044,7 @@
                          "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
       v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")
   }, character(1))

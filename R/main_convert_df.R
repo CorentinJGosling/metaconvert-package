@@ -31,7 +31,8 @@
 #' @param es_selected Rule that chooses the main effect size of a row when several
 #'   methods give one. `"auto"` (the default) and `"hierarchy"` take the first method
 #'   of a hierarchy (see Details). `"minimum"` and `"maximum"` take the smallest or the
-#'   largest effect size
+#'   largest effect size. They read a Mann-Whitney test only on a row where no other method
+#'   gives the effect size, as the hierarchy does
 #' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
 #'   `"tetrachoric"` is available (see Details)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio,
@@ -48,9 +49,9 @@
 #' @param pre_post_to_smd Formula that standardizes a pre-post change, `"bonett"` (the
 #'   default), `"morris_drm"` (also `"cooper"`), `"morris_dz"` or `"morris_dav"` (see
 #'   [es_from_means_sd_pre_post()]). Mean changes, paired statistics, within-group d or g
-#'   values and a t or F comparing the changes of the two groups carry no separate pre and
-#'   post SDs. For these rows, `"bonett"` and `"morris_dav"` are replaced by `"cooper"`,
-#'   with a message
+#'   values, and a t, an F or a Mann-Whitney z comparing the changes of the two groups
+#'   carry no separate pre and post SDs. For these rows, `"bonett"` and `"morris_dav"` are
+#'   replaced by `"cooper"`, with a message
 #' @param pool_sd Standardization of the pre/post means and the mean changes of two
 #'   groups. With `FALSE` (the default), the change of each arm is divided by the SD of
 #'   that arm before the difference. With `TRUE`, the difference is divided by one SD
@@ -221,7 +222,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 82 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 86 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -252,6 +253,8 @@
 #' 15. Phi/chi-square value
 #' 16. Adjusted (ANCOVA) estimates
 #' 17. User's input adjusted effect size value
+#' 18. Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+#'     difference)
 #'
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. User's input effect size value
@@ -271,6 +274,8 @@
 #' 14. Contingency table
 #' 15. Correlation coefficients
 #' 16. Phi/chi-square value
+#' 17. Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+#'     difference)
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
 #' 1. User's input adjusted effect size value
@@ -282,6 +287,8 @@
 #' 7. Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 #' 8. Estimated marginal means from ANCOVA extracted from a plot
 #' 9. Then the crude inputs, in the order of the crude hierarchy (its items 1 to 15)
+#' 10. Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+#'     difference)
 #'
 #' Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
 #' recover it from a standard error, an interval or a test statistic. When the covariate
@@ -302,8 +309,9 @@
 #'     reported by the study, and mean changes (items 9 to 11 of the crude SMD
 #'     hierarchy)
 #' 11.	Adjusted (ANCOVA) estimates
+#' 12.	Mann-Whitney test statistics, then the z of such a test on the changes
 #'
-#' The inputs of items 8, 10 and 11 give an odds ratio through their standardized
+#' The inputs of items 8, 10, 11 and 12 give an odds ratio through their standardized
 #' mean difference.
 #'
 #' #### Risk Ratio (\code{measure=c("rr")})
@@ -339,6 +347,7 @@
 #' 15. Mean change values, then the t or F comparing the changes of the two groups
 #' 16. User's input adjusted effect size value
 #' 17. Adjusted (ANCOVA) estimates
+#' 18. Mann-Whitney test statistics, then the z of such a test on the changes
 #'
 #' #### Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})
 #' 1. User's input effect size value
@@ -463,7 +472,7 @@
 #' The function returns an object of class `metaConvert`. It is a list with one data
 #' frame per calculation method of the requested measure.
 #'
-#' The list holds 82 data frames for the SMD, MD, correlation, OR and RR families, and
+#' The list holds 86 data frames for the SMD, MD, correlation, OR and RR families, and
 #' down to two for hr, alpha, omega and icc.
 #'
 #' The columns of these data frames are described in [metaConvert-package]. Pass the
@@ -1663,7 +1672,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       "paired_t_pval_exp", "paired_t_pval_nexp",
       "paired_f_pval_exp", "paired_f_pval_nexp",
       # the t or F that compares the changes of the two groups carries no pre/post SDs either
-      "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval"
+      "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+      # nor the z of a Mann-Whitney test of the changes
+      "mann_whitney_z_change"
     )
     # a within-group d or g reported by the study carries no pre/post SDs either
     .coerced_pd_cols <- intersect(c("paired_d_exp", "paired_d_nexp",
@@ -2038,6 +2049,33 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
 
     smd_to_cor = smd_to_cor, reverse_anova_f_change_pval = reverse_anova_f_change_pval,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  # The z, U and p-value of a Mann-Whitney test of two groups, and the z of such a test on the
+  # changes of the two groups (R/es_from_MANN_WHITNEY.R). Their sign comes from the reverse_*
+  # column alone. The z of the changes goes through es_from_student_t_change(), so it takes the
+  # standardizer of the change routes.
+  es_mann_whitney_z <- with(x, es_from_mann_whitney_z(
+    mann_whitney_z = mann_whitney_z, n_exp = n_exp, n_nexp = n_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var,
+    reverse_mann_whitney_z = reverse_mann_whitney_z
+  ))
+  es_mann_whitney_u <- with(x, es_from_mann_whitney_u(
+    mann_whitney_u = mann_whitney_u, n_exp = n_exp, n_nexp = n_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var,
+    reverse_mann_whitney_u = reverse_mann_whitney_u
+  ))
+  es_mann_whitney_pval <- with(x, es_from_mann_whitney_pval(
+    mann_whitney_pval = mann_whitney_pval, n_exp = n_exp, n_nexp = n_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var,
+    reverse_mann_whitney_pval = reverse_mann_whitney_pval,
+    mann_whitney_pval_exact = mann_whitney_pval_exact
+  ))
+  es_mann_whitney_z_change <- with(x, es_from_mann_whitney_z_change(
+    mann_whitney_z_change = mann_whitney_z_change, n_exp = n_exp, n_nexp = n_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_mann_whitney_z_change = reverse_mann_whitney_z_change,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
   ))
   # ANOVA, Student t-test  ----------------------------------------------
@@ -2559,6 +2597,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                            es_student_t_change_pval = es_student_t_change_pval,
                            es_anova_f_change_pval = es_anova_f_change_pval)
 
+  # The z, U and p-value of a Mann-Whitney test, then its z on the changes. They are placed
+  # after every other route that gives the measure, USER_adjusted included, so that a rank test
+  # never passes before a parametric route of its row (decision 4 of the maintainer, 2026-11-25),
+  # and no row that had an estimate before these routes existed changes it.
+  mann_whitney_list_L34 = list(es_mann_whitney_z = es_mann_whitney_z,
+                               es_mann_whitney_u = es_mann_whitney_u,
+                               es_mann_whitney_pval = es_mann_whitney_pval,
+                               es_mann_whitney_z_change = es_mann_whitney_z_change)
+
   es_cohen_d_adj_L17 = list(es_cohen_d_adj = es_cohen_d_adj)
   ancova_adjusted_list_L18 = list(es_ancova_t = es_ancova_t,
                                   es_ancova_f = es_ancova_f,
@@ -2660,6 +2707,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   VAR = var_list_L6
 
+  # the routes of a rank test, last (see mann_whitney_list_L34)
+  RANK = mann_whitney_list_L34
+
 
   if (es_selected == "auto") {
     if (measure %in% c("d", "g", "md")) {
@@ -2674,6 +2724,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
         res = c(USER_crude, SMD_post, SMD_paired, OR,
                 CONT, COR, PHI, SMD_adjusted,
                 USER_adjusted,
+                RANK,
                 #not used
                 RR, RD_stand, IRR, VAR)
 
@@ -2682,12 +2733,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                 USER_crude, SMD_post,
                 SMD_paired, OR, CONT, COR,
                 PHI,
+                RANK,
                 #not used
                 RR, RD_stand, IRR, VAR)
       } else if (selection_auto == "paired") {
         res = c(USER_crude, SMD_paired, SMD_post, SMD_adjusted,
                 USER_adjusted, OR, CONT, COR,
                 PHI,
+                RANK,
                 #not used
                 RR, RD_stand, IRR, VAR)
       } else {
@@ -2701,6 +2754,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       # maintainer's decision Q11 A keeps them). The order is unchanged.
       res = c(USER_crude, OR, CONT, RR, RD_stand, PHI, COR, SMD_post, USER_adjusted,
               SMD_paired, SMD_adjusted,
+              RANK,
               #not used
               IRR, VAR)
 
@@ -2709,14 +2763,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               #not used
               SMD_post, SMD_paired,
               COR, SMD_adjusted,
-              IRR, VAR)
+              IRR, VAR, RANK)
 
     } else if (measure %in% c("logirr", "irr")) {
       res = c(USER_crude, IRR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR,
               CONT, COR, PHI, SMD_adjusted,
-              RR, RD_stand, VAR)
+              RR, RD_stand, VAR, RANK)
 
     } else if (measure %in% c("loghr", "hr")) {
       # HR: user input only
@@ -2726,13 +2780,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
-              VAR)
+              VAR, RANK)
 
     } else if (measure %in% c("rd")) {
       res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
-              VAR)
+              VAR, RANK)
 
     } else if (measure %in% c("r", "z")) {
       # As for the SMD family, OR and the raw 2x2 (CONT) are the sole gateway
@@ -2743,6 +2797,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, COR, CONT, OR, PHI, SMD_post,
               SMD_paired, USER_adjusted,
               SMD_adjusted,
+              RANK,
               #not used
               RR, RD_stand, IRR, VAR)
 
@@ -2752,7 +2807,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, VAR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
-              RR, IRR)
+              RR, IRR, RANK)
 
     } else if (measure %in% c("dw", "gw", "mdw")) {
       res = c(USER_crude, within_group_list_L25)
@@ -2799,6 +2854,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       # over a reconstructed 2x2. SMD_paired and SMD_adjusted produce an OR (see auto).
       res = c(USER_crude, OR, CONT, RR, RD_stand, PHI, COR, SMD_post, USER_adjusted,
               SMD_paired, SMD_adjusted,
+              RANK,
               #not used
               IRR, VAR)
     } else if (measure %in% c("logrr", "rr")) {
@@ -2807,19 +2863,19 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               #not used
               SMD_post, SMD_paired,
               COR, SMD_adjusted,
-              IRR, VAR)
+              IRR, VAR, RANK)
     } else if (measure %in% c("logirr", "irr")) {
       res = c(USER_crude, IRR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR,
               CONT, COR, PHI, SMD_adjusted,
-              RR, RD_stand, VAR)
+              RR, RD_stand, VAR, RANK)
     } else if (measure %in% c("nnt", "rd")) {
       # Ratio-family targets: RD_stand is a legitimate source (RD -> OR/RR/NNT).
       res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
-              VAR)
+              VAR, RANK)
     } else if (measure %in% c("r", "z")) {
       # OR and the raw 2x2 are the sole gateway into the correlation family;
       # RD_stand stays #not used (RD -> r/z not identified without an assumed
@@ -2827,6 +2883,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, COR, CONT, OR, PHI, SMD_post,
               SMD_paired, USER_adjusted,
               SMD_adjusted,
+              RANK,
               #not used
               RR, RD_stand, IRR, VAR)
     } else if (measure %in% c("logvr", "logcvr")) {
@@ -2835,7 +2892,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, VAR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
-              RR, IRR)
+              RR, IRR, RANK)
     } else {
       # d/g/md targets. selection_auto (crude/adjusted/paired) does not apply
       # outside es_selected = "auto", so the crude ordering is used. OR and the
@@ -2845,6 +2902,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, SMD_post, SMD_paired, OR,
               CONT, COR, PHI, SMD_adjusted,
               USER_adjusted,
+              RANK,
               #not used
               RR, RD_stand, IRR, VAR)
     }
@@ -2881,6 +2939,16 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   if (warning_reverse & verbose) {
     warning("When you enter input data that cannot be negative (F-test, eta-squared, p-value, or chi-square values), do not forget to properly set up the direction of the generated effect size using the corresponding reverse_* column.")
   }
+  # A rank test gives its effect size without a sign whatever the sign of the z printed (decision 3
+  # of the maintainer, 2026-11-25): its own reminder, so that the one above stays as it was for the
+  # rows without a rank test
+  .rank_dir <- any(vapply(mann_whitney_list_L34, function(df) {
+    cols <- grep("ci_lo", names(df), value = TRUE)
+    length(cols) > 0 && any(!is.na(as.matrix(df[cols])))
+  }, logical(1)))
+  if (.rank_dir && verbose && measure %in% .mann_whitney_measures()) {
+    warning("The sign of a Mann-Whitney z, U or p-value is not read: do not forget to properly set up the direction of the generated effect size using the corresponding reverse_* column.")
+  }
   expected_length <- if (measure %in% c("dw", "gw", "mdw")) {
     11
   } else if (measure == "prop") {
@@ -2892,7 +2960,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    82
+    86
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you trigerred a bug, please contact cgosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
@@ -2981,6 +3049,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   if (length(.sign_conf) == nrow(x) && measure %in% .change_t_measures()) {
     for (i in which(.sign_conf %in% TRUE)) .add_issue(i, .change_sign_conflict_msg(x, i))
   }
+  # A significant rank test whose medians (else means, else mean changes) go the other way
+  # (decision 3 of the maintainer, 2026-11-25): read on what the routes returned, under the
+  # measures they give. The data are kept.
+  .mw_sign <- .mann_whitney_sign_notes(res, x, measure)
+  for (k in seq_len(nrow(.mw_sign))) .add_issue(.mw_sign$row[k], .mw_sign$note[k])
   # The routes of a complete input that give the row no estimate of the measure requested, for a
   # cause the input names (a group of 2 under a g, a 2x2 table with an empty cell under r or z, a
   # partial correlation without degrees of freedom under zp, a null effect under nnt, a risk of
@@ -2991,7 +3064,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   .no_est <- .no_estimate_record(
     res, x, measure, split_adjusted,
     single = vapply(within_group_list_L25, .frame_method, character(1)),
-    two = vapply(SMD_paired, .frame_method, character(1)),
+    # (the z of a Mann-Whitney test of the changes goes through the pooled kernel of the change
+    # routes, which corrects each group by J(n - 1) under g)
+    two = c(vapply(SMD_paired, .frame_method, character(1)),
+            .frame_method(es_mann_whitney_z_change)),
     bad_row = .method_bad_row, exp = exp, sum_withdrawn = .sum_duplicate)
   # (one note per row: the routes of one table, the 2x2 and the 2x2_sum, share theirs. An empty cell
   # is one property of one table, whichever of its writings a route read, the cells, the cases
@@ -3063,6 +3139,18 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     v <- attr(es, "table_empty_cell")
     if (length(v) == nrow(x)) as.logical(v) else rep(NA, nrow(x))
   }
+  # the |z| each route of a rank test read on each row of the data (NA where it gives no estimate),
+  # one column per route, named as its info_used: summary()'s checks read whether the test is
+  # significant there (.mann_whitney_significant(), decision 6 c of the maintainer, 2026-11-25).
+  # Absent on an object of an earlier version.
+  .abs_z_read <- function(es) {
+    v <- attr(es, "abs_z")
+    if (length(v) == nrow(x)) as.numeric(v) else rep(NA_real_, nrow(x))
+  }
+  attr(res, "mann_whitney_z") <- data.frame(
+    mann_whitney_z = .abs_z_read(es_mann_whitney_z), mann_whitney_u = .abs_z_read(es_mann_whitney_u),
+    mann_whitney_pval = .abs_z_read(es_mann_whitney_pval),
+    mann_whitney_z_change = .abs_z_read(es_mann_whitney_z_change))
   attr(res, "table_empty_cell") <- data.frame(phi = .tec_read(es_phi),
                                               chisq = .tec_read(es_chisq),
                                               chisq_pval = .tec_read(es_chisq_pval))

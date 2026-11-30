@@ -169,7 +169,11 @@ test_that("a namespaced call to an internal is seeded too", {
   # 12 files since the broad audit of 59f8bb0 (hC-08): the bound of phi reads the margins of
   # the 2x2 table through the rule the routes read (.complete_margins(), in
   # internal_or_rr_fit.R), so that file is a genuine dependency too.
-  expect_lt(length(.pkg_files_for(s10)), 13L)
+  # 13 files since the Mann-Whitney batch (2026-11-29): the input checks read the bounds of a
+  # Mann-Whitney statistic through the function the routes read (.mann_whitney_z_bounds() and
+  # .mann_whitney_z_zone(), in es_from_MANN_WHITNEY.R; decision 7 of the maintainer), so that file is
+  # a genuine dependency too.
+  expect_lt(length(.pkg_files_for(s10)), 14L)
 
   # Study 01's arithmetic does not depend on the flag layer.
   s1 <- .study_file_for("01a_smd_to_cor_r_nrep1000.csv")

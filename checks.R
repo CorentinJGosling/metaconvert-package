@@ -245,7 +245,13 @@ PKG_ROOT <- .check_package_root()
 ## nouvelles, dont celui des tailles, +64), archived 7378 (+12, les boucles de test-guidance.R sur
 ## la table des routes), sims 1843 + l'echec de fraicheur attendu (+18, le bloc du noyau poole de
 ## test-prepost-kernel-coverage.R). Voir audit/2026-11-24-change-t/repins.md.
-BASELINE <- c(main = 28026L, archived = 7378L, sims = 1844L)
+## 2026-11-29, lot Mann-Whitney (z, U et p-value d'un test de Mann-Whitney, z sur les changements) :
+## main 29140 (+1114 : test-mann-whitney-routes.R, test-mann-whitney-pipeline.R, les balayages qui
+## lisent les quatre routes nouvelles, dont celui des tailles, et deux regles du balayage de parite),
+## archived 7390 (+12, les boucles de test-guidance.R sur la table des routes), sims 1849 + l'echec de
+## fraicheur attendu (+6, le noyau poole et le compte des routes de test-prepost-kernel-coverage.R).
+## Voir audit/2026-11-25-mann-whitney/repins.md.
+BASELINE <- c(main = 29577L, archived = 7390L, sims = 1850L)
 
 
 .report <- function(label, r, key = NULL) {

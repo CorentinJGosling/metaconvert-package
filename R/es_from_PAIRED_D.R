@@ -146,8 +146,8 @@
                        c(es_nm, "n_exp", "paired_d_type", "r_pre_post_exp", rev_nm))
   a <- .recycle_rows(a, .n_rows(es, n_exp, paired_d_type, r_pre_post_exp, reverse), fn)
   es <- a[[1]]; n_exp <- a[[2]]; r_pre_post_exp <- a[[4]]
-  reverse <- as.logical(a[[5]])
-  reverse[is.na(reverse)] <- FALSE
+  # a flag given as text is read as convert_df() reads its cell (yC-01, 2026-11-29)
+  reverse <- .read_flag_argument(a[[5]], rev_nm, fn)
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
   pre_post_to_smd <- .validate_paired_d_method(pre_post_to_smd, fn)
@@ -183,8 +183,8 @@
                                 r_pre_post_exp, r_pre_post_nexp, reverse), fn)
   es_exp <- a[[1]]; es_nexp <- a[[2]]; n_exp <- a[[3]]; n_nexp <- a[[4]]
   r_pre_post_exp <- a[[6]]; r_pre_post_nexp <- a[[7]]
-  reverse <- as.logical(a[[8]])
-  reverse[is.na(reverse)] <- FALSE
+  # a flag given as text is read as convert_df() reads its cell (yC-01, 2026-11-29)
+  reverse <- .read_flag_argument(a[[8]], rev_nm, fn)
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
   r_pre_post_nexp[is.na(r_pre_post_nexp)] <- 0.8
 

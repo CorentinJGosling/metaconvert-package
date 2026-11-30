@@ -31,6 +31,8 @@ V <- list(
   md = 2, md_sd = 3.1, md_se = .63, md_ci_lo = .77, md_ci_up = 3.23, md_pval = .002,
   student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06, etasq_adj = .07,
   student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
+  # the statistics of a Mann-Whitney test of two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
+  mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
   pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
   cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
   ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2, ancova_md_pval = .002,
@@ -192,6 +194,45 @@ test_that("direction sweep: a vector flag c(TRUE, FALSE) gives each row its own 
     }
   }
   expect_gt(n_pairs, 180)
+  expect_identical(problems, character(0))
+})
+
+test_that("direction sweep: a flag given as text never gives the other direction (yC-01)", {
+  # The vocabulary of the logical columns ("yes", "no", ...), given to a route in a direct call:
+  # "yes" gives what TRUE gives, or no estimate; "no" gives what FALSE gives, or no estimate.
+  # Never the other direction in silence (yC-01 of the verification of the change-t and
+  # Mann-Whitney batches, 2026-11-29: eighteen flags read "yes" as FALSE)
+  n_flags <- 0L
+  n_read <- 0L
+  problems <- character(0)
+  for (fn in routes) {
+    fm <- names(formals(get(fn, envir = ns)))
+    rev <- grep("^reverse", fm, value = TRUE)
+    if (!length(rev)) next
+    a <- V[intersect(names(V), fm)]
+    for (r in rev) a[[r]] <- FALSE
+    for (r in rev) {
+      aT <- a; aT[[r]] <- TRUE
+      bF <- call1(fn, a); bT <- call1(fn, aT)
+      est <- est_of(bF)
+      if (!length(est)) est <- intersect("prop", names(bF))
+      same <- function(b, ref) all(vapply(est, function(k) eqv(ref[[k]][1], b[[k]][1]), logical(1)))
+      if (same(bT, bF)) next
+      n_flags <- n_flags + 1L
+      for (txt in c("yes", "no")) {
+        aX <- a; aX[[r]] <- txt
+        bX <- tryCatch(call1(fn, aX), error = function(e) NULL)
+        if (is.null(bX) || all(vapply(est, function(k) is.na(bX[[k]][1]), logical(1)))) next
+        want <- if (txt == "yes") bT else bF
+        if (!same(bX, want)) problems <- c(problems, sprintf("%s %s = '%s'", fn, r, txt))
+        if (txt == "yes") n_read <- n_read + 1L
+      }
+    }
+  }
+  expect_gt(n_flags, 90)
+  # the routes that read the vocabulary: the eight of the two batches, the four of a paired d or
+  # g, the paired t p-value and the paired F
+  expect_gte(n_read, 18)
   expect_identical(problems, character(0))
 })
 

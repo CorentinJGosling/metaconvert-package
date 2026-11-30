@@ -496,8 +496,9 @@
   x[, paste0("n_estimations", suffix)] <- ncol(df_value_min_max) - rowSums(is.na(df_value_min_max))
 
   # This is for min_** and max_***
-  col_min <- apply(df_value_min_max, 1, function(x) which.min(x)[1])
-  col_max <- apply(df_value_min_max, 1, function(x) which.max(x)[1])
+  .minmax_cols <- function(v_mm, lo_mm) {
+  col_min <- apply(v_mm, 1, function(x) which.min(x)[1])
+  col_max <- apply(v_mm, 1, function(x) which.max(x)[1])
 
   # `col_min == col_max` means the point estimates cannot separate the routes:
   # either a single route is available, or several returned the SAME value (e.g.
@@ -516,16 +517,51 @@
   # point estimate, so a tie is never broken in favour of a route whose value was
   # nulled above.
   cols_equal = which(col_min == col_max)
-  if (length(cols_equal) > 0 && ncol(df_ci_lo_min_max) > 1) {
+  if (length(cols_equal) > 0 && ncol(lo_mm) > 1) {
     # drop = FALSE keeps the matrix/data.frame shape when df_ci_lo_min_max
     # has 1 column (e.g. measure = "hr" with only user_input_crude),
     # which otherwise collapses to a vector and breaks apply().
-    ci_lo_usable <- data.frame(df_ci_lo_min_max)[cols_equal, , drop = FALSE]
-    ci_lo_usable[is.na(data.frame(df_value_min_max)[cols_equal, , drop = FALSE])] <- NA
+    ci_lo_usable <- data.frame(lo_mm)[cols_equal, , drop = FALSE]
+    ci_lo_usable[is.na(data.frame(v_mm)[cols_equal, , drop = FALSE])] <- NA
     tie_min <- apply(ci_lo_usable, 1, function(x) which.min(x)[1])
     tie_max <- apply(ci_lo_usable, 1, function(x) which.max(x)[1])
     col_min[cols_equal] <- ifelse(is.na(tie_min), col_min[cols_equal], tie_min)
     col_max[cols_equal] <- ifelse(is.na(tie_max), col_max[cols_equal], tie_max)
+  }
+  list(min = col_min, max = col_max)
+  }
+  mm_cols <- .minmax_cols(df_value_min_max, df_ci_lo_min_max)
+  col_min <- mm_cols$min
+  col_max <- mm_cols$max
+  # The ends that es_selected = "minimum" / "maximum" selects. A rank test gives the d of the
+  # ranks, another estimand once the scores are skewed, so there, as in the hierarchy, its route
+  # is read only on a row where no other route gives the measure (yD-03 of the verification of
+  # the change-t and Mann-Whitney batches, 2026-11-29: under "minimum" a z of 0.11 beside the
+  # means of the same row replaced g = 0.091 by -0.027). The min_* / max_* columns keep every
+  # route, as the checks read them.
+  sel_min <- col_min
+  sel_max <- col_max
+  rank_col <- as.character(df_info_min_max[1, ]) %in% .mann_whitney_routes()
+  if (main_es && es_selected %in% c("minimum", "maximum") && any(rank_col) && !all(rank_col)) {
+    v_sel <- as.matrix(df_value_min_max)
+    lo_sel <- as.matrix(df_ci_lo_min_max)
+    other <- rowSums(!is.na(v_sel[, !rank_col, drop = FALSE])) > 0
+    if (any(other)) {
+      v_sel[other, rank_col] <- NA
+      lo_sel[other, rank_col] <- NA
+      sel_cols <- .minmax_cols(v_sel, lo_sel)
+      sel_min[other] <- sel_cols$min[other]
+      sel_max[other] <- sel_cols$max[other]
+    }
+  }
+  .end_vals <- function(cols) {
+    at <- function(df) vapply(seq_along(cols), function(i)
+      if (is.na(cols[i])) NA_real_ else as.numeric(as.character(df[i, cols[i]])), numeric(1))
+    list(es = at(df_value_min_max), se = at(df_se_min_max), lo = at(df_ci_lo_min_max),
+         up = at(df_ci_up_min_max),
+         info = vapply(seq_along(cols), function(i)
+           if (is.na(cols[i])) NA_character_ else as.character(df_info_min_max[i, cols[i]]),
+           character(1)))
   }
 
   for (i in 1:length(col_min)) {
@@ -706,20 +742,17 @@
   # per comparison, which silently shrinks the pooled SE by ~sqrt(k)).
   if (!main_es) {
     x[, paste0("es_selected", suffix)] <- "no selection"
-  } else if (es_selected == "minimum") {
-    x[, paste0("es_selected", suffix)] <- "minimum"
-    x[, paste0("es", suffix)] <- x[, paste0("min_es_value", suffix)]
-    x[, paste0("se", suffix)] <- x[, paste0("min_es_se", suffix)]
-    x[, paste0("es_ci_lo", suffix)] <- x[, paste0("min_es_ci_lo", suffix)]
-    x[, paste0("es_ci_up", suffix)] <- x[, paste0("min_es_ci_up", suffix)]
-    x[, paste0("info_used", suffix)] <- x[, paste0("min_info", suffix)]
-  } else if (es_selected == "maximum") {
-    x[, paste0("es_selected", suffix)] <- "maximum"
-    x[, paste0("es", suffix)] <- x[, paste0("max_es_value", suffix)]
-    x[, paste0("se", suffix)] <- x[, paste0("max_es_se", suffix)]
-    x[, paste0("es_ci_lo", suffix)] <- x[, paste0("max_es_ci_lo", suffix)]
-    x[, paste0("es_ci_up", suffix)] <- x[, paste0("max_es_ci_up", suffix)]
-    x[, paste0("info_used", suffix)] <- x[, paste0("max_info", suffix)]
+  } else if (es_selected %in% c("minimum", "maximum")) {
+    # the end of each row, read by row_id (x was reordered by the merges above; row_id is
+    # seq_len(nrow(x)) on entry, asserted above, so it indexes the frames of the routes)
+    end <- .end_vals(if (es_selected == "minimum") sel_min else sel_max)
+    rid_sel <- as.integer(as.character(x$row_id))
+    x[, paste0("es_selected", suffix)] <- es_selected
+    x[, paste0("es", suffix)] <- end$es[rid_sel]
+    x[, paste0("se", suffix)] <- end$se[rid_sel]
+    x[, paste0("es_ci_lo", suffix)] <- end$lo[rid_sel]
+    x[, paste0("es_ci_up", suffix)] <- end$up[rid_sel]
+    x[, paste0("info_used", suffix)] <- end$info[rid_sel]
   } else {
     x[, paste0("es_selected", suffix)] <- "hierarchy"
   }

@@ -177,9 +177,10 @@ test_that("the justified divergences are exactly the pre_post_to_smd family", {
   expect_true(all(d$its_default == "cooper"))
   # 13 of them at the time of writing: mean-change and paired routes. The four routes of a t
   # or F comparing the changes of two groups (2026-11-28) belong to the family: they hand
-  # their statistic to the mean-change route and take its two standardizers
-  expect_gte(nrow(d), 17L)
-  expect_true(all(grepl("mean_change|paired|^es_from_(student_t|anova_f)_change", d$fn)))
+  # their statistic to the mean-change route and take its two standardizers, and so does the z of
+  # a Mann-Whitney test of the changes (2026-11-29), which hands the t it gives to them
+  expect_gte(nrow(d), 18L)
+  expect_true(all(grepl("mean_change|paired|^es_from_(student_t|anova_f)_change|^es_from_mann_whitney_z_change$", d$fn)))
 })
 
 test_that("each justified divergence really does refuse convert_df()'s default", {
