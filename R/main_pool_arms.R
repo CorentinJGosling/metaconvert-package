@@ -623,8 +623,12 @@ pool_arms <- function(x,
     "pt_bis_r", "pt_bis_r_pval",
     # the t or F that compares the changes of the two groups
     "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+    # the difference of the mean changes of the two groups, and a d or g of their changes
+    "md_change", "md_change_se", "md_change_ci_lo", "md_change_ci_up", "md_change_pval",
+    "cohen_d_change", "hedges_g_change",
     # the statistics of a Mann-Whitney test of the two groups
     "mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change",
+    "mann_whitney_u_change", "mann_whitney_pval_change",
     # ANCOVA
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md", "ancova_md_sd", "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up",
@@ -676,7 +680,7 @@ pool_arms <- function(x,
   unique(c(unlist(.pool_cols("exp"), use.names = FALSE),
            unlist(.pool_cols("nexp"), use.names = FALSE),
            "n_sample", "n_cases", "n_controls", "baseline_risk", "baseline_rate",
-           "n_cov_ancova", "hedges_g"))
+           "n_cov_ancova", "hedges_g", "hedges_g_change"))
 }
 
 # These columns read as convert_df() reads them (.check_data()): a factor by its labels, the
@@ -2466,6 +2470,14 @@ pool_arms <- function(x,
       ok_g <- is.finite(jg_ratio)
       grp[["hedges_g"]][ok_g] <- grp[["hedges_g"]][ok_g] * jg_ratio[ok_g]
     }
+    # and for a Hedges' g of the changes of the two groups, corrected by J on the same
+    # n_exp + n_nexp - 2 degrees of freedom (es_from_hedges_g_change()); a Cohen's d of the
+    # changes is kept (2026-12-01)
+    if ("hedges_g_change" %in% colnames(grp)) {
+      jg_ratio <- suppressWarnings(.d_j(n_own + n_new - 2) / .d_j(n_own + n_shared - 2))
+      ok_g <- is.finite(jg_ratio)
+      grp[["hedges_g_change"]][ok_g] <- grp[["hedges_g_change"]][ok_g] * jg_ratio[ok_g]
+    }
 
     # The shared arm's quantiles themselves cannot be carried past the split: the median
     # routes estimate its SD as IQR / eta(n) and range / xi(n), and (median + range) its
@@ -2575,8 +2587,12 @@ pool_arms <- function(x,
     "student_t", "student_t_pval", "anova_f", "anova_f_pval", "pt_bis_r_pval",
     # (the t or F that compares the changes of the two groups reads both group sizes too)
     "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+    # (and so does the dispersion of the difference of the mean changes, which is kept itself as
+    # md is: md_change, and a d of the changes, do not contain n)
+    "md_change_se", "md_change_ci_lo", "md_change_ci_up", "md_change_pval",
     # (and a Mann-Whitney statistic: its z, U and p-value depend on the two group sizes)
     "mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change",
+    "mann_whitney_u_change", "mann_whitney_pval_change",
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up", "ancova_md_pval",
     "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up", "or_pval",

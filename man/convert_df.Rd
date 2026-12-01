@@ -127,8 +127,9 @@ other methods keep the pooled SD, with a message}
 \item{pre_post_to_smd}{Formula that standardizes a pre-post change, \code{"bonett"} (the
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
 \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}). Mean changes, paired statistics, within-group d or g
-values, and a t, an F or a Mann-Whitney z comparing the changes of the two groups
-carry no separate pre and post SDs. For these rows, \code{"bonett"} and \code{"morris_dav"} are
+values, and a t, an F, a difference of the mean changes, a d or g, or a Mann-Whitney
+z, U or p-value comparing the changes of the two groups carry no separate pre and post
+SDs. For these rows, \code{"bonett"} and \code{"morris_dav"} are
 replaced by \code{"cooper"}, with a message}
 
 \item{r_pre_post}{Pre-post correlation used for rows without \code{r_pre_post_exp} or
@@ -219,7 +220,7 @@ effect only here}
 The function returns an object of class \code{metaConvert}. It is a list with one data
 frame per calculation method of the requested measure.
 
-The list holds 86 data frames for the SMD, MD, correlation, OR and RR families, and
+The list holds 93 data frames for the SMD, MD, correlation, OR and RR families, and
 down to two for hr, alpha, omega and icc.
 
 The columns of these data frames are described in \link{metaConvert-package}. Pass the
@@ -317,7 +318,7 @@ one of them is not read.
 
 \subsection{Hierarchy}{
 
-Up to 86 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 93 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 
@@ -340,14 +341,15 @@ range
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-\item Mean change values, then the t or F comparing the changes of the two groups
+\item Mean change values, then the t or F, the difference of the mean changes, and the d or
+g comparing the changes of the two groups
 \item Odds ratio value
 \item Contingency table
 \item Correlation coefficients
 \item Phi/chi-square value
 \item Adjusted (ANCOVA) estimates
 \item User's input adjusted effect size value
-\item Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+\item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
 }
 }
@@ -357,7 +359,8 @@ difference)
 \item User's input effect size value
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-\item Mean change values, then the t or F comparing the changes of the two groups
+\item Mean change values, then the t or F, the difference of the mean changes, and the d or
+g comparing the changes of the two groups
 \item SMD value
 \item Means at post-test
 \item ANOVA/Student's t-test/point biserial correlation
@@ -371,7 +374,7 @@ range
 \item Contingency table
 \item Correlation coefficients
 \item Phi/chi-square value
-\item Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+\item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
 }
 }
@@ -387,7 +390,7 @@ difference)
 \item Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 \item Estimated marginal means from ANCOVA extracted from a plot
 \item Then the crude inputs, in the order of the crude hierarchy (its items 1 to 15)
-\item Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+\item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
 }
 
@@ -412,7 +415,7 @@ standard error (Lai & Kelley, 2012).
 reported by the study, and mean changes (items 9 to 11 of the crude SMD
 hierarchy)
 \item Adjusted (ANCOVA) estimates
-\item Mann-Whitney test statistics, then the z of such a test on the changes
+\item Mann-Whitney test statistics, then those of such a test on the changes
 }
 
 The inputs of items 8, 10, 11 and 12 give an odds ratio through their standardized
@@ -456,10 +459,11 @@ range
 \item Post-test means extracted from a plot
 \item Pre-test+post-test means
 \item Paired ANOVA/t-test, and within-group d or g values reported by the study
-\item Mean change values, then the t or F comparing the changes of the two groups
+\item Mean change values, then the t or F, the difference of the mean changes, and the d or
+g comparing the changes of the two groups
 \item User's input adjusted effect size value
 \item Adjusted (ANCOVA) estimates
-\item Mann-Whitney test statistics, then the z of such a test on the changes
+\item Mann-Whitney test statistics, then those of such a test on the changes
 }
 }
 

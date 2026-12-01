@@ -257,7 +257,12 @@ PKG_ROOT <- .check_package_root()
 ## audit/2026-11-30-v202/lot1/CHANGES.md et lot2/CHANGES.md. Puis la regle de Q-R1-1 (2026-12-01) : main
 ## 30047 (+8, le bloc Q-R1-1 de test-v202-lot2-after.R), archived 7390 ; puis yF-03 a 2,58 a toute taille :
 ## main 30049 (+2, le bloc yF-03), archived 7390.
-BASELINE <- c(main = 30049L, archived = 7390L, sims = 1850L)
+## Lot du d, du md et du U et p de Mann-Whitney des changements (2026-12-01, depart f7e30f7, non commite) :
+## main 31374 (+1325 : test-change-d-routes.R, test-md-change.R, test-change-d-pipeline.R,
+## test-mann-whitney-change.R, les balayages qui lisent les sept routes, les reepinglages), archived 7413 (+23, les
+## boucles de test-guidance.R sur la table des routes), sims 1879 + l'echec de fraicheur (+30 : le noyau poole et le
+## compte des routes de test-prepost-kernel-coverage.R). Voir audit/2026-12-01-change-d/CHANGES.md.
+BASELINE <- c(main = 31374L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

@@ -229,7 +229,19 @@ test_that("a t or F comparing the changes of two groups goes through the pooled 
     es_from_anova_f_change_pval = c(tg, list(anova_f_change_pval = c(0.02, 0.27, 0.76))),
     ## the z of a Mann-Whitney test of the changes (2026-11-29, R/es_from_MANN_WHITNEY.R) is read
     ## as the t of the changes its correlation gives and handed to es_from_student_t_change()
-    es_from_mann_whitney_z_change = c(tg, list(mann_whitney_z_change = c(2.4, -1.1, 0.3))))
+    es_from_mann_whitney_z_change = c(tg, list(mann_whitney_z_change = c(2.4, -1.1, 0.3))),
+    ## and so are, since 2026-12-01, its U and its p-value, the difference of the mean changes and
+    ## a d or g of the changes (R/es_from_CHANGE_D.R): each handed to that worker as a t
+    es_from_mann_whitney_u_change = c(tg, list(mann_whitney_u_change = c(500, 1200, 900))),
+    es_from_mann_whitney_pval_change = c(tg, list(mann_whitney_pval_change = c(0.02, 0.27, 0.76))),
+    es_from_md_change_se = c(tg, list(md_change = c(2, -1, 0.3), md_change_se = c(0.8, 0.9, 1))),
+    es_from_md_change_ci = c(tg, list(md_change = c(2, -1, 0.3), md_change_ci_lo = c(0.4, -2.8, -1.7),
+                                      md_change_ci_up = c(3.6, 0.8, 2.3))),
+    es_from_md_change_pval = c(tg, list(md_change = c(2, -1, 0.3), md_change_pval = c(0.02, 0.27, 0.76))),
+    es_from_cohen_d_change = c(tg, list(cohen_d_change = c(0.5, -0.2, 0.1),
+                                        cohen_d_change_type = c("change_score", "raw_score", "raw_score"))),
+    es_from_hedges_g_change = c(tg, list(hedges_g_change = c(0.5, -0.2, 0.1),
+                                         cohen_d_change_type = c("change_score", "raw_score", "raw_score"))))
   for (f in names(calls)) {
     for (pp in c("cooper", "morris_dz")) {
       n <- .count_kernel_calls(do.call(f, c(calls[[f]], list(pre_post_to_smd = pp))))
@@ -240,18 +252,19 @@ test_that("a t or F comparing the changes of two groups goes through the pooled 
 })
 
 
-test_that("the 28 routes taking pre_post_to_smd split 7 / 10 / 9 / 4 / 1 across the paths", {
+test_that("the 35 routes taking pre_post_to_smd split 7 / 10 / 9 / 4 / 3 / 5 across the paths", {
   .needs_pkg()
   ns <- asNamespace("metaConvert")
   ex <- sort(grep("^es_from_", getNamespaceExports("metaConvert"), value = TRUE))
   pp <- ex[vapply(ex, function(f)
     "pre_post_to_smd" %in% names(formals(get(f, envir = ns))), logical(1))]
-  ## The README quotes 28 (19 until the four routes of a reported within-group d or g
+  ## The README quotes 35 (19 until the four routes of a reported within-group d or g
   ## were added on 2026-10-12, 23 until the four routes of a t or F comparing the changes of
   ## two groups were added on 2026-11-28, 27 until the z of a Mann-Whitney test of the changes
-  ## was added on 2026-11-29). Asserting it here rather than trusting the prose is the whole
-  ## point: adding a pre/post route now edits a test, not just a paragraph.
-  expect_equal(length(pp), 28L)
+  ## was added on 2026-11-29, 28 until its U and p-value, the d and g and the mean difference of
+  ## the changes were added on 2026-12-01). Asserting it here rather than trusting the prose is the
+  ## whole point: adding a pre/post route now edits a test, not just a paragraph.
+  expect_equal(length(pp), 35L)
 
   ## Only the two-group means / mean-change routes can pool. The single-group and
   ## paired families expose no pool_sd -- a paired t does not identify the two arms'
@@ -265,10 +278,14 @@ test_that("the 28 routes taking pre_post_to_smd split 7 / 10 / 9 / 4 / 1 across 
   change_t <- grep("^es_from_(student_t|anova_f)_change(_pval)?$", pp, value = TRUE)
   expect_equal(length(change_t), 4L)
   expect_false(any(change_t %in% poolable))
-  ## nor the z of a Mann-Whitney test of the changes, which goes through them
-  mw <- grep("^es_from_mann_whitney_z_change$", pp, value = TRUE)
-  expect_equal(length(mw), 1L)
+  ## nor the z, U and p-value of a Mann-Whitney test of the changes, which go through them
+  mw <- grep("^es_from_mann_whitney_(z|u|pval)_change$", pp, value = TRUE)
+  expect_equal(length(mw), 3L)
   expect_false(any(mw %in% poolable))
+  ## nor the difference of the mean changes and a d or g of the changes (2026-12-01)
+  cd <- grep("^es_from_(md_change_(se|ci|pval)|cohen_d_change|hedges_g_change)$", pp, value = TRUE)
+  expect_equal(length(cd), 5L)
+  expect_false(any(cd %in% poolable))
 
   ## 10 single-group-named routes, but only 7 reach the kernel directly: the three
   ## others, es_from_paired_t_single_group and the single-group routes of a reported d

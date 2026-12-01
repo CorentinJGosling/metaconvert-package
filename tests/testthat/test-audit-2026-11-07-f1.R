@@ -167,6 +167,10 @@ test_that("mB-02: a group size given as text or as a factor to an exported route
     student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
     # the statistics of a Mann-Whitney test of two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
     mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
+    mann_whitney_u_change = 1541, mann_whitney_pval_change = .0164,
+    # the difference of the mean changes of the same two groups (2 - 0.5) and the d of their changes
+    md_change = 1.5, md_change_se = .6, md_change_ci_lo = .31, md_change_ci_up = 2.69, md_change_pval = .014,
+    cohen_d_change = .51, hedges_g_change = .5, cohen_d_change_type = "change_score",
     pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
     cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
     ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2, ancova_md_pval = .002,

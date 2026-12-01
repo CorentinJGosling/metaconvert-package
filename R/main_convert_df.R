@@ -49,8 +49,9 @@
 #' @param pre_post_to_smd Formula that standardizes a pre-post change, `"bonett"` (the
 #'   default), `"morris_drm"` (also `"cooper"`), `"morris_dz"` or `"morris_dav"` (see
 #'   [es_from_means_sd_pre_post()]). Mean changes, paired statistics, within-group d or g
-#'   values, and a t, an F or a Mann-Whitney z comparing the changes of the two groups
-#'   carry no separate pre and post SDs. For these rows, `"bonett"` and `"morris_dav"` are
+#'   values, and a t, an F, a difference of the mean changes, a d or g, or a Mann-Whitney
+#'   z, U or p-value comparing the changes of the two groups carry no separate pre and post
+#'   SDs. For these rows, `"bonett"` and `"morris_dav"` are
 #'   replaced by `"cooper"`, with a message
 #' @param pool_sd Standardization of the pre/post means and the mean changes of two
 #'   groups. With `FALSE` (the default), the change of each arm is divided by the SD of
@@ -222,7 +223,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 86 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 93 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -246,21 +247,23 @@
 #' 8. Post-test means extracted from a plot
 #' 9. Pre-test+post-test means
 #' 10. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-#' 11. Mean change values, then the t or F comparing the changes of the two groups
+#' 11. Mean change values, then the t or F, the difference of the mean changes, and the d or
+#'     g comparing the changes of the two groups
 #' 12. Odds ratio value
 #' 13. Contingency table
 #' 14. Correlation coefficients
 #' 15. Phi/chi-square value
 #' 16. Adjusted (ANCOVA) estimates
 #' 17. User's input adjusted effect size value
-#' 18. Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+#' 18. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
 #'
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. User's input effect size value
 #' 2. Pre-test+post-test means
 #' 3. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-#' 4. Mean change values, then the t or F comparing the changes of the two groups
+#' 4. Mean change values, then the t or F, the difference of the mean changes, and the d or
+#'    g comparing the changes of the two groups
 #' 5. SMD value
 #' 6. Means at post-test
 #' 7. ANOVA/Student's t-test/point biserial correlation
@@ -274,7 +277,7 @@
 #' 14. Contingency table
 #' 15. Correlation coefficients
 #' 16. Phi/chi-square value
-#' 17. Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+#' 17. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
@@ -287,7 +290,7 @@
 #' 7. Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 #' 8. Estimated marginal means from ANCOVA extracted from a plot
 #' 9. Then the crude inputs, in the order of the crude hierarchy (its items 1 to 15)
-#' 10. Mann-Whitney test statistics, then the z of such a test on the changes (no mean
+#' 10. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
 #'
 #' Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
@@ -309,7 +312,7 @@
 #'     reported by the study, and mean changes (items 9 to 11 of the crude SMD
 #'     hierarchy)
 #' 11.	Adjusted (ANCOVA) estimates
-#' 12.	Mann-Whitney test statistics, then the z of such a test on the changes
+#' 12.	Mann-Whitney test statistics, then those of such a test on the changes
 #'
 #' The inputs of items 8, 10, 11 and 12 give an odds ratio through their standardized
 #' mean difference.
@@ -344,10 +347,11 @@
 #' 12. Post-test means extracted from a plot
 #' 13. Pre-test+post-test means
 #' 14. Paired ANOVA/t-test, and within-group d or g values reported by the study
-#' 15. Mean change values, then the t or F comparing the changes of the two groups
+#' 15. Mean change values, then the t or F, the difference of the mean changes, and the d or
+#'     g comparing the changes of the two groups
 #' 16. User's input adjusted effect size value
 #' 17. Adjusted (ANCOVA) estimates
-#' 18. Mann-Whitney test statistics, then the z of such a test on the changes
+#' 18. Mann-Whitney test statistics, then those of such a test on the changes
 #'
 #' #### Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})
 #' 1. User's input effect size value
@@ -472,7 +476,7 @@
 #' The function returns an object of class `metaConvert`. It is a list with one data
 #' frame per calculation method of the requested measure.
 #'
-#' The list holds 86 data frames for the SMD, MD, correlation, OR and RR families, and
+#' The list holds 93 data frames for the SMD, MD, correlation, OR and RR families, and
 #' down to two for hr, alpha, omega and icc.
 #'
 #' The columns of these data frames are described in [metaConvert-package]. Pass the
@@ -796,6 +800,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     pd_typed <- if ("paired_d_type" %in% colnames(x)) {
       !is.na(.normalise_paired_d_type(x[, "paired_d_type"]))
     } else rep(FALSE, nrow(x))
+    # and a d or g comparing the changes of two groups, with its own type column
+    cd_typed <- if ("cohen_d_change_type" %in% colnames(x)) {
+      !is.na(.normalise_paired_d_type(x[, "cohen_d_change_type"]))
+    } else rep(FALSE, nrow(x))
     arm <- function(pattern) {
       # a statistic of the comparison of the two groups, which carries no group suffix (the t
       # or F of their changes), reads the correlation of both groups. No within-group route
@@ -804,11 +812,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               if (!measure %in% c("dw", "gw", "mdw")) cols[!grepl("_(exp|nexp)$", cols)])
       if (length(cc) == 0) return(rep(FALSE, nrow(x)))
       pd <- grepl("^paired_[dg]_", cc)
+      cd <- cc %in% .change_d_routes()
       any_of <- function(sel) {
         if (!any(sel)) return(rep(FALSE, nrow(x)))
         rowSums(!is.na(x[, cc[sel], drop = FALSE])) > 0
       }
-      any_of(!pd) | (pd_typed & any_of(pd))
+      any_of(!pd & !cd) | (pd_typed & any_of(pd)) | (cd_typed & any_of(cd))
     }
     list(exp = arm("_exp$"), nexp = arm("_nexp$"))
   }
@@ -1025,6 +1034,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     .pd_type <- .label_resolve(x$paired_d_type, .paired_d_type_map)
     .label_unrec$paired_d_type <- list(flag = .pd_type$bad, raw = .pd_type$raw)
     x$paired_d_type <- .pd_type$out
+  }
+  # cohen_d_change_type: how a d or g comparing the changes of two groups was standardized, with
+  # the labels of paired_d_type and, like it, no default (R/es_from_CHANGE_D.R)
+  if ("cohen_d_change_type" %in% colnames(x)) {
+    .cd_type <- .label_resolve(x$cohen_d_change_type, .paired_d_type_map)
+    .label_unrec$cohen_d_change_type <- list(flag = .cd_type$bad, raw = .cd_type$raw)
+    x$cohen_d_change_type <- .cd_type$out
   }
   # icc_type too, for the same reason and one more: V31 keys on this column, and
   # without normalisation here it would compare the raw cell against the literal
@@ -1673,8 +1689,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       "paired_f_pval_exp", "paired_f_pval_nexp",
       # the t or F that compares the changes of the two groups carries no pre/post SDs either
       "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
-      # nor the z of a Mann-Whitney test of the changes
-      "mann_whitney_z_change"
+      # nor the difference of the mean changes, nor a d or g comparing the changes
+      "md_change", "cohen_d_change", "hedges_g_change",
+      # nor the z, U or p-value of a Mann-Whitney test of the changes
+      "mann_whitney_z_change", "mann_whitney_u_change", "mann_whitney_pval_change"
     )
     # a within-group d or g reported by the study carries no pre/post SDs either
     .coerced_pd_cols <- intersect(c("paired_d_exp", "paired_d_nexp",
@@ -2051,6 +2069,55 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     smd_to_cor = smd_to_cor, reverse_anova_f_change_pval = reverse_anova_f_change_pval,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
   ))
+  # The difference of the mean changes of the two groups with its standard error, its 95% CI or
+  # its p-value, and a d or g that compares their changes (R/es_from_CHANGE_D.R). Each is written
+  # as the t of the changes it implies and read as es_from_student_t_change() reads that t, with
+  # one SD of the change pooled over the two groups (no pool_sd). The md of the md_change routes
+  # is that of the md routes called on md_change. No n_sample: the two group sizes are needed, as
+  # for the t of the changes (the md and its standard error excepted).
+  es_md_change_se <- with(x, es_from_md_change_se(
+    md_change = md_change, md_change_se = md_change_se, n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_md_change = reverse_md_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_md_change_ci <- with(x, es_from_md_change_ci(
+    md_change = md_change, md_change_ci_lo = md_change_ci_lo, md_change_ci_up = md_change_ci_up,
+    n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_md_change = reverse_md_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_md_change_pval <- with(x, es_from_md_change_pval(
+    md_change = md_change, md_change_pval = md_change_pval, n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_md_change = reverse_md_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_cohen_d_change <- with(x, es_from_cohen_d_change(
+    cohen_d_change = cohen_d_change, n_exp = n_exp, n_nexp = n_nexp,
+    cohen_d_change_type = cohen_d_change_type,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_cohen_d_change = reverse_cohen_d_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_hedges_g_change <- with(x, es_from_hedges_g_change(
+    hedges_g_change = hedges_g_change, n_exp = n_exp, n_nexp = n_nexp,
+    cohen_d_change_type = cohen_d_change_type,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_hedges_g_change = reverse_hedges_g_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
   # The z, U and p-value of a Mann-Whitney test of two groups, and the z of such a test on the
   # changes of the two groups (R/es_from_MANN_WHITNEY.R). Their sign comes from the reverse_*
   # column alone. The z of the changes goes through es_from_student_t_change(), so it takes the
@@ -2076,6 +2143,22 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
 
     smd_to_cor = smd_to_cor, reverse_mann_whitney_z_change = reverse_mann_whitney_z_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  # and the U and the p-value of a Mann-Whitney test of the changes (2026-12-01)
+  es_mann_whitney_u_change <- with(x, es_from_mann_whitney_u_change(
+    mann_whitney_u_change = mann_whitney_u_change, n_exp = n_exp, n_nexp = n_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_mann_whitney_u_change = reverse_mann_whitney_u_change,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_mann_whitney_pval_change <- with(x, es_from_mann_whitney_pval_change(
+    mann_whitney_pval_change = mann_whitney_pval_change, n_exp = n_exp, n_nexp = n_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_mann_whitney_pval_change = reverse_mann_whitney_pval_change,
+    mann_whitney_pval_change_exact = mann_whitney_pval_change_exact,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
   ))
   # ANOVA, Student t-test  ----------------------------------------------
@@ -2597,6 +2680,17 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                            es_student_t_change_pval = es_student_t_change_pval,
                            es_anova_f_change_pval = es_anova_f_change_pval)
 
+  # The difference of the mean changes of the two groups (its standard error, its CI, its
+  # p-value), then a d or g that compares their changes: after the t and F of the changes, a d
+  # being printed with fewer significant digits than the t it gives (decisions 6 and 11 of the
+  # maintainer, 2026-12-01). At the end of SMD_paired, so a row that had an estimate before these
+  # routes existed keeps exactly that one.
+  md_change_list_L36 = list(es_md_change_se = es_md_change_se,
+                            es_md_change_ci = es_md_change_ci,
+                            es_md_change_pval = es_md_change_pval)
+  change_d_list_L35 = list(es_cohen_d_change = es_cohen_d_change,
+                           es_hedges_g_change = es_hedges_g_change)
+
   # The z, U and p-value of a Mann-Whitney test, then its z on the changes. They are placed
   # after every other route that gives the measure, USER_adjusted included, so that a rank test
   # never passes before a parametric route of its row (decision 4 of the maintainer, 2026-11-25),
@@ -2604,7 +2698,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   mann_whitney_list_L34 = list(es_mann_whitney_z = es_mann_whitney_z,
                                es_mann_whitney_u = es_mann_whitney_u,
                                es_mann_whitney_pval = es_mann_whitney_pval,
-                               es_mann_whitney_z_change = es_mann_whitney_z_change)
+                               es_mann_whitney_z_change = es_mann_whitney_z_change,
+                               es_mann_whitney_u_change = es_mann_whitney_u_change,
+                               es_mann_whitney_pval_change = es_mann_whitney_pval_change)
 
   es_cohen_d_adj_L17 = list(es_cohen_d_adj = es_cohen_d_adj)
   ancova_adjusted_list_L18 = list(es_ancova_t = es_ancova_t,
@@ -2685,7 +2781,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                medians_list_L12, plot_raw_L21)
 
   SMD_paired = c(means_paired_list_L15, anova_paired_list_L16, md_paired_list_L14,
-                 change_t_list_L33)
+                 change_t_list_L33, md_change_list_L36, change_d_list_L35)
 
   SMD_adjusted = c(es_cohen_d_adj_L17, means_adjusted_list_L19a, md_adjusted_list_L20a,
                    means_adjusted_list_L19b, ancova_adjusted_list_L18,
@@ -2960,7 +3056,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    86
+    93
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you trigerred a bug, please contact cgosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
@@ -3045,9 +3141,23 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # two is wrong, which of them cannot be told, and the route gives nothing from the row. Read
   # on what the route returned (attr "sign_conflict"), never recomputed here, and written under
   # the measures the route gives, whatever the other routes of the row give. The data are kept.
-  .sign_conf <- attr(es_student_t_change, "sign_conflict")
-  if (length(.sign_conf) == nrow(x) && measure %in% .change_t_measures()) {
-    for (i in which(.sign_conf %in% TRUE)) .add_issue(i, .change_sign_conflict_msg(x, i))
+  # The same for a difference of the mean changes and for a d or g of the changes, each read on its
+  # own route (2026-12-01): one message per route of a row whose value contradicts the mean changes.
+  .signed_frames <- list(es_student_t_change, es_md_change_se, es_md_change_ci, es_md_change_pval,
+                         es_cohen_d_change, es_hedges_g_change)
+  if (measure %in% .change_t_measures()) {
+    .sign_cols_done <- vector("list", nrow(x))
+    for (.fr in .signed_frames) {
+      .sign_conf <- attr(.fr, "sign_conflict")
+      if (length(.sign_conf) != nrow(x)) next
+      .col <- .change_signed_col(.frame_method(.fr))
+      for (i in which(.sign_conf %in% TRUE)) {
+        # the three routes of md_change read one column: one message for it
+        if (.col %in% .sign_cols_done[[i]]) next
+        .sign_cols_done[[i]] <- c(.sign_cols_done[[i]], .col)
+        .add_issue(i, .change_sign_conflict_msg(x, i, .col))
+      }
+    }
   }
   # A significant rank test whose medians go the other way (the means are not read: yG-05, 2026-12-01)
   # (decision 3 of the maintainer, 2026-11-25): read on what the routes returned, under the
@@ -3067,7 +3177,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # (the z of a Mann-Whitney test of the changes goes through the pooled kernel of the change
     # routes, which corrects each group by J(n - 1) under g)
     two = c(vapply(SMD_paired, .frame_method, character(1)),
-            .frame_method(es_mann_whitney_z_change)),
+            .frame_method(es_mann_whitney_z_change), .frame_method(es_mann_whitney_u_change),
+            .frame_method(es_mann_whitney_pval_change)),
     bad_row = .method_bad_row, exp = exp, sum_withdrawn = .sum_duplicate)
   # (one note per row: the routes of one table, the 2x2 and the 2x2_sum, share theirs. An empty cell
   # is one property of one table, whichever of its writings a route read, the cells, the cases
@@ -3150,7 +3261,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   attr(res, "mann_whitney_z") <- data.frame(
     mann_whitney_z = .abs_z_read(es_mann_whitney_z), mann_whitney_u = .abs_z_read(es_mann_whitney_u),
     mann_whitney_pval = .abs_z_read(es_mann_whitney_pval),
-    mann_whitney_z_change = .abs_z_read(es_mann_whitney_z_change))
+    mann_whitney_z_change = .abs_z_read(es_mann_whitney_z_change),
+    mann_whitney_u_change = .abs_z_read(es_mann_whitney_u_change),
+    mann_whitney_pval_change = .abs_z_read(es_mann_whitney_pval_change))
   attr(res, "table_empty_cell") <- data.frame(phi = .tec_read(es_phi),
                                               chisq = .tec_read(es_chisq),
                                               chisq_pval = .tec_read(es_chisq_pval))
@@ -3228,7 +3341,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     x, measure,
     # (the t and F that compare the changes of the two groups are statistics of the change, and
     # read no correlation under morris_dz)
-    change = c(md_paired_list_L14, change_t_list_L33,
+    change = c(md_paired_list_L14, change_t_list_L33, md_change_list_L36, change_d_list_L35,
                within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
                                        "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
     prepost = c(means_paired_list_L15, within_group_list_L25[c("es_means_pp_sg", "es_means_se_pp_sg",

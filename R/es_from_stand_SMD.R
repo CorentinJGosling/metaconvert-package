@@ -22,8 +22,8 @@
 #' The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 #'
 #' The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d
-#' of the changes from baseline goes in the column `user_es_crude` of [convert_df()],
-#' with the type 'd'.
+#' of the changes from baseline goes in the column `cohen_d_change` of [convert_df()],
+#' with the type of its standard deviation (see [es_from_cohen_d_change()]).
 #'
 #' The intervals of D and G use the t distribution with \eqn{n\_exp + n\_nexp - 2} degrees
 #' of freedom. Those of the log odds ratio and of Z use the normal distribution.

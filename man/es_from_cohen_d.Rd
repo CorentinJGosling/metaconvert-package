@@ -64,8 +64,8 @@ The function computes the standard error of the Cohen's d (D) and the Hedges' g 
 The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 
 The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d
-of the changes from baseline goes in the column \code{user_es_crude} of \code{\link[=convert_df]{convert_df()}},
-with the type 'd'.
+of the changes from baseline goes in the column \code{cohen_d_change} of \code{\link[=convert_df]{convert_df()}},
+with the type of its standard deviation (see \code{\link[=es_from_cohen_d_change]{es_from_cohen_d_change()}}).
 
 The intervals of D and G use the t distribution with \eqn{n\_exp + n\_nexp - 2} degrees
 of freedom. Those of the log odds ratio and of Z use the normal distribution.

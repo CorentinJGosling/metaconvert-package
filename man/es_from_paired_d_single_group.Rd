@@ -120,7 +120,8 @@ other measures are derived as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()
 recovered from a standardized value, so it is \code{NA}.
 
 A standardized difference between the change scores of two groups is not a
-within-group d. Enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
+within-group d. Enter it in \code{cohen_d_change}, with \code{cohen_d_change_type} (see
+\code{\link[=es_from_cohen_d_change]{es_from_cohen_d_change()}}).
 }
 }
 \examples{

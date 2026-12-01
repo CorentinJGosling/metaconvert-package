@@ -18,7 +18,9 @@ library(testthat)
 library(metaConvert)
 
 test_that("every measure is reachable through both es_selected branches", {
-  # 86 routes in the full list since 2026-11-29 (the four routes of a Mann-Whitney test), 82 since
+  # 93 routes in the full list since 2026-12-01 (the d, the g and the md of the changes of two groups,
+  # and the U and the p-value of a Mann-Whitney test of the changes), 86 since 2026-11-29 (the four
+  # routes of a Mann-Whitney test), 82 since
   # 2026-11-28 (the four routes of a t or F comparing the
   # changes of two groups; the within-group list keeps its 11); 78 and 11 since 2026-10-12 (76 and 9
   # before): a within-group d or g reported by the study has two two-group routes
@@ -38,7 +40,7 @@ test_that("every measure is reachable through both es_selected branches", {
         convert_df(df.haza, measure = m, es_selected = sel, verbose = FALSE),
         message = sprintf("convert_df failed for measure='%s', es_selected='%s'", m, sel)
       )
-      expect_equal(length(res), 86L,
+      expect_equal(length(res), 93L,
                    info = sprintf("measure='%s', es_selected='%s'", m, sel))
       expect_s3_class(res, "metaConvert")
     }

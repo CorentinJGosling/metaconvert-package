@@ -1,14 +1,17 @@
 ################# MANN-WHITNEY TEST OF TWO GROUPS ##############
 # The z, the U and the two-sided p-value of a Mann-Whitney test (the Wilcoxon rank-sum test of
-# two independent groups), and the z of such a test on the changes of the two groups. Four
-# routes, decided by the maintainer on 2026-11-25 (audit/2026-11-25-mann-whitney/DECISIONS.md).
+# two independent groups), and the z, the U and the two-sided p-value of such a test on the
+# changes of the two groups. Six routes, decided by the maintainer on 2026-11-25
+# (audit/2026-11-25-mann-whitney/DECISIONS.md) and, for the U and the p-value of the changes, on
+# 2026-12-01 (audit/2026-12-01-change-d/DECISIONS.md).
 #
 # No arithmetic of their own: the statistic is brought to |z| (the U by the normal approximation
 # of Siegel 1956, eq. 6.8, without the corrections for ties and for continuity; the p-value by
 # the normal quantile), then to the correlation r = |z| / sqrt(N) of Fritz et al. (2012), which
 # es_from_pt_bis_r() reads as a point-biserial correlation (McGrath & Meyer 2006, note 4). The
-# z of the changes goes, as the t that this r gives on N - 2 degrees of freedom, to
-# es_from_student_t_change(). The variances, the intervals, their quantile (interface I-A6) and
+# statistic of the changes goes, as the t that this r gives on N - 2 degrees of freedom, to
+# es_from_student_t_change(). The |z| is read by one function (.mann_whitney_read_z()) for the
+# six routes. The variances, the intervals, their quantile (interface I-A6) and
 # the guards are those of these routes by construction. No route gives a mean difference: a
 # statistic of ranks carries no unit of the score.
 #
@@ -19,20 +22,27 @@
 # This file holds its own helpers on purpose: internal_guards.R and
 # internal_multiple_formulas.R are in the provenance of the simulation aggregates.
 
-#' The four routes of this file, as their rows' info_used
+#' The six routes of this file, as their rows' info_used
 #'
 #' Read by the checks after the computation: the routes of a rank test are compared with no other
 #' route but for their direction when the test is significant (decision 6 c).
 #' @noRd
 .mann_whitney_routes <- function() {
-  c("mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change")
+  c("mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", .mann_whitney_change_routes())
+}
+
+#' The three routes of a Mann-Whitney test of the changes of two groups, read as the t of the
+#' changes they give (es_from_student_t_change(), pre_post_to_smd and the pre-post correlation)
+#' @noRd
+.mann_whitney_change_routes <- function() {
+  c("mann_whitney_z_change", "mann_whitney_u_change", "mann_whitney_pval_change")
 }
 
 #' The statistic column each route reads (the route's name)
 #' @noRd
 .mann_whitney_stat_cols <- function() .mann_whitney_routes()
 
-#' The measures the four routes give, as convert_df() stores them (the columns of their
+#' The measures the six routes give, as convert_df() stores them (the columns of their
 #' output: d, g, the correlations and the log odds ratio, no md)
 #' @noRd
 .mann_whitney_measures <- function() c("d", "g", "r", "z", "logor")
@@ -228,8 +238,9 @@
   src <- paste0("'med_exp' - 'med_nexp'", "%s", ifelse(rev_med, ", read with 'reverse_med' = TRUE", ""))
   for (fr in frames) {
     m <- .frame_method(fr)
-    # the routes of the endpoint comparison (the z of the changes has no median beside it)
-    if (is.na(m) || !m %in% setdiff(.mann_whitney_routes(), "mann_whitney_z_change") || nrow(fr) != n) next
+    # the routes of the endpoint comparison (the routes of the changes have no median beside them)
+    if (is.na(m) || !m %in% setdiff(.mann_whitney_routes(), .mann_whitney_change_routes()) ||
+        nrow(fr) != n) next
     az <- attr(fr, "abs_z")
     if (length(az) != n) next
     d <- suppressWarnings(as.numeric(fr$d))
@@ -246,16 +257,19 @@
   out
 }
 
-#' Worker of the three routes of the endpoint comparison
+#' The |z| a route of a rank test reads from its statistic, on the six routes
+#'
+#' The z as entered, the U by the normal approximation (Siegel 1956, eq. 6.8) and the p-value by
+#' the normal quantile (.mann_whitney_abs_z()), an exact p-value through the exact distribution of
+#' U (.mann_whitney_exact_u()). Beyond sqrt(N - 1) at the end of the rounding of its printing no
+#' test of these two groups gives the statistic: NA. Within that rounding a |z| above the bound is
+#' read at the bound. One function, read by the routes of the endpoint comparison and by those of
+#' the changes (2026-12-01: it was written out in the worker of the first, and the z of the changes
+#' repeated it).
+#' @param exact NULL, or a logical vector: TRUE where a p-value is exact
 #' @noRd
-.mann_whitney_worker <- function(stat, kind, n_exp, n_nexp, smd_to_cor, smd_var, reverse, info,
-                                 exact = NULL) {
+.mann_whitney_read_z <- function(stat, kind, n_exp, n_nexp, exact = NULL) {
   n_row <- length(stat)
-  if (is.null(n_exp)) n_exp <- rep(NA_real_, n_row)
-  if (is.null(n_nexp)) n_nexp <- rep(NA_real_, n_row)
-  # a flag given as text is read as convert_df() reads its cell (yC-01, 2026-11-29)
-  reverse <- if (is.null(reverse)) rep(FALSE, n_row) else
-    .read_flag_argument(reverse, paste0("reverse_", info), paste0("es_from_", info))
   az <- .mann_whitney_abs_z(stat, kind, n_exp, n_nexp)
   if (identical(kind, "p") && !is.null(exact)) {
     # an exact p-value (mann_whitney_pval_exact = TRUE) is read through the exact distribution of
@@ -274,9 +288,20 @@
   }
   zone <- .mann_whitney_z_zone(az$low, n_exp, n_nexp)
   b <- .mann_whitney_z_bounds(n_exp, n_nexp)
-  # beyond sqrt(N - 1) no test of these two groups gives the statistic: no estimate. Within the
-  # rounding of its printing, a |z| above the bound is read at the bound
-  abs_z <- ifelse(zone %in% "above_max", NA_real_, pmin(az$z, b$max))
+  ifelse(zone %in% "above_max", NA_real_, pmin(az$z, b$max))
+}
+
+#' Worker of the three routes of the endpoint comparison
+#' @noRd
+.mann_whitney_worker <- function(stat, kind, n_exp, n_nexp, smd_to_cor, smd_var, reverse, info,
+                                 exact = NULL) {
+  n_row <- length(stat)
+  if (is.null(n_exp)) n_exp <- rep(NA_real_, n_row)
+  if (is.null(n_nexp)) n_nexp <- rep(NA_real_, n_row)
+  # a flag given as text is read as convert_df() reads its cell (yC-01, 2026-11-29)
+  reverse <- if (is.null(reverse)) rep(FALSE, n_row) else
+    .read_flag_argument(reverse, paste0("reverse_", info), paste0("es_from_", info))
+  abs_z <- .mann_whitney_read_z(stat, kind, n_exp, n_nexp, exact)
   N <- n_exp + n_nexp
   r <- abs_z / sqrt(N)
   r[!is.finite(r)] <- NA_real_
@@ -691,13 +716,30 @@ es_from_mann_whitney_z_change <- function(mann_whitney_z_change, n_exp, n_nexp,
                           "r_pre_post_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
                           "reverse_mann_whitney_z_change"),
                         environment(), "es_from_mann_whitney_z_change")
-  pre_post_to_smd <- tryCatch(
+  pre_post_to_smd <- .validate_mann_whitney_change_method(pre_post_to_smd,
+                                                          "es_from_mann_whitney_z_change", "z")
+  .mann_whitney_change_worker(
+    stat = mann_whitney_z_change, kind = "z",
+    n_exp = if (missing(n_exp)) NULL else n_exp,
+    n_nexp = if (missing(n_nexp)) NULL else n_nexp,
+    r_pre_post_exp = if (missing(r_pre_post_exp)) NULL else r_pre_post_exp,
+    r_pre_post_nexp = if (missing(r_pre_post_nexp)) NULL else r_pre_post_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_mann_whitney_z_change)) NULL else reverse_mann_whitney_z_change,
+    info = "mann_whitney_z_change")
+}
+
+#' pre_post_to_smd of a statistic of a Mann-Whitney test of the changes: "morris_drm" or
+#' "morris_dz"
+#' @noRd
+.validate_mann_whitney_change_method <- function(pre_post_to_smd, fn, what) {
+  tryCatch(
     .validate_pre_post_to_smd(pre_post_to_smd, allowed_methods = c("morris_drm", "morris_dz"),
-                              context = "change_t", func_name = "es_from_mann_whitney_z_change"),
+                              context = "change_t", func_name = fn),
     error = function(e) {
       stop(paste0(
         sub("\\s+$", "", conditionMessage(e)), "\n\n",
-        "A Mann-Whitney z comparing the changes of two groups can be returned on two metrics:\n\n",
+        "A Mann-Whitney ", what, " comparing the changes of two groups can be returned on two metrics:\n\n",
         "  - 'morris_drm' (alias: 'cooper'): raw-score metric (default)\n",
         "  - 'morris_dz': change-score metric\n\n",
         "Other methods not applicable:\n",
@@ -705,16 +747,24 @@ es_from_mann_whitney_z_change <- function(mann_whitney_z_change, n_exp, n_nexp,
         "    statistic of the changes does not carry."
       ), call. = FALSE)
     })
-  n_row <- length(mann_whitney_z_change)
-  ne <- if (missing(n_exp)) rep(NA_real_, n_row) else n_exp
-  nn <- if (missing(n_nexp)) rep(NA_real_, n_row) else n_nexp
-  rev <- if (missing(reverse_mann_whitney_z_change)) rep(FALSE, n_row) else
-    .read_flag_argument(reverse_mann_whitney_z_change, "reverse_mann_whitney_z_change",
-                        "es_from_mann_whitney_z_change")
-  az <- .mann_whitney_abs_z(mann_whitney_z_change, "z", ne, nn)
-  zone <- .mann_whitney_z_zone(az$low, ne, nn)
-  b <- .mann_whitney_z_bounds(ne, nn)
-  abs_z <- ifelse(zone %in% "above_max", NA_real_, pmin(az$z, b$max))
+}
+
+#' Worker of the three routes of a Mann-Whitney test of the changes
+#'
+#' The |z| (.mann_whitney_read_z()) gives r = |z| / sqrt(N), and r the t of the changes on N - 2
+#' degrees of freedom, handed to es_from_student_t_change() without mean changes (the sign comes
+#' from the reverse_* column alone).
+#' @param exact NULL, or a logical vector: TRUE where a p-value is exact
+#' @noRd
+.mann_whitney_change_worker <- function(stat, kind, n_exp, n_nexp, r_pre_post_exp,
+                                        r_pre_post_nexp, smd_to_cor, smd_var, pre_post_to_smd,
+                                        reverse, info, exact = NULL) {
+  n_row <- length(stat)
+  ne <- if (is.null(n_exp)) rep(NA_real_, n_row) else n_exp
+  nn <- if (is.null(n_nexp)) rep(NA_real_, n_row) else n_nexp
+  rev <- if (is.null(reverse)) rep(FALSE, n_row) else
+    .read_flag_argument(reverse, paste0("reverse_", info), paste0("es_from_", info))
+  abs_z <- .mann_whitney_read_z(stat, kind, ne, nn, exact)
   N <- ne + nn
   df <- N - 2
   r <- abs_z / sqrt(N)
@@ -723,12 +773,205 @@ es_from_mann_whitney_z_change <- function(mann_whitney_z_change, n_exp, n_nexp,
   args <- list(student_t_change = t, n_exp = ne, n_nexp = nn,
                smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
                reverse_student_t_change = rev)
-  if (!missing(r_pre_post_exp)) args$r_pre_post_exp <- r_pre_post_exp
-  if (!missing(r_pre_post_nexp)) args$r_pre_post_nexp <- r_pre_post_nexp
+  if (!is.null(r_pre_post_exp)) args$r_pre_post_exp <- r_pre_post_exp
+  if (!is.null(r_pre_post_nexp)) args$r_pre_post_nexp <- r_pre_post_nexp
   es <- do.call(es_from_student_t_change, args)
-  es$info_used <- "mann_whitney_z_change"
+  es$info_used <- info
   attr(es, "sign_conflict") <- NULL
   abs_z[!is.finite(suppressWarnings(as.numeric(es$d)))] <- NA_real_
   attr(es, "abs_z") <- abs_z
   es
+}
+
+#' Convert the U of a Mann-Whitney test of the changes
+#'
+#' @param mann_whitney_u_change U statistic of a Mann-Whitney test that compares the changes from
+#'   baseline of the two groups. U and \eqn{n\_exp \times n\_nexp - U} give the same effect size
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
+#'   exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is 0.8
+#'   when missing
+#' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
+#'   non-exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is
+#'   0.8 when missing
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
+#'   `"morris_dz"` (see [es_from_mann_whitney_z_change()])
+#' @param reverse_mann_whitney_u_change If `TRUE`, the direction of the effect sizes is reversed
+#'
+#' @details
+#' The function converts the U into a z statistic as [es_from_mann_whitney_u()] does, by the normal
+#' approximation without the corrections for ties and for continuity, then computes the effect
+#' sizes as [es_from_mann_whitney_z_change()]
+#' \deqn{z = \frac{U - n\_exp \times n\_nexp / 2}{\sqrt{n\_exp \times n\_nexp \times (n\_exp + n\_nexp + 1) / 12}}}
+#'
+#' What the effect size estimates and the direction of the effect are described in
+#' [es_from_mann_whitney_z_change()]. A U above \eqn{n\_exp \times n\_nexp} cannot come from
+#' such a test, and gives no effect size.
+#'
+#' @references
+#' Fritz, C. O., Morris, P. E., & Richler, J. J. (2012). Effect size estimates: Current use, calculations, and interpretation. Journal of Experimental Psychology: General, 141(1), 2-18. https://doi.org/10.1037/a0024338
+#'
+#' Siegel, S. (1956). Nonparametric statistics for the behavioral sciences. McGraw-Hill.
+#'
+#' @return
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab D + G\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Two groups: Mann-Whitney test'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @export es_from_mann_whitney_u_change
+#'
+#' @md
+#'
+#' @examples
+#' es_from_mann_whitney_u_change(
+#'   mann_whitney_u_change = 6, n_exp = 7, n_nexp = 5,
+#'   pre_post_to_smd = "morris_dz"
+#' )
+es_from_mann_whitney_u_change <- function(mann_whitney_u_change, n_exp, n_nexp,
+                                          r_pre_post_exp, r_pre_post_nexp,
+                                          smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                                          pre_post_to_smd = "cooper",
+                                          reverse_mann_whitney_u_change) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("mann_whitney_u_change", "n_exp", "n_nexp", "r_pre_post_exp",
+                          "r_pre_post_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
+                          "reverse_mann_whitney_u_change"),
+                        environment(), "es_from_mann_whitney_u_change")
+  pre_post_to_smd <- .validate_mann_whitney_change_method(pre_post_to_smd,
+                                                          "es_from_mann_whitney_u_change", "U")
+  .mann_whitney_change_worker(
+    stat = mann_whitney_u_change, kind = "u",
+    n_exp = if (missing(n_exp)) NULL else n_exp,
+    n_nexp = if (missing(n_nexp)) NULL else n_nexp,
+    r_pre_post_exp = if (missing(r_pre_post_exp)) NULL else r_pre_post_exp,
+    r_pre_post_nexp = if (missing(r_pre_post_nexp)) NULL else r_pre_post_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_mann_whitney_u_change)) NULL else reverse_mann_whitney_u_change,
+    info = "mann_whitney_u_change")
+}
+
+#' Convert the p-value of a Mann-Whitney test of the changes
+#'
+#' @param mann_whitney_pval_change Two-sided p-value of a Mann-Whitney test that compares the
+#'   changes from baseline of the two groups. A one-sided p-value must first be multiplied by 2
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
+#'   exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is 0.8
+#'   when missing
+#' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
+#'   non-exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is
+#'   0.8 when missing
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
+#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
+#'   from them but not that of the correlations, by about 10% when the SD that
+#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
+#'   `"morris_dz"` (see [es_from_mann_whitney_z_change()])
+#' @param mann_whitney_pval_change_exact If `TRUE`, the p-value is an exact p-value, computed from
+#'   the exact distribution of U (see [es_from_mann_whitney_pval()]). Blank or `FALSE` reads it by
+#'   the normal approximation
+#' @param reverse_mann_whitney_pval_change If `TRUE`, the direction of the effect sizes is
+#'   reversed
+#'
+#' @details
+#' The function converts the p-value into a z statistic as [es_from_mann_whitney_pval()] does, then
+#' computes the effect sizes as [es_from_mann_whitney_z_change()]
+#' \deqn{|z| = qnorm(\frac{mann\_whitney\_pval\_change}{2}, lower.tail = FALSE)}
+#'
+#' An exact p-value is read through the exact distribution of U when
+#' `mann_whitney_pval_change_exact` is `TRUE`, as [es_from_mann_whitney_pval()] reads it. What the
+#' effect size estimates and the direction of the effect are described in
+#' [es_from_mann_whitney_z_change()].
+#'
+#' @references
+#' Fritz, C. O., Morris, P. E., & Richler, J. J. (2012). Effect size estimates: Current use, calculations, and interpretation. Journal of Experimental Psychology: General, 141(1), 2-18. https://doi.org/10.1037/a0024338
+#'
+#' @return
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
+#' input used.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab D + G\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Two groups: Mann-Whitney test'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @export es_from_mann_whitney_pval_change
+#'
+#' @md
+#'
+#' @examples
+#' es_from_mann_whitney_pval_change(
+#'   mann_whitney_pval_change = 0.028, n_exp = 7, n_nexp = 5,
+#'   pre_post_to_smd = "morris_dz"
+#' )
+es_from_mann_whitney_pval_change <- function(mann_whitney_pval_change, n_exp, n_nexp,
+                                             r_pre_post_exp, r_pre_post_nexp,
+                                             smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                                             pre_post_to_smd = "cooper",
+                                             mann_whitney_pval_change_exact,
+                                             reverse_mann_whitney_pval_change) {
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  # every per-row argument recycled before the p-value is inverted (audit 2026-11-02b MAIN-01)
+  .recycle_present_args(c("mann_whitney_pval_change", "n_exp", "n_nexp", "r_pre_post_exp",
+                          "r_pre_post_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
+                          "mann_whitney_pval_change_exact", "reverse_mann_whitney_pval_change"),
+                        environment(), "es_from_mann_whitney_pval_change")
+  pre_post_to_smd <- .validate_mann_whitney_change_method(pre_post_to_smd,
+                                                          "es_from_mann_whitney_pval_change", "p-value")
+  exact <- NULL
+  if (!missing(mann_whitney_pval_change_exact) && !is.null(mann_whitney_pval_change_exact)) {
+    exact <- .read_flag_argument(mann_whitney_pval_change_exact, "mann_whitney_pval_change_exact",
+                                 "es_from_mann_whitney_pval_change")
+    exact[is.na(exact)] <- FALSE
+  }
+  .mann_whitney_change_worker(
+    stat = mann_whitney_pval_change, kind = "p",
+    n_exp = if (missing(n_exp)) NULL else n_exp,
+    n_nexp = if (missing(n_nexp)) NULL else n_nexp,
+    r_pre_post_exp = if (missing(r_pre_post_exp)) NULL else r_pre_post_exp,
+    r_pre_post_nexp = if (missing(r_pre_post_nexp)) NULL else r_pre_post_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_mann_whitney_pval_change)) NULL else reverse_mann_whitney_pval_change,
+    info = "mann_whitney_pval_change", exact = exact)
 }

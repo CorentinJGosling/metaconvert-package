@@ -173,7 +173,10 @@ test_that("a namespaced call to an internal is seeded too", {
   # Mann-Whitney statistic through the function the routes read (.mann_whitney_z_bounds() and
   # .mann_whitney_z_zone(), in es_from_MANN_WHITNEY.R; decision 7 of the maintainer), so that file is
   # a genuine dependency too.
-  expect_lt(length(.pkg_files_for(s10)), 14L)
+  # 14 files since the batch of the d and the md of the changes (2026-12-01): the input check of a
+  # difference of the mean changes against the two mean changes (V70) reads the rule of cD-02 through its
+  # function (.change_off_means(), in internal_within_change.R), so that file is a genuine dependency too.
+  expect_lt(length(.pkg_files_for(s10)), 15L)
 
   # Study 01's arithmetic does not depend on the flag layer.
   s1 <- .study_file_for("01a_smd_to_cor_r_nrep1000.csv")

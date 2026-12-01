@@ -48,18 +48,21 @@ test_that("convert_df() reads the four statistics under d, g, or, r and z, as th
   expect_equal(.mp_run(d, "d", flags = FALSE, guidance = FALSE)$s$es_crude[4], d_exp * sqrt(0.4), tolerance = 1e-10)
   # the |z| each route read, on each row of the data
   rec <- attr(.mp_q(convert_df(d, measure = "g", verbose = FALSE)), "mann_whitney_z")
-  expect_identical(names(rec), .mp_routes)
+  # (and the U and the p-value of a test of the changes, 2026-12-01)
+  expect_identical(names(rec), c(.mp_routes, "mann_whitney_u_change", "mann_whitney_pval_change"))
   expect_equal(rec$mann_whitney_z, c(2.2, NA, NA, NA))
   expect_equal(rec$mann_whitney_u[2], 2.2, tolerance = 1e-12)
   expect_equal(rec$mann_whitney_pval[3], 2.2, tolerance = 1e-10)
   expect_equal(rec$mann_whitney_z_change, c(NA, NA, NA, 2.2))
 })
 
-test_that("the hierarchy has 86 methods, the four at the very end, and no selection moves", {
+test_that("the hierarchy has 93 methods, the routes of ranks at the very end, and no selection moves", {
   d <- .mp_four()
   for (m in c("d", "g", "md", "or", "r", "z")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    expect_length(r, 86L)
+    # 93 since the routes of the d, the md and the U and p of a Mann-Whitney test of the changes
+    # (2026-12-01), 86 before
+    expect_length(r, 93L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
     k <- match(.mp_routes, ord)
     expect_identical(k, k[1] + 0:3, info = m)
@@ -70,9 +73,9 @@ test_that("the hierarchy has 86 methods, the four at the very end, and no select
   # below the line under the measures they do not give, and the within-group lists keep their 11
   for (m in c("rr", "rd", "nnt", "irr", "logvr")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    expect_length(r, 86L)
+    expect_length(r, 93L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
-    expect_identical(unname(tail(ord, 4)), .mp_routes, info = m)
+    expect_identical(unname(tail(ord, 6)), c(.mp_routes, "mann_whitney_u_change", "mann_whitney_pval_change"), info = m)
   }
   for (m in c("dw", "gw", "mdw")) expect_length(.mp_q(convert_df(d, measure = m, verbose = FALSE)), 11L)
   # a row that had an estimate keeps it, whatever comes after it: endpoint means, a 2x2 table, a
@@ -387,7 +390,7 @@ test_that("the sheets and the table of input data list the columns where a route
   }
   expect_match(as.character(sh$mann_whitney_u[1]), "Wilcoxon W of SPSS is a sum of ranks", fixed = TRUE)
   tab <- suppressMessages(see_input_data(measure = "all", extension = "data.frame"))
-  expect_identical(nrow(tab), 86L)
+  expect_identical(nrow(tab), 93L)
   rows <- tab[match(.mp_routes, tab$hierarch_name), ]
   expect_false(anyNA(rows$hierarch_name))
   expect_identical(as.character(rows$list_input_data),
@@ -397,9 +400,10 @@ test_that("the sheets and the table of input data list the columns where a route
   # by measure, as the sheets: d and g on both tables, or, r and z on the converted one, never md
   sid <- function(m, ty) sum(grepl("^mann_whitney", suppressMessages(see_input_data(measure = m, type_of_measure = ty,
                                                                               extension = "data.frame", verbose = FALSE))$hierarch_name))
-  for (m in c("d", "g")) for (ty in c("natural", "natural+converted")) expect_identical(sid(m, ty), 4L, info = paste(m, ty))
+  # (six since the U and the p-value of a test of the changes, 2026-12-01)
+  for (m in c("d", "g")) for (ty in c("natural", "natural+converted")) expect_identical(sid(m, ty), 6L, info = paste(m, ty))
   for (m in c("or", "r", "z")) {
-    expect_identical(sid(m, "natural+converted"), 4L, info = m)
+    expect_identical(sid(m, "natural+converted"), 6L, info = m)
     expect_identical(sid(m, "natural"), 0L, info = m)
   }
   expect_identical(sid("md", "natural+converted"), 0L)

@@ -6,6 +6,10 @@
 # "argument 1 is not a vector". "z" is listed in the function's own default `choices`
 # vector and in its \usage block, so copying a value straight out of the signature crashed.
 
+# Long-running file: run locally and by checks.R, which set NOT_CRAN = "true", and skipped on CRAN to
+# keep the check time reasonable (the maintainer's answer to point 7 of the change-d batch, 2026-12-01).
+skip_on_cran()
+
 test_that("every documented measure value returns a data frame", {
   documented <- eval(formals(see_input_data)$measure)
   for (m in documented) {

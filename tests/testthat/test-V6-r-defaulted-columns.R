@@ -21,6 +21,10 @@
 # Both call sites now share .r_consuming_columns() / .r_consuming_arms().
 # =============================================================================
 
+# Long-running file: run locally and by checks.R, which set NOT_CRAN = "true", and skipped on CRAN to
+# keep the check time reasonable (the maintainer's answer to point 7 of the change-d batch, 2026-12-01).
+skip_on_cran()
+
 # --- helpers ---------------------------------------------------------------
 
 # Minimal row skeleton: every column convert_df needs, all NA except what a test

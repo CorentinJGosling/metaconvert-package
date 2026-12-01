@@ -278,7 +278,8 @@
 #' recovered from a standardized value, so it is `NA`.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group d. Enter it in `cohen_d` (see [es_from_cohen_d()]).
+#' within-group d. Enter it in `cohen_d_change`, with `cohen_d_change_type` (see
+#' [es_from_cohen_d_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -375,7 +376,8 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #' g gives here a d about 5% too large with 10 participants and 1% with 30.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group g. Enter it in `hedges_g` (see [es_from_hedges_g()]).
+#' within-group g. Enter it in `hedges_g_change`, with `cohen_d_change_type` (see
+#' [es_from_hedges_g_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -476,7 +478,8 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #' is used, so run sensitivity analyses with other plausible values.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group d. Enter it in `cohen_d` (see [es_from_cohen_d()]).
+#' within-group d. Enter it in `cohen_d_change`, with `cohen_d_change_type` (see
+#' [es_from_cohen_d_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -571,7 +574,8 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #' gives here a d about 5% too large with 10 participants and 1% with 30.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group g. Enter it in `hedges_g` (see [es_from_hedges_g()]).
+#' within-group g. Enter it in `hedges_g_change`, with `cohen_d_change_type` (see
+#' [es_from_hedges_g_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105

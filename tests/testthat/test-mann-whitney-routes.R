@@ -286,8 +286,10 @@ test_that("the routes take no n_sample and no pool_sd, and name what they give",
     expect_identical(fm[1:3], c(sub("^es_from_", "", fn), "n_exp", "n_nexp"), info = fn)
     expect_identical(tail(fm, 1), paste0("reverse_", sub("^es_from_", "", fn)), info = fn)
   }
+  # (and the U and the p-value of a test of the changes, 2026-12-01)
   expect_identical(.mann_whitney_routes(),
-                   c("mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change"))
+                   c("mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change",
+                     "mann_whitney_u_change", "mann_whitney_pval_change"))
   out <- es_from_mann_whitney_z(2, 20, 20)
   expect_true(all(c("d", "g", "r", "z", "logor") %in% names(out)))
   expect_setequal(.mann_whitney_measures(), c("d", "g", "r", "z", "logor"))

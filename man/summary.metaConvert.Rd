@@ -152,7 +152,7 @@ same column\tabular{ll}{
    SE and sample size \tab An SE too small or too large for the sample size, or below what the number of events allows \cr
    Direction \tab Significantly positive and significantly negative studies in one pool \cr
    Duplication \tab Several rows with one \code{study_id}, and two studies that report the same results \cr
-   Columns not read \tab A within-group d or g without \code{paired_d_type}, and a \code{cohen_d} or \code{hedges_g} under dw, gw or mdw \cr
+   Columns not read \tab A within-group d or g without \code{paired_d_type}, a d or g of the changes of two groups without \code{cohen_d_change_type}, and a \code{cohen_d} or \code{hedges_g} under dw, gw or mdw \cr
 }
 
 }

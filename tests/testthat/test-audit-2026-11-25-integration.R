@@ -80,7 +80,9 @@ test_that("dH-01: the NEWS sentence on the checks between the methods of one row
 
 test_that("dG-01: ?es_from_cohen_d says its column takes an endpoint d of two groups, and where a d of changes goes", {
   src <- paste(.i5_src("R", "es_from_stand_SMD.R"), collapse = "\n")
-  expect_true(grepl("#' The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d\n#' of the changes from baseline goes in the column `user_es_crude` of [convert_df()],\n#' with the type 'd'.",
+  # re-pinned by the batch of the d and the md of the changes (2026-12-01): a d of the changes has
+  # its own column since then, cohen_d_change, with its type
+  expect_true(grepl("#' The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d\n#' of the changes from baseline goes in the column `cohen_d_change` of [convert_df()],\n#' with the type of its standard deviation (see [es_from_cohen_d_change()]).",
                     src, fixed = TRUE))
 })
 

@@ -386,10 +386,10 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "whether the non-experimental/non-exposed group moved down, for the paired F p-value route - logical",
 
   "whether the direction of the effect size generated from the within-group Cohen's d should be flipped - logical",
-  "within-group Cohen's d of the experimental/exposed group reported by the study (its mean change divided by a standard deviation; not a d between two groups, which goes in cohen_d) - numeric",
+  "within-group Cohen's d of the experimental/exposed group reported by the study (its mean change divided by a standard deviation; not a d comparing two groups, which goes in cohen_d at the end of the study and in cohen_d_change for their changes) - numeric",
   "within-group Cohen's d of the non-experimental/non-exposed group reported by the study - numeric",
   "whether the direction of the effect size generated from the within-group Hedges' g should be flipped - logical",
-  "within-group Hedges' g of the experimental/exposed group reported by the study (small-sample correction on n - 1 degrees of freedom; not a g between two groups, which goes in hedges_g) - numeric",
+  "within-group Hedges' g of the experimental/exposed group reported by the study (small-sample correction on n - 1 degrees of freedom; not a g comparing two groups, which goes in hedges_g at the end of the study and in hedges_g_change for their changes) - numeric",
   "within-group Hedges' g of the non-experimental/non-exposed group reported by the study - numeric",
   "standard deviation that standardizes the within-group d or g: 'change_score' (SD of the change scores, d_z) or 'raw_score' (baseline, follow-up, average or pooled SD of the raw scores, or d_rm); required, a value without it gives no effect size - character")
 
@@ -410,13 +410,37 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "whether the direction of the effect size generated from the p-value of the group by time interaction F should be flipped - logical",
   "p-value of the group by time interaction of a mixed ANOVA with two groups and two time points - numeric")
 
+  # The difference of the mean changes of the two groups with its dispersion, and a d or g that
+  # compares their changes with its standardizer (R/es_from_CHANGE_D.R). The routes also read
+  # mean_change_exp and mean_change_nexp (cols_pre_means) when the row gives them. Two groups:
+  # not offered on the within-group sheets (dw, gw, mdw).
+  cols_change_d = c("reverse_md_change", "md_change", "md_change_se",
+                    "md_change_ci_lo", "md_change_ci_up", "md_change_pval",
+                    "reverse_cohen_d_change", "cohen_d_change",
+                    "reverse_hedges_g_change", "hedges_g_change", "cohen_d_change_type")
+  inf_change_d = c(
+  "whether the direction of the effect size generated from the difference of the mean changes should be flipped - logical",
+  "difference between the mean changes (post minus pre) of the two groups, exposed minus non-exposed, often reported as the group by time interaction of a mixed model (not a difference at the end of the study, which goes in md) - numeric",
+  "standard error of the difference between the mean changes of the two groups - numeric",
+  "lower bound of the 95% CI of the difference between the mean changes of the two groups - numeric",
+  "upper bound of the 95% CI of the difference between the mean changes of the two groups - numeric",
+  "two-tailed p-value of the difference between the mean changes of the two groups - numeric",
+  "whether the direction of the effect size generated from the Cohen's d of the changes should be flipped - logical",
+  "Cohen's d comparing the mean changes (post minus pre) of the two groups, as reported by the study (not a d at the end of the study, which goes in cohen_d, nor a within-group d, which goes in paired_d_exp) - numeric",
+  "whether the direction of the effect size generated from the Hedges' g of the changes should be flipped - logical",
+  "Hedges' g comparing the mean changes of the two groups, as reported by the study (small-sample correction on n_exp + n_nexp - 2 degrees of freedom) - numeric",
+  "standard deviation that standardizes the d or g of the changes: 'change_score' (SD of the change scores) or 'raw_score' (baseline, follow-up, average or pooled SD of the raw scores, or d_rm); required, a value without it gives no effect size - character")
+
   # The z, U and p-value of a Mann-Whitney test of two groups, and the z of such a test on the
   # changes of the two groups (R/es_from_MANN_WHITNEY.R). No mean difference comes from them, so
   # not on the md sheet; two groups, so not on the within-group sheets (dw, gw, mdw).
   cols_mann_whitney = c("reverse_mann_whitney_z", "mann_whitney_z",
                         "reverse_mann_whitney_u", "mann_whitney_u",
                         "reverse_mann_whitney_pval", "mann_whitney_pval", "mann_whitney_pval_exact",
-                        "reverse_mann_whitney_z_change", "mann_whitney_z_change")
+                        "reverse_mann_whitney_z_change", "mann_whitney_z_change",
+                        "reverse_mann_whitney_u_change", "mann_whitney_u_change",
+                        "reverse_mann_whitney_pval_change", "mann_whitney_pval_change",
+                        "mann_whitney_pval_change_exact")
   inf_mann_whitney = c(
   "whether the direction of the effect size generated from the Mann-Whitney z should be flipped (the sign of the z is not read, so TRUE when the effect size must be negative: by default when the non-exposed group has the higher scores, and in a review that reverses its effect sizes with reverse_means or reverse_med, when the exposed group has the higher scores) - logical",
   "z statistic of a Mann-Whitney test (Wilcoxon rank-sum test) comparing the two groups at the end of the study - numeric",
@@ -426,7 +450,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "two-tailed p-value of a Mann-Whitney test comparing the two groups - numeric",
   "whether the Mann-Whitney p-value is exact, computed from the exact distribution of U (the default of R's wilcox.test() below 50 participants per group, the 'Exact Sig.' of SPSS), rather than from its normal approximation (TRUE when exact, blank or FALSE otherwise) - logical",
   "whether the direction of the effect size generated from the Mann-Whitney z of the changes should be flipped (TRUE when the effect size must be negative: by default when the non-exposed group has the larger changes, post minus pre, as its mean or median change shows, and in a review that reverses its effect sizes with reverse_mean_change, when the exposed group has the larger changes) - logical",
-  "z statistic of a Mann-Whitney test comparing the changes (post minus pre) of the two groups - numeric")
+  "z statistic of a Mann-Whitney test comparing the changes (post minus pre) of the two groups - numeric",
+  "whether the direction of the effect size generated from the Mann-Whitney U of the changes should be flipped (TRUE when the effect size must be negative: by default when the non-exposed group has the larger changes, post minus pre, as its mean or median change shows, and in a review that reverses its effect sizes with reverse_mean_change, when the exposed group has the larger changes) - logical",
+  "U statistic of a Mann-Whitney test comparing the changes (post minus pre) of the two groups - numeric",
+  "whether the direction of the effect size generated from the Mann-Whitney p-value of the changes should be flipped (TRUE when the effect size must be negative: by default when the non-exposed group has the larger changes, post minus pre, as its mean or median change shows, and in a review that reverses its effect sizes with reverse_mean_change, when the exposed group has the larger changes) - logical",
+  "two-tailed p-value of a Mann-Whitney test comparing the changes of the two groups - numeric",
+  "whether the Mann-Whitney p-value of the changes is exact, computed from the exact distribution of U, rather than from its normal approximation (TRUE when exact, blank or FALSE otherwise) - logical")
 
   cols_prop_single = c("reverse_prop", "prop", "n_cases")
   inf_prop_single = c(
@@ -750,18 +779,18 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       if (type_of_measure == "natural") {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_score,
                              inf_md, inf_anova, inf_regression,
-                             inf_pre_means, inf_paired_statistics, inf_change_t, inf_mann_whitney,
+                             inf_pre_means, inf_paired_statistics, inf_change_t, inf_change_d, inf_mann_whitney,
                              inf_ancova_mean, inf_ancova_stat, inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                            cols_md, cols_anova, cols_regression,
-                           cols_pre_means, cols_paired_statistics, cols_change_t, cols_mann_whitney,
+                           cols_pre_means, cols_paired_statistics, cols_change_t, cols_change_d, cols_mann_whitney,
                            cols_ancova_mean, cols_ancova_stat, cols_input_crude, cols_input_adjusted)
 
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_means_post, inf_score,
                              inf_md, inf_anova, inf_regression,
                              inf_pre_means, inf_med,
-                             inf_paired_statistics, inf_change_t, inf_mann_whitney,
+                             inf_paired_statistics, inf_change_t, inf_change_d, inf_mann_whitney,
                              inf_ancova_mean, inf_ancova_stat,
                              inf_or, inf_2x2, inf_cases,
                              inf_sample, inf_r,
@@ -769,7 +798,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
         colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                            cols_md, cols_anova, cols_regression,
                            cols_pre_means, cols_med,
-                           cols_paired_statistics, cols_change_t, cols_mann_whitney,
+                           cols_paired_statistics, cols_change_t, cols_change_d, cols_mann_whitney,
                            cols_ancova_mean, cols_ancova_stat,
                            cols_or ,cols_2x2, cols_cases,
                            cols_sample, cols_r,
@@ -780,14 +809,14 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       if (type_of_measure == "natural") {
 
       dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post, inf_score,
-                           inf_pre_means, inf_change_t, inf_input_crude, inf_input_adjusted)))
+                           inf_pre_means, inf_change_t, inf_change_d, inf_input_crude, inf_input_adjusted)))
       colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post, cols_score,
-                         cols_pre_means, cols_change_t, cols_input_crude, cols_input_adjusted)
+                         cols_pre_means, cols_change_t, cols_change_d, cols_input_crude, cols_input_adjusted)
       } else {
         dat = data.frame(t(c(inf_req, inf_exposed, inf_md, inf_means_post, inf_score,
-                             inf_pre_means, inf_change_t, inf_med, inf_input_crude, inf_input_adjusted)))
+                             inf_pre_means, inf_change_t, inf_change_d, inf_med, inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_md, cols_means_post, cols_score,
-                           cols_pre_means, cols_change_t, cols_med, cols_input_crude, cols_input_adjusted)
+                           cols_pre_means, cols_change_t, cols_change_d, cols_med, cols_input_crude, cols_input_adjusted)
 
       }
     } else if (measure %in% c("dw", "gw", "mdw")) {
@@ -830,7 +859,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_or, inf_rr, inf_rd,
                              inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
-                             inf_pre_means, inf_paired_statistics, inf_change_t, inf_mann_whitney,
+                             inf_pre_means, inf_paired_statistics, inf_change_t, inf_change_d, inf_mann_whitney,
                              inf_ancova_mean, inf_ancova_stat, inf_med,
                              inf_sample, inf_r,
                              inf_input_crude, inf_input_adjusted)))
@@ -838,7 +867,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            cols_or, cols_rr, cols_rd,
                            cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
-                           cols_pre_means, cols_paired_statistics, cols_change_t, cols_mann_whitney,
+                           cols_pre_means, cols_paired_statistics, cols_change_t, cols_change_d, cols_mann_whitney,
                            cols_ancova_mean, cols_ancova_stat, cols_med,
                            cols_sample, cols_r,
                            cols_input_crude, cols_input_adjusted)
@@ -877,7 +906,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_or,
                              inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
-                             inf_pre_means, inf_paired_statistics, inf_change_t, inf_mann_whitney,
+                             inf_pre_means, inf_paired_statistics, inf_change_t, inf_change_d, inf_mann_whitney,
                              inf_ancova_mean, inf_ancova_stat, inf_med,
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_sample, cols_r,
@@ -885,7 +914,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            cols_or,
                            cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
-                           cols_pre_means, cols_paired_statistics, cols_change_t, cols_mann_whitney,
+                           cols_pre_means, cols_paired_statistics, cols_change_t, cols_change_d, cols_mann_whitney,
                            cols_ancova_mean, cols_ancova_stat, cols_med,
                            cols_input_crude, cols_input_adjusted)
 
@@ -955,7 +984,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            inf_md, inf_anova, inf_regression,
                            inf_linreg, inf_linreg_b,
                            inf_med,
-                           inf_pre_means, inf_paired_statistics, inf_change_t, inf_mann_whitney,
+                           inf_pre_means, inf_paired_statistics, inf_change_t, inf_change_d, inf_mann_whitney,
                            inf_ancova_mean, inf_ancova_stat,
                            inf_cases, inf_2x2,
                            inf_or, inf_rr, inf_rd,
@@ -969,7 +998,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                          cols_md, cols_anova, cols_regression,
                          cols_linreg, cols_linreg_b,
                          cols_med,
-                         cols_pre_means, cols_paired_statistics, cols_change_t, cols_mann_whitney,
+                         cols_pre_means, cols_paired_statistics, cols_change_t, cols_change_d, cols_mann_whitney,
                          cols_ancova_mean, cols_ancova_stat,
                          cols_cases, cols_2x2,
                          cols_or, cols_rr, cols_rd,
@@ -1339,6 +1368,38 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 
+  # the difference of the mean changes of two groups, and a d or g of their changes
+  dat[dat$hierarch_name == "md_change_se",
+      2:7] <- c("Difference between the mean changes of two independent groups, with its standard error",
+                "Two groups: mean difference of the changes. https://metaconvert.org/input.html",
+                "es_from_md_change_se()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "md_change_ci",
+      2:7] <- c("Difference between the mean changes of two independent groups, with its 95% CI",
+                "Two groups: mean difference of the changes. https://metaconvert.org/input.html",
+                "es_from_md_change_ci()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "md_change_pval",
+      2:7] <- c("Difference between the mean changes of two independent groups, with its p-value",
+                "Two groups: mean difference of the changes. https://metaconvert.org/input.html",
+                "es_from_md_change_pval()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "cohen_d_change",
+      2:7] <- c("Cohen's d comparing the mean changes of two independent groups, with the type of its standardizer",
+                "Two groups: Cohen's d or Hedges' g of the changes. https://metaconvert.org/input.html",
+                "es_from_cohen_d_change()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "hedges_g_change",
+      2:7] <- c("Hedges' g comparing the mean changes of two independent groups, with the type of its standardizer",
+                "Two groups: Cohen's d or Hedges' g of the changes. https://metaconvert.org/input.html",
+                "es_from_hedges_g_change()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+
   # the z, U and p-value of a Mann-Whitney test, and its z on the changes (no mean difference)
   dat[dat$hierarch_name == "mann_whitney_z",
       2:7] <- c("z statistic of a Mann-Whitney test comparing two independent groups",
@@ -1362,6 +1423,18 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
       2:7] <- c("z statistic of a Mann-Whitney test comparing the changes of two independent groups",
                 "Two groups: Mann-Whitney test. https://metaconvert.org/input.html",
                 "es_from_mann_whitney_z_change()",
+                "D+G", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "mann_whitney_u_change",
+      2:7] <- c("U statistic of a Mann-Whitney test comparing the changes of two independent groups",
+                "Two groups: Mann-Whitney test. https://metaconvert.org/input.html",
+                "es_from_mann_whitney_u_change()",
+                "D+G", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "mann_whitney_pval_change",
+      2:7] <- c("p-value of a Mann-Whitney test comparing the changes of two independent groups",
+                "Two groups: Mann-Whitney test. https://metaconvert.org/input.html",
+                "es_from_mann_whitney_pval_change()",
                 "D+G", "OR+R+Z",
                 "Non-adjusted")
 

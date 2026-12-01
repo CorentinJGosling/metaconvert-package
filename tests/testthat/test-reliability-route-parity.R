@@ -14,6 +14,10 @@
 ## explicitly at the top of each half, so a new one has to be added here on
 ## purpose rather than slipping in.
 
+# Long-running file: run locally and by checks.R, which set NOT_CRAN = "true", and skipped on CRAN to
+# keep the check time reasonable (the maintainer's answer to point 7 of the change-d batch, 2026-12-01).
+skip_on_cran()
+
 .q <- function(expr) suppressMessages(suppressWarnings(expr))
 
 # The three routes, addressed uniformly. `k` is n_items for alpha / omega and

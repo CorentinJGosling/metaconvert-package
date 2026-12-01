@@ -97,7 +97,8 @@ The pre-post correlations enter the result unless the values are of the
 is used, so run sensitivity analyses with other plausible values.
 
 A standardized difference between the change scores of two groups is not a
-within-group d. Enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
+within-group d. Enter it in \code{cohen_d_change}, with \code{cohen_d_change_type} (see
+\code{\link[=es_from_cohen_d_change]{es_from_cohen_d_change()}}).
 }
 \examples{
 es_from_paired_d(

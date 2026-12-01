@@ -610,6 +610,8 @@
            "mean_pre_se_exp", "mean_pre_se_nexp",
            "md_se", "logor_se", "logrr_se", "rd_se", "linreg_b_se",
            "cronbach_alpha_se", "icc_se",
+           # the standard error of the difference of the mean changes (2026-12-01)
+           "md_change_se",
            "user_se_crude", "user_se_adj"))
 }
 
@@ -855,8 +857,12 @@
     "student_t_change", "student_t_change_pval",
     "anova_f_change", "anova_f_change_pval",
     # the z of a Mann-Whitney test of the changes, read as the t of the changes it gives
-    # (es_from_mann_whitney_z_change())
-    "mann_whitney_z_change"
+    # (es_from_mann_whitney_z_change()), and its U and p-value (2026-12-01)
+    "mann_whitney_z_change", "mann_whitney_u_change", "mann_whitney_pval_change",
+    # the difference of the mean changes of the two groups and a d or g of their changes,
+    # read as the t of the changes they give (R/es_from_CHANGE_D.R; a d or g counts only with
+    # its cohen_d_change_type, .r_consuming_arms())
+    "md_change", "cohen_d_change", "hedges_g_change"
   )
 }
 
@@ -883,7 +889,7 @@
     "mean_se_exp", "mean_se_nexp", "mean_pre_se_exp", "mean_pre_se_nexp",
     "mean_change_se_exp", "mean_change_se_nexp",
     "ancova_mean_se_exp", "ancova_mean_se_nexp",
-    "md_se", "ancova_md_se", "logor_se", "logrr_se", "logirr_se",
+    "md_se", "ancova_md_se", "logor_se", "logrr_se", "logirr_se", "md_change_se",
     "rd_se", "omega_se", "icc_se", "cronbach_alpha_se", "linreg_b_se",
     "user_se_crude", "user_se_adj",
     # Psychometric counts
@@ -897,8 +903,9 @@
     "n_covariates", "n_cov_ancova",
     # the F of the group by time interaction (its p-value is in .bounded_columns())
     "anova_f_change",
-    # the U of a Mann-Whitney test, a count of pairs (its upper bound, n_exp x n_nexp, is V69's)
-    "mann_whitney_u",
+    # the U of a Mann-Whitney test, a count of pairs (its upper bound, n_exp x n_nexp, is V69's),
+    # on the scores and on the changes
+    "mann_whitney_u", "mann_whitney_u_change",
     # Standard error of measurement (measure = "sem"): an SEM, an SDC and the SD of
     # test-retest differences are spreads, and so are their standard errors and
     # interval bounds. The limits of agreement are not here: a lower limit is
@@ -935,6 +942,7 @@
     list(val = "ancova_mean_nexp", lo = "ancova_mean_ci_lo_nexp", up = "ancova_mean_ci_up_nexp", scale = "additive"),
     # Mean differences (additive scale)
     list(val = "md",               lo = "md_ci_lo",               up = "md_ci_up",               scale = "additive"),
+    list(val = "md_change",        lo = "md_change_ci_lo",        up = "md_change_ci_up",        scale = "additive"),
     list(val = "ancova_md",        lo = "ancova_md_ci_lo",        up = "ancova_md_ci_up",        scale = "additive"),
     # User input (scale depends on user_es_original_measure - detected at runtime)
     list(val = "user_es_crude",    lo = "user_ci_lo_crude",       up = "user_ci_up_crude",       scale = "user"),
@@ -1058,6 +1066,8 @@
     list(col = "student_t_change_pval", lo = 0, up = 1, label = "p-value"),
     list(col = "anova_f_change_pval",   lo = 0, up = 1, label = "p-value"),
     list(col = "mann_whitney_pval",     lo = 0, up = 1, label = "p-value"),
+    list(col = "mann_whitney_pval_change", lo = 0, up = 1, label = "p-value"),
+    list(col = "md_change_pval",        lo = 0, up = 1, label = "p-value"),
     list(col = "rr_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "rd_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "linreg_b_pval",         lo = 0, up = 1, label = "p-value"),
@@ -1998,7 +2008,7 @@
   ratio_p <- list(md_pval = "md", ancova_md_pval = "ancova_md", rd_pval = "rd",
                   or_pval = c("or", "logor"), rr_pval = c("rr", "logrr"),
                   linreg_b_pval = "linreg_b", mean_change_pval_exp = "mean_change_exp",
-                  mean_change_pval_nexp = "mean_change_nexp")
+                  mean_change_pval_nexp = "mean_change_nexp", md_change_pval = "md_change")
   for (pc in names(ratio_p)) {
     if (!pc %in% colnames(x)) next
     est_cols <- intersect(ratio_p[[pc]], colnames(x))
@@ -2591,6 +2601,9 @@
   # (their two messages, here and below, are scoped to them)
   pd_measures <- c("d", "g", "dw", "gw", "r", "z", "or", "logor")
   pd_measure_ok <- is.null(measure) || !nzchar(measure) || measure %in% pd_measures
+  # the measures the routes of a d or g of the changes give (.change_t_measures(), with "or")
+  cd_measures <- c("d", "g", "md", "r", "z", "or", "logor")
+  cd_measure_ok <- is.null(measure) || !nzchar(measure) || measure %in% cd_measures
   if (!is.null(label_unrecognised) && length(label_unrecognised)) {
     num61 <- function(nm) {
       if (nm %in% colnames(x)) !is.na(suppressWarnings(as.numeric(x[[nm]]))) else rep(FALSE, n)
@@ -2641,7 +2654,16 @@
         why = "so the within-group d or g of this row gives no effect size",
         use = paste0("'change_score' (standardized by the SD of the change, d_z) or ",
                      "'raw_score' (by an SD of the raw scores: baseline, follow-up, ",
-                     "average or pooled SD, or d_rm), see ?es_from_paired_d_single_group")))
+                     "average or pooled SD, or d_rm), see ?es_from_paired_d_single_group")),
+      # The standardizer of a d or g comparing the changes of two groups, with the labels and
+      # the rule of paired_d_type (2026-12-01)
+      cohen_d_change_type = list(ok = in61(cd_measures),
+        rows = num61("cohen_d_change") | num61("hedges_g_change"),
+        reads = "it is read as a blank, ",
+        why = "so the d or g of the changes of this row gives no effect size",
+        use = paste0("'change_score' (standardized by the SD of the change) or 'raw_score' ",
+                     "(by an SD of the raw scores: baseline, follow-up, average or pooled SD, ",
+                     "or d_rm), see ?es_from_cohen_d_change")))
     for (nm in intersect(names(spec61), names(label_unrecognised))) {
       sp <- spec61[[nm]]
       lu <- label_unrecognised[[nm]]
@@ -2682,6 +2704,30 @@
         "change, d_z) or 'raw_score' (by an SD of the raw scores: baseline, follow-up, ",
         "average or pooled SD, or d_rm). The two differ by 37% at a pre-post correlation ",
         "of 0.8, so no default is assumed"))
+    }
+  }
+
+  # The same for a d or g comparing the changes of two groups without cohen_d_change_type
+  # (R/es_from_CHANGE_D.R, 2026-12-01): no default, so no estimate from those columns, and this
+  # says why. An unreadable label is named above (V61) and not twice. Scoped to the measures the
+  # two routes give; the leading quoted column routes the message to the crude scope.
+  if (cd_measure_ok && "cohen_d_change_type" %in% colnames(x)) {
+    cd_cols <- intersect(c("cohen_d_change", "hedges_g_change"), colnames(x))
+    cd_unread <- if (!is.null(label_unrecognised$cohen_d_change_type) &&
+                     length(label_unrecognised$cohen_d_change_type$flag) == n) {
+      label_unrecognised$cohen_d_change_type$flag %in% TRUE
+    } else rep(FALSE, n)
+    cd_type_na <- is.na(x[["cohen_d_change_type"]])
+    for (i in which(cd_type_na & !cd_unread)) {
+      have <- cd_cols[vapply(cd_cols, function(cc) !is.na(x[[cc]][i]), logical(1))]
+      if (!length(have)) next
+      row_issues[[i]] <- c(row_issues[[i]], paste0(
+        "[INFO] 'cohen_d_change_type' is missing: ", paste0("'", have, "'", collapse = " and "),
+        if (length(have) > 1L) " give" else " gives", " no effect size until this column ",
+        "says how the reported value was standardized, 'change_score' (by the SD of the ",
+        "change) or 'raw_score' (by an SD of the raw scores: baseline, follow-up, average or ",
+        "pooled SD, or d_rm). The two differ by 37% at a pre-post correlation of 0.8, so no ",
+        "default is assumed"))
     }
   }
 
@@ -4296,17 +4342,18 @@
   b69 <- .mann_whitney_z_bounds(ne69, nn69)
   fmt69 <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
   sz69 <- function(i) sprintf("%s and %s", fmt69(ne69[i]), fmt69(nn69[i]))
-  if ("mann_whitney_u" %in% colnames(x)) {
-    u69 <- num69("mann_whitney_u")
+  # (the U, the z and the p-value of a test of the changes are read the same way, 2026-12-01)
+  for (uc69 in intersect(c("mann_whitney_u", "mann_whitney_u_change"), colnames(x))) {
+    u69 <- num69(uc69)
     bad <- which(is.finite(u69) & is.finite(ne69) & is.finite(nn69) & ne69 > 0 & nn69 > 0 &
                  u69 > ne69 * nn69)
     for (i in bad) {
       row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
-        "[INVALID] 'mann_whitney_u' = %s is above n_exp x n_nexp = %s, the largest U two groups of ",
+        "[INVALID] '%s' = %s is above n_exp x n_nexp = %s, the largest U two groups of ",
         "%s allow%s. A sum of ranks, such as the Wilcoxon W of SPSS, entered as U gives such a value"),
-        fmt69(u69[i]), fmt69(ne69[i] * nn69[i]), sz69(i), if (correct_inputs) ", set to missing" else ""))
+        uc69, fmt69(u69[i]), fmt69(ne69[i] * nn69[i]), sz69(i), if (correct_inputs) ", set to missing" else ""))
     }
-    if (correct_inputs && length(bad)) x$mann_whitney_u[bad] <- NA_real_
+    if (correct_inputs && length(bad)) x[[uc69]][bad] <- NA_real_
   }
   for (zc in intersect(c("mann_whitney_z", "mann_whitney_z_change"), colnames(x))) {
     az69 <- .mann_whitney_abs_z(x[[zc]], "z", ne69, nn69)
@@ -4320,8 +4367,17 @@
     }
     if (correct_inputs && length(bad)) x[[zc]][bad] <- NA_real_
   }
-  if ("mann_whitney_pval" %in% colnames(x)) {
-    az69 <- .mann_whitney_abs_z(x$mann_whitney_pval, "p", ne69, nn69)
+  for (pp69 in list(c("mann_whitney_pval", "mann_whitney_pval_exact"),
+                    c("mann_whitney_pval_change", "mann_whitney_pval_change_exact"))) {
+    pc69 <- pp69[1]
+    ec69 <- pp69[2]
+    if (!pc69 %in% colnames(x)) next
+    # the messages are written for the p-value of the scores and renamed for that of the changes
+    ren69 <- function(msg) {
+      gsub("'mann_whitney_pval_exact'", paste0("'", ec69, "'"),
+           gsub("'mann_whitney_pval'", paste0("'", pc69, "'"), msg, fixed = TRUE), fixed = TRUE)
+    }
+    az69 <- .mann_whitney_abs_z(x[[pc69]], "p", ne69, nn69)
     zone69 <- .mann_whitney_z_zone(az69$low, ne69, nn69)
     # A p-value said to be exact (mann_whitney_pval_exact, question 7 of the batch, the
     # maintainer's answer of 2026-11-29) is read through the exact distribution of U by the route,
@@ -4331,12 +4387,12 @@
     # .mann_whitney_exact_max_n per group ("not_read") the normal reading and its notes stay.
     # (.check_data() has typed the column logical, a blank FALSE: read as it stands, so that the
     # input checks take no dependency on the reading of the cells)
-    exact69 <- if ("mann_whitney_pval_exact" %in% colnames(x)) {
-      x$mann_whitney_pval_exact %in% TRUE
+    exact69 <- if (ec69 %in% colnames(x)) {
+      x[[ec69]] %in% TRUE
     } else rep(FALSE, n)
     ex69 <- list(status = rep(NA_character_, n))
     if (any(exact69)) {
-      ex69 <- .mann_whitney_exact_u(ifelse(exact69, x$mann_whitney_pval, NA_real_), ne69, nn69)
+      ex69 <- .mann_whitney_exact_u(ifelse(exact69, x[[pc69]], NA_real_), ne69, nn69)
     }
     read_exact69 <- ex69$status %in% c("ok", "below_min")
     # The two notes below advise 'mann_whitney_pval_exact' = TRUE only where the exact
@@ -4348,7 +4404,7 @@
     zone_rows69 <- !is.na(zone69) & !read_exact69 & !exact69
     exn69 <- list(status = rep(NA_character_, n))
     if (any(zone_rows69)) {
-      exn69 <- .mann_whitney_exact_u(ifelse(zone_rows69, x$mann_whitney_pval, NA_real_), ne69, nn69)
+      exn69 <- .mann_whitney_exact_u(ifelse(zone_rows69, x[[pc69]], NA_real_), ne69, nn69)
     }
     advice69 <- ifelse(zone_rows69 & exn69$status %in% "ok",
                        ", or set 'mann_whitney_pval_exact' to TRUE if the p-value is exact", "")
@@ -4358,47 +4414,69 @@
       thr <- if (zone69[i] == "above_max") b69$max[i] else b69$no_ties[i]
       dz <- .cross_digits(az69$z[i], thr, below = FALSE)
       fz <- function(v) formatC(v, digits = dz, format = "f")
-      row_issues[[i]] <- c(row_issues[[i]], if (exn69$status[i] %in% "below_min") {
+      row_issues[[i]] <- c(row_issues[[i]], ren69(if (exn69$status[i] %in% "below_min") {
         if (zone69[i] == "above_max") {
           sprintf(paste0(
             "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above sqrt(N - 1) = %s, the largest z ",
             "the normal approximation of a Mann-Whitney test of two groups of %s reaches, and it is ",
             "below %s, the smallest exact p-value of these groups. It gives no effect size, check ",
             "the p-value and the group sizes, or enter U or z if the study reports them"),
-            fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i), p_min69(i))
+            fmt69(x[[pc69]][i]), fz(az69$z[i]), fz(thr), sz69(i), p_min69(i))
         } else {
           sprintf(paste0(
             "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above %s, the largest z a ",
             "Mann-Whitney test of two groups of %s reaches without tied scores, and it is below %s, ",
             "the smallest exact p-value of these groups, so it is not exact: probably a p-value ",
             "corrected for many tied scores. Enter U or z if the study reports them"),
-            fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i), p_min69(i))
+            fmt69(x[[pc69]][i]), fz(az69$z[i]), fz(thr), sz69(i), p_min69(i))
         }
       } else if (zone69[i] == "above_max") {
         sprintf(paste0(
           "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above sqrt(N - 1) = %s, the largest z ",
           "the normal approximation of a Mann-Whitney test of two groups of %s reaches: probably an ",
           "exact p-value near complete separation. It gives no effect size, enter U or z if the ",
-          "study reports them%s"), fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i),
+          "study reports them%s"), fmt69(x[[pc69]][i]), fz(az69$z[i]), fz(thr), sz69(i),
           advice69[i])
       } else {
         sprintf(paste0(
           "[UNUSUAL] 'mann_whitney_pval' = %s gives |z| = %s, above %s, the largest z a ",
           "Mann-Whitney test of two groups of %s reaches without tied scores: probably an exact ",
           "p-value near complete separation, which overstates the effect size. Enter U or z if the ",
-          "study reports them%s"), fmt69(x$mann_whitney_pval[i]), fz(az69$z[i]), fz(thr), sz69(i),
+          "study reports them%s"), fmt69(x[[pc69]][i]), fz(az69$z[i]), fz(thr), sz69(i),
           advice69[i])
-      })
+      }))
     }
     for (i in which(ex69$status %in% "below_min")) {
       p_min <- 2 / choose(round(ne69[i]) + round(nn69[i]), round(ne69[i]))
-      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+      row_issues[[i]] <- c(row_issues[[i]], ren69(sprintf(paste0(
         "[INVALID] 'mann_whitney_pval' = %s is below %s, the smallest exact p-value a Mann-Whitney ",
         "test of two groups of %s gives, so this exact p-value ('mann_whitney_pval_exact' = TRUE) ",
         "gives no effect size. Check the p-value and the group sizes, or leave ",
         "'mann_whitney_pval_exact' blank if the p-value is not exact"),
-        fmt69(x$mann_whitney_pval[i]), format(signif(p_min, 3), trim = TRUE, scientific = FALSE),
-        sz69(i)))
+        fmt69(x[[pc69]][i]), format(signif(p_min, 3), trim = TRUE, scientific = FALSE),
+        sz69(i))))
+    }
+  }
+
+  # V70: a difference of the mean changes (md_change) that is not the difference of the two mean
+  # changes entered beside it (decision 12 of the maintainer, 2026-12-01). The rule of cD-02
+  # (.change_off_means()): beyond 5% and beyond the rounding of the printed values. The route reads
+  # md_change, so the data are kept. Two values of opposite signs are the sign contradiction the
+  # route refuses and convert_df() names, not repeated here. Under the measures the route gives;
+  # the leading quoted 'md_change' routes the message to the crude scope.
+  if (cd_measure_ok && all(c("md_change", "mean_change_exp", "mean_change_nexp") %in% colnames(x))) {
+    md70 <- suppressWarnings(as.numeric(x$md_change))
+    me70 <- suppressWarnings(as.numeric(x$mean_change_exp))
+    mn70 <- suppressWarnings(as.numeric(x$mean_change_nexp))
+    d70 <- me70 - mn70
+    ok70 <- is.finite(md70) & is.finite(d70) & !(md70 != 0 & d70 != 0 & sign(md70) != sign(d70))
+    off70 <- ok70 & .change_off_means(md70, d70, .print_pad(md70), .print_pad(me70) + .print_pad(mn70))
+    fmt70 <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+    for (i in which(off70 %in% TRUE)) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[UNUSUAL] 'md_change' = %s differs from 'mean_change_exp' - 'mean_change_nexp' = %s ",
+        "beyond the rounding of the printed values. The effect size is computed from 'md_change': ",
+        "check which of the two the study prints"), fmt70(md70[i]), fmt70(d70[i])))
     }
   }
 
@@ -9223,10 +9301,12 @@
 #' @param measure the measure (a raw mean difference does not use r)
 #' @param eff_method the standardizer of each row
 #' @param pd_type the paired_d_type of each row
+#' @param cd_type the cohen_d_change_type of each row (NULL: a d or g of the changes is read on the
+#'   route alone)
 #' @return logical vector
 #' @noRd
 .r_est_dependent <- function(mi, ma, measure, eff_method, pd_type, dep_min = NULL,
-                             dep_max = NULL) {
+                             dep_max = NULL, cd_type = NULL) {
   n <- max(length(mi), length(ma))
   if (!n || measure %in% c("md", "mdw")) return(rep(FALSE, n))
   mi <- if (is.null(mi)) rep(NA_character_, n) else as.character(mi)
@@ -9236,15 +9316,21 @@
               "mean_change_sd_single_group", "mean_change_se_single_group",
               "mean_change_ci_single_group", "mean_change_pval_single_group",
               "paired_t_single_group",
-              # the t or F that compares the changes of the two groups (.change_t_routes())
-              .change_t_routes(),
-              # the z of a Mann-Whitney test of the changes, read as the t of the changes it gives
-              "mann_whitney_z_change")
+              # the t or F that compares the changes of the two groups (.change_t_routes()), and
+              # the difference of their mean changes (.md_change_routes())
+              .change_t_routes(), .md_change_routes(),
+              # the z, U and p-value of a Mann-Whitney test of the changes, read as the t of the
+              # changes they give
+              .mann_whitney_change_routes())
   pd <- c("paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group")
   dz <- rep_len(eff_method, n) %in% "morris_dz"
   ty <- rep_len(as.character(pd_type), n)
+  # a d or g of the changes of two groups follows the rule of a within-group d or g, with its own
+  # type column
+  cty <- if (is.null(cd_type)) rep(NA_character_, n) else rep_len(as.character(cd_type), n)
   side <- function(r) (r %in% change & !dz) |
-    (r %in% pd & !is.na(ty) & ((ty %in% "change_score") != dz))
+    (r %in% pd & !is.na(ty) & ((ty %in% "change_score") != dz)) |
+    (r %in% .change_d_routes() & !is.na(cty) & ((cty %in% "change_score") != dz))
   # The dependence read on the route itself where it could be recomputed on the row
   # (dep_min / dep_max, from .r_route_dependent(): TRUE or FALSE, NA where the route gave no
   # estimate from the row's columns, a row of mixed dispersions say), the rule above
@@ -9594,9 +9680,11 @@
 #' correlation one of them imputes are not compared, fD-02 of the verification of 2026-11-22).
 #' @param routes route names
 #' @param r_free,pd_r_free logical scalars, for the row
+#' @param cd_r_free logical scalar, for the row: a d or g of the changes of two groups is free of r
+#'   only when it is of the change-score type and morris_dz is requested (the rule of pd_r_free)
 #' @return logical vector, one per route
 #' @noRd
-.route_uses_r <- function(routes, r_free = FALSE, pd_r_free = FALSE) {
+.route_uses_r <- function(routes, r_free = FALSE, pd_r_free = FALSE, cd_r_free = FALSE) {
   prepost_means <- c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
                      "means_sd_pre_post_single_group", "means_se_pre_post_single_group",
                      "means_ci_pre_post_single_group")
@@ -9606,10 +9694,11 @@
               "mean_change_ci_single_group", "mean_change_pval_single_group",
               "paired_t_single_group",
               # the t or F that compares the changes of the two groups: d_z without any
-              # correlation, brought to the raw-score metric with r under "cooper"
-              .change_t_routes(),
-              # and the z of a Mann-Whitney test of the changes, read as that t
-              "mann_whitney_z_change")
+              # correlation, brought to the raw-score metric with r under "cooper" (and so the
+              # difference of the mean changes, read as the t it gives)
+              .change_t_routes(), .md_change_routes(),
+              # and the z, U and p-value of a Mann-Whitney test of the changes, read as that t
+              .mann_whitney_change_routes())
   # A within-group d or g reported by the study is read as the paired t that gives it, so its
   # standard error is built with r like a paired t's, with one difference: a value standardized
   # by an SD of the raw scores is CONVERTED with r when the change-SD metric (morris_dz) is
@@ -9618,7 +9707,9 @@
   paired_d <- c("paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group")
   routes <- as.character(routes)
   (routes %in% prepost_means) | (routes %in% change & !isTRUE(r_free)) |
-    (routes %in% paired_d & !isTRUE(pd_r_free))
+    (routes %in% paired_d & !isTRUE(pd_r_free)) |
+    # a d or g of the changes of two groups, by the same rule with its own type (2026-12-01)
+    (routes %in% .change_d_routes() & !isTRUE(cd_r_free))
 }
 
 #' The routes of a pre-post design (two groups)
@@ -9630,8 +9721,9 @@
     "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
     "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
     "paired_d", "paired_g",
-    # the t or F that compares the changes of the two groups
-    .change_t_routes())
+    # the t or F that compares the changes of the two groups, the difference of their mean changes
+    # and a d or g of their changes
+    .change_pooled_routes())
 }
 
 #' The label of a mean-change route called again with one SD of the change pooled over the two
@@ -9789,7 +9881,7 @@
 .e14_rows <- function(measure, exp, rows, mi, ma, n_e, n_n, n_two, opts,
                       med_to_mean = "luo", dz_row = NULL, dz_scaled = NULL, user_print = NULL,
                       r_imputed = NULL, r_free = NULL, pd_r_free = NULL, std_split = NULL,
-                      pooled_chg = NULL, pool_sd = FALSE) {
+                      pooled_chg = NULL, pool_sd = FALSE, cd_r_free = NULL, cd_raw = NULL) {
   n <- length(rows)
   na_c <- rep(NA_character_, n); na_r <- rep(NA_real_, n); na_l <- rep(FALSE, n)
   out <- list(on = rep(NA, n), split = na_l, mi = na_c, ma = na_c, es_mi = na_r, es_ma = na_r,
@@ -9874,7 +9966,12 @@
     # the t or F of the changes, and the routes of the change that standardize each group by its
     # own SD: the mean changes under pool_sd = FALSE, the paired t or F and the within-group d or g
     # of each group, which have no pooled version (E15 and E7 describe that difference)
-    ct <- rts %in% .change_t_routes()
+    # (and the difference of the mean changes and a d or g of the changes, which carry that one SD
+    # too: .change_pooled_routes())
+    ct <- rts %in% .change_pooled_routes()
+    # a d or g of the changes of the raw-score type (cohen_d_change_type): read as d_rm, it differs
+    # from the other statistics of the changes of its row by the pre-post correlation alone
+    raw_cd <- rts %in% .change_d_routes() & isTRUE(at(cd_raw, i))
     per_arm <- !ps & ((rts %in% c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval") &
                         !isTRUE(pool_sd)) |
                        rts %in% c("paired_t", "paired_t_pval", "paired_f", "paired_f_pval", "paired_d", "paired_g"))
@@ -10009,7 +10106,7 @@
     # compare their SEs: on correct rows of 5 to 20 per group with the change, 57% were "Low CI
     # overlap" on that pair once it was read
     ur <- if (isTRUE(at(r_imputed, i))) {
-      .route_uses_r(rts, isTRUE(at(r_free, i)), isTRUE(at(pd_r_free, i)))
+      .route_uses_r(rts, isTRUE(at(r_free, i)), isTRUE(at(pd_r_free, i)), isTRUE(at(cd_r_free, i)))
     } else rep(FALSE, R)
     ur <- ur %in% TRUE
     # The pairs of one plan the checks of one estimand do not read (lot 2 of 2.0.2, decided by the
@@ -10026,6 +10123,14 @@
       # under the change-SD standardizer it is the pre/post means route that reads the imputed
       # correlation, the t or F reads none: the pair differs by that correlation either way
       if (isTRUE(at(r_imputed, i))) { Hx[ct, pp_m] <- TRUE; Hx[pp_m, ct] <- TRUE }
+      # a d or g of the changes of the raw-score type against the t, the F, the difference of the
+      # mean changes or a d of the change-score type of its row: the two differ by the imputed
+      # correlation alone (sqrt(2 (1 - r)) on one of the two whatever the standardizer), so the pair
+      # is not compared (decision 12 of the maintainer on the batch of 2026-12-01, the rule of yF-01).
+      # With the correlation entered it is
+      if (isTRUE(at(r_imputed, i)) && any(raw_cd) && any(ct & !raw_cd)) {
+        Hx[raw_cd, ct & !raw_cd] <- TRUE; Hx[ct & !raw_cd, raw_cd] <- TRUE
+      }
     }
     if (any(ps)) {
       Hx[ps, ] <- TRUE; Hx[, ps] <- TRUE
@@ -10034,7 +10139,8 @@
     diag(Hx) <- FALSE
     trig <- any(Hx)
     # a route of such a pair is left out of the dispersion E1 reads, whose pairs E2 and E3 read
-    disp_drop <- ps | (ct & (any(per_arm) | (isTRUE(at(r_imputed, i)) & any(pp_m))))
+    disp_drop <- ps | (ct & (any(per_arm) | (isTRUE(at(r_imputed, i)) & any(pp_m)))) |
+      (raw_cd & isTRUE(at(r_imputed, i)) & any(ct & !raw_cd))
     # E5 does not oppose the t or F to a route that standardizes each group by its own SD either: their
     # signs can differ on correct data when the two SDs differ. It still reads the t or F against the
     # pre/post means, whose signs do not depend on the correlation (a t entered with the wrong sign)
@@ -10476,6 +10582,7 @@
                                         prop_edge = NULL,
                                         med_note = NULL,
                                         paired_d_r_free = NULL,
+                                        change_d_r_free = NULL,
                                         prop_edge_same = NULL,
                                         r_note = NULL,
                                         user_measure = NULL,
@@ -10585,6 +10692,7 @@
     r_free_row <- measure %in% c("md", "mdw") ||
       (!is.null(change_r_free) && length(change_r_free) >= i && isTRUE(change_r_free[i]))
     pd_r_free_row <- !is.null(paired_d_r_free) && length(paired_d_r_free) >= i && isTRUE(paired_d_r_free[i])
+    cd_r_free_row <- !is.null(change_d_r_free) && length(change_d_r_free) >= i && isTRUE(change_d_r_free[i])
     # the route that gives back each value the user entered on this row (.e14_rows(), dA-01), read
     # by the exemptions that go by route name (E1, E2, E2b, E3, and E10 below)
     tw_i <- if (!is.null(e14$twin) && length(e14$twin) >= i) e14$twin[[i]] else NULL
@@ -10671,7 +10779,7 @@
         is.finite(min_se[i]) && is.finite(max_se[i]) && min_se[i] > 0 && max_se[i] > 0 &&
         !is.na(mi) && !is.na(ma) && mi != ma) {
       r_imputed <- !is.null(r_defaulted) && length(r_defaulted) >= i && isTRUE(r_defaulted[i])
-      uses_r <- any(.route_uses_r(c(mi, ma), r_free_row, pd_r_free_row))
+      uses_r <- any(.route_uses_r(c(mi, ma), r_free_row, pd_r_free_row, cd_r_free_row))
       se_ratio <- max(min_se[i], max_se[i]) / min(min_se[i], max_se[i])
       wider <- if (min_se[i] >= max_se[i]) mi else ma
       pval_bound <- grepl("pval", wider, fixed = TRUE) ||
@@ -10969,7 +11077,7 @@
     # (cA-09 of the verification of 2026-11-26). Two ends not named (a direct call without the
     # routes) keep the note. The routes of the change read none under the change-SD standardizer
     # (morris_dz) or for a raw mean difference, as E10 reads them (r_free_row, bA-04)
-    if (!is.na(mi) && !is.na(ma) && !any(.route_uses_r(c(mi, ma), r_free_row, pd_r_free_row))) rsuf <- ""
+    if (!is.na(mi) && !is.na(ma) && !any(.route_uses_r(c(mi, ma), r_free_row, pd_r_free_row, cd_r_free_row))) rsuf <- ""
     # a mean-change route called again with the pooled SD and the t or F of the changes read the same
     # correlation (yA-01): their gap does not depend on it
     if (any(.is_pooled_label(c(mi, ma)))) { rsuf <- ""; rs_i <- FALSE }
@@ -11201,7 +11309,7 @@
         cd <- un_i[[k]]
         e_four(cd$min_info, cd$max_info, cd$min_es, cd$max_es, cd$min_se, cd$max_se, cd$overlap,
                cd$disp, cd$disp_log, cd$diff, cd$n, isTRUE(un_rs[k]),
-               if (any(.route_uses_r(c(cd$min_info, cd$max_info), r_free_row, pd_r_free_row))) rsuf0 else "",
+               if (any(.route_uses_r(c(cd$min_info, cd$max_info), r_free_row, pd_r_free_row, cd_r_free_row))) rsuf0 else "",
                if (is.null(un_mn) || length(un_mn) < k || is.na(un_mn[k])) "" else un_mn[k],
                as_one_plan = TRUE,
                lab = list(pair = paste("the entered value and", .e14_plan_words(cd$plan, "one")), one = TRUE))
@@ -13069,10 +13177,11 @@
                      "paired_d", "paired_g",
                      # the t or F of the changes: its SE under "cooper" carries sqrt(2 (1 - r)),
                      # r the mean of the two correlations weighted by the degrees of freedom,
-                     # never above the larger of the two
-                     .change_t_routes(),
-                     # the z of a Mann-Whitney test of the changes, read as that t
-                     "mann_whitney_z_change")
+                     # never above the larger of the two (and so the difference of the mean
+                     # changes and a d or g of the changes, read as the t they give)
+                     .change_pooled_routes(),
+                     # the z, U and p-value of a Mann-Whitney test of the changes, read as that t
+                     .mann_whitney_change_routes())
     r_n_row <- if ("r_pre_post_nexp" %in% colnames(raw_data)) {
       suppressWarnings(as.numeric(raw_data$r_pre_post_nexp[row_idx_map]))
     } else rep(NA_real_, n)
@@ -13988,6 +14097,10 @@
   pd_type_row <- if ("paired_d_type" %in% colnames(raw_data)) {
     as.character(raw_data$paired_d_type[row_idx_map])
   } else rep(NA_character_, n)
+  # and that of a d or g comparing the changes of two groups (2026-12-01)
+  cd_type_row <- if ("cohen_d_change_type" %in% colnames(raw_data)) {
+    as.character(raw_data$cohen_d_change_type[row_idx_map])
+  } else rep(NA_character_, n)
   # E14 reads every route of the row's scope (.e14_rows(), the verification of 2026-11-22:
   # fD-01, fD-02, fD-04, fD-06, fD-07, fG-03): their estimate, SE, interval and d, from the
   # frames summary() passes (route_es, route_d), rows aligned with raw_data
@@ -14233,7 +14346,9 @@
         # it back whatever the correlation. It is neither left as it stands nor of unknown
         # correlation (cD-03 of the verification of 2026-11-26: "the exposed group as it stands" was
         # printed beside the raw-score value the route compared)
-        raw_pd <- sc_rt %in% c("paired_d", "paired_g") & pd_type_row[sc_i] %in% "raw_score"
+        raw_pd <- (sc_rt %in% c("paired_d", "paired_g") & pd_type_row[sc_i] %in% "raw_score") |
+          # and so is a d or g of the changes of two groups of the raw-score type (2026-12-01)
+          (sc_rt %in% .change_d_routes() & cd_type_row[sc_i] %in% "raw_score")
         fixed <- on_pp | raw_pd
         r_e <- arms_dz[[1]]$r[sc_i]; r_n <- arms_dz[[2]]$r[sc_i]
         bad_e <- arms_dz[[1]]$bad[sc_i]; bad_n <- arms_dz[[2]]$bad[sc_i]
@@ -14243,7 +14358,7 @@
         # the change pooled over them whatever pool_sd says (.change_t_routes()), so it is read as
         # a route under pool_sd = TRUE: one group out of the band leaves the whole route as it
         # stands
-        pooled_sc <- isTRUE(pool_sd) | sc_rt %in% .change_t_routes()
+        pooled_sc <- isTRUE(pool_sd) | sc_rt %in% .change_pooled_routes()
         as_is <- !fixed & !unknown & ((bad_e & bad_n) | (pooled_sc & (bad_e | bad_n)))
         part_e <- !fixed & !unknown & !as_is & bad_e
         part_n <- !fixed & !unknown & !as_is & bad_n
@@ -14383,7 +14498,7 @@
       # (the t or F of the changes reads the two mean changes of its row: their difference sets
       # its direction)
       mc_routes <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
-                     .change_t_routes())
+                     .change_pooled_routes())
       for (i in w_dz) {
         if (is.null(rows14[[i]]) || !any(rows14[[i]]$routes %in% mc_routes)) next
         m_i <- c(arms_dz[[1]]$chg_off[i], arms_dz[[2]]$chg_off[i])
@@ -14405,7 +14520,7 @@
     mc4 <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")
     if (!isTRUE(pool_sd)) {
       w_pc <- which(!is.na(row_idx_map) & vapply(rows14, function(r) {
-        !is.null(r) && any(r$routes %in% .change_t_routes()) && any(r$routes %in% mc4)
+        !is.null(r) && any(r$routes %in% .change_pooled_routes()) && any(r$routes %in% mc4)
       }, logical(1)))
       if (length(w_pc)) {
         pc_i <- unlist(lapply(w_pc, function(i) rep(i, sum(rows14[[i]]$routes %in% mc4))))
@@ -14428,7 +14543,9 @@
                          user_print = user_print, r_imputed = r_def_row %in% TRUE,
                          r_free = measure %in% c("md", "mdw") | eff_method %in% "morris_dz",
                          pd_r_free = eff_method %in% "morris_dz" & pd_type_row %in% "change_score",
-                         std_split = std_split14, pooled_chg = pooled_chg14, pool_sd = isTRUE(pool_sd))
+                         std_split = std_split14, pooled_chg = pooled_chg14, pool_sd = isTRUE(pool_sd),
+                         cd_r_free = eff_method %in% "morris_dz" & cd_type_row %in% "change_score",
+                         cd_raw = cd_type_row %in% "raw_score")
     # the r note and the median note of the pair E14 reads and of the pair of one plan
     on14 <- e14_res$on %in% TRUE
     pick14 <- function(v) ifelse(on14, v, NA_character_)
@@ -14512,6 +14629,9 @@
                                        (if ("paired_d_type" %in% colnames(raw_data)) {
                                          as.character(raw_data$paired_d_type[row_idx_map])
                                        } else rep(NA_character_, n)) %in% "change_score",
+                                     # and a d or g of the changes of two groups (2026-12-01)
+                                     change_d_r_free = eff_method %in% "morris_dz" &
+                                       cd_type_row %in% "change_score",
                                      within_handled = within_handled,
                                      zero_cell = .b5_zero2x2,
                                      # the table a phi or chi-square route rebuilt (I-G1, eF-06)
@@ -14580,6 +14700,7 @@
                                        if ("paired_d_type" %in% colnames(raw_data)) {
                                          as.character(raw_data$paired_d_type[row_idx_map])
                                        } else rep(NA_character_, n),
+                                       cd_type = cd_type_row,
                                        dep_min = .r_route_dependent(e_min_info, raw_data, row_idx_map,
                                                                     measure, eff_method, pool_sd,
                                                                     mixed = mixed_dispersion),
@@ -14692,6 +14813,7 @@
         (if ("paired_d_type" %in% colnames(raw_data)) {
           as.character(raw_data$paired_d_type[row_idx_map])
         } else rep(NA_character_, n)) %in% "change_score",
+      change_d_r_free = eff_method %in% "morris_dz" & cd_type_row %in% "change_score",
       r_note = r_note_txt)
     for (i in which(p_n %in% 2)) {
       add <- f_p[[i]][grepl("^\\[DISCORDANT\\] Precision disagreement between estimates", f_p[[i]])]
@@ -14779,9 +14901,10 @@
       # a within-group d or g reported by the study is returned on the requested
       # standardizer whatever the one it was computed with (converted with r if needed)
       "paired_d", "paired_g", "paired_d_single_group", "paired_g_single_group",
-      # the t or F that compares the changes of the two groups (d_z under morris_dz), and the z
+      # the t or F that compares the changes of the two groups (d_z under morris_dz), the
+      # difference of their mean changes and a d or g of their changes, and the z, U and p-value
       # of a Mann-Whitney test of the changes, read as that t
-      .change_t_routes(), "mann_whitney_z_change"
+      .change_pooled_routes(), .mann_whitney_change_routes()
     )
     # A row is on the change-SD metric iff it used a change-eligible method AND its
     # effective standardizer is morris_dz (a means_sd_pre_post row on bonett/d_rm is
@@ -14839,8 +14962,9 @@
       "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
       "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
       # a t or F that compares the changes of the two groups always pools one SD of the change, as
-      # the z of a Mann-Whitney test of the changes read as that t
-      .change_t_routes(), "mann_whitney_z_change"
+      # the difference of the mean changes, a d or g of the changes and the statistics of a
+      # Mann-Whitney test of the changes read as that t
+      .change_pooled_routes(), .mann_whitney_change_routes()
     )
     valid_idx <- which(!is.na(info_used) & nchar(info_used) > 0 & !is.na(es))
     # P25: under pool_sd = TRUE the per-arm fallback contradicts the user's explicit
@@ -14897,7 +15021,7 @@
   for (i in seq_len(n)) f_change_t_pool[[i]] <- character(0)
   if (isTRUE(opts$enable_cross_row) && measure %in% c("d", "g") &&
       !is.null(info_used) && !isTRUE(pool_sd)) {
-    pooled_only_methods <- c(.change_t_routes(), "mann_whitney_z_change")
+    pooled_only_methods <- c(.change_pooled_routes(), .mann_whitney_change_routes())
     # the routes that standardize each group by its own SD under pool_sd = FALSE
     per_arm_methods <- c(
       "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
@@ -14915,9 +15039,14 @@
       for (i in gsel) {
         if (!info_used[i] %in% pooled_only_methods) next
         msuf <- .method_suffix(info_used[i])
-        # (the z of a Mann-Whitney test of the changes is read as the t of the changes it gives)
-        what <- if (identical(info_used[i], "mann_whitney_z_change")) {
+        # (the statistics of a Mann-Whitney test of the changes, the difference of the mean changes
+        # and a d or g of the changes are read as the t of the changes they give)
+        what <- if (info_used[i] %in% .mann_whitney_change_routes()) {
           "a Mann-Whitney test comparing the two groups' changes"
+        } else if (info_used[i] %in% .md_change_routes()) {
+          "a mean difference of the changes with its standard error"
+        } else if (info_used[i] %in% .change_d_routes()) {
+          "a d or g comparing the two groups' changes"
         } else "a t or F comparing the two groups' changes"
         f_change_t_pool[[i]] <- if (has_per_arm) {
           paste0(
@@ -15251,6 +15380,7 @@
       if ("paired_d_type" %in% colnames(raw_data)) {
         as.character(raw_data$paired_d_type[row_idx_map])
       } else rep(NA_character_, n),
+      cd_type = cd_type_row,
       dep_min = .r_route_dependent(min_info_vec, raw_data, row_idx_map, measure, eff_method, pool_sd,
                                    mixed = mixed_dispersion),
       dep_max = .r_route_dependent(max_info_vec, raw_data, row_idx_map, measure, eff_method, pool_sd,
@@ -15384,7 +15514,8 @@
             " - check group labeling", mmsuf,
             if (is.null(ps5) && isTRUE(if (is.null(sz_mn)) r_sens_e5[i] else
                   .r_est_dependent(mn_rt, mx_rt, measure, eff_method[i],
-                                   if ("paired_d_type" %in% colnames(raw_data)) as.character(raw_data$paired_d_type[row_idx_map[i]]) else NA_character_)) &&
+                                   if ("paired_d_type" %in% colnames(raw_data)) as.character(raw_data$paired_d_type[row_idx_map[i]]) else NA_character_,
+                                   cd_type = cd_type_row[i])) &&
                 !is.null(r_def_row) && length(r_def_row) >= i) {
               .r_sensitive_note(r_def_row[i], r_note_txt)
             } else "", med_note[i])

@@ -310,12 +310,13 @@ test_that("jC-07 (handoff of C5): the bounds of the input checks are a function,
 test_that("jD-10: see_input_data() lists every method of convert_df() under measure = 'all'", {
   res <- .c3run(df.short, "d")
   meth <- unique(unlist(lapply(res, function(x) unique(as.character(x$info_used)))))
-  # 86 methods since the four routes of a Mann-Whitney test (2026-11-29), 82 since the four routes of a
+  # 93 methods since the d, the md and the U and p of a Mann-Whitney test of the changes (2026-12-01),
+  # 86 since the four routes of a Mann-Whitney test (2026-11-29), 82 since the four routes of a
   # t or F comparing the changes of two groups (2026-11-28), 78 before
-  expect_identical(length(meth), 86L)
+  expect_identical(length(meth), 93L)
   for (tm in c("natural", "natural+converted")) {
     s <- .c3q(see_input_data(type_of_measure = tm, verbose = FALSE))
-    expect_identical(nrow(s), 86L, info = tm)
+    expect_identical(nrow(s), 93L, info = tm)
     expect_setequal(s$hierarch_name, meth)
   }
 })

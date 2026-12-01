@@ -115,18 +115,20 @@
                  "effect size - check 'baseline_risk'"), baseline_risk)
 }
 
-#' The message of a t of the changes whose sign contradicts the two mean changes of its row
-#' (the routes of R/es_from_CHANGE_T.R mark such rows in attr(, "sign_conflict")): one text for
-#' the flag convert_df() writes and for the record of the inputs that give no estimate. The
-#' column of the route is quoted first, so the message goes to the crude scope.
+#' The message of a signed statistic of the changes (a t, a difference of the mean changes, a d or
+#' g of the changes) whose sign contradicts the two mean changes of its row (the routes of
+#' R/es_from_CHANGE_T.R and R/es_from_CHANGE_D.R mark such rows in attr(, "sign_conflict")): one
+#' text for the flag convert_df() writes and for the record of the inputs that give no estimate.
+#' The column of the route is quoted first, so the message goes to the crude scope.
 #' @param x the data the routes read, `i` the row
+#' @param col the column the route reads its value from (.change_signed_col())
 #' @noRd
-.change_sign_conflict_msg <- function(x, i) {
+.change_sign_conflict_msg <- function(x, i, col = "student_t_change") {
   num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]][i])) else NA_real_
   fmt <- function(v) format(v, digits = 7, scientific = FALSE, trim = TRUE)
-  sprintf(paste0("[INVALID] Sign of 'student_t_change' (%s) disagrees with 'mean_change_exp' - ",
+  sprintf(paste0("[INVALID] Sign of '%s' (%s) disagrees with 'mean_change_exp' - ",
                  "'mean_change_nexp' (%s): one of them is wrong"),
-          fmt(num("student_t_change")), fmt(num("mean_change_exp") - num("mean_change_nexp")))
+          col, fmt(num(col)), fmt(num("mean_change_exp") - num("mean_change_nexp")))
 }
 
 #' The note of a baseline risk of 0 beside an odds ratio or a risk ratio converted to a risk
@@ -464,29 +466,33 @@
         }
       }
     }
-    # The t or F that compares the changes of the two groups (R/es_from_CHANGE_T.R), read on
+    # The t or F that compares the changes of the two groups (R/es_from_CHANGE_T.R), the
+    # difference of the mean changes and a d or g of the changes (R/es_from_CHANGE_D.R), read on
     # what the route returned.
-    # (a) A t whose sign contradicts the two mean changes of its row: the route gives nothing
+    # (a) A value whose sign contradicts the two mean changes of its row: the route gives nothing
     # and marks the row (attr "sign_conflict"). The note is the message convert_df() writes on
     # every such row, whatever the other routes give.
-    if (m %in% .change_t_routes()) {
+    if (m %in% .change_pooled_routes()) {
       sc <- attr(fr, "sign_conflict", exact = TRUE)
       if (length(sc) == n && measure %in% .change_t_measures()) {
         for (i in which(sc %in% TRUE & !gives)) {
-          add(i, m, "change_sign_conflict", .change_sign_conflict_msg(x, i))
+          add(i, m, "change_sign_conflict", .change_sign_conflict_msg(x, i, .change_signed_col(m)))
         }
       }
       # (b) Under md, a mean difference without its standard error: the standard error is read
       # as |difference| / t, which a t of 0 (a p-value of 1) or a difference of 0 does not give.
-      # The row gives a standardized mean difference under d or g.
-      if (measure == "md" && all(c("md", "md_se") %in% names(fr))) {
+      # The row gives a standardized mean difference under d or g. Not the difference of the mean
+      # changes entered as such, whose md and standard error are those of the md routes
+      if (measure == "md" && all(c("md", "md_se") %in% names(fr)) && !m %in% .md_change_routes()) {
         md_fr <- suppressWarnings(as.numeric(fr$md)); se_fr <- suppressWarnings(as.numeric(fr$md_se))
         ne_ <- num("n_exp"); nn_ <- num("n_nexp")
         for (i in which(is.finite(md_fr) & !is.finite(se_fr) & !gives & is.finite(ne_) &
                           is.finite(nn_) & ne_ >= 2 & nn_ >= 2)) {
           cited <- .no_est_cite(x, i, c(.no_est_inputs(m, x, i, mc),
                                         intersect(c("mean_change_exp", "mean_change_nexp"), names(x))))
-          why <- if (md_fr[i] == 0) {
+          why <- if (m %in% .change_d_routes()) {
+            "a d or g of 0 gives it no standard error"
+          } else if (md_fr[i] == 0) {
             "a difference of 0 between the two mean changes gives it no standard error"
           } else {
             "a statistic of exactly no difference (a t or an F of 0, a p-value of 1) gives it no standard error"

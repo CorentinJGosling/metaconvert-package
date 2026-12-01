@@ -206,7 +206,7 @@
 #' | SE and sample size | An SE too small or too large for the sample size, or below what the number of events allows |
 #' | Direction | Significantly positive and significantly negative studies in one pool |
 #' | Duplication | Several rows with one `study_id`, and two studies that report the same results |
-#' | Columns not read | A within-group d or g without `paired_d_type`, and a `cohen_d` or `hedges_g` under dw, gw or mdw |
+#' | Columns not read | A within-group d or g without `paired_d_type`, a d or g of the changes of two groups without `cohen_d_change_type`, and a `cohen_d` or `hedges_g` under dw, gw or mdw |
 #'
 #' ## Flag options
 #'
