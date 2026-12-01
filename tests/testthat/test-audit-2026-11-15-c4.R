@@ -30,11 +30,13 @@ test_that("jA-01: the guidance of a user value asks for what its conversion need
   pt <- 2 * 0.3 / (1 - 0.3 + 2 * 0.3)
   s <- .c4_run(transform(d, baseline_risk = 0.3), "nnt")$s
   expect_equal(abs(s$es_crude), 1 / abs(0.3 - pt), tolerance = 1e-6)
-  # a mean difference under d needs both group sizes (n_sample alone gives nothing)
+  # a mean difference under d needs both group sizes; beside n_sample one of them gives the other (lot 1 of
+  # 2.0.2, aG-03; re-pinned from "add n_exp + n_nexp")
   d_md <- data.frame(study_id = "a", user_es_original_measure_crude = "md", user_es_crude = 2,
                      user_se_crude = 0.8, n_sample = 100)
   g_md <- .c4_g(d_md, "d")
-  expect_match(g_md, "add 'n_exp' + 'n_nexp'", fixed = TRUE)
+  expect_match(g_md, "add 'n_exp'", fixed = TRUE)
+  expect_false(grepl("'n_exp' + 'n_nexp'", g_md, fixed = TRUE))
   expect_false(grepl("cannot be converted", g_md, fixed = TRUE))
   # followed (two groups of 50): d = md / SD with SD = SE / sqrt(1/50 + 1/50)
   s_md <- .c4_run(transform(d_md, n_exp = 50, n_nexp = 50), "d")$s

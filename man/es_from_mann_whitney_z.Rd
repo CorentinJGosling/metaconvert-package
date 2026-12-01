@@ -88,8 +88,11 @@ A z above \eqn{\sqrt{N - 1}} cannot come from such a test, and gives no effect s
 The sign of a printed z depends on the software and on the order of the groups, so it is not
 read. The effect sizes are positive, and \code{reverse_mann_whitney_z} gives them their sign.
 
-Set \code{reverse_mann_whitney_z} to \code{TRUE} when the non-exposed group has the higher scores, as the
-medians or the text of the study show
+Set \code{reverse_mann_whitney_z} to \code{TRUE} when the effect size must be negative. By default this is
+when the non-exposed group has the higher scores, as the medians or the text of the study show.
+
+In a review that reverses its effect sizes with \code{reverse_means} or \code{reverse_med}, this is when
+the exposed group has the higher scores
 }
 }
 \examples{

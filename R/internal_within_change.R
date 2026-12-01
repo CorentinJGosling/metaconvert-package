@@ -377,7 +377,13 @@
     rk <- r[k]
     if (!is.finite(rk) || abs(rk) >= 1) return(NA_character_)
     vk <- v[k]
-    tol <- if (is.finite(vk) && vk != 0) 0.5 * 10^(floor(log10(abs(vk))) - 3) / abs(vk) else 5e-4
+    # the printed value is v at four significant digits: x must give it back, so the room is half a unit
+    # of the fourth digit less the distance of v to its printing, as on the branch of two correlations
+    # (lot 2 of 2.0.2, aD-01 of the verification of 2026-11-28: 0.8636 gave 0.06044 for a printed 0.06043)
+    tol <- if (is.finite(vk) && vk != 0) {
+      half <- 0.5 * 10^(floor(log10(abs(vk))) - 3)
+      0.9 * max(half - abs(vk - signif(vk, 4)), 0) / abs(vk)
+    } else 5e-4
     for (d in 2:8) {
       x <- round(rk, d)
       ok <- if (is.finite(ta[k])) abs(x - rk) <= ta[k] + 1e-15 else

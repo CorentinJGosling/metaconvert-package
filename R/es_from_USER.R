@@ -2006,6 +2006,11 @@
       g_df1 <- identical(target, "g") & !is.na(df_any) & df_any <= 1
       # the standardized measures of an md need the two groups, entered or one of them beside
       # n_sample: n_sample alone does not split it (the why of .user_why())
+      # The groups missing: beside n_sample one group is enough, as for md + md_se (bF-05), so
+      # n_sample alone asks for 'n_exp' only (lot 1 of 2.0.2, aG-03 of the verification of
+      # 2026-11-28: the record asked for 'n_exp + n_nexp' where n_exp alone gave the estimate)
+      miss_md <- .user_missing_cols(n_exp = n_exp_md, n_nexp = n_nexp_md)
+      miss_md <- ifelse(is.na(n_exp_md) & is.na(n_nexp_md) & is.finite(ns_md) & ns_md > 0, "n_exp", miss_md)
       md_why <- list(
         reason = ifelse(!conv_v, NA_character_,
                  ifelse(no_df_any, "no_residual_df",
@@ -2017,7 +2022,7 @@
         # verification of 2026-11-23, the groups added alone gave the next reason)
         needs = ifelse(conv_smd & (no_df_any | g_df1), NA_character_,
                 ifelse(conv_smd & !can_convert,
-                       .user_join_needs(.user_missing_cols(n_exp = n_exp_md, n_nexp = n_nexp_md),
+                       .user_join_needs(miss_md,
                                         ifelse(adj_scope & !cov_ok, "cov_outcome_r", "")),
                        ifelse(conv_smd & can_convert & adj_scope & !cov_ok,
                               "cov_outcome_r", NA_character_))))

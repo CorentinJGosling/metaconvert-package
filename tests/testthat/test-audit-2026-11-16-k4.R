@@ -85,7 +85,9 @@ test_that("hB-02: a user value given by its two bounds is read on the record", {
   d <- data.frame(study_id = "a", user_es_original_measure_crude = "md", user_ci_lo_crude = 0.432,
                   user_ci_up_crude = 3.568, n_sample = 85)
   g <- .k4_s(d, "d")$es_guidance_crude
-  expect_match(g, "add 'n_exp' + 'n_nexp'", fixed = TRUE)
+  # beside n_sample one group gives the other (lot 1 of 2.0.2, aG-03; re-pinned from "add n_exp + n_nexp")
+  expect_match(g, "add 'n_exp'", fixed = TRUE)
+  expect_false(grepl("'n_exp' + 'n_nexp'", g, fixed = TRUE))
 })
 
 test_that("hB-04: under correct_inputs = FALSE the guidance says the reason of the record", {

@@ -198,11 +198,14 @@
 #' The effect size of a rank test is positive unless its reverse_* column says otherwise, so a
 #' forgotten reverse_* gives the wrong sign with nothing else to show it. Where the test is
 #' significant at 5% (.mann_whitney_significant(), on the |z| the route read), the medians of the
-#' two groups that go the other way are named. Without both medians, the two means, when no other
-#' route of the hierarchy gives the measure from them on the row (such a route is compared with the
-#' rank test by the checks after the computation). For the z of the changes, the two mean changes
-#' on the same condition. Read on what the routes returned (their d and attr "abs_z"), and on the
-#' formals of the other routes (.route_function()), never on a copy of their conditions.
+#' two groups that go the other way are named, read in the direction reverse_med gives them. The
+#' means and the mean changes are not read (yG-05 of the verification of 2026-11-29, decided by the
+#' maintainer on 2026-12-01): when the two groups differ in shape, the means and the ranks go two
+#' ways on correct data, and at a test significant at 1% the means still named 1.4% to 9.8% of
+#' correct rows from 50 to 500 per group, a lognormal group against a normal one
+#' (audit/2026-11-30-v202/lot2/02_yG05_means_1pct_new.txt). So the z of the changes, beside which
+#' no median of the changes is entered, has no such check. Read on what the routes returned (their
+#' d and attr "abs_z"), never on a copy of their conditions.
 #' @param frames the route frames of the hierarchy (the routes of a rank test among them)
 #' @param x the data the routes read
 #' @param measure the measure as convert_df() stores it
@@ -213,47 +216,31 @@
   if (!length(measure) || !measure %in% .mann_whitney_measures() || !length(frames)) return(out)
   n <- nrow(x)
   num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
-  # the rows a route of the hierarchy that reads both columns gives the measure on
-  reads <- function(stems) {
-    r <- rep(FALSE, n)
-    for (fr in frames) {
-      m <- .frame_method(fr)
-      if (is.na(m) || m %in% .mann_whitney_routes() || nrow(fr) != n) next
-      f <- .route_function(m)
-      if (is.null(f) || !all(stems %in% names(formals(f)))) next
-      r <- r | .frame_gives(fr, measure)
-    }
-    r
-  }
-  means_read <- change_read <- NULL
   fmt <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE)
+  # The difference is read in the direction the row gives it: reverse_med reverses the medians as it
+  # reverses their own routes (lot 2 of 2.0.2, yG-01 of the verification of 2026-11-29: a review whose
+  # low scores are better, with reverse_med = TRUE on its medians, had every correct significant row
+  # named)
+  rev_med <- if ("reverse_med" %in% names(x)) x[["reverse_med"]] %in% TRUE else rep(FALSE, n)
+  a <- num("med_exp"); b <- num("med_nexp")
+  gap <- ifelse(is.finite(a) & is.finite(b), a - b, NA_real_)
+  gap_o <- ifelse(rev_med, -gap, gap)
+  src <- paste0("'med_exp' - 'med_nexp'", "%s", ifelse(rev_med, ", read with 'reverse_med' = TRUE", ""))
   for (fr in frames) {
     m <- .frame_method(fr)
-    if (is.na(m) || !m %in% .mann_whitney_routes() || nrow(fr) != n) next
+    # the routes of the endpoint comparison (the z of the changes has no median beside it)
+    if (is.na(m) || !m %in% setdiff(.mann_whitney_routes(), "mann_whitney_z_change") || nrow(fr) != n) next
     az <- attr(fr, "abs_z")
     if (length(az) != n) next
     d <- suppressWarnings(as.numeric(fr$d))
     sig <- .mann_whitney_significant(az) & is.finite(d) & d != 0
-    if (!any(sig)) next
-    if (identical(m, "mann_whitney_z_change")) {
-      if (is.null(change_read)) change_read <- reads(c("mean_change_exp", "mean_change_nexp"))
-      a <- num("mean_change_exp"); b <- num("mean_change_nexp")
-      gap <- ifelse(is.finite(a) & is.finite(b) & !change_read, a - b, NA_real_)
-      src <- rep("'mean_change_exp' - 'mean_change_nexp'", n)
-    } else {
-      a <- num("med_exp"); b <- num("med_nexp")
-      med <- is.finite(a) & is.finite(b)
-      if (is.null(means_read)) means_read <- reads(c("mean_exp", "mean_nexp"))
-      ma <- num("mean_exp"); mb <- num("mean_nexp")
-      mean_ok <- !med & is.finite(ma) & is.finite(mb) & !means_read
-      gap <- ifelse(med, a - b, ifelse(mean_ok, ma - mb, NA_real_))
-      src <- ifelse(med, "'med_exp' - 'med_nexp'", "'mean_exp' - 'mean_nexp'")
-    }
-    for (i in which(sig & is.finite(gap) & gap != 0 & sign(gap) != sign(d))) {
+    for (i in which(sig & is.finite(gap_o) & gap_o != 0 & sign(gap_o) != sign(d))) {
       out[nrow(out) + 1L, ] <- list(i, sprintf(paste0(
-        "[UNUSUAL] Direction of '%s': the effect size is %s while %s = %s, and the test is ",
+        "[UNUSUAL] Direction of '%s': the effect size is %s while %s, and the test is ",
         "significant (|z| = %.2f). The sign of a rank test is read from 'reverse_%s' alone: ",
-        "check it"), m, if (d[i] > 0) "positive" else "negative", src[i], fmt(gap[i]), az[i], m))
+        "check it, unless the two groups differ in shape, as skewed or zero-inflated scores can"),
+        m, if (d[i] > 0) "positive" else "negative",
+        sprintf(src[i], paste0(" = ", fmt(gap[i]))), az[i], m))
     }
   }
   out
@@ -350,8 +337,11 @@
 #' The sign of a printed z depends on the software and on the order of the groups, so it is not
 #' read. The effect sizes are positive, and `reverse_mann_whitney_z` gives them their sign.
 #'
-#' Set `reverse_mann_whitney_z` to `TRUE` when the non-exposed group has the higher scores, as the
-#' medians or the text of the study show
+#' Set `reverse_mann_whitney_z` to `TRUE` when the effect size must be negative. By default this is
+#' when the non-exposed group has the higher scores, as the medians or the text of the study show.
+#'
+#' In a review that reverses its effect sizes with `reverse_means` or `reverse_med`, this is when
+#' the exposed group has the higher scores
 #'
 #' @references
 #' Borenstein, M., Hedges, L. V., Higgins, J. P. T., & Rothstein, H. R. (2009). Introduction to meta-analysis. Wiley. https://doi.org/10.1002/9780470743386
@@ -648,9 +638,13 @@ es_from_mann_whitney_pval <- function(mann_whitney_pval, n_exp, n_nexp,
 #' The sign of a printed z is not read. The effect sizes are positive, and
 #' `reverse_mann_whitney_z_change` gives them their sign.
 #'
-#' Set `reverse_mann_whitney_z_change` to `TRUE` when the non-exposed group has the larger
-#' changes, post minus pre, as its mean or median change shows. On a score that falls in both
-#' groups, the group whose score falls less has the larger change.
+#' Set `reverse_mann_whitney_z_change` to `TRUE` when the effect size must be negative. By default
+#' this is when the non-exposed group has the larger changes, post minus pre, as its mean or median
+#' change shows.
+#'
+#' In a review that reverses its effect sizes with `reverse_mean_change`, this is when the exposed
+#' group has the larger changes. On a score that falls in both groups, the group whose score falls
+#' less has the larger change.
 #'
 #' @references
 #' Fritz, C. O., Morris, P. E., & Richler, J. J. (2012). Effect size estimates: Current use, calculations, and interpretation. Journal of Experimental Psychology: General, 141(1), 2-18. https://doi.org/10.1037/a0024338

@@ -203,12 +203,12 @@ test_that("an exact p-value beyond the normal approximation: no estimate above s
   expect_false(grepl("mann_whitney_z", attr(.mp_q(convert_df(zt, measure = "g", verbose = FALSE)), "input_validation")))
 })
 
-test_that("the direction of a significant test against the medians, else the means no route reads, else the mean changes", {
+test_that("the direction of a significant test against the medians (the means and the mean changes are not read)", {
   v <- function(d, m = "g") attr(.mp_q(convert_df(d, measure = m, verbose = FALSE)), "input_validation")
   base <- data.frame(study_id = "a", n_exp = 30, n_nexp = 30, mann_whitney_u = 300, med_exp = 12, med_nexp = 15)
   # U = 300 at 30 and 30: |z| = 2.22, significant, effect positive, medians -3
   for (m in c("d", "g", "or", "r", "z")) {
-    expect_match(v(base, m), "[UNUSUAL] Direction of 'mann_whitney_u': the effect size is positive while 'med_exp' - 'med_nexp' = -3, and the test is significant (|z| = 2.22). The sign of a rank test is read from 'reverse_mann_whitney_u' alone: check it", fixed = TRUE, info = m)
+    expect_match(v(base, m), "[UNUSUAL] Direction of 'mann_whitney_u': the effect size is positive while 'med_exp' - 'med_nexp' = -3, and the test is significant (|z| = 2.22). The sign of a rank test is read from 'reverse_mann_whitney_u' alone: check it, unless the two groups differ in shape, as skewed or zero-inflated scores can", fixed = TRUE, info = m)
   }
   expect_identical(v(base, "md"), "")
   # with the reverse flag the effect is negative, as the medians: nothing
@@ -220,16 +220,19 @@ test_that("the direction of a significant test against the medians, else the mea
   # equal medians: nothing
   eq <- base; eq$med_nexp <- 12
   expect_identical(v(eq), "")
-  # without the medians, the means when no route reads them
+  # Re-pinned on purpose (lot 2 of 2.0.2, yG-05, decided by the maintainer on 2026-12-01): the means are
+  # not read, read by a route or not (when the groups differ in shape the means and the ranks go two ways
+  # on correct data, 1.4% to 9.8% of correct rows named even at 1%), nor the mean changes beside the z of
+  # the changes
   mm <- data.frame(study_id = "a", n_exp = 30, n_nexp = 30, mann_whitney_z = 2.5, mean_exp = 10, mean_nexp = 12)
-  expect_match(v(mm), "'mean_exp' - 'mean_nexp' = -2", fixed = TRUE)
+  expect_false(grepl("Direction of 'mann_whitney_z'", v(mm), fixed = TRUE))
   # the means read by a route (with their SDs): the checks after the computation compare the two
   mm_read <- mm; mm_read$mean_sd_exp <- 4; mm_read$mean_sd_nexp <- 4
   expect_false(grepl("Direction of 'mann_whitney_z'", v(mm_read), fixed = TRUE))
   # the z of the changes against the mean changes
   zc <- data.frame(study_id = "a", n_exp = 30, n_nexp = 30, mann_whitney_z_change = 2.5,
                    mean_change_exp = -3, mean_change_nexp = 1)
-  expect_match(v(zc), "[UNUSUAL] Direction of 'mann_whitney_z_change': the effect size is positive while 'mean_change_exp' - 'mean_change_nexp' = -4", fixed = TRUE)
+  expect_false(grepl("Direction of 'mann_whitney_z_change'", v(zc), fixed = TRUE))
   # one function for the condition: the check reads the |z| the route read
   expect_identical(.mann_whitney_significant(2.22), TRUE)
 })

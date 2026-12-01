@@ -265,7 +265,8 @@ test_that("I-1 (Q-F4b-2): the record says what the route made of every value, wi
   o <- .c2_conv(d, "d")
   rec <- attr(o, "user_no_se")
   expect_identical(rec$reason, c("df_le_1", "no_arms", "small_n", "no_sizes"))
-  expect_identical(rec$needs, c(NA, "n_exp + n_nexp", NA, "n_sample"))
+  # beside n_sample one group gives the other (lot 1 of 2.0.2, aG-03; re-pinned from "n_exp + n_nexp")
+  expect_identical(rec$needs, c(NA, "n_exp", NA, "n_sample"))
   expect_identical(rec$df[1], 1)
   iv <- attr(o, "input_validation")
   expect_match(iv[1], paste0("[INFO] 'user_es_crude' entered as 'g' has a usable standard error or interval ",

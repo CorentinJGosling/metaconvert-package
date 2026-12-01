@@ -196,7 +196,7 @@ test_that("yG-06: an exact reading is advised only where the exact distribution 
 test_that("yH-02 and yH-03: the sheet, the page and NEWS say the rule of the code", {
   sh <- q(data_extraction_sheet(measure = "d", extension = "data.frame", verbose = FALSE))
   expect_match(as.character(sh$reverse_mann_whitney_z_change[1]),
-               "TRUE when the non-exposed group has the larger changes, post minus pre", fixed = TRUE)
+               "by default when the non-exposed group has the larger changes, post minus pre", fixed = TRUE)
   expect_false(grepl("changes more", as.character(sh$reverse_mann_whitney_z_change[1]), fixed = TRUE))
   root <- tryCatch(getNamespaceInfo(asNamespace("metaConvert"), "path"), error = function(e) "")
   rd_f <- file.path(root, "man", "es_from_mann_whitney_z_change.Rd"); news_f <- file.path(root, "NEWS.md")

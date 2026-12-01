@@ -1,3 +1,7 @@
+# metaConvert (development version)
+- The quality checks of `summary()` read the group sizes each method read: a group the method completes from `n_sample`, or from the margins of a 2x2 table, is read as if it had been entered, for the native columns and for a value entered by the user
+- The checks between the methods of one row compare a t or F of the changes with the mean changes at one SD pooled over the two groups, as the t pools it, and no longer with the pre/post means when the pre-post correlation is imputed. An endpoint and a change estimate of opposite signs are said to disagree in direction only beyond what chance gives between the two. The direction of a Mann-Whitney test is checked against the medians only, read with `reverse_med`. Under `measure = "r"` or `"z"`, the intervals of two estimates converted from standardized mean differences are compared only when the estimates differ by the minimum difference of the standardized mean differences carried onto the correlation, and a correlation reported by the study keeps the minimum difference of the correlations
+
 # metaConvert 2.0.1
 - Added McDonald's omega (`measure = "omega"`) and the standard error of measurement (`measure = "sem"`), with functions for reliability and measurement-error meta-analyses (`es_from_omega()`, `es_from_sem()`, `reliability_backtransform()`, `reliability_heterogeneity()`, `sem_backtransform()` and others)
 - Added `es_formulas()`, which shows how much each effect size depends on the choice of conversion formula

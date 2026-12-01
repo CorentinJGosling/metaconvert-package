@@ -251,7 +251,13 @@ PKG_ROOT <- .check_package_root()
 ## archived 7390 (+12, les boucles de test-guidance.R sur la table des routes), sims 1849 + l'echec de
 ## fraicheur attendu (+6, le noyau poole et le compte des routes de test-prepost-kernel-coverage.R).
 ## Voir audit/2026-11-25-mann-whitney/repins.md.
-BASELINE <- c(main = 29577L, archived = 7390L, sims = 1850L)
+## 2026-11-30 / 12-01, travaux de la 2.0.2, lots 1 et 2 (tailles lues par les controles, controles
+## apres le calcul) : main 30039 (+462 : test-v202-lot1-route-sizes.R, test-sweep-route-sizes.R,
+## test-v202-lot2-after.R et les reepinglages), archived 7390, sims inchanges (non relances). Voir
+## audit/2026-11-30-v202/lot1/CHANGES.md et lot2/CHANGES.md. Puis la regle de Q-R1-1 (2026-12-01) : main
+## 30047 (+8, le bloc Q-R1-1 de test-v202-lot2-after.R), archived 7390 ; puis yF-03 a 2,58 a toute taille :
+## main 30049 (+2, le bloc yF-03), archived 7390.
+BASELINE <- c(main = 30049L, archived = 7390L, sims = 1850L)
 
 
 .report <- function(label, r, key = NULL) {

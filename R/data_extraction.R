@@ -418,14 +418,14 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                         "reverse_mann_whitney_pval", "mann_whitney_pval", "mann_whitney_pval_exact",
                         "reverse_mann_whitney_z_change", "mann_whitney_z_change")
   inf_mann_whitney = c(
-  "whether the direction of the effect size generated from the Mann-Whitney z should be flipped (the sign of the z is not read, so TRUE when the non-exposed group has the higher scores) - logical",
+  "whether the direction of the effect size generated from the Mann-Whitney z should be flipped (the sign of the z is not read, so TRUE when the effect size must be negative: by default when the non-exposed group has the higher scores, and in a review that reverses its effect sizes with reverse_means or reverse_med, when the exposed group has the higher scores) - logical",
   "z statistic of a Mann-Whitney test (Wilcoxon rank-sum test) comparing the two groups at the end of the study - numeric",
-  "whether the direction of the effect size generated from the Mann-Whitney U should be flipped (TRUE when the non-exposed group has the higher scores) - logical",
+  "whether the direction of the effect size generated from the Mann-Whitney U should be flipped (TRUE when the effect size must be negative: by default when the non-exposed group has the higher scores, and in a review that reverses its effect sizes with reverse_means or reverse_med, when the exposed group has the higher scores) - logical",
   "U statistic of a Mann-Whitney test comparing the two groups (the W of R's wilcox.test() is U, the Wilcoxon W of SPSS is a sum of ranks, U = W - n(n + 1)/2 with n the size of that group) - numeric",
-  "whether the direction of the effect size generated from the Mann-Whitney p-value should be flipped (TRUE when the non-exposed group has the higher scores) - logical",
+  "whether the direction of the effect size generated from the Mann-Whitney p-value should be flipped (TRUE when the effect size must be negative: by default when the non-exposed group has the higher scores, and in a review that reverses its effect sizes with reverse_means or reverse_med, when the exposed group has the higher scores) - logical",
   "two-tailed p-value of a Mann-Whitney test comparing the two groups - numeric",
   "whether the Mann-Whitney p-value is exact, computed from the exact distribution of U (the default of R's wilcox.test() below 50 participants per group, the 'Exact Sig.' of SPSS), rather than from its normal approximation (TRUE when exact, blank or FALSE otherwise) - logical",
-  "whether the direction of the effect size generated from the Mann-Whitney z of the changes should be flipped (TRUE when the non-exposed group has the larger changes, post minus pre, as its mean or median change shows) - logical",
+  "whether the direction of the effect size generated from the Mann-Whitney z of the changes should be flipped (TRUE when the effect size must be negative: by default when the non-exposed group has the larger changes, post minus pre, as its mean or median change shows, and in a review that reverses its effect sizes with reverse_mean_change, when the exposed group has the larger changes) - logical",
   "z statistic of a Mann-Whitney test comparing the changes (post minus pre) of the two groups - numeric")
 
   cols_prop_single = c("reverse_prop", "prop", "n_cases")

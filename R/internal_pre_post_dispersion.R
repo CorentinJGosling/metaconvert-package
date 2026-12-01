@@ -70,8 +70,10 @@
 #' @param kind with `all_rows = TRUE`, the kind of the route whose reading is wanted (1 = SD,
 #'   2 = SE, 3 = CI). A row that is not mixed is read as a route reads it: every cell with ONE
 #'   kind, the one of that route when every cell reports it (NA otherwise), and with `kind =
-#'   NULL` the first kind every cell reports in the order of the hierarchy (SD, SE, CI), the
-#'   route that row is reported under. Before the seventh correction round of the broad audit
+#'   NULL` the first kind every cell reports in the order of the hierarchy (SD, SE, CI) whose
+#'   route has its group sizes (the SD and CI routes read them as entered, the SE route of two
+#'   groups completes one from n_sample), the route that row is reported under; where none has
+#'   them, the first kind every cell reports. Before the seventh correction round of the broad audit
 #'   such a row was read cell by cell with the SD first, so a row that reports an SE in every
 #'   cell and also an SD in one was read with that SD where its SE route reads SE x sqrt(n)
 #'   (bD-01 of the verification of 2026-11-27: E13 printed 3.08 beside a route giving 3.04). A
@@ -142,7 +144,18 @@
   every <- lapply(c(sd = "sd", se = "se", ci = "ci"), function(k) {
     unname(Reduce(`&`, lapply(cells, function(cc) cc$has[, k])))
   })
-  first_k <- ifelse(every$sd, 1L, ifelse(every$se, 2L, ifelse(every$ci, 3L, NA_integer_)))
+  # with kind NULL, the first kind whose route has its group sizes: the SD and CI routes read the
+  # sizes as entered, the SE route of two groups completes one from n_sample (`fill_kinds`). A row
+  # that reports an SD and an SE in every cell with n_nexp blank beside n_sample has no estimate by
+  # the SD route, and convert_df() reports it under the SE route (lot 1 of 2.0.2, aF-04 of the
+  # verification of 2026-11-28: E13 read the SDs with n_nexp missing and said nothing). Where no
+  # route has its sizes, the first kind every cell reports, as before.
+  has_n <- function(nl) Reduce(`&`, lapply(arms, function(a) is.finite(nl[[a]]) & nl[[a]] > 0))
+  n_k <- function(k) if (length(arms) == 2L && length(fill_kinds) && k %in% fill_kinds) n_fill else n_raw
+  ok_k <- lapply(1:3, function(k) has_n(n_k(k)))
+  first_any <- ifelse(every$sd, 1L, ifelse(every$se, 2L, ifelse(every$ci, 3L, NA_integer_)))
+  first_k <- ifelse(every$sd & ok_k[[1]], 1L, ifelse(every$se & ok_k[[2]], 2L,
+                    ifelse(every$ci & ok_k[[3]], 3L, first_any)))
   hk <- if (is.null(kind)) first_k else ifelse(every[[c("sd", "se", "ci")[kind]]], as.integer(kind), NA_integer_)
   hk[mixed] <- NA_integer_
   # the sizes of such a row: those of the route of its kind (an SE route completes a group)

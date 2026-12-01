@@ -3049,7 +3049,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   if (length(.sign_conf) == nrow(x) && measure %in% .change_t_measures()) {
     for (i in which(.sign_conf %in% TRUE)) .add_issue(i, .change_sign_conflict_msg(x, i))
   }
-  # A significant rank test whose medians (else means, else mean changes) go the other way
+  # A significant rank test whose medians go the other way (the means are not read: yG-05, 2026-12-01)
   # (decision 3 of the maintainer, 2026-11-25): read on what the routes returned, under the
   # measures they give. The data are kept.
   .mw_sign <- .mann_whitney_sign_notes(res, x, measure)

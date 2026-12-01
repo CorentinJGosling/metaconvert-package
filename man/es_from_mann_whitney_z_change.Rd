@@ -88,9 +88,13 @@ are normal in both groups (see \code{\link[=es_from_mann_whitney_z]{es_from_mann
 The sign of a printed z is not read. The effect sizes are positive, and
 \code{reverse_mann_whitney_z_change} gives them their sign.
 
-Set \code{reverse_mann_whitney_z_change} to \code{TRUE} when the non-exposed group has the larger
-changes, post minus pre, as its mean or median change shows. On a score that falls in both
-groups, the group whose score falls less has the larger change.
+Set \code{reverse_mann_whitney_z_change} to \code{TRUE} when the effect size must be negative. By default
+this is when the non-exposed group has the larger changes, post minus pre, as its mean or median
+change shows.
+
+In a review that reverses its effect sizes with \code{reverse_mean_change}, this is when the exposed
+group has the larger changes. On a score that falls in both groups, the group whose score falls
+less has the larger change.
 }
 }
 \examples{
