@@ -2514,7 +2514,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     sd_iv = x$sd_iv, unit_increase_iv = x$unit_increase_iv, unit_type = x$unit_type,
     # the lower bound of an ICC, V41's floor, as the input checks apply it (audit
     # 2026-11-07b, kB-06); icc_type is stored normalised above
-    n_measurements = x$n_measurements, icc_type = x$icc_type
+    n_measurements = x$n_measurements, icc_type = x$icc_type,
+    # the direction of the value entered (2.0.2)
+    reverse_user_es_crude = x$reverse_user_es_crude
   )
   es_user_adj <- es_from_user_adj(
     user_es_original_measure_adj = x$user_es_original_measure_adj,
@@ -2537,7 +2539,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # an adjusted d or g without a standard error is read as the cohen_d_adj column (Q6 of
     # the audit of 2026-11-07): it needs the covariate-outcome correlation and the count
     cov_outcome_r = x$cov_outcome_r, n_cov_ancova = x$n_cov_ancova,
-    n_measurements = x$n_measurements, icc_type = x$icc_type
+    n_measurements = x$n_measurements, icc_type = x$icc_type,
+    reverse_user_es_adj = x$reverse_user_es_adj
   )
   # survival
   es_cases_time <- with(x, es_from_cases_time(

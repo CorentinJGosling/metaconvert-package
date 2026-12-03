@@ -114,29 +114,33 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   inf_cases = c("number of cases/events across exposed/non-exposed groups - numeric",
                 "number of controls/no-event across exposed/non-exposed groups - numeric")
 
-  cols_input_crude = c("user_es_original_measure_crude",
+  cols_input_crude = c("reverse_user_es_crude",
+    "user_es_original_measure_crude",
     "user_es_target_measure_crude",
     "user_es_crude",
     "user_se_crude",
     "user_ci_lo_crude",
     "user_ci_up_crude")
-  inf_input_crude = c("type of ES provided: d, g, or, logor, rr, logrr, r, z, rd, etc. - character",
+  inf_input_crude = c("TRUE to reverse the direction of the effect size entered and of its CI: its sign changes (a ratio becomes 1/x, a proportion 1 - p), and a reliability coefficient or an SEM is left as entered - logical",
+                      "type of ES provided: d, g, or, logor, rr, logrr, r, z, rd, etc. - character",
                       "target ES of the conversion, read by es_from_user_crude() only: convert_df() uses its 'measure' argument - character",
-                      "value of an effect size: an or, rr, irr or hr on its natural scale; a risk difference as control risk minus exposed risk (a protective effect is positive), the reverse of most software - numeric",
+                      "value of an effect size: an or, rr, irr or hr on its natural scale; a risk difference as control risk minus exposed risk (a protective effect is positive), the reverse of most software (set 'reverse_user_es_crude' to TRUE for a risk difference printed the other way) - numeric",
                       "standard error of the effect size; for an or, rr, irr or hr, the standard error of its logarithm - numeric",
                       "lower bound of the 95% CI of the effect size measure - numeric",
                       "upper bound of the 95% CI of the effect size measure - numeric")
 
   cols_input_adjusted = c(
+    "reverse_user_es_adj",
     "user_es_original_measure_adj",
     "user_es_target_measure_adj",
     "user_es_adj",
     "user_se_adj",
     "user_ci_lo_adj",
     "user_ci_up_adj")
-  inf_input_adjusted = c("type of adjusted ES provided: d, g, or, logor, rr, logrr, r, z, rd, etc. - character",
+  inf_input_adjusted = c("TRUE to reverse the direction of the adjusted effect size entered and of its CI: its sign changes (a ratio becomes 1/x, a proportion 1 - p), and a reliability coefficient or an SEM is left as entered - logical",
+                      "type of adjusted ES provided: d, g, or, logor, rr, logrr, r, z, rd, etc. - character",
                       "target ES of the conversion, read by es_from_user_adj() only: convert_df() uses its 'measure' argument - character",
-                      "value of the adjusted effect size: an or, rr, irr or hr on its natural scale; a risk difference as control risk minus exposed risk (a protective effect is positive), the reverse of most software - numeric",
+                      "value of the adjusted effect size: an or, rr, irr or hr on its natural scale; a risk difference as control risk minus exposed risk (a protective effect is positive), the reverse of most software (set 'reverse_user_es_adj' to TRUE for a risk difference printed the other way) - numeric",
                       "standard error of the adjusted effect size; for an or, rr, irr or hr, the standard error of its logarithm - numeric",
                       "adjusted lower bound of the 95% CI of the effect size measure - numeric",
                       "adjusted upper bound of the 95% CI of the effect size measure - numeric")

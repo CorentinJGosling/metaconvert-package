@@ -36,7 +36,8 @@ es_from_user_adj(
   n_measurements,
   icc_type,
   measure,
-  user_es_measure_adj
+  user_es_measure_adj,
+  reverse_user_es_adj
 )
 }
 \arguments{
@@ -45,7 +46,7 @@ Details)}
 
 \item{user_es_adj}{Value of the adjusted effect size. A risk difference is entered in the
 direction given in \code{\link[=es_from_user_crude]{es_from_user_crude()}} (the risk of the control group minus that of
-the exposed group)}
+the exposed group). For an RD printed the other way, set \code{reverse_user_es_adj = TRUE}}
 
 \item{user_se_adj}{Standard error of the adjusted effect size. For or, rr, irr and hr
 it is on the log scale}
@@ -137,6 +138,9 @@ can take}
 
 \item{user_es_measure_adj}{Former name of \code{user_es_original_measure_adj} (still
 accepted)}
+
+\item{reverse_user_es_adj}{TRUE for an adjusted value printed in the other direction, read as
+\code{reverse_user_es_crude} is in \code{\link[=es_from_user_crude]{es_from_user_crude()}}}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

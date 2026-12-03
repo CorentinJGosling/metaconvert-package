@@ -34,7 +34,8 @@ es_from_user_crude(
   n_measurements,
   icc_type,
   measure,
-  user_es_measure_crude
+  user_es_measure_crude,
+  reverse_user_es_crude
 )
 }
 \arguments{
@@ -42,8 +43,8 @@ es_from_user_crude(
 
 \item{user_es_crude}{Value of the effect size. A risk difference is entered as the risk of
 the control group minus that of the exposed group, so that a protective effect gives a
-positive number needed to treat (NNT = 1/RD). An RD printed the other way (as in the
-metafor package and most papers) is entered with its sign changed}
+positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
+metafor package and most papers), set \code{reverse_user_es_crude = TRUE}}
 
 \item{user_se_crude}{Standard error of the effect size. For or, rr, irr and hr it is
 on the log scale}
@@ -127,6 +128,11 @@ can take}
 
 \item{user_es_measure_crude}{Former name of \code{user_es_original_measure_crude} (still
 accepted)}
+
+\item{reverse_user_es_crude}{TRUE for a value printed in the other direction. The value and its
+interval are then reversed (1/x for a ratio on its natural scale, 1 - p for a proportion, a
+sign change otherwise), but a reliability coefficient or a standard error of measurement is
+left as entered}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

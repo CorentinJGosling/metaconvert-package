@@ -1,6 +1,7 @@
 # metaConvert (development version)
 - Added input columns for a d, g or mean difference comparing changes between groups
 - Added the U and p-value of a Mann-Whitney test comparing changes between groups
+- Added reverse_user_es_crude and reverse_user_es_adj to reverse an effect size entered by the user
 - Improved the checks of summary() by using the group sizes of each conversion method
 - Improved the checks comparing the effect sizes that different methods give for one row
 - Improved the guidance of summary() for rows where adding columns would give no estimate

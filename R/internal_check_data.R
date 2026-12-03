@@ -55,6 +55,8 @@
     "user_se_crude",
     "user_ci_lo_crude",
     "user_ci_up_crude",
+    # the direction of the value entered (2.0.2)
+    "reverse_user_es_crude",
     # smd/g
     "reverse_d", "cohen_d", "reverse_g", "hedges_g",
     # regression
@@ -142,6 +144,7 @@
     "user_se_adj",
     "user_ci_lo_adj",
     "user_ci_up_adj",
+    "reverse_user_es_adj",
     "cohen_d_adj",
     "etasq_adj", "reverse_etasq_adj",
     # ANCOVA

@@ -269,7 +269,10 @@ PKG_ROOT <- .check_package_root()
 ## main 31440 (-10 : les reepinglages de NEWS retirent 11 expectations, les phrases longues sorties de NEWS ;
 ## le +1 restant vient, par difference, des reepinglages des pages d'aide), archived 7413, sims non relances.
 ## Voir audit/2026-12-02-doc-style-review/ (LOT*.md, checks/).
-BASELINE <- c(main = 31440L, archived = 7413L, sims = 1880L)
+## Colonnes reverse_user_es_crude / reverse_user_es_adj (2026-12-03, depart a1d3d98) : main 31950 (+510 :
+## test-v202-reverse-user.R, les balayages qui lisent les deux drapeaux, le reepinglage de G-11 de
+## test-audit-2026-11-02b-fx5.R), archived 7413, sims non relances. Voir audit/2026-12-03-reverse-user/CHANGES.md.
+BASELINE <- c(main = 31950L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

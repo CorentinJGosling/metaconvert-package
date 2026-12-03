@@ -1802,6 +1802,27 @@
     }
   }
 
+  # The direction of a value entered (reverse_user_es_crude / _adj, 2.0.2, the maintainer's
+  # answers of 2026-12-03): a reliability coefficient and a standard error of measurement have
+  # none, so the user route leaves such a value as it is (and warns). The row says so, under the
+  # measure that reads the value (a value of another measure gives nothing). A blank label is read
+  # as the measure requested, as the route reads it.
+  lab_rev <- c(alpha = "an alpha coefficient", omega = "an omega coefficient", icc = "an ICC",
+               sem = "a standard error of measurement")
+  for (sfx in c("crude", "adj")) {
+    rcol <- paste0("reverse_user_es_", sfx); ucol <- paste0("user_es_", sfx)
+    if (!all(c(rcol, ucol) %in% colnames(x))) next
+    ute <- .utype_eff(paste0("user_es_original_measure_", sfx), sfx)
+    on <- which(as.logical(x[[rcol]]) %in% TRUE & !is.na(x[[ucol]]) & ute$type %in% names(lab_rev) &
+                  (is.na(.m_req) | ute$type %in% .m_req))
+    for (i in on) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(
+        "[INFO] '%s' is TRUE beside a value %s, and %s has no direction, so the flag is not applied",
+        rcol, if (ute$blank[i]) sprintf("with no type entered, read as '%s'", ute$type[i]) else
+          sprintf("entered as '%s'", ute$type[i]), lab_rev[[ute$type[i]]]))
+    }
+  }
+
   # V66: a CI bound entered through the user columns outside the range of the measure
   # entered (audit of 47 meta-analyses, 2026-10-09). .bounded_columns cannot hold these:
   # the range of user_ci_lo_* / user_ci_up_* depends on user_es_original_measure_*. The
@@ -6897,7 +6918,11 @@
                "or_pval" = "reverse_or", "logreg_t" = "reverse_or",
                "rr_se" = "reverse_rr", "rr_ci" = "reverse_rr", "rr_pval" = "reverse_rr",
                "rd_se" = "reverse_rd", "rd_ci" = "reverse_rd", "rd_pval" = "reverse_rd",
-               "phi" = "reverse_phi", "cases_time" = "reverse_irr")
+               "phi" = "reverse_phi", "cases_time" = "reverse_irr",
+               # a value entered by the user, reversed by its own flag (2.0.2): the route reverses
+               # its output, so B5 and D2 read the value as entered there too
+               "user_input_crude" = "reverse_user_es_crude",
+               "user_input_adj" = "reverse_user_es_adj")
   iu <- as.character(info_used)
   num_col <- function(nm, rows) {
     if (nm %in% colnames(raw_data)) suppressWarnings(as.numeric(raw_data[[nm]][rows])) else rep(NA_real_, length(rows))
@@ -13411,6 +13436,14 @@
       .user_normalise_type(raw_data$user_es_original_measure_crude[row_idx_map])$type %in% "prop"
     } else rep(FALSE, n)
     u_e[!u_is_prop] <- NA_real_
+    # a value entered reversed (reverse_user_es_crude, 2.0.2) and the native columns reversed
+    # (reverse_prop) are compared in one direction: the value is turned when exactly one of the
+    # two flags is set
+    lg_col <- function(nm) {
+      if (nm %in% colnames(raw_data)) as.logical(raw_data[[nm]])[row_idx_map] %in% TRUE else rep(FALSE, n)
+    }
+    u_flip <- xor(lg_col("reverse_user_es_crude"), lg_col("reverse_prop"))
+    u_e <- ifelse(u_flip, 1 - u_e, u_e)
     prop_edge_same <- prop_edge & !is.na(bound_e) & at_bound(p_e) & at_bound(u_e)
   }
 
@@ -14190,8 +14223,19 @@
                               raw_n14(paste0("user_ci_up_", sc)))
       dec <- pmax(dec, ifelse(type14 %in% "md", 0, 2), na.rm = TRUE)
       on_col <- type14 %in% c("d", "g", "md", "r", "z", "logor", "or")
-      user_print[[rt]] <- list(type = type14, value = raw_n14(paste0("user_es_", sc)),
-                               pad = ifelse(on_col, 0.5 * 10^(-dec), NA_real_),
+      # the value in the direction the route returns it (reverse_user_es_crude / _adj, 2.0.2): its
+      # sign changed, 1/x for an odds ratio on its natural scale, whose rounding then scales by 1/x^2
+      rev_nm <- paste0("reverse_user_es_", sc)
+      rev14 <- if (rev_nm %in% colnames(raw_data)) {
+        as.logical(raw_data[[rev_nm]])[row_idx_map] %in% TRUE
+      } else rep(FALSE, n)
+      v14 <- raw_n14(paste0("user_es_", sc))
+      pad14 <- ifelse(on_col, 0.5 * 10^(-dec), NA_real_)
+      is_or14 <- type14 %in% "or"
+      user_print[[rt]] <- list(type = type14,
+                               value = ifelse(rev14, ifelse(is_or14, 1 / v14, -v14), v14),
+                               pad = ifelse(rev14 & is_or14, pad14 / v14^2, pad14),
+                               pad_raw = pad14,
                                binary = .user_type_binary(type14))
     }
     # the correlation of each arm under morris_dz (fG-03): the one entered (raw_data holds the
@@ -14791,13 +14835,15 @@
       # gives it back within that pad on that very column (the bench of the integration of
       # 2026-11-27: a g of -0.01 that means_sd gives back at -0.01176 was 15% apart by its rounding)
       pv_a2 <- user_print[[u_rt]]$value[i]; pad_a2 <- user_print[[u_rt]]$pad[i]
+      # the box below moves the values as printed (the route reverses its output itself)
+      pad_a2r <- if (is.null(user_print[[u_rt]]$pad_raw)) pad_a2 else user_print[[u_rt]]$pad_raw[i]
       # The rounding of the value and of its interval or SE is carried through the conversion itself:
       # the user route is called again, as convert_df() called it, at the corners of the box the printed
       # values leave, and the note is written only where the twin's value is outside what they give (lot
       # 2 of 2.0.2, aA-01 of the verification of 2026-11-28: the linear rule read an OR of 1.01 to 0.5%
       # where its log moves by 50%, and missed the rounding of an interval an md is read through). Where
       # the route does not give the row's estimate back at the printed values, the linear rule stays.
-      box_a2 <- if (is.finite(pad_a2)) a2_box(u_rt, i, pad_a2) else NULL
+      box_a2 <- if (is.finite(pad_a2r)) a2_box(u_rt, i, pad_a2r) else NULL
       if (!is.null(box_a2)) {
         # the 10% of the note is counted from the nearest value the printing allows
         if (max(0, box_a2[1] - vj, vj - box_a2[2]) <= 0.10 * abs(vj) + 1e-9 * max(1, abs(vj))) next

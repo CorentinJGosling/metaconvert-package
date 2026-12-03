@@ -1583,6 +1583,56 @@
   ifelse(!(rec$estimate %in% TRUE) & nzchar(why), paste0(head, why), "")
 }
 
+# The direction of a value entered by the user (reverse_user_es_crude / _adj, 2.0.2, the
+# maintainer's answers of 2026-12-03). Applied to the output, as a native route applies its
+# reverse_* (es_from_or_se() reverses logor, logrr, rd, nnt after its conversions): the route
+# computes on the values as printed, which the rebuilt 2x2 table of a ratio and the notes read,
+# and every estimate it returns is then reversed by its column. A difference, a correlation and a
+# log measure change sign, so a ratio, carried on its log, becomes 1/x; a proportion becomes
+# 1 - p on the raw scale (its logit changes sign), as reverse_prop does. Each interval [lo, up]
+# becomes [f(up), f(lo)], and the standard errors do not move. A reliability coefficient and a
+# standard error of measurement have no direction and are left as they are (see
+# .user_reverse_warn()).
+# @param res the output frame, `rev` the flag per row (logical, recycled), `prop_to_es` the scale
+#   of a proportion
+# @noRd
+.user_reverse_output <- function(res, rev, prop_to_es = "raw") {
+  k <- which(rev %in% TRUE)
+  if (!length(k)) return(res)
+  est <- sub("_se$", "", grep("_se$", names(res), value = TRUE))
+  est <- setdiff(intersect(est, names(res)), c("alpha", "omega", "icc", "sem"))
+  for (e in est) {
+    flip <- if (e != "prop") function(v) -v else
+      if (identical(prop_to_es, "raw")) function(v) 1 - v else
+      if (identical(prop_to_es, "logit")) function(v) -v else NULL
+    # (a proportion on the Freeman-Tukey scale is never passed through, so no value is there)
+    if (is.null(flip)) next
+    res[[e]][k] <- flip(res[[e]][k])
+    lo <- paste0(e, "_ci_lo"); up <- paste0(e, "_ci_up")
+    if (lo %in% names(res) && up %in% names(res)) {
+      l <- res[[lo]][k]; u <- res[[up]][k]
+      res[[lo]][k] <- flip(u)
+      res[[up]][k] <- flip(l)
+    }
+  }
+  res
+}
+
+# The rows whose flag is set beside a type without direction (a reliability coefficient or a
+# standard error of measurement, a blank label read as the measure requested), under the measure
+# that passes it (a value of another measure gives nothing, and says so elsewhere): the flag is
+# left without effect, and the route says so (the input checks write the same on the row).
+# @noRd
+.user_reverse_warn <- function(rev, type, target, scope) {
+  k <- which(rev %in% TRUE & type %in% c("alpha", "omega", "icc", "sem") & type == target)
+  if (!length(k)) return(invisible(NULL))
+  warning(sprintf(paste0(
+    "'reverse_user_es_%s' has no effect on a reliability coefficient or a standard error of ",
+    "measurement, which have no direction (row%s %s)."), scope,
+    if (length(k) > 1) "s" else "", paste(k, collapse = ", ")), call. = FALSE)
+  invisible(NULL)
+}
+
 # Under dw and gw, summary() reads the d / g columns of a route (.extract_es()). The user
 # route writes there exactly the dw / gw it computed (audit 2026-11-07b, kD-01 / kD-11): the
 # passthrough of an empty label wrote dw alone, so a value entered with its standard error
@@ -2209,8 +2259,8 @@
 #' @param user_es_original_measure_crude Type of the effect size entered (see Details)
 #' @param user_es_crude Value of the effect size. A risk difference is entered as the risk of
 #'   the control group minus that of the exposed group, so that a protective effect gives a
-#'   positive number needed to treat (NNT = 1/RD). An RD printed the other way (as in the
-#'   metafor package and most papers) is entered with its sign changed
+#'   positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
+#'   metafor package and most papers), set `reverse_user_es_crude = TRUE`
 #' @param user_se_crude Standard error of the effect size. For or, rr, irr and hr it is
 #'   on the log scale
 #' @param user_ci_lo_crude Lower bound of the 95% CI of the effect size
@@ -2266,6 +2316,10 @@
 #' @param measure Former name of `user_es_target_measure_crude` (still accepted)
 #' @param user_es_measure_crude Former name of `user_es_original_measure_crude` (still
 #'   accepted)
+#' @param reverse_user_es_crude TRUE for a value printed in the other direction. The value and its
+#'   interval are then reversed (1/x for a ratio on its natural scale, 1 - p for a proportion, a
+#'   sign change otherwise), but a reliability coefficient or a standard error of measurement is
+#'   left as entered
 #'
 #' @details
 #' The function takes an effect size reported by a study, with its standard error or its
@@ -2411,7 +2465,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 smd_var = "borenstein",
                                 sd_iv, unit_increase_iv, unit_type,
                                 n_measurements, icc_type,
-                                measure, user_es_measure_crude) {
+                                measure, user_es_measure_crude,
+                                reverse_user_es_crude) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -2463,6 +2518,10 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # The inputs of the lower bound of an ICC (see .user_icc_floor(); audit 2026-11-07b, kB-06)
   if (missing(n_measurements)) n_measurements <- rep(NA_real_, len)
   if (missing(icc_type)) icc_type <- rep(NA_character_, len)
+  # The direction of the value entered (2.0.2): read with the vocabulary of the logical
+  # columns, a missing or blank flag being FALSE (see .user_reverse_output())
+  if (missing(reverse_user_es_crude)) reverse_user_es_crude <- FALSE
+  reverse_user_es_crude <- .read_flag_argument(reverse_user_es_crude, "reverse_user_es_crude", "es_from_user_crude")
   # The numeric companions were subset by row index without recycling, so a length-1
   # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
   # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
@@ -2470,7 +2529,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   n_row <- .n_rows(user_es_original_measure_crude, user_es_crude, user_se_crude,
                    user_ci_lo_crude, user_ci_up_crude, n_exp, n_nexp, n_sample,
                    n_cases, n_controls, baseline_risk, small_margin_prop,
-                   sd_iv, unit_increase_iv, unit_type, n_measurements, icc_type)
+                   sd_iv, unit_increase_iv, unit_type, n_measurements, icc_type,
+                   reverse_user_es_crude)
   .a <- .recycle_rows(list(
     user_es_original_measure_crude = user_es_original_measure_crude,
     user_es_crude = user_es_crude, user_se_crude = user_se_crude,
@@ -2480,7 +2540,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     baseline_risk_entered = baseline_risk_entered,
     small_margin_prop = small_margin_prop, sd_iv = sd_iv,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
-    n_measurements = n_measurements, icc_type = icc_type), n_row, "es_from_user_crude")
+    n_measurements = n_measurements, icc_type = icc_type,
+    reverse_user_es_crude = reverse_user_es_crude), n_row, "es_from_user_crude")
   list2env(.a, environment())
   len <- n_row
   # NA = raw units, as on the native correlation routes; an unreadable value stops
@@ -2910,6 +2971,10 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                      blank = typ$blank, dom = dom)
   # under dw / gw the d / g columns that summary() reads carry the dw / gw computed
   res <- .user_within_mirror(nse$res, target)
+  # the direction of the value entered: every estimate of the output reversed by its column
+  # (.user_reverse_output()); a type without direction keeps its value, and the route says so
+  res <- .user_reverse_output(res, reverse_user_es_crude, prop_to_es)
+  .user_reverse_warn(reverse_user_es_crude, ifelse(typ$blank, target, typ$type), target, "crude")
   # the quantile of each interval the route built (interface I-A6), read by the CI-width check
   handed[nse$rec$row] <- FALSE
   ci_crit <- .user_ci_crit(res, target, handed)
@@ -2959,7 +3024,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   Details)
 #' @param user_es_adj Value of the adjusted effect size. A risk difference is entered in the
 #'   direction given in [es_from_user_crude()] (the risk of the control group minus that of
-#'   the exposed group)
+#'   the exposed group). For an RD printed the other way, set `reverse_user_es_adj = TRUE`
 #' @param user_se_adj Standard error of the adjusted effect size. For or, rr, irr and hr
 #'   it is on the log scale
 #' @param user_ci_lo_adj Lower bound of the 95% CI of the adjusted effect size
@@ -3021,6 +3086,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param measure Former name of `user_es_target_measure_adj` (still accepted)
 #' @param user_es_measure_adj Former name of `user_es_original_measure_adj` (still
 #'   accepted)
+#' @param reverse_user_es_adj TRUE for an adjusted value printed in the other direction, read as
+#'   `reverse_user_es_crude` is in [es_from_user_crude()]
 #'
 #' @details
 #' The function takes an adjusted effect size reported by a study, with its standard error
@@ -3123,7 +3190,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               sd_iv, unit_increase_iv, unit_type,
                               cov_outcome_r, n_cov_ancova,
                               n_measurements, icc_type,
-                              measure, user_es_measure_adj) {
+                              measure, user_es_measure_adj,
+                              reverse_user_es_adj) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -3179,6 +3247,10 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # See es_from_user_crude(): the inputs of the lower bound of an ICC (kB-06)
   if (missing(n_measurements)) n_measurements <- rep(NA_real_, len)
   if (missing(icc_type)) icc_type <- rep(NA_character_, len)
+  # The direction of the value entered (2.0.2): read with the vocabulary of the logical
+  # columns, a missing or blank flag being FALSE (see .user_reverse_output())
+  if (missing(reverse_user_es_adj)) reverse_user_es_adj <- FALSE
+  reverse_user_es_adj <- .read_flag_argument(reverse_user_es_adj, "reverse_user_es_adj", "es_from_user_adj")
   # The numeric companions were subset by row index without recycling, so a length-1
   # n_exp / n_nexp / baseline_risk / user_se applied to row 1 only and rows 2..n lost
   # their conversion with no error (AUDIT-2026-09-07). A scalar type beside a vector
@@ -3187,7 +3259,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                    user_ci_lo_adj, user_ci_up_adj, n_exp, n_nexp, n_sample,
                    n_cases, n_controls, baseline_risk, small_margin_prop,
                    sd_iv, unit_increase_iv, unit_type, cov_outcome_r, n_cov_ancova,
-                   n_measurements, icc_type)
+                   n_measurements, icc_type, reverse_user_es_adj)
   .a <- .recycle_rows(list(
     user_es_original_measure_adj = user_es_original_measure_adj,
     user_es_adj = user_es_adj, user_se_adj = user_se_adj,
@@ -3198,7 +3270,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     small_margin_prop = small_margin_prop, sd_iv = sd_iv,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
-    n_measurements = n_measurements, icc_type = icc_type), n_row, "es_from_user_adj")
+    n_measurements = n_measurements, icc_type = icc_type,
+    reverse_user_es_adj = reverse_user_es_adj), n_row, "es_from_user_adj")
   list2env(.a, environment())
   len <- n_row
   # NA = raw units, as on the native correlation routes; an unreadable value stops
@@ -3583,6 +3656,10 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                      cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
                      blank = typ$blank, dom = dom)
   res <- .user_within_mirror(nse$res, target)
+  # the direction of the value entered: every estimate of the output reversed by its column
+  # (.user_reverse_output()); a type without direction keeps its value, and the route says so
+  res <- .user_reverse_output(res, reverse_user_es_adj, prop_to_es)
+  .user_reverse_warn(reverse_user_es_adj, ifelse(typ$blank, target, typ$type), target, "adj")
   # See es_from_user_crude(): the quantile of each interval the route built (I-A6)
   handed[nse$rec$row] <- FALSE
   ci_crit <- .user_ci_crit(res, target, handed)

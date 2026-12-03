@@ -315,7 +315,8 @@ test_that("G-11: the extraction sheets offer only columns a method of the measur
     if (is.name(e[[1]]) && grepl("_single_group$", as.character(e[[1]])))
       all.names(e, functions = FALSE)
   }))
-  user <- c(grep("^user_", names(data_extraction_sheet("dw", verbose = FALSE)), value = TRUE),
+  # re-pinned 2026-12-03 (2.0.2): the user route also reads its direction flag, reverse_user_es_crude
+  user <- c(grep("^(reverse_)?user_", names(data_extraction_sheet("dw", verbose = FALSE)), value = TRUE),
             "n_exp", "n_nexp", "n_sample")
   ids <- c("study_id", "author", "year", "predictor", "outcome", "info_expected")
   # re-pinned 2026-11-03 (metaDETECT point 3): read by the checks, not by a method (the
