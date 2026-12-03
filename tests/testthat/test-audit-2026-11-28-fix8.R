@@ -133,7 +133,7 @@ test_that("aE-02: the error bars pool_arms(method = 'pool') cannot pool are name
   expect_equal(c(s$es_crude, s$se_crude), c(5, .f8_md_se), tolerance = 1e-6)
 })
 
-test_that("aE-04: the page of pool_arms() and NEWS say the rule of bF-06 as the code holds it", {
+test_that("aE-04: the page of pool_arms() says the rule of bF-06 as the code holds it", {
   root <- tryCatch(getNamespaceInfo(asNamespace("metaConvert"), "path"), error = function(e) "")
   rd_f <- file.path(root, "man", "pool_arms.Rd"); news_f <- file.path(root, "NEWS.md")
   skip_if_not(file.exists(rd_f) && file.exists(news_f), "no sources in an installed package")
@@ -141,20 +141,21 @@ test_that("aE-04: the page of pool_arms() and NEWS say the rule of bF-06 as the 
   rd <- gsub("\\code{\\link[=convert_df]{convert_df()}}", "convert_df()", rd, fixed = TRUE)
   rd <- gsub("\\s+", " ", gsub("\\\\code\\{([^}]*)\\}", "\\1", rd))
   news <- gsub("\\s+", " ", paste(readLines(news_f, warn = FALSE, encoding = "UTF-8"), collapse = " "))
-  rule <- paste0("When the arms give different kinds of dispersion for one mean (an SD, an SE or a confidence ",
-                 "interval) and every arm gives one, the SD of each arm is read from what it gives, as convert_df() ",
-                 "reads such a row, and these SDs are pooled")
-  ci_only <- "When every arm gives only a confidence interval for a mean, these intervals are set to NA because they cannot be pooled"
-  refused <- paste0("An interval that is inverted or does not contain its mean is not read, because the input checks of ",
-                    "convert_df() refuse it, and a warning names it")
+  # the page part re-pinned on 2026-12-02 (the help pages in the maintainer's style): same rules, shorter wording
+  rule <- paste0("For the endpoint means, the baseline means and the mean changes, the arms can report different ",
+                 "kinds of dispersion (an SD, an SE or a confidence interval). When every arm reports one, the SD of ",
+                 "each arm is computed from what it reports (as in convert_df())")
+  ci_only <- "When every arm reports only a confidence interval for a mean, the intervals are set to NA because they cannot be pooled"
+  refused <- paste0("An interval that is inverted or does not contain its mean is treated as missing (as in the input ",
+                    "checks of convert_df())")
   for (t in c(rule, ci_only, refused)) {
     expect_true(grepl(t, rd, fixed = TRUE), info = substr(t, 1, 40))
     expect_false(grepl("[;:]", t))   # the rules of the public pages: no semicolon, no colon in running text
   }
   expect_false(grepl("When one arm gives an SD and another arm gives an SE or a confidence interval", rd, fixed = TRUE))
   expect_false(grepl("Confidence intervals and paired statistics are set to NA", rd, fixed = TRUE))
-  expect_true(grepl(paste0("`pool_arms(method = \"pool\")` pools arms that give different kinds of dispersion for one mean ",
-                           "(an SD, an SE or a confidence interval) when every arm gives one"), news, fixed = TRUE))
+  # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the
+  # detailed sentence pinned here left NEWS, the false wording stays absent
   expect_false(grepl("pools an arm reported with an SD and an arm reported with an SE", news, fixed = TRUE))
   # and the code does what the page says: an arm with an SE beside an arm with an interval, no SD, is pooled
   d <- data.frame(study_id = "S", ps = "exp", n_exp = c(40, 20), n_nexp = 50, mean_exp = c(12, 9),

@@ -326,10 +326,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_mann_whitney_z If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -433,10 +433,10 @@ es_from_mann_whitney_z <- function(mann_whitney_z, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_mann_whitney_u If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -518,10 +518,10 @@ es_from_mann_whitney_u <- function(mann_whitney_u, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param mann_whitney_pval_exact If `TRUE`, the p-value is an exact p-value, computed from the
 #'   exact distribution of U rather than from its normal approximation (see Details). Missing
 #'   or `FALSE` reads it as the p-value of the normal approximation
@@ -635,10 +635,10 @@ es_from_mann_whitney_pval <- function(mann_whitney_pval, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see
@@ -799,10 +799,10 @@ es_from_mann_whitney_z_change <- function(mann_whitney_z_change, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"` (see [es_from_mann_whitney_z_change()])
 #' @param reverse_mann_whitney_u_change If `TRUE`, the direction of the effect sizes is reversed
@@ -891,10 +891,10 @@ es_from_mann_whitney_u_change <- function(mann_whitney_u_change, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"` (see [es_from_mann_whitney_z_change()])
 #' @param mann_whitney_pval_change_exact If `TRUE`, the p-value is an exact p-value, computed from

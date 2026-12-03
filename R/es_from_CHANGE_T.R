@@ -189,10 +189,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -341,10 +341,10 @@ es_from_student_t_change <- function(student_t_change, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see
@@ -465,10 +465,10 @@ es_from_student_t_change_pval <- function(student_t_change_pval, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see
@@ -583,10 +583,10 @@ es_from_anova_f_change <- function(anova_f_change, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see

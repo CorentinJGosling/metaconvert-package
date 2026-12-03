@@ -36,27 +36,23 @@
 #' exactly, without the reported variance
 #' \deqn{a = \frac{rr \times n\_exp \times n\_cases}{n\_nexp + rr \times n\_exp}}
 #'
-#' Otherwise the search starts from that of the metaumbrella package (Gosling et al., 2023).
-#' It keeps only the tables with these numbers of cases and controls that give back the RR
-#' and its precision as entered, each value to the rounding of its own decimals.
+#' Otherwise the function searches the tables with these numbers of cases and controls that
+#' reproduce the RR and its precision as printed (each value to the rounding of its own
+#' decimals). The search starts from that of the metaumbrella package (Gosling et al., 2023).
 #'
-#' The RR and its interval or standard error are read with the Katz method. A standard error
-#' computed from a confidence interval is not a printed value, and no table gives it back,
-#' so enter the interval itself (`rr_ci_lo`, `rr_ci_up`).
+#' The standard error and the interval are taken as those of the Katz method. A standard
+#' error computed from a confidence interval is not a printed value, so enter the interval
+#' itself (`rr_ci_lo`, `rr_ci_up`).
 #'
-#' When these tables give odds ratios more than 10% apart, when no table gives the values
-#' back, or when a margin is too large for the search, the OR is `NA` and a warning says
-#' why. The search assumes a crude RR, so an adjusted RR or one converted from another
-#' measure is often given back by no table.
+#' When no table reproduces the values, when the tables give odds ratios more than 10% apart,
+#' or when the margins are too large for the search, the OR is `NA` and a warning says why.
+#' An adjusted RR, or one converted from another measure, is often reproduced by no table,
+#' because the search assumes a crude RR.
 #'
-#' Otherwise the OR is read from the table where the standard error is closest to the
-#' reported one, or from the first table found when only Fisher's test gives the values back.
-#' Its standard error is the reported one times the ratio of the Woolf to the Katz standard
+#' Otherwise the OR is taken from the table with the standard error closest to the reported
+#' one (or from the first table found, when only Fisher's test reproduces the values). Its
+#' standard error is the reported one times the ratio of the Woolf to the Katz standard
 #' error of the table, so it stays proportional to the reported precision.
-#'
-#' When the numbers of cases and controls add up to no more than the size of one group,
-#' the other group is empty. Such a row describes no table and is not used, and a warning
-#' names it.
 #'
 #' Zhang and Yu (1998) and Grant (2014) give no variance, so `"grant"` converts the bounds
 #' of the 95% CI of the RR, and the standard error comes from the converted bounds
@@ -101,8 +97,8 @@
 #' @md
 #'
 #' @examples
-#' # With 40 cases and 360 controls, one 2x2 table (29 of 200 against 11 of 200) gives back
-#' # this risk ratio and standard error, and the odds ratio is read off it
+#' # With 40 cases and 360 controls, one 2x2 table (29 of 200 against 11 of 200) reproduces
+#' # this risk ratio and standard error, and the odds ratio is taken from it
 #' es_from_rr_se(rr = 2.64, logrr_se = 0.34, n_cases = 40, n_controls = 360,
 #'               baseline_risk = 0.055)
 es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
@@ -345,7 +341,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_rr_se()]
 #' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr\_ci\_lo)}{2 \times qnorm(0.975)}}
 #'
-#' A lower bound of exactly 0 is read as a small bound printed as 0.00. The standard error
+#' A lower bound of exactly 0 is taken as a small bound printed as 0.00. The standard error
 #' then comes from the upper half of the interval and needs the risk ratio itself
 #' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr)}{qnorm(0.975)}}
 #'
@@ -376,7 +372,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'
 #' @examples
 #' # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
-#' # interval give back that table, and the odds ratio is read off it
+#' # interval reproduce that table, and the odds ratio is taken from it
 #' es_from_rr_ci(
 #'   rr = 2.64, rr_ci_lo = 1.35, rr_ci_up = 5.13,
 #'   n_cases = 40, n_controls = 360, baseline_risk = 0.055
@@ -531,7 +527,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #'
 #' @examples
 #' # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
-#' # p-value give back that table, and the odds ratio is read off it
+#' # p-value reproduce that table, and the odds ratio is taken from it
 #' es_rr <- es_from_rr_pval(
 #'   rr = 2.64, rr_pval = 0.004,
 #'   n_cases = 40, n_controls = 360

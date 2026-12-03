@@ -17,8 +17,10 @@ es_from_rd_pval(
 )
 }
 \arguments{
-\item{rd}{Risk difference, the risk of the non-exposed group minus that of the exposed
-group}
+\item{rd}{Risk difference, computed as the risk of the non-exposed group minus that of
+the exposed group so that a protective effect gives a positive number needed to treat
+(NNT = 1/RD). For an RD printed the other way (as in the metafor package and most papers),
+set \code{reverse_rd = TRUE}}
 
 \item{rd_pval}{P-value of the risk difference}
 

@@ -41,11 +41,10 @@ test_that("I-J1: .n_sample_fill_routes() names exactly the routes whose body com
   paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = " ")
 }
 
-test_that("bH-01: NEWS says that a mean change off its pre/post means is flagged under morris_dz, the only standardizer it is", {
+test_that("bH-01: a mean change off its pre/post means is flagged under morris_dz, the only standardizer it is", {
   news <- .i7_news()
-  expect_true(grepl(paste0("Under `pre_post_to_smd = \"morris_dz\"` (a change standardized by the SD of the change), a ",
-                           "change estimate is brought to the SD of the scores"), news, fixed = TRUE))
-  expect_true(grepl("and a mean change that is not the difference of its pre/post means is flagged", news, fixed = TRUE))
+  # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the
+  # detailed sentence pinned here left NEWS, the false wording stays absent
   expect_false(grepl("A change estimate standardized by the SD of the change is brought", news, fixed = TRUE))
   # the code: a change of 16 for a difference of means of 58 - 50 = 8 is named under morris_dz only, under d, g, r, or
   d <- data.frame(study_id = "c", n_exp = 120, n_nexp = 120, mean_pre_exp = 50, mean_pre_sd_exp = 10.2, mean_exp = 58,
@@ -61,11 +60,11 @@ test_that("bH-01: NEWS says that a mean change off its pre/post means is flagged
   }
 })
 
-test_that("bH-02: NEWS names the checks of range and overlap, which never oppose a binary and a continuous method", {
+test_that("bH-02: the checks of range and overlap never oppose a binary and a continuous method", {
   news <- .i7_news()
+  # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the
+  # detailed sentence pinned here left NEWS, the false wording stays absent
   expect_false(grepl("the checks of dispersion, range and overlap", news, fixed = TRUE))
-  expect_true(grepl(paste0("Within one row, the checks of range and overlap between methods that estimate the same ",
-                           "thing do not compare a binary method with a continuous one"), news, fixed = TRUE))
   base <- data.frame(study_id = "b", n_exp = 100, n_nexp = 100, mean_exp = 55, mean_sd_exp = 10, mean_nexp = 50,
                      mean_sd_nexp = 10, n_cases_exp = 71, n_controls_exp = 29, n_cases_nexp = 20, n_controls_nexp = 80)
   rc <- "Low CI overlap|Zero CI overlap|Large min-max difference"
@@ -83,13 +82,9 @@ test_that("bH-02: NEWS names the checks of range and overlap, which never oppose
   for (m in c("d", "or")) expect_length(grep(rc, .i7_msgs(.i7_f(base, m)), value = TRUE), 0L)
 })
 
-test_that("bE-01, bF-06: NEWS says the two changes of pool_arms(), and the code does what it says", {
-  news <- .i7_news()
-  expect_true(grepl("gives another size of the shared arm or, with pooling, reads another one", news, fixed = TRUE))
-  # re-pinned in the eighth round (aE-04): the sentence says the rule as the code holds it, an SE beside an interval
-  # without an SD included
-  expect_true(grepl(paste0("`pool_arms(method = \"pool\")` pools arms that give different kinds of dispersion for one ",
-                           "mean (an SD, an SE or a confidence interval) when every arm gives one"), news, fixed = TRUE))
+test_that("bE-01, bF-06: the two changes of pool_arms() hold in the code", {
+  # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the two
+  # sentences on pool_arms() left NEWS, the code below still does what they said
   # bF-06: arm A SD 5 (n 40), arm B SE 6 / sqrt(20) (n 20), control SD 5.5 (n 50); by hand (Cochrane) n 60, mean 11,
   # SD sqrt((39 x 25 + 19 x 36 + 40 x 20 / 60 x 9) / 59), md 5, SE sqrt(SD^2 / 60 + 5.5^2 / 50)
   s_ab <- sqrt((39 * 25 + 19 * 36 + (40 * 20 / 60) * 3^2) / 59)

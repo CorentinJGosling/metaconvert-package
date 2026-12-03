@@ -198,10 +198,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the default) for
 #'   the raw-score metric or `"morris_dz"` for the SD of the change. `"cooper"` is also called
 #'   `"morris_drm"`, and a reported value of the other type is converted with the pre-post
@@ -366,10 +366,10 @@ es_from_cohen_d_change <- function(cohen_d_change, n_exp, n_nexp, cohen_d_change
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the default) for
 #'   the raw-score metric or `"morris_dz"` for the SD of the change (see
 #'   [es_from_cohen_d_change()])
@@ -465,10 +465,10 @@ es_from_hedges_g_change <- function(hedges_g_change, n_exp, n_nexp, cohen_d_chan
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see
@@ -591,10 +591,10 @@ es_from_md_change_se <- function(md_change, md_change_se, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"` (see [es_from_md_change_se()])
 #' @param reverse_md_change If `TRUE`, the direction of the effect sizes is reversed
@@ -690,10 +690,10 @@ es_from_md_change_ci <- function(md_change, md_change_ci_lo, md_change_ci_up, n_
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"` (see [es_from_md_change_se()])
 #' @param reverse_md_change If `TRUE`, the direction of the effect sizes is reversed

@@ -220,10 +220,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and a reported value of the other type is
@@ -353,10 +353,10 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and a reported value of the other type is
@@ -448,10 +448,10 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and reported values of the other type are
@@ -551,10 +551,10 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and reported values of the other type are

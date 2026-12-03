@@ -112,7 +112,8 @@ test_that("jI-05, jI-06 (QJ6): the pages and the warning say what the search ass
     expect_true(grepl("computed from a confidence interval is not a printed value", rox, fixed = TRUE))
     expect_true(grepl("own decimals", rox, fixed = TRUE))
   }
-  expect_true(grepl("The search assumes a crude odds ratio, so an adjusted odds ratio or one converted from another measure is often given back by no table",
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the same sentence, in a new order
+  expect_true(grepl("An adjusted odds ratio, or one converted from another measure, is often reproduced by no table, because the search assumes a crude odds ratio",
                     .c1_rox("es_from_stand_OR.R"), fixed = TRUE))
   # Shea's standard error computed from its interval is read as printed and refused, with a
   # sentence that says to enter the interval
@@ -236,8 +237,9 @@ test_that("jF-01, jF-02, jF-04, jF-08, jF-11, jE-08: the help pages of the OR an
   expect_true(grepl("{logrr_se = abs(log(rr) / qnorm(rr_pval / 2, lower.tail = FALSE))}", rox_rr, fixed = TRUE))
   # jF-08: n_sample alone gives lipsey_cooper two equal groups, on the five OR pages
   # (re-pinned in the broad audit of 59f8bb0, K1: the sentence is now part of the first one of the
-  # shared text of the margin rule, I-1, "Total number of participants, read alone as ...")
-  expect_gte(lengths(regmatches(rox_or, gregexpr("read alone as two groups of equal size by", rox_or,
+  # shared text of the margin rule, I-1, "Total number of participants, read alone as ...";
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the last sentence of that text)
+  expect_gte(lengths(regmatches(rox_or, gregexpr("`n_sample` alone is taken as two groups of equal size", rox_or,
                                                   fixed = TRUE))), 5)
   expect_gte(lengths(regmatches(rox_or, gregexpr("or_to_cor = \"lipsey_cooper\"", rox_or, fixed = TRUE))), 5)
   expect_true(grepl("or `n_sample` alone for two equal groups", rox_or, fixed = TRUE))

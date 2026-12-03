@@ -50,7 +50,8 @@ test_that("hD-06: the shared text of smd_var says which standard errors the opti
   # 59 route pages and 4 pages with the smd_denom sentence (convert_df and the three means pages)
   expect_gte(length(shared), 63L)
   expect_false(any(grepl("It changes only the standard error", shared, fixed = TRUE)))
-  expect_true(all(grepl("Cohen's d, the Hedges' g and the odds ratio converted from them", shared, fixed = TRUE)))
+  # re-pinned on 2026-12-03 (the help pages in the maintainer's style): no article before the names of the measures
+  expect_true(all(grepl("Cohen's d, Hedges' g and the odds ratio converted from them", shared, fixed = TRUE)))
   expect_true(all(grepl("not that of the correlations", shared, fixed = TRUE)))
   # what the text says: under hedges_olkin d, g and log OR SEs move, r and z do not
   f <- function(sv) es_from_mean_change_sd(mean_change_exp = 4, mean_change_sd_exp = 5, mean_change_nexp = 1,

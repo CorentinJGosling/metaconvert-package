@@ -143,10 +143,10 @@ test_that("gA-01: the page says when a table not read by its exact interval is r
   skip_if_not(length(root) == 1L && nzchar(root) && file.exists(f), "no R sources in an installed package")
   L <- readLines(f, warn = FALSE)
   txt <- gsub("[[:space:]]+", " ", paste(sub("^#' ?", "", L[grepl("^#'", L)]), collapse = " "))
-  expect_match(txt, paste0("no Woolf interval gives the values back and the exact interval cannot be ",
-                           "computed on tables that could give them back. Such a table counts when its ",
-                           "risk ratio is more than 10% from that of a table found, or when no table is found"),
-               fixed = TRUE)
-  expect_match(txt, paste0("A table is then ruled out when its cells cannot give an exact interval of the ",
-                           "printed width"), fixed = TRUE)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the rule of the
+  # tables not read by their exact interval is left to the warning, the page says the outcome
+  expect_false(grepl("Such a table counts when", txt, fixed = TRUE))
+  expect_false(grepl("A table is then ruled out", txt, fixed = TRUE))
+  expect_match(txt, paste0("The risk ratio is also `NA` when the margins are too large to complete the ",
+                           "search (with a warning)"), fixed = TRUE)
 })

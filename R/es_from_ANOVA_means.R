@@ -10,12 +10,11 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted from
-#'   them but not that of the correlations, by about 10% when the SD that standardizes
-#'   the difference comes from 10 participants and by less than 2% from 50. The
-#'   standardizer is set by `smd_denom`, and under `"glass_robust"` this option has no
-#'   effect
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations.
+#'   It has no effect under `smd_denom = "glass_robust"`
 #' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
 #'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
 #'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
@@ -223,12 +222,11 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted from
-#'   them but not that of the correlations, by about 10% when the SD that standardizes
-#'   the difference comes from 10 participants and by less than 2% from 50. The
-#'   standardizer is set by `smd_denom`, and under `"glass_robust"` this option has no
-#'   effect
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations.
+#'   It has no effect under `smd_denom = "glass_robust"`
 #' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
 #'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
 #'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
@@ -333,10 +331,10 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -439,12 +437,11 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted from
-#'   them but not that of the correlations, by about 10% when the SD that standardizes
-#'   the difference comes from 10 participants and by less than 2% from 50. The
-#'   standardizer is set by `smd_denom`, and under `"glass_robust"` this option has no
-#'   effect
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations.
+#'   It has no effect under `smd_denom = "glass_robust"`
 #' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
 #'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
 #'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also

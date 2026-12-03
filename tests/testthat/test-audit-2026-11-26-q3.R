@@ -194,7 +194,8 @@ test_that("cF-02: the page of convert_df() says which sizes a row of mixed dispe
   f <- file.path(getNamespaceInfo(asNamespace("metaConvert"), "path"), "R", "main_convert_df.R")
   skip_if_not(file.exists(f), "no R sources in an installed package")
   src <- paste(readLines(f, warn = FALSE), collapse = "\n")
-  expect_true(grepl(paste0("#' The group sizes are read as that method reads them. For two groups, a method from SEs\n",
-                           "#' takes a missing group size from `n_sample` minus the other group when at least two\n",
-                           "#' participants are left, and a method from CIs needs both sizes."), src, fixed = TRUE))
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style)
+  expect_true(grepl(paste0("#' The group sizes are those this method uses. For two groups, a method from SEs takes a\n",
+                           "#' missing group size from `n_sample` minus the other group (when at least two\n",
+                           "#' participants are left), and a method from CIs needs both sizes."), src, fixed = TRUE))
 })

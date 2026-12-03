@@ -128,7 +128,8 @@ test_that("jC-04: a warning of a user route names the row of the data, not its r
 test_that("jD-01: ?convert_df says that the ratio names give the natural scale and the SE of the log", {
   rox <- .c2_rox("main_convert_df.R")
   skip_if(is.na(rox), "no R sources in an installed package")
-  expect_match(rox, "and the standard error is that of the log under both names", fixed = TRUE)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): one sentence of its own
+  expect_match(rox, "they are on the log scale. The standard error is that of the log under both names", fixed = TRUE)
   # and so it is: OR 2.4286 from the table 30/70 against 15/85, SE of its log 0.3550
   d <- data.frame(study_id = "a", n_cases_exp = 30, n_controls_exp = 70, n_cases_nexp = 15,
                   n_controls_nexp = 85)

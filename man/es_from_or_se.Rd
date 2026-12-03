@@ -27,13 +27,13 @@ es_from_or_se(
 
 \item{logor_se}{Standard error of the log odds ratio}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group, never derived from other
-columns. The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT,
-and with \code{or_to_rr = "metaumbrella_exp"} it gives the number of cases that solves the
-2x2 table}
+\item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
+columns). The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT.
+With \code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2
+table}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
-2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
+2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -44,10 +44,10 @@ and with \code{or_to_rr = "metaumbrella_exp"} it gives the number of cases that 
 \item{n_controls}{Number of controls (participants without the event) in the two
 groups together}
 
-\item{n_sample}{Total number of participants, read alone as two groups of equal size by
-\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
-sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
-group size and the missing number of cases or controls}
+\item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
+the missing group size and the missing number of cases or controls. With
+\code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
 
 \item{or_to_rr}{Formula that converts the odds ratio into a risk ratio (see Details)}
 
@@ -99,36 +99,29 @@ error (Cooper et al., 2019)
 
 \subsection{Reconstruction of the table (\code{"metaumbrella_cases"}, \code{"metaumbrella_exp"})}{
 
-The search starts from that of the metaumbrella package (Gosling et al., 2023). It keeps
-only the 2x2 tables with these margins that give back the odds ratio and its precision
-as entered, each value to the rounding of its own decimals.
+The function searches the 2x2 tables with these margins that reproduce the odds ratio and
+its precision as printed (each value to the rounding of its own decimals). The search
+starts from that of the metaumbrella package (Gosling et al., 2023).
 
-A standard error is read as the Woolf one, and a p-value as that of a Wald, Pearson,
-Fisher or likelihood ratio test. An interval can come from the Woolf, exact or profile
-likelihood method, and the exact interval is read with the sample odds ratio or with the
-conditional maximum likelihood estimate.
+A standard error is taken as the Woolf one. An interval can be a Woolf, exact or profile
+likelihood interval, and a p-value can come from a Wald, Pearson, Fisher or likelihood
+ratio test.
 
-A standard error computed from a confidence interval is not a printed value, and no
-table gives it back. Enter the interval itself (\code{or_ci_lo}, \code{or_ci_up}).
+A standard error computed from a confidence interval is not a printed value, so enter
+the interval itself (\code{or_ci_lo}, \code{or_ci_up}).
 
-When these tables give risk ratios more than 10\% apart, or when no table gives the values
-back, the risk ratio is \code{NA} and a warning says why. The search assumes a crude odds ratio,
-so an adjusted odds ratio or one converted from another measure is often given back by no
-table.
+When no table reproduces the values, or when the tables give risk ratios more than 10\%
+apart, the risk ratio is \code{NA} and a warning says why. An adjusted odds ratio, or one
+converted from another measure, is often reproduced by no table, because the search
+assumes a crude odds ratio.
 
-The risk ratio is also \code{NA} when a margin is too large for the search, or when no Woolf
-interval gives the values back and the exact interval cannot be computed on tables that
-could give them back. Such a table counts when its risk ratio is more than 10\% from that
-of a table found, or when no table is found.
+The risk ratio is also \code{NA} when the margins are too large to complete the search (with a
+warning).
 
-The exact interval is not computed when a cell can take more than 2000 values given the
-margins. A table is then ruled out when its cells cannot give an exact interval of the
-printed width.
-
-Otherwise the function keeps the table where the standard error is closest to the
-reported one, or the first table found when only an exact interval or Fisher's test gives
-the values back. The risk ratio is read off that table, and its standard error is rescaled
-so that it follows the precision that the study reports.
+Otherwise the risk ratio is taken from the table with the standard error closest to the
+reported one (or from the first table found, when only an exact interval or Fisher's test
+reproduces the values). Its standard error is rescaled to follow the precision that the
+study reports.
 \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 
 Enter a margin of the other pair whenever the study reports it (\code{n_cases}, \code{n_controls} or
@@ -230,8 +223,8 @@ table, and they are slightly less accurate otherwise.
 computed from the margins, and one margin of each pair with the total of the table is
 enough.
 
-A row without usable margins takes the \code{"digby"} correlation and Fisher's z, with a
-message
+A row without usable margins takes the \code{"digby"} correlation and Fisher's z (with a
+message)
 \deqn{c = \frac{1 - \frac{|\frac{n\_exp}{n\_sample} - \frac{n\_cases}{n\_sample}|}{5} - (0.5 - small\_margin\_prop)^2}{2}}
 \deqn{r = \cos{\frac{\pi}{1+or^c}}}
 \deqn{r\_se = logor\_se * (\pi * c * or^c) * \frac{\sin(\frac{\pi}{1+or^c})}{(1+or^c)^2}}

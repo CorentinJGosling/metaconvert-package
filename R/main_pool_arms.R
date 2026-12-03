@@ -16,7 +16,7 @@
 #'   - `NA` marks a single comparison. The function returns it unchanged
 #'
 #'   A row with a value in this column needs a `study_id`. A study with only one such row is
-#'   returned as entered
+#'   returned unchanged
 #' @param method `"pool"` (the default) or `"split"`. The Cochrane Handbook recommends
 #'   pooling. See Details
 #' @param verbose If `TRUE` (the default), a warning says which arms were converted from a
@@ -36,25 +36,23 @@
 #' - Means and proportions are averaged with the sample sizes as weights
 #' - SDs are pooled with the formula of the Cochrane Handbook, and SEs are recomputed
 #'   from the pooled SD
-#' - When the arms give different kinds of dispersion for one mean (an SD, an SE or a
-#'   confidence interval) and every arm gives one, the SD of each arm is read from what it
-#'   gives, as [convert_df()] reads such a row, and these SDs are pooled. This holds for the
-#'   endpoint means, the baseline means and the mean changes
-#' - An interval that is inverted or does not contain its mean is not read, because the input
-#'   checks of [convert_df()] refuse it, and a warning names it
-#' - An error bar gives the SD or the SE of its arm as the mean of its two half-widths, as
-#'   [convert_df()] reads it
+#' - For the endpoint means, the baseline means and the mean changes, the arms can report
+#'   different kinds of dispersion (an SD, an SE or a confidence interval). When every arm
+#'   reports one, the SD of each arm is computed from what it reports (as in [convert_df()])
+#'   and these SDs are pooled
+#' - An interval that is inverted or does not contain its mean is treated as missing (as in
+#'   the input checks of [convert_df()])
 #' - The pre-post correlation of the pooled arm is computed exactly when every arm
 #'   reports it with its means and SDs
 #' - A statistic is pooled only when every arm reports it. Otherwise it is set to `NA`
-#' - When every arm gives only a confidence interval for a mean, these intervals are set to
+#' - When every arm reports only a confidence interval for a mean, the intervals are set to
 #'   `NA` because they cannot be pooled
 #' - Paired statistics are set to `NA` because they cannot be pooled
 #' - The statistics that compare two arms (`student_t`, `cohen_d`, `or`, ...) are set to
 #'   `NA` because each describes one arm against the shared arm
 #' - Where a direction flag (`reverse_*`) differs between the rows, the statistics it
 #'   governs are set to `NA`
-#' - The shared arm keeps its values, each read on the first row that gives it
+#' - Each value of the shared arm is taken from the first row that reports it
 #'
 #' ## Splitting the shared arm (`method = "split"`)
 #'
@@ -62,12 +60,10 @@
 #' equally between the comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler
 #' than pooling but slightly conservative.
 #'
-#' - Each row is read as entered. A value of the shared arm left empty on a row is not taken
-#'   from another row, and a warning names it
+#' - When a value of the shared arm is left empty on a row, it is not filled in from another
+#'   row of the study and is listed in a warning
 #' - The shared arm keeps its mean and its SD. Its SEs, confidence intervals and paired
 #'   statistics are rescaled to its new sample size
-#' - On a row without the sample size of the shared arm, these SEs, intervals and paired
-#'   statistics are set to `NA` because they cannot be rescaled
 #' - Test statistics, p-values and the SEs of a contrast depend on the original sample
 #'   size. They are set to `NA`
 #' - The point estimates converted with the group sizes (`pt_bis_r`, `etasq`, `phi`,
@@ -85,40 +81,26 @@
 #' The conversion assumes an outcome with a roughly normal distribution. A converted row
 #' takes its direction from `reverse_med` when this column is filled.
 #'
-#' When the arms are pooled, the shared arm is converted with the sample size of the first
-#' row that gives it
+#' When the median, the quartiles and the range of an arm all have one value, the arm has
+#' no spread and is given an SD of 0
 #'
-#' When an arm gives its quartiles or its range, and its median, quartiles and range all have
-#' one value, the arm has no spread. It is converted to an SD of 0, and these quantiles stay
-#' beside it because [convert_df()] accepts an SD of 0 only next to them.
+#' ## Group sizes taken from the total
 #'
-#' ## A group size given by the total
+#' With either method, a group size left blank on a row that gives `n_sample` and the other
+#' group size is taken as `n_sample` minus that size. This is done only in a study with
+#' several rows to pool or split.
 #'
-#' With either method, a group size left blank on a row that gives `n_sample` and the size of
-#' the other group is read as `n_sample` minus that size, when `n_sample` is the larger. This
-#' reading is made only in a study with several rows to pool or split.
-#'
-#' It is not made in a study where a row gives both group sizes beside an `n_sample` that is not
-#' their sum, because `n_sample` is then the total of a trial with more than two arms. It is not
-#' made either when `n_sample` minus the size of the arm on one row differs from the size of the
-#' shared arm on another row, because this also shows that `n_sample` is the total of the trial.
-#'
-#' Rows marked in `discard` count for these two rules. With pooling, a size of the shared arm read
-#' this way is not used when another row reads a different one, even when that row is marked in
-#' `discard`.
-#'
-#' With splitting, each row divides the size it reads. A warning names these sizes when two rows read
-#' different ones, even when one of them is marked in `discard`.
-#'
-#' A warning names each size that these exceptions leave blank
+#' It is not done when the study shows that `n_sample` is the total of a trial with more than
+#' two arms (for example a row that gives both group sizes beside an `n_sample` that is not
+#' their sum). Each size left blank is listed in a warning (with the reason)
 #'
 #' ## Rows marked in `discard`
 #'
 #' The function excludes these rows from the pooling and from the split. It returns them
 #' unchanged, and [convert_df()] then removes them.
 #'
-#' Their group sizes still count when the function checks whether `n_sample` is the total of the
-#' trial, and when it compares the sizes of the shared arm read from `n_sample`
+#' Their group sizes still count when the function checks whether `n_sample` is the total of
+#' the trial
 #'
 #' @return A data frame that [convert_df()] can read. The `pool_side` column is removed
 #'

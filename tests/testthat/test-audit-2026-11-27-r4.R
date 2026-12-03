@@ -313,12 +313,12 @@ test_that("bF-06: the page of pool_arms() says the rule", {
   src <- readLines(f, warn = FALSE)
   rox <- gsub("\\s+", " ", paste(sub("^#' ?", "", grep("^#'", src, value = TRUE)), collapse = " "))
   # re-pinned in the eighth round (aE-04): the rule as the code holds it (an SE beside an interval without an SD too)
-  expect_true(grepl(paste0("When the arms give different kinds of dispersion for one mean (an SD, an SE or a confidence ",
-                           "interval) and every arm gives one, the SD of each arm is read from what it gives, as ",
-                           "[convert_df()] reads such a row, and these SDs are pooled. This holds for the endpoint means, ",
-                           "the baseline means and the mean changes"), rox, fixed = TRUE))
-  expect_true(grepl(paste0("With pooling, a size of the shared arm read this way is not used when another row reads a ",
-                           "different one, even when that row is marked in `discard`."), rox, fixed = TRUE))
-  expect_true(grepl(paste0("With splitting, each row divides the size it reads. A warning names these sizes when two ",
-                           "rows read different ones, even when one of them is marked in `discard`."), rox, fixed = TRUE))
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): same rule, shorter wording. The sizes
+  # of the shared arm read from 'n_sample' on several rows are no longer described on the page: the warnings
+  # say them, pinned by the bE-01 blocks of this file
+  expect_true(grepl(paste0("For the endpoint means, the baseline means and the mean changes, the arms can report ",
+                           "different kinds of dispersion (an SD, an SE or a confidence interval). When every arm reports ",
+                           "one, the SD of each arm is computed from what it reports (as in [convert_df()]) and these SDs ",
+                           "are pooled"), rox, fixed = TRUE))
+  expect_true(grepl("Each size left blank is listed in a warning (with the reason)", rox, fixed = TRUE))
 })

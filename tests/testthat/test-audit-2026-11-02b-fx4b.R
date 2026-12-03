@@ -317,8 +317,10 @@ test_that("F-13: the help page lists the pairs of methods whose standard errors 
   txt <- paste(src, collapse = " ")
   par <- regmatches(txt, regexpr("#### Standard errors of two methods.*?#### Within-group effects", txt))
   expect_length(par, 1L)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the sentence on
+  # the Welch and pooled-SD standard errors was cut, the message gives that reason
   for (w in c("binary data", "fixed baseline risk", "grant", "no event", "sizes of the two",
-              "pooled SD", "cov_outcome_r")) {
+              "cov_outcome_r")) {
     expect_true(grepl(w, par, fixed = TRUE), info = w)
   }
 })

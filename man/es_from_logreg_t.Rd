@@ -36,13 +36,13 @@ es_from_logreg_t(
 \item{logreg_t}{Wald t statistic of a logistic, log-binomial or modified Poisson
 regression}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group, never derived from other
-columns. The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT,
-and with \code{or_to_rr = "metaumbrella_exp"} it gives the number of cases that solves the
-2x2 table}
+\item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
+columns). The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT.
+With \code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2
+table}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
-2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
+2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -53,10 +53,10 @@ and with \code{or_to_rr = "metaumbrella_exp"} it gives the number of cases that 
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants, read alone as two groups of equal size by
-\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
-sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
-group size and the missing number of cases or controls}
+\item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
+the missing group size and the missing number of cases or controls. With
+\code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
 
 \item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
 \code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
@@ -107,7 +107,7 @@ risk, and enter the odds ratio.
 }
 \examples{
 # 30 of 100 against 15 of 100: with 45 cases and 155 controls, the odds ratio of a
-# logistic regression and its Wald statistic give back that table and its risk ratio
+# logistic regression and its Wald statistic reproduce that table and its risk ratio
 es_or <- es_from_logreg_t(
   or = 2.43, logreg_t = 2.50,
   n_cases = 45, n_controls = 155

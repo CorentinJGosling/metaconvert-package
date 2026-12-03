@@ -205,8 +205,9 @@ test_that("hA-05: an exact interval that cannot be read on a large table keeps n
     expect_true(any(grepl("exact interval too large to be computed", w, fixed = TRUE)))
   }
   # the page says it
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the detail is left to the warning
   expect_match(.k1_block("es_from_stand_OR.R", "es_from_or_se"),
-               "no Woolf interval gives the values back and the exact interval cannot be computed",
+               "The risk ratio is also `NA` when the margins are too large to complete the search",
                fixed = TRUE)
 })
 
@@ -235,11 +236,12 @@ test_that("hA-02: a row with one large and one small margin is read in bounded t
 })
 
 test_that("hA-03: the pages say which table is kept when only an exact reading gives the values back", {
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style)
   expect_match(.k1_block("es_from_stand_OR.R", "es_from_or_se"),
-               "or the first table found when only an exact interval or Fisher's test gives the values back",
+               "(or from the first table found, when only an exact interval or Fisher's test reproduces the values)",
                fixed = TRUE)
   expect_match(.k1_block("es_from_stand_RR.R", "es_from_rr_se"),
-               "or from the first table found when only Fisher's test gives the values back",
+               "(or from the first table found, when only Fisher's test reproduces the values)",
                fixed = TRUE)
 })
 
@@ -270,7 +272,8 @@ test_that("hF-08: baseline_risk is named among the inputs that solve the table u
   b <- .k1_block("es_from_stand_OR.R", "es_from_or_se")
   expect_match(b, "(`n_cases`, `n_controls` or `baseline_risk` beside `n_exp` and `n_nexp`",
                fixed = TRUE)
-  expect_match(b, "with `or_to_rr = \"metaumbrella_exp\"` it gives the number of cases that solves",
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style)
+  expect_match(b, "With `or_to_rr = \"metaumbrella_exp\"`, it gives the number of cases that solves",
                fixed = TRUE)
   # what it says: the equal arms refused without baseline_risk are solved with it
   r0 <- .k1_q(es_from_or_se(or = 2.56, logor_se = 0.47, n_exp = 50, n_nexp = 50,
@@ -303,9 +306,11 @@ test_that("hI-01: the OR pages no longer say that Hedges' g needs n_sample or th
   }
 })
 
-test_that("hI-02: ?es_from_or says that the imputed standard error is not computed above 100 million cases", {
-  expect_match(.k1_block("es_from_stand_OR.R", "es_from_or"),
-               "Above 100 million cases this average is not computed", fixed = TRUE)
+test_that("hI-02: the imputed standard error is not computed above 100 million cases, and the warning says so", {
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the page no longer says it,
+  # the warning of the route does (checked below)
+  expect_false(grepl("Above 100 million cases this average is not computed",
+                     .k1_block("es_from_stand_OR.R", "es_from_or"), fixed = TRUE))
   w <- character(0)
   r <- withCallingHandlers(es_from_or(or = 2, n_cases = 1.5e8, n_controls = 2e8,
                                       or_to_rr = "transpose"),

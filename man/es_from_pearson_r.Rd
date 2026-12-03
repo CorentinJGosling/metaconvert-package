@@ -29,11 +29,11 @@ es_from_pearson_r(
 difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see Details)}
 
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
-value given under another formula is not used, with a warning}
+value given under another formula is ignored (with a warning)}
 
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see Details), and a value given under another formula is not used, with a warning}
+(see Details), and a value given under another formula is ignored (with a warning)}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
 or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in

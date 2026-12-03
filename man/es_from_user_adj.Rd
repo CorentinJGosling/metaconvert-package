@@ -43,9 +43,9 @@ es_from_user_adj(
 \item{user_es_original_measure_adj}{Type of the adjusted effect size entered (see
 Details)}
 
-\item{user_es_adj}{Value of the adjusted effect size. A risk difference is entered as
-the risk of the control group minus the risk of the exposed group, as in
-\code{\link[=es_from_user_crude]{es_from_user_crude()}}}
+\item{user_es_adj}{Value of the adjusted effect size. A risk difference is entered in the
+direction given in \code{\link[=es_from_user_crude]{es_from_user_crude()}} (the risk of the control group minus that of
+the exposed group)}
 
 \item{user_se_adj}{Standard error of the adjusted effect size. For or, rr, irr and hr
 it is on the log scale}
@@ -92,8 +92,8 @@ difference (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
 \item{alpha_to_es}{Transformation applied to Cronbach's alpha (see \code{\link[=convert_df]{convert_df()}}).
 Under any setting other than \code{"raw"}, a value entered for \code{measure = "alpha"} is set
-to \code{NA} with a warning because the analysis scale then differs from the scale of the
-coefficient}
+to \code{NA} (with a warning), because the analysis scale then differs from the scale of
+the coefficient}
 
 \item{icc_to_es}{Transformation applied to the ICC (see \code{\link[=convert_df]{convert_df()}}). The rule of
 \code{alpha_to_es} applies for \code{measure = "icc"}}
@@ -105,15 +105,15 @@ entered for \code{measure = "prop"} is refused under \code{"logit"} and \code{"f
 rule of \code{alpha_to_es} applies for \code{measure = "omega"}}
 
 \item{smd_var}{Formula of the sampling variance, \code{"borenstein"} (the default) or
-\code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}). It serves when the function computes the
-standard error of a d or g from a mean difference or from the group sizes}
+\code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}). It is used when the standard error of a d or g
+is computed from a mean difference or from the group sizes}
 
 \item{sd_iv}{SD of the independent variable, for \code{cor_to_smd = "mathur"} (see
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is not used, with a warning}
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is ignored (with a warning)}
 
 \item{unit_increase_iv}{Size of the increase in the independent variable that Cohen's
-d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is not
-used, with a warning}
+d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is
+ignored (with a warning)}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
 \code{cor_to_smd = "mathur"}}
@@ -133,10 +133,10 @@ entered as the value. It serves only to find the lowest value this ICC can take}
 when left blank) or \code{"consistency"}. It serves only to find the lowest value this ICC
 can take}
 
-\item{measure}{Former name of \code{user_es_target_measure_adj}. It is still accepted}
+\item{measure}{Former name of \code{user_es_target_measure_adj} (still accepted)}
 
-\item{user_es_measure_adj}{Former name of \code{user_es_original_measure_adj}. It is still
-accepted}
+\item{user_es_measure_adj}{Former name of \code{user_es_original_measure_adj} (still
+accepted)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -187,13 +187,13 @@ Without \code{cov_outcome_r} the md is kept but gives no d, g, r, z or logor
 
 \subsection{Value without a standard error}{
 
-A d or g with no usable standard error or interval is read as the same value entered
+A d or g with no usable standard error or interval is treated as the same value entered
 in \code{cohen_d_adj}. Its standard error then needs \code{cov_outcome_r}, and without it the
 value gives no estimate.
 
-An r or z with no usable standard error or interval is read as the same value entered
-in \code{pearson_r} or \code{fisher_z}. When \code{n_cov_ancova} is above 0, it is read as a partial
-correlation.
+An r or z with no usable standard error or interval is treated as the same value
+entered in \code{pearson_r} or \code{fisher_z} (as a partial correlation when \code{n_cov_ancova} is
+above 0).
 
 The Fisher's z of a partial correlation has the variance
 \code{1 / (n_sample - 3 - n_cov_ancova)}, and r the standard error

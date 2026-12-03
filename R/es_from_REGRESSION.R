@@ -10,10 +10,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_beta_std If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -116,10 +116,10 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_beta_unstd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -222,7 +222,7 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -509,7 +509,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -612,7 +612,7 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -723,7 +723,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,

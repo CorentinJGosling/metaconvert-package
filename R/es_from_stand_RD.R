@@ -1,7 +1,9 @@
 #' Convert a risk difference and its standard error
 #'
-#' @param rd Risk difference, the risk of the non-exposed group minus that of the exposed
-#'   group
+#' @param rd Risk difference, computed as the risk of the non-exposed group minus that of
+#'   the exposed group so that a protective effect gives a positive number needed to treat
+#'   (NNT = 1/RD). For an RD printed the other way (as in the metafor package and most papers),
+#'   set `reverse_rd = TRUE`
 #' @param rd_se Standard error of the risk difference
 #' @param n_exp Number of participants in the exposed group, not used in the computation
 #' @param n_nexp Number of participants in the non-exposed group, not used in the
@@ -184,8 +186,10 @@ es_from_rd_se <- function(rd, rd_se,
 
 #' Convert a risk difference and its 95% CI
 #'
-#' @param rd Risk difference, the risk of the non-exposed group minus that of the exposed
-#'   group
+#' @param rd Risk difference, computed as the risk of the non-exposed group minus that of
+#'   the exposed group so that a protective effect gives a positive number needed to treat
+#'   (NNT = 1/RD). For an RD printed the other way (as in the metafor package and most papers),
+#'   set `reverse_rd = TRUE`
 #' @param rd_ci_lo Lower bound of the 95% CI of the risk difference
 #' @param rd_ci_up Upper bound of the 95% CI of the risk difference
 #' @param n_exp Number of participants in the exposed group, not used in the computation
@@ -285,8 +289,10 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 
 #' Convert a risk difference and its p-value
 #'
-#' @param rd Risk difference, the risk of the non-exposed group minus that of the exposed
-#'   group
+#' @param rd Risk difference, computed as the risk of the non-exposed group minus that of
+#'   the exposed group so that a protective effect gives a positive number needed to treat
+#'   (NNT = 1/RD). For an RD printed the other way (as in the metafor package and most papers),
+#'   set `reverse_rd = TRUE`
 #' @param rd_pval P-value of the risk difference
 #' @param n_exp Number of participants in the exposed group, not used in the computation
 #' @param n_nexp Number of participants in the non-exposed group, not used in the

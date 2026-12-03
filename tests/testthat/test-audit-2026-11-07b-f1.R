@@ -195,9 +195,10 @@ test_that("kA-10: the help of the two user routes says when a value with an empt
   # the Details of es_from_user_crude() ("Value with an empty type"), and es_from_user_adj()
   # says it reads the type as es_from_user_crude() does
   one <- function(p) lengths(regmatches(rox, gregexpr(p, rox, fixed = TRUE)))
-  expect_equal(one(paste("A value with an empty type is read as a value of the measure requested and",
+  # re-pinned on 2026-12-03 (the help pages in the maintainer's style): "is taken as", "is taken on the scale"
+  expect_equal(one(paste("A value with an empty type is taken as a value of the measure requested and",
                          "checked against the range of that measure")), 1L)
-  expect_equal(one(paste("Under nnt, r and rp, its interval is read on the scale of a risk difference (nnt)",
+  expect_equal(one(paste("Under nnt, r and rp, its interval is taken on the scale of a risk difference (nnt)",
                          "or of Fisher's z (r, rp)")), 1L)
   expect_equal(one("Under the other measures, it is passed through unchanged"), 1L)
   expect_equal(one("It reads the type of the value as [es_from_user_crude()] does"), 1L)

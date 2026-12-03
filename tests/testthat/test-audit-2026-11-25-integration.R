@@ -60,22 +60,20 @@ test_that("I-H1 (dF-02, dF-04): convert_df() records the rows the SD route compu
   expect_identical(md2$rows$mean_change_ci, c(TRUE, FALSE, FALSE))
 })
 
-test_that("dH-01: the NEWS sentence on the checks between the methods of one row says the scope of the code", {
+test_that("dH-01: NEWS states no scope the code does not hold, in a few short lines per version", {
   news <- paste(.i5_src("NEWS.md"), collapse = " ")
   expect_false(grepl("Within one row, a binary method is not compared with a continuous one", news, fixed = TRUE))
-  # re-pinned in the sixth round (cA-07, cH-01): the binary / continuous scope is that of the checks of dispersion, range
-  # and overlap (the check of direction still compares them), and the sentence on the medians names E5 and E10
-  # re-pinned in the seventh round (bH-02): "dispersion" left the sentence, because the dispersion of a row of one plan
-  # whose two ends are continuous still reads a 2x2 table between them
-  expect_true(grepl("the checks of range and overlap between methods that estimate the same thing do not compare a binary method with a continuous one",
-                    news, fixed = TRUE))
-  expect_true(grepl("their estimates are compared only for a mean difference and only when their intervals do not overlap at all",
-                    news, fixed = TRUE))
-  expect_true(grepl("when the row gives a plausible pre-post correlation", news, fixed = TRUE))
-  # the pool_arms() sentence names the two kinds of evidence of dE-02 and dE-04 (re-pinned in the seventh round: and,
-  # under pooling, a row that reads another size of the shared arm, a marked row included, bE-01)
-  expect_true(grepl("unless a row of the study, a row marked in `discard` included, shows `n_sample` to be the total of a larger trial, gives another size of the shared arm or, with pooling, reads another one",
-                    news, fixed = TRUE))
+  # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, at most seven lines of 10 to 15 words per
+  # version): the sentences on the scope of the checks and on pool_arms() left NEWS
+  L <- .i5_src("NEWS.md")
+  heads <- grep("^# metaConvert", L)
+  for (k in 1:2) {
+    b <- L[seq(heads[k] + 1, heads[k + 1] - 1)]
+    b <- b[grepl("^- ", b)]
+    expect_lte(length(b), 7)
+    n <- lengths(strsplit(sub("^- ", "", b), "[[:space:]]+"))
+    expect_true(all(n >= 10 & n <= 15), info = paste(b[n < 10 | n > 15], collapse = " | "))
+  }
 })
 
 test_that("dG-01: ?es_from_cohen_d says its column takes an endpoint d of two groups, and where a d of changes goes", {
@@ -90,9 +88,16 @@ test_that("dH-04 on ?summary.metaConvert: the overlap row says that two means re
   src <- .i5_src("R", "functions_summary.R")
   row <- src[grepl("^#' \\| `overlap_min` \\|", src)]
   expect_length(row, 1L)
-  # re-pinned in the sixth round (cA-01: the odds ratio too)
-  expect_true(grepl("Two estimates rebuilt from the medians of one row are not compared for a standardized mean difference, a correlation or an odds ratio, because these divide by two SDs rebuilt from different summaries",
-                    row, fixed = TRUE))
-  # the condition pinned by the audit of 2026-11-15 (C4) is kept
-  expect_true(grepl("Two intervals that do not overlap at all are reported without these two conditions", row, fixed = TRUE))
+  # re-pinned in the sixth round (cA-01: the odds ratio too), then on 2026-12-02 (the help
+  # pages in the maintainer's style): the rule left the overlap row for the subsection
+  # "Estimates rebuilt from medians", read on the roxygen lines joined
+  flat <- gsub("\\s+", " ", paste(sub("^#'\\s?", "", src), collapse = " "))
+  med <- regmatches(flat, regexpr("#### Estimates rebuilt from medians.*?#### Direction", flat))
+  expect_length(med, 1L)
+  expect_true(grepl("Their intervals are not compared for a standardized mean difference, a correlation or an odds ratio, because these divide by two SDs rebuilt from different summaries",
+                    med, fixed = TRUE))
+  expect_true(grepl("For a mean difference they are compared only when the intervals do not overlap at all",
+                    med, fixed = TRUE))
+  # the condition pinned by the audit of 2026-11-15 (C4) is kept, in its subsection
+  expect_true(grepl("Two intervals that do not overlap at all are reported without these two conditions", flat, fixed = TRUE))
 })

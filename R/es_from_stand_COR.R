@@ -62,10 +62,10 @@
 #' @param cor_to_smd Formula that converts a correlation into a standardized mean
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see Details)
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see Details), and a value given under another formula is not used, with a warning
+#'   (see Details), and a value given under another formula is ignored (with a warning)
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -321,7 +321,7 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
 #' @param fisher_z Fisher's z of a correlation
 #' @param n_sample Total number of participants
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,

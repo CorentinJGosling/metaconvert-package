@@ -277,13 +277,16 @@ test_that("mE-10: ?summary.metaConvert says how E10 brings an adjusted SE back",
   src <- readLines(f, warn = FALSE)
   src <- gsub("\\s+", " ", paste(sub("^#'\\s?", "", src[startsWith(src, "#'")]), collapse = " "))
   expect_false(grepl("its standard error being first divided by", src, fixed = TRUE))
-  expect_match(src, paste0("For a standardized mean difference, and for a correlation, a Fisher's z ",
-                           "or a log odds ratio converted from one, only the part of its variance ",
-                           "that does not depend on the effect is divided by"), fixed = TRUE)
-  expect_match(src, "The ratio reported is the one compared with the threshold", fixed = TRUE)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the formula of the
+  # leading term and the sentence on the ratio reported were cut (the message prints the
+  # ratio compared), the page says that the SE is brought back to the crude scale
+  expect_match(src, paste0("With `split_adjusted = FALSE`, an adjusted estimate is compared with a ",
+                           "crude one only when `cov_outcome_r` is known. Its standard error is first ",
+                           "brought back to the scale of the crude one"), fixed = TRUE)
+  expect_false(grepl("that does not depend on the effect is divided by", src, fixed = TRUE))
   # the floor-effect check under scale_metric = 'item_mean' (Q3 = B of the audit of
   # 2026-11-07, coded at the input checks; the F1 and F4 handoffs)
   expect_match(src, paste0("Under 'item_mean', when the range of one item is not given, the possible ",
-                           "range of the score is read as the range of one item if `scale_mean` lies ",
+                           "range of the score is taken as the range of one item if `scale_mean` lies ",
                            "inside it, and the check is not run if it does not"), fixed = TRUE)
 })

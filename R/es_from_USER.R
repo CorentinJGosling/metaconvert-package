@@ -2207,10 +2207,10 @@
 #' Convert a crude effect size reported by a study
 #'
 #' @param user_es_original_measure_crude Type of the effect size entered (see Details)
-#' @param user_es_crude Value of the effect size. A risk difference is entered as the risk
-#'   of the control group minus the risk of the exposed group, as in [es_from_rd_se()].
-#'   A protective effect is then positive. The metafor package and most papers use the
-#'   reverse order
+#' @param user_es_crude Value of the effect size. A risk difference is entered as the risk of
+#'   the control group minus that of the exposed group, so that a protective effect gives a
+#'   positive number needed to treat (NNT = 1/RD). An RD printed the other way (as in the
+#'   metafor package and most papers) is entered with its sign changed
 #' @param user_se_crude Standard error of the effect size. For or, rr, irr and hr it is
 #'   on the log scale
 #' @param user_ci_lo_crude Lower bound of the 95% CI of the effect size
@@ -2240,8 +2240,8 @@
 #'   [es_from_rr_se()])
 #' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
 #'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
-#'   to `NA` with a warning because the analysis scale then differs from the scale of the
-#'   coefficient
+#'   to `NA` (with a warning), because the analysis scale then differs from the scale of
+#'   the coefficient
 #' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
 #'   `alpha_to_es` applies for `measure = "icc"`
 #' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
@@ -2249,13 +2249,13 @@
 #' @param omega_to_es Transformation applied to McDonald's omega (see [convert_df()]). The
 #'   rule of `alpha_to_es` applies for `measure = "omega"`
 #' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
-#'   `"hedges_olkin"` (see [es_from_md_se()]). It serves when the function computes the
-#'   standard error of a d or g from a mean difference or from the group sizes
+#'   `"hedges_olkin"` (see [es_from_md_se()]). It is used when the standard error of a d or g
+#'   is computed from a mean difference or from the group sizes
 #' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
-#'   [es_from_pearson_r()]). A value given under another formula is not used, with a warning
+#'   [es_from_pearson_r()]). A value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
-#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is not
-#'   used, with a warning
+#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is
+#'   ignored (with a warning)
 #' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
 #'   `cor_to_smd = "mathur"`
 #' @param n_measurements Number of measurements (raters or occasions) behind an ICC
@@ -2263,9 +2263,9 @@
 #' @param icc_type Definition of an ICC entered as the value, `"agreement"` (the default
 #'   when left blank) or `"consistency"`. It serves only to find the lowest value this ICC
 #'   can take
-#' @param measure Former name of `user_es_target_measure_crude`. It is still accepted
-#' @param user_es_measure_crude Former name of `user_es_original_measure_crude`. It is
-#'   still accepted
+#' @param measure Former name of `user_es_target_measure_crude` (still accepted)
+#' @param user_es_measure_crude Former name of `user_es_original_measure_crude` (still
+#'   accepted)
 #'
 #' @details
 #' The function takes an effect size reported by a study, with its standard error or its
@@ -2273,8 +2273,9 @@
 #'
 #' ## Type of the value
 #'
-#' The type in `user_es_original_measure_crude` is read without regard to case, spaces or
-#' punctuation. Common names are recognised ("odds ratio", "Hedges' g", "risk ratio", ...).
+#' Case, spaces and punctuation are ignored in the type entered in
+#' `user_es_original_measure_crude`, and common names are recognised ("odds ratio",
+#' "Hedges' g", "risk ratio", ...).
 #'
 #' A type that names no measure gives `NA` with a warning. This includes "smd" because it
 #' does not say whether the value is a d or a g.
@@ -2296,7 +2297,7 @@
 #' | dw | dw and d. Also gw and g when `n_exp` or `n_sample` is given |
 #' | gw | gw and g. Also dw and d when `n_exp` or `n_sample` is given |
 #' | mdw | mdw and md |
-#' | or, logor | or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in [es_from_or_se()]. Under `or_to_cor = "lipsey_cooper"` the r and z need the sample sizes too |
+#' | or, logor | or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in [es_from_or_se()] (the r and z need the sample sizes too under `or_to_cor = "lipsey_cooper"`) |
 #' | rr, logrr | rr. Also or, nnt and rd with the inputs listed in [es_from_rr_se()] |
 #' | rd, nnt | rd and nnt. Also or and rr when `baseline_risk` is given |
 #' | irr, logirr, hr, loghr | The value itself, without conversion |
@@ -2313,10 +2314,10 @@
 #'
 #' ## Value without a standard error
 #'
-#' A d, g, r or z with no usable standard error or interval is read as the same value
+#' A d, g, r or z with no usable standard error or interval is treated as the same value
 #' entered in `cohen_d`, `hedges_g`, `pearson_r` or `fisher_z`, with the same sample sizes.
-#' A d or g then gets the standard error of two independent groups of these sizes, and
-#' `n_sample` alone is read as two groups of `n_sample / 2`.
+#' A d or g then gets the standard error of two independent groups of these sizes (with
+#' `n_sample` alone taken as two groups of `n_sample / 2`).
 #'
 #' Under dw, gw and mdw, such a value gives no estimate because the standard error of a
 #' within-group effect depends on the pre-post correlation and on the SD used to
@@ -2325,15 +2326,15 @@
 #'
 #' ## Value with an empty type
 #'
-#' A value with an empty type is read as a value of the measure requested and checked
+#' A value with an empty type is taken as a value of the measure requested and checked
 #' against the range of that measure
 #'
 #' - Under or, rr, irr, hr, logvr and logcvr it is refused because it may be the ratio or
 #'   its log
-#' - Under nnt, r and rp, its interval is read on the scale of a risk difference (nnt) or
+#' - Under nnt, r and rp, its interval is taken on the scale of a risk difference (nnt) or
 #'   of Fisher's z (r, rp)
 #' - Under alpha, omega, icc and prop it is refused unless the analysis scale is `"raw"`,
-#'   because the value is read on the scale of the coefficient or of the proportion
+#'   because the value is taken on the scale of the coefficient or of the proportion
 #' - Under the other measures, it is passed through unchanged
 #'
 #' ## Correlations
@@ -2956,9 +2957,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'
 #' @param user_es_original_measure_adj Type of the adjusted effect size entered (see
 #'   Details)
-#' @param user_es_adj Value of the adjusted effect size. A risk difference is entered as
-#'   the risk of the control group minus the risk of the exposed group, as in
-#'   [es_from_user_crude()]
+#' @param user_es_adj Value of the adjusted effect size. A risk difference is entered in the
+#'   direction given in [es_from_user_crude()] (the risk of the control group minus that of
+#'   the exposed group)
 #' @param user_se_adj Standard error of the adjusted effect size. For or, rr, irr and hr
 #'   it is on the log scale
 #' @param user_ci_lo_adj Lower bound of the 95% CI of the adjusted effect size
@@ -2988,8 +2989,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   [es_from_rr_se()])
 #' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
 #'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
-#'   to `NA` with a warning because the analysis scale then differs from the scale of the
-#'   coefficient
+#'   to `NA` (with a warning), because the analysis scale then differs from the scale of
+#'   the coefficient
 #' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
 #'   `alpha_to_es` applies for `measure = "icc"`
 #' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
@@ -2997,13 +2998,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param omega_to_es Transformation applied to McDonald's omega (see [convert_df()]). The
 #'   rule of `alpha_to_es` applies for `measure = "omega"`
 #' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
-#'   `"hedges_olkin"` (see [es_from_md_se()]). It serves when the function computes the
-#'   standard error of a d or g from a mean difference or from the group sizes
+#'   `"hedges_olkin"` (see [es_from_md_se()]). It is used when the standard error of a d or g
+#'   is computed from a mean difference or from the group sizes
 #' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
-#'   [es_from_pearson_r()]). A value given under another formula is not used, with a warning
+#'   [es_from_pearson_r()]). A value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
-#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is not
-#'   used, with a warning
+#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is
+#'   ignored (with a warning)
 #' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
 #'   `cor_to_smd = "mathur"`
 #' @param cov_outcome_r Correlation between the covariates and the outcome. It serves for the
@@ -3017,9 +3018,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param icc_type Definition of an ICC entered as the value, `"agreement"` (the default
 #'   when left blank) or `"consistency"`. It serves only to find the lowest value this ICC
 #'   can take
-#' @param measure Former name of `user_es_target_measure_adj`. It is still accepted
-#' @param user_es_measure_adj Former name of `user_es_original_measure_adj`. It is still
-#'   accepted
+#' @param measure Former name of `user_es_target_measure_adj` (still accepted)
+#' @param user_es_measure_adj Former name of `user_es_original_measure_adj` (still
+#'   accepted)
 #'
 #' @details
 #' The function takes an adjusted effect size reported by a study, with its standard error
@@ -3048,13 +3049,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'
 #' ## Value without a standard error
 #'
-#' A d or g with no usable standard error or interval is read as the same value entered
+#' A d or g with no usable standard error or interval is treated as the same value entered
 #' in `cohen_d_adj`. Its standard error then needs `cov_outcome_r`, and without it the
 #' value gives no estimate.
 #'
-#' An r or z with no usable standard error or interval is read as the same value entered
-#' in `pearson_r` or `fisher_z`. When `n_cov_ancova` is above 0, it is read as a partial
-#' correlation.
+#' An r or z with no usable standard error or interval is treated as the same value
+#' entered in `pearson_r` or `fisher_z` (as a partial correlation when `n_cov_ancova` is
+#' above 0).
 #'
 #' The Fisher's z of a partial correlation has the variance
 #' `1 / (n_sample - 3 - n_cov_ancova)`, and r the standard error

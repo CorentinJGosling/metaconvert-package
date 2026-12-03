@@ -171,8 +171,12 @@ test_that("jD-01, jD-02, jD-07 (QJ16): ?summary.metaConvert gives the scale of s
   expect_match(src, "Overlap of their 95% CIs, as a proportion between 0 and 1", fixed = TRUE)
   expect_match(src, "Smallest overlap of their confidence intervals, between 0 and 1", fixed = TRUE)
   expect_match(src, "convert them with `as.numeric()` before a", fixed = TRUE)
-  expect_match(src, "The other measures use the SMD value", fixed = TRUE)
-  expect_match(src, "Two intervals that do not overlap at all are reported without these two conditions",
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the two sentences
+  # now sit in a subsection and span roxygen lines, so they are read on the joined text
+  flat <- gsub("\\s+", " ", gsub("\n#'\\s?", " ", src))
+  expect_match(flat, "The SMD values apply to the measures other than the SMDs, r and the log ratios",
+               fixed = TRUE)
+  expect_match(flat, "Two intervals that do not overlap at all are reported without these two conditions",
                fixed = TRUE)
   # what the pages say: se of the log OR (Woolf, 30/70 against 15/85), the overlap a proportion
   d <- data.frame(study_id = "a", n_cases_exp = 30, n_controls_exp = 70, n_cases_nexp = 15, n_controls_nexp = 85)

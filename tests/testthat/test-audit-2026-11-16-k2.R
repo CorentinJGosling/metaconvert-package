@@ -294,9 +294,10 @@ test_that("hJ-08: ?convert_df gives the built-in order of the methods of sem, rp
   rox <- .k2_rox("main_convert_df.R")
   skip_if(is.na(rox), "no R sources in an installed package")
   expect_match(rox, "#### Standard error of measurement (\\code{measure=c(\"sem\")}) 1. SEM value 2. SDC value, converted into an SEM 3. SD of the differences between two measurements, or limits of agreement 4. SD of the scores and ICC 5. SD of the scores and Cronbach's alpha 6. SD of the scores and McDonald's omega", fixed = TRUE)
-  expect_match(rox, "#### Partial correlation (\\code{measure=c(\"rp\", \"zp\")}) 1. User's input effect size value 2. t-value of a regression coefficient 3. Regression coefficient with its standard error 4. Regression coefficient with its 95% CI 5. Regression coefficient with its p-value", fixed = TRUE)
-  expect_match(rox, "#### Proportion (\\code{measure=c(\"prop\")}) 1. User's input effect size value 2. Proportion 3. Number of cases", fixed = TRUE)
-  expect_match(rox, "Under alpha, omega and icc, the user's input value comes before the coefficient", fixed = TRUE)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the items name the column
+  expect_match(rox, "#### Partial correlation (\\code{measure=c(\"rp\", \"zp\")}) 1. Effect size entered in `user_es_crude` 2. t-value of a regression coefficient 3. Regression coefficient with its standard error 4. Regression coefficient with its 95% CI 5. Regression coefficient with its p-value", fixed = TRUE)
+  expect_match(rox, "#### Proportion (\\code{measure=c(\"prop\")}) 1. Effect size entered in `user_es_crude` 2. Proportion 3. Number of cases", fixed = TRUE)
+  expect_match(rox, "Under alpha, omega and icc, the value entered in `user_es_crude` comes before the coefficient", fixed = TRUE)
   # the order the page gives is the order of the routes convert_df() returns
   rp <- data.frame(study_id = "a", n_sample = 100)
   routes <- function(m) unname(vapply(unclass(.k2_conv(rp, m)), function(fr) fr$info_used[1], character(1)))
