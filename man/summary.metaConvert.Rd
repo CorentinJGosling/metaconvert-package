@@ -195,7 +195,7 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
    \code{se_route_ratio_max}, \code{se_route_ratio_max_empty_cell} \tab 2, 3 \tab Largest ratio between the SEs of two methods of a row (see below) \cr
    \code{pool_sd_diff_max} \tab 0.2 \tab With \code{pool_sd = FALSE}, a note gives both values of a two-group pre/post d or g when the two settings of \code{pool_sd} differ in sign or by more than this value (\code{Inf} switches the note off) \cr
    \code{r_implied_range}, \code{r_implied_tolerance}, \code{r_implied_share}, \code{r_implied_rel_tolerance} \tab \code{c(0, 0.95)}, 0.2, 0.75, 0.10 \tab Checks of a within-group effect entered by the user (see below) \cr
-   \code{r_row_range}, \code{r_row_rel_tolerance} \tab \code{c(0, 0.99)}, 0.05 \tab Pre-post correlation computed from the data of a within-group row (see below) \cr
+   \code{r_row_range}, \code{r_row_rel_tolerance} \tab \code{c(0, 0.99)}, 0.05 \tab Pre-post correlation computed from the data of a row (see below) \cr
    \code{direction_disagreement_min} \tab 0.1 \tab Smallest distance from the null for two estimates to be reported in opposite directions (in SDs for a mean difference) \cr
    \code{ignore_sign_reversal} \tab \code{FALSE} \tab With \code{TRUE}, when the two estimates of every row are exact reversals of each other, the reversal is taken as a coding of direction and not reported \cr
 }
@@ -308,6 +308,9 @@ A statistic that no correlation can produce is flagged, and so is a correlation
 outside what \code{r_row_range} allows at that sample size. An effect in \code{user_es_crude}
 within \code{r_row_rel_tolerance} of what the change statistic gives is taken as computed
 from it
+
+A row of two groups that reports the pre and post SDs of both groups and a statistic
+comparing their changes is read the same way, with one correlation for the two groups
 }
 
 }

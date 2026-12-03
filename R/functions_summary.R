@@ -242,7 +242,7 @@
 #' | `se_route_ratio_max`, `se_route_ratio_max_empty_cell` | 2, 3 | Largest ratio between the SEs of two methods of a row (see below) |
 #' | `pool_sd_diff_max` | 0.2 | With `pool_sd = FALSE`, a note gives both values of a two-group pre/post d or g when the two settings of `pool_sd` differ in sign or by more than this value (`Inf` switches the note off) |
 #' | `r_implied_range`, `r_implied_tolerance`, `r_implied_share`, `r_implied_rel_tolerance` | `c(0, 0.95)`, 0.2, 0.75, 0.10 | Checks of a within-group effect entered by the user (see below) |
-#' | `r_row_range`, `r_row_rel_tolerance` | `c(0, 0.99)`, 0.05 | Pre-post correlation computed from the data of a within-group row (see below) |
+#' | `r_row_range`, `r_row_rel_tolerance` | `c(0, 0.99)`, 0.05 | Pre-post correlation computed from the data of a row (see below) |
 #' | `direction_disagreement_min` | 0.1 | Smallest distance from the null for two estimates to be reported in opposite directions (in SDs for a mean difference) |
 #' | `ignore_sign_reversal` | `FALSE` | With `TRUE`, when the two estimates of every row are exact reversals of each other, the reversal is taken as a coding of direction and not reported |
 #'
@@ -348,6 +348,9 @@
 #' outside what `r_row_range` allows at that sample size. An effect in `user_es_crude`
 #' within `r_row_rel_tolerance` of what the change statistic gives is taken as computed
 #' from it
+#'
+#' A row of two groups that reports the pre and post SDs of both groups and a statistic
+#' comparing their changes is read the same way, with one correlation for the two groups
 #'
 #' ### Comparison between rows
 #'

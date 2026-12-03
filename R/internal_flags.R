@@ -14885,6 +14885,47 @@
     }
   }
 
+  # M1: the pre-post correlation of a row of two groups from a statistic comparing its changes
+  # (2.0.2, the music-therapy audit of 2026-12-03): E12's rules for two groups
+  # (.flag_two_group_row_r()), under the measures the routes of the changes give, crude scope
+  f_rowr2 <- vector("list", n)
+  for (i in seq_len(n)) f_rowr2[[i]] <- character(0)
+  if (measure %in% .change_t_measures() && !identical(suffix, "_adjusted") && !is.null(raw_data) && n > 0L) {
+    rn2 <- function(nm) if (nm %in% colnames(raw_data)) {
+      suppressWarnings(as.numeric(as.character(raw_data[[nm]])))[row_idx_map]
+    } else rep(NA_real_, n)
+    crude2 <- if ("adjusted_input" %in% colnames(res)) !(res$adjusted_input %in% TRUE) else rep(TRUE, n)
+    # the correlation the routes of the changes read: the df-weighted mean of the two groups' (the
+    # default convert_df() filled in where none was entered)
+    r_used2 <- .change_d_r_avg(rn2("n_exp"), rn2("n_nexp"), rn2("r_pre_post_exp"), rn2("r_pre_post_nexp"))
+    entered2 <- if (!is.null(r_pre_post_entered) && all(c("exp", "nexp") %in% names(r_pre_post_entered))) {
+      (r_pre_post_entered$exp[row_idx_map] %in% TRUE) & (r_pre_post_entered$nexp[row_idx_map] %in% TRUE)
+    } else !(r_def_row %in% TRUE)
+    # whether the estimate of the row reads a correlation (a value the user entered keeps the note,
+    # as in E12; a row without an estimate has none)
+    iu2 <- if (is.null(info_used)) rep(NA_character_, n) else as.character(info_used)
+    reads2 <- rep(FALSE, n)
+    on2 <- which(!is.na(iu2) & !grepl("^user_input", iu2))
+    if (length(on2)) {
+      reads2[on2] <- .r_route_dependent(iu2[on2], raw_data, row_idx_map[on2], measure, eff_method[on2], pool_sd,
+                                        what = "any", mixed = mixed_dispersion)
+    }
+    reads2[grepl("^user_input", iu2)] <- NA
+    # another route of the row that reads the correlation gives an estimate (a pre/post means route
+    # or a route of the changes, the routes E14 compares the estimate with)
+    other2 <- rep(FALSE, n)
+    for (rt in c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post", .change_pooled_routes(),
+                 "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")) {
+      fr <- route_es[[rt]]
+      if (is.null(fr) || is.null(fr$value)) next
+      v <- suppressWarnings(as.numeric(as.character(fr$value)))[row_idx_map]
+      other2 <- other2 | is.finite(v)
+    }
+    f_rowr2 <- .flag_two_group_row_r(raw_data, row_idx_map, crude2, r_used2, entered2, reads2,
+                                     info_used = iu2, other_reads = other2,
+                                     r_row_range = if (is.null(opts$r_row_range)) c(0, 0.99) else opts$r_row_range)
+  }
+
   # E4: Cross-row NNT type mixing (risk-based vs rate-based), scoped WITHIN group_key
   # (only rows that would actually be pooled together can be "mixed").
   f_nnt_mix <- vector("list", n)
@@ -15631,7 +15672,7 @@
                          "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
       v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")
   }, character(1))

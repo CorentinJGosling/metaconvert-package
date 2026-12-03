@@ -272,7 +272,10 @@ PKG_ROOT <- .check_package_root()
 ## Colonnes reverse_user_es_crude / reverse_user_es_adj (2026-12-03, depart a1d3d98) : main 31950 (+510 :
 ## test-v202-reverse-user.R, les balayages qui lisent les deux drapeaux, le reepinglage de G-11 de
 ## test-audit-2026-11-02b-fx5.R), archived 7413, sims non relances. Voir audit/2026-12-03-reverse-user/CHANGES.md.
-BASELINE <- c(main = 31950L, archived = 7413L, sims = 1880L)
+## M1 et le test d'equivalence des routes avant-apres (2026-12-03, depart d3d62e1) : main 32214 (+264 :
+## test-v202-m1.R 14 et test-prepost-route-equivalence.R 247, le reste par difference), archived 7413, sims non
+## relances. Voir audit/2026-12-03-m1m2/CHANGES.md.
+BASELINE <- c(main = 32214L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {
