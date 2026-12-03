@@ -89,26 +89,13 @@ skip_on_cran()
 )
 
 # The rows that may rest on the guidance of a cause no check names (measure | route | rule |
-# scope): under measure = "z", a statistic read on t with one degree of freedom (an interval or a
-# p-value of a group of two) gives a d whose biserial correlation exceeds 1, which has no Fisher's
-# z. convert_df() names those rows in its notice on the biserial correlation, which a flag or the
-# guidance cannot see. Filled from the sweep on the tree of 2026-11-22 (gH-02).
-.mr_declared <- c(
-  "z | es_from_ancova_f_pval | one residual df | adjusted",
-  "z | es_from_ancova_md_ci | one residual df | adjusted",
-  "z | es_from_ancova_md_pval | one residual df | adjusted",
-  "z | es_from_ancova_means_ci | one residual df | adjusted",
-  "z | es_from_ancova_t_pval | one residual df | adjusted",
-  "z | es_from_mean_change_ci | group of 2 (exposed) | crude",
-  "z | es_from_mean_change_ci | group of 2 (non-exposed) | crude",
-  "z | es_from_mean_change_pval | group of 2 (exposed) | crude",
-  "z | es_from_mean_change_se | group of 2 (exposed) | crude",
-  # (the same group of 2, completed by the route from n_sample: bF-05 of the verification of 2026-11-27)
-  "z | es_from_mean_change_se | group of 2 from n_sample | crude",
-  "z | es_from_paired_f | group of 2 (exposed) | crude",
-  "z | es_from_paired_f_pval | group of 2 (exposed) | crude",
-  "z | es_from_paired_t | group of 2 (exposed) | crude",
-  "z | es_from_paired_t_pval | group of 2 (exposed) | crude")
+# scope). Filled from the sweep on the tree of 2026-11-22 (gH-02) with thirteen rows under
+# measure = "z", a statistic read on t with one degree of freedom (an interval or a p-value of a
+# group of two) whose d has a biserial correlation above 1, which has no Fisher's z, and which only
+# the notice of convert_df() on the biserial correlation named. Since lot 3 of 2.0.2 (Q-R2-1, the
+# maintainer's answer of 2026-12-02) the record of the routes names them (cause cor_out_of_range)
+# and the row carries its note: no row is declared.
+.mr_declared <- character(0)
 
 # the columns a message cites: its quoted names, and the size a message on a group of one
 # names without quotes
@@ -292,4 +279,81 @@ test_that("sweep: a row of mixed dispersions is a complete input of the route it
   expect_gt(n_read, 15L)
   expect_gt(n_size, 10L)
   expect_identical(defects, character(0), info = paste(head(defects, 20), collapse = "\n"))
+})
+
+# A note shown once per session (.notify_once()) is marked when it is shown: a call that marks it
+# and hides it leaves the next run without the note. The user routes called the native SMD routes
+# inside suppressMessages(), so a user d whose biserial correlation exceeds 1 marked the note on
+# that correlation without showing it, and a native row of the same run or of the next had no note
+# (aB-04 of the verification of 2026-11-28, lot 3 of 2.0.2). The rule, general: on the rows of the
+# sweep above and user values of each type and scope, under every measure, convert_df(verbose =
+# TRUE) marks no key whose message did not reach the caller.
+test_that("sweep: convert_df() marks no note of the session that it does not show", {
+  V <- .mr_vals()
+  ns <- asNamespace("metaConvert")
+  routes <- setdiff(sort(grep("^es_from_", getNamespaceExports(ns), value = TRUE)),
+                    c("es_from_user_crude", "es_from_user_adj", "es_from_sd_reliability"))
+  rows <- list()
+  for (fn in routes) {
+    a <- V[intersect(names(V), names(formals(get(fn, envir = ns))))]
+    if (!length(a)) next
+    rows[[fn]] <- a
+    for (rl in names(.mr_rules)) {
+      ch <- .mr_rules[[rl]](structure(a, fn = fn))
+      if (is.null(ch)) next
+      b <- a; b[names(ch)] <- ch
+      rows[[paste(fn, rl)]] <- b
+    }
+  }
+  # user values without a standard error, d / g / r / z, crude and adjusted, whose d has a
+  # biserial correlation above 1 at its groups (the probe and the conversion of the user routes)
+  for (ty in c("d", "g", "r", "z")) for (sc in c("crude", "adj")) {
+    u <- list(n_exp = 5, n_nexp = 5)
+    u[[paste0("user_es_", sc)]] <- if (ty %in% c("d", "g")) 2.5 else 0.8
+    u[[paste0("user_es_original_measure_", sc)]] <- ty
+    if (sc == "adj") u$n_cov_ancova <- 2
+    rows[[paste("user", ty, sc)]] <- u
+  }
+  cols <- unique(unlist(lapply(rows, names)))
+  d <- do.call(rbind, lapply(seq_along(rows), function(k) {
+    x <- rows[[k]]; x[setdiff(cols, names(x))] <- NA
+    x <- as.data.frame(x[cols], stringsAsFactors = FALSE); x$study_id <- paste0("s", k); x
+  }))
+  e <- get(".mcv_notices", envir = ns)
+  saved <- as.list(e, all.names = TRUE)
+  on.exit({
+    rm(list = ls(e, all.names = TRUE), envir = e)
+    for (nm in names(saved)) assign(nm, saved[[nm]], envir = e)
+  }, add = TRUE)
+  orig <- get(".notify_once", envir = ns)
+  # Every call is read as if its key were not yet marked (the key is set aside for the call and put
+  # back after it), so that a call hiding its message is seen whatever the order of the routes: a
+  # call marks a key, and its message does not reach the caller during that call
+  st <- new.env()
+  st$shown <- 0L; st$marked <- 0L; st$hidden <- character(0); st$m <- ""
+  local_mocked_bindings(.notify_once = function(key, ...) {
+    was <- get0(key, envir = e, inherits = FALSE, ifnotfound = NULL)
+    if (!is.null(was)) rm(list = key, envir = e)
+    before <- st$shown
+    orig(key, ...)
+    if (isTRUE(get0(key, envir = e, inherits = FALSE))) {
+      st$marked <- st$marked + 1L
+      if (st$shown == before) st$hidden <- c(st$hidden, paste(st$m, key, sep = " | "))
+    }
+    if (!is.null(was)) assign(key, was, envir = e)
+    invisible(NULL)
+  }, .package = "metaConvert")
+  for (m in c("d", "g", "md", "r", "z", "or", "rr", "rd", "nnt", "dw", "gw", "mdw", "prop", "sem")) {
+    rm(list = ls(e, all.names = TRUE), envir = e)
+    st$m <- m
+    withCallingHandlers(suppressWarnings(convert_df(d, measure = m, verbose = TRUE)),
+                        message = function(x) {
+                          st$shown <- st$shown + 1L
+                          invokeRestart("muffleMessage")
+                        })
+  }
+  n_marked <- st$marked
+  defects <- unique(st$hidden)
+  expect_gt(n_marked, 0L)
+  expect_identical(defects, character(0))
 })

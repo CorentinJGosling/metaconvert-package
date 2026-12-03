@@ -703,22 +703,37 @@
   format(v, digits = 15)
 }
 
-#' The columns of a row that summarise the scores or the changes of one group (V16)
+#' The columns of a row whose calculation reads the SD of one group (V16)
 #'
-#' A mean, a mean change, an SD, an SE, an interval, an error bar, a quantile or a paired
-#' statistic of the group, endpoint, baseline or ANCOVA-adjusted. A group of one participant
-#' has no SD, which matters only where the row reports such a summary of that group: a row
-#' that gives only statistics comparing the groups (a t, an F, a rank test, a point-biserial
-#' r, a 2x2 table) reads no SD of the group (Mann-Whitney batch, question 5, 2026-11-29).
-#' The sizes, the counts, the proportion of cases, the person-time, the pre-post correlation
-#' and the reverse_* flags are not summaries of the scores.
+#' A dispersion of the group (an SD, an SE, a confidence interval, an error bar, a quartile or an
+#' end of its range), endpoint, baseline, change or ANCOVA-adjusted, or a paired statistic of the
+#' group (a paired t, F, d or g and their p-values, the p-value of its mean change). A group of
+#' one participant has no SD, which matters only where the row reports such a value: a row that
+#' gives only statistics comparing the groups (a t, an F, a rank test, a point-biserial r, a 2x2
+#' table) reads no SD of the group (Mann-Whitney batch, question 5, 2026-11-29), and neither does
+#' a mean or a median alone, whose routes read the SD from the dispersion beside it. The columns
+#' are those of the table of the methods (.method_required_columns()), so a column outside the
+#' extraction sheet (a mean age) is none of them (yG-04 of the verification of the change-t and
+#' Mann-Whitney batches, the maintainer's answer A of 2026-12-02: means, medians and such a column
+#' carried the [INVALID] on an SD the row does not have). The sizes, the counts, the proportion of
+#' cases, the person-time, the pre-post correlation and the reverse_* flags are not such values.
 #' @param cn the column names of the data
 #' @param g "exp" or "nexp"
 #' @return the column names, possibly empty
 #' @noRd
 .v16_group_summary_cols <- function(cn, g) {
-  stems <- "(mean|ancova_mean|plot_mean|plot_ancova_mean|med|min|max|q1|q3|paired)"
-  grep(paste0("^", stems, "(_[a-z0-9_]+)?_", g, "$"), cn, value = TRUE)
+  if (is.null(.guidance_cache$v16_cols)) {
+    .guidance_cache$v16_cols <- unique(unlist(lapply(.method_required_columns(), .guidance_method_cols)))
+  }
+  own <- .guidance_cache$v16_cols
+  own <- own[endsWith(own, paste0("_", g))]
+  sfx <- paste0("_", g, "$")
+  read_sd <- grepl(paste0("_(sd|se|ci_lo|ci_up)", sfx), own) |
+    grepl(paste0("_(sd|se)_(lo|up)", sfx), own) |
+    grepl(paste0("^(q1|q3|min|max)", sfx), own) |
+    grepl(paste0("^paired_[a-z_]+", sfx), own) |
+    grepl(paste0("^mean_change_pval", sfx), own)
+  intersect(own[read_sd], cn)
 }
 
 #' A value and the threshold it was compared with, each printed (V18, V21, V44)
@@ -3894,9 +3909,10 @@
   # means gives the mean difference its standard error and the SMD its standardizer, 1 / 1
   # included; under Glass's delta a control group of one gives no SMD), and the sentence that
   # said it restated the endpoint routes and was false on those two.
-  # The SD sentence is written only where the row reports a summary of that group's scores or
-  # changes (a mean, a mean change, an SD, an SE, an interval, an error bar, a quantile or a paired
-  # statistic of the group: .v16_group_summary_cols()). A row that gives only statistics comparing
+  # The SD sentence is written only where the row reports a value of that group whose calculation
+  # reads its SD (a dispersion or a paired statistic of the group, among the columns of the table of
+  # the methods: .v16_group_summary_cols(); a mean or a median alone, or a column outside the sheet,
+  # reads none, yG-04, lot 3 of 2.0.2). A row that gives only statistics comparing
   # the groups (a t, an F, a rank test, a point-biserial r, a 2x2 table) reads no SD of that group,
   # and a group of one is legal for most of them: the message says only that the group has one
   # participant, as [UNUSUAL] (question 5 of the Mann-Whitney batch, the maintainer's answer of

@@ -299,7 +299,9 @@ test_that("gC-03: the message on a group of one names the input only, true on ev
   sm <- .l3_sum(.l3_cv(d1, "md"))
   # the pooled SD gives the mean difference its standard error, 2 sqrt(1/1 + 1/25)
   expect_equal(sm$se_crude, 2 * sqrt(1 + 1 / 25), tolerance = 1e-6)
-  expect_match(sm$flags_crude, "[INVALID] n_exp = 1: the SD of a single participant is undefined (df = 0)", fixed = TRUE)
+  # (lot 3 of 2.0.2, answer A: the pooled SD is no dispersion of the group of one, and the route reads
+  # it whole, so the note on the size of the group)
+  expect_match(sm$flags_crude, "[UNUSUAL] n_exp = 1: a group of a single participant - verify the group size", fixed = TRUE)
   expect_false(grepl("has no standard error", sm$flags_crude, fixed = TRUE))
   expect_false(grepl("standardized by the SD of the other group", .l3_sum(.l3_cv(d1, "d"))$flags_crude, fixed = TRUE))
   # 1 / 1 beside a pooled SD: d = 2 / 2, no "no SMD" claimed

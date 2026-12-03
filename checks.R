@@ -262,7 +262,10 @@ PKG_ROOT <- .check_package_root()
 ## test-mann-whitney-change.R, les balayages qui lisent les sept routes, les reepinglages), archived 7413 (+23, les
 ## boucles de test-guidance.R sur la table des routes), sims 1879 + l'echec de fraicheur (+30 : le noyau poole et le
 ## compte des routes de test-prepost-kernel-coverage.R). Voir audit/2026-12-01-change-d/CHANGES.md.
-BASELINE <- c(main = 31374L, archived = 7413L, sims = 1880L)
+## Lot 3 de la 2.0.2 (2026-12-02/03, depart 3467dc4, mesure sur l'arbre propre audit/2026-11-30-v202/lot3/tree_l3) :
+## main 31450 (+76 : test-v202-lot3-guidance.R, le bloc d'etat de test-sweep-mute-rows.R, les reepinglages de la
+## reponse A), archived 7413, sims 1879 + l'echec de fraicheur. Voir audit/2026-11-30-v202/lot3/CHANGES.md.
+BASELINE <- c(main = 31450L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

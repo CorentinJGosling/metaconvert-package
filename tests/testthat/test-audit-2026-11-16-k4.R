@@ -166,8 +166,9 @@ test_that("hE-09 (I-4): the SD of a group of one is not asked, and under md the 
   s2 <- .k4_s(transform(d, mean_sd_pooled = 2.5), "md")
   expect_equal(s2$se_crude, 2.5 * sqrt(1 / 1 + 1 / 20), tolerance = 1e-10)
   # (second correction round, gC-03: the input check names the property of the input only, which
-  # the guidance gives as the cause)
-  expect_match(g, "n_exp = 1: the SD of a single participant is undefined (df = 0)", fixed = TRUE)
+  # the guidance gives as the cause; lot 3 of 2.0.2, answer A: a mean alone of the group of one
+  # gives the note on its size, which the guidance reads as a cause, yE-01)
+  expect_match(g, "n_exp = 1: a group of a single participant - verify the group size", fixed = TRUE)
 })
 
 test_that("hE-03 (I-7): under md a route with standard errors is not asked for the group sizes", {

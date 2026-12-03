@@ -146,6 +146,17 @@
   # the rows whose t contradicts the mean changes, for the record of the inputs that give no
   # estimate (read by convert_df(), never recomputed there)
   attr(es, "sign_conflict") <- conflict
+  # Why a mean difference the row gives has no standard error, for the same record: "t0" (a t or
+  # an F of 0, a p-value of 1, a d of 0), "diff0" (a difference of 0 between the two mean changes),
+  # "small_n" (a group of fewer than 2), NA where the standard error is given or no mean difference
+  # is. The first two hold whatever the group sizes, so they are read before the third. The record
+  # copied the size condition of this route and said nothing of a t of 0 beside a group size
+  # between 1 and 2 (yD-01 of the verification of the change-t and Mann-Whitney batches, lot 3 of
+  # 2.0.2).
+  attr(es, "md_no_se") <- ifelse(!is.finite(md) | is.finite(md_se), NA_character_,
+                          ifelse(t_dir %in% 0, "t0",
+                          ifelse(md %in% 0, "diff0",
+                          ifelse(!n_ok, "small_n", NA_character_))))
   if (any(conflict)) {
     rows <- which(conflict)
     .mcv_row_warning(rows, function(r) paste0(

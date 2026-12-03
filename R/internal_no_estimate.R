@@ -224,14 +224,19 @@
 #' @param sum_withdrawn rows on which convert_df() withdrew the route from the cases and the
 #'   group sizes because both sizes come from the four cells (hF-06): that route reads the
 #'   table of the "2x2" route, and takes its line
+#' @param hide columns of `x` whose values are not the study's (the values the guidance builds
+#'   to replay an advice, lot 3 of 2.0.2): the notes do not cite them
 #' @return the record (see the head of this file)
 #' @noRd
 .no_estimate_record <- function(frames, x, measure, split_adjusted, single, two,
-                                bad_row = NULL, exp = FALSE, sum_withdrawn = NULL) {
+                                bad_row = NULL, exp = FALSE, sum_withdrawn = NULL,
+                                hide = character(0)) {
   n <- max(vapply(frames, nrow, integer(1)))
   if (!n) return(.no_estimate_empty())
   if (is.null(bad_row)) bad_row <- rep(FALSE, n)
   num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
+  # the citation of the columns `cols` of row i, without the columns whose values are not the study's
+  cite <- function(i, cols) .no_est_cite(x, i, setdiff(cols, hide))
   m_lab <- if (isTRUE(exp)) sub("^log", "", measure) else measure
   mc <- .method_required_columns()
   has <- .rows_with_estimate(frames, measure)
@@ -258,12 +263,16 @@
       ns <- lapply(sides, function(sd) rs[[paste0("n_", sd)]])
       two_of <- Reduce(`|`, lapply(ns, function(v) v %in% 2))
       # a group of 2 the route completed from n_sample is cited by the columns it was read from
+      # (a size the guidance built to replay an advice, `hide`, is not the study's: a group of 2 is
+      # cited from n_sample and the other group when the row gives them, and not at all otherwise,
+      # NA, so that no cause rests on a value the row does not give)
       size_txt <- function(sd, i) {
-        if (num(paste0("n_", sd))[i] %in% 2) return(sprintf("'n_%s' = 2", sd))
+        grp <- if (sd == "exp") "an exposed" else "a non-exposed"
+        if (!paste0("n_", sd) %in% hide && num(paste0("n_", sd))[i] %in% 2) return(sprintf("'n_%s' = 2", sd))
         o <- c(exp = "nexp", nexp = "exp")[[sd]]
+        if (any(c("n_sample", paste0("n_", o)) %in% hide) || !is.finite(num("n_sample")[i])) return(NA_character_)
         sprintf("'n_sample' = %s and 'n_%s' = %s (%s group of 2)", format(num("n_sample")[i], digits = 7), o,
-                format(num(paste0("n_", o))[i], digits = 7),
-                if (sd == "exp") "an exposed" else "a non-exposed")
+                format(num(paste0("n_", o))[i], digits = 7), grp)
       }
       if (m %in% c("paired_g", "paired_g_single_group") &&
           measure %in% c("dw", "gw", "d", "g", "r", "z", "logor")) {
@@ -274,6 +283,9 @@
           is.finite(gs[[k]]) & is.finite(ns[[k]]) & ns[[k]] > 0)) & !is.na(typ)
         for (i in which(complete & two_of & !gives)) {
           s2 <- sides[vapply(ns, function(v) v[i] %in% 2, logical(1))]
+          # (a size the guidance built to replay an advice is no cause: `hide`)
+          s2 <- s2[!paste0("n_", s2) %in% hide]
+          if (!length(s2)) next
           part <- vapply(s2, function(sd) sprintf("'paired_g_%s' = %s with 'n_%s' = 2", sd,
                                                   format(num(paste0("paired_g_", sd))[i], digits = 7), sd),
                          character(1))
@@ -291,9 +303,12 @@
         # the route gives its d and not its g, on a row with a group of 2
         d_m <- if (measure == "gw") "dw" else "d"
         for (i in which(two_of & .frame_gives(fr, d_m) & !gives)) {
-          cited <- .no_est_cite(x, i, .no_est_inputs(m, x, i, mc))
+          cited <- cite(i, .no_est_inputs(m, x, i, mc))
           s2 <- sides[vapply(ns, function(v) v[i] %in% 2, logical(1))]
-          sz <- paste(vapply(s2, size_txt, character(1), i = i), collapse = " and ")
+          sz <- vapply(s2, size_txt, character(1), i = i)
+          # (a group of 2 cited by no value of the row is no cause: `hide`)
+          if (!any(!is.na(sz))) next
+          sz <- paste(sz[!is.na(sz)], collapse = " and ")
           note <- if (measure == "gw") {
             sprintf(paste0(
               "[INFO] %s with %s under measure = 'gw': Hedges' correction J(n - 1) does not exist ",
@@ -351,7 +366,7 @@
       ns_ <- num("n_sample"); q_ <- num("n_covariates")
       zp_read <- is.finite(suppressWarnings(as.numeric(fr$zp)))
       for (i in which(zp_read & !gives & is.finite(ns_) & is.finite(q_) & ns_ - 3 - q_ <= 0)) {
-        cited <- .no_est_cite(x, i, setdiff(.no_est_inputs(m, x, i, mc), c("n_sample", "n_covariates")))
+        cited <- cite(i, setdiff(.no_est_inputs(m, x, i, mc), c("n_sample", "n_covariates")))
         rp_ok <- .frame_gives(fr, "rp")[i]
         add(i, m, "zp_no_df", sprintf(paste0(
           "[INFO] %s with 'n_sample' = %g and 'n_covariates' = %g under measure = 'zp': the Fisher's z ",
@@ -371,7 +386,7 @@
         ins <- .no_est_inputs(m, x, i, mc)
         if (grepl("^(or|rr|logreg)", m) && "baseline_risk" %in% names(x) &&
             is.finite(num("baseline_risk")[i])) ins <- c(ins, "baseline_risk")
-        lead <- .no_est_cite(x, i, ins)
+        lead <- cite(i, ins)
         note <- if (m == "cases_time") {
           sprintf(paste0(
             "[INFO] Under measure = 'nnt', %s: the incidence rate difference is 0, which has no ",
@@ -482,18 +497,21 @@
       # (b) Under md, a mean difference without its standard error: the standard error is read
       # as |difference| / t, which a t of 0 (a p-value of 1) or a difference of 0 does not give.
       # The row gives a standardized mean difference under d or g. Not the difference of the mean
-      # changes entered as such, whose md and standard error are those of the md routes
-      if (measure == "md" && all(c("md", "md_se") %in% names(fr)) && !m %in% .md_change_routes()) {
+      # changes entered as such, whose md and standard error are those of the md routes.
+      # The reason is the route's own (attr "md_no_se" of .change_t_worker()): the record copied the
+      # route's condition on the group sizes, and a t of 0 beside a group size between 1 and 2 had no
+      # line (yD-01, lot 3 of 2.0.2). A group of fewer than 2 ("small_n") is not this cause.
+      md_why <- attr(fr, "md_no_se", exact = TRUE)
+      if (measure == "md" && all(c("md", "md_se") %in% names(fr)) && !m %in% .md_change_routes() &&
+          length(md_why) == n) {
         md_fr <- suppressWarnings(as.numeric(fr$md)); se_fr <- suppressWarnings(as.numeric(fr$md_se))
-        ne_ <- num("n_exp"); nn_ <- num("n_nexp")
-        for (i in which(is.finite(md_fr) & !is.finite(se_fr) & !gives & is.finite(ne_) &
-                          is.finite(nn_) & ne_ >= 2 & nn_ >= 2)) {
-          cited <- .no_est_cite(x, i, c(.no_est_inputs(m, x, i, mc),
-                                        intersect(c("mean_change_exp", "mean_change_nexp"), names(x))))
-          why <- if (m %in% .change_d_routes()) {
-            "a d or g of 0 gives it no standard error"
-          } else if (md_fr[i] == 0) {
+        for (i in which(is.finite(md_fr) & !is.finite(se_fr) & !gives & md_why %in% c("t0", "diff0"))) {
+          cited <- cite(i, c(.no_est_inputs(m, x, i, mc),
+                             intersect(c("mean_change_exp", "mean_change_nexp"), names(x))))
+          why <- if (md_why[i] == "diff0") {
             "a difference of 0 between the two mean changes gives it no standard error"
+          } else if (m %in% .change_d_routes()) {
+            "a d or g of 0 gives it no standard error"
           } else {
             "a statistic of exactly no difference (a t or an F of 0, a p-value of 1) gives it no standard error"
           }
@@ -503,6 +521,31 @@
             "|difference| / t, and %s, so the row gives no effect size%s"), cited, why,
             if (d_ok) " (it gives a standardized mean difference under measure = 'd')" else ""))
         }
+      }
+    }
+    # Under z, a standardized mean difference whose biserial correlation lies outside -1 to 1
+    # (smd_to_cor = "viechtbauer" at a large d, a small group or a statistic on one degree of
+    # freedom): that correlation has no Fisher's z, whatever is added to the row. Read on the frame,
+    # as .user_cor_out() reads it for an entered value (the user reason "cor_out_of_range", bB-02),
+    # on a route whose frame gives the d and a correlation beyond 1 in absolute value (a 2x2 table
+    # with an empty cell, whose tetrachoric correlation is -1 or 1, has its own line above). Before,
+    # only the notice of convert_df() on the biserial correlation named such a row, and the guidance
+    # asked for a cov_outcome_r that, added, gave no z (Q-R2-1, lot 3 of 2.0.2, the maintainer's
+    # answer of 2026-12-02).
+    if (measure == "z" && !m %in% c("2x2", "2x2_sum", "2x2_prop") && "r" %in% names(fr)) {
+      r_fr <- suppressWarnings(as.numeric(fr$r))
+      d_fr <- .frame_gives(fr, "d")
+      for (i in which(.user_cor_out(fr, "z") & is.finite(r_fr) & abs(r_fr) > 1 & d_fr & !gives)) {
+        # (the note cites the group sizes, on which the bound of the biserial correlation depends,
+        # and no value of the route: the routes of one row share it, one note per row)
+        both <- is.finite(num("n_exp")[i]) && is.finite(num("n_nexp")[i])
+        sz <- c("n_exp", "n_nexp", if (!both) "n_sample")
+        sz <- sz[is.finite(vapply(sz, function(cc) num(cc)[i], numeric(1)))]
+        cited <- cite(i, sz)
+        add(i, m, "cor_out_of_range", sprintf(paste0(
+          "[INFO] Under measure = 'z'%s, the standardized mean difference of this row has a biserial ",
+          "correlation outside -1 to 1, which has no Fisher's z, so the row gives no effect size (it ",
+          "gives a d under measure = 'd')"), if (nzchar(cited)) paste0(" with ", cited) else ""))
       }
     }
     # a logistic-regression statistic read on a risk ratio (a log-binomial or modified Poisson

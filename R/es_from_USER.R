@@ -931,6 +931,8 @@
   if (adj && identical(target, "z") && length(smd_rows)) {
     i <- smd_rows[!(is.finite(cov_outcome_r[smd_rows]) & abs(cov_outcome_r[smd_rows]) < 1)]
     if (length(i)) {
+      # (the probe marks no note of the session: .user_smd_native() runs quiet, aB-04 of the
+      # verification of 2026-11-28, lot 3 of 2.0.2)
       pr <- .user_smd_native(orig_type[i], es_val[i], n_exp[i], n_nexp[i], n_sample[i], adj, q[i],
                              rep(0, length(i)), smd_to_cor[i], smd_var[i])
       cor_out_any[i] <- .user_cor_out(pr, target)
@@ -974,6 +976,15 @@
 # .user_no_se_warn() names the rows by cause.
 .user_smd_native <- function(type, es, n_exp, n_nexp, n_sample, adj, q, cov_outcome_r,
                              smd_to_cor, smd_var) {
+  # The messages of the native routes are left out, so their notes shown once per session must
+  # not be marked here: the call runs quiet (.notify_once() marks no key then), and the state is
+  # put back on exit. A user d whose biserial correlation exceeds 1 marked the note on the
+  # biserial correlation without showing it, and a native row of the same run, or of the next
+  # run, then had no note (aB-04 of the verification of 2026-11-28, lot 3 of 2.0.2).
+  q_old <- get0("quiet", envir = .mcv_notices, inherits = FALSE, ifnotfound = NULL)
+  assign("quiet", TRUE, envir = .mcv_notices)
+  on.exit(if (is.null(q_old)) rm("quiet", envir = .mcv_notices) else
+    assign("quiet", q_old, envir = .mcv_notices), add = TRUE)
   suppressWarnings(suppressMessages({
     if (!adj) {
       nd <- es_from_cohen_d(cohen_d = es, n_exp = n_exp, n_nexp = n_nexp, n_sample = n_sample,
