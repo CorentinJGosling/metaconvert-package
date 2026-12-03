@@ -4495,25 +4495,111 @@
     }
   }
 
+  # The standard error of md_change, read by V70 and by M2 below (2.0.2, the music-therapy audit of
+  # 2026-12-03; gate decided by the maintainer on 2026-12-03): its SE, else its interval (t with
+  # N - 2 df, else 1.96), else its p-value (a bound such as 0.001 gives none). A difference of the
+  # mean changes estimated by a model (adjusted for the baseline, or on the completers beside the
+  # baseline means of all participants) differs from the changes of the printed means. Measured on a
+  # grid (audit/2026-12-03-m1m2/out/08_m2_gates.txt): the 5% rule of V70 named 57% of correct
+  # baseline-adjusted differences (up to 97% in a cell); a gap of 3 standard errors named 2.8% of the
+  # correct rows of a completers' model at n = 10, r = 0.9; a gap of 4 (`m2_z`) 0.8% at most in a
+  # cell, and sees 46% of the differences of the wrong sign. So wherever md_change has a standard
+  # error the gap is read in standard errors, beyond `m2_z` and beyond the rounding.
+  m2_z <- 4
+  m2_num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+  ne2 <- m2_num("n_exp"); nn2 <- m2_num("n_nexp")
+  df2 <- ifelse(is.finite(ne2) & is.finite(nn2) & ne2 >= 2 & nn2 >= 2, ne2 + nn2 - 2, NA_real_)
+  md2 <- m2_num("md_change"); se2 <- m2_num("md_change_se")
+  w2 <- abs(m2_num("md_change_ci_up") - m2_num("md_change_ci_lo"))
+  se2 <- ifelse(is.finite(se2) & se2 > 0, se2,
+                ifelse(is.finite(w2) & w2 > 0, w2 / (2 * ifelse(is.finite(df2), suppressWarnings(stats::qt(0.975, df2)), stats::qnorm(0.975))),
+                       NA_real_))
+  p2 <- m2_num("md_change_pval")
+  t_p2 <- ifelse(is.finite(p2) & p2 > 0 & p2 < 1 & !.pval_is_bound(p2),
+                 suppressWarnings(stats::qt(p2 / 2, ifelse(is.finite(df2), df2, Inf), lower.tail = FALSE)), NA_real_)
+  se2 <- ifelse(is.finite(se2), se2, ifelse(is.finite(t_p2) & t_p2 > 0, abs(md2) / t_p2, NA_real_))
+  fmt2 <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+
   # V70: a difference of the mean changes (md_change) that is not the difference of the two mean
-  # changes entered beside it (decision 12 of the maintainer, 2026-12-01). The rule of cD-02
-  # (.change_off_means()): beyond 5% and beyond the rounding of the printed values. The route reads
-  # md_change, so the data are kept. Two values of opposite signs are the sign contradiction the
-  # route refuses and convert_df() names, not repeated here. Under the measures the route gives;
+  # changes entered beside it (decision 12 of the maintainer, 2026-12-01). Where md_change has a
+  # standard error, an interval or a p-value, the gap is read in its standard errors, beyond `m2_z`
+  # and the rounding (the maintainer, 2026-12-03: on the music-therapy sheet the 5% rule named 5 of 18
+  # rows, all within one standard error, the gap a model's estimate gives); otherwise the rule of
+  # cD-02 (.change_off_means()): beyond 5% and beyond the rounding of the printed values. The route
+  # reads md_change, so the data are kept. Two values of opposite signs are the sign contradiction
+  # the route refuses and convert_df() names, not repeated here. Under the measures the route gives;
   # the leading quoted 'md_change' routes the message to the crude scope.
   if (cd_measure_ok && all(c("md_change", "mean_change_exp", "mean_change_nexp") %in% colnames(x))) {
-    md70 <- suppressWarnings(as.numeric(x$md_change))
+    md70 <- md2
     me70 <- suppressWarnings(as.numeric(x$mean_change_exp))
     mn70 <- suppressWarnings(as.numeric(x$mean_change_nexp))
     d70 <- me70 - mn70
     ok70 <- is.finite(md70) & is.finite(d70) & !(md70 != 0 & d70 != 0 & sign(md70) != sign(d70))
-    off70 <- ok70 & .change_off_means(md70, d70, .print_pad(md70), .print_pad(me70) + .print_pad(mn70))
-    fmt70 <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+    gate70 <- is.finite(se2) & se2 > 0
+    pad70 <- .print_pad(md70) + .print_pad(me70) + .print_pad(mn70)
+    off70 <- ok70 & ifelse(gate70, abs(md70 - d70) > pmax(m2_z * se2, pad70),
+                           .change_off_means(md70, d70, .print_pad(md70), .print_pad(me70) + .print_pad(mn70)))
     for (i in which(off70 %in% TRUE)) {
-      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
-        "[UNUSUAL] 'md_change' = %s differs from 'mean_change_exp' - 'mean_change_nexp' = %s ",
-        "beyond the rounding of the printed values. The effect size is computed from 'md_change': ",
-        "check which of the two the study prints"), fmt70(md70[i]), fmt70(d70[i])))
+      row_issues[[i]] <- c(row_issues[[i]], if (gate70[i]) {
+        sprintf(paste0(
+          "[UNUSUAL] 'md_change' = %s differs from 'mean_change_exp' - 'mean_change_nexp' = %s ",
+          "by %s standard errors of 'md_change'. The effect size is computed from 'md_change': ",
+          "check which of the two the study prints"), fmt2(md70[i]), fmt2(d70[i]),
+          format(round(abs(md70[i] - d70[i]) / se2[i], 1), nsmall = 1))
+      } else {
+        sprintf(paste0(
+          "[UNUSUAL] 'md_change' = %s differs from 'mean_change_exp' - 'mean_change_nexp' = %s ",
+          "beyond the rounding of the printed values. The effect size is computed from 'md_change': ",
+          "check which of the two the study prints"), fmt2(md70[i]), fmt2(d70[i]))
+      })
+    }
+  }
+
+  # M2 (2.0.2, the music-therapy audit of 2026-12-03): where the two mean changes are not entered,
+  # V70 and the sign check of the routes of the changes read the difference of the changes of the
+  # pre/post means of the two groups, (mean_exp - mean_pre_exp) - (mean_nexp - mean_pre_nexp),
+  # beyond `m2_z` standard errors of md_change (above) and beyond the rounding. Data kept, under the
+  # measures the routes of the changes give; the leading quoted column routes the message to the
+  # crude scope.
+  if (cd_measure_ok) {
+    me2 <- m2_num("mean_change_exp"); mn2 <- m2_num("mean_change_nexp")
+    m0e2 <- m2_num("mean_pre_exp"); m1e2 <- m2_num("mean_exp"); m0n2 <- m2_num("mean_pre_nexp"); m1n2 <- m2_num("mean_nexp")
+    pp2 <- ifelse(is.finite(me2) & is.finite(mn2), NA_real_, (m1e2 - m0e2) - (m1n2 - m0n2))
+    pp2_pad <- .print_pad(m0e2) + .print_pad(m1e2) + .print_pad(m0n2) + .print_pad(m1n2)
+    pp_txt <- "the difference of the changes of the pre/post means, ('mean_exp' - 'mean_pre_exp') - ('mean_nexp' - 'mean_pre_nexp')"
+    # (a) a difference of the mean changes, read in its standard errors
+    gap2 <- abs(md2 - pp2)
+    on2 <- which(is.finite(md2) & is.finite(pp2) & is.finite(se2) & se2 > 0 &
+                   gap2 > pmax(m2_z * se2, .print_pad(md2) + pp2_pad))
+    for (i in on2) {
+      opp <- md2[i] != 0 && abs(pp2[i]) > pp2_pad[i] && sign(md2[i]) != sign(pp2[i])
+      row_issues[[i]] <- c(row_issues[[i]], if (opp) {
+        sprintf("[UNUSUAL] Sign of 'md_change' (%s) disagrees with %s = %s: one of them is wrong",
+                fmt2(md2[i]), pp_txt, fmt2(pp2[i]))
+      } else {
+        sprintf(paste0("[UNUSUAL] 'md_change' = %s differs from %s = %s, by %s standard errors of ",
+                       "'md_change'. The effect size is computed from 'md_change': check which of the two ",
+                       "the study prints"), fmt2(md2[i]), pp_txt, fmt2(pp2[i]),
+                format(round(gap2[i] / se2[i], 1), nsmall = 1))
+      })
+    }
+    # (b) a t, a d or a g of the changes, signed: of the sign opposite to the difference of the changes
+    # of the means, beyond the rounding, and so far that the two differences are more than m2_z
+    # standard errors apart (2 |t| > m2_z, the t of the statistic read on that difference)
+    sqm2 <- sqrt(1 / ne2 + 1 / nn2)
+    jj2 <- suppressWarnings(.d_j(df2))
+    for (cc in c("student_t_change", "cohen_d_change", "hedges_g_change")) {
+      v2 <- m2_num(cc)
+      # a d or g of the raw-score type is the change-score d times sqrt(2 (1 - r)), below it for r
+      # above 0.5: read as a change-score d, its t is the smaller and the rule the more cautious
+      t2 <- switch(cc, student_t_change = v2, cohen_d_change = v2 / sqm2, hedges_g_change = v2 / jj2 / sqm2)
+      on2 <- which(is.finite(v2) & v2 != 0 & is.finite(pp2) & abs(pp2) > pp2_pad &
+                     sign(v2) != sign(pp2) & is.finite(t2) & 2 * abs(t2) > m2_z)
+      for (i in on2) {
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(
+          "[UNUSUAL] Sign of '%s' (%s) disagrees with %s = %s: one of them is wrong",
+          cc, fmt2(v2[i]), pp_txt, fmt2(pp2[i])))
+      }
     }
   }
 

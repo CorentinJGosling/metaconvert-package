@@ -275,7 +275,9 @@ PKG_ROOT <- .check_package_root()
 ## M1 et le test d'equivalence des routes avant-apres (2026-12-03, depart d3d62e1) : main 32214 (+264 :
 ## test-v202-m1.R 14 et test-prepost-route-equivalence.R 247, le reste par difference), archived 7413, sims non
 ## relances. Voir audit/2026-12-03-m1m2/CHANGES.md.
-BASELINE <- c(main = 32214L, archived = 7413L, sims = 1880L)
+## M2, porte de 4 erreurs-types (2026-12-03, depart 904f8e2) : main 32230 (+16 : test-v202-m2.R), archived 7413,
+## sims non relances. Voir audit/2026-12-03-m1m2/CHANGES.md, section 5.
+BASELINE <- c(main = 32230L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

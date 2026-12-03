@@ -169,9 +169,11 @@ test_that("Tier 1: the value against the two mean changes, the sign, p = 1, a ze
                   stringsAsFactors = FALSE)
   x <- .mc_run(d, "g")
   iv <- attr(x$r, "input_validation")
-  # (a) a md that is not the difference of the mean changes, beyond 5% and the rounding: named, kept
-  expect_true(any(grepl("[UNUSUAL] 'md_change' = 4.84 differs from 'mean_change_exp' - 'mean_change_nexp' = 5.84",
-                        .mc_flags(x$s, 1), fixed = TRUE)))
+  # (a) a md that is not the difference of the mean changes, beyond 5% and the rounding, but within
+  # 0.5 standard error of md_change (2.03): silent, the estimate kept. Re-pinned 2026-12-03 (2.0.2, the
+  # maintainer's answer on M2): where md_change has a standard error V70 reads the gap in standard errors,
+  # beyond 4 (test-v202-m2.R); the 5% rule stays for a md_change without one.
+  expect_false(any(grepl("differs from 'mean_change_exp'", .mc_flags(x$s, 1), fixed = TRUE)))
   expect_true(is.finite(x$s$es_crude[1]))
   # within the rounding, nothing (5.85 against 5.84)
   expect_false(any(grepl("differs from 'mean_change_exp'", .mc_flags(x$s, 6), fixed = TRUE)))
