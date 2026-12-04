@@ -67,12 +67,20 @@ The z is not corrected for tied scores, so it is slightly smaller than the z of 
 for them
 \subsection{U, not a sum of ranks}{
 
-The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. It gives the U
-of that group, with n its number of participants
+The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. SPSS sums the
+ranks of the smaller group, or of the group named last when the two groups have the same size.
+
+The U of that group, with n its number of participants, is
 \deqn{U = W - \frac{n (n + 1)}{2}}
 
 The W printed by \code{wilcox.test()} in R is the U. A U above \eqn{n\_exp \times n\_nexp} cannot
 come from two groups of these sizes, and gives no effect size.
+
+A W entered as U is named and gives no effect size when it is above
+\eqn{n\_exp \times n\_nexp}. Below it, a W passes as a U, and is named only when the z or the
+p-value of the same test is entered too and the two disagree.
+
+A W below \eqn{n\_exp \times n\_nexp} entered alone gives a wrong effect size, without a note
 }
 
 \subsection{Direction of the effect}{

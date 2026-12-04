@@ -61,6 +61,11 @@
 #' es_from_student_t(student_t = 2.1, n_exp = 20, n_nexp = 22)
 es_from_student_t <- function(student_t, n_exp, n_nexp,
                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_student_t) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("student_t", "n_exp", "n_nexp"), environment(), "es_from_student_t")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -68,7 +73,7 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
   .recycle_present_args(c("student_t", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_student_t"),
                         environment(), "es_from_student_t")
   if (missing(reverse_student_t)) reverse_student_t <- rep(FALSE, length(student_t))
-  reverse_student_t[is.na(reverse_student_t)] <- FALSE
+  reverse_student_t <- .read_flag_argument(reverse_student_t, "reverse_student_t", "es_from_student_t")
 
 
   d <- student_t * sqrt(1 / n_exp + 1 / n_nexp)
@@ -138,6 +143,11 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #' es_from_student_t_pval(student_t_pval = 0.24, n_exp = 20, n_nexp = 22)
 es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_student_t_pval) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("student_t_pval", "n_exp", "n_nexp"), environment(), "es_from_student_t_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -147,7 +157,8 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
                           "reverse_student_t_pval"),
                         environment(), "es_from_student_t_pval")
   if (missing(reverse_student_t_pval)) reverse_student_t_pval <- rep(FALSE, length(student_t_pval))
-  reverse_student_t_pval[is.na(reverse_student_t_pval)] <- FALSE
+  reverse_student_t_pval <- .read_flag_argument(reverse_student_t_pval, "reverse_student_t_pval",
+                                                "es_from_student_t_pval")
 
   # p <= 0 inverts to t = Inf (d = Inf, se = Inf); p = 1 is the ordinary t = 0 and is kept.
   student_t_pval <- .pval_or_na(student_t_pval, se_from_ratio = FALSE)
@@ -218,6 +229,11 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' @examples
 #' es_from_anova_f(anova_f = 2.01, n_exp = 20, n_nexp = 22)
 es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_anova_f) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("anova_f", "n_exp", "n_nexp"), environment(), "es_from_anova_f")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -226,7 +242,7 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
                         environment(), "es_from_anova_f")
   anova_f <- .nonneg_or_na(anova_f)   # an F cannot be negative
   if (missing(reverse_anova_f)) reverse_anova_f <- rep(FALSE, length(anova_f))
-  reverse_anova_f[is.na(reverse_anova_f)] <- FALSE
+  reverse_anova_f <- .read_flag_argument(reverse_anova_f, "reverse_anova_f", "es_from_anova_f")
 
   t <- sqrt(anova_f)
 
@@ -298,6 +314,11 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' es_from_anova_pval(anova_f_pval = 0.0012, n_exp = 20, n_nexp = 22)
 es_from_anova_pval <- function(anova_f_pval, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                                smd_var = "borenstein", reverse_anova_f_pval) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("anova_f_pval", "n_exp", "n_nexp"), environment(), "es_from_anova_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -306,7 +327,7 @@ es_from_anova_pval <- function(anova_f_pval, n_exp, n_nexp, smd_to_cor = "viecht
                           "reverse_anova_f_pval"),
                         environment(), "es_from_anova_pval")
   if (missing(reverse_anova_f_pval)) reverse_anova_f_pval <- rep(FALSE, length(anova_f_pval))
-  reverse_anova_f_pval[is.na(reverse_anova_f_pval)] <- FALSE
+  reverse_anova_f_pval <- .read_flag_argument(reverse_anova_f_pval, "reverse_anova_f_pval", "es_from_anova_pval")
 
 
   es <- es_from_student_t_pval(

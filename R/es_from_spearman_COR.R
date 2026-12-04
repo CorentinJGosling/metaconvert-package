@@ -85,6 +85,12 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
                                  n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                  sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                  reverse_spearman_r) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("spearman_r", "n_sample", "n_exp", "n_nexp", "sd_iv",
+                        "unit_increase_iv"), environment(), "es_from_spearman_rho")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -97,7 +103,7 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   if (missing(reverse_spearman_r)) {
     reverse_spearman_r <- rep(FALSE, length(spearman_r))
   }
-  reverse_spearman_r[is.na(reverse_spearman_r)] <- FALSE
+  reverse_spearman_r <- .read_flag_argument(reverse_spearman_r, "reverse_spearman_r", "es_from_spearman_rho")
   if (length(reverse_spearman_r) == 1) reverse_spearman_r = c(rep(reverse_spearman_r, length(spearman_r)))
   if (length(reverse_spearman_r) != length(spearman_r)) stop("The length of the 'reverse_spearman_r' argument is incorrectly specified.")
 

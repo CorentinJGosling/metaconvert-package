@@ -297,6 +297,12 @@ es_from_student_t_change <- function(student_t_change, n_exp, n_nexp,
                                      smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                      pre_post_to_smd = "cooper",
                                      reverse_student_t_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("student_t_change", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp",
+                        "r_pre_post_exp", "r_pre_post_nexp"), environment(), "es_from_student_t_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -404,6 +410,12 @@ es_from_student_t_change_pval <- function(student_t_change_pval, n_exp, n_nexp,
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_student_t_change_pval) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("student_t_change_pval", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp",
+                        "r_pre_post_exp", "r_pre_post_nexp"), environment(), "es_from_student_t_change_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -537,6 +549,12 @@ es_from_anova_f_change <- function(anova_f_change, n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    pre_post_to_smd = "cooper",
                                    reverse_anova_f_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("anova_f_change", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_anova_f_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -652,6 +670,12 @@ es_from_anova_f_change_pval <- function(anova_f_change_pval, n_exp, n_nexp,
                                         smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                         pre_post_to_smd = "cooper",
                                         reverse_anova_f_change_pval) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("anova_f_change_pval", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp",
+                        "r_pre_post_exp", "r_pre_post_nexp"), environment(), "es_from_anova_f_change_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)

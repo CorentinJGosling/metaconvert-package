@@ -63,8 +63,14 @@
 #' )
 es_from_cases_time <- function(n_cases_exp, n_cases_nexp, time_exp, time_nexp,
                                 baseline_rate, reverse_irr) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_cases_exp", "n_cases_nexp", "time_exp", "time_nexp",
+                        "baseline_rate"), environment(), "es_from_cases_time")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   if (missing(reverse_irr)) reverse_irr <- rep(FALSE, length(n_cases_exp))
-  reverse_irr[is.na(reverse_irr)] <- FALSE
+  reverse_irr <- .read_flag_argument(reverse_irr, "reverse_irr", "es_from_cases_time")
   if (missing(baseline_rate)) baseline_rate <- rep(NA_real_, length(n_cases_exp))
   # A scalar baseline_rate (one external control-arm rate for a whole review) made
   # provided_baseline length 1, and the two ifelse() selectors below returned length-1

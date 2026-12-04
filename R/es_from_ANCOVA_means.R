@@ -86,6 +86,13 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
                                     ancova_mean_sd_exp, ancova_mean_sd_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_exp",
+                        "ancova_mean_sd_nexp", "cov_outcome_r",
+                        "n_cov_ancova"), environment(), "es_from_ancova_means_sd")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -102,7 +109,7 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
-  reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
+  reverse_ancova_means <- .read_flag_argument(reverse_ancova_means, "reverse_ancova_means", "es_from_ancova_means_sd")
   if (length(reverse_ancova_means) == 1) reverse_ancova_means = c(rep(reverse_ancova_means, length(ancova_mean_exp)))
   if (length(reverse_ancova_means) != length(ancova_mean_exp)) stop("The length of the 'reverse_ancova_means' argument is incorrectly specified.")
 
@@ -227,6 +234,13 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means,
                                     n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_se_exp",
+                        "ancova_mean_se_nexp", "cov_outcome_r", "n_cov_ancova",
+                        "n_sample"), environment(), "es_from_ancova_means_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -249,7 +263,7 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
-  reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
+  reverse_ancova_means <- .read_flag_argument(reverse_ancova_means, "reverse_ancova_means", "es_from_ancova_means_se")
 
 
 
@@ -357,6 +371,13 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
                                     ancova_mean_nexp, ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp,
                                     cov_outcome_r, n_cov_ancova,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp",
+                        "ancova_mean_nexp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp", "cov_outcome_r",
+                        "n_cov_ancova"), environment(), "es_from_ancova_means_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -370,7 +391,7 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
-  reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
+  reverse_ancova_means <- .read_flag_argument(reverse_ancova_means, "reverse_ancova_means", "es_from_ancova_means_ci")
 
   q_raw <- n_cov_ancova   # handed down as received (see es_from_ancova_means_sd())
   n_cov_ancova <- .q_or_na(n_cov_ancova)   # see .q_or_na()
@@ -462,6 +483,12 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
                                                ancova_mean_sd_pooled, cov_outcome_r,
                                                n_cov_ancova, n_exp, n_nexp,
                                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("ancova_mean_exp", "ancova_mean_nexp", "ancova_mean_sd_pooled", "cov_outcome_r",
+                        "n_cov_ancova", "n_exp", "n_nexp"), environment(), "es_from_ancova_means_sd_pooled_adj")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -479,7 +506,8 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
-  reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
+  reverse_ancova_means <- .read_flag_argument(reverse_ancova_means, "reverse_ancova_means",
+                                              "es_from_ancova_means_sd_pooled_adj")
   if (length(reverse_ancova_means) == 1) reverse_ancova_means = c(rep(reverse_ancova_means, length(ancova_mean_exp)))
   if (length(reverse_ancova_means) != length(ancova_mean_exp)) stop("The length of the 'reverse_ancova_means' argument is incorrectly specified.")
 
@@ -593,6 +621,12 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_nexp,
                                                  mean_sd_pooled, cov_outcome_r, n_cov_ancova,
                                                  n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("ancova_mean_exp", "ancova_mean_nexp", "mean_sd_pooled", "cov_outcome_r", "n_cov_ancova",
+                        "n_exp", "n_nexp"), environment(), "es_from_ancova_means_sd_pooled_crude")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -611,7 +645,8 @@ es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_ne
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
-  reverse_ancova_means[is.na(reverse_ancova_means)] <- FALSE
+  reverse_ancova_means <- .read_flag_argument(reverse_ancova_means, "reverse_ancova_means",
+                                              "es_from_ancova_means_sd_pooled_crude")
   if (length(reverse_ancova_means) == 1) reverse_ancova_means = c(rep(reverse_ancova_means, length(ancova_mean_exp)))
   if (length(reverse_ancova_means) != length(ancova_mean_exp)) stop("The length of the 'reverse_ancova_means' argument is incorrectly specified.")
 

@@ -77,6 +77,9 @@ sizes as \code{\link[=es_from_mann_whitney_z_change]{es_from_mann_whitney_z_chan
 What the effect size estimates and the direction of the effect are described in
 \code{\link[=es_from_mann_whitney_z_change]{es_from_mann_whitney_z_change()}}. A U above \eqn{n\_exp \times n\_nexp} cannot come from
 such a test, and gives no effect size.
+
+The Wilcoxon W printed by SPSS is a sum of ranks, not the U, and the page of
+\code{\link[=es_from_mann_whitney_u]{es_from_mann_whitney_u()}} says how to read it
 }
 \examples{
 es_from_mann_whitney_u_change(

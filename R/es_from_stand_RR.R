@@ -105,6 +105,12 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls,
                           rr_to_or = "metaumbrella",
                           reverse_rr, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rr", "logrr", "logrr_se", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_rr_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -152,7 +158,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   }
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
   if (missing(reverse_rr)) reverse_rr <- rep(FALSE, length(rr))
-  reverse_rr[is.na(reverse_rr)] <- FALSE
+  reverse_rr <- .read_flag_argument(reverse_rr, "reverse_rr", "es_from_rr_se")
   if (length(reverse_rr) == 1) reverse_rr = c(rep(reverse_rr, length(rr)))
   if (length(reverse_rr) != length(rr)) stop("The length of the 'reverse_rr' argument is incorrectly specified.")
 
@@ -380,6 +386,12 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_up, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, rr_to_or = "metaumbrella",
                           max_asymmetry = 10, reverse_rr, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rr", "rr_ci_lo", "rr_ci_up", "logrr", "logrr_ci_lo", "logrr_ci_up", "baseline_risk", "n_exp",
+                        "n_nexp", "n_cases", "n_controls", "n_sample"), environment(), "es_from_rr_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -434,7 +446,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
     reverse_rr <- rep(FALSE, length(rr))
   }
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
-  reverse_rr[is.na(reverse_rr)] <- FALSE
+  reverse_rr <- .read_flag_argument(reverse_rr, "reverse_rr", "es_from_rr_ci")
 
   # the risk ratio and its interval as printed, for the table reconstruction of rr_to_or =
   # "metaumbrella" (R/internal_or_rr_fit.R)
@@ -537,6 +549,12 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
                             rr_to_or = "metaumbrella",
                             reverse_rr, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rr", "logrr", "rr_pval", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_rr_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # The direction is the risk ratio's, so the flag is that of the 'rr' column (maintainer, QH9 of
   # the broad audit of 59f8bb0, hF-04; reverse_rr_pval is gone): a p-value has no sign of its own.
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
@@ -574,7 +592,7 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
   }
   if (missing(reverse_rr)) reverse_rr <- rep(FALSE, length(rr))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
-  reverse_rr[is.na(reverse_rr)] <- FALSE
+  reverse_rr <- .read_flag_argument(reverse_rr, "reverse_rr", "es_from_rr_pval")
 
   # the risk ratio and its p-value as printed, for the table reconstruction of rr_to_or =
   # "metaumbrella" (R/internal_or_rr_fit.R)

@@ -59,6 +59,12 @@
 #' )
 es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_exp", "mean_nexp", "mean_sd_exp", "mean_sd_nexp", "n_exp",
+                        "n_nexp"), environment(), "es_variab_from_means_sd")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -68,7 +74,8 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
                         "reverse_means_variability"),
                         environment(), "es_variab_from_means_sd")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_sd_exp))
-  reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
+  reverse_means_variability <- .read_flag_argument(reverse_means_variability, "reverse_means_variability",
+                                                   "es_variab_from_means_sd")
   if (length(reverse_means_variability) == 1) reverse_means_variability = c(rep(reverse_means_variability, length(mean_sd_exp)))
   if (length(reverse_means_variability) != length(mean_sd_exp)) stop("The length of the 'reverse_means_variability' argument is incorrectly specified.")
   # log() of a non-positive SD is NaN / -Inf beside a finite SE (R/internal_guards.R)
@@ -184,6 +191,12 @@ es_variab_from_means_sd <- function(mean_exp, mean_nexp, mean_sd_exp, mean_sd_ne
 #' )
 es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_exp", "mean_nexp", "mean_se_exp", "mean_se_nexp", "n_exp",
+                        "n_nexp"), environment(), "es_variab_from_means_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -193,7 +206,8 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
                         "reverse_means_variability"),
                         environment(), "es_variab_from_means_se")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_se_exp))
-  reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
+  reverse_means_variability <- .read_flag_argument(reverse_means_variability, "reverse_means_variability",
+                                                   "es_variab_from_means_se")
   # n >= 2 per arm, as in es_variab_from_means_sd() (and no sqrt() of a negative n)
   n_exp <- ifelse(is.finite(n_exp) & n_exp >= 2, n_exp, NA_real_)
   n_nexp <- ifelse(is.finite(n_nexp) & n_nexp >= 2, n_nexp, NA_real_)
@@ -264,6 +278,12 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
                                     mean_ci_lo_exp, mean_ci_up_exp,
                                     mean_ci_lo_nexp, mean_ci_up_nexp,
                                     n_exp, n_nexp, reverse_means_variability) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_exp", "mean_nexp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_ci_lo_nexp",
+                        "mean_ci_up_nexp", "n_exp", "n_nexp"), environment(), "es_variab_from_means_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -273,7 +293,8 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
                         "mean_ci_up_nexp", "n_exp", "n_nexp", "reverse_means_variability"),
                         environment(), "es_variab_from_means_ci")
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_ci_up_exp))
-  reverse_means_variability[is.na(reverse_means_variability)] <- FALSE
+  reverse_means_variability <- .read_flag_argument(reverse_means_variability, "reverse_means_variability",
+                                                   "es_variab_from_means_ci")
   # n >= 2 per arm, as in es_variab_from_means_sd() (and no qt() at df <= 0)
   n_exp <- ifelse(is.finite(n_exp) & n_exp >= 2, n_exp, NA_real_)
   n_nexp <- ifelse(is.finite(n_nexp) & n_nexp >= 2, n_nexp, NA_real_)

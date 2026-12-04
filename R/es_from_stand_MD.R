@@ -50,6 +50,11 @@
 #' es_from_md_sd(md = 4, md_sd = 2, n_exp = 20, n_nexp = 22)
 es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                           smd_var = "borenstein", reverse_md) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("md", "md_sd", "n_exp", "n_nexp"), environment(), "es_from_md_sd")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -58,7 +63,7 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
   .recycle_present_args(c("md", "md_sd", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
                         environment(), "es_from_md_sd")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
-  reverse_md[is.na(reverse_md)] <- FALSE
+  reverse_md <- .read_flag_argument(reverse_md, "reverse_md", "es_from_md_sd")
   if (length(reverse_md) == 1) reverse_md = c(rep(reverse_md, length(md)))
   if (length(reverse_md) != length(md)) stop("The length of the 'reverse_md' argument is incorrectly specified.")
 
@@ -141,6 +146,11 @@ es_from_md_sd <- function(md, md_sd, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' es_from_md_se(md = 4, md_se = 2, n_exp = 20, n_nexp = 22)
 es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                           smd_var = "borenstein", reverse_md, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("md", "md_se", "n_exp", "n_nexp", "n_sample"), environment(), "es_from_md_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -153,7 +163,7 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                           "n_sample"),
                         environment(), "es_from_md_se")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
-  reverse_md[is.na(reverse_md)] <- FALSE
+  reverse_md <- .read_flag_argument(reverse_md, "reverse_md", "es_from_md_se")
   # n_sample with one group size gives the other (.fill_one_arm()): the row is the study
   # written with its two sizes, whose md interval is on t, not the one of a row without
   # sizes (second round of the broad audit of 59f8bb0, gF-01). n_sample alone is not split.
@@ -233,6 +243,11 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                           max_asymmetry = 10, reverse_md) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("md", "md_ci_lo", "md_ci_up", "n_exp", "n_nexp"), environment(), "es_from_md_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -241,7 +256,7 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
                           "smd_var", "reverse_md"),
                         environment(), "es_from_md_ci")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
-  reverse_md[is.na(reverse_md)] <- FALSE
+  reverse_md <- .read_flag_argument(reverse_md, "reverse_md", "es_from_md_ci")
 
 
 
@@ -313,6 +328,11 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
 #' es_from_md_pval(md = 4, md_pval = 0.024, n_exp = 20, n_nexp = 22)
 es_from_md_pval <- function(md, md_pval, n_exp, n_nexp, smd_to_cor = "viechtbauer",
                             smd_var = "borenstein", reverse_md) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("md", "md_pval", "n_exp", "n_nexp"), environment(), "es_from_md_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -321,7 +341,7 @@ es_from_md_pval <- function(md, md_pval, n_exp, n_nexp, smd_to_cor = "viechtbaue
   .recycle_present_args(c("md", "md_pval", "n_exp", "n_nexp", "smd_to_cor", "smd_var", "reverse_md"),
                         environment(), "es_from_md_pval")
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
-  reverse_md[is.na(reverse_md)] <- FALSE
+  reverse_md <- .read_flag_argument(reverse_md, "reverse_md", "es_from_md_pval")
 
   md_pval <- .pval_or_na(md_pval)  # p <= 0 or p >= 1: no finite se, see .pval_or_na()
   t <- qt(p = md_pval / 2, df = n_exp + n_nexp - 2, lower.tail = FALSE)

@@ -406,6 +406,11 @@
 es_from_mann_whitney_z <- function(mann_whitney_z, n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    reverse_mann_whitney_z) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mann_whitney_z", "n_exp", "n_nexp"), environment(), "es_from_mann_whitney_z")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -451,12 +456,20 @@ es_from_mann_whitney_z <- function(mann_whitney_z, n_exp, n_nexp,
 #' for them
 #'
 #' ## U, not a sum of ranks
-#' The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. It gives the U
-#' of that group, with n its number of participants
+#' The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. SPSS sums the
+#' ranks of the smaller group, or of the group named last when the two groups have the same size.
+#'
+#' The U of that group, with n its number of participants, is
 #' \deqn{U = W - \frac{n (n + 1)}{2}}
 #'
 #' The W printed by `wilcox.test()` in R is the U. A U above \eqn{n\_exp \times n\_nexp} cannot
 #' come from two groups of these sizes, and gives no effect size.
+#'
+#' A W entered as U is named and gives no effect size when it is above
+#' \eqn{n\_exp \times n\_nexp}. Below it, a W passes as a U, and is named only when the z or the
+#' p-value of the same test is entered too and the two disagree.
+#'
+#' A W below \eqn{n\_exp \times n\_nexp} entered alone gives a wrong effect size, without a note
 #'
 #' ## Direction of the effect
 #' The U does not say which group has the higher scores. The effect sizes are positive, and
@@ -492,6 +505,11 @@ es_from_mann_whitney_z <- function(mann_whitney_z, n_exp, n_nexp,
 es_from_mann_whitney_u <- function(mann_whitney_u, n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    reverse_mann_whitney_u) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mann_whitney_u", "n_exp", "n_nexp"), environment(), "es_from_mann_whitney_u")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -597,6 +615,11 @@ es_from_mann_whitney_u <- function(mann_whitney_u, n_exp, n_nexp,
 es_from_mann_whitney_pval <- function(mann_whitney_pval, n_exp, n_nexp,
                                       smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                       mann_whitney_pval_exact, reverse_mann_whitney_pval) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mann_whitney_pval", "n_exp", "n_nexp"), environment(), "es_from_mann_whitney_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -708,6 +731,12 @@ es_from_mann_whitney_z_change <- function(mann_whitney_z_change, n_exp, n_nexp,
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_mann_whitney_z_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mann_whitney_z_change", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_mann_whitney_z_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -817,6 +846,9 @@ es_from_mann_whitney_z_change <- function(mann_whitney_z_change, n_exp, n_nexp,
 #' [es_from_mann_whitney_z_change()]. A U above \eqn{n\_exp \times n\_nexp} cannot come from
 #' such a test, and gives no effect size.
 #'
+#' The Wilcoxon W printed by SPSS is a sum of ranks, not the U, and the page of
+#' [es_from_mann_whitney_u()] says how to read it
+#'
 #' @references
 #' Fritz, C. O., Morris, P. E., & Richler, J. J. (2012). Effect size estimates: Current use, calculations, and interpretation. Journal of Experimental Psychology: General, 141(1), 2-18. https://doi.org/10.1037/a0024338
 #'
@@ -854,6 +886,12 @@ es_from_mann_whitney_u_change <- function(mann_whitney_u_change, n_exp, n_nexp,
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_mann_whitney_u_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mann_whitney_u_change", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_mann_whitney_u_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -949,6 +987,12 @@ es_from_mann_whitney_pval_change <- function(mann_whitney_pval_change, n_exp, n_
                                              pre_post_to_smd = "cooper",
                                              mann_whitney_pval_change_exact,
                                              reverse_mann_whitney_pval_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mann_whitney_pval_change", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_mann_whitney_pval_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)

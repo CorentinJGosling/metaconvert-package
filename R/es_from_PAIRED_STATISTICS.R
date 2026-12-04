@@ -84,6 +84,12 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              pre_post_to_smd = "cooper",
                              reverse_paired_t) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_t_exp", "paired_t_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_paired_t")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -99,7 +105,7 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
                           "pre_post_to_smd", "reverse_paired_t"),
                         environment(), "es_from_paired_t")
   if (missing(reverse_paired_t)) reverse_paired_t <- rep(FALSE, length(paired_t_exp))
-  reverse_paired_t[is.na(reverse_paired_t)] <- FALSE
+  reverse_paired_t <- .read_flag_argument(reverse_paired_t, "reverse_paired_t", "es_from_paired_t")
   if (length(reverse_paired_t) == 1) reverse_paired_t = c(rep(reverse_paired_t, length(paired_t_exp)))
   if (length(reverse_paired_t) != length(paired_t_exp)) stop("The length of the 'reverse_paired_t' argument is incorrectly specified.")
 
@@ -250,6 +256,12 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
                                   reverse_paired_t_pval,
                                   reverse_paired_t_pval_exp,
                                   reverse_paired_t_pval_nexp) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_t_pval_exp", "paired_t_pval_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_paired_t_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -261,7 +273,8 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
                           "reverse_paired_t_pval_exp", "reverse_paired_t_pval_nexp"),
                         environment(), "es_from_paired_t_pval")
   if (missing(reverse_paired_t_pval)) reverse_paired_t_pval <- rep(FALSE, length(paired_t_pval_exp))
-  reverse_paired_t_pval[is.na(reverse_paired_t_pval)] <- FALSE
+  reverse_paired_t_pval <- .read_flag_argument(reverse_paired_t_pval, "reverse_paired_t_pval",
+                                               "es_from_paired_t_pval")
   reverse_paired_t_pval_exp <- .arm_direction_flag(
     if (missing(reverse_paired_t_pval_exp)) NULL else reverse_paired_t_pval_exp,
     length(paired_t_pval_exp), "reverse_paired_t_pval_exp"
@@ -391,6 +404,12 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
                              reverse_paired_f,
                              reverse_paired_f_exp,
                              reverse_paired_f_nexp) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_f_exp", "paired_f_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_paired_f")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -404,7 +423,7 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
   paired_f_exp <- .nonneg_or_na(paired_f_exp)   # an F cannot be negative
   paired_f_nexp <- .nonneg_or_na(paired_f_nexp)
   if (missing(reverse_paired_f)) reverse_paired_f <- rep(FALSE, length(paired_f_exp))
-  reverse_paired_f[is.na(reverse_paired_f)] <- FALSE
+  reverse_paired_f <- .read_flag_argument(reverse_paired_f, "reverse_paired_f", "es_from_paired_f")
   reverse_paired_f_exp <- .arm_direction_flag(
     if (missing(reverse_paired_f_exp)) NULL else reverse_paired_f_exp,
     length(paired_f_exp), "reverse_paired_f_exp"
@@ -534,6 +553,12 @@ es_from_paired_f_pval <- function(paired_f_pval_exp, paired_f_pval_nexp, n_exp, 
                                   reverse_paired_f_pval,
                                   reverse_paired_f_pval_exp,
                                   reverse_paired_f_pval_nexp) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_f_pval_exp", "paired_f_pval_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_paired_f_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -545,7 +570,8 @@ es_from_paired_f_pval <- function(paired_f_pval_exp, paired_f_pval_nexp, n_exp, 
                           "reverse_paired_f_pval_exp", "reverse_paired_f_pval_nexp"),
                         environment(), "es_from_paired_f_pval")
   if (missing(reverse_paired_f_pval)) reverse_paired_f_pval <- rep(FALSE, length(paired_f_pval_exp))
-  reverse_paired_f_pval[is.na(reverse_paired_f_pval)] <- FALSE
+  reverse_paired_f_pval <- .read_flag_argument(reverse_paired_f_pval, "reverse_paired_f_pval",
+                                               "es_from_paired_f_pval")
   # A two-sided p-value is unsigned, so the per-arm flags are the only way to say that an
   # arm moved down. They are handed straight to es_from_paired_t_pval(), which flips that
   # arm's recovered t before the contrast is formed (see the details section).

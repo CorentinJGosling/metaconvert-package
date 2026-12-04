@@ -78,18 +78,73 @@
                as.character(caller[[1L]]) %in% c("::", ":::")) {
       as.character(caller[[3L]])
     } else ""
-    kind <- if (is.factor(x)) "a factor" else if (is.character(x)) "text" else
-      paste0("an object of class '", class(x)[1L], "'")
-    shown <- unique(as.character(x))
-    shown <- shown[!is.na(shown)]
-    stop(if (nzchar(fn)) paste0(fn, "(): ") else "", "the '", arg, "' argument must be ",
-         "numeric, and it was given as ", kind,
-         if (length(shown)) {
-           paste0(" ('", paste(shown[seq_len(min(3L, length(shown)))], collapse = "', '"), "')")
-         } else "",
-         ".", call. = FALSE)
+    .stop_not_numeric(x, arg, fn)
   }
   .positive_or_na(x)
+}
+
+# The error of an input that must be numeric and was given as text, a factor or another object:
+# it names the route and the argument (audit 2026-11-07, mB-02, for the group sizes; lot 4 of
+# 2.0.2, yC-02, for every numeric input of an exported route).
+.stop_not_numeric <- function(x, arg, fn) {
+  kind <- if (is.factor(x)) "a factor" else if (is.character(x)) "text" else
+    paste0("an object of class '", class(x)[1L], "'")
+  shown <- unique(as.character(x))
+  shown <- shown[!is.na(shown)]
+  stop(if (nzchar(fn)) paste0(fn, "(): ") else "", "the '", arg, "' argument must be ",
+       "numeric, and it was given as ", kind,
+       if (length(shown)) {
+         paste0(" ('", paste(shown[seq_len(min(3L, length(shown)))], collapse = "', '"), "')")
+       } else "",
+       ".", call. = FALSE)
+}
+
+# The numeric inputs of an exported route, read on its first line (lot 4 of 2.0.2). `arg_names`
+# lists the route's numeric formals (statistics, dispersions, counts, sizes, correlations); `env`
+# is the route's environment(), `fn` its name. Two rules:
+# - an input given as text, as a factor or as any object that is neither numeric nor logical
+#   stops the call with the error of .stop_not_numeric() (yC-02). A factor was read by the codes
+#   of its levels: es_from_cohen_d(cohen_d = factor("0.5"), ...) gave d = 1. A logical NA goes on.
+#   convert_df() types its columns before the routes, so it never reaches this error;
+# - it returns TRUE when every numeric input given has length 0 (x2): the route then returns
+#   .route_empty(), a table of 0 rows with its columns, where it stopped on an error of
+#   data.frame(). An input of length 0 beside one of length 2 stays the recycling error.
+.numeric_inputs <- function(arg_names, env, fn) {
+  given <- arg_names[vapply(arg_names, function(nm) {
+    !eval(call("missing", as.name(nm)), envir = env)
+  }, logical(1))]
+  if (!length(given)) return(FALSE)
+  vals <- mget(given, envir = env)
+  for (nm in given) {
+    v <- vals[[nm]]
+    if (!is.null(v) && length(v) && !is.numeric(v) && !is.logical(v)) .stop_not_numeric(v, nm, fn)
+  }
+  nn <- !vapply(vals, is.null, logical(1))
+  any(nn) && all(lengths(vals[nn]) == 0L)
+}
+
+# The table of 0 rows of an exported route called with inputs of length 0 (lot 4 of 2.0.2, x2):
+# the route `f` called again on one row of NA (each argument given with length 0 replaced by one
+# NA of its type, the others as given), of which 0 rows are kept, so the columns and their types
+# are those of a row the route computes. The call is silent and leaves the session as it was
+# (the four environments of the notes and records are restored, as in .guidance_quietly()).
+.route_empty <- function(f, env) {
+  fm <- setdiff(names(formals(f)), "...")
+  given <- fm[vapply(fm, function(nm) !eval(call("missing", as.name(nm)), envir = env), logical(1))]
+  args <- lapply(mget(given, envir = env), function(v) {
+    if (is.null(v) || length(v)) return(v)
+    if (is.character(v)) NA_character_ else if (is.logical(v)) NA else NA_real_
+  })
+  envs <- list(.mcv_notices, .icc_notices, .or_rr_fit_env, .linreg_stat_env)
+  snap <- lapply(envs, function(e) as.list(e, all.names = TRUE))
+  on.exit(for (k in seq_along(envs)) {
+    e <- envs[[k]]
+    rm(list = setdiff(ls(e, all.names = TRUE), names(snap[[k]])), envir = e)
+    for (nm in names(snap[[k]])) assign(nm, snap[[k]][[nm]], envir = e)
+  }, add = TRUE)
+  out <- suppressWarnings(suppressMessages(do.call(f, args)))
+  out <- as.data.frame(out)
+  out[0, , drop = FALSE]
 }
 
 # A standard deviation, unlike a standard error that is divided by, may legitimately be

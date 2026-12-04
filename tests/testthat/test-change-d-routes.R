@@ -223,7 +223,9 @@ test_that("limit inputs: 0, Inf, a group of 0, 1 or -10, text, recycling", {
   expect_silent(g1 <- es_from_hedges_g_change(0.4, 1, 20, cohen_d_change_type = "change_score",
                                               pre_post_to_smd = "morris_dz"))
   expect_true(is.na(g1$d))
-  expect_true(is.na(b(cohen_d_change = "abc", n_exp = 20, n_nexp = 20)$d))
+  # a statistic given as text stops the call, naming it (lot 4 of 2.0.2, answer 1 = A of 2026-12-04; it gave NA)
+  expect_error(b(cohen_d_change = "abc", n_exp = 20, n_nexp = 20),
+               "the 'cohen_d_change' argument must be numeric, and it was given as text ('abc')", fixed = TRUE)
   expect_error(es_from_cohen_d_change(0.4, "20", 20, cohen_d_change_type = "change_score"),
                "n_exp")
   # a scalar recycled over vector sizes, row by row

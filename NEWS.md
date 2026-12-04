@@ -1,11 +1,11 @@
 # metaConvert (development version)
-- Added input columns for a d, g or mean difference comparing changes between groups
-- Added the U and p-value of a Mann-Whitney test comparing changes between groups
+- Added input columns for a d, g, mean difference, Mann-Whitney U or p-value comparing changes
 - Added reverse_user_es_crude and reverse_user_es_adj to reverse an effect size entered by the user
 - Improved the checks of summary() by using the group sizes of each conversion method
 - Improved the checks comparing the effect sizes that different methods give for one row
 - Improved the guidance of summary() for rows where adding columns would give no estimate
 - Rewrote the help pages and the Psychometrics vignette in plainer language
+- Conversion functions called directly now refuse numbers given as text or factors
 
 # metaConvert 2.0.1
 - Added McDonald's omega, the standard error of measurement and functions for reliability meta-analyses

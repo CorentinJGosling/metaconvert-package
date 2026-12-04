@@ -321,6 +321,12 @@ es_from_cohen_d_change <- function(cohen_d_change, n_exp, n_nexp, cohen_d_change
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    pre_post_to_smd = "cooper",
                                    reverse_cohen_d_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("cohen_d_change", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_cohen_d_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -421,6 +427,12 @@ es_from_hedges_g_change <- function(hedges_g_change, n_exp, n_nexp, cohen_d_chan
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                     pre_post_to_smd = "cooper",
                                     reverse_hedges_g_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("hedges_g_change", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_hedges_g_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -548,6 +560,12 @@ es_from_md_change_se <- function(md_change, md_change_se, n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  pre_post_to_smd = "cooper",
                                  reverse_md_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("md_change", "md_change_se", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp",
+                        "r_pre_post_exp", "r_pre_post_nexp"), environment(), "es_from_md_change_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -644,6 +662,13 @@ es_from_md_change_ci <- function(md_change, md_change_ci_lo, md_change_ci_up, n_
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  pre_post_to_smd = "cooper",
                                  reverse_md_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("md_change", "md_change_ci_lo", "md_change_ci_up", "n_exp", "n_nexp", "mean_change_exp",
+                        "mean_change_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_md_change_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -743,6 +768,12 @@ es_from_md_change_pval <- function(md_change, md_change_pval, n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    pre_post_to_smd = "cooper",
                                    reverse_md_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("md_change", "md_change_pval", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp",
+                        "r_pre_post_exp", "r_pre_post_nexp"), environment(), "es_from_md_change_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)

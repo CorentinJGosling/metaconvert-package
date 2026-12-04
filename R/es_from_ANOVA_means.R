@@ -77,6 +77,12 @@
 es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              smd_denom = "pooled", reverse_means) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_exp", "mean_sd_exp", "mean_nexp", "mean_sd_nexp", "n_exp",
+                        "n_nexp"), environment(), "es_from_means_sd")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -98,7 +104,7 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
                            n_exp = n_exp, n_nexp = n_nexp), n_row, "es_from_means_sd")
   list2env(.a, environment())
   if (missing(reverse_means)) reverse_means <- rep(FALSE, n_row)
-  reverse_means[is.na(reverse_means)] <- FALSE
+  reverse_means <- .read_flag_argument(reverse_means, "reverse_means", "es_from_means_sd")
   if (length(reverse_means) == 1) reverse_means = c(rep(reverse_means, n_row))
   if (length(reverse_means) != n_row) stop("The length of the 'reverse_means' argument is incorrectly specified.")
 
@@ -275,6 +281,12 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              smd_denom = "pooled", reverse_means, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_exp", "mean_se_exp", "mean_nexp", "mean_se_nexp", "n_exp", "n_nexp",
+                        "n_sample"), environment(), "es_from_means_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -293,7 +305,7 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
     n_exp <- .one$n_exp; n_nexp <- .one$n_nexp
   }
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
-  reverse_means[is.na(reverse_means)] <- FALSE
+  reverse_means <- .read_flag_argument(reverse_means, "reverse_means", "es_from_means_se")
 
   # A negative SE is impossible, and under smd_denom = "glass" the control SD it
   # becomes is DIVIDED by, so it sign-flipped the Glass delta beside a healthy positive
@@ -383,6 +395,12 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' )
 es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, n_nexp,
                                     smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_means) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_exp", "mean_nexp", "mean_sd_pooled", "n_exp",
+                        "n_nexp"), environment(), "es_from_means_sd_pooled")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -392,7 +410,7 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
                           "smd_to_cor", "smd_var", "reverse_means"),
                         environment(), "es_from_means_sd_pooled")
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
-  reverse_means[is.na(reverse_means)] <- FALSE
+  reverse_means <- .read_flag_argument(reverse_means, "reverse_means", "es_from_means_sd_pooled")
   if (length(reverse_means) == 1) reverse_means = c(rep(reverse_means, length(mean_exp)))
   if (length(reverse_means) != length(mean_exp)) stop("The length of the 'reverse_means' argument is incorrectly specified.")
 
@@ -495,6 +513,12 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
                              smd_var = "borenstein", smd_denom = "pooled",
                              max_asymmetry = 10,
                              reverse_means) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_exp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_nexp", "mean_ci_lo_nexp",
+                        "mean_ci_up_nexp", "n_exp", "n_nexp"), environment(), "es_from_means_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -504,7 +528,7 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
                           "smd_to_cor", "smd_var", "smd_denom", "reverse_means"),
                         environment(), "es_from_means_ci")
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
-  reverse_means[is.na(reverse_means)] <- FALSE
+  reverse_means <- .read_flag_argument(reverse_means, "reverse_means", "es_from_means_ci")
 
   df_exp <- n_exp - 1
   df_nexp <- n_nexp - 1

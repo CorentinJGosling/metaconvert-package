@@ -277,7 +277,9 @@ PKG_ROOT <- .check_package_root()
 ## relances. Voir audit/2026-12-03-m1m2/CHANGES.md.
 ## M2, porte de 4 erreurs-types (2026-12-03, depart 904f8e2) : main 32230 (+16 : test-v202-m2.R), archived 7413,
 ## sims non relances. Voir audit/2026-12-03-m1m2/CHANGES.md, section 5.
-BASELINE <- c(main = 32230L, archived = 7413L, sims = 1880L)
+## Lot 4 de la 2.0.2, lecture des saisies en appel direct (2026-12-04, depart b1b4e75) : main 32256 (+26 :
+## test-v202-lot4-direct-inputs.R 25, et 1 ailleurs, non localisee), archived non relancee (avant tag).
+BASELINE <- c(main = 32256L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

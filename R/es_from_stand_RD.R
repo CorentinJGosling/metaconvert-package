@@ -72,6 +72,12 @@ es_from_rd_se <- function(rd, rd_se,
                           baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
                           reverse_rd) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rd", "rd_se", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_rd_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -99,7 +105,7 @@ es_from_rd_se <- function(rd, rd_se,
              n_controls = n_controls, n_sample = n_sample, reverse_rd = reverse_rd)
   .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_se")
   list2env(.a, environment())
-  reverse_rd[is.na(reverse_rd)] <- FALSE
+  reverse_rd <- .read_flag_argument(reverse_rd, "reverse_rd", "es_from_rd_se")
   # A risk difference is a difference of two probabilities, inside [-1, 1]: 15 (a
   # percentage typed for 0.15) gave an NNT of 0.067 that took 99.99% of the weight of a
   # measure = "nnt" pool (audit 2026-11-02b, B-03). es_from_rd_ci() and
@@ -240,6 +246,12 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
                           baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
                           reverse_rd) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rd", "rd_ci_lo", "rd_ci_up", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_rd_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -265,7 +277,7 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
              reverse_rd = reverse_rd)
   .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_ci")
   list2env(.a, environment())
-  reverse_rd[is.na(reverse_rd)] <- FALSE
+  reverse_rd <- .read_flag_argument(reverse_rd, "reverse_rd", "es_from_rd_ci")
 
   rd_se <- .ci_width(rd_ci_lo, rd_ci_up) / (2 * qnorm(.975))
 
@@ -342,6 +354,12 @@ es_from_rd_pval <- function(rd, rd_pval,
                             baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls, n_sample,
                             reverse_rd) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rd", "rd_pval", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_rd_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # The direction is the risk difference's, so the flag is that of the 'rd' column (maintainer,
   # QH9 of the broad audit of 59f8bb0, hF-04; reverse_rd_pval is gone).
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
@@ -368,7 +386,7 @@ es_from_rd_pval <- function(rd, rd_pval,
              reverse_rd = reverse_rd)
   .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_pval")
   list2env(.a, environment())
-  reverse_rd[is.na(reverse_rd)] <- FALSE
+  reverse_rd <- .read_flag_argument(reverse_rd, "reverse_rd", "es_from_rd_pval")
 
   rd_pval <- .pval_or_na(rd_pval)  # p <= 0 or p >= 1: no finite se, see .pval_or_na()
   z_rd <- qnorm(rd_pval / 2, lower.tail = FALSE)

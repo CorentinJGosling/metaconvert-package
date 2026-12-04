@@ -4495,6 +4495,48 @@
     }
   }
 
+  # V71: a U further from n_exp x n_nexp / 2 than the z or the p-value of the same test allows (lot 4 of
+  # 2.0.2, yG-02, the maintainer's answer (c) of 2026-12-04). A Wilcoxon W of SPSS (the sum of the ranks of
+  # the smaller group, of the group named last at equal sizes) entered as U passes V69 when that group has
+  # the lower ranks, and gives a wrong |z|. On a row that also gives the z or the p-value of the test, the
+  # U is named when its distance from n_exp n_nexp / 2, less the rounding of its printing, exceeds the
+  # distance the other statistic allows (|z| at the end of its rounding farther from 0, times the SD of U
+  # without the tie correction) by more than 0.5 SD of U. Ties and the continuity correction can only make
+  # the printed |z| larger or move U by 0.5, so a correct pair never crosses it: 0 of 2000 correct pairs
+  # named in each of 72 cells (SPSS's U with its Z or p, R's W with its p, normal, 5-point and
+  # zero-inflated binary scores, 5 to 100 per group, d 0 to 1; audit/2026-11-30-v202/lot4/20_w_grid.txt,
+  # the one setting tried). It sees a W that overstates |z|, not one that understates it, and not a W of a
+  # group much smaller than the other (5 against 50). A p-value printed as a bound gives no distance. Data
+  # kept: the U or the other statistic is wrong, and which one is not known.
+  for (st71 in list(c(u = "mann_whitney_u", z = "mann_whitney_z", p = "mann_whitney_pval"),
+                    c(u = "mann_whitney_u_change", z = "mann_whitney_z_change",
+                      p = "mann_whitney_pval_change"))) {
+    if (!st71[["u"]] %in% colnames(x)) next
+    u71 <- num69(st71[["u"]]); z71 <- num69(st71[["z"]]); p71 <- num69(st71[["p"]])
+    s71 <- sqrt(ne69 * nn69 * (ne69 + nn69 + 1) / 12)
+    ok71 <- is.finite(u71) & is.finite(ne69) & is.finite(nn69) & ne69 > 0 & nn69 > 0 &
+      u71 >= 0 & u71 <= ne69 * nn69 & is.finite(s71) & s71 > 0
+    a_u71 <- abs(u71 - ne69 * nn69 / 2) - .print_pad_vec(u71)
+    z_from_z71 <- ifelse(is.finite(z71), abs(z71) + .print_pad_vec(z71), NA_real_)
+    p_read71 <- is.finite(p71) & p71 > 0 & p71 < 1 & !.pval_is_bound(p71)
+    pp71 <- ifelse(p_read71, pmax(p71 - .mann_whitney_p_pad(p71), 1e-300), NA_real_)
+    z_from_p71 <- ifelse(p_read71, stats::qnorm(pp71 / 2, lower.tail = FALSE), NA_real_)
+    z_other71 <- pmax(z_from_z71, z_from_p71, na.rm = TRUE)
+    hit71 <- which(ok71 & is.finite(z_other71) & (a_u71 - z_other71 * s71) / s71 > 0.5)
+    for (i in hit71) {
+      src <- if (is.finite(z_from_z71[i]) && (!is.finite(z_from_p71[i]) || z_from_z71[i] >= z_from_p71[i])) {
+        sprintf("'%s' = %s", st71[["z"]], fmt69(z71[i]))
+      } else sprintf("'%s' = %s", st71[["p"]], fmt69(p71[i]))
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[UNUSUAL] '%s' = %s is further from n_exp x n_nexp / 2 = %s than %s allows: |z| = %.2f from ",
+        "the U, %.2f from the other statistic. A Wilcoxon W of SPSS (the sum of the ranks of one group) ",
+        "entered as U gives such a gap: U = W - n (n + 1) / 2, n the size of the group whose ranks are summed"),
+        st71[["u"]], fmt69(u71[i]), fmt69(ne69[i] * nn69[i] / 2), src,
+        abs(u71[i] - ne69[i] * nn69[i] / 2) / s71[i],
+        if (grepl("_pval", src, fixed = TRUE)) stats::qnorm(p71[i] / 2, lower.tail = FALSE) else abs(z71[i])))
+    }
+  }
+
   # The standard error of md_change, read by V70 and by M2 below (2.0.2, the music-therapy audit of
   # 2026-12-03; gate decided by the maintainer on 2026-12-03): its SE, else its interval (t with
   # N - 2 df, else 1.96), else its p-value (a bound such as 0.001 gives none). A difference of the

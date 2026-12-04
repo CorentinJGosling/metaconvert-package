@@ -97,6 +97,12 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                                                     pre_post_to_smd = "bonett",
                                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                     reverse_means_pre_post) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_sd_exp", "mean_sd_exp", "n_exp",
+                        "r_pre_post_exp"), environment(), "es_from_means_sd_pre_post_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   # Every per-row argument, the reverse flag and the method arguments included, is
@@ -115,7 +121,8 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   )
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
-  reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
+  reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
+                                                "es_from_means_sd_pre_post_single_group")
   if (length(reverse_means_pre_post) == 1) reverse_means_pre_post <- c(rep(reverse_means_pre_post, length(mean_pre_exp)))
   if (length(reverse_means_pre_post) != length(mean_pre_exp)) stop("The length of the 'reverse_means_pre_post' argument is incorrectly specified.")
 
@@ -341,6 +348,12 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                                                     pre_post_to_smd = "bonett",
                                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                     reverse_means_pre_post) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_se_exp", "mean_se_exp", "n_exp",
+                        "r_pre_post_exp"), environment(), "es_from_means_se_pre_post_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
@@ -356,7 +369,8 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   )
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
-  reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
+  reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
+                                                "es_from_means_se_pre_post_single_group")
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_pre_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
@@ -476,6 +490,13 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                     max_asymmetry = 10,
                                                     reverse_means_pre_post) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp", "mean_ci_lo_exp",
+                        "mean_ci_up_exp", "n_exp",
+                        "r_pre_post_exp"), environment(), "es_from_means_ci_pre_post_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
@@ -485,7 +506,8 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                         environment(), "es_from_means_ci_pre_post_single_group")
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
-  reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
+  reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
+                                                "es_from_means_ci_pre_post_single_group")
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_pre_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
@@ -599,6 +621,12 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
                                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                  pre_post_to_smd = "cooper",
                                                  reverse_mean_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_change_exp", "mean_change_sd_exp", "n_exp",
+                        "r_pre_post_exp"), environment(), "es_from_mean_change_sd_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   # every per-row argument recycled first: the zero baseline slots below are sized from
@@ -607,7 +635,8 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
                           "smd_to_cor", "smd_var", "pre_post_to_smd", "reverse_mean_change"),
                         environment(), "es_from_mean_change_sd_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
-  reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
+  reverse_mean_change <- .read_flag_argument(reverse_mean_change, "reverse_mean_change",
+                                             "es_from_mean_change_sd_single_group")
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
@@ -703,6 +732,12 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
                                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                  pre_post_to_smd = "cooper",
                                                  reverse_mean_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_change_exp", "mean_change_se_exp", "n_exp",
+                        "r_pre_post_exp"), environment(), "es_from_mean_change_se_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
@@ -710,7 +745,8 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
                           "smd_to_cor", "smd_var", "pre_post_to_smd", "reverse_mean_change"),
                         environment(), "es_from_mean_change_se_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
-  reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
+  reverse_mean_change <- .read_flag_argument(reverse_mean_change, "reverse_mean_change",
+                                             "es_from_mean_change_se_single_group")
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
@@ -813,6 +849,12 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
                                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                  pre_post_to_smd = "cooper",
                                                  reverse_mean_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp", "n_exp",
+                        "r_pre_post_exp"), environment(), "es_from_mean_change_ci_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
@@ -821,7 +863,8 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
                           "pre_post_to_smd", "reverse_mean_change"),
                         environment(), "es_from_mean_change_ci_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
-  reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
+  reverse_mean_change <- .read_flag_argument(reverse_mean_change, "reverse_mean_change",
+                                             "es_from_mean_change_ci_single_group")
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
@@ -925,6 +968,12 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
                                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                    pre_post_to_smd = "cooper",
                                                    reverse_mean_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_change_exp", "mean_change_pval_exp", "n_exp",
+                        "r_pre_post_exp"), environment(), "es_from_mean_change_pval_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   # every per-row argument recycled before qt() can recycle the p-value silently
@@ -933,7 +982,8 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
                           "smd_to_cor", "smd_var", "pre_post_to_smd", "reverse_mean_change"),
                         environment(), "es_from_mean_change_pval_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
-  reverse_mean_change[is.na(reverse_mean_change)] <- FALSE
+  reverse_mean_change <- .read_flag_argument(reverse_mean_change, "reverse_mean_change",
+                                             "es_from_mean_change_pval_single_group")
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_change_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
 
@@ -1045,10 +1095,15 @@ es_from_paired_t_single_group <- function(paired_t_exp, n_exp, r_pre_post_exp = 
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_paired_t) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_t_exp", "n_exp", "r_pre_post_exp"), environment(), "es_from_paired_t_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (missing(reverse_paired_t)) reverse_paired_t <- rep(FALSE, length(paired_t_exp))
-  reverse_paired_t[is.na(reverse_paired_t)] <- FALSE
+  reverse_paired_t <- .read_flag_argument(reverse_paired_t, "reverse_paired_t", "es_from_paired_t_single_group")
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(paired_t_exp))
   r_pre_post_exp[is.na(r_pre_post_exp)] <- 0.8
   # A scalar reverse_paired_t (the natural "no row is reversed" call) made

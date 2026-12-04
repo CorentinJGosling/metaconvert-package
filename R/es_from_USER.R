@@ -2467,6 +2467,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 n_measurements, icc_type,
                                 measure, user_es_measure_crude,
                                 reverse_user_es_crude) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("user_es_crude", "user_se_crude", "user_ci_lo_crude", "user_ci_up_crude", "n_exp", "n_nexp",
+                        "n_sample", "n_cases", "n_controls", "baseline_risk", "small_margin_prop", "sd_iv",
+                        "unit_increase_iv", "n_measurements"), environment(), "es_from_user_crude")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -3192,6 +3199,14 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               n_measurements, icc_type,
                               measure, user_es_measure_adj,
                               reverse_user_es_adj) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("user_es_adj", "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj", "n_exp", "n_nexp",
+                        "n_sample", "n_cases", "n_controls", "baseline_risk", "small_margin_prop", "sd_iv",
+                        "unit_increase_iv", "cov_outcome_r", "n_cov_ancova",
+                        "n_measurements"), environment(), "es_from_user_adj")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
