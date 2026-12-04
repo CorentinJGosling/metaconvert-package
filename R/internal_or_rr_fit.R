@@ -53,7 +53,7 @@
 
 .fit_rec <- function(kind, est, est_log = FALSE, lo = NA_real_, lo_log = FALSE,
                      up = NA_real_, up_log = FALSE, se = NA_real_, stat = NA_real_,
-                     route = NA_character_) {
+                     route = NA_character_, rev = FALSE) {
   n <- length(est)
   f <- function(x) if (length(x) == n) x else rep_len(x, n)
   lo <- f(as.numeric(lo)); lo_log <- f(as.logical(lo_log))
@@ -69,7 +69,8 @@
   }
   list(n = n, kind = f(kind), est = f(as.numeric(est)), est_log = f(as.logical(est_log)),
        lo = lo, lo_log = lo_log, up = up, up_log = up_log,
-       se = f(as.numeric(se)), stat = f(as.numeric(stat)), route = route[1])
+       se = f(as.numeric(se)), stat = f(as.numeric(stat)), route = route[1],
+       rev = f(as.logical(rev) %in% TRUE))
 }
 
 # set a record for the next core call; returns the previous one, to restore on exit
@@ -101,12 +102,12 @@
 
 # a user ratio as entered: on the log scale when typed as a log, its interval when both
 # bounds are given and apart, else its standard error (always on the log scale)
-.fit_rec_user <- function(entered, es, lo, up, se) {
+.fit_rec_user <- function(entered, es, lo, up, se, rev = FALSE) {
   is_log <- entered %in% c("logor", "logrr")
   has_ci <- is.finite(lo) & is.finite(up) & lo != up
   .fit_rec(ifelse(has_ci, "ci", "se"), est = es, est_log = is_log,
            lo = ifelse(has_ci, lo, NA_real_), lo_log = is_log,
-           up = ifelse(has_ci, up, NA_real_), up_log = is_log, se = se)
+           up = ifelse(has_ci, up, NA_real_), up_log = is_log, se = se, rev = rev)
 }
 
 # one row of a record, as the list handed to .or_to_rr() / .rr_to_or()
@@ -115,7 +116,7 @@
     list(kind = rec$kind[i], est = rec$est[i], est_log = isTRUE(rec$est_log[i]),
          lo = rec$lo[i], lo_log = isTRUE(rec$lo_log[i]),
          up = rec$up[i], up_log = isTRUE(rec$up_log[i]),
-         se = rec$se[i], stat = rec$stat[i])
+         se = rec$se[i], stat = rec$stat[i], rev = isTRUE(rec$rev[i]))
   })
 }
 
@@ -232,6 +233,15 @@
   w_lo <- if (ci) .fit_win(fit$lo, fit$lo_log, .fit_pad(fit$lo)) else c(NA_real_, NA_real_)
   w_up <- if (ci) .fit_win(fit$up, fit$up_log, .fit_pad(fit$up)) else c(NA_real_, NA_real_)
   if (anyNA(w_est) && ci && !anyNA(w_lo) && !anyNA(w_up)) w_est <- c(w_lo[1], w_up[2])
+  # A value the user printed in the other direction (reverse_user_es_crude / _adj, the
+  # maintainer's answer to wB-01 of the verification of 2026-12-04): the route reads 1/x and
+  # the windows are those of the values as printed, carried through 1/x, so the reversed
+  # ratio keeps the precision of its printing. The lower bound of the ratio is 1/(the upper
+  # bound printed), and a window that reaches 0 has no upper limit once inverted.
+  if (isTRUE(fit$rev)) {
+    inv <- function(w) if (anyNA(w)) w else c(1 / w[2], if (w[1] > 0) 1 / w[1] else Inf)
+    return(list(est = inv(w_est), lo = inv(w_up), up = inv(w_lo)))
+  }
   list(est = w_est, lo = w_lo, up = w_up)
 }
 

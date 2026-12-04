@@ -279,7 +279,12 @@ PKG_ROOT <- .check_package_root()
 ## sims non relances. Voir audit/2026-12-03-m1m2/CHANGES.md, section 5.
 ## Lot 4 de la 2.0.2, lecture des saisies en appel direct (2026-12-04, depart b1b4e75) : main 32256 (+26 :
 ## test-v202-lot4-direct-inputs.R 25, et 1 ailleurs, non localisee), archived non relancee (avant tag).
-BASELINE <- c(main = 32256L, archived = 7413L, sims = 1880L)
+## Correction du 2026-12-04 (ronde courte w) : le lot 4 donnait 32255 et non 32256 (le bloc reepingle de
+## test-change-d-routes.R passe de 11 a 17 reussites, +6 et non +7 ; rien n'etait perdu). Ronde courte w (depart
+## ff80ca4) : main 32325 (+70 : test-audit-2026-12-04-w.R 66, test-v202-reverse-user.R 510 -> 514), sims 1879 +
+## l'echec de fraicheur (la sentinelle de l'etude 10 passe), archived non relancee (avant tag). La suite ecrit
+## maintenant les reussites par bloc : audit/2026-12-04-ronde-w/suites/suite_main_blocks.csv.
+BASELINE <- c(main = 32325L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

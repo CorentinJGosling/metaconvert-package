@@ -2091,7 +2091,11 @@ pool_arms <- function(x,
   # and r = Cov / (S_pre S_post) with the Cochrane SDs. Every arm must report its n, pre
   # and post means and SDs and r; otherwise r stays NA (named in the warning). Setting
   # it to NA in every case let convert_df() assume 0.8 and say the user gave none
-  # (audit 2026-11-02, G-08).
+  # (audit 2026-11-02, G-08). A correlation of 1 or -1 is not read: convert_df() sets it to
+  # missing (V64, a perfect correlation gives the change an SE of 0 or the double of the SD), so
+  # the composite r is NA and named, and the row takes the r_pre_post of convert_df(). Read as
+  # it stands, an arm at r = -1 doubled the SE of the pooled row without a word (wC-04 of the
+  # verification of 2026-12-04).
   r_col <- paste0("r_pre_post_", side)
   if (r_col %in% colnames(grp)) {
     n_j <- .get_col(grp, n_col)
@@ -2099,7 +2103,7 @@ pool_arms <- function(x,
     s0 <- .get_col(grp, paste0("mean_pre_sd_", side)); s1 <- .get_col(grp, paste0("mean_sd_", side))
     r_j <- suppressWarnings(as.numeric(grp[[r_col]]))
     inp <- cbind(n_j, m0, m1, s0, s1, r_j)
-    if (nrow(grp) >= 2 && all(is.finite(inp)) && all(n_j >= 2) && all(abs(r_j) <= 1)) {
+    if (nrow(grp) >= 2 && all(is.finite(inp)) && all(n_j >= 2) && all(abs(r_j) < 1)) {
       N <- sum(n_j)
       M0 <- sum(n_j * m0) / N; M1 <- sum(n_j * m1) / N
       S0 <- .pool_sd_cochrane_multi(n_j, s0, m0)

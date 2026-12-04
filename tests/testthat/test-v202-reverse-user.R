@@ -8,6 +8,12 @@
 # reliability coefficient and a standard error of measurement have no direction: the flag is left
 # without effect, with an [INFO] note and a route warning. A blank label follows the measure
 # requested. pool_arms() is unchanged (the pin below). Every block fails on a6d0d89.
+# Re-pinned on 2026-12-04 (wB-01 of the verification of that day, the maintainer's answer): a
+# risk difference, an NNT, an odds ratio or a risk ratio is reversed BEFORE its conversion, so
+# its conversions at a baseline risk give what the value typed in the package's direction gives
+# (RR 1.5 for an RD of 0.10 exposed minus control beside baseline_risk = 0.2, where reversing the
+# output gave 2.0); the other types keep the mirror of the output, the same thing for their
+# conversions. The native reverse_* flags keep the reversal of the output (way (b)).
 skip_on_cran()
 
 q <- function(e) suppressWarnings(suppressMessages(e))
@@ -45,15 +51,30 @@ test_that("a value entered reversed gives the mirror of every estimate, kept or 
     list(type = "logor", es = log(2.5), se = .3, m = "or"), list(type = "rr", es = 1.8, lo = 1.1, up = 2.9, m = "rr"),
     list(type = "hr", es = .7, lo = .5, up = .98, m = "hr"), list(type = "irr", es = 1.5, lo = 1.1, up = 2, m = "irr"),
     list(type = "dw", es = .6, se = .15, m = "dw"), list(type = "mdw", es = 2, se = .5, m = "mdw"))
+  binary <- c("or", "logor", "rr", "logrr", "rd", "nnt")
   for (cc in cases) {
-    one <- function(rev) q(es_from_user_crude(
-      user_es_original_measure_crude = cc$type, user_es_crude = cc$es,
+    one <- function(rev, es = cc$es, lo = cc$lo, up = cc$up) q(es_from_user_crude(
+      user_es_original_measure_crude = cc$type, user_es_crude = es,
       user_se_crude = if (is.null(cc$se)) NA else cc$se,
-      user_ci_lo_crude = if (is.null(cc$lo)) NA else cc$lo, user_ci_up_crude = if (is.null(cc$up)) NA else cc$up,
+      user_ci_lo_crude = if (is.null(lo)) NA else lo, user_ci_up_crude = if (is.null(up)) NA else up,
       n_exp = 40, n_nexp = 40, n_sample = 80, baseline_risk = .3,
       user_es_target_measure_crude = cc$m, reverse_user_es_crude = rev))
     lab <- paste(cc$type, "->", cc$m)
-    expect_gt(mirror_ok(one(FALSE), one(TRUE), info = lab), 0)
+    if (!cc$type %in% binary) {
+      expect_gt(mirror_ok(one(FALSE), one(TRUE), info = lab), 0)
+      next
+    }
+    # a binary value: what the value typed in the package's direction gives, every column
+    f <- if (cc$type %in% c("or", "rr")) function(v) 1 / v else function(v) -v
+    pk <- one(FALSE, es = f(cc$es), lo = if (is.null(cc$up)) NULL else f(cc$up),
+              up = if (is.null(cc$lo)) NULL else f(cc$lo))
+    b <- one(TRUE)
+    for (e in est_cols(pk)) {
+      for (v in paste0(e, c("", "_se", "_ci_lo", "_ci_up"))) {
+        if (v %in% names(pk)) expect_equal(b[[v]], pk[[v]], tolerance = 1e-10, info = paste(lab, v))
+      }
+    }
+    expect_true(any(is.finite(b[[est_cols(b)[1]]])), info = lab)
   }
   # the adjusted route reads its own flag
   a <- q(es_from_user_adj(user_es_original_measure_adj = "d", user_es_adj = .5, user_se_adj = .2,
@@ -74,7 +95,14 @@ test_that("a ratio becomes 1/x, a proportion 1 - p, as the native flags give the
   expect_equal(exp(c(u$logor_ci_lo, u$logor_ci_up)), 1 / c(5.2, 1.2), tolerance = 1e-12)
   nat <- q(es_from_or_ci(or = 2.5, or_ci_lo = 1.2, or_ci_up = 5.2, baseline_risk = .3, n_exp = 40,
                          n_nexp = 40, reverse_or = TRUE))
-  for (e in c("logor", "rd", "nnt")) expect_equal(u[[e]], nat[[e]], tolerance = 1e-10, info = e)
+  expect_equal(u$logor, nat$logor, tolerance = 1e-10)
+  # its risk difference and NNT at the baseline risk are those of the odds ratio 1/2.5 typed in the
+  # package's direction (wB-01 of 2026-12-04): the native reverse_or reverses its output, which is
+  # not the same thing at a baseline risk (way (b) of the maintainer, the 2.0.1 behaviour kept)
+  pk <- q(es_from_or_ci(or = 1 / 2.5, or_ci_lo = 1 / 5.2, or_ci_up = 1 / 1.2, baseline_risk = .3,
+                        n_exp = 40, n_nexp = 40))
+  for (e in c("logor", "rd", "nnt")) expect_equal(u[[e]], pk[[e]], tolerance = 1e-10, info = e)
+  expect_false(isTRUE(all.equal(u$rd, nat$rd)))
   # a risk difference: the native es_from_rd_se() with reverse_rd
   u <- q(es_from_user_crude(user_es_original_measure_crude = "rd", user_es_crude = -.1, user_se_crude = .04,
                             user_es_target_measure_crude = "rd", reverse_user_es_crude = TRUE))
@@ -163,17 +191,30 @@ test_that("the flag is read like the other logical arguments, and recycled", {
 })
 
 test_that("the checks after the computation read a reversed value in the direction the route returns it", {
-  # B5: the side of the NNT bound is read before the reversal, as for a native route
+  # B5 reads the NNT the route returns (re-pinned on 2026-12-04, wB-02): the value is reversed
+  # before its conversion, so the user routes are not in the map of the native reversals
   expect_equal(.route_reversed(c("user_input_crude", "user_input_adj", "user_input_crude"),
                                data.frame(reverse_user_es_crude = c(TRUE, FALSE, FALSE),
                                           reverse_user_es_adj = c(FALSE, TRUE, NA)), 1:3),
-               c(TRUE, TRUE, FALSE))
+               c(FALSE, FALSE, FALSE))
+  # an NNT of 2 printed the other way is an NNH of 2, a risk of 0.8 among the exposed beside a
+  # baseline risk of 0.3: possible (harm floor 1 / 0.7), so no B5; it was read as a benefit of 2
+  # below the floor 1 / 0.3 and called [INVALID]
   x <- data.frame(user_es_original_measure_crude = "nnt", user_es_crude = 2, user_ci_lo_crude = 1.5,
                   user_ci_up_crude = 3, baseline_risk = .3, n_exp = 50, n_nexp = 50,
                   reverse_user_es_crude = TRUE)
   r <- q(summary(convert_df(x, measure = "nnt", verbose = FALSE), flags = TRUE))
   expect_equal(r$es_crude, -2)
-  expect_match(r$flags_crude, "[INVALID] Minimum possible NNT = 3.3", fixed = TRUE)
+  expect_false(grepl("Minimum possible NNT", r$flags_crude, fixed = TRUE))
+  # beside a baseline risk of 0.7 the same NNH needs a risk of 1.2 among the exposed: [INVALID],
+  # as the value typed in the package's direction (-2) gets it
+  r <- q(summary(convert_df(transform(x, baseline_risk = .7), measure = "nnt", verbose = FALSE),
+                 flags = TRUE))
+  r0 <- q(summary(convert_df(transform(x, baseline_risk = .7, user_es_crude = -2, user_ci_lo_crude = -3,
+                                       user_ci_up_crude = -1.5, reverse_user_es_crude = FALSE),
+                             measure = "nnt", verbose = FALSE), flags = TRUE))
+  expect_match(r$flags_crude, "[INVALID] Minimum possible NNT", fixed = TRUE)
+  expect_match(r0$flags_crude, "[INVALID] Minimum possible NNT", fixed = TRUE)
   # the twin of an entered mean difference (the note of bA-02 is written only where a route gives
   # the value back): md 3 entered reversed beside means giving -3
   x <- data.frame(mean_exp = 10, mean_nexp = 13, mean_sd_exp = 2, mean_sd_nexp = 6, n_exp = 20, n_nexp = 60,

@@ -1584,7 +1584,9 @@
 }
 
 # The direction of a value entered by the user (reverse_user_es_crude / _adj, 2.0.2, the
-# maintainer's answers of 2026-12-03). Applied to the output, as a native route applies its
+# maintainer's answers of 2026-12-03). For the binary types the value is reversed before its
+# conversion (.user_rev_input(), wB-01 of 2026-12-04); for the others the reversal is applied
+# to the output, as a native route applies its
 # reverse_* (es_from_or_se() reverses logor, logrr, rd, nnt after its conversions): the route
 # computes on the values as printed, which the rebuilt 2x2 table of a ratio and the notes read,
 # and every estimate it returns is then reversed by its column. A difference, a correlation and a
@@ -1616,6 +1618,37 @@
     }
   }
   res
+}
+
+# A risk difference, an NNT, an odds ratio or a risk ratio printed in the other direction is
+# reversed BEFORE its conversion (the maintainer's answer to wB-01 of the verification of
+# 2026-12-04). Its conversions read a baseline risk (rd and nnt to or and rr, or and rr to rd
+# and nnt) or rebuild a 2x2 table at the group sizes (or to rr, rr to or), and neither is odd:
+# an RD of 0.10 exposed minus control beside baseline_risk = 0.2 is a risk of 0.3 among the
+# exposed, RR 1.5, where converting 0.10 as printed then reversing the output gave RR 2.0 and
+# a standard error of the log RR three times too large. The value becomes -x (1/x for a ratio
+# on its natural scale), and the 2x2 reconstruction reads the windows of the values as printed
+# carried through 1/x (.fit_rec_user(rev = ), .fit_windows()), so a reversed ratio keeps the
+# precision of its printing. The other types keep the reversal of the output, which is the
+# same thing for their conversions (d, g, md, r, z and the log odds ratio among themselves).
+# @noRd
+.user_rev_input_types <- c("or", "logor", "rr", "logrr", "rd", "nnt")
+.user_rev_input <- function(rev, has_known_type, orig_type) {
+  (rev %in% TRUE) & has_known_type & orig_type %in% .user_rev_input_types
+}
+.user_rev_value <- function(v, orig_type, rows) {
+  k <- which(rows)
+  v[k] <- ifelse(orig_type[k] %in% c("or", "rr"), 1 / v[k], -v[k])
+  v
+}
+# the interval handed back on the entered measure, reversed with the value (on the log scale
+# for a ratio, so -x there too)
+.user_rev_pres <- function(pres, rows) {
+  k <- which(rows)
+  if (!length(k)) return(pres)
+  lo <- pres$lo[k]; up <- pres$up[k]
+  pres$lo[k] <- -up; pres$up[k] <- -lo
+  pres
 }
 
 # The rows whose flag is set beside a type without direction (a reliability coefficient or a
@@ -2053,6 +2086,11 @@
       cov_ok <- is.finite(cov_r) & abs(cov_r) < 1
       df_md <- n_exp_md + n_nexp_md - 2 - q_adj
       no_df_md <- adj_scope & (q_adj < 0 | (!is.na(df_md) & df_md <= 0))
+      # An adjusted md of a model without residual df gives no estimate at all, its md, SE and
+      # interval included, as the ancova_md + ancova_md_se columns give none
+      # (.blank_ancova_md_no_df(), A-01 of 2026-11-02): kept, it was pooled under md without a
+      # word (wB-03 of the verification of 2026-12-04, the maintainer's answer to its question 2)
+      md_tgt <- !is.null(target) && target %in% c("md", "mdw")
       # The degrees of freedom any two groups of the row give: those of its groups (entered, or
       # one beside n_sample), else n_sample - 2 - q, since two groups entered beside n_sample add
       # up to it. A model without residual df, and Hedges' correction on 1 df or less under g,
@@ -2073,12 +2111,13 @@
       miss_md <- .user_missing_cols(n_exp = n_exp_md, n_nexp = n_nexp_md)
       miss_md <- ifelse(is.na(n_exp_md) & is.na(n_nexp_md) & is.finite(ns_md) & ns_md > 0, "n_exp", miss_md)
       md_why <- list(
-        reason = ifelse(!conv_v, NA_character_,
+        reason = ifelse(md_tgt & no_df_md, "no_residual_df",
+                 ifelse(!conv_v, NA_character_,
                  ifelse(no_df_any, "no_residual_df",
                  ifelse(g_df1, "df_le_1",
                  ifelse(!can_convert, "no_arms",
                  ifelse(adj_scope & !cov_ok, "no_cov_outcome_r",
-                        NA_character_))))),
+                        NA_character_)))))),
         # (an adjusted md without its groups nor cov_outcome_r needs the three: eB-02 of the
         # verification of 2026-11-23, the groups added alone gave the next reason)
         needs = ifelse(conv_smd & (no_df_any | g_df1), NA_character_,
@@ -2095,6 +2134,12 @@
           "'n_cov_ancova' is negative or leaves no residual degrees of freedom (n_exp + n_nexp ",
           "- 2 - n_cov_ancova is 0 or less), as for 'ancova_md'."), sum(lost_md & no_df_md)),
           call. = FALSE)
+      }
+      if (md_tgt && any(no_df_md & !is.na(es_val))) {
+        warning(sprintf(paste0(
+          "%d user-entered adjusted mean difference(s) give no estimate: 'n_cov_ancova' is ",
+          "negative or leaves no residual degrees of freedom (n_exp + n_nexp - 2 - n_cov_ancova ",
+          "is 0 or less), as for 'ancova_md'."), sum(no_df_md & !is.na(es_val))), call. = FALSE)
       }
       if (any(lost_md & !no_df_md)) {
         warning(sprintf(paste0(
@@ -2125,8 +2170,8 @@
       }
       if (adj_scope && any(can_convert)) {
         # the d, g, r, z and log OR of the native route, on the rows with both groups (see
-        # above); its md columns are not read (the md entered is kept, and the md of a model
-        # without residual df is a decision of its own, QH2 of the broad audit, unanswered)
+        # above); its md columns are not read (the md entered is kept, but for a model without
+        # residual df, blanked below)
         anc <- es_from_ancova_md_se(ancova_md = ifelse(can_convert, es_val, NA_real_),
                                     ancova_md_se = ifelse(can_convert, se_val, NA_real_),
                                     cov_outcome_r = cov_r, n_cov_ancova = q_adj,
@@ -2135,6 +2180,9 @@
         for (v in .user_native_cols) {
           res_md[[v]] <- if (v %in% names(anc)) anc[[v]] else rep(NA_real_, len)
         }
+      }
+      if (any(no_df_md)) {
+        for (v in c("md", "md_se", "md_ci_lo", "md_ci_up")) res_md[[v]][no_df_md] <- NA_real_
       }
       res_md$mdw       <- res_md$md
       res_md$mdw_se    <- res_md$md_se
@@ -2882,6 +2930,10 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # missing, so that nothing is computed from it (a log of a ratio of 0, kA-01)
   es_conv <- replace(es_val, dom$out, NA_real_)
   se_conv <- replace(se_val, dom$out, NA_real_)
+  # a risk difference, an NNT, an odds ratio or a risk ratio printed in the other direction is
+  # reversed before its conversion (.user_rev_input(), wB-01 of 2026-12-04)
+  rev_in <- .user_rev_input(reverse_user_es_crude, has_known_type, orig_type)
+  es_conv <- .user_rev_value(es_conv, orig_type, rev_in)
   # what each branch says of a row it leaves without the measure requested, and the 2x2
   # tables the reconstruction refused (interfaces I-1 and I-2 of the audit of 2026-11-15)
   why <- list(reason = rep(NA_character_, len), needs = rep(NA_character_, len),
@@ -2899,7 +2951,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     converted <- withCallingHandlers(.mcv_remap_rows(.with_fit_rec(
       .fit_slot_of(es_type),
       .fit_rec_user(orig_entered[idx], user_es_crude[idx], user_ci_lo_crude[idx],
-                    user_ci_up_crude[idx], user_se_crude[idx]),
+                    user_ci_up_crude[idx], user_se_crude[idx], rev = rev_in[idx]),
       .dispatch_user_conversion(
       original_type = es_type,
       es_val = es_conv[idx], se_val = se_conv[idx],
@@ -2943,6 +2995,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   pres <- .user_preserved_ci(user_es_original_measure_crude,
                               user_ci_lo_crude, user_ci_up_crude,
                               es_val, se_val)
+  pres <- .user_rev_pres(pres, rev_in)
   for (es_type in unique(orig_type[has_known_type])) {
     prefixes <- .user_slot_prefixes(es_type)
     if (is.null(prefixes)) next
@@ -2979,8 +3032,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # under dw / gw the d / g columns that summary() reads carry the dw / gw computed
   res <- .user_within_mirror(nse$res, target)
   # the direction of the value entered: every estimate of the output reversed by its column
-  # (.user_reverse_output()); a type without direction keeps its value, and the route says so
-  res <- .user_reverse_output(res, reverse_user_es_crude, prop_to_es)
+  # (.user_reverse_output()), the binary types having been reversed before their conversion; a
+  # type without direction keeps its value, and the route says so
+  res <- .user_reverse_output(res, reverse_user_es_crude %in% TRUE & !rev_in, prop_to_es)
   .user_reverse_warn(reverse_user_es_crude, ifelse(typ$blank, target, typ$type), target, "crude")
   # the quantile of each interval the route built (interface I-A6), read by the CI-width check
   handed[nse$rec$row] <- FALSE
@@ -3578,6 +3632,10 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # missing (kA-01)
   es_conv <- replace(es_val, dom$out, NA_real_)
   se_conv <- replace(se_val, dom$out, NA_real_)
+  # See es_from_user_crude(): a binary value printed in the other direction is reversed before
+  # its conversion (wB-01 of 2026-12-04)
+  rev_in <- .user_rev_input(reverse_user_es_adj, has_known_type, orig_type)
+  es_conv <- .user_rev_value(es_conv, orig_type, rev_in)
   # See es_from_user_crude(): the reasons of the branches and the refused tables
   why <- list(reason = rep(NA_character_, len), needs = rep(NA_character_, len),
               df = rep(NA_real_, len))
@@ -3591,7 +3649,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     converted <- withCallingHandlers(.mcv_remap_rows(.with_fit_rec(
       .fit_slot_of(es_type),
       .fit_rec_user(orig_entered[idx], user_es_adj[idx], user_ci_lo_adj[idx],
-                    user_ci_up_adj[idx], user_se_adj[idx]),
+                    user_ci_up_adj[idx], user_se_adj[idx], rev = rev_in[idx]),
       .dispatch_user_conversion(
       original_type = es_type,
       es_val = es_conv[idx], se_val = se_conv[idx],
@@ -3636,6 +3694,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   pres <- .user_preserved_ci(user_es_original_measure_adj,
                               user_ci_lo_adj, user_ci_up_adj,
                               es_val, se_val)
+  pres <- .user_rev_pres(pres, rev_in)
   for (es_type in unique(orig_type[has_known_type])) {
     prefixes <- .user_slot_prefixes(es_type)
     if (is.null(prefixes)) next
@@ -3673,7 +3732,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   res <- .user_within_mirror(nse$res, target)
   # the direction of the value entered: every estimate of the output reversed by its column
   # (.user_reverse_output()); a type without direction keeps its value, and the route says so
-  res <- .user_reverse_output(res, reverse_user_es_adj, prop_to_es)
+  res <- .user_reverse_output(res, reverse_user_es_adj %in% TRUE & !rev_in, prop_to_es)
   .user_reverse_warn(reverse_user_es_adj, ifelse(typ$blank, target, typ$type), target, "adj")
   # See es_from_user_crude(): the quantile of each interval the route built (I-A6)
   handed[nse$rec$row] <- FALSE

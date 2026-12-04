@@ -139,7 +139,8 @@
     contingency_meta_cases <- .estimate_n_from_or_and_n_cases(
       or = or, var = logor_se^2,
       n_cases = n_cases, n_controls = n_controls,
-      n_exp = n_exp, n_nexp = n_nexp, search = FALSE
+      n_exp = n_exp, n_nexp = n_nexp, search = FALSE,
+      printed = fit   # the values as printed, for the snap of a ratio entered reversed
     )
 
     # Refuse the reconstruction when the two margins are equal, because the table is
@@ -187,7 +188,8 @@
     contingency_meta_exp <- .estimate_n_from_or_and_n_exp(
       or = or, var = logor_se^2, n_exp = n_exp, n_nexp = n_nexp,
       n_cases = n_cases, n_controls = n_controls, baseline_risk = baseline_risk,
-      search = FALSE   # as in the metaumbrella_cases branch (jI-04)
+      search = FALSE,   # as in the metaumbrella_cases branch (jI-04)
+      printed = fit
     )
 
     # Refuse the reconstruction when the two margins are equal, because the table is
@@ -401,7 +403,7 @@
 #'   incompatible, a cell would be non-positive, or the margins do not describe a
 #'   single 2x2 table. NULL means "fall through to the enumeration", never "fail".
 #' @noRd
-.solve_2x2_from_or <- function(or, n_exp, n_nexp, n_cases) {
+.solve_2x2_from_or <- function(or, n_exp, n_nexp, n_cases, printed = NULL) {
   if (anyNA(c(or, n_exp, n_nexp, n_cases))) return(NULL)
   if (!is.finite(or) || or <= 0) return(NULL)
   if (n_exp <= 0 || n_nexp <= 0) return(NULL)
@@ -469,13 +471,13 @@
   # closed. The "corrected tables 100%" figure quoted for this rule holds at full OR
   # precision, which is how the tests feed it; at a realistically rounded OR it is
   # 10.4% exact at 1 dp, 42.1% at 2 dp and 85.4% at 3 dp (6000 corrected tables each).
-  dec <- .count_decimals(or)
+  ref <- .snap_ref(or, printed)
   snap <- function(a_s) {
     if (!is.finite(a_s)) return(NULL)
     b_s <- n_exp - a_s; c_s <- n_cases - a_s; d_s <- n_controls - b_s
     if (min(a_s, b_s, c_s, d_s) <= 0) return(NULL)
     or_s <- (a_s * d_s) / (b_s * c_s)
-    if (is.finite(or_s) && abs(round(or_s, dec) - or) < 1e-9) a_s else NULL
+    if (is.finite(or_s) && abs(round(ref$f(or_s), ref$dec) - ref$v) < 1e-9) a_s else NULL
   }
   frac <- a - floor(a)
   on_half <- is.finite(frac) && abs(frac - 0.5) < 0.02
@@ -503,6 +505,23 @@
 
 
 
+# The value an exact solve snaps to: a ratio from a whole-count table printed at some decimals
+# recovers that table when a candidate's ratio, rounded at those decimals, gives the printed
+# value back. A ratio the user printed in the other direction (reverse_user_es_crude / _adj,
+# wB-01 of the verification of 2026-12-04) reaches the solve as 1/x, whose decimals are those
+# of a computed number: the record of the values as printed (`printed`, one row of
+# .fit_rec_user(rev = TRUE)) then gives the comparison, the candidate's ratio turned back (1/x,
+# or -log(x) for a ratio printed as a log) against the value as printed, at its own decimals.
+# Without it, or when the value was not printed the other way, the ratio itself is the
+# reference, as before.
+.snap_ref <- function(x, printed = NULL) {
+  if (!is.null(printed) && isTRUE(printed$rev) && length(printed$est) == 1L && is.finite(printed$est)) {
+    f <- if (isTRUE(printed$est_log)) function(v) -log(v) else function(v) 1 / v
+    return(list(f = f, v = printed$est, dec = .count_decimals(printed$est)))
+  }
+  list(f = function(v) v, v = x, dec = .count_decimals(x))
+}
+
 #' Solve a 2x2 table exactly from a risk ratio and all four margins
 #'
 #' The RR twin of \code{.solve_2x2_from_or()}, and simpler: with \eqn{a / n_1 = RR c / n_2}
@@ -514,7 +533,7 @@
 #' enumeration", never "fail".
 #'
 #' @noRd
-.solve_2x2_from_rr <- function(rr, n_exp, n_nexp, n_cases) {
+.solve_2x2_from_rr <- function(rr, n_exp, n_nexp, n_cases, printed = NULL) {
   if (anyNA(c(rr, n_exp, n_nexp, n_cases))) return(NULL)
   if (!is.finite(rr) || rr <= 0) return(NULL)
   if (n_exp <= 0 || n_nexp <= 0) return(NULL)
@@ -525,13 +544,13 @@
   a <- rr * n_exp * n_cases / (n_nexp + rr * n_exp)
   if (!is.finite(a)) return(NULL)
 
-  dec <- .count_decimals(rr)
+  ref <- .snap_ref(rr, printed)
   snap <- function(a_s) {
     if (!is.finite(a_s)) return(NULL)
     b_s <- n_exp - a_s; c_s <- n_cases - a_s; d_s <- n_controls - b_s
     if (min(a_s, b_s, c_s, d_s) <= 0) return(NULL)
     rr_s <- (a_s / n_exp) / (c_s / n_nexp)
-    if (is.finite(rr_s) && abs(round(rr_s, dec) - rr) < 1e-9) a_s else NULL
+    if (is.finite(rr_s) && abs(round(ref$f(rr_s), ref$dec) - ref$v) < 1e-9) a_s else NULL
   }
   frac <- a - floor(a)
   on_half <- is.finite(frac) && abs(frac - 0.5) < 0.02
@@ -682,7 +701,7 @@
 # 2026-11-15, jI-04). The default keeps the search for the callers that read it.
 .estimate_n_from_or_and_n_cases <- function(or, var, n_cases, n_controls,
                                             n_exp = NA, n_nexp = NA,
-                                            baseline_risk = NA, search = TRUE) {
+                                            baseline_risk = NA, search = TRUE, printed = NULL) {
   # ---- Rung 1: the opposite margin pair closes all four margins -> exact solve.
   # Rung 2 (baseline_risk) is not applied here. Unlike the _n_exp mirror, it does not
   # fully identify the table on this parameterisation (hit rate 0.9965, because
@@ -702,7 +721,7 @@
   if (!is.na(n_exp_use) && !is.na(n_cases)) {
     hit <- .solve_2x2_from_or(or, n_exp_use,
                               if (!is.na(n_nexp)) n_nexp else n_cases + n_controls - n_exp_use,
-                              n_cases)
+                              n_cases, printed = printed)
     # "solved" marks an exactly identified table. The caller cannot otherwise tell a
     # solve from a search, and the two have completely different reliability when the
     # margins are tied -- see .rotation_tied and the gate in .or_to_rr().
@@ -783,7 +802,7 @@
 #' @noRd
 .estimate_n_from_or_and_n_exp <- function(or, var, n_exp, n_nexp,
                                           n_cases = NA, n_controls = NA,
-                                          baseline_risk = NA, search = TRUE) {
+                                          baseline_risk = NA, search = TRUE, printed = NULL) {
   # search = FALSE: no enumeration when the exact rungs fail, see
   # .estimate_n_from_or_and_n_cases() (audit 2026-11-15, jI-04)
   # ---- Rung 1: the case margin closes all four margins -> exact solve, no var used.
@@ -795,7 +814,7 @@
     NA
   }
   if (!is.na(n_cases_use)) {
-    hit <- .solve_2x2_from_or(or, n_exp, n_nexp, n_cases_use)
+    hit <- .solve_2x2_from_or(or, n_exp, n_nexp, n_cases_use, printed = printed)
     # "solved" marks an exactly identified table -- see .estimate_n_from_or_and_n_cases.
     if (!is.null(hit)) return(structure(hit, solved = TRUE))
   }
@@ -803,7 +822,8 @@
   # ---- Rung 2: a reported baseline risk identifies the table just as well.
   if (!is.na(baseline_risk)) {
     hit <- .solve_2x2_from_or(or, n_exp, n_nexp,
-                              .n_cases_from_baseline_risk(or, n_exp, n_nexp, baseline_risk))
+                              .n_cases_from_baseline_risk(or, n_exp, n_nexp, baseline_risk),
+                              printed = printed)
     if (!is.null(hit)) return(structure(hit, solved = TRUE))
   }
 
@@ -1031,7 +1051,7 @@
       n_controls_use <- n_exp + n_nexp - n_cases
     }
     tab <- if (!is.na(n_exp) && !is.na(n_nexp)) {
-      .solve_2x2_from_rr(rr, n_exp, n_nexp, n_cases_use)
+      .solve_2x2_from_rr(rr, n_exp, n_nexp, n_cases_use, printed = fit)
     } else {
       NULL
     }

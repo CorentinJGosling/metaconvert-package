@@ -7046,11 +7046,12 @@
                "or_pval" = "reverse_or", "logreg_t" = "reverse_or",
                "rr_se" = "reverse_rr", "rr_ci" = "reverse_rr", "rr_pval" = "reverse_rr",
                "rd_se" = "reverse_rd", "rd_ci" = "reverse_rd", "rd_pval" = "reverse_rd",
-               "phi" = "reverse_phi", "cases_time" = "reverse_irr",
-               # a value entered by the user, reversed by its own flag (2.0.2): the route reverses
-               # its output, so B5 and D2 read the value as entered there too
-               "user_input_crude" = "reverse_user_es_crude",
-               "user_input_adj" = "reverse_user_es_adj")
+               "phi" = "reverse_phi", "cases_time" = "reverse_irr")
+  # A value entered by the user with reverse_user_es_crude / _adj is not in this table: a binary
+  # value is reversed before its conversion and the others have odd conversions, so the route
+  # returns the value in the package's direction and B5, B6c and D2 read the output as it stands
+  # (wB-02 of the verification of 2026-12-04: read before the reversal, an RD beyond its
+  # baseline risk entered the other way passed B6c and B5 without a word).
   iu <- as.character(info_used)
   num_col <- function(nm, rows) {
     if (nm %in% colnames(raw_data)) suppressWarnings(as.numeric(raw_data[[nm]][rows])) else rep(NA_real_, length(rows))
@@ -14963,7 +14964,7 @@
       # gives it back within that pad on that very column (the bench of the integration of
       # 2026-11-27: a g of -0.01 that means_sd gives back at -0.01176 was 15% apart by its rounding)
       pv_a2 <- user_print[[u_rt]]$value[i]; pad_a2 <- user_print[[u_rt]]$pad[i]
-      # the box below moves the values as printed (the route reverses its output itself)
+      # the box below moves the values as printed (the route reads their direction itself)
       pad_a2r <- if (is.null(user_print[[u_rt]]$pad_raw)) pad_a2 else user_print[[u_rt]]$pad_raw[i]
       # The rounding of the value and of its interval or SE is carried through the conversion itself:
       # the user route is called again, as convert_df() called it, at the corners of the box the printed

@@ -179,7 +179,12 @@ test_that("a namespaced call to an internal is seeded too", {
   # 15 files since lot 3 of 2.0.2 (2026-12-02, yG-04): the check of a group of one participant (V16)
   # reads the columns whose calculation reads the SD of the group in the table of the methods
   # (.method_required_columns(), in internal_guidance.R), so that file is a genuine dependency too.
-  expect_lt(length(.pkg_files_for(s10)), 16L)
+  # 17 files since lot 4 of 2.0.2 (2026-12-04, wM-01 of the verification of that day): the routes the
+  # input checks call return a table of 0 rows on inputs of length 0 through .route_empty(), which saves
+  # and restores the four environments of the session, two of them defined in es_from_REGRESSION.R
+  # (.linreg_stat_env) and internal_multiple_formulas.R (.mcv_notices), so those files are genuine
+  # dependencies too.
+  expect_lt(length(.pkg_files_for(s10)), 18L)
 
   # Study 01's arithmetic does not depend on the flag layer.
   s1 <- .study_file_for("01a_smd_to_cor_r_nrep1000.csv")
