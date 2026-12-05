@@ -100,12 +100,18 @@
 es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
                         n_controls_exp, n_controls_nexp,
                         table_2x2_to_cor = "tetrachoric", reverse_2x2) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_cases_exp", "n_cases_nexp", "n_controls_exp",
+                        "n_controls_nexp"), environment(), "es_from_2x2")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("n_cases_exp", "n_cases_nexp", "n_controls_exp", "n_controls_nexp", "reverse_2x2"),
                         environment(), "es_from_2x2")
   if (missing(reverse_2x2)) reverse_2x2 <- rep(FALSE, length(n_cases_exp))
-  reverse_2x2[is.na(reverse_2x2)] <- FALSE
+  reverse_2x2 <- .read_flag_argument(reverse_2x2, "reverse_2x2", "es_from_2x2")
   if (length(reverse_2x2) == 1) reverse_2x2 = c(rep(reverse_2x2, length(n_cases_exp)))
   if (length(reverse_2x2) != length(n_cases_exp)) stop("The length of the 'reverse_2x2' argument is incorrectly specified.")
 
@@ -367,6 +373,11 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 #' es_from_2x2_sum(n_cases_exp = 10, n_exp = 40, n_cases_nexp = 25, n_nexp = 47)
 es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
                             table_2x2_to_cor = "tetrachoric", reverse_2x2) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_cases_exp", "n_exp", "n_cases_nexp", "n_nexp"), environment(), "es_from_2x2_sum")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -375,7 +386,7 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
   .recycle_present_args(c("n_cases_exp", "n_exp", "n_cases_nexp", "n_nexp", "reverse_2x2"),
                         environment(), "es_from_2x2_sum")
   if (missing(reverse_2x2)) reverse_2x2 <- rep(FALSE, length(n_cases_exp))
-  reverse_2x2[is.na(reverse_2x2)] <- FALSE
+  reverse_2x2 <- .read_flag_argument(reverse_2x2, "reverse_2x2", "es_from_2x2_sum")
 
   es <- es_from_2x2(
     n_cases_exp = n_cases_exp,
@@ -441,6 +452,11 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' es_from_2x2_prop(prop_cases_exp = 0.80, prop_cases_nexp = 0.60, n_exp = 10, n_nexp = 20)
 es_from_2x2_prop <- function(prop_cases_exp, prop_cases_nexp, n_exp, n_nexp,
                              table_2x2_to_cor = "tetrachoric", reverse_prop) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("prop_cases_exp", "prop_cases_nexp", "n_exp", "n_nexp"), environment(), "es_from_2x2_prop")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -449,7 +465,7 @@ es_from_2x2_prop <- function(prop_cases_exp, prop_cases_nexp, n_exp, n_nexp,
   .recycle_present_args(c("prop_cases_exp", "prop_cases_nexp", "n_exp", "n_nexp", "reverse_prop"),
                         environment(), "es_from_2x2_prop")
   if (missing(reverse_prop)) reverse_prop <- rep(FALSE, length(prop_cases_exp))
-  reverse_prop[is.na(reverse_prop)] <- FALSE
+  reverse_prop <- .read_flag_argument(reverse_prop, "reverse_prop", "es_from_2x2_prop")
 
 
   # A proportion outside [0, 1] is neutralised per row, following the convention of

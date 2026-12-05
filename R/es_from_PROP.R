@@ -55,6 +55,11 @@
 #' @examples
 #' es_from_prop_single_group(prop = 0.30, n_sample = 100)
 es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", reverse_prop) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("prop", "n_sample"), environment(), "es_from_prop_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a length-1 n_sample used to be subset by row index, blanking the SE from row 2 on;
   # the reverse flag is recycled with them (a vector flag beside a scalar prop was
   # refused, audit 2026-11-02b, MAIN-02)
@@ -66,7 +71,7 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
   # with a standard error of 0, an infinite weight (audit 2026-11-07b, parity sweep of F3); a
   # size of 0 or less is refused further down, with its warning
   n_sample <- ifelse(is.na(n_sample) | is.finite(n_sample), n_sample, NA_real_)
-  reverse_prop[is.na(reverse_prop)] <- FALSE
+  reverse_prop <- .read_flag_argument(reverse_prop, "reverse_prop", "es_from_prop_single_group")
   if (length(reverse_prop) == 1) reverse_prop <- rep(reverse_prop, length(prop))
   if (length(reverse_prop) != length(prop)) {
     stop("The length of the 'reverse_prop' argument is incorrectly specified.")
@@ -183,13 +188,18 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #' @examples
 #' es_from_prop_single_group_counts(n_cases = 25, n_sample = 100)
 es_from_prop_single_group_counts <- function(n_cases, n_sample, prop_to_es = "raw", reverse_prop) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_cases", "n_sample"), environment(), "es_from_prop_single_group_counts")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   if (missing(reverse_prop)) reverse_prop <- FALSE
   # the reverse flag is recycled with the other per-row arguments (MAIN-02)
   .a <- .recycle_rows(list(n_cases = n_cases, n_sample = n_sample, reverse_prop = reverse_prop),
                       .n_rows(n_cases, n_sample, reverse_prop),
                       "es_from_prop_single_group_counts")
   list2env(.a, environment())
-  reverse_prop[is.na(reverse_prop)] <- FALSE
+  reverse_prop <- .read_flag_argument(reverse_prop, "reverse_prop", "es_from_prop_single_group_counts")
 
   # P9: per-row NA + warning instead of a hard stop (see
   # es_from_prop_single_group). Both members of an inconsistent pair are set

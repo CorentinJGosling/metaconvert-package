@@ -199,7 +199,8 @@ test_that("eB-02: a value without SE whose conversion needs another column is as
   # the sisters the record sweep found: a mean difference without its SE nor its groups, an
   # adjusted one without its groups nor cov_outcome_r, a value without SE nor label under or
   md0 <- data.frame(study_id = "s", user_es_crude = 2, user_es_original_measure_crude = "md", n_sample = 85)
-  expect_identical(.n2_g(md0, "d")$rec$needs, "user_se_crude + n_exp + n_nexp")
+  # beside n_sample one group gives the other (lot 1 of 2.0.2, aG-03; re-pinned from "... + n_exp + n_nexp")
+  expect_identical(.n2_g(md0, "d")$rec$needs, "user_se_crude + n_exp")
   ma <- data.frame(study_id = "s", user_es_adj = 2, user_se_adj = 0.6, user_es_original_measure_adj = "md",
                    n_cov_ancova = 1)
   xa <- .n2_g(ma, "d")

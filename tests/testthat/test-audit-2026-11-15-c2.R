@@ -128,7 +128,8 @@ test_that("jC-04: a warning of a user route names the row of the data, not its r
 test_that("jD-01: ?convert_df says that the ratio names give the natural scale and the SE of the log", {
   rox <- .c2_rox("main_convert_df.R")
   skip_if(is.na(rox), "no R sources in an installed package")
-  expect_match(rox, "and the standard error is that of the log under both names", fixed = TRUE)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): one sentence of its own
+  expect_match(rox, "they are on the log scale. The standard error is that of the log under both names", fixed = TRUE)
   # and so it is: OR 2.4286 from the table 30/70 against 15/85, SE of its log 0.3550
   d <- data.frame(study_id = "a", n_cases_exp = 30, n_controls_exp = 70, n_cases_nexp = 15,
                   n_controls_nexp = 85)
@@ -265,7 +266,8 @@ test_that("I-1 (Q-F4b-2): the record says what the route made of every value, wi
   o <- .c2_conv(d, "d")
   rec <- attr(o, "user_no_se")
   expect_identical(rec$reason, c("df_le_1", "no_arms", "small_n", "no_sizes"))
-  expect_identical(rec$needs, c(NA, "n_exp + n_nexp", NA, "n_sample"))
+  # beside n_sample one group gives the other (lot 1 of 2.0.2, aG-03; re-pinned from "n_exp + n_nexp")
+  expect_identical(rec$needs, c(NA, "n_exp", NA, "n_sample"))
   expect_identical(rec$df[1], 1)
   iv <- attr(o, "input_validation")
   expect_match(iv[1], paste0("[INFO] 'user_es_crude' entered as 'g' has a usable standard error or interval ",

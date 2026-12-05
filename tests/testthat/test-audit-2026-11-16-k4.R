@@ -85,7 +85,9 @@ test_that("hB-02: a user value given by its two bounds is read on the record", {
   d <- data.frame(study_id = "a", user_es_original_measure_crude = "md", user_ci_lo_crude = 0.432,
                   user_ci_up_crude = 3.568, n_sample = 85)
   g <- .k4_s(d, "d")$es_guidance_crude
-  expect_match(g, "add 'n_exp' + 'n_nexp'", fixed = TRUE)
+  # beside n_sample one group gives the other (lot 1 of 2.0.2, aG-03; re-pinned from "add n_exp + n_nexp")
+  expect_match(g, "add 'n_exp'", fixed = TRUE)
+  expect_false(grepl("'n_exp' + 'n_nexp'", g, fixed = TRUE))
 })
 
 test_that("hB-04: under correct_inputs = FALSE the guidance says the reason of the record", {
@@ -164,8 +166,9 @@ test_that("hE-09 (I-4): the SD of a group of one is not asked, and under md the 
   s2 <- .k4_s(transform(d, mean_sd_pooled = 2.5), "md")
   expect_equal(s2$se_crude, 2.5 * sqrt(1 / 1 + 1 / 20), tolerance = 1e-10)
   # (second correction round, gC-03: the input check names the property of the input only, which
-  # the guidance gives as the cause)
-  expect_match(g, "n_exp = 1: the SD of a single participant is undefined (df = 0)", fixed = TRUE)
+  # the guidance gives as the cause; lot 3 of 2.0.2, answer A: a mean alone of the group of one
+  # gives the note on its size, which the guidance reads as a cause, yE-01)
+  expect_match(g, "n_exp = 1: a group of a single participant - verify the group size", fixed = TRUE)
 })
 
 test_that("hE-03 (I-7): under md a route with standard errors is not asked for the group sizes", {

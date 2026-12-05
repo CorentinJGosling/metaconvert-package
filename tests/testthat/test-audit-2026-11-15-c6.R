@@ -478,7 +478,8 @@ test_that("jH-08 (C7's H-C7-2): the regression routes say that sd_iv and unit_in
   for (fn in c("es_from_linreg_t", "es_from_linreg_b_se", "es_from_linreg_b_ci", "es_from_linreg_b_pval")) {
     rox <- .c6_fun("es_from_REGRESSION.R", fn)
     if (is.null(rox)) next
-    expect_true(grepl("used only by `cor_to_smd = \"mathur\"`. A value given under another formula is not used, with a warning",
+    # re-pinned on 2026-12-03 (the help pages in the maintainer's style): "is ignored (with a warning)"
+    expect_true(grepl("used only by `cor_to_smd = \"mathur\"`. A value given under another formula is ignored (with a warning)",
                       rox, fixed = TRUE), info = fn)
   }
 })

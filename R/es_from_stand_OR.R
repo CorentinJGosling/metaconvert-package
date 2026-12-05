@@ -31,16 +31,16 @@
 #'   groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param n_sample Total number of participants, read alone as two groups of equal size by
-#'   `or_to_cor = "lipsey_cooper"`. The total of the 2x2 table is the sum of the two group
-#'   sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives the missing
-#'   group size and the missing number of cases or controls
-#' @param baseline_risk Proportion of cases in the non-exposed group, never derived from other
-#'   columns. The function needs it for `or_to_rr = "grant"`, the risk difference and the NNT,
-#'   and with `or_to_rr = "metaumbrella_exp"` it gives the number of cases that solves the
-#'   2x2 table
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls. With
+#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). The function needs it for `or_to_rr = "grant"`, the risk difference and the NNT.
+#'   With `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2
+#'   table
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
-#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
+#'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
 #' @param or_to_rr Formula that converts the odds ratio into a risk ratio (see Details)
 #' @param or_to_cor Formula that converts the odds ratio into a correlation (see Details)
@@ -68,36 +68,29 @@
 #'
 #' ### Reconstruction of the table (`"metaumbrella_cases"`, `"metaumbrella_exp"`)
 #'
-#' The search starts from that of the metaumbrella package (Gosling et al., 2023). It keeps
-#' only the 2x2 tables with these margins that give back the odds ratio and its precision
-#' as entered, each value to the rounding of its own decimals.
+#' The function searches the 2x2 tables with these margins that reproduce the odds ratio and
+#' its precision as printed (each value to the rounding of its own decimals). The search
+#' starts from that of the metaumbrella package (Gosling et al., 2023).
 #'
-#' A standard error is read as the Woolf one, and a p-value as that of a Wald, Pearson,
-#' Fisher or likelihood ratio test. An interval can come from the Woolf, exact or profile
-#' likelihood method, and the exact interval is read with the sample odds ratio or with the
-#' conditional maximum likelihood estimate.
+#' A standard error is taken as the Woolf one. An interval can be a Woolf, exact or profile
+#' likelihood interval, and a p-value can come from a Wald, Pearson, Fisher or likelihood
+#' ratio test.
 #'
-#' A standard error computed from a confidence interval is not a printed value, and no
-#' table gives it back. Enter the interval itself (`or_ci_lo`, `or_ci_up`).
+#' A standard error computed from a confidence interval is not a printed value, so enter
+#' the interval itself (`or_ci_lo`, `or_ci_up`).
 #'
-#' When these tables give risk ratios more than 10% apart, or when no table gives the values
-#' back, the risk ratio is `NA` and a warning says why. The search assumes a crude odds ratio,
-#' so an adjusted odds ratio or one converted from another measure is often given back by no
-#' table.
+#' When no table reproduces the values, or when the tables give risk ratios more than 10%
+#' apart, the risk ratio is `NA` and a warning says why. An adjusted odds ratio, or one
+#' converted from another measure, is often reproduced by no table, because the search
+#' assumes a crude odds ratio.
 #'
-#' The risk ratio is also `NA` when a margin is too large for the search, or when no Woolf
-#' interval gives the values back and the exact interval cannot be computed on tables that
-#' could give them back. Such a table counts when its risk ratio is more than 10% from that
-#' of a table found, or when no table is found.
+#' The risk ratio is also `NA` when the margins are too large to complete the search (with a
+#' warning).
 #'
-#' The exact interval is not computed when a cell can take more than 2000 values given the
-#' margins. A table is then ruled out when its cells cannot give an exact interval of the
-#' printed width.
-#'
-#' Otherwise the function keeps the table where the standard error is closest to the
-#' reported one, or the first table found when only an exact interval or Fisher's test gives
-#' the values back. The risk ratio is read off that table, and its standard error is rescaled
-#' so that it follows the precision that the study reports.
+#' Otherwise the risk ratio is taken from the table with the standard error closest to the
+#' reported one (or from the first table found, when only an exact interval or Fisher's test
+#' reproduces the values). Its standard error is rescaled to follow the precision that the
+#' study reports.
 #' \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 #'
 #' Enter a margin of the other pair whenever the study reports it (`n_cases`, `n_controls` or
@@ -191,8 +184,8 @@
 #' computed from the margins, and one margin of each pair with the total of the table is
 #' enough.
 #'
-#' A row without usable margins takes the `"digby"` correlation and Fisher's z, with a
-#' message
+#' A row without usable margins takes the `"digby"` correlation and Fisher's z (with a
+#' message)
 #' \deqn{c = \frac{1 - \frac{|\frac{n\_exp}{n\_sample} - \frac{n\_cases}{n\_sample}|}{5} - (0.5 - small\_margin\_prop)^2}{2}}
 #' \deqn{r = \cos{\frac{\pi}{1+or^c}}}
 #' \deqn{r\_se = logor\_se * (\pi * c * or^c) * \frac{\sin(\frac{\pi}{1+or^c})}{(1+or^c)^2}}
@@ -265,6 +258,12 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
                           or_to_rr = "metaumbrella_cases",
                           or_to_cor = "bonett", reverse_or) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("or", "logor", "logor_se", "baseline_risk", "small_margin_prop", "n_exp", "n_nexp", "n_cases",
+                        "n_controls", "n_sample"), environment(), "es_from_or_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -338,7 +337,7 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
-  reverse_or[is.na(reverse_or)] <- FALSE
+  reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_se")
   if (length(reverse_or) == 1) reverse_or = c(rep(reverse_or, length(or)))
   if (length(reverse_or) != length(or)) stop("The length of the 'reverse_or' argument is incorrectly specified.")
 
@@ -701,15 +700,15 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #'   together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param n_sample Total number of participants, read alone as two groups of equal size by
-#'   `or_to_cor = "lipsey_cooper"`. The total of the 2x2 table is the sum of the two group
-#'   sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives the missing
-#'   group size and the missing number of cases or controls
-#' @param baseline_risk Proportion of cases in the non-exposed group, never derived from other
-#'   columns. It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, which also
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls. With
+#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, which also
 #'   need the margins that give the standard error (see Standard error)
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
-#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
+#'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
 #' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
 #'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"grant"`, `"transpose"`
@@ -731,15 +730,12 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' 2023). Near-empty tables, with a very large variance, count as much as plausible ones,
 #' so this standard error is too wide and the study gets too little weight.
 #'
-#' Above 100 million cases this average is not computed. The row then has no standard error
-#' and no estimate that can be pooled, and a warning says so.
-#'
 #' Prefer [es_from_or_se()], [es_from_or_ci()] or [es_from_or_pval()] whenever the study
 #' reports a standard error, a confidence interval or a p-value. [convert_df()] skips this
 #' function on any row that reports an SE or a CI.
 #'
 #' ## Risk ratio
-#' The risk ratio read from a rebuilt table assumes that its margins were observed, as in a
+#' The risk ratio taken from a rebuilt table assumes that its margins were observed, as in a
 #' cohort study, a trial or a cross-sectional sample. In a case-control study the design
 #' sets the numbers of cases and controls, so only the odds ratio is estimable.
 #'
@@ -747,8 +743,8 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' outcome among the non-exposed in the source population (`baseline_risk`).
 #'
 #' With the numbers of cases and controls alone, the table is searched from the odds ratio
-#' only, because its standard error is imputed. Several tables usually give it back with
-#' different risk ratios, so the risk ratio is often `NA`, with a warning.
+#' only, because its standard error is imputed. Several tables usually reproduce it with
+#' different risk ratios, so the risk ratio is often `NA` (with a warning).
 #'
 #' @references
 #' Gosling, C. J., Solanes, A., Fusar-Poli, P., & Radua, J. (2023). metaumbrella: the first comprehensive suite to perform data analysis in umbrella reviews with stratification of the evidence. BMJ mental health, 26(1), e300534. https://doi.org/10.1136/bmjment-2022-300534
@@ -781,7 +777,7 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' es_or <- es_from_or_se(or = 0.5, logor_se = 0.2, n_cases = 210, n_controls = 220)
 #' es_or_guess$logor_se # standard error imputed from the margins, too wide (see Standard error)
 #' es_or$logor_se # standard error reported by the source study (here an invented value)
-#' # Several 2x2 tables of 210 cases and 220 controls give back these values with different
+#' # Several 2x2 tables of 210 cases and 220 controls reproduce these values with different
 #' # risk ratios, so the risk ratio is NA in both calls and a warning says so
 #' # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
 #' # says so), and the risk difference and the NNT are NA without baseline_risk.
@@ -790,6 +786,12 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
                        n_exp, n_nexp,
                        or_to_cor = "bonett", or_to_rr = "metaumbrella_cases",
                        reverse_or) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("or", "logor", "n_cases", "n_controls", "n_sample", "small_margin_prop", "baseline_risk",
+                        "n_exp", "n_nexp"), environment(), "es_from_or")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -838,7 +840,7 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
-  reverse_or[is.na(reverse_or)] <- FALSE
+  reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or")
 
   or_printed <- ifelse(!is.na(or), or, logor)
   or_printed_log <- is.na(or) & !is.na(logor)
@@ -931,15 +933,15 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 #'   \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets
 #'   \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, as needed when
 #'   \code{n_cases == n_controls}
-#' @param n_sample Total number of participants, read alone as two groups of equal size by
-#'   `or_to_cor = "lipsey_cooper"`. The total of the 2x2 table is the sum of the two group
-#'   sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives the missing
-#'   group size and the missing number of cases or controls
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls. With
+#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
 #' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
 #'   \code{or_to_rr = "grant"}, and with \code{or_to_rr = "metaumbrella_exp"} it lets the
 #'   2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
-#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
+#'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
 #' @param or_to_cor Formula that converts an odds ratio into a correlation, `"bonett"` (the
 #'   default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
@@ -954,7 +956,7 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 #' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_or_se()]
 #' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or\_ci\_lo)}{2 \times qnorm(0.975)}}
 #'
-#' A lower bound of exactly 0 is read as a small bound printed as 0.00. The standard error
+#' A lower bound of exactly 0 is taken as a small bound printed as 0.00. The standard error
 #' then comes from the upper half of the interval and needs the odds ratio itself
 #' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or)}{qnorm(0.975)}}
 #'
@@ -999,6 +1001,13 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
                           n_cases, n_controls, n_sample, max_asymmetry = 10,
                           or_to_cor = "bonett", or_to_rr = "metaumbrella_cases",
                           reverse_or) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("or", "or_ci_lo", "or_ci_up", "logor", "logor_ci_lo", "logor_ci_up", "baseline_risk",
+                        "small_margin_prop", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_or_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -1060,7 +1069,7 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
-  reverse_or[is.na(reverse_or)] <- FALSE
+  reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_ci")
 
   # the odds ratio and its interval as printed, for the table reconstruction of or_to_rr =
   # "metaumbrella_*" (R/internal_or_rr_fit.R)
@@ -1119,15 +1128,15 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
 #'   \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets
 #'   \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, as needed when
 #'   \code{n_cases == n_controls}
-#' @param n_sample Total number of participants, read alone as two groups of equal size by
-#'   `or_to_cor = "lipsey_cooper"`. The total of the 2x2 table is the sum of the two group
-#'   sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives the missing
-#'   group size and the missing number of cases or controls
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls. With
+#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
 #' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
 #'   \code{or_to_rr = "grant"}, and with \code{or_to_rr = "metaumbrella_exp"} it lets the
 #'   2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
-#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
+#'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
 #' @param or_to_cor Formula that converts an odds ratio into a correlation, `"bonett"` (the
 #'   default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
@@ -1168,7 +1177,7 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
 #'
 #' @examples
 #' # 30 of 100 against 15 of 100: with 45 cases and 155 controls, this odds ratio and its
-#' # p-value give back that table, and the risk ratio is read off it
+#' # p-value reproduce that table, and the risk ratio is taken from it
 #' es_or <- es_from_or_pval(
 #'   or = 2.43, or_pval = 0.012,
 #'   n_cases = 45, n_controls = 155
@@ -1179,6 +1188,12 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
                             n_exp, n_nexp, n_cases, n_controls, n_sample,
                             or_to_rr = "metaumbrella_cases",
                             or_to_cor = "bonett", reverse_or) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("or", "logor", "or_pval", "baseline_risk", "small_margin_prop", "n_exp", "n_nexp", "n_cases",
+                        "n_controls", "n_sample"), environment(), "es_from_or_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # The direction is the odds ratio's, so the flag is that of the 'or' column, read by every
   # route that reads it (maintainer, QH9 of the broad audit of 59f8bb0, hF-04): a p-value has
   # no sign of its own, unlike an F, and reverse_or_pval reversed the same OR on one route only.
@@ -1231,7 +1246,7 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
-  reverse_or[is.na(reverse_or)] <- FALSE
+  reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_pval")
 
   # the odds ratio and its p-value as printed, for the table reconstruction of or_to_rr =
   # "metaumbrella_*" (R/internal_or_rr_fit.R)
@@ -1276,16 +1291,16 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #'   together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
-#' @param n_sample Total number of participants, read alone as two groups of equal size by
-#'   `or_to_cor = "lipsey_cooper"`. The total of the 2x2 table is the sum of the two group
-#'   sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives the missing
-#'   group size and the missing number of cases or controls
-#' @param baseline_risk Proportion of cases in the non-exposed group, never derived from other
-#'   columns. The function needs it for `or_to_rr = "grant"`, the risk difference and the NNT,
-#'   and with `or_to_rr = "metaumbrella_exp"` it gives the number of cases that solves the
-#'   2x2 table
+#' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
+#'   the missing group size and the missing number of cases or controls. With
+#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). The function needs it for `or_to_rr = "grant"`, the risk difference and the NNT.
+#'   With `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2
+#'   table
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
-#'   2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins
+#'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or,reverse_rr If `TRUE`, the direction of the effect sizes is reversed,
 #'   `reverse_or` for an odds ratio and `reverse_rr` for a risk ratio
 #' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
@@ -1333,7 +1348,7 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #'
 #' @examples
 #' # 30 of 100 against 15 of 100: with 45 cases and 155 controls, the odds ratio of a
-#' # logistic regression and its Wald statistic give back that table and its risk ratio
+#' # logistic regression and its Wald statistic reproduce that table and its risk ratio
 #' es_or <- es_from_logreg_t(
 #'   or = 2.43, logreg_t = 2.50,
 #'   n_cases = 45, n_controls = 155
@@ -1354,6 +1369,12 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
                          or_to_cor = "bonett",
                          rr_to_or = "metaumbrella",
                          reverse_or, reverse_rr) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("or", "logor", "rr", "logrr", "logreg_t", "baseline_risk", "small_margin_prop", "n_exp",
+                        "n_nexp", "n_cases", "n_controls", "n_sample"), environment(), "es_from_logreg_t")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # The direction is that of the ratio the statistic belongs to: the 'or' column's flag for an
   # odds ratio and the 'rr' column's for a risk ratio, read by every route that reads the ratio
   # (maintainer, QH9 of the broad audit of 59f8bb0, hF-04; reverse_logreg_t is gone).
@@ -1389,9 +1410,9 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   if (missing(n_sample)) n_sample <- rep(NA_real_, len)
   if (missing(logreg_t)) logreg_t <- rep(NA_real_, len)
   if (missing(reverse_or)) reverse_or <- rep(FALSE, len)
-  reverse_or[is.na(reverse_or)] <- FALSE
+  reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_logreg_t")
   if (missing(reverse_rr)) reverse_rr <- rep(FALSE, len)
-  reverse_rr[is.na(reverse_rr)] <- FALSE
+  reverse_rr <- .read_flag_argument(reverse_rr, "reverse_rr", "es_from_logreg_t")
 
   has_or <- !is.na(or) | !is.na(logor)
   has_rr <- !is.na(rr) | !is.na(logrr)

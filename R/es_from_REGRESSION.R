@@ -10,10 +10,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_beta_std If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -58,6 +58,11 @@
 #' es_from_beta_std(beta_std = 0.35, sd_dv = 0.98, n_exp = 20, n_nexp = 22)
 es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
                              smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_beta_std) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("beta_std", "sd_dv", "n_exp", "n_nexp"), environment(), "es_from_beta_std")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -68,7 +73,7 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
                         environment(), "es_from_beta_std")
   if (missing(sd_dv)) sd_dv <- rep(NA_real_, length(beta_std))
   if (missing(reverse_beta_std)) reverse_beta_std <- rep(FALSE, length(beta_std))
-  reverse_beta_std[is.na(reverse_beta_std)] <- FALSE
+  reverse_beta_std <- .read_flag_argument(reverse_beta_std, "reverse_beta_std", "es_from_beta_std")
   if (length(reverse_beta_std) == 1) reverse_beta_std = c(rep(reverse_beta_std, length(beta_std)))
   if (length(reverse_beta_std) != length(beta_std)) stop("The length of the 'reverse_beta_std' argument is incorrectly specified.")
 
@@ -116,10 +121,10 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_beta_unstd If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -160,6 +165,11 @@ es_from_beta_std <- function(beta_std, sd_dv, n_exp, n_nexp,
 #' es_from_beta_unstd(beta_unstd = 0.7, sd_dv = 0.98, n_exp = 20, n_nexp = 22)
 es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_beta_unstd) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("beta_unstd", "sd_dv", "n_exp", "n_nexp"), environment(), "es_from_beta_unstd")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -167,7 +177,7 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
   .recycle_present_args(c("beta_unstd", "sd_dv", "n_exp", "n_nexp", "reverse_beta_unstd"),
                         environment(), "es_from_beta_unstd")
   if (missing(reverse_beta_unstd)) reverse_beta_unstd <- rep(FALSE, length(beta_unstd))
-  reverse_beta_unstd[is.na(reverse_beta_unstd)] <- FALSE
+  reverse_beta_unstd <- .read_flag_argument(reverse_beta_unstd, "reverse_beta_unstd", "es_from_beta_unstd")
 
 
   # Same guard as es_from_beta_std(): sd_dv only enters squared here, so a negative
@@ -222,7 +232,7 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -301,6 +311,12 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
                              sd_iv, unit_increase_iv, unit_type = "raw_scale",
                              n_exp, n_nexp, cor_to_smd = "viechtbauer",
                              reverse_linreg_t) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("linreg_t", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv", "n_exp",
+                        "n_nexp"), environment(), "es_from_linreg_t")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -317,7 +333,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
                         environment(), "es_from_linreg_t")
 
   if (missing(reverse_linreg_t)) reverse_linreg_t <- rep(FALSE, length(linreg_t))
-  reverse_linreg_t[is.na(reverse_linreg_t)] <- FALSE
+  reverse_linreg_t <- .read_flag_argument(reverse_linreg_t, "reverse_linreg_t", "es_from_linreg_t")
   if (length(reverse_linreg_t) == 1) reverse_linreg_t <- rep(reverse_linreg_t, length(linreg_t))
   if (length(reverse_linreg_t) != length(linreg_t)) stop("The length of the 'reverse_linreg_t' argument is incorrectly specified.")
 
@@ -509,7 +525,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -559,6 +575,12 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
                                 sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                 n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                 reverse_linreg_b) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("linreg_b", "linreg_b_se", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv", "n_exp",
+                        "n_nexp"), environment(), "es_from_linreg_b_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -573,7 +595,7 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
                         environment(), "es_from_linreg_b_se")
 
   if (missing(reverse_linreg_b)) reverse_linreg_b <- rep(FALSE, length(linreg_b))
-  reverse_linreg_b[is.na(reverse_linreg_b)] <- FALSE
+  reverse_linreg_b <- .read_flag_argument(reverse_linreg_b, "reverse_linreg_b", "es_from_linreg_b_se")
   if (length(reverse_linreg_b) == 1) reverse_linreg_b <- rep(reverse_linreg_b, length(linreg_b))
   if (length(reverse_linreg_b) != length(linreg_b)) stop("The length of the 'reverse_linreg_b' argument is incorrectly specified.")
 
@@ -612,7 +634,7 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -666,6 +688,12 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
                                 sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                 n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                 reverse_linreg_b) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up", "n_sample", "n_covariates", "sd_iv",
+                        "unit_increase_iv", "n_exp", "n_nexp"), environment(), "es_from_linreg_b_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -680,7 +708,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
                         environment(), "es_from_linreg_b_ci")
 
   if (missing(reverse_linreg_b)) reverse_linreg_b <- rep(FALSE, length(linreg_b))
-  reverse_linreg_b[is.na(reverse_linreg_b)] <- FALSE
+  reverse_linreg_b <- .read_flag_argument(reverse_linreg_b, "reverse_linreg_b", "es_from_linreg_b_ci")
   if (length(reverse_linreg_b) == 1) reverse_linreg_b <- rep(reverse_linreg_b, length(linreg_b))
   if (length(reverse_linreg_b) != length(linreg_b)) stop("The length of the 'reverse_linreg_b' argument is incorrectly specified.")
 
@@ -723,7 +751,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' @param n_covariates Number of covariates in the model, not counting the predictor of
 #'   interest, 0 when missing
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -778,6 +806,12 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
                                   sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                   n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                   reverse_linreg_b) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("linreg_b", "linreg_b_pval", "n_sample", "n_covariates", "sd_iv", "unit_increase_iv", "n_exp",
+                        "n_nexp"), environment(), "es_from_linreg_b_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # The direction is the coefficient's, so the flag is that of the 'linreg_b' column, as on the
   # SE and CI routes (maintainer, QH9 of the broad audit of 59f8bb0, hF-04; reverse_linreg_b_pval
   # is gone): a p-value has no sign of its own.
@@ -795,7 +829,7 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
                         environment(), "es_from_linreg_b_pval")
 
   if (missing(reverse_linreg_b)) reverse_linreg_b <- rep(FALSE, length(linreg_b))
-  reverse_linreg_b[is.na(reverse_linreg_b)] <- FALSE
+  reverse_linreg_b <- .read_flag_argument(reverse_linreg_b, "reverse_linreg_b", "es_from_linreg_b_pval")
   if (length(reverse_linreg_b) == 1) reverse_linreg_b <- rep(reverse_linreg_b, length(linreg_b))
   if (length(reverse_linreg_b) != length(linreg_b)) stop("The length of the 'reverse_linreg_b' argument is incorrectly specified.")
 

@@ -44,10 +44,10 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-from them but not that of the correlations, by about 10\% when the SD that
-standardizes the difference comes from 10 participants and by less than 2\% from 50}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
+standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
+from 50), but not that of the correlations}
 
 \item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
 default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
@@ -97,7 +97,8 @@ The pre-post correlations enter the result unless the values are of the
 is used, so run sensitivity analyses with other plausible values.
 
 A standardized difference between the change scores of two groups is not a
-within-group d. Enter it in \code{cohen_d} (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}).
+within-group d. Enter it in \code{cohen_d_change}, with \code{cohen_d_change_type} (see
+\code{\link[=es_from_cohen_d_change]{es_from_cohen_d_change()}}).
 }
 \examples{
 es_from_paired_d(

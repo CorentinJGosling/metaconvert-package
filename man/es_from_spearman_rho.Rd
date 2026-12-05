@@ -30,7 +30,7 @@ standardized mean difference, \code{"viechtbauer"} (the default), \code{"cooper"
 (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
-value given under another formula is not used, with a warning}
+value given under another formula is ignored (with a warning)}
 
 \item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
 describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}

@@ -300,6 +300,12 @@
 #' es_from_sem(sem = 2.1, sem_ci_lo = 1.9, sem_ci_up = 2.4, n_sample = 120)
 es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measurements,
                         n_items, sem_basis, sem_to_es = "log", sem_df = "n") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("sem", "sem_se", "sem_ci_lo", "sem_ci_up", "n_sample", "n_measurements",
+                        "n_items"), environment(), "es_from_sem")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)
@@ -348,6 +354,12 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
 #' es_from_sdc(sdc = 5.7, sdc_level = 95, n_sample = 400)
 es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measurements,
                         n_items, sem_basis, sem_to_es = "log", sem_df = "n") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("sdc", "sdc_ci_lo", "sdc_ci_up", "n_sample", "n_measurements",
+                        "n_items"), environment(), "es_from_sdc")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)
@@ -404,6 +416,11 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
 #' es_from_sd_diff(sd_diff = 3.0, n_sample = 80)
 #' es_from_sd_diff(loa_lo = -6.3, loa_up = 5.5, n_sample = 80)
 es_from_sd_diff <- function(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("sd_diff", "loa_lo", "loa_up", "n_sample"), environment(), "es_from_sd_diff")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   .sem_check_args(sem_to_es, "n")
   if (missing(sd_diff)) sd_diff <- NA_real_
@@ -528,6 +545,12 @@ es_from_sd_reliability <- function(scale_sd, reliability, n_sample, k,
                                    icc_type, alpha_type, omega_matrix, omega_type,
                                    retest_mean_diff,
                                    sem_to_es = "log", sem_df = "n") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("scale_sd", "reliability", "n_sample", "k",
+                        "retest_mean_diff"), environment(), "es_from_sd_reliability")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)
   sem_df <- .fold_choice(sem_df)
   .sem_check_args(sem_to_es, sem_df)

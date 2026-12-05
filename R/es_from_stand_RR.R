@@ -36,27 +36,23 @@
 #' exactly, without the reported variance
 #' \deqn{a = \frac{rr \times n\_exp \times n\_cases}{n\_nexp + rr \times n\_exp}}
 #'
-#' Otherwise the search starts from that of the metaumbrella package (Gosling et al., 2023).
-#' It keeps only the tables with these numbers of cases and controls that give back the RR
-#' and its precision as entered, each value to the rounding of its own decimals.
+#' Otherwise the function searches the tables with these numbers of cases and controls that
+#' reproduce the RR and its precision as printed (each value to the rounding of its own
+#' decimals). The search starts from that of the metaumbrella package (Gosling et al., 2023).
 #'
-#' The RR and its interval or standard error are read with the Katz method. A standard error
-#' computed from a confidence interval is not a printed value, and no table gives it back,
-#' so enter the interval itself (`rr_ci_lo`, `rr_ci_up`).
+#' The standard error and the interval are taken as those of the Katz method. A standard
+#' error computed from a confidence interval is not a printed value, so enter the interval
+#' itself (`rr_ci_lo`, `rr_ci_up`).
 #'
-#' When these tables give odds ratios more than 10% apart, when no table gives the values
-#' back, or when a margin is too large for the search, the OR is `NA` and a warning says
-#' why. The search assumes a crude RR, so an adjusted RR or one converted from another
-#' measure is often given back by no table.
+#' When no table reproduces the values, when the tables give odds ratios more than 10% apart,
+#' or when the margins are too large for the search, the OR is `NA` and a warning says why.
+#' An adjusted RR, or one converted from another measure, is often reproduced by no table,
+#' because the search assumes a crude RR.
 #'
-#' Otherwise the OR is read from the table where the standard error is closest to the
-#' reported one, or from the first table found when only Fisher's test gives the values back.
-#' Its standard error is the reported one times the ratio of the Woolf to the Katz standard
+#' Otherwise the OR is taken from the table with the standard error closest to the reported
+#' one (or from the first table found, when only Fisher's test reproduces the values). Its
+#' standard error is the reported one times the ratio of the Woolf to the Katz standard
 #' error of the table, so it stays proportional to the reported precision.
-#'
-#' When the numbers of cases and controls add up to no more than the size of one group,
-#' the other group is empty. Such a row describes no table and is not used, and a warning
-#' names it.
 #'
 #' Zhang and Yu (1998) and Grant (2014) give no variance, so `"grant"` converts the bounds
 #' of the 95% CI of the RR, and the standard error comes from the converted bounds
@@ -101,14 +97,20 @@
 #' @md
 #'
 #' @examples
-#' # With 40 cases and 360 controls, one 2x2 table (29 of 200 against 11 of 200) gives back
-#' # this risk ratio and standard error, and the odds ratio is read off it
+#' # With 40 cases and 360 controls, one 2x2 table (29 of 200 against 11 of 200) reproduces
+#' # this risk ratio and standard error, and the odds ratio is taken from it
 #' es_from_rr_se(rr = 2.64, logrr_se = 0.34, n_cases = 40, n_controls = 360,
 #'               baseline_risk = 0.055)
 es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls,
                           rr_to_or = "metaumbrella",
                           reverse_rr, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rr", "logrr", "logrr_se", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_rr_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -156,7 +158,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
   }
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
   if (missing(reverse_rr)) reverse_rr <- rep(FALSE, length(rr))
-  reverse_rr[is.na(reverse_rr)] <- FALSE
+  reverse_rr <- .read_flag_argument(reverse_rr, "reverse_rr", "es_from_rr_se")
   if (length(reverse_rr) == 1) reverse_rr = c(rep(reverse_rr, length(rr)))
   if (length(reverse_rr) != length(rr)) stop("The length of the 'reverse_rr' argument is incorrectly specified.")
 
@@ -345,7 +347,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_rr_se()]
 #' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr\_ci\_lo)}{2 \times qnorm(0.975)}}
 #'
-#' A lower bound of exactly 0 is read as a small bound printed as 0.00. The standard error
+#' A lower bound of exactly 0 is taken as a small bound printed as 0.00. The standard error
 #' then comes from the upper half of the interval and needs the risk ratio itself
 #' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr)}{qnorm(0.975)}}
 #'
@@ -376,7 +378,7 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'
 #' @examples
 #' # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
-#' # interval give back that table, and the odds ratio is read off it
+#' # interval reproduce that table, and the odds ratio is taken from it
 #' es_from_rr_ci(
 #'   rr = 2.64, rr_ci_lo = 1.35, rr_ci_up = 5.13,
 #'   n_cases = 40, n_controls = 360, baseline_risk = 0.055
@@ -384,6 +386,12 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_up, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, rr_to_or = "metaumbrella",
                           max_asymmetry = 10, reverse_rr, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rr", "rr_ci_lo", "rr_ci_up", "logrr", "logrr_ci_lo", "logrr_ci_up", "baseline_risk", "n_exp",
+                        "n_nexp", "n_cases", "n_controls", "n_sample"), environment(), "es_from_rr_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -438,7 +446,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
     reverse_rr <- rep(FALSE, length(rr))
   }
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
-  reverse_rr[is.na(reverse_rr)] <- FALSE
+  reverse_rr <- .read_flag_argument(reverse_rr, "reverse_rr", "es_from_rr_ci")
 
   # the risk ratio and its interval as printed, for the table reconstruction of rr_to_or =
   # "metaumbrella" (R/internal_or_rr_fit.R)
@@ -531,7 +539,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #'
 #' @examples
 #' # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
-#' # p-value give back that table, and the odds ratio is read off it
+#' # p-value reproduce that table, and the odds ratio is taken from it
 #' es_rr <- es_from_rr_pval(
 #'   rr = 2.64, rr_pval = 0.004,
 #'   n_cases = 40, n_controls = 360
@@ -541,6 +549,12 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
                             n_exp, n_nexp, n_cases, n_controls,
                             rr_to_or = "metaumbrella",
                             reverse_rr, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("rr", "logrr", "rr_pval", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
+                        "n_sample"), environment(), "es_from_rr_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # The direction is the risk ratio's, so the flag is that of the 'rr' column (maintainer, QH9 of
   # the broad audit of 59f8bb0, hF-04; reverse_rr_pval is gone): a p-value has no sign of its own.
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
@@ -578,7 +592,7 @@ es_from_rr_pval <- function(rr, logrr, rr_pval, baseline_risk,
   }
   if (missing(reverse_rr)) reverse_rr <- rep(FALSE, length(rr))
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(rr))
-  reverse_rr[is.na(reverse_rr)] <- FALSE
+  reverse_rr <- .read_flag_argument(reverse_rr, "reverse_rr", "es_from_rr_pval")
 
   # the risk ratio and its p-value as printed, for the table reconstruction of rr_to_or =
   # "metaumbrella" (R/internal_or_rr_fit.R)

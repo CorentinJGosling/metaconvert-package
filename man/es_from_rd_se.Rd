@@ -17,8 +17,9 @@ es_from_rd_se(
 )
 }
 \arguments{
-\item{rd}{Risk difference, the risk of the non-exposed group minus that of the exposed
-group}
+\item{rd}{Risk difference, computed as the risk of the non-exposed group minus that of
+the exposed group so that a protective effect gives a positive number needed to treat
+(NNT = 1/RD)}
 
 \item{rd_se}{Standard error of the risk difference}
 

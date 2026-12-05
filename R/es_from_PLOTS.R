@@ -16,10 +16,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_plot_means If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
@@ -83,6 +83,15 @@ es_from_plot_means <- function(n_exp, n_nexp,
                                plot_mean_ci_up_exp, plot_mean_ci_up_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_means,
                                n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_exp", "n_nexp", "plot_mean_exp", "plot_mean_nexp", "plot_mean_sd_lo_exp",
+                        "plot_mean_sd_lo_nexp", "plot_mean_sd_up_exp", "plot_mean_sd_up_nexp", "plot_mean_se_lo_exp",
+                        "plot_mean_se_lo_nexp", "plot_mean_se_up_exp", "plot_mean_se_up_nexp", "plot_mean_ci_lo_exp",
+                        "plot_mean_ci_lo_nexp", "plot_mean_ci_up_exp", "plot_mean_ci_up_nexp",
+                        "n_sample"), environment(), "es_from_plot_means")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -121,7 +130,7 @@ es_from_plot_means <- function(n_exp, n_nexp,
   if (missing(plot_mean_ci_up_nexp)) plot_mean_ci_up_nexp <- rep(NA_real_, length(n_exp))
 
   if (missing(reverse_plot_means)) reverse_plot_means <- rep(FALSE, length(n_exp))
-  reverse_plot_means[is.na(reverse_plot_means)] <- FALSE
+  reverse_plot_means <- .read_flag_argument(reverse_plot_means, "reverse_plot_means", "es_from_plot_means")
   # per-row arguments are recycled to the row count (see .recycle_rows())
   .a <- .recycle_rows(list(
     n_exp = n_exp, n_nexp = n_nexp, plot_mean_exp = plot_mean_exp, plot_mean_nexp = plot_mean_nexp,
@@ -210,10 +219,10 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_plot_ancova_means If `TRUE`, the direction of the effect sizes is
 #'   reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
@@ -282,6 +291,16 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
                                       cov_outcome_r, n_cov_ancova,
                                       smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_ancova_means,
                                       n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("n_exp", "n_nexp", "plot_ancova_mean_exp", "plot_ancova_mean_nexp",
+                        "plot_ancova_mean_sd_lo_exp", "plot_ancova_mean_sd_lo_nexp", "plot_ancova_mean_sd_up_exp",
+                        "plot_ancova_mean_sd_up_nexp", "plot_ancova_mean_se_lo_exp", "plot_ancova_mean_se_lo_nexp",
+                        "plot_ancova_mean_se_up_exp", "plot_ancova_mean_se_up_nexp", "plot_ancova_mean_ci_lo_exp",
+                        "plot_ancova_mean_ci_lo_nexp", "plot_ancova_mean_ci_up_exp", "plot_ancova_mean_ci_up_nexp",
+                        "cov_outcome_r", "n_cov_ancova", "n_sample"), environment(), "es_from_plot_ancova_means")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -326,7 +345,8 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
   if (missing(plot_ancova_mean_ci_up_nexp)) plot_ancova_mean_ci_up_nexp <- rep(NA_real_, length(n_exp))
 
   if (missing(reverse_plot_ancova_means)) reverse_plot_ancova_means <- rep(FALSE, length(n_exp))
-  reverse_plot_ancova_means[is.na(reverse_plot_ancova_means)] <- FALSE
+  reverse_plot_ancova_means <- .read_flag_argument(reverse_plot_ancova_means, "reverse_plot_ancova_means",
+                                                   "es_from_plot_ancova_means")
 
   ## SD and SE ------ the mean of the half-widths each bar shows (.bar_half_width())
   ancova_mean_sd_exp <- .bar_half_width(plot_ancova_mean_exp, plot_ancova_mean_sd_lo_exp, plot_ancova_mean_sd_up_exp)

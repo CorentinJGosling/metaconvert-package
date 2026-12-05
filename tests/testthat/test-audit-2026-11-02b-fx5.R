@@ -315,7 +315,8 @@ test_that("G-11: the extraction sheets offer only columns a method of the measur
     if (is.name(e[[1]]) && grepl("_single_group$", as.character(e[[1]])))
       all.names(e, functions = FALSE)
   }))
-  user <- c(grep("^user_", names(data_extraction_sheet("dw", verbose = FALSE)), value = TRUE),
+  # re-pinned 2026-12-03 (2.0.2): the user route also reads its direction flag, reverse_user_es_crude
+  user <- c(grep("^(reverse_)?user_", names(data_extraction_sheet("dw", verbose = FALSE)), value = TRUE),
             "n_exp", "n_nexp", "n_sample")
   ids <- c("study_id", "author", "year", "predictor", "outcome", "info_expected")
   # re-pinned 2026-11-03 (metaDETECT point 3): read by the checks, not by a method (the
@@ -433,7 +434,8 @@ test_that("G-01 / G-05 / H-15 / B-09 / B-10 / D-11 / H-09 / H-10 / H-11: help pa
   expect_match(cdf, "binary items that few respondents endorse", fixed = TRUE)
   # the OR list names the pre/post, paired and ANCOVA inputs that produce an OR (Q11 A)
   expect_match(cdf, "#' 11.\tAdjusted (ANCOVA) estimates", fixed = TRUE)
-  expect_match(cdf, "#' 17. User's input adjusted effect size value", fixed = TRUE)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the items name the column
+  expect_match(cdf, "#' 17. Adjusted effect size entered in `user_es_adj`", fixed = TRUE)
   # (re-pinned on 2026-11-29: the routes of a Mann-Whitney test come after them, above the line)
   expect_match(cdf, "SMD_paired, SMD_adjusted,\n              RANK,\n              #not used\n              IRR, VAR)", fixed = TRUE)
   agg <- .fx5_src("main_aggregate_df.R")

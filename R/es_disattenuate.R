@@ -75,6 +75,8 @@
 #'                 reliability_x = 0.85, reliability_y = 1.0,
 #'                 n_sample = 100)
 es_disattenuate <- function(r, r_se, reliability_x, reliability_y, n_sample) {
+  # an input given as text or as a factor stops the call (lot 4 of 2.0.2)
+  .numeric_inputs(c("r", "r_se", "reliability_x", "reliability_y", "n_sample"), environment(), "es_disattenuate")
 
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(r))
   if (missing(r_se)) r_se <- rep(NA_real_, length(r))

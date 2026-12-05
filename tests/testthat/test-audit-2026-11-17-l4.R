@@ -259,10 +259,17 @@ test_that("gD-07: the guidance of a complete input withdraws only the sisters of
   # following it gives the estimate (z 0.1983, SE 0.3144 on the audit's row)
   s2 <- .l4_s(transform(d, mean_change_sd_exp = 3, mean_change_sd_nexp = 3), "z")
   expect_equal(s2$es_crude, 0.1983, tolerance = 1e-3)
-  # a group of one, means and the md interval: md_sd is offered under z
+  # a group of one, means and the md interval: the advices that read no column of the cause are
+  # offered under z (lot 3 of 2.0.2: the cause is the note of the record on the value, a biserial
+  # correlation beyond 1, which withdraws no sister, Q-R2-1; and the group of one gives only its
+  # mean, so V16 is the note on its size, answer A. The three advices offered each give a z once
+  # followed, mean_sd_nexp = 2.5 gives 0.331, and md_sd comes fourth, past the limit of three)
   B <- data.frame(study_id = "B", n_exp = 1, n_nexp = 60, mean_exp = 10, mean_nexp = 8, md_ci_lo = .77,
                   md_ci_up = 3.23, md = 2)
-  expect_match(.l4_s(B, "z")$es_guidance_crude, "'md_sd'", fixed = TRUE)
+  gB <- .l4_s(B, "z")$es_guidance_crude
+  expect_match(gB, "Means + SDs of two groups: add 'mean_sd_nexp'", fixed = TRUE)
+  expect_match(gB, "Means + pooled SD: add 'mean_sd_pooled'", fixed = TRUE)
+  expect_equal(.l4_s(transform(B, mean_sd_nexp = 2.5), "z")$es_crude, 0.3308, tolerance = 1e-3)
   # a named cause still withdraws its sisters: a group of one participant under md, whose SE or
   # interval no route reads
   d1 <- data.frame(study_id = "o", n_exp = 1, n_nexp = 20, mean_exp = 10, mean_nexp = 8, mean_sd_nexp = 2.5)

@@ -33,6 +33,10 @@ V <- list(
   student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
   # the statistics of a Mann-Whitney test of two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
   mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
+  mann_whitney_u_change = 1541, mann_whitney_pval_change = .0164,
+  # the difference of the mean changes of the same two groups (2 - 0.5) and the d of their changes
+  md_change = 1.5, md_change_se = .6, md_change_ci_lo = .31, md_change_ci_up = 2.69, md_change_pval = .014,
+  cohen_d_change = .51, hedges_g_change = .5, cohen_d_change_type = "change_score",
   pt_bis_r = .25, pt_bis_r_pval = .012, cohen_d = .5, cohen_d_adj = .5, hedges_g = .5,
   cov_outcome_r = .3, n_cov_ancova = 1, n_covariates = 1,
   ancova_md = 2, ancova_md_sd = 3, ancova_md_se = .6, ancova_md_ci_lo = .8, ancova_md_ci_up = 3.2, ancova_md_pval = .002,
@@ -197,11 +201,12 @@ test_that("direction sweep: a vector flag c(TRUE, FALSE) gives each row its own 
   expect_identical(problems, character(0))
 })
 
-test_that("direction sweep: a flag given as text never gives the other direction (yC-01)", {
+test_that("direction sweep: a flag given as text is read as the logical columns are (yC-01, lot 4 of 2.0.2)", {
   # The vocabulary of the logical columns ("yes", "no", ...), given to a route in a direct call:
-  # "yes" gives what TRUE gives, or no estimate; "no" gives what FALSE gives, or no estimate.
-  # Never the other direction in silence (yC-01 of the verification of the change-t and
-  # Mann-Whitney batches, 2026-11-29: eighteen flags read "yes" as FALSE)
+  # "yes" gives what TRUE gives and "no" what FALSE gives, on every flag that changes an estimate;
+  # an unreadable word gives what FALSE gives, with a warning naming the argument. yC-01 of the
+  # verification of the change-t and Mann-Whitney batches (2026-11-29): eighteen flags read "yes" as
+  # FALSE; lot 4 of 2.0.2 (2026-12-04): the 88 others gave no estimate on a text
   n_flags <- 0L
   n_read <- 0L
   problems <- character(0)
@@ -222,17 +227,22 @@ test_that("direction sweep: a flag given as text never gives the other direction
       for (txt in c("yes", "no")) {
         aX <- a; aX[[r]] <- txt
         bX <- tryCatch(call1(fn, aX), error = function(e) NULL)
-        if (is.null(bX) || all(vapply(est, function(k) is.na(bX[[k]][1]), logical(1)))) next
         want <- if (txt == "yes") bT else bF
-        if (!same(bX, want)) problems <- c(problems, sprintf("%s %s = '%s'", fn, r, txt))
-        if (txt == "yes") n_read <- n_read + 1L
+        if (is.null(bX) || !same(bX, want)) problems <- c(problems, sprintf("%s %s = '%s'", fn, r, txt))
+        if (txt == "yes" && !is.null(bX) && same(bX, want)) n_read <- n_read + 1L
+      }
+      aM <- a; aM[[r]] <- "maybe"
+      w <- character(0)
+      bM <- withCallingHandlers(tryCatch(as.data.frame(do.call(fn, aM)), error = function(e) NULL),
+                                warning = function(x) { w <<- c(w, conditionMessage(x)); invokeRestart("muffleWarning") },
+                                message = function(m) invokeRestart("muffleMessage"))
+      if (is.null(bM) || !same(bM, bF) || !any(grepl(paste0("'", r, "'"), w, fixed = TRUE))) {
+        problems <- c(problems, sprintf("%s %s = 'maybe'", fn, r))
       }
     }
   }
-  expect_gt(n_flags, 90)
-  # the routes that read the vocabulary: the eight of the two batches, the four of a paired d or
-  # g, the paired t p-value and the paired F
-  expect_gte(n_read, 18)
+  expect_gt(n_flags, 110)
+  expect_identical(n_read, n_flags)
   expect_identical(problems, character(0))
 })
 

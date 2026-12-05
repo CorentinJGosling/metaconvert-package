@@ -83,9 +83,10 @@ test_that("the routes sit right after the paired t in the two hierarchies", {
                   paired_d_nexp = 0.2, paired_d_type = "raw_score", stringsAsFactors = FALSE)
   two <- suppressWarnings(convert_df(x, measure = "g", verbose = FALSE))
   one <- suppressWarnings(convert_df(x, measure = "gw", verbose = FALSE))
-  # 86 methods since the four routes of a Mann-Whitney test (2026-11-29), 82 since the four routes of a
+  # 93 methods since the d, the md and the U and p of a Mann-Whitney test of the changes (2026-12-01),
+  # 86 since the four routes of a Mann-Whitney test (2026-11-29), 82 since the four routes of a
   # t or F comparing the changes of two groups (2026-11-28), 78 before
-  expect_length(two, 86); expect_length(one, 11)
+  expect_length(two, 93); expect_length(one, 11)
   ord2 <- as.character(vapply(two, function(z) z$info_used[1], ""))
   i <- match("paired_t", ord2)
   expect_identical(ord2[i + 0:5], c("paired_t", "paired_d", "paired_g", "paired_t_pval",

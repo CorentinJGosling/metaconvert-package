@@ -459,22 +459,88 @@
     "mean_change_se", "means_plot", "ancova_means_plot")
 }
 
-# The group sizes each row's route read: on the routes of .n_sample_fill_routes(), n_sample with
-# one known group completes the other when at least two participants are left (.fill_one_arm());
-# on every other route the sizes as given. `routes` is one route name per row (or one for all
-# rows); the three size vectors are recycled to its length. Returns list(n_exp, n_nexp).
-.route_read_sizes <- function(routes, n_exp, n_nexp, n_sample) {
+# The routes that complete one group from n_sample minus the other group with no minimum, a group
+# of 0 or fewer being missing (.fill_arms(), .smd_native_arms(), .total_from_arms(); lot 1 of 2.0.2,
+# aF-02 of the verification of 2026-11-28). Their n_sample alone is read as two groups of
+# n_sample / 2, an assumption of the route and not the design of the study: the readers do not read
+# those halves (the checks have their own readings of a total alone, 2 / sqrt(N) for D2, the flat
+# ceiling of F2, the floor 2 J / sqrt(N) of F5).
+.fill_arms_routes <- function() {
+  c("cohen_d", "cohen_d_adj", "hedges_g", "pearson_r", "fisher_z", "spearman_r",
+    "linreg_t", "linreg_b_se", "linreg_b_ci", "linreg_b_pval")
+}
+
+# The routes that read the groups of a 2x2 table through the one rule of the margins
+# (.complete_margins(), I-1 of the broad audit of 59f8bb0): the five odds ratio routes, the three
+# risk ratio routes and the phi and chi-square routes (lot 1 of 2.0.2, aF-03).
+.margin_fill_routes <- function() {
+  c("or", "or_se", "or_ci", "or_pval", "logreg_t", "rr_se", "rr_ci", "rr_pval",
+    "phi", "chisq", "chisq_pval")
+}
+
+# A value entered by the user is read with the sizes of the native column of its type (lot 1 of
+# 2.0.2, aF-01): an md completes a group as md_se does (.fill_one_arm(min_arm = 2), the user md of
+# gF-01), a d, g, r or z as cohen_d, hedges_g, pearson_r and fisher_z do, an odds ratio or a risk
+# ratio through the margins, as or_se and rr_se do. `type` is the type as .user_normalise_type()
+# reads it (a blank label: the measure requested). Any other type reads the sizes as entered.
+.user_size_rule <- function(type) {
+  type <- as.character(type)
+  ifelse(type %in% "md", "min2",
+         ifelse(type %in% c("d", "g", "r", "z"), "one",
+                ifelse(type %in% c("or", "logor", "rr", "logrr"), "margins", "none")))
+}
+
+# The group sizes each row's route read (interface I-J1). Every size is first read as the routes
+# read it, a size of 0 or fewer or not finite being missing (.size_or_na(), Q-P2-1; aF-06 and
+# aB-02 of the verification of 2026-11-28: under correct_inputs = FALSE an n_nexp of 0 kept in the
+# data was read by the route as missing and completed, and by the checks as 0). Then:
+#   the routes of .n_sample_fill_routes(): n_sample with one known group completes the other when
+#     at least two participants are left (.fill_one_arm());
+#   the routes of .fill_arms_routes(): n_sample with one known group completes the other when it
+#     leaves a group above 0; n_sample alone completes nothing here (see above);
+#   the routes of .margin_fill_routes(): the groups that .complete_margins() gives, from the two
+#     outcome margins or n_sample (`n_cases`, `n_controls`);
+#   a value entered by the user ("user_input_crude", "user_input_adj"): the rule of its type
+#     (.user_size_rule(), `user_type_crude` and `user_type_adj`, one per row);
+#   every other route: the sizes as given.
+# `routes` is one route name per row (or one for all rows); the other vectors are recycled to its
+# length. Returns list(n_exp, n_nexp).
+.route_read_sizes <- function(routes, n_exp, n_nexp, n_sample, n_cases = NULL, n_controls = NULL,
+                              user_type_crude = NULL, user_type_adj = NULL) {
   len <- max(length(routes), length(n_exp), length(n_nexp), length(n_sample))
   rec <- function(v) {
     v <- suppressWarnings(as.numeric(if (is.null(v)) NA_real_ else v))
     if (!length(v)) v <- NA_real_
     rep_len(v, len)
   }
-  n_exp <- rec(n_exp); n_nexp <- rec(n_nexp); n_sample <- rec(n_sample)
+  rec_chr <- function(v) {
+    v <- as.character(if (is.null(v) || !length(v)) NA_character_ else v)
+    rep_len(v, len)
+  }
+  n_exp <- .positive_or_na(rec(n_exp)); n_nexp <- .positive_or_na(rec(n_nexp))
+  n_sample <- .positive_or_na(rec(n_sample))
   routes <- rep_len(as.character(if (length(routes)) routes else NA_character_), len)
-  fill <- routes %in% .n_sample_fill_routes()
-  one <- .fill_one_arm(n_exp, n_nexp, n_sample, min_arm = 2)
-  list(n_exp = ifelse(fill, one$n_exp, n_exp), n_nexp = ifelse(fill, one$n_nexp, n_nexp))
+  rule <- ifelse(routes %in% .n_sample_fill_routes(), "min2",
+                 ifelse(routes %in% .fill_arms_routes(), "one",
+                        ifelse(routes %in% .margin_fill_routes(), "margins", "none")))
+  ut_c <- .user_size_rule(rec_chr(user_type_crude))
+  ut_a <- .user_size_rule(rec_chr(user_type_adj))
+  rule <- ifelse(routes %in% "user_input_crude", ut_c, ifelse(routes %in% "user_input_adj", ut_a, rule))
+  out_e <- n_exp; out_n <- n_nexp
+  if (any(rule == "min2")) {
+    one <- .fill_one_arm(n_exp, n_nexp, n_sample, min_arm = 2)
+    out_e <- ifelse(rule == "min2", one$n_exp, out_e); out_n <- ifelse(rule == "min2", one$n_nexp, out_n)
+  }
+  if (any(rule == "one")) {
+    one <- .fill_one_arm(n_exp, n_nexp, n_sample, min_arm = NULL)
+    out_e <- ifelse(rule == "one", .positive_or_na(one$n_exp), out_e)
+    out_n <- ifelse(rule == "one", .positive_or_na(one$n_nexp), out_n)
+  }
+  if (any(rule == "margins")) {
+    mg <- .complete_margins(n_exp, n_nexp, .count_or_na(rec(n_cases)), .count_or_na(rec(n_controls)), n_sample)
+    out_e <- ifelse(rule == "margins", mg$n_exp, out_e); out_n <- ifelse(rule == "margins", mg$n_nexp, out_n)
+  }
+  list(n_exp = out_e, n_nexp = out_n)
 }
 
 .es_from_d <- function(d, d_se, n_exp, n_nexp, n_sample, smd_to_cor = "viechtbauer",

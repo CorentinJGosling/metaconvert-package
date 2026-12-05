@@ -21,10 +21,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
@@ -126,6 +126,13 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
                                       pre_post_to_smd = "bonett",
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_sd_exp", "mean_sd_exp", "mean_pre_nexp", "mean_nexp",
+                        "mean_pre_sd_nexp", "mean_sd_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_means_sd_pre_post")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -146,7 +153,8 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
   )
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
-  reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
+  reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
+                                                "es_from_means_sd_pre_post")
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_pre_exp))
   r_pre_post_nexp[is.na(r_pre_post_nexp)] <- 0.8
   if (missing(r_pre_post_exp)) r_pre_post_exp <- rep(0.8, length(mean_pre_exp))
@@ -320,10 +328,10 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
@@ -383,6 +391,13 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
                                       pre_post_to_smd = "bonett",
                                       pool_sd = FALSE,
                                       reverse_means_pre_post, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_se_exp", "mean_se_exp", "mean_pre_nexp", "mean_nexp",
+                        "mean_pre_se_nexp", "mean_se_nexp", "n_exp", "n_nexp", "r_pre_post_exp", "r_pre_post_nexp",
+                        "n_sample"), environment(), "es_from_means_se_pre_post")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -411,7 +426,8 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
-  reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
+  reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
+                                                "es_from_means_se_pre_post")
   if (length(reverse_means_pre_post) == 1) reverse_means_pre_post <- c(rep(reverse_means_pre_post, length(mean_pre_exp)))
   if (length(reverse_means_pre_post) != length(mean_pre_exp)) stop("The length of the 'reverse_means_pre_post' argument is incorrectly specified.")
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_pre_exp))
@@ -500,10 +516,10 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
 #'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the arms (see Details)
@@ -573,6 +589,14 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
                                       pre_post_to_smd = "bonett", max_asymmetry = 10,
                                       pool_sd = FALSE,
                                       reverse_means_pre_post) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp", "mean_ci_lo_exp",
+                        "mean_ci_up_exp", "mean_pre_nexp", "mean_nexp", "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp",
+                        "mean_ci_lo_nexp", "mean_ci_up_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_means_ci_pre_post")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -586,7 +610,8 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
                         environment(), "es_from_means_ci_pre_post")
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
-  reverse_means_pre_post[is.na(reverse_means_pre_post)] <- FALSE
+  reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
+                                                "es_from_means_ci_pre_post")
   if (length(reverse_means_pre_post) == 1) reverse_means_pre_post <- c(rep(reverse_means_pre_post, length(mean_pre_exp)))
   if (length(reverse_means_pre_post) != length(mean_pre_exp)) stop("The length of the 'reverse_means_pre_post' argument is incorrectly specified.")
   if (missing(r_pre_post_nexp)) r_pre_post_nexp <- rep(0.8, length(mean_pre_exp))

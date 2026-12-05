@@ -8,10 +8,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_etasq If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -63,6 +63,11 @@
 #' @examples
 #' es_from_etasq(etasq = 0.28, n_exp = 20, n_nexp = 22)
 es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_etasq) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("etasq", "n_exp", "n_nexp"), environment(), "es_from_etasq")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -71,7 +76,7 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
                         environment(), "es_from_etasq")
   etasq <- .etasq_or_na(etasq)   # eta-squared lies in [0, 1)
   if (missing(reverse_etasq)) reverse_etasq <- rep(FALSE, length(etasq))
-  reverse_etasq[is.na(reverse_etasq)] <- FALSE
+  reverse_etasq <- .read_flag_argument(reverse_etasq, "reverse_etasq", "es_from_etasq")
 
 
   # Invert the exact one-way, two-group identity eta^2 = F / (F + df_err) with
@@ -120,10 +125,10 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_etasq If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -182,6 +187,12 @@ es_from_etasq <- function(etasq, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_
 #' es_from_etasq_adj(etasq_adj = 0.28, n_cov_ancova = 3, cov_outcome_r = 0.2, n_exp = 20, n_nexp = 22)
 es_from_etasq_adj <- function(etasq_adj, n_exp, n_nexp, n_cov_ancova, cov_outcome_r,
                               smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_etasq) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("etasq_adj", "n_exp", "n_nexp", "n_cov_ancova",
+                        "cov_outcome_r"), environment(), "es_from_etasq_adj")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -197,7 +208,7 @@ es_from_etasq_adj <- function(etasq_adj, n_exp, n_nexp, n_cov_ancova, cov_outcom
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   etasq_adj <- .etasq_or_na(etasq_adj)   # eta-squared lies in [0, 1)
   if (missing(reverse_etasq)) reverse_etasq <- rep(FALSE, length(etasq_adj))
-  reverse_etasq[is.na(reverse_etasq)] <- FALSE
+  reverse_etasq <- .read_flag_argument(reverse_etasq, "reverse_etasq", "es_from_etasq_adj")
 
   # A partial eta-squared from an ANCOVA is natively defined on the residual
   # (covariate-adjusted) SD scale. Convert it back to the ANCOVA F-statistic it

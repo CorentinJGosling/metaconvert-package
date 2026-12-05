@@ -34,16 +34,17 @@ es_from_user_crude(
   n_measurements,
   icc_type,
   measure,
-  user_es_measure_crude
+  user_es_measure_crude,
+  reverse_user_es_crude
 )
 }
 \arguments{
 \item{user_es_original_measure_crude}{Type of the effect size entered (see Details)}
 
-\item{user_es_crude}{Value of the effect size. A risk difference is entered as the risk
-of the control group minus the risk of the exposed group, as in \code{\link[=es_from_rd_se]{es_from_rd_se()}}.
-A protective effect is then positive. The metafor package and most papers use the
-reverse order}
+\item{user_es_crude}{Value of the effect size. A risk difference is entered as the risk of
+the control group minus that of the exposed group, so that a protective effect gives a
+positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
+metafor package and most papers), set \code{reverse_user_es_crude = TRUE}}
 
 \item{user_se_crude}{Standard error of the effect size. For or, rr, irr and hr it is
 on the log scale}
@@ -90,8 +91,8 @@ difference (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
 \item{alpha_to_es}{Transformation applied to Cronbach's alpha (see \code{\link[=convert_df]{convert_df()}}).
 Under any setting other than \code{"raw"}, a value entered for \code{measure = "alpha"} is set
-to \code{NA} with a warning because the analysis scale then differs from the scale of the
-coefficient}
+to \code{NA} (with a warning), because the analysis scale then differs from the scale of
+the coefficient}
 
 \item{icc_to_es}{Transformation applied to the ICC (see \code{\link[=convert_df]{convert_df()}}). The rule of
 \code{alpha_to_es} applies for \code{measure = "icc"}}
@@ -103,15 +104,15 @@ entered for \code{measure = "prop"} is refused under \code{"logit"} and \code{"f
 rule of \code{alpha_to_es} applies for \code{measure = "omega"}}
 
 \item{smd_var}{Formula of the sampling variance, \code{"borenstein"} (the default) or
-\code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}). It serves when the function computes the
-standard error of a d or g from a mean difference or from the group sizes}
+\code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}). It is used when the standard error of a d or g
+is computed from a mean difference or from the group sizes}
 
 \item{sd_iv}{SD of the independent variable, for \code{cor_to_smd = "mathur"} (see
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is not used, with a warning}
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is ignored (with a warning)}
 
 \item{unit_increase_iv}{Size of the increase in the independent variable that Cohen's
-d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is not
-used, with a warning}
+d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is
+ignored (with a warning)}
 
 \item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
 \code{cor_to_smd = "mathur"}}
@@ -123,10 +124,15 @@ entered as the value. It serves only to find the lowest value this ICC can take}
 when left blank) or \code{"consistency"}. It serves only to find the lowest value this ICC
 can take}
 
-\item{measure}{Former name of \code{user_es_target_measure_crude}. It is still accepted}
+\item{measure}{Former name of \code{user_es_target_measure_crude} (still accepted)}
 
-\item{user_es_measure_crude}{Former name of \code{user_es_original_measure_crude}. It is
-still accepted}
+\item{user_es_measure_crude}{Former name of \code{user_es_original_measure_crude} (still
+accepted)}
+
+\item{reverse_user_es_crude}{TRUE for a value printed in the other direction. The value and its
+interval are then reversed (1/x for a ratio on its natural scale, 1 - p for a proportion, a
+sign change otherwise), but a reliability coefficient or a standard error of measurement is
+left as entered}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -154,8 +160,9 @@ The function takes an effect size reported by a study, with its standard error o
 95\% CI, and converts it into other measures where it can
 \subsection{Type of the value}{
 
-The type in \code{user_es_original_measure_crude} is read without regard to case, spaces or
-punctuation. Common names are recognised ("odds ratio", "Hedges' g", "risk ratio", ...).
+Case, spaces and punctuation are ignored in the type entered in
+\code{user_es_original_measure_crude}, and common names are recognised ("odds ratio",
+"Hedges' g", "risk ratio", ...).
 
 A type that names no measure gives \code{NA} with a warning. This includes "smd" because it
 does not say whether the value is a d or a g.
@@ -176,7 +183,7 @@ A measure the function cannot build from the type entered is returned as \code{N
    dw \tab dw and d. Also gw and g when \code{n_exp} or \code{n_sample} is given \cr
    gw \tab gw and g. Also dw and d when \code{n_exp} or \code{n_sample} is given \cr
    mdw \tab mdw and md \cr
-   or, logor \tab or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in \code{\link[=es_from_or_se]{es_from_or_se()}}. Under \code{or_to_cor = "lipsey_cooper"} the r and z need the sample sizes too \cr
+   or, logor \tab or, d, r and z. Also g when the sample sizes are given, and rr, nnt and rd with the inputs listed in \code{\link[=es_from_or_se]{es_from_or_se()}} (the r and z need the sample sizes too under \code{or_to_cor = "lipsey_cooper"}) \cr
    rr, logrr \tab rr. Also or, nnt and rd with the inputs listed in \code{\link[=es_from_rr_se]{es_from_rr_se()}} \cr
    rd, nnt \tab rd and nnt. Also or and rr when \code{baseline_risk} is given \cr
    irr, logirr, hr, loghr \tab The value itself, without conversion \cr
@@ -196,10 +203,10 @@ it as md with \code{n_exp} and \code{n_nexp}.
 
 \subsection{Value without a standard error}{
 
-A d, g, r or z with no usable standard error or interval is read as the same value
+A d, g, r or z with no usable standard error or interval is treated as the same value
 entered in \code{cohen_d}, \code{hedges_g}, \code{pearson_r} or \code{fisher_z}, with the same sample sizes.
-A d or g then gets the standard error of two independent groups of these sizes, and
-\code{n_sample} alone is read as two groups of \code{n_sample / 2}.
+A d or g then gets the standard error of two independent groups of these sizes (with
+\code{n_sample} alone taken as two groups of \code{n_sample / 2}).
 
 Under dw, gw and mdw, such a value gives no estimate because the standard error of a
 within-group effect depends on the pre-post correlation and on the SD used to
@@ -209,15 +216,15 @@ standardize. Enter a within-group d or g reported by a study in \code{paired_d_e
 
 \subsection{Value with an empty type}{
 
-A value with an empty type is read as a value of the measure requested and checked
+A value with an empty type is taken as a value of the measure requested and checked
 against the range of that measure
 \itemize{
 \item Under or, rr, irr, hr, logvr and logcvr it is refused because it may be the ratio or
 its log
-\item Under nnt, r and rp, its interval is read on the scale of a risk difference (nnt) or
+\item Under nnt, r and rp, its interval is taken on the scale of a risk difference (nnt) or
 of Fisher's z (r, rp)
 \item Under alpha, omega, icc and prop it is refused unless the analysis scale is \code{"raw"},
-because the value is read on the scale of the coefficient or of the proportion
+because the value is taken on the scale of the coefficient or of the proportion
 \item Under the other measures, it is passed through unchanged
 }
 }

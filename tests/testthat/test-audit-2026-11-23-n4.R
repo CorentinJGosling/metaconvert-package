@@ -237,10 +237,12 @@ test_that("eE-03: the page, the warning and the comments say what pool_arms() do
   expect_false(grepl("size of one group is read as [convert_df()] reads it", all_txt, fixed = TRUE))
   rox <- gsub("\\s+", " ", paste(sub("^#' ?", "", grep("^#'", src, value = TRUE)), collapse = " "))
   expect_false(grepl("read as [convert_df()] reads it", rox, fixed = TRUE))
-  expect_true(grepl(paste0("a group size left blank on a row that gives `n_sample` and the size of the other group ",
-                           "is read as `n_sample` minus that size, when `n_sample` is the larger."), rox, fixed = TRUE))
-  expect_true(grepl(paste0("It is not made in a study where a row gives both group sizes beside an `n_sample` that is ",
-                           "not their sum"), rox, fixed = TRUE))
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): same rule, shorter wording
+  expect_true(grepl(paste0("a group size left blank on a row that gives `n_sample` and the other group size ",
+                           "is taken as `n_sample` minus that size."), rox, fixed = TRUE))
+  expect_true(grepl(paste0("It is not done when the study shows that `n_sample` is the total of a trial with more than ",
+                           "two arms (for example a row that gives both group sizes beside an `n_sample` that is not ",
+                           "their sum)."), rox, fixed = TRUE))
 })
 
 test_that("Q-M4-2 (pool): a group of fewer than 2 participants read from n_sample is named before the pooling counts it", {

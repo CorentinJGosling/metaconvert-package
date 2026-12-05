@@ -29,16 +29,16 @@ es_from_or(
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants, read alone as two groups of equal size by
-\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
-sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
-group size and the missing number of cases or controls}
+\item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
+the missing group size and the missing number of cases or controls. With
+\code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
-2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
+2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group, never derived from other
-columns. It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT, which also
+\item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
+columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT, which also
 need the margins that give the standard error (see Standard error)}
 
 \item{n_exp}{Number of participants in the exposed group}
@@ -90,9 +90,6 @@ compatible with the odds ratio and the numbers of cases and controls (Gosling et
 2023). Near-empty tables, with a very large variance, count as much as plausible ones,
 so this standard error is too wide and the study gets too little weight.
 
-Above 100 million cases this average is not computed. The row then has no standard error
-and no estimate that can be pooled, and a warning says so.
-
 Prefer \code{\link[=es_from_or_se]{es_from_or_se()}}, \code{\link[=es_from_or_ci]{es_from_or_ci()}} or \code{\link[=es_from_or_pval]{es_from_or_pval()}} whenever the study
 reports a standard error, a confidence interval or a p-value. \code{\link[=convert_df]{convert_df()}} skips this
 function on any row that reports an SE or a CI.
@@ -100,7 +97,7 @@ function on any row that reports an SE or a CI.
 
 \subsection{Risk ratio}{
 
-The risk ratio read from a rebuilt table assumes that its margins were observed, as in a
+The risk ratio taken from a rebuilt table assumes that its margins were observed, as in a
 cohort study, a trial or a cross-sectional sample. In a case-control study the design
 sets the numbers of cases and controls, so only the odds ratio is estimable.
 
@@ -108,8 +105,8 @@ Use \code{or_to_rr = "transpose"} there for a rare outcome, or \code{"grant"} wi
 outcome among the non-exposed in the source population (\code{baseline_risk}).
 
 With the numbers of cases and controls alone, the table is searched from the odds ratio
-only, because its standard error is imputed. Several tables usually give it back with
-different risk ratios, so the risk ratio is often \code{NA}, with a warning.
+only, because its standard error is imputed. Several tables usually reproduce it with
+different risk ratios, so the risk ratio is often \code{NA} (with a warning).
 }
 }
 \examples{
@@ -117,7 +114,7 @@ es_or_guess <- es_from_or(or = 0.5, n_cases = 210, n_controls = 220)
 es_or <- es_from_or_se(or = 0.5, logor_se = 0.2, n_cases = 210, n_controls = 220)
 es_or_guess$logor_se # standard error imputed from the margins, too wide (see Standard error)
 es_or$logor_se # standard error reported by the source study (here an invented value)
-# Several 2x2 tables of 210 cases and 220 controls give back these values with different
+# Several 2x2 tables of 210 cases and 220 controls reproduce these values with different
 # risk ratios, so the risk ratio is NA in both calls and a warning says so
 # Without the size of one arm, R and Z fall back on or_to_cor = "digby" (a message
 # says so), and the risk difference and the NNT are NA without baseline_risk.

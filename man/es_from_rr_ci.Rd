@@ -89,13 +89,13 @@ The function computes the standard error of the log risk ratio from its 95\% CI
 (Cochrane Handbook, section 6.3.2), then the effect sizes as \code{\link[=es_from_rr_se]{es_from_rr_se()}}
 \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr\_ci\_lo)}{2 \times qnorm(0.975)}}
 
-A lower bound of exactly 0 is read as a small bound printed as 0.00. The standard error
+A lower bound of exactly 0 is taken as a small bound printed as 0.00. The standard error
 then comes from the upper half of the interval and needs the risk ratio itself
 \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr)}{qnorm(0.975)}}
 }
 \examples{
 # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
-# interval give back that table, and the odds ratio is read off it
+# interval reproduce that table, and the odds ratio is taken from it
 es_from_rr_ci(
   rr = 2.64, rr_ci_lo = 1.35, rr_ci_up = 5.13,
   n_cases = 40, n_controls = 360, baseline_risk = 0.055

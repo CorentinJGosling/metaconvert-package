@@ -26,10 +26,10 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see Details)}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-from them but not that of the correlations, by about 10\% when the SD that
-standardizes the difference comes from 10 participants and by less than 2\% from 50}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
+standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
+from 50), but not that of the correlations}
 
 \item{reverse_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
@@ -64,8 +64,8 @@ The function computes the standard error of the Cohen's d (D) and the Hedges' g 
 The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 
 The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d
-of the changes from baseline goes in the column \code{user_es_crude} of \code{\link[=convert_df]{convert_df()}},
-with the type 'd'.
+of the changes from baseline goes in the column \code{cohen_d_change} of \code{\link[=convert_df]{convert_df()}},
+with the type of its standard deviation (see \code{\link[=es_from_cohen_d_change]{es_from_cohen_d_change()}}).
 
 The intervals of D and G use the t distribution with \eqn{n\_exp + n\_nexp - 2} degrees
 of freedom. Those of the log odds ratio and of Z use the normal distribution.

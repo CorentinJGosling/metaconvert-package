@@ -55,6 +55,8 @@
     "user_se_crude",
     "user_ci_lo_crude",
     "user_ci_up_crude",
+    # the direction of the value entered (2.0.2)
+    "reverse_user_es_crude",
     # smd/g
     "reverse_d", "cohen_d", "reverse_g", "hedges_g",
     # regression
@@ -98,12 +100,21 @@
     "reverse_student_t_change_pval", "student_t_change_pval",
     "reverse_anova_f_change", "anova_f_change",
     "reverse_anova_f_change_pval", "anova_f_change_pval",
-    # the z, U and p-value of a Mann-Whitney test of two groups, and the z of such a test on
-    # their changes (R/es_from_MANN_WHITNEY.R)
+    # the difference of the mean changes of the two groups with its dispersion, and a d or g that
+    # compares their changes with its standardizer (R/es_from_CHANGE_D.R)
+    "reverse_md_change", "md_change", "md_change_se", "md_change_ci_lo", "md_change_ci_up",
+    "md_change_pval",
+    "reverse_cohen_d_change", "cohen_d_change", "reverse_hedges_g_change", "hedges_g_change",
+    "cohen_d_change_type",
+    # the z, U and p-value of a Mann-Whitney test of two groups, and the z, U and p-value of such
+    # a test on their changes (R/es_from_MANN_WHITNEY.R)
     "reverse_mann_whitney_z", "mann_whitney_z",
     "reverse_mann_whitney_u", "mann_whitney_u",
     "reverse_mann_whitney_pval", "mann_whitney_pval", "mann_whitney_pval_exact",
     "reverse_mann_whitney_z_change", "mann_whitney_z_change",
+    "reverse_mann_whitney_u_change", "mann_whitney_u_change",
+    "reverse_mann_whitney_pval_change", "mann_whitney_pval_change",
+    "mann_whitney_pval_change_exact",
 
     "r_pre_post_exp", "r_pre_post_nexp",
     "paired_t_exp", "paired_t_nexp", "reverse_paired_t",
@@ -133,6 +144,7 @@
     "user_se_adj",
     "user_ci_lo_adj",
     "user_ci_up_adj",
+    "reverse_user_es_adj",
     "cohen_d_adj",
     "etasq_adj", "reverse_etasq_adj",
     # ANCOVA
@@ -275,6 +287,9 @@
   # the standardizer of a within-group d or g reported by the study ("change_score" /
   # "raw_score"): matched by none of the patterns above
   expected_cols_type[which(expected_cols == "paired_d_type")] <- "char"
+  # the standardizer of a d or g comparing the changes of two groups, read with the labels of
+  # paired_d_type (R/es_from_CHANGE_D.R)
+  expected_cols_type[which(expected_cols == "cohen_d_change_type")] <- "char"
   # numeric already by the fall-through, forced like n_items so a future pattern cannot
   # turn the lot-3 inputs of V62 (scale_sd_n) and the agreement SEM (retest_mean_diff)
   expected_cols_type[which(expected_cols == "scale_sd_n")] <- "numeric"
@@ -285,6 +300,8 @@
   # whether a Mann-Whitney p-value is exact (question 7 of the Mann-Whitney batch, 2026-11-29):
   # matched by no pattern above, so numeric by the fall-through without this line
   expected_cols_type[which(expected_cols == "mann_whitney_pval_exact")] <- "logical"
+  # and whether that of a Mann-Whitney test of the changes is (2026-12-01)
+  expected_cols_type[which(expected_cols == "mann_whitney_pval_change_exact")] <- "logical"
   # View(cbind(expected_cols, expected_cols_type))
   # colnames(x) <- tolower(colnames(x))
 

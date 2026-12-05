@@ -186,6 +186,12 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
                           omega_to_es = "bonett",
                           omega_se_source = "reported",
                           omega_matrix = "unspecified") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("omega", "omega_se", "omega_ci_lo", "omega_ci_up", "n_sample",
+                        "n_items"), environment(), "es_from_omega")) {
+    return(.route_empty(sys.function(), environment()))
+  }
 
   # the two options checked under their own names, a vector or NULL included (hX-04 of the
   # broad audit of 59f8bb0: two values stopped on an internal error of R or of match.arg())

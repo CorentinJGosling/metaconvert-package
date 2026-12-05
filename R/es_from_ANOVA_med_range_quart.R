@@ -184,10 +184,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean Estimator of the means, `"luo"` (the default) or `"wan"` (see
 #'   Details). The SDs do not depend on it
@@ -257,6 +257,12 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
                                q1_nexp, med_nexp, q3_nexp, n_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
                                med_to_mean = "luo") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("q1_exp", "med_exp", "q3_exp", "n_exp", "q1_nexp", "med_nexp", "q3_nexp",
+                        "n_nexp"), environment(), "es_from_med_quarts")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -269,7 +275,7 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
                         environment(), "es_from_med_quarts")
   med_to_mean <- .validate_med_to_mean(med_to_mean)
   if (missing(reverse_med)) reverse_med <- rep(FALSE, length(q1_exp))
-  reverse_med[is.na(reverse_med)] <- FALSE
+  reverse_med <- .read_flag_argument(reverse_med, "reverse_med", "es_from_med_quarts")
 
   a_exp <- .mean_sd_from_quarts(q1_exp, med_exp, q3_exp, n_exp, method = med_to_mean)
   a_nexp <- .mean_sd_from_quarts(q1_nexp, med_nexp, q3_nexp, n_nexp, method = med_to_mean)
@@ -304,10 +310,10 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean Estimator of the means, `"luo"` (the default) or `"wan"`. Under
 #'   `"wan"` the mean is less precise in large groups (see Details), and the SDs do not
@@ -388,6 +394,12 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
                                        min_nexp, max_nexp, n_nexp,
                                        smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
                                        med_to_mean = "luo") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("q1_exp", "med_exp", "q3_exp", "min_exp", "max_exp", "n_exp", "q1_nexp", "med_nexp",
+                        "q3_nexp", "min_nexp", "max_nexp", "n_nexp"), environment(), "es_from_med_min_max_quarts")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -398,7 +410,7 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
                         environment(), "es_from_med_min_max_quarts")
   med_to_mean <- .validate_med_to_mean(med_to_mean)
   if (missing(reverse_med)) reverse_med <- rep(FALSE, length(min_exp))
-  reverse_med[is.na(reverse_med)] <- FALSE
+  reverse_med <- .read_flag_argument(reverse_med, "reverse_med", "es_from_med_min_max_quarts")
 
   a_exp <- .mean_sd_from_five(min_exp, q1_exp, med_exp, q3_exp, max_exp, n_exp, method = med_to_mean)
   a_nexp <- .mean_sd_from_five(min_nexp, q1_nexp, med_nexp, q3_nexp, max_nexp, n_nexp, method = med_to_mean)
@@ -429,10 +441,10 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_med If `TRUE`, the direction of the effect sizes is reversed
 #' @param med_to_mean Estimator of the means, `"luo"` (the default) or `"wan"` (see
 #'   Details). The SDs do not depend on it
@@ -506,6 +518,12 @@ es_from_med_min_max <- function(min_exp, med_exp, max_exp, n_exp,
                                 min_nexp, med_nexp, max_nexp, n_nexp,
                                 smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_med,
                                 med_to_mean = "luo") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("min_exp", "med_exp", "max_exp", "n_exp", "min_nexp", "med_nexp", "max_nexp",
+                        "n_nexp"), environment(), "es_from_med_min_max")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -516,7 +534,7 @@ es_from_med_min_max <- function(min_exp, med_exp, max_exp, n_exp,
                         environment(), "es_from_med_min_max")
   med_to_mean <- .validate_med_to_mean(med_to_mean)
   if (missing(reverse_med)) reverse_med <- rep(FALSE, length(min_exp))
-  reverse_med[is.na(reverse_med)] <- FALSE
+  reverse_med <- .read_flag_argument(reverse_med, "reverse_med", "es_from_med_min_max")
 
   a_exp <- .mean_sd_from_range(min_exp, med_exp, max_exp, n_exp, method = med_to_mean)
   a_nexp <- .mean_sd_from_range(min_nexp, med_nexp, max_nexp, n_nexp, method = med_to_mean)

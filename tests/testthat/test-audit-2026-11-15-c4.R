@@ -30,11 +30,13 @@ test_that("jA-01: the guidance of a user value asks for what its conversion need
   pt <- 2 * 0.3 / (1 - 0.3 + 2 * 0.3)
   s <- .c4_run(transform(d, baseline_risk = 0.3), "nnt")$s
   expect_equal(abs(s$es_crude), 1 / abs(0.3 - pt), tolerance = 1e-6)
-  # a mean difference under d needs both group sizes (n_sample alone gives nothing)
+  # a mean difference under d needs both group sizes; beside n_sample one of them gives the other (lot 1 of
+  # 2.0.2, aG-03; re-pinned from "add n_exp + n_nexp")
   d_md <- data.frame(study_id = "a", user_es_original_measure_crude = "md", user_es_crude = 2,
                      user_se_crude = 0.8, n_sample = 100)
   g_md <- .c4_g(d_md, "d")
-  expect_match(g_md, "add 'n_exp' + 'n_nexp'", fixed = TRUE)
+  expect_match(g_md, "add 'n_exp'", fixed = TRUE)
+  expect_false(grepl("'n_exp' + 'n_nexp'", g_md, fixed = TRUE))
   expect_false(grepl("cannot be converted", g_md, fixed = TRUE))
   # followed (two groups of 50): d = md / SD with SD = SE / sqrt(1/50 + 1/50)
   s_md <- .c4_run(transform(d_md, n_exp = 50, n_nexp = 50), "d")$s
@@ -169,8 +171,12 @@ test_that("jD-01, jD-02, jD-07 (QJ16): ?summary.metaConvert gives the scale of s
   expect_match(src, "Overlap of their 95% CIs, as a proportion between 0 and 1", fixed = TRUE)
   expect_match(src, "Smallest overlap of their confidence intervals, between 0 and 1", fixed = TRUE)
   expect_match(src, "convert them with `as.numeric()` before a", fixed = TRUE)
-  expect_match(src, "The other measures use the SMD value", fixed = TRUE)
-  expect_match(src, "Two intervals that do not overlap at all are reported without these two conditions",
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the two sentences
+  # now sit in a subsection and span roxygen lines, so they are read on the joined text
+  flat <- gsub("\\s+", " ", gsub("\n#'\\s?", " ", src))
+  expect_match(flat, "The SMD values apply to the measures other than the SMDs, r and the log ratios",
+               fixed = TRUE)
+  expect_match(flat, "Two intervals that do not overlap at all are reported without these two conditions",
                fixed = TRUE)
   # what the pages say: se of the log OR (Woolf, 30/70 against 15/85), the overlap a proportion
   d <- data.frame(study_id = "a", n_cases_exp = 30, n_controls_exp = 70, n_cases_nexp = 15, n_controls_nexp = 85)

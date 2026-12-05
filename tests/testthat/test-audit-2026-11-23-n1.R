@@ -447,10 +447,14 @@ test_that("eH-01: the page of summary() says the rule of a value of no kind hold
   f <- file.path(system.file(package = "metaConvert"), "..", "R", "functions_summary.R")
   if (!file.exists(f)) f <- file.path(getNamespaceInfo("metaConvert", "path"), "R", "functions_summary.R")
   skip_if_not(file.exists(f), "no R sources in an installed package")
-  src <- paste(readLines(f, warn = FALSE), collapse = " ")
-  expect_match(src, "On a row where the smallest and the largest estimate are of two kinds, an effect entered by the user that no method of its row gives back is reported only when it disagrees with every kind of estimate of the row",
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the rule moved from
+  # the table cell to a subsection, so it is read on the roxygen lines joined
+  src <- gsub("\\s+", " ", paste(sub("^#'\\s?", "", readLines(f, warn = FALSE)), collapse = " "))
+  expect_match(src, "On a row with estimates of different kinds, an effect entered by the user that no method of the row reproduces is reported only when it disagrees with every kind of estimate of the row",
                fixed = TRUE)
-  expect_match(src, "`estimand_gap_med_n_max` participants at most", fixed = TRUE)
+  expect_match(src, "Estimates computed at the default pre-post correlation are left out of that comparison",
+               fixed = TRUE)
+  expect_match(src, "`estimand_gap_med_n_max` participants per group at most", fixed = TRUE)
   expect_false(grepl("the SD that the d of the same method is divided by", src, fixed = TRUE))
 })
 

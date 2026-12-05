@@ -236,12 +236,13 @@ test_that("fB-02: the help page of pool_arms() says the rule of an arm without s
                                  collapse = " "))
   expect_false(grepl("When the first and third quartiles of an arm, or its minimum and maximum, are equal", rox,
                      fixed = TRUE))
-  expect_true(grepl("When an arm gives its quartiles or its range, and its median, quartiles and range all have one value, the arm has no spread.",
-                    rox, fixed = TRUE))
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): same rule, shorter wording
+  expect_true(grepl(paste0("When the median, the quartiles and the range of an arm all have one value, the arm has ",
+                           "no spread and is given an SD of 0"), rox, fixed = TRUE))
   # and the reading of a group size from the total (fB-04), re-pinned in the fourth round (eE-03): the
   # page says the rule, without claiming that convert_df() reads every row so
-  expect_true(grepl(paste0("a group size left blank on a row that gives `n_sample` and the size of the other group ",
-                           "is read as `n_sample` minus that size, when `n_sample` is the larger."),
+  expect_true(grepl(paste0("a group size left blank on a row that gives `n_sample` and the other group size ",
+                           "is taken as `n_sample` minus that size."),
                     rox, fixed = TRUE))
   expect_false(grepl("read as [convert_df()] reads it", rox, fixed = TRUE))
 })

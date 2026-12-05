@@ -62,10 +62,10 @@
 #' @param cor_to_smd Formula that converts a correlation into a standardized mean
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see Details)
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see Details), and a value given under another formula is not used, with a warning
+#'   (see Details), and a value given under another formula is ignored (with a warning)
 #' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
 #'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
 #'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
@@ -163,6 +163,12 @@
 es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
                               cor_to_smd = "viechtbauer", sd_iv, unit_increase_iv,
                               unit_type = "raw_scale", reverse_pearson_r) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("pearson_r", "n_sample", "n_exp", "n_nexp", "sd_iv",
+                        "unit_increase_iv"), environment(), "es_from_pearson_r")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # n_sample is the second argument and the formals follow the order of es_from_fisher_z() and
   # es_from_spearman_rho()
   # (maintainer, QJ15, audit 2026-11-15, jH-08): with sd_iv second, es_from_pearson_r(r, n)
@@ -179,7 +185,7 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
   if (missing(reverse_pearson_r)) {
     reverse_pearson_r <- rep(FALSE, length(pearson_r))
   }
-  reverse_pearson_r[is.na(reverse_pearson_r)] <- FALSE
+  reverse_pearson_r <- .read_flag_argument(reverse_pearson_r, "reverse_pearson_r", "es_from_pearson_r")
   if (length(reverse_pearson_r) == 1) reverse_pearson_r = c(rep(reverse_pearson_r, length(pearson_r)))
   if (length(reverse_pearson_r) != length(pearson_r)) stop("The length of the 'reverse_pearson_r' argument is incorrectly specified.")
 
@@ -321,7 +327,7 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
 #' @param fisher_z Fisher's z of a correlation
 #' @param n_sample Total number of participants
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -368,6 +374,12 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
 es_from_fisher_z <- function(fisher_z, n_sample, n_exp, n_nexp,
                              cor_to_smd = "viechtbauer", sd_iv, unit_increase_iv,
                              unit_type = "raw_scale", reverse_fisher_z) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("fisher_z", "n_sample", "n_exp", "n_nexp", "sd_iv",
+                        "unit_increase_iv"), environment(), "es_from_fisher_z")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # the order of es_from_pearson_r() and es_from_spearman_rho() (maintainer, QH4 of the broad
   # audit of 59f8bb0, hD-04): with unit_type third, es_from_fisher_z(z, n, n_exp, n_nexp) stopped
   # on the check of unit_type where its two sister routes read the two groups
@@ -381,7 +393,7 @@ es_from_fisher_z <- function(fisher_z, n_sample, n_exp, n_nexp,
   if (missing(reverse_fisher_z)) {
     reverse_fisher_z <- rep(FALSE, length(fisher_z))
   }
-  reverse_fisher_z[is.na(reverse_fisher_z)] <- FALSE
+  reverse_fisher_z <- .read_flag_argument(reverse_fisher_z, "reverse_fisher_z", "es_from_fisher_z")
   if (missing(n_exp)) {
     n_exp <- rep(NA, length(fisher_z))
   }

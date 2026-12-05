@@ -26,10 +26,10 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-from them but not that of the correlations, by about 10\% when the SD that
-standardizes the difference comes from 10 participants and by less than 2\% from 50}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
+standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
+from 50), but not that of the correlations}
 
 \item{reverse_mann_whitney_z}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -88,8 +88,11 @@ A z above \eqn{\sqrt{N - 1}} cannot come from such a test, and gives no effect s
 The sign of a printed z depends on the software and on the order of the groups, so it is not
 read. The effect sizes are positive, and \code{reverse_mann_whitney_z} gives them their sign.
 
-Set \code{reverse_mann_whitney_z} to \code{TRUE} when the non-exposed group has the higher scores, as the
-medians or the text of the study show
+Set \code{reverse_mann_whitney_z} to \code{TRUE} when the effect size must be negative. By default this is
+when the non-exposed group has the higher scores, as the medians or the text of the study show.
+
+In a review that reverses its effect sizes with \code{reverse_means} or \code{reverse_med}, this is when
+the exposed group has the higher scores
 }
 }
 \examples{

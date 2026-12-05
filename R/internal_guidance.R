@@ -197,6 +197,38 @@
       shared   = c("n_exp", "n_nexp"),
       optional = c("mean_change_exp", "mean_change_nexp")
     ),
+    # The difference of the mean changes of the two groups with its dispersion: its md and
+    # standard error are those of the md routes, so under md and mdw the standard error needs no
+    # group size (as md_se, hE-03); the d, g, correlations and OR need both
+    md_change_se = list(
+      specific = c("md_change", "md_change_se"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
+    md_change_ci = list(
+      specific = c("md_change", "md_change_ci_lo", "md_change_ci_up"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
+    md_change_pval = list(
+      specific = c("md_change", "md_change_pval"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
+    # A d or g that compares the changes of the two groups. cohen_d_change_type (how the value
+    # was standardized) is required and has no default, as paired_d_type: listed as "shared", a
+    # row that carries the value and its group sizes reads "[complete input]: only add
+    # 'cohen_d_change_type'"
+    cohen_d_change = list(
+      specific = c("cohen_d_change"),
+      shared   = c("n_exp", "n_nexp", "cohen_d_change_type"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
+    hedges_g_change = list(
+      specific = c("hedges_g_change"),
+      shared   = c("n_exp", "n_nexp", "cohen_d_change_type"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
     # The z, U and p-value of a Mann-Whitney test, and its z on the changes (the pre-post
     # correlations are optional: they serve the raw-score metric of the changes only)
     mann_whitney_z = list(
@@ -217,6 +249,16 @@
       specific = c("mann_whitney_z_change"),
       shared   = c("n_exp", "n_nexp"),
       optional = c("r_pre_post_exp", "r_pre_post_nexp")
+    ),
+    mann_whitney_u_change = list(
+      specific = c("mann_whitney_u_change"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("r_pre_post_exp", "r_pre_post_nexp")
+    ),
+    mann_whitney_pval_change = list(
+      specific = c("mann_whitney_pval_change"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("r_pre_post_exp", "r_pre_post_nexp", "mann_whitney_pval_change_exact")
     ),
 
     # anova / student t
@@ -693,11 +735,18 @@
     anova_f_change         = "Group by time interaction F of a mixed ANOVA",
     student_t_change_pval  = "Two-group t of the mean changes, p-value",
     anova_f_change_pval    = "Group by time interaction F of a mixed ANOVA, p-value",
+    md_change_se           = "Difference of the mean changes + its SE",
+    md_change_ci           = "Difference of the mean changes + its 95% CI",
+    md_change_pval         = "Difference of the mean changes + its p-value",
+    cohen_d_change         = "Cohen's d of the changes of two groups (with cohen_d_change_type: 'change_score' or 'raw_score')",
+    hedges_g_change        = "Hedges' g of the changes of two groups (with cohen_d_change_type: 'change_score' or 'raw_score')",
 
     mann_whitney_z         = "Mann-Whitney z",
     mann_whitney_u         = "Mann-Whitney U",
     mann_whitney_pval      = "Mann-Whitney p-value",
     mann_whitney_z_change  = "Mann-Whitney z of the changes",
+    mann_whitney_u_change  = "Mann-Whitney U of the changes",
+    mann_whitney_pval_change = "Mann-Whitney p-value of the changes",
 
     student_t              = "Student's t-value",
     student_t_pval         = "Student's t p-value",
@@ -817,8 +866,9 @@
     "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
     "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
     "paired_t", "paired_d", "paired_g", "paired_t_pval", "paired_f", "paired_f_pval",
-    # the t or F that compares the changes of the two groups (.change_t_routes())
-    .change_t_routes()
+    # the t or F that compares the changes of the two groups, the difference of their mean
+    # changes and a d or g of their changes (.change_pooled_routes())
+    .change_pooled_routes()
   )
 
   smd_adj <- c(
@@ -900,9 +950,10 @@
                 "med_quarts", "med_min_max", "med_min_max_quarts",
                 "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
                 "mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
-                # a t or F of the changes gives the mean difference of the two mean changes of
-                # its row, which .row_required_columns() asks for under this measure
-                .change_t_routes())
+                # a t or F of the changes, or a d or g of the changes, gives the mean difference of
+                # the two mean changes of its row, which .row_required_columns() asks for under
+                # this measure; the difference of the mean changes is a mean difference
+                .change_t_routes(), .md_change_routes(), .change_d_routes())
   md_adj <- c("ancova_means_sd", "ancova_means_se", "ancova_means_ci",
               "ancova_means_sd_pooled", "ancova_means_sd_pooled_adj", "ancova_means_plot",
               "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval")
@@ -982,6 +1033,12 @@
   cols <- gsub("'", "", unlist(regmatches(z, gregexpr("'[A-Za-z0-9_.]+'", z))), fixed = TRUE)
   lead <- regmatches(msg, regexec("^\\[[A-Z]+\\] (n_exp|n_nexp|n_sample) = ", msg))[[1]]
   if (length(lead) == 2L) cols <- c(cols, lead[2])
+  # the check of the order of the quantiles (V24) names the group, not its columns: it cites the
+  # quantiles of that group, which the routes of a median read (yE-01, lot 3 of 2.0.2: under
+  # correct_inputs = FALSE the quantiles out of order stay in the data, and the guidance gave
+  # another message as the cause of the median routes)
+  q_grp <- regmatches(msg, regexec("^\\[INVALID\\] Non-monotonic quantile summary for '(exp|nexp)'", msg))[[1]]
+  if (length(q_grp) == 2L) cols <- c(setdiff(cols, q_grp[2]), paste0(c("min", "q1", "med", "q3", "max"), "_", q_grp[2]))
   unique(cols)
 }
 
@@ -991,7 +1048,12 @@
 #' method and gets no estimate was told "No partial input data found". The cause is read in
 #' the messages of the input checks on the row: one that cites a column of the method and
 #' says what happens to it (it gives no effect size, no standard error, a quantity that does
-#' not exist), else an [INVALID] or [UNUSUAL] one that cites a column of the method.
+#' not exist), else an [INVALID] one that cites a column of the method. An [UNUSUAL] one serves
+#' only where it says what happens, or where it states the property of the input that the routes
+#' cannot read (a group of one participant, V16; a proportion no count of its group gives): an
+#' [UNUSUAL] keeps the data, and the range against the interquartile range (V68) was given as the
+#' cause of median routes that it does not stop (yE-01 of the verification of the change-t and
+#' Mann-Whitney batches, lot 3 of 2.0.2).
 #' @param cols the columns of the method
 #' @param msgs the input-check messages of the row
 #' @return the message, or NA
@@ -1002,7 +1064,9 @@
   cites <- vapply(msgs, function(m) any(.guidance_msg_cols(m) %in% cols), logical(1))
   says <- grepl(paste0("no effect size|gives? no |no estimate|does not exist|no standard error|",
                        "not defined|no degree of freedom|has no |cannot be "), msgs)
-  ok <- cites & (says | tag %in% c("INVALID", "UNUSUAL"))
+  fact <- grepl(paste0("^\\[UNUSUAL\\] (n_(exp|nexp) = 1: a group of a single participant|",
+                       "Proportion not achievable for any integer count)"), msgs)
+  ok <- cites & (says | tag %in% "INVALID" | (tag %in% "UNUSUAL" & fact))
   if (!any(ok)) return(NA_character_)
   ord <- order(!(ok & says), match(tag, c("INVALID", "UNUSUAL", "DISCORDANT", "INFO"), nomatch = 5L))
   msgs[ord[ok[ord]][1]]
@@ -1017,6 +1081,42 @@
 .guidance_unnamed_cause <- function(lab = "", verb = " gives") {
   paste0(lab, " [complete input]", verb, " no effect size from the values entered, for a reason ",
          "the input checks do not name: check these values")
+}
+
+#' The three forms of an advice "only add" that is replayed on its route before it is written (lot 3
+#' of 2.0.2): a route that corrects each group by its own Hedges' J (one that takes
+#' `pre_post_to_smd`) under g and gw, where a group of 2 has no J(1) (aB-03); a route of the changes
+#' of two groups under the measures it gives, whose value contradicts the sign of the two mean
+#' changes (a d or g of the changes, whose sign is read only once the sizes give its t) or, under
+#' md, is a statistic of no difference (yG-07); a route that converts a standardized mean
+#' difference to a correlation (one that takes `smd_to_cor`) under z, whose biserial correlation can
+#' pass 1 (Q-R2-1). The maintainer's
+#' answer of 2026-12-02 asked to replay every advice "only add" if its cost stayed within 20% of
+#' the guidance, and to fall back to these three forms otherwise: under or, the general rule replayed
+#' 320 advices on 600 rows of risk ratios, all of which worked, and cost 52%. On the grid of the
+#' guidance (gD, 26 932 records) the general rule withdrew no advice outside these forms.
+#' @noRd
+.guidance_replay_form <- function(method, measure) {
+  fn <- .guidance_route_of()[method]
+  if (is.na(fn)) return(FALSE)
+  fm <- names(formals(get(fn, envir = asNamespace("metaConvert"))))
+  (measure %in% c("g", "gw") && "pre_post_to_smd" %in% fm) ||
+    (measure %in% .change_t_measures() && method %in% .change_pooled_routes()) ||
+    (identical(measure, "z") && "smd_to_cor" %in% fm && !method %in% c("2x2", "2x2_sum", "2x2_prop"))
+}
+
+#' The causes of the record of the routes (interface I-N) that the value of the row gives, not its
+#' group sizes: such a note cites the sizes as the context of the value (the bound of a biserial
+#' correlation depends on the split), so the near misses that read those sizes are not replayed for
+#' it (fC-03: under z the advices stay, the cause there is the value; lot 3 of 2.0.2, Q-R2-1)
+#' @noRd
+.guidance_value_causes <- function() "cor_out_of_range"
+
+#' The labels of several methods, "A", "A and B", "A, B and C"
+#' @noRd
+.guidance_labs <- function(labs) {
+  if (length(labs) > 2) paste0(paste(labs[-length(labs)], collapse = ", "), " and ", labs[length(labs)]) else
+    paste(labs, collapse = " and ")
 }
 
 #' The messages that a later block of the guidance says in its own words: a complete input
@@ -1223,6 +1323,27 @@
       }
     }
 
+    # A route that the record of the routes (interface I-N) already names on the row as it is gives
+    # no estimate for that cause whatever is added (a t of the changes whose sign contradicts the
+    # mean changes, without group sizes): it is not offered, and its cause is said (yG-07 of the
+    # verification of the change-t and Mann-Whitney batches, lot 3 of 2.0.2: the row was told to
+    # add the sizes, which gave nothing)
+    ne_part <- if (length(missing_cols) && is.data.frame(ne_lines) && nrow(ne_lines)) {
+      which(ne_lines$method == method)
+    } else integer(0)
+    if (length(ne_part)) {
+      cause <- as.character(ne_lines$note[ne_part[1]])
+      ne_cols <- trimws(strsplit(as.character(ne_lines$cols[ne_part[1]]), "+", fixed = TRUE)[[1]])
+      msg_cols <- unique(c(ne_cols[nzchar(ne_cols)], .guidance_msg_cols(cause)))
+      m_cols <- .guidance_method_cols(mc)
+      complete[[length(complete) + 1]] <- list(
+        method = method, cause = cause, partial = TRUE,
+        cause_cols = intersect(msg_cols, unique(unlist(spec))),
+        shared_cited = if (as.character(ne_lines$cause[ne_part[1]]) %in% .guidance_value_causes()) character(0) else
+          setdiff(intersect(msg_cols, m_cols), unique(unlist(spec))))
+      next
+    }
+
     missing_specific <- character(0)
     missing_shared   <- character(0)
     for (col in missing_cols) {
@@ -1250,6 +1371,7 @@
       # The cause the record of the routes gives (interface I-N): the note written from what the
       # route returned, with the columns it cites
       ne_hit <- if (is.data.frame(ne_lines) && nrow(ne_lines)) which(ne_lines$method == method) else integer(0)
+      ne_value <- length(ne_hit) && as.character(ne_lines$cause[ne_hit[1]]) %in% .guidance_value_causes()
       if (length(ne_hit)) {
         cause <- as.character(ne_lines$note[ne_hit[1]])
         ne_cols <- trimws(strsplit(as.character(ne_lines$cols[ne_hit[1]]), "+", fixed = TRUE)[[1]])
@@ -1277,15 +1399,16 @@
         # verification of 2026-11-22: the sisters of an ANCOVA model with one residual degree of
         # freedom were offered, and, followed, gave nothing)
         complete[[length(complete) + 1]] <- list(
-          method = method, cause = cause,
+          method = method, cause = cause, partial = FALSE,
           cause_cols = intersect(msg_cols, unique(unlist(spec))),
-          shared_cited = if (is.na(cause)) character(0) else
+          shared_cited = if (is.na(cause) || ne_value) character(0) else
             setdiff(intersect(msg_cols, m_cols), unique(unlist(spec))))
       }
     }
   }
   row_data <- row_all
 
+  lab_of <- function(m) if (m %in% names(descriptions)) descriptions[[m]] else m
   complete_txt <- character(0)
   if (length(complete)) {
     # the near misses that read the column of a cause have that cause too; a group of one
@@ -1295,15 +1418,19 @@
     one_pat <- if (length(one_arm)) paste0("_(sd|se|ci_lo|ci_up)_(", paste(unlist(one_arm), collapse = "|"), ")$") else NA
     near_misses <- Filter(function(nm) !any(nm$spec_cols %in% cause_cols) &&
                             !(!is.na(one_pat) && any(grepl(one_pat, nm$cols))), near_misses)
-    lab_of <- function(m) if (m %in% names(descriptions)) descriptions[[m]] else m
     causes <- vapply(complete, function(x) if (is.na(x$cause)) "" else x$cause, character(1))
-    for (cz in unique(causes)) {
-      labs <- vapply(complete[causes == cz], function(x) lab_of(x$method), character(1))
-      lab <- if (length(labs) > 2) paste0(paste(labs[-length(labs)], collapse = ", "), " and ",
-                                          labs[length(labs)]) else paste(labs, collapse = " and ")
+    # (a route the record names on a row it lacks columns of is not a complete input: said
+    # without that label, rule 1 above)
+    partial <- vapply(complete, function(x) isTRUE(x$partial), logical(1))
+    keys <- paste(partial, causes, sep = "\r")
+    for (ky in unique(keys)) {
+      cz <- causes[keys == ky][1]
+      labs <- vapply(complete[keys == ky], function(x) lab_of(x$method), character(1))
+      lab <- .guidance_labs(labs)
       verb <- if (length(labs) > 1) " give" else " gives"
       complete_txt <- c(complete_txt, if (nzchar(cz)) {
-        paste0(lab, " [complete input]", verb, " no effect size. ", sub("^\\[[A-Z]+\\] ", "", cz))
+        paste0(lab, if (partial[keys == ky][1]) "" else " [complete input]", verb, " no effect size. ",
+               sub("^\\[[A-Z]+\\] ", "", cz))
       } else {
         # no record of the routes and no input check names the cause: the text says so, and
         # sends to no warning convert_df() may not have given (second round of the broad audit
@@ -1334,6 +1461,16 @@
   # four to six times the guidance of verif2/tree_qh under or, and withdrew advices that work). An
   # advice that cannot be replayed is kept. The replays stop once `max_suggestions` advices are
   # kept.
+  # An advice "[complete input]: only add" of one of three forms is replayed too (lot 3 of 2.0.2,
+  # the maintainer's answer of 2026-12-02 to question 1, aB-03, yG-07, Q-R2-1,
+  # .guidance_replay_form()): such a route lacks only columns the routes share (a group size, the
+  # two mean changes, cov_outcome_r), and, completed, it may give nothing for a cause no addition
+  # removes (a group of 2 under g, a t of 0 under md, a biserial correlation above 1 under z). Such
+  # an advice is withdrawn only where the record of the routes names the cause on the completed row
+  # (.guidance_replay_gives(cause = TRUE)), and the guidance says that cause; the columns the routes
+  # share that it cites have the advices that read them replayed in turn. Without a cause on the
+  # completed row the advice is kept.
+  withdrawn <- list()
   if (!is.null(measure)) {
     replay_cols <- unique(unlist(lapply(complete, `[[`, "shared_cited")))
     replay_row <- if (is.null(real_row)) row_data else real_row
@@ -1341,16 +1478,50 @@
     kept <- list()
     for (nm in near_misses) {
       if (length(kept) >= max_suggestions) break
-      if ((logreg_replay && identical(nm$method, "logreg_t")) || any(nm$cols %in% replay_cols)) {
-        if (identical(.guidance_replay_gives(nm$method, replay_row, nm$missing, measure, conv_args), FALSE)) next
+      old_trigger <- (logreg_replay && identical(nm$method, "logreg_t")) || any(nm$cols %in% replay_cols)
+      form <- nm$only_shared && .guidance_replay_form(nm$method, measure)
+      if (form || old_trigger) {
+        g_rep <- .guidance_replay_gives(nm$method, replay_row, nm$missing, measure, conv_args,
+                                        cause = form)
+        if (isFALSE(as.vector(g_rep))) {
+          note <- attr(g_rep, "cause")
+          if (is.null(note)) note <- NA_character_
+          if (form && !is.na(note)) {
+            withdrawn[[length(withdrawn) + 1]] <- list(method = nm$method, add = nm$missing_shared, cause = note)
+            replay_cols <- union(replay_cols, setdiff(intersect(.guidance_msg_cols(note), nm$cols), nm$spec_cols))
+            next
+          }
+          # (the advices of the replays before this lot are withdrawn as before, fC-03, eB-05)
+          if (old_trigger) next
+          # An advice that only this lot replays is withdrawn only where the record names why the
+          # completed row gives nothing: the sizes and the margins the replay builds are not the
+          # study's, and a table they do not give back said nothing of the advice (on the grid of
+          # dB-03, 18 advices on the phi, chi-square, odds ratio and cases routes worked once
+          # followed with the study's own values, none with a cause on the completed row)
+        }
       }
       kept[[length(kept) + 1]] <- nm
     }
     near_misses <- kept
-    if (length(near_misses) == 0) {
-      if (length(complete_txt)) return(paste(complete_txt, collapse = "; "))
-      return("No partial input data found. See data_extraction_sheet() for required columns.")
+  }
+  # the advices withdrawn, one text per cause and columns asked
+  withdrawn_txt <- character(0)
+  if (length(withdrawn)) {
+    w_add <- vapply(withdrawn, function(x) paste0("'", x$add, "'", collapse = " and "), character(1))
+    w_cause <- vapply(withdrawn, function(x) x$cause, character(1))
+    w_key <- paste(w_add, w_cause, sep = "\r")
+    for (ky in unique(w_key)) {
+      labs <- vapply(withdrawn[w_key == ky], function(x) lab_of(x$method), character(1))
+      verb <- if (length(labs) > 1) " give" else " gives"
+      withdrawn_txt <- c(withdrawn_txt, paste0(
+        .guidance_labs(labs), verb, " no effect size even with ", w_add[w_key == ky][1], " added. ",
+        sub("^\\[[A-Z]+\\] ", "", w_cause[w_key == ky][1])))
     }
+  }
+  complete_txt <- c(complete_txt, withdrawn_txt)
+  if (length(near_misses) == 0) {
+    if (length(complete_txt)) return(paste(complete_txt, collapse = "; "))
+    return("No partial input data found. See data_extraction_sheet() for required columns.")
   }
   near_misses <- near_misses[seq_len(min(length(near_misses), max_suggestions))]
 
@@ -3040,7 +3211,9 @@
   # still read them (the df of the interval), and the plotted means only from two SE bars.
   if (measure %in% c("md", "mdw")) {
     se_routes <- c("md_se", "ancova_md_se", "means_se", "ancova_means_se", "mean_change_se",
-                   "means_se_pre_post", "mean_change_se_single_group", "means_se_pre_post_single_group")
+                   "means_se_pre_post", "mean_change_se_single_group", "means_se_pre_post_single_group",
+                   # the difference of the mean changes with its standard error, read as md_se
+                   "md_change_se")
     for (pl in c("means_plot", "ancova_means_plot")) {
       stem <- if (identical(pl, "means_plot")) "plot_mean_" else "plot_ancova_mean_"
       se_only <- vapply(c("exp", "nexp"), function(arm) {
@@ -3063,7 +3236,7 @@
     # they are asked for here, so a row with the statistic and the group sizes reads "only add
     # 'mean_change_exp' + 'mean_change_nexp'"
     if (identical(measure, "md")) {
-      for (m in intersect(.change_t_routes(), names(method_cols))) {
+      for (m in intersect(c(.change_t_routes(), .change_d_routes()), names(method_cols))) {
         method_cols[[m]]$shared <- union(method_cols[[m]]$shared, c("mean_change_exp", "mean_change_nexp"))
         method_cols[[m]]$optional <- setdiff(method_cols[[m]]$optional, c("mean_change_exp", "mean_change_nexp"))
       }
@@ -3197,8 +3370,13 @@
     paired_f_pval_exp = .0002, paired_f_pval_nexp = .28, paired_d_exp = .67, paired_d_nexp = .15,
     paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
     student_t_change = 2.45, student_t_change_pval = .016, anova_f_change = 6, anova_f_change_pval = .016,
+    # the difference of the mean changes and the d of the changes of the same two groups of 40 and 60
+    md_change = 1.5, md_change_se = .612, md_change_ci_lo = .285, md_change_ci_up = 2.715,
+    md_change_pval = .016, cohen_d_change = .5, hedges_g_change = .5,
+    cohen_d_change_type = "change_score",
     # a Mann-Whitney test of the two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
     mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
+    mann_whitney_u_change = 1541, mann_whitney_pval_change = .0164,
     med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
     med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
     plot_mean_exp = 10, plot_mean_nexp = 8, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13,
@@ -3255,6 +3433,7 @@
        c("ancova_mean_exp", "ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp"),
        c("ancova_mean_nexp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp"),
        c("md", "md_ci_lo", "md_ci_up"), c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up"),
+       c("md_change", "md_change_ci_lo", "md_change_ci_up"),
        c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up"), c("rd", "rd_ci_lo", "rd_ci_up"),
        c("or", "or_ci_lo", "or_ci_up"), c("rr", "rr_ci_lo", "rr_ci_up"),
        c("plot_mean_exp", "plot_mean_sd_lo_exp", "plot_mean_sd_up_exp"),
@@ -3309,8 +3488,12 @@
   for (s in sides) {
     n_s <- paste0("n_", s); n_o <- paste0("n_", other[[s]])
     cells <- cur(paste0("n_cases_", s)) + cur(paste0("n_controls_", s))
+    # (the other group is copied only from 3 participants: a copy of a group of 1 or 2 built a
+    # degenerate group the row does not give, and an advice that works was read as giving nothing,
+    # lot 3 of 2.0.2)
     put(n_s, if (ok(cells)) cells else if (ok(cur("n_sample")) && ok(cur(n_o))) cur("n_sample") - cur(n_o) else
-      if (ok(cur(n_o))) cur(n_o) else if (ok(cur("n_sample")) && cur("n_sample") >= 4) floor(cur("n_sample") / 2) else v[[n_s]])
+      if (ok(cur(n_o)) && cur(n_o) >= 3) cur(n_o) else
+        if (ok(cur("n_sample")) && cur("n_sample") >= 4) floor(cur("n_sample") / 2) else v[[n_s]])
     if (n_s %in% add && ok(cur(n_s)) && cur(n_s) <= 0) return(NULL)
   }
   put("n_sample", if (ok(cur("n_exp")) && ok(cur("n_nexp"))) cur("n_exp") + cur("n_nexp") else
@@ -3412,7 +3595,11 @@
   # from a t whose sign contradicts them): a mean change asked beside a t of the row lies on the
   # side of the other mean change that the t names, the stand-in difference apart, and a t asked
   # beside the two mean changes of the row has the sign of their difference.
-  tc_row <- cur("student_t_change")
+  # (and so do a difference of the mean changes and a d or g of the changes: the first of them the
+  # row gives sets the side, 2026-12-01)
+  signed_chg <- c("student_t_change", "md_change", "cohen_d_change", "hedges_g_change")
+  tc_row <- NA_real_
+  for (sc in signed_chg) if (!ok(tc_row) || tc_row == 0) tc_row <- cur(sc)
   mc_gap <- abs(v$mean_change_exp - v$mean_change_nexp)
   if (ok(tc_row) && tc_row != 0) {
     sg <- sign(tc_row)
@@ -3425,9 +3612,9 @@
       put("mean_change_nexp", cur("mean_change_exp") - sg * mc_gap)
     }
   }
-  if ("student_t_change" %in% add) {
+  for (sc in intersect(signed_chg, add)) {
     dif <- cur("mean_change_exp") - cur("mean_change_nexp")
-    if (ok(dif) && dif < 0) put("student_t_change", -v$student_t_change)
+    if (ok(dif) && dif < 0) put(sc, -v[[sc]])
   }
   # an odds ratio or a risk ratio beside the statistic of a model has its sign, and the reverse
   t_row <- cur("logreg_t")
@@ -3558,10 +3745,17 @@
 #' @param method the near miss, `row_data` the row (the per-row option columns included), `add`
 #'   the columns the advice asks for, `measure` as convert_df() stores it, `args` the arguments
 #'   of convert_df() the routes take (attr "conversion_args")
+#' @param cause whether to read, on a FALSE, why the completed row gives nothing: the record of the
+#'   inputs that give no estimate (.no_estimate_record(), interface I-N) is called on the frame the
+#'   route returned and the completed row, and its note, which cites none of the values built for
+#'   the replay (`hide`), is attached as attr "cause" (NA when the record names none; lot 3 of
+#'   2.0.2). A route that corrects each group by its own J is one that standardizes a change (it
+#'   takes `pre_post_to_smd`: the 35 routes of the lists convert_df() passes to the record), of one
+#'   group when its function ends in "_single_group".
 #' @return TRUE, FALSE, or NA where the advice cannot be replayed (no route, no value for an asked
 #'   column, values that contradict the row, a refused 2x2 table, an error)
 #' @noRd
-.guidance_replay_gives <- function(method, row_data, add, measure, args = NULL) {
+.guidance_replay_gives <- function(method, row_data, add, measure, args = NULL, cause = FALSE) {
   fn <- .guidance_route_of()[method]
   if (is.na(fn)) return(NA)
   vals <- .guidance_replay_values(add, row_data)
@@ -3595,7 +3789,34 @@
   if (!gives && length(causes) &&
       (any(causes %in% c("none", "ambiguous")) ||
        any(add %in% c("n_exp", "n_nexp", "n_sample", "n_cases", "n_controls")))) return(NA)
-  gives
+  if (gives || !isTRUE(cause)) return(gives)
+  # the cause the record gives on the completed row (its first line), on the frame of the route
+  x1 <- row_data
+  x1[names(vals)] <- vals
+  x1 <- tryCatch(as.data.frame(x1[vapply(x1, length, integer(1)) == 1L], stringsAsFactors = FALSE),
+                 error = function(e) NULL)
+  note <- NA_character_
+  if (is.data.frame(x1) && nrow(x1) == 1L) {
+    # (a scalar call gives one row; the attributes the record reads are kept on a first row)
+    r1 <- r
+    if (nrow(r) > 1L) {
+      r1 <- r[1, , drop = FALSE]
+      for (a_nm in c("sign_conflict", "md_no_se", "ratio_read")) {
+        v_a <- attr(r, a_nm, exact = TRUE)
+        if (length(v_a) >= 1L) attr(r1, a_nm) <- v_a[1]
+      }
+    }
+    j_route <- "pre_post_to_smd" %in% fm
+    one <- grepl("_single_group$", unname(fn))
+    rec <- tryCatch(.no_estimate_record(
+      list(r1), x1, measure, split_adjusted = TRUE,
+      single = if (j_route && one) method else character(0),
+      two = if (j_route && !one) method else character(0),
+      exp = measure %in% c("logor", "logrr", "logirr", "loghr"), hide = add),
+      error = function(e) NULL)
+    if (is.data.frame(rec) && nrow(rec)) note <- as.character(rec$note[1])
+  }
+  structure(FALSE, cause = note)
 }
 
 #' Guidance for a complete user row refused by the analysis scale (audit 2026-11-02b,

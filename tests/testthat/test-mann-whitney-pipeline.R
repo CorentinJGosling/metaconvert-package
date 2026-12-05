@@ -48,18 +48,21 @@ test_that("convert_df() reads the four statistics under d, g, or, r and z, as th
   expect_equal(.mp_run(d, "d", flags = FALSE, guidance = FALSE)$s$es_crude[4], d_exp * sqrt(0.4), tolerance = 1e-10)
   # the |z| each route read, on each row of the data
   rec <- attr(.mp_q(convert_df(d, measure = "g", verbose = FALSE)), "mann_whitney_z")
-  expect_identical(names(rec), .mp_routes)
+  # (and the U and the p-value of a test of the changes, 2026-12-01)
+  expect_identical(names(rec), c(.mp_routes, "mann_whitney_u_change", "mann_whitney_pval_change"))
   expect_equal(rec$mann_whitney_z, c(2.2, NA, NA, NA))
   expect_equal(rec$mann_whitney_u[2], 2.2, tolerance = 1e-12)
   expect_equal(rec$mann_whitney_pval[3], 2.2, tolerance = 1e-10)
   expect_equal(rec$mann_whitney_z_change, c(NA, NA, NA, 2.2))
 })
 
-test_that("the hierarchy has 86 methods, the four at the very end, and no selection moves", {
+test_that("the hierarchy has 93 methods, the routes of ranks at the very end, and no selection moves", {
   d <- .mp_four()
   for (m in c("d", "g", "md", "or", "r", "z")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    expect_length(r, 86L)
+    # 93 since the routes of the d, the md and the U and p of a Mann-Whitney test of the changes
+    # (2026-12-01), 86 before
+    expect_length(r, 93L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
     k <- match(.mp_routes, ord)
     expect_identical(k, k[1] + 0:3, info = m)
@@ -70,9 +73,9 @@ test_that("the hierarchy has 86 methods, the four at the very end, and no select
   # below the line under the measures they do not give, and the within-group lists keep their 11
   for (m in c("rr", "rd", "nnt", "irr", "logvr")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    expect_length(r, 86L)
+    expect_length(r, 93L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
-    expect_identical(unname(tail(ord, 4)), .mp_routes, info = m)
+    expect_identical(unname(tail(ord, 6)), c(.mp_routes, "mann_whitney_u_change", "mann_whitney_pval_change"), info = m)
   }
   for (m in c("dw", "gw", "mdw")) expect_length(.mp_q(convert_df(d, measure = m, verbose = FALSE)), 11L)
   # a row that had an estimate keeps it, whatever comes after it: endpoint means, a 2x2 table, a
@@ -203,12 +206,12 @@ test_that("an exact p-value beyond the normal approximation: no estimate above s
   expect_false(grepl("mann_whitney_z", attr(.mp_q(convert_df(zt, measure = "g", verbose = FALSE)), "input_validation")))
 })
 
-test_that("the direction of a significant test against the medians, else the means no route reads, else the mean changes", {
+test_that("the direction of a significant test against the medians (the means and the mean changes are not read)", {
   v <- function(d, m = "g") attr(.mp_q(convert_df(d, measure = m, verbose = FALSE)), "input_validation")
   base <- data.frame(study_id = "a", n_exp = 30, n_nexp = 30, mann_whitney_u = 300, med_exp = 12, med_nexp = 15)
   # U = 300 at 30 and 30: |z| = 2.22, significant, effect positive, medians -3
   for (m in c("d", "g", "or", "r", "z")) {
-    expect_match(v(base, m), "[UNUSUAL] Direction of 'mann_whitney_u': the effect size is positive while 'med_exp' - 'med_nexp' = -3, and the test is significant (|z| = 2.22). The sign of a rank test is read from 'reverse_mann_whitney_u' alone: check it", fixed = TRUE, info = m)
+    expect_match(v(base, m), "[UNUSUAL] Direction of 'mann_whitney_u': the effect size is positive while 'med_exp' - 'med_nexp' = -3, and the test is significant (|z| = 2.22). The sign of a rank test is read from 'reverse_mann_whitney_u' alone: check it, unless the two groups differ in shape, as skewed or zero-inflated scores can", fixed = TRUE, info = m)
   }
   expect_identical(v(base, "md"), "")
   # with the reverse flag the effect is negative, as the medians: nothing
@@ -220,16 +223,19 @@ test_that("the direction of a significant test against the medians, else the mea
   # equal medians: nothing
   eq <- base; eq$med_nexp <- 12
   expect_identical(v(eq), "")
-  # without the medians, the means when no route reads them
+  # Re-pinned on purpose (lot 2 of 2.0.2, yG-05, decided by the maintainer on 2026-12-01): the means are
+  # not read, read by a route or not (when the groups differ in shape the means and the ranks go two ways
+  # on correct data, 1.4% to 9.8% of correct rows named even at 1%), nor the mean changes beside the z of
+  # the changes
   mm <- data.frame(study_id = "a", n_exp = 30, n_nexp = 30, mann_whitney_z = 2.5, mean_exp = 10, mean_nexp = 12)
-  expect_match(v(mm), "'mean_exp' - 'mean_nexp' = -2", fixed = TRUE)
+  expect_false(grepl("Direction of 'mann_whitney_z'", v(mm), fixed = TRUE))
   # the means read by a route (with their SDs): the checks after the computation compare the two
   mm_read <- mm; mm_read$mean_sd_exp <- 4; mm_read$mean_sd_nexp <- 4
   expect_false(grepl("Direction of 'mann_whitney_z'", v(mm_read), fixed = TRUE))
   # the z of the changes against the mean changes
   zc <- data.frame(study_id = "a", n_exp = 30, n_nexp = 30, mann_whitney_z_change = 2.5,
                    mean_change_exp = -3, mean_change_nexp = 1)
-  expect_match(v(zc), "[UNUSUAL] Direction of 'mann_whitney_z_change': the effect size is positive while 'mean_change_exp' - 'mean_change_nexp' = -4", fixed = TRUE)
+  expect_false(grepl("Direction of 'mann_whitney_z_change'", v(zc), fixed = TRUE))
   # one function for the condition: the check reads the |z| the route read
   expect_identical(.mann_whitney_significant(2.22), TRUE)
 })
@@ -384,7 +390,7 @@ test_that("the sheets and the table of input data list the columns where a route
   }
   expect_match(as.character(sh$mann_whitney_u[1]), "Wilcoxon W of SPSS is a sum of ranks", fixed = TRUE)
   tab <- suppressMessages(see_input_data(measure = "all", extension = "data.frame"))
-  expect_identical(nrow(tab), 86L)
+  expect_identical(nrow(tab), 93L)
   rows <- tab[match(.mp_routes, tab$hierarch_name), ]
   expect_false(anyNA(rows$hierarch_name))
   expect_identical(as.character(rows$list_input_data),
@@ -394,9 +400,10 @@ test_that("the sheets and the table of input data list the columns where a route
   # by measure, as the sheets: d and g on both tables, or, r and z on the converted one, never md
   sid <- function(m, ty) sum(grepl("^mann_whitney", suppressMessages(see_input_data(measure = m, type_of_measure = ty,
                                                                               extension = "data.frame", verbose = FALSE))$hierarch_name))
-  for (m in c("d", "g")) for (ty in c("natural", "natural+converted")) expect_identical(sid(m, ty), 4L, info = paste(m, ty))
+  # (six since the U and the p-value of a test of the changes, 2026-12-01)
+  for (m in c("d", "g")) for (ty in c("natural", "natural+converted")) expect_identical(sid(m, ty), 6L, info = paste(m, ty))
   for (m in c("or", "r", "z")) {
-    expect_identical(sid(m, "natural+converted"), 4L, info = m)
+    expect_identical(sid(m, "natural+converted"), 6L, info = m)
     expect_identical(sid(m, "natural"), 0L, info = m)
   }
   expect_identical(sid("md", "natural+converted"), 0L)
@@ -449,18 +456,31 @@ test_that("a group of one participant: the SD sentence only where the row report
   # the other group: n_nexp = 1
   x <- .mp_run(data.frame(study_id = "n", n_exp = 5, n_nexp = 1, mann_whitney_z = 1.2), "d", guidance = FALSE)
   expect_true(sub("n_exp", "n_nexp", one_txt, fixed = TRUE) %in% .mp_flags(x$s))
-  # a summary of the group of one on the row: the SD sentence, whatever the statistic beside it
-  sums <- list(mean = data.frame(study_id = "m", n_exp = 1, n_nexp = 20, mean_exp = 10, mean_nexp = 8,
-                                 mean_sd_nexp = 2.5),
-               med = data.frame(study_id = "q", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2, med_exp = 4,
-                                med_nexp = 3),
-               chg = data.frame(study_id = "c", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2,
-                                mean_change_exp = -2, mean_change_nexp = -1),
+  # a dispersion or a paired statistic of the group of one on the row: the SD sentence, whatever the
+  # statistic beside it (lot 3 of 2.0.2, yG-04, the maintainer's answer A of 2026-12-02: read in the
+  # table of the methods, the values whose calculation reads the SD of the group; a mean, a median
+  # or a mean change alone give the note on the size of the group, which question 5 had given the
+  # SD sentence)
+  sums <- list(sd = data.frame(study_id = "s", n_exp = 1, n_nexp = 20, mean_exp = 10, mean_nexp = 8,
+                               mean_sd_exp = 2, mean_sd_nexp = 2.5),
+               quart = data.frame(study_id = "q", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2, med_exp = 4,
+                                  q1_exp = 3, q3_exp = 5, med_nexp = 3),
                paired = data.frame(study_id = "p", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2, paired_t_exp = 2))
   for (k in names(sums)) {
     f <- .mp_flags(.mp_run(sums[[k]], "d", guidance = FALSE)$s)
     expect_true(sd_txt %in% f, info = k)
     expect_false(one_txt %in% f, info = k)
+  }
+  alone <- list(mean = data.frame(study_id = "m", n_exp = 1, n_nexp = 20, mean_exp = 10, mean_nexp = 8,
+                                  mean_sd_nexp = 2.5),
+                med = data.frame(study_id = "q", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2, med_exp = 4,
+                                 med_nexp = 3),
+                chg = data.frame(study_id = "c", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2,
+                                 mean_change_exp = -2, mean_change_nexp = -1))
+  for (k in names(alone)) {
+    f <- .mp_flags(.mp_run(alone[[k]], "d", guidance = FALSE)$s)
+    expect_true(one_txt %in% f, info = k)
+    expect_false(sd_txt %in% f, info = k)
   }
   # a summary of the OTHER group does not bring the SD sentence on the group of one
   f <- .mp_flags(.mp_run(data.frame(study_id = "o", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2, med_nexp = 3),
@@ -471,14 +491,14 @@ test_that("a group of one participant: the SD sentence only where the row report
   expect_true(is.na(x$s$es_crude))
   expect_identical(x$s$es_guidance_crude,
                    paste0("Two-group t of the mean changes [complete input] gives no effect size. ", sub("[UNUSUAL] ", "", one_txt, fixed = TRUE)))
-  # the columns read as a summary of a group
+  # the columns read as a value whose calculation reads the SD of the group (lot 3 of 2.0.2, answer A:
+  # a mean or a median alone is no longer one)
   cn <- c("mean_exp", "mean_sd_nexp", "mean_change_sd_exp", "plot_mean_sd_lo_exp", "q1_exp", "paired_t_exp",
           "ancova_mean_se_exp", "n_exp", "n_cases_exp", "r_pre_post_exp", "reverse_paired_t_pval_exp",
           "prop_cases_exp", "time_exp", "mann_whitney_z", "med_nexp")
-  expect_identical(.v16_group_summary_cols(cn, "exp"),
-                   c("mean_exp", "mean_change_sd_exp", "plot_mean_sd_lo_exp", "q1_exp", "paired_t_exp",
-                     "ancova_mean_se_exp"))
-  expect_identical(.v16_group_summary_cols(cn, "nexp"), c("mean_sd_nexp", "med_nexp"))
+  expect_setequal(.v16_group_summary_cols(cn, "exp"),
+                  c("mean_change_sd_exp", "plot_mean_sd_lo_exp", "q1_exp", "paired_t_exp", "ancova_mean_se_exp"))
+  expect_setequal(.v16_group_summary_cols(cn, "nexp"), "mean_sd_nexp")
 })
 
 test_that("mann_whitney_pval_exact through convert_df(): the exact reading, its input check and the sheets (question 7)", {

@@ -14,10 +14,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -79,6 +79,12 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("ancova_md", "ancova_md_sd", "cov_outcome_r", "n_cov_ancova", "n_exp",
+                        "n_nexp"), environment(), "es_from_ancova_md_sd")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -97,7 +103,7 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
-  reverse_ancova_md[is.na(reverse_ancova_md)] <- FALSE
+  reverse_ancova_md <- .read_flag_argument(reverse_ancova_md, "reverse_ancova_md", "es_from_ancova_md_sd")
   if (length(reverse_ancova_md) == 1) reverse_ancova_md = c(rep(reverse_ancova_md, length(ancova_md)))
   if (length(reverse_ancova_md) != length(ancova_md)) stop("The length of the 'reverse_ancova_md' argument is incorrectly specified.")
 
@@ -153,10 +159,10 @@ es_from_ancova_md_sd <- function(ancova_md, ancova_md_sd,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
@@ -205,6 +211,12 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md, n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("ancova_md", "ancova_md_se", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
+                        "n_sample"), environment(), "es_from_ancova_md_se")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -229,7 +241,7 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
-  reverse_ancova_md[is.na(reverse_ancova_md)] <- FALSE
+  reverse_ancova_md <- .read_flag_argument(reverse_ancova_md, "reverse_ancova_md", "es_from_ancova_md_se")
   if (length(reverse_ancova_md) == 1) reverse_ancova_md = c(rep(reverse_ancova_md, length(ancova_md)))
   if (length(reverse_ancova_md) != length(ancova_md)) stop("The length of the 'reverse_ancova_md' argument is incorrectly specified.")
 
@@ -273,10 +285,10 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -328,6 +340,12 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  reverse_ancova_md) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up", "cov_outcome_r", "n_cov_ancova", "n_exp",
+                        "n_nexp"), environment(), "es_from_ancova_md_ci")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -344,7 +362,7 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
-  reverse_ancova_md[is.na(reverse_ancova_md)] <- FALSE
+  reverse_ancova_md <- .read_flag_argument(reverse_ancova_md, "reverse_ancova_md", "es_from_ancova_md_ci")
   if (length(reverse_ancova_md) == 1) reverse_ancova_md = c(rep(reverse_ancova_md, length(ancova_md)))
   if (length(reverse_ancova_md) != length(ancova_md)) stop("The length of the 'reverse_ancova_md' argument is incorrectly specified.")
 
@@ -388,10 +406,10 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -443,6 +461,12 @@ es_from_ancova_md_pval <- function(ancova_md, ancova_md_pval,
                                    n_exp, n_nexp,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                    reverse_ancova_md) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("ancova_md", "ancova_md_pval", "cov_outcome_r", "n_cov_ancova", "n_exp",
+                        "n_nexp"), environment(), "es_from_ancova_md_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -459,7 +483,7 @@ es_from_ancova_md_pval <- function(ancova_md, ancova_md_pval,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
-  reverse_ancova_md[is.na(reverse_ancova_md)] <- FALSE
+  reverse_ancova_md <- .read_flag_argument(reverse_ancova_md, "reverse_ancova_md", "es_from_ancova_md_pval")
   if (length(reverse_ancova_md) == 1) reverse_ancova_md = c(rep(reverse_ancova_md, length(ancova_md)))
   if (length(reverse_ancova_md) != length(ancova_md)) stop("The length of the 'reverse_ancova_md' argument is incorrectly specified.")
 

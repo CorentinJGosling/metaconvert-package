@@ -36,6 +36,8 @@
 #' @examples
 #' reliability_change_score(reliability = 0.85, r_pre_post = 0.60)
 reliability_change_score <- function(reliability, r_pre_post) {
+  # an input given as text or as a factor stops the call (lot 4 of 2.0.2)
+  .numeric_inputs(c("reliability", "r_pre_post"), environment(), "reliability_change_score")
 
   if (any(!is.na(r_pre_post) & r_pre_post >= 1, na.rm = TRUE)) {
     warning("r_pre_post >= 1 will produce Inf/NaN (division by zero in Lord formula)")
@@ -181,6 +183,9 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' compute_sem(sd = 10, icc = 0.85, n_sample = 100)
 compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
                         reliability, reliability_se, icc_se_scale = "raw", icc_type) {
+  # an input given as text or as a factor stops the call (lot 4 of 2.0.2)
+  .numeric_inputs(c("sd", "icc", "n_sample", "icc_se", "n_measurements", "reliability",
+                    "reliability_se"), environment(), "compute_sem")
 
   # `reliability` / `reliability_se` are aliases: SEM = SD sqrt(1 - rho) does not
   # care whether rho is an ICC, an alpha or an omega, and the COLIVE reliability
@@ -448,6 +453,8 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #' compute_sdc(sem = sem_res$sem, sem_se = sem_res$sem_se,
 #'             sem_ci_lo = sem_res$sem_ci_lo, sem_ci_up = sem_res$sem_ci_up)
 compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
+  # an input given as text or as a factor stops the call (lot 4 of 2.0.2)
+  .numeric_inputs(c("sem", "sem_se", "sem_ci_lo", "sem_ci_up"), environment(), "compute_sdc")
 
   # a level below 0.5 is a critical value typed in place of the level, as .sdc_z() reads it
   # (maintainer, QH11 of the broad audit of 59f8bb0, hG-07)
@@ -1101,6 +1108,9 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #'                  alpha_total = 0.95)
 alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NULL,
                              mean_total = NULL) {
+  # an input given as text or as a factor stops the call (lot 4 of 2.0.2)
+  .numeric_inputs(c("alpha", "sd", "sd_total", "alpha_total", "mean",
+                    "mean_total"), environment(), "alpha_stratified")
   alpha <- suppressWarnings(as.numeric(alpha))
   sd <- suppressWarnings(as.numeric(sd))
   if (length(alpha) < 2L || length(alpha) != length(sd)) {

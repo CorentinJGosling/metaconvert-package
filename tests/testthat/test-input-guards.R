@@ -344,6 +344,10 @@ test_that("a group size of 0 or fewer is read as missing on every exported route
     student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
     # the statistics of a Mann-Whitney test of two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
     mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
+    mann_whitney_u_change = 1541, mann_whitney_pval_change = .0164,
+    # the difference of the mean changes of the same two groups (2 - 0.5) and the d of their changes
+    md_change = 1.5, md_change_se = .6, md_change_ci_lo = .31, md_change_ci_up = 2.69, md_change_pval = .014,
+    cohen_d_change = .51, hedges_g_change = .5, cohen_d_change_type = "change_score",
     med_exp = 10, q1_exp = 8, q3_exp = 12, min_exp = 4, max_exp = 16,
     med_nexp = 8, q1_nexp = 6, q3_nexp = 10, min_nexp = 2, max_nexp = 14,
     plot_mean_exp = 10, plot_mean_sd_lo_exp = 7, plot_mean_sd_up_exp = 13, plot_mean_nexp = 8,

@@ -276,11 +276,13 @@ test_that("dF-03, dH-02: the page of summary() says how a method without a d and
   src <- readLines(f, warn = FALSE)
   smd <- src[grepl("^#' \\| `smd_max`", src)]
   expect_length(smd, 1L)
-  expect_match(smd, "an ANCOVA without `cov_outcome_r`", fixed = TRUE)
-  expect_match(smd, "residual SD", fixed = TRUE)
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the page no longer
+  # says which SD divides a mean difference, nor on which scale a means / medians pair is
+  # compared. The messages say it, pinned in test-audit-2026-11-22-m1.R and -qh.R
+  expect_match(smd, "Largest absolute d or g, and largest mean difference in SDs", fixed = TRUE)
   gap <- src[grepl("^#' \\| `estimand_gap_z`", src)]
   expect_length(gap, 1L)
-  expect_match(gap, "against the medians when both methods give one, otherwise on the effect size analysed", fixed = TRUE)
+  expect_match(gap, "Comparison of two estimates that measure different things (see below)", fixed = TRUE)
   expect_false(grepl("for the means against the medians, on their d under r, z and or otherwise", gap, fixed = TRUE))
 })
 

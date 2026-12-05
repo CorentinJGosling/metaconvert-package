@@ -7,7 +7,7 @@
 #' @param spearman_r Value of the Spearman rank correlation
 #' @param n_sample Total number of participants
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
-#'   value given under another formula is not used, with a warning
+#'   value given under another formula is ignored (with a warning)
 #' @param unit_increase_iv Increase in the independent variable that the Cohen's d
 #'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
 #'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
@@ -85,6 +85,12 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
                                  n_exp, n_nexp, cor_to_smd = "viechtbauer",
                                  sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                  reverse_spearman_r) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("spearman_r", "n_sample", "n_exp", "n_nexp", "sd_iv",
+                        "unit_increase_iv"), environment(), "es_from_spearman_rho")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -97,7 +103,7 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   if (missing(reverse_spearman_r)) {
     reverse_spearman_r <- rep(FALSE, length(spearman_r))
   }
-  reverse_spearman_r[is.na(reverse_spearman_r)] <- FALSE
+  reverse_spearman_r <- .read_flag_argument(reverse_spearman_r, "reverse_spearman_r", "es_from_spearman_rho")
   if (length(reverse_spearman_r) == 1) reverse_spearman_r = c(rep(reverse_spearman_r, length(spearman_r)))
   if (length(reverse_spearman_r) != length(spearman_r)) stop("The length of the 'reverse_spearman_r' argument is incorrectly specified.")
 

@@ -193,10 +193,10 @@ test_that("yG-06: an exact reading is advised only where the exact distribution 
   expect_true(is.finite(es[1]) && is.na(es[2]) && is.finite(es[3]) && is.na(es[4]))
 })
 
-test_that("yH-02 and yH-03: the sheet, the page and NEWS say the rule of the code", {
+test_that("yH-02 and yH-03: the sheet and the page say the rule of the code", {
   sh <- q(data_extraction_sheet(measure = "d", extension = "data.frame", verbose = FALSE))
   expect_match(as.character(sh$reverse_mann_whitney_z_change[1]),
-               "TRUE when the non-exposed group has the larger changes, post minus pre", fixed = TRUE)
+               "by default when the non-exposed group has the larger changes, post minus pre", fixed = TRUE)
   expect_false(grepl("changes more", as.character(sh$reverse_mann_whitney_z_change[1]), fixed = TRUE))
   root <- tryCatch(getNamespaceInfo(asNamespace("metaConvert"), "path"), error = function(e) "")
   rd_f <- file.path(root, "man", "es_from_mann_whitney_z_change.Rd"); news_f <- file.path(root, "NEWS.md")
@@ -205,6 +205,7 @@ test_that("yH-02 and yH-03: the sheet, the page and NEWS say the rule of the cod
   expect_match(rd, "has the larger changes, post minus pre", fixed = TRUE)
   expect_match(rd, "the group whose score falls less has the larger change", fixed = TRUE)
   news <- paste(readLines(news_f, warn = FALSE), collapse = " ")
-  expect_match(news, "which flags a maximum typed with a misplaced decimal", fixed = TRUE)
+  # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the
+  # detailed sentence pinned here left NEWS, the false wording stays absent
   expect_false(grepl("flags a minimum or a maximum", news, fixed = TRUE))
 })

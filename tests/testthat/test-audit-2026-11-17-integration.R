@@ -30,9 +30,10 @@ test_that("gF-04: the shared text of smd_var ties its figures to the SD that sta
   expect_true(all(grepl("when the SD that standardizes the difference comes from 10 participants", shared, fixed = TRUE)))
   expect_true(all(grepl("not that of the correlations", shared, fixed = TRUE)))
   # the pages that carry smd_denom say that the option does nothing under glass_robust
-  den <- shared[grepl("The standardizer is set by `smd_denom`", shared, fixed = TRUE)]
+  # re-pinned on 2026-12-03 (the help pages in the maintainer's style): "It has no effect under `smd_denom = \"glass_robust\"`"
+  den <- shared[grepl("glass_robust", shared, fixed = TRUE)]
   expect_gte(length(den), 4L)
-  expect_true(all(grepl("under `\"glass_robust\"` this option has no effect", den, fixed = TRUE)))
+  expect_true(all(grepl("It has no effect under `smd_denom = \"glass_robust\"`", den, fixed = TRUE)))
   # what the text says, on the routes the old figures were false for (unequal groups, Glass's delta, two-group
   # pre/post): the ratio of the two SEs of d follows the size of the SD that standardizes the difference
   ratio <- function(f) f("hedges_olkin")$d_se / f("borenstein")$d_se

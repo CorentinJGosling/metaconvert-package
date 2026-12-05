@@ -18,8 +18,9 @@ es_from_rd_ci(
 )
 }
 \arguments{
-\item{rd}{Risk difference, the risk of the non-exposed group minus that of the exposed
-group}
+\item{rd}{Risk difference, computed as the risk of the non-exposed group minus that of
+the exposed group so that a protective effect gives a positive number needed to treat
+(NNT = 1/RD)}
 
 \item{rd_ci_lo}{Lower bound of the 95\% CI of the risk difference}
 

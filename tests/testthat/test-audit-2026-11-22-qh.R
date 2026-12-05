@@ -208,8 +208,10 @@ test_that("QH12 (hG-10): no asymmetry note on the interval of an alpha or an ome
 })
 
 test_that("QH13 (hH-02): under md the near-null guard of the direction check is read in SDs, and so is a large mean difference", {
+  # an endpoint and a change estimate are opposed beyond chance only (yF-03, lot 2 of 2.0.2): the baseline gap is
+  # 1.4 SD (14 points) here, where 6 points (144) stayed within what chance gives between the two estimands
   cm <- data.frame(study_id = "a", n_exp = 40, n_nexp = 40, mean_exp = 153, mean_nexp = 150, mean_sd_exp = 10.3,
-                   mean_sd_nexp = 10.4, mean_pre_exp = 150, mean_pre_nexp = 144, mean_pre_sd_exp = 10.1,
+                   mean_sd_nexp = 10.4, mean_pre_exp = 150, mean_pre_nexp = 136, mean_pre_sd_exp = 10.1,
                    mean_pre_sd_nexp = 10.2, r_pre_post_exp = 0.7, r_pre_post_nexp = 0.7)
   m <- cm
   for (v in c("mean_exp", "mean_nexp", "mean_sd_exp", "mean_sd_nexp", "mean_pre_exp", "mean_pre_nexp",

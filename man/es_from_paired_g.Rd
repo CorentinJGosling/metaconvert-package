@@ -46,10 +46,10 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-from them but not that of the correlations, by about 10\% when the SD that
-standardizes the difference comes from 10 participants and by less than 2\% from 50}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
+standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
+from 50), but not that of the correlations}
 
 \item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
 default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
@@ -92,7 +92,8 @@ two independent groups corrected its g on \eqn{2n - 2} degrees of freedom, and s
 gives here a d about 5\% too large with 10 participants and 1\% with 30.
 
 A standardized difference between the change scores of two groups is not a
-within-group g. Enter it in \code{hedges_g} (see \code{\link[=es_from_hedges_g]{es_from_hedges_g()}}).
+within-group g. Enter it in \code{hedges_g_change}, with \code{cohen_d_change_type} (see
+\code{\link[=es_from_hedges_g_change]{es_from_hedges_g_change()}}).
 }
 \examples{
 es_from_paired_g(

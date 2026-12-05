@@ -27,10 +27,10 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes
-the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-from them but not that of the correlations, by about 10\% when the SD that
-standardizes the difference comes from 10 participants and by less than 2\% from 50}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
+standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
+from 50), but not that of the correlations}
 
 \item{reverse_mann_whitney_u}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -67,12 +67,20 @@ The z is not corrected for tied scores, so it is slightly smaller than the z of 
 for them
 \subsection{U, not a sum of ranks}{
 
-The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. It gives the U
-of that group, with n its number of participants
+The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. SPSS sums the
+ranks of the smaller group, or of the group named last when the two groups have the same size.
+
+The U of that group, with n its number of participants, is
 \deqn{U = W - \frac{n (n + 1)}{2}}
 
 The W printed by \code{wilcox.test()} in R is the U. A U above \eqn{n\_exp \times n\_nexp} cannot
 come from two groups of these sizes, and gives no effect size.
+
+A W entered as U is named and gives no effect size when it is above
+\eqn{n\_exp \times n\_nexp}. Below it, a W passes as a U, and is named only when the z or the
+p-value of the same test is entered too and the two disagree.
+
+A W below \eqn{n\_exp \times n\_nexp} entered alone gives a wrong effect size, without a note
 }
 
 \subsection{Direction of the effect}{

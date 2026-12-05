@@ -218,6 +218,12 @@
 es_from_phi <- function(phi, n_cases, n_exp,
                         n_sample,
                         reverse_phi, n_nexp, n_controls) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("phi", "n_cases", "n_exp", "n_sample", "n_nexp",
+                        "n_controls"), environment(), "es_from_phi")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -226,7 +232,7 @@ es_from_phi <- function(phi, n_cases, n_exp,
   if (!missing(n_cases)) n_cases <- .count_or_na(n_cases)
   if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   if (missing(reverse_phi)) reverse_phi <- FALSE
-  reverse_phi[is.na(reverse_phi)] <- FALSE
+  reverse_phi <- .read_flag_argument(reverse_phi, "reverse_phi", "es_from_phi")
 
   if (missing(n_sample)) n_sample <- rep(NA, length(phi))
   if (missing(n_exp)) n_exp <- rep(NA, length(phi))
@@ -385,6 +391,12 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                           reverse_chisq,
                           .caller = "es_from_chisq", .info = "chisq",
                           n_nexp, n_controls) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("chisq", "n_sample", "n_cases", "n_exp", "n_nexp",
+                        "n_controls"), environment(), "es_from_chisq")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -409,7 +421,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                               n_controls),
                       .caller)
   list2env(.a, environment())
-  reverse_chisq[is.na(reverse_chisq)] <- FALSE
+  reverse_chisq <- .read_flag_argument(reverse_chisq, "reverse_chisq", "es_from_chisq")
 
   if (length(reverse_chisq) == 1) reverse_chisq = c(rep(reverse_chisq, length(chisq)))
   if (length(reverse_chisq) != length(chisq)) stop("The length of the 'reverse_chisq' argument is incorrectly specified.")
@@ -535,6 +547,12 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 es_from_chisq_pval <- function(chisq_pval, n_sample, n_cases, n_exp,
                                yates_chisq = FALSE,
                                reverse_chisq_pval, n_nexp, n_controls) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("chisq_pval", "n_sample", "n_cases", "n_exp", "n_nexp",
+                        "n_controls"), environment(), "es_from_chisq_pval")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -545,7 +563,7 @@ es_from_chisq_pval <- function(chisq_pval, n_sample, n_cases, n_exp,
                           "reverse_chisq_pval", "n_nexp", "n_controls"),
                         environment(), "es_from_chisq_pval")
   if (missing(reverse_chisq_pval)) reverse_chisq_pval <- rep(FALSE, length(chisq_pval))
-  reverse_chisq_pval[is.na(reverse_chisq_pval)] <- FALSE
+  reverse_chisq_pval <- .read_flag_argument(reverse_chisq_pval, "reverse_chisq_pval", "es_from_chisq_pval")
   if (missing(n_sample)) n_sample <- rep(NA_real_, length(chisq_pval))
   if (missing(n_cases)) n_cases <- rep(NA_real_, length(chisq_pval))
   if (missing(n_exp)) n_exp <- rep(NA_real_, length(chisq_pval))

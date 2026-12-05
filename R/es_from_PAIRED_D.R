@@ -220,10 +220,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and a reported value of the other type is
@@ -278,7 +278,8 @@
 #' recovered from a standardized value, so it is `NA`.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group d. Enter it in `cohen_d` (see [es_from_cohen_d()]).
+#' within-group d. Enter it in `cohen_d_change`, with `cohen_d_change_type` (see
+#' [es_from_cohen_d_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -324,6 +325,11 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_paired_d) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_d_exp", "n_exp", "r_pre_post_exp"), environment(), "es_from_paired_d_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   .paired_smd_single_group(
@@ -352,10 +358,10 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and a reported value of the other type is
@@ -375,7 +381,8 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #' g gives here a d about 5% too large with 10 participants and 1% with 30.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group g. Enter it in `hedges_g` (see [es_from_hedges_g()]).
+#' within-group g. Enter it in `hedges_g_change`, with `cohen_d_change_type` (see
+#' [es_from_hedges_g_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -415,6 +422,11 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
                                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                           pre_post_to_smd = "cooper",
                                           reverse_paired_g) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_g_exp", "n_exp", "r_pre_post_exp"), environment(), "es_from_paired_g_single_group")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   .paired_smd_single_group(
@@ -446,10 +458,10 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and reported values of the other type are
@@ -476,7 +488,8 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #' is used, so run sensitivity analyses with other plausible values.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group d. Enter it in `cohen_d` (see [es_from_cohen_d()]).
+#' within-group d. Enter it in `cohen_d_change`, with `cohen_d_change_type` (see
+#' [es_from_cohen_d_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -513,6 +526,12 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              pre_post_to_smd = "cooper",
                              reverse_paired_d) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_d_exp", "paired_d_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_paired_d")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -548,10 +567,10 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param pre_post_to_smd Standardizer of the effect size returned, `"cooper"` (the
 #'   default) for the raw-score metric or `"morris_dz"` for the SD of the change.
 #'   `"cooper"` is also called `"morris_drm"`, and reported values of the other type are
@@ -571,7 +590,8 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #' gives here a d about 5% too large with 10 participants and 1% with 30.
 #'
 #' A standardized difference between the change scores of two groups is not a
-#' within-group g. Enter it in `hedges_g` (see [es_from_hedges_g()]).
+#' within-group g. Enter it in `hedges_g_change`, with `cohen_d_change_type` (see
+#' [es_from_hedges_g_change()]).
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
@@ -608,6 +628,12 @@ es_from_paired_g <- function(paired_g_exp, paired_g_nexp, n_exp, n_nexp, paired_
                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
                              pre_post_to_smd = "cooper",
                              reverse_paired_g) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("paired_g_exp", "paired_g_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_paired_g")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)

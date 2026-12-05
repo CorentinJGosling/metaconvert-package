@@ -182,6 +182,12 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
                         icc_se, icc_ci_lo, icc_ci_up,
                         icc_to_es = "bonett",
                         agreement_se = "compute") {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("icc", "n_sample", "n_measurements", "icc_se", "icc_ci_lo",
+                        "icc_ci_up"), environment(), "es_from_icc")) {
+    return(.route_empty(sys.function(), environment()))
+  }
 
   # case and spaces folded, as convert_df() folds its options (Q5 of the audit of 2026-11-06),
   # and a vector or NULL refused on one line that names the option (hX-04 of the broad audit

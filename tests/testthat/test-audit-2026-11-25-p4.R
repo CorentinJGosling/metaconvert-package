@@ -286,10 +286,13 @@ test_that("dE-02 / dE-04: the page of pool_arms() says the two new kinds of evid
   skip_if_not(file.exists(f), "no R sources in an installed package")
   src <- readLines(f, warn = FALSE)
   rox <- gsub("\\s+", " ", paste(sub("^#' ?", "", grep("^#'", src, value = TRUE)), collapse = " "))
-  expect_true(grepl(paste0("It is not made either when `n_sample` minus the size of the arm on one row differs from the ",
-                           "size of the shared arm on another row, because this also shows that `n_sample` is the total ",
-                           "of the trial."), rox, fixed = TRUE))
-  expect_true(grepl("Rows marked in `discard` count for these two rules.", rox, fixed = TRUE))
+  # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the page states the rule once and says
+  # that a warning gives the reason of each size left blank. The two kinds of evidence are in those warnings,
+  # pinned by the dE-02 and dE-04 blocks of this file (the row marked in 'discard' that gives both group sizes,
+  # the size of the shared arm entered on a marked row)
+  expect_true(grepl(paste0("It is not done when the study shows that `n_sample` is the total of a trial with more than ",
+                           "two arms"), rox, fixed = TRUE))
+  expect_true(grepl("Each size left blank is listed in a warning (with the reason)", rox, fixed = TRUE))
   expect_true(grepl(paste0("Their group sizes still count when the function checks whether `n_sample` is the total of ",
                            "the trial"), rox, fixed = TRUE))
   # the sentence the page replaced said that an entered size refuses only the shared arm

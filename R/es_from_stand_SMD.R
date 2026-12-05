@@ -7,10 +7,10 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see Details)
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants, used when a group size is missing. With
 #'   one group size, the other is `n_sample` minus it. With `n_sample` alone, the sample is
@@ -22,8 +22,8 @@
 #' The odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 #'
 #' The Cohen's d entered here compares the two groups at the end of the study. A Cohen's d
-#' of the changes from baseline goes in the column `user_es_crude` of [convert_df()],
-#' with the type 'd'.
+#' of the changes from baseline goes in the column `cohen_d_change` of [convert_df()],
+#' with the type of its standard deviation (see [es_from_cohen_d_change()]).
 #'
 #' The intervals of D and G use the t distribution with \eqn{n\_exp + n\_nexp - 2} degrees
 #' of freedom. Those of the log odds ratio and of Z use the normal distribution.
@@ -129,6 +129,11 @@
 #' es_from_cohen_d(cohen_d = 1, n_exp = 20, n_nexp = 20)
 es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d,
                             n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("cohen_d", "n_exp", "n_nexp", "n_sample"), environment(), "es_from_cohen_d")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -138,7 +143,7 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
   .recycle_present_args(c("cohen_d", "n_exp", "n_nexp", "reverse_d", "n_sample"),
                         environment(), "es_from_cohen_d")
   if (missing(reverse_d)) reverse_d <- rep(FALSE, length(cohen_d))
-  reverse_d[is.na(reverse_d)] <- FALSE
+  reverse_d <- .read_flag_argument(reverse_d, "reverse_d", "es_from_cohen_d")
   # The arms completed from n_sample, then guarded (see .smd_native_arms())
   .ar <- .smd_native_arms(cohen_d, n_exp, n_nexp, n_sample)
 
@@ -192,10 +197,10 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants, used when a group size is missing, as in
 #'   [es_from_cohen_d()]. With one group size, the other is `n_sample` minus it. With
@@ -257,6 +262,12 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp, n_nexp,
                                 smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_d,
                                 n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("cohen_d_adj", "n_cov_ancova", "cov_outcome_r", "n_exp", "n_nexp",
+                        "n_sample"), environment(), "es_from_cohen_d_adj")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -272,7 +283,7 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_d)) reverse_d <- rep(FALSE, length(cohen_d_adj))
-  reverse_d[is.na(reverse_d)] <- FALSE
+  reverse_d <- .read_flag_argument(reverse_d, "reverse_d", "es_from_cohen_d_adj")
   # the arms completed from n_sample, an arm of 0 or fewer missing (see .smd_native_arms())
   .ar <- .smd_native_arms(cohen_d_adj, n_exp, n_nexp, n_sample)
 
@@ -298,10 +309,10 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes
-#'   the standard error of the Cohen's d, the Hedges' g and the odds ratio converted
-#'   from them but not that of the correlations, by about 10% when the SD that
-#'   standardizes the difference comes from 10 participants and by less than 2% from 50
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
+#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
+#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
+#'   from 50), but not that of the correlations
 #' @param reverse_g If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants, used when a group size is missing, as in
 #'   [es_from_cohen_d()]. With one group size, the other is `n_sample` minus it. With
@@ -348,6 +359,11 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #' es_from_hedges_g(hedges_g = 0.243, n_exp = 20, n_nexp = 20)
 es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_g,
                              n_sample) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("hedges_g", "n_exp", "n_nexp", "n_sample"), environment(), "es_from_hedges_g")) {
+    return(.route_empty(sys.function(), environment()))
+  }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -357,7 +373,7 @@ es_from_hedges_g <- function(hedges_g, n_exp, n_nexp, smd_to_cor = "viechtbauer"
   .recycle_present_args(c("hedges_g", "n_exp", "n_nexp", "reverse_g", "n_sample"),
                         environment(), "es_from_hedges_g")
   if (missing(reverse_g)) reverse_g <- rep(FALSE, length(hedges_g))
-  reverse_g[is.na(reverse_g)] <- FALSE
+  reverse_g <- .read_flag_argument(reverse_g, "reverse_g", "es_from_hedges_g")
   if (length(reverse_g) == 1) reverse_g = c(rep(reverse_g, length(hedges_g)))
   if (length(reverse_g) != length(hedges_g)) stop("The length of the 'reverse_g' argument is incorrectly specified.")
   # the arms completed from n_sample, an arm of 0 or fewer missing (see .smd_native_arms()):

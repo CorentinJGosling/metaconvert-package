@@ -78,7 +78,7 @@ The function computes the standard error of the log risk ratio from its p-value
 }
 \examples{
 # 29 of 200 against 11 of 200: with 40 cases and 360 controls, this risk ratio and its
-# p-value give back that table, and the odds ratio is read off it
+# p-value reproduce that table, and the odds ratio is taken from it
 es_rr <- es_from_rr_pval(
   rr = 2.64, rr_pval = 0.004,
   n_cases = 40, n_controls = 360

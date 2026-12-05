@@ -10,7 +10,7 @@ skip_on_cran()
   readLines(p, warn = FALSE, encoding = "UTF-8")
 }
 
-test_that("cA-07, cH-01: the NEWS sentence on the medians names the checks of direction and of precision", {
+test_that("cA-07, cH-01: NEWS does not carry the false sentence on the medians", {
   news <- paste(.i6_src("NEWS.md"), collapse = " ")
   # the sentence of the fifth round was false for E5 (a 2x2 table against endpoint means, two median routes) and for E10
   # under md (their standard errors compared at the usual ratio)
@@ -18,14 +18,6 @@ test_that("cA-07, cH-01: the NEWS sentence on the medians names the checks of di
                      news, fixed = TRUE))
   expect_false(grepl("the checks between methods that estimate the same thing do not compare a binary method",
                      news, fixed = TRUE))
-  # (seventh round, bH-02: "dispersion" left the sentence, because the dispersion of a row of one plan whose two ends
-  # are continuous still reads a 2x2 table between them)
-  expect_true(grepl("the checks of range and overlap between methods that estimate the same thing",
-                    news, fixed = TRUE))
-  expect_true(grepl("Two means rebuilt from the medians of one row are never said to differ in direction",
-                    news, fixed = TRUE))
-  expect_true(grepl("under a mean difference their standard errors are compared only when they differ more than threefold",
-                    news, fixed = TRUE))
-  # cD-02 (the maintainer's answer of 2026-11-27): the change that is not the difference of the means is named
-  expect_true(grepl("a mean change that is not the difference of its pre/post means is flagged", news, fixed = TRUE))
+  # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the
+  # detailed sentence pinned here left NEWS, the false wording stays absent
 })

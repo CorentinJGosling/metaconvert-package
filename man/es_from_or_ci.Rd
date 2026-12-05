@@ -42,7 +42,7 @@ es_from_or_ci(
 2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
-2x2 table, above 0 and at most 0.5. Left blank, it is derived from the margins}
+2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
 \item{n_exp}{Number of participants in the exposed group. It is needed by \code{or_to_rr
 = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets \code{or_to_rr =
@@ -59,10 +59,10 @@ n_controls}}
 \item{n_controls}{Number of controls (participants without the event) in the two groups
 together}
 
-\item{n_sample}{Total number of participants, read alone as two groups of equal size by
-\code{or_to_cor = "lipsey_cooper"}. The total of the 2x2 table is the sum of the two group
-sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives the missing
-group size and the missing number of cases or controls}
+\item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
+the missing group size and the missing number of cases or controls. With
+\code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
 
 \item{max_asymmetry}{Not used by this function. The asymmetry of the intervals is
 checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)}
@@ -103,7 +103,7 @@ The function computes the standard error of the log odds ratio from its 95\% CI
 (Cochrane Handbook, section 6.3.2), then the effect sizes as \code{\link[=es_from_or_se]{es_from_or_se()}}
 \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or\_ci\_lo)}{2 \times qnorm(0.975)}}
 
-A lower bound of exactly 0 is read as a small bound printed as 0.00. The standard error
+A lower bound of exactly 0 is taken as a small bound printed as 0.00. The standard error
 then comes from the upper half of the interval and needs the odds ratio itself
 \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or)}{qnorm(0.975)}}
 }
