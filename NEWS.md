@@ -1,4 +1,4 @@
-# metaConvert (development version)
+# metaConvert 2.0.2
 - Added input columns for a d, g, mean difference, Mann-Whitney U or p-value comparing changes
 - Added reverse_user_es_crude and reverse_user_es_adj to reverse an effect size entered by the user
 - Improved the checks of summary() by using the group sizes of each conversion method
