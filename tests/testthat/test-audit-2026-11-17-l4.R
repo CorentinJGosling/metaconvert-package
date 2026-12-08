@@ -194,7 +194,11 @@ test_that("gD-04: E1 and E3 say they are r-sensitive when an estimate comes from
   fm <- strsplit(.l4_s(row_mv, "d", pre_post_to_smd = "morris_drm")$flags_crude, "; ", fixed = TRUE)[[1]]
   em <- grep("differ beyond chance", fm, value = TRUE)
   expect_length(em, 1L)
-  expect_true(all(grepl("r-sensitive", em)))
+  # (re-pinned by eB3 of 2.0.3: E14 reads that pair on its mean difference, 6 against 16, a gap of 10 = the baseline
+  # difference, which reads no correlation: no note. The rule of the note is read on a Cohen's d beside mean changes,
+  # bD-06 of test-audit-2026-11-27-r1.R)
+  expect_match(em, "md = 6 and 16, a difference of 10 (9 beyond the rounding of the printed values)", fixed = TRUE)
+  expect_false(any(grepl("r-sensitive", em)))
   # the estimate does move with r: d_z = 7 / (4 sqrt(2 (1 - r)))
   a <- .l4_q(es_from_means_sd_pre_post(10, 17, 4, 4, 10, 10, 4, 4, 40, 40, .8, .8, pre_post_to_smd = "morris_dz"))
   expect_equal(a$d, 7 / (4 * sqrt(2 * .2)), tolerance = 1e-10)

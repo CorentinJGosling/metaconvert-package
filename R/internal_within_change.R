@@ -63,7 +63,7 @@
 #'
 #' TRUE where the entered change and the difference of the two means differ by more than 5% of
 #' that difference and more than the rounding of the printed values (`chg_pad` half a unit of
-#' the change's last decimal, `D_pad` a unit of the means', the two means being rounded). One
+#' the change's last decimal, `D_pad` half a unit of each mean's own last decimal, summed). One
 #' rule for the within-group mean change (E11 under mdw) and for each group of a two-group row
 #' under the change-SD standardizer (cD-02 of the verification of 2026-11-26), which also
 #' decides whether a change statistic says anything of the row's correlation (`same_chg` of
@@ -102,8 +102,37 @@
   paste0(if (small) "[UNUSUAL] " else "[DISCORDANT] ",
          "Mean change differs from the pre/post means: ", num(chg), " against ", num(D),
          if (is.null(group)) "" else if (identical(group, "exp")) " (exposed group)" else " (non-exposed group)",
+         # (or a change estimated by a model, a least-squares mean, beside the observed means: the
+         # maintainer's answer 6 of 2026-12-07)
          if (small) paste0(" - a change of the completers beside the baseline mean of all participants ",
-                           "assessed at baseline gives such a gap, check which participants each value describes") else "")
+                           "assessed at baseline, or a change estimated by a model (least-squares mean), gives ",
+                           "such a gap, check which participants each value describes") else "")
+}
+
+#' The messages of the groups whose entered change is not the difference of their pre/post means
+#'
+#' cD-02, on the change statistics `.within_change_stats()` read for one group of several rows
+#' (`same_chg`): the message of `.change_off_means_msg()` where the change differs, NA elsewhere.
+#' Shared by the rows read under the change-SD standardizer and the others (2.0.3, the false
+#' alarms of pre/post rows: under the baseline or average-SD standardizer a change of the
+#' completers was seen on a third of the rows of two groups only, by the checks between estimates).
+#' @param cs the result of `.within_change_stats()` for these rows and this group
+#' @param mean_pre,mean_post,mean_change the group's pre/post means and entered change, as printed
+#' @param arm "exp" or "nexp"
+#' @param se0 the SE of the group's baseline mean, s0 / sqrt(n), with the SD and the size the routes read
+#' @return a character vector, one element per row
+#' @noRd
+.change_off_msgs <- function(cs, mean_pre, mean_post, mean_change, arm, se0) {
+  out <- rep(NA_character_, length(mean_pre))
+  if (is.null(cs$same_chg)) return(out)
+  d_pp <- mean_post - mean_pre
+  for (h in which(cs$same_chg %in% FALSE)) {
+    # the severity reads the gap the rule read (the magnitudes) against twice the SE of the
+    # group's baseline mean (bD-05)
+    out[h] <- .change_off_means_msg(mean_change[h], d_pp[h], arm, se0 = se0[h],
+                                    gap = abs(abs(mean_change[h]) - abs(d_pp[h])))
+  }
+  out
 }
 
 #' The change statistics of a within-group row, as SDs of the change
@@ -159,7 +188,10 @@
 
   # the mean change: |post - pre| from the two printed means, and the one the row reports
   D <- abs(mean_post - mean_pre)
-  D_pad <- 10^(-.printed_dec_max(mean_pre, mean_post))
+  # each mean read at its own printing (2.0.3, answer B of lot 1: read at the finest decimal of the
+  # row, a baseline mean printed 50 beside a follow-up mean printed 53.33 was read to 0.01, and the
+  # correct mean change of 69 to 96% of trials whose baseline means are printed as integers was named)
+  D_pad <- .print_pad(mean_pre) + .print_pad(mean_post)
   mc <- num("mean_change_exp")
   mc_sd <- num("mean_change_sd_exp"); mc_se <- num("mean_change_se_exp")
   mc_lo <- num("mean_change_ci_lo_exp"); mc_up <- num("mean_change_ci_up_exp")

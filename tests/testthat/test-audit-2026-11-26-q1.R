@@ -72,17 +72,17 @@ test_that("cA-08: the minimum and the maximum of a row are read without a value 
   f <- .q1_f(d, "g")
   expect_false(grepl("user_input_crude", f, fixed = TRUE))
   expect_false(grepl("Low CI overlap", f, fixed = TRUE))
-  # the row s300 with a baseline of 58.5 in the exposed group: the value (g 1.978) the maximum, the pre/post means the
+  # the row s300 with a baseline of 62.5 in the exposed group: the value (g 1.978) the maximum, the pre/post means the
   # minimum. Its end passes to means_sd (g 1.752), the row is of two plans, and E14 reads means_sd against the pre/post
-  # route (Bonett, each arm by its baseline SD with its J: J(18) 8.6 / 12.3 + J(88) 0.3 / 10.7 = 0.6975): a gap of
-  # 1.054, (1.752 - 0.6975) / sqrt(1 / 19 + 1 / 89) = 4.2 times, as on the row without the value
-  Jf <- function(df) exp(lgamma(df / 2) - log(sqrt(df / 2)) - lgamma((df - 1) / 2))
-  g_pp <- Jf(18) * 8.6 / 12.3 + Jf(88) * 0.3 / 10.7
-  e <- .q1_end(19, 89, 67.1, 49.4, 8.6, 10.3, 58.5, 49.7, 12.3, 10.7, 17.7, 13.3, 22.1, "s300")
-  expect_equal(round((1.752 - g_pp) / sqrt(1 / 19 + 1 / 89), 1), 4.2)
-  expect_lt(abs(g_pp - 0.6975), 5e-4)
+  # route on their md (re-pinned by eB3 of 2.0.3: the baseline 58.5 of the sixth round gives 2.9 times there): 17.7
+  # against 4.9, a gap of 12.8 = 62.5 - 49.7, less the rounding of the two printed baseline means (0.1), over the SE of
+  # the baseline difference sqrt(12.3^2 / 19 + 10.7^2 / 89) = 3.04: 4.2 times, as on the row without the value
+  se_b <- sqrt(12.3^2 / 19 + 10.7^2 / 89)
+  expect_equal(round((12.8 - 0.1) / se_b, 1), 4.2)
+  e <- .q1_end(19, 89, 67.1, 49.4, 8.6, 10.3, 62.5, 49.7, 12.3, 10.7, 17.7, 13.3, 22.1, "s300")
   fe14 <- .q1_f(e, "g")
-  expect_match(fe14, "\\[DISCORDANT\\] Endpoint and change estimates differ beyond chance: g = 0\\.697[0-9] \\(means_sd_pre_post\\) and 1\\.752 \\(means_sd\\), a difference of 1\\.05, 4\\.2 times")
+  expect_match(fe14, "[DISCORDANT] Endpoint and change estimates differ beyond chance: g = 0.3859 (means_sd_pre_post) and 1.752 (means_sd), md = 4.9 and 17.7, a difference of 12.8 (12.7 beyond the rounding of the printed values), 4.2 times",
+               fixed = TRUE)
   expect_false(grepl("user_input_crude", fe14, fixed = TRUE))
   # a row of one plan (no pre/post means): endpoint means d 0.5, a Student t of another outcome d 1.3, the d 0.50
   # [0.22, 0.78] of the means typed 'd'. Read without the value, the dispersion of {0.5, 1.3} is 0.4, under 0.5
@@ -102,7 +102,8 @@ test_that("cA-09: the r note is not put on the minimum and the maximum when neit
                   mean_sd_nexp = 10, student_t = 0.8 / sqrt(2 / 100), mean_pre_exp = 49, mean_pre_sd_exp = 10,
                   mean_pre_nexp = 50, mean_pre_sd_nexp = 10)
   f <- .q1_f(d, "d")
-  expect_match(f, "[DISCORDANT] Low CI overlap between min/max estimates: 31.27% (threshold: 85%) - min: means_sd, max: student_t",
+  # (re-pinned by eA2 of 2.0.3: the row holds routes of two plans, read in two plans, so the message names the plan)
+  expect_match(f, "[DISCORDANT] Low CI overlap between two endpoint estimates: 31.27% (threshold: 85%) - means_sd and student_t",
                fixed = TRUE)
   expect_false(grepl("r-sensitive", f, fixed = TRUE))
   # an end that reads r keeps the note: two change routes at the default r, mean changes 6 and 0 (SD 10: d_rm
@@ -135,9 +136,10 @@ test_that("cD-01: the correlations printed beside a value set by two of them giv
   # 200 per group, SDs 10 / 10.01 in each group, changes 20.75 (SD 8.03) and 20.71 (SD 6.46): own r
   # (100 + 10.01^2 - 8.03^2) / (2 x 10 x 10.01) = 0.677918 and (100 + 10.01^2 - 6.46^2) / 200.2 = 0.791551. The scaled
   # value 20.75 / 8.03 sqrt(2 (1 - r_e)) - 20.71 / 6.46 sqrt(2 (1 - r_n)) = 0.003999 must come back from the printed r
-  # to half a unit of its fourth digit (0.6779 and 0.7916 gave 0.004301)
+  # to half a unit of its fourth digit (0.6779 and 0.7916 gave 0.004301). Re-pinned by eB3 of 2.0.3: beside endpoint
+  # means E14 reads the md of the pair and no correlation, so the endpoint enters as its Cohen's d, 8.04 / 10.01 = 0.8032
   d <- data.frame(n_exp = 200, n_nexp = 200, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 10.00, mean_sd_exp = 10.01,
-                  mean_pre_sd_nexp = 10.00, mean_sd_nexp = 10.01, mean_exp = 70.75, mean_nexp = 62.71,
+                  mean_pre_sd_nexp = 10.00, mean_sd_nexp = 10.01, cohen_d = 0.8032,
                   mean_change_exp = 20.75, mean_change_sd_exp = 8.03, mean_change_nexp = 20.71, mean_change_sd_nexp = 6.46)
   re <- (100 + 10.01^2 - 8.03^2) / (2 * 10 * 10.01); rn <- (100 + 10.01^2 - 6.46^2) / (2 * 10 * 10.01)
   v <- 20.75 / 8.03 * sqrt(2 * (1 - re)) - 20.71 / 6.46 * sqrt(2 * (1 - rn))
@@ -166,9 +168,10 @@ test_that("cD-01: the correlations printed beside a value set by two of them giv
 test_that("cD-03: a within-group d of the raw-score type is read on the SD of the scores, not as it stands", {
   # the paired d -1.5 and -0.02 of the raw-score type are on the SD of the scores already: under d_rm the route gives
   # -1.5 - (-0.02) = -1.48 whatever r, which E14 compares with the endpoint d (60 - 50) / sqrt((10.2^2 + 10.1^2) / 2)
-  # = 0.9852
-  d <- data.frame(n_exp = 100, n_nexp = 100, pre_post_to_smd = "morris_dz", mean_exp = 60, mean_sd_exp = 10.2,
-                  mean_nexp = 50, mean_sd_nexp = 10.1, paired_d_exp = -1.5, paired_d_nexp = -0.02,
+  # = 0.9852, entered as a Cohen's d (re-pinned by eB3 of 2.0.3: beside the endpoint means E14 read the md of the mean
+  # changes, 0.5 against 10, and not the within-group d)
+  d <- data.frame(n_exp = 100, n_nexp = 100, pre_post_to_smd = "morris_dz", cohen_d = 0.9852, mean_sd_exp = 10.2,
+                  mean_sd_nexp = 10.1, paired_d_exp = -1.5, paired_d_nexp = -0.02,
                   paired_d_type = "raw_score", mean_pre_sd_exp = 10.11, mean_change_exp = 0.3, mean_change_sd_exp = 0.5,
                   mean_pre_sd_nexp = 10.05, mean_change_nexp = -0.2, mean_change_sd_nexp = 6.3)
   expect_equal(round(10 / sqrt((10.2^2 + 10.1^2) / 2), 4), 0.9852)
@@ -180,10 +183,14 @@ test_that("cD-03: a within-group d of the raw-score type is read on the SD of th
 
 test_that("cD-04: a group whose change statistic no correlation gives is named with its SD of the change", {
   # SDs 9.8 / 12.1 in the exposed group, its SD of the change 0.63 (6.9 / sqrt(120), the SE): no r from -1 to 1 gives
-  # it, (9.8^2 + 12.1^2 - 0.63^2) / (2 x 9.8 x 12.1) = 1.0206
-  d <- data.frame(n_exp = 120, n_nexp = 120, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 9.8, mean_sd_exp = 12.1,
-                  mean_pre_sd_nexp = 9.9, mean_sd_nexp = 10.2, mean_exp = 56, mean_nexp = 50.5, mean_change_exp = 6,
-                  mean_change_sd_exp = 0.63, mean_change_nexp = 0.5, mean_change_sd_nexp = 6.1)
+  # it, (9.8^2 + 12.1^2 - 0.63^2) / (2 x 9.8 x 12.1) = 1.0206. Re-pinned by eB3 of 2.0.3: beside the endpoint means 56
+  # and 50.5 E14 reads the md of the pair, 5.5 against 5.5, and the row with its means is silent (a cost the maintainer
+  # is asked about); the endpoint enters as its Cohen's d, 5.5 / 11.19 = 0.49
+  dm <- data.frame(n_exp = 120, n_nexp = 120, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 9.8, mean_sd_exp = 12.1,
+                   mean_pre_sd_nexp = 9.9, mean_sd_nexp = 10.2, mean_exp = 56, mean_nexp = 50.5, mean_change_exp = 6,
+                   mean_change_sd_exp = 0.63, mean_change_nexp = 0.5, mean_change_sd_nexp = 6.1)
+  expect_false(grepl("differ beyond chance", .q1_f(dm, "d"), fixed = TRUE))
+  d <- transform(dm[, setdiff(names(dm), c("mean_exp", "mean_nexp"))], cohen_d = 0.49)
   expect_gt((9.8^2 + 12.1^2 - 0.63^2) / (2 * 9.8 * 12.1), 1)
   f <- .q1_f(d, "d")
   expect_match(f, "[UNUSUAL] Endpoint and change estimates differ beyond chance", fixed = TRUE)
@@ -204,7 +211,10 @@ test_that("cD-05: no r note on a pair whose pre/post route is brought to the SD 
   f <- .q1_f(d, "d")
   m <- grep("Endpoint and change estimates differ", .q1_msgs(f), value = TRUE)
   expect_length(m, 1L)
-  expect_match(m, "with the pre-post correlation it was computed with (0.80 and 0.79 in the two groups): 0.432 and 1.246", fixed = TRUE)
+  # (re-pinned by eB3 of 2.0.3: E14 reads the md of the pair, 3.17 against 9.42, a gap of 6.25 = the baseline difference
+  # 55.46 - 49.21, which reads no correlation)
+  expect_match(m, "d = 0.6794 (means_sd_pre_post) and 1.246 (means_sd), md = 3.17 and 9.42, a difference of 6.25 (6.24 beyond the rounding of the printed values), 4.2 times",
+               fixed = TRUE)
   expect_false(grepl("r-sensitive", m, fixed = TRUE))
 })
 
@@ -309,7 +319,9 @@ test_that("cA-06: under md E10 opposes two median routes of one row only beyond 
 
 test_that("cD-02: under morris_dz a change that is not the difference of its pre/post means is named", {
   # 120 / 120, the exposed group 50 -> 58 with a change entered as 16 (another outcome): 16 against 8, beyond 5% and the
-  # rounding; the pair endpoint / change stays uncompared
+  # rounding. Re-pinned by eB3 of 2.0.3: E14 reads the md of the pair, 14.2 against 5.9, a gap the baseline means
+  # (50 and 50.3) do not give, so the pair is named too (it stayed uncompared under the rescaling, which read no
+  # correlation for that group)
   d <- data.frame(n_exp = 120, n_nexp = 120, pre_post_to_smd = "morris_dz", mean_pre_exp = 50, mean_pre_sd_exp = 10.2,
                   mean_exp = 58, mean_sd_exp = 10.6, mean_pre_nexp = 50.3, mean_pre_sd_nexp = 10.1, mean_nexp = 52.1,
                   mean_sd_nexp = 10.4, mean_change_exp = 16, mean_change_sd_exp = 6.4, mean_change_nexp = 1.8,
@@ -317,7 +329,8 @@ test_that("cD-02: under morris_dz a change that is not the difference of its pre
   for (m in c("d", "g")) {
     f <- .q1_f(d, m)
     expect_match(f, "[DISCORDANT] Mean change differs from the pre/post means: 16 against 8 (exposed group)", fixed = TRUE, info = m)
-    expect_false(grepl("differ beyond chance", f, fixed = TRUE), info = m)
+    expect_match(f, "md = 5.9 and 14.2, a difference of 8.3 (7.2 beyond the rounding of the printed values), 5.5 times",
+                 fixed = TRUE, info = m)
   }
   # the control group's change from another time point (3.6 for 52.1 - 50.3 = 1.8): a gap of 1.8 under twice the SE of
   # its baseline mean, 2 x 10.1 / sqrt(120) = 1.844, is [UNUSUAL] since bD-05 (re-pinned in the seventh round)
@@ -348,14 +361,15 @@ test_that("cH-02: E5 does not oppose two median routes of one row", {
 test_that("cH-03 (guard): dD-04 on the exposed group out of E12's band", {
   # the block of dD-04 with the groups exchanged: the control change 20.08 (SD 5.9) brought back with its own r
   # (10.35^2 + 10.97^2 - 5.9^2) / (2 x 10.35 x 10.97) = 0.8484: 20.08 / 5.9 sqrt(2 (1 - 0.8484)) = 1.874; the exposed
-  # group as it stands, -0.03 / 0.75 = -0.04: -1.914; endpoint (49.62 - 59.74) / sqrt((10.89^2 + 10.97^2) / 2) = -0.9259;
-  # |-1.914 + 0.9259| / sqrt(2 / 300) = 12.1 times
+  # group as it stands, -0.03 / 0.75 = -0.04: -1.914; endpoint (49.62 - 59.74) / sqrt((10.89^2 + 10.97^2) / 2) = -0.9259,
+  # entered as its Cohen's d -0.93 (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair and no
+  # correlation); |-1.914 + 0.93| / sqrt(2 / 300) = 12.1 times
   d <- data.frame(n_exp = 300, n_nexp = 300, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 10.92, mean_pre_sd_nexp = 10.35,
-                  mean_exp = 49.62, mean_sd_exp = 10.89, mean_nexp = 59.74, mean_sd_nexp = 10.97,
+                  cohen_d = -0.93, mean_sd_exp = 10.89, mean_sd_nexp = 10.97,
                   mean_change_exp = -0.03, mean_change_sd_exp = 0.75, mean_change_nexp = 20.08, mean_change_sd_nexp = 5.9)
   expect_equal(round((10.35^2 + 10.97^2 - 5.9^2) / (2 * 10.35 * 10.97), 4), 0.8484)
   f <- .q1_f(d, "d")
-  expect_match(f, "with the pre-post correlation of the non-exposed group (0.8484), the exposed group as it stands: -1.914 and -0.9259, a difference of 0.988, 12.1 times",
+  expect_match(f, "with the pre-post correlation of the non-exposed group (0.8484), the exposed group as it stands: -1.914 and -0.93, a difference of 0.984, 12.1 times",
                fixed = TRUE)
   expect_match(f, "own data, 0.99764 (exposed group), is above", fixed = TRUE)
 })
@@ -415,12 +429,14 @@ test_that("cH-06 (guard): a value the Spearman route gives back takes the exempt
 })
 
 test_that("cH-08 (guard): the record of mixed dispersions and its readers on the pre/post and CI families", {
-  # (a) pre/post means, the SE of the exposed baseline, r 0.5 entered, morris_dz: d_z 5 / sqrt(25 + 25 - 25) = 1,
-  # brought back with 0.5 (factor 1): 1, against the endpoint d 10 / 5 = 2, 1 / sqrt(2 / 40) = 4.5 times
+  # (a) pre/post means, the SE of the exposed baseline, r 0.5 entered, morris_dz: d_z 5 / sqrt(25 + 25 - 25) = 1 against
+  # the endpoint d 10 / 5 = 2. Re-pinned by eB3 of 2.0.3: E14 reads the md of the pair, 5 against 10, a gap of 5 = the
+  # baseline difference, less the rounding of the printed baseline means (1), over the SE of that difference with the
+  # exposed baseline SD read from its SE through the record, sqrt(25 / 40 + 25 / 40) = 1.12: 3.6 times
   a <- data.frame(study_id = "pp", n_exp = 40, n_nexp = 40, pre_post_to_smd = "morris_dz", mean_pre_exp = 55,
                   mean_pre_se_exp = 5 / sqrt(40), mean_exp = 60, mean_sd_exp = 5, mean_pre_nexp = 50, mean_pre_sd_nexp = 5,
                   mean_nexp = 50, mean_sd_nexp = 5, r_pre_post_exp = 0.5, r_pre_post_nexp = 0.5)
-  expect_match(.q1_f(a, "d"), "with the pre-post correlation it was computed with (0.50): 1 and 2, a difference of 1, 4.5 times",
+  expect_match(.q1_f(a, "d"), "d = 1 (means_se_pre_post) and 2 (means_sd), md = 5 and 10, a difference of 5 (4 beyond the rounding of the printed values), 3.6 times what a baseline difference between the groups gives by chance (1.12)",
                fixed = TRUE)
   # (b) each arm by its baseline SD 6 / 6 - 0 / 2 = 1.00, one SD pooled sqrt((29 x 36 + 29 x 4) / 58) = 4.472, 6 / 4.472
   # = 1.34

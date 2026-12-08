@@ -284,7 +284,10 @@ PKG_ROOT <- .check_package_root()
 ## ff80ca4) : main 32325 (+70 : test-audit-2026-12-04-w.R 66, test-v202-reverse-user.R 510 -> 514), sims 1879 +
 ## l'echec de fraicheur (la sentinelle de l'etude 10 passe), archived non relancee (avant tag). La suite ecrit
 ## maintenant les reussites par bloc : audit/2026-12-04-ronde-w/suites/suite_main_blocks.csv.
-BASELINE <- c(main = 32325L, archived = 7413L, sims = 1880L)
+## Lot 1 de la 2.0.3, fausses alertes des lignes pre/post (2026-12-08, depart d063569) : main 32442 (32435 mesure
+## la nuit du 2026-12-07 avec test-v203-lot1.R a 17 blocs, plus les 7 reussites du bloc pH2 ajoute le 2026-12-08),
+## archived et sims non relancees (avant tag).
+BASELINE <- c(main = 32442L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

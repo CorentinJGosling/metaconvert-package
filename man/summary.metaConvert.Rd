@@ -220,12 +220,18 @@ brought to a biserial correlation (0.063 by default).
 
 An endpoint estimate and a change estimate measure different things, and so do an
 estimate from the means and one from the medians. The checks of dispersion, range and
-overlap compare only estimates of one kind.
+overlap compare only estimates of one kind, standardized the same way and relying on
+an assumed pre-post correlation in the same way.
 
 Two estimates of different kinds are reported when they differ by more than
 \code{estimand_gap_z} standard errors of what chance gives. An endpoint and a change
 estimate are compared at \code{estimand_gap_z_small} below \code{estimand_gap_small_n}
 participants in all.
+
+When both give a mean difference, an endpoint and a change estimate are compared on
+it. The two differences then differ by the difference between the groups at baseline,
+which is compared with its standard error once the rounding of the printed means is
+taken off.
 
 For a mean rebuilt from medians, the chance difference is computed with
 \code{estimand_gap_med_n_max} participants per group at most, because the skew of the
@@ -258,6 +264,10 @@ when the test is significant at 5\%.
 An endpoint and a change estimate are reported in opposite directions only when they
 differ by more than \code{estimand_gap_z_small} standard errors of what chance gives
 (\code{estimand_gap_z} when one of them is rebuilt from medians).
+
+When both estimates give a mean difference, the direction is read on it. An estimate
+that standardizes each group by its own SD (a paired t, or the mean changes with
+\code{pool_sd = FALSE}) is not compared for direction with an endpoint estimate.
 }
 
 \subsection{Standard errors of two methods}{
@@ -274,6 +284,8 @@ The ratio is not checked in these cases
 sizes of the two groups
 \item One method uses binary data and the other continuous data, because dichotomising an
 outcome costs precision
+\item One method estimates an endpoint and the other a change, or the two standardize one
+change differently (under the baseline or the average SD)
 \item One estimate is converted at a fixed baseline risk (a risk difference from an odds
 ratio or a risk ratio, the reverse, or \code{or_to_rr = "grant"} and \code{rr_to_or = "grant"})
 \item A proportion has no event or events only
@@ -402,6 +414,17 @@ floor effect too.
 With \code{score_min_possible} and \code{score_max_possible}, a mean, a median, a quartile, a
 minimum or a maximum outside that range is flagged as invalid, and so is an SD larger
 than the range allows. The range of the items is compared with it when given.
+}
+
+\subsection{An SD that looks like a standard error}{
+
+On a row of two groups with at least three of the four pre/post SDs, an SD close to the
+others divided by the square root of its group size is flagged. A standard error entered
+as an SD gives such a value, and so does an inclusion criterion on the score for a
+baseline SD.
+
+The SD is read at the high end of its rounding, so an SD printed 2 counts as 2.5. The
+value is kept.
 }
 
 }

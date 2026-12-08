@@ -1,3 +1,9 @@
+# metaConvert (development version)
+- Reduced the false alarms of summary() on correct pre/post rows of two groups
+- A mean change that differs from its pre/post means is now flagged under every standardizer
+- Endpoint and change estimates are now compared on their mean difference when both give one
+- Added a check for a pre/post SD that looks like a standard error
+
 # metaConvert 2.0.2
 - Added input columns for a d, g, mean difference, Mann-Whitney U or p-value comparing changes
 - Added reverse_user_es_crude and reverse_user_es_adj to reverse an effect size entered by the user
