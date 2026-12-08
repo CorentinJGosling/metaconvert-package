@@ -287,7 +287,10 @@ PKG_ROOT <- .check_package_root()
 ## Lot 1 de la 2.0.3, fausses alertes des lignes pre/post (2026-12-08, depart d063569) : main 32442 (32435 mesure
 ## la nuit du 2026-12-07 avec test-v203-lot1.R a 17 blocs, plus les 7 reussites du bloc pH2 ajoute le 2026-12-08),
 ## archived et sims non relancees (avant tag).
-BASELINE <- c(main = 32442L, archived = 7413L, sims = 1880L)
+## Lot 2 de la 2.0.3, lignes d'un groupe (2026-12-08, depart 4ea35c1) : main 32480 (+38 : test-v203-lot2.R 7 blocs
+## et les reepinglages de V30 et d'E11), mesure en place le 2026-12-08 au soir, 0 echec, 2 sauts
+## (audit/2026-12-07-fausses-alertes-prepost/suites/suite_main_blocks_lot2.csv) ; archived et sims non relancees.
+BASELINE <- c(main = 32480L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

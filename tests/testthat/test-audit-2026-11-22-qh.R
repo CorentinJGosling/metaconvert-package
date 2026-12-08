@@ -61,8 +61,13 @@ test_that("QH3 (hC-06): an SD repeated on one arm needs four significant digits 
   expect_match(f, "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_exp' = 'mean_pre_sd_exp' = 1.23). An SD printed with fewer than 4 significant digits",
                fixed = TRUE)
   expect_false(grepl("[UNUSUAL] Baseline SD copied", f, fixed = TRUE))
-  # four significant digits on the row's precision: the alarm
+  # four significant digits on the row's precision: the alarm, at 20 per arm. At 100 per arm (lot 2 of 2.0.3, uE-03,
+  # the maintainer's G = b of 2026-12-08) such a tie happens by chance on more than 0.5% of correct rows at a pre-post
+  # correlation of 0.95, and is a note
   four <- transform(base, mean_pre_sd_exp = 1.234, mean_sd_exp = 1.234, mean_exp = 3.381)
+  expect_match(.qh_flags(.qh_cv(four, measure = "g")), "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_exp' = 'mean_pre_sd_exp' = 1.234). In a group of 100",
+               fixed = TRUE)
+  four <- transform(four, n_exp = 20, n_nexp = 20)
   expect_match(.qh_flags(.qh_cv(four, measure = "g")), "[UNUSUAL] Baseline SD copied", fixed = TRUE)
   # both arms tied at three significant digits keep the alarm (the rule of both arms is unchanged)
   both <- transform(base, mean_pre_sd_nexp = 1.21)

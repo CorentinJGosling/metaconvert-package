@@ -303,13 +303,16 @@ of the crude one.
 \subsection{Within-group effects}{
 
 A within-group effect (dw, gw, mdw) entered in \code{user_es_crude} beside the pre/post
-means and SDs of its group is flagged when no usual standardizer and no pre-post
-correlation within \code{r_implied_range} reproduce it. A row with \code{r_pre_post_exp} is
-compared with the effect computed at that correlation instead, and so are all rows
-when both \code{r_pre_post} and \code{pre_post_to_smd} are passed to \code{\link[=convert_df]{convert_df()}}.
+means and SDs of its group is flagged when no usual standardizer reproduces it, nor
+the SD of the change at a pre-post correlation that a sample of its size allows around
+\code{r_row_range}, nor its rescaling to the raw scores at a correlation within
+\code{r_implied_range}. A row with \code{r_pre_post_exp} is compared with the effect computed at that
+correlation instead, and so are all rows when both \code{r_pre_post} and
+\code{pre_post_to_smd} are passed to \code{\link[=convert_df]{convert_df()}}.
 
 When at least three rows and a share \code{r_implied_share} of the pool follow one
-convention, a row more than \code{r_implied_tolerance} away from it in correlation, or
+convention (a usual standardizer, or one correlation within \code{r_implied_range}), a row
+more than \code{r_implied_tolerance} away from it in correlation, or
 \code{r_implied_rel_tolerance} in effect, is flagged.
 
 A within-group row that reports its pre and post SDs and a statistic of the change
@@ -371,7 +374,7 @@ Pass these options to \code{\link[=convert_df]{convert_df()}}\tabular{lll}{
    \code{baseline_imbalance_max} \tab 0.30 \tab Largest standardized difference between the arms at baseline \cr
    \code{templated_min_match} \tab 3 \tab Number of values with decimals that a block of statistics identical in two studies must share to be flagged \cr
    \code{identical_es_n_ratio} \tab 1.5 \tab Ratio between the sample sizes of two studies with the same effect size and CI above which they are flagged (see below) \cr
-   \code{paired_as_indep_tol} \tab 0.07 \tab Tolerance of the check that finds a within-subject CI built with the SE of two independent groups \cr
+   \code{paired_as_indep_tol} \tab 0.07 \tab Tolerance of the check that finds a within-subject CI built with the SE of two independent groups (flagged where three quarters of the rows of a pool match it, noted elsewhere) \cr
    \code{range_sd_lo_mult}, \code{range_sd_hi_mult} \tab 0.5, 2.5 \tab Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged \cr
    \code{range_iqr_lo_mult}, \code{range_iqr_hi_mult} \tab 0, 8 \tab Band, in multiples of the ratio of range to interquartile range expected for normal data of that size, outside which the range and quartiles of a group of 6 participants or more are flagged (\code{0} means no lower limit) \cr
    \code{margin_range_min} \tab 0.3 \tab Spread of event rates above which an r or z pool built from 2x2 tables gets a note on the tetrachoric correlation (when a rate is below 0.10 or above 0.90) \cr

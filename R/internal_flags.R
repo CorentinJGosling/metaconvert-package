@@ -4653,7 +4653,11 @@
   # value is qt(.975, n-1) * sqrt(1 - r), which re-enters the z/t band whenever r is
   # low: measured, it false-fires for r below about 0.135 as n grows and up to r = 0.33
   # at n = 11, i.e. on exactly the outcomes (biomarkers, single-item VAS, symptom
-  # counts) where a paired analysis is least redundant.
+  # counts) where a paired analysis is least redundant. Those are thresholds on the
+  # population correlation: the sample correlation of a correct row varies around it,
+  # and measured on correct rows printed to two decimals V26 fired on 21 to 98% of them
+  # at a true r of 0 and on about 30% at 0.3 or 0.5 for n of 5 to 10 (uE-06, 2.0.3),
+  # hence the reading on the pool below.
   #
   # Remedy taken: where the row supplies its own r_pre_post, reconstruct the paired SE
   # too and stand down when the reported half-width is ALSO consistent with it -- fire
@@ -4670,6 +4674,13 @@
     r_pp_nexp <- if ("r_pre_post_nexp" %in% colnames(x)) {
       suppressWarnings(as.numeric(x[["r_pre_post_nexp"]]))
     } else rep(NA_real_, n)
+    # Read on the pool (uE-06, 2.0.3): a correct paired interval at a low sample correlation is the same number as
+    # an independent-groups one, so a lone row says little. [UNUSUAL] where three rows at least and three quarters
+    # of the rows V26 can read in the pool (flag_group) match, or every row of a pool of fewer than three (E11's
+    # rule for two independent groups, B1 of 2026-10-11), [INFO] elsewhere.
+    m26 <- list(crude = rep(FALSE, n), adj = rep(FALSE, n))
+    ev26 <- list(crude = rep(FALSE, n), adj = rep(FALSE, n))
+    msg26 <- list(crude = rep(NA_character_, n), adj = rep(NA_character_, n))
     for (sfx in c("crude", "adj")) {
       lo_col <- paste0("user_ci_lo_", sfx)
       up_col <- paste0("user_ci_up_", sfx)
@@ -4688,6 +4699,7 @@
         indep_se <- sqrt(sde^2 / ne + sdn^2 / nn)
         if (!is.finite(indep_se) || indep_se <= 0) next
         implied_crit <- ((up - lo) / 2) / indep_se
+        ev26[[sfx]][i] <- TRUE
         t_crit <- stats::qt(0.975, ne + nn - 2)
         matches <- (abs(implied_crit - z_crit) / z_crit <= paired_as_indep_tol) ||
                    (abs(implied_crit - t_crit) / t_crit <= paired_as_indep_tol)
@@ -4710,13 +4722,26 @@
           }
         }
         if (isTRUE(matches)) {
-          row_issues[[i]] <- c(row_issues[[i]],
-            # The leading quoted column is load-bearing: .v_flag_matches_scope() routes
-            # a Tier-1 message on the FIRST quoted token and returns TRUE for BOTH
-            # scopes when it finds none, so without it a flag raised from the adjusted
-            # user CI was copied verbatim into flags_crude, where no user CI exists.
-            sprintf("[UNUSUAL] Within-subject design (%s) but the reported CI in '%s' matches an independent-groups SE (n_exp = n_nexp = %g, implied critical value %.2f). Paired pre/post data analysed as two independent groups overestimates the variance - verify the SE formula (a paired/within-subject SE should be used)",
-                    tolower(measure), lo_col, ne, implied_crit))
+          m26[[sfx]][i] <- TRUE
+          # The leading quoted column is load-bearing: .v_flag_matches_scope() routes
+          # a Tier-1 message on the FIRST quoted token and returns TRUE for BOTH
+          # scopes when it finds none, so without it a flag raised from the adjusted
+          # user CI was copied verbatim into flags_crude, where no user CI exists.
+          msg26[[sfx]][i] <- sprintf("[UNUSUAL] Within-subject design (%s) but the reported CI in '%s' matches an independent-groups SE (n_exp = n_nexp = %g, implied critical value %.2f). Paired pre/post data analysed as two independent groups overestimates the variance - verify the SE formula (a paired/within-subject SE should be used). A pre-post correlation near 0 gives the same interval, with no error",
+                    tolower(measure), lo_col, ne, implied_crit)
+        }
+      }
+      gk26 <- if (isTRUE(enable_cross_row)) v_group_key else as.character(seq_len(n))
+      for (g in unique(gk26[ev26[[sfx]]])) {
+        ev <- which(ev26[[sfx]] & gk26 == g)
+        ind <- ev[m26[[sfx]][ev]]
+        if (!length(ind)) next
+        whole <- if (length(ev) >= 3L) length(ind) >= 3L && length(ind) >= 0.75 * length(ev) else
+          length(ind) == length(ev)
+        for (i in ind) {
+          mm <- msg26[[sfx]][i]
+          if (!whole) mm <- sub("[UNUSUAL] Within-subject design", "[INFO] Within-subject design", mm, fixed = TRUE)
+          row_issues[[i]] <- c(row_issues[[i]], mm)
         }
       }
     }
@@ -4978,6 +5003,31 @@
     # 4 digits keep it at 1.2% at most over the same grid. A tie on both arms keeps 3 digits.
     sig_min30 <- if (both_sd) 3L else 4L
     weak30 <- all(vapply(tied_sd, sig_at, integer(1)) < sig_min30)
+    # A tie of one arm's SD whose mean does not repeat is a note where it happens by chance on more than 0.5% of
+    # correct rows of that arm at a pre-post correlation of 0.95 (the SD of the difference of two SDs of n is about
+    # SD sqrt((1 - r^2) / (n - 1)), and a tie at the printing unit u has the probability u / (sqrt(2 pi) of it)):
+    # large trials at a high correlation repeat their SD by chance (uE-03, 2.0.3).
+    chance30 <- FALSE
+    if (!weak30 && !both_sd) {
+      arm30 <- if (has_e) "exp" else "nexp"
+      mn_rep30 <- !is.na(if (has_e) v30_mn_e[i] else v30_mn_n[i])
+      n30 <- if (paste0("n_", arm30) %in% colnames(x)) suppressWarnings(as.numeric(x[[paste0("n_", arm30)]][i])) else NA_real_
+      if (!mn_rep30 && is.finite(n30) && n30 >= 2) {
+        sdd30 <- lone_val * sqrt((1 - 0.95^2) / (n30 - 1))
+        if (10^(-dp_i) / (sqrt(2 * pi) * sdd30) > 0.005) {
+          weak30 <- TRUE
+          chance30 <- TRUE
+        }
+      }
+    }
+    if (chance30) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_%s' = 'mean_pre_sd_%s' = %s). In a group ",
+        "of %s, an SD printed to %d decimals can repeat by chance between two highly correlated timepoints, ",
+        "but verify the endpoint (post-treatment) SD was not overwritten with the baseline SD"),
+        arm30, arm30, format(lone_val, scientific = FALSE), format(n30, scientific = FALSE), dp_i))
+      next
+    }
     if (weak30) {
       parts_w <- c(if (has_e) sprintf("'mean_sd_exp' = 'mean_pre_sd_exp' = %s", format(sd_e, scientific = FALSE)),
                    if (has_n) sprintf("'mean_sd_nexp' = 'mean_pre_sd_nexp' = %s", format(sd_n, scientific = FALSE)))
@@ -12146,6 +12196,16 @@
 
   r_lo <- opts$r_implied_range[1]
   r_hi <- opts$r_implied_range[2]
+  # A row is read against the band a sample of its size gives around r_row_range, E12's band (Fisher z,
+  # qnorm(0.999) / sqrt(n - 3)): a review that takes the study's own d_z reads the correlation of the sample, which
+  # leaves r_implied_range when the true correlation is near 0 or near its upper end (uE-01, 2.0.3). The convention
+  # of the pool (the correlation a review imputes) keeps r_implied_range, and so does d_rm (below, rng11_txt).
+  band11 <- if (is.null(opts$r_row_range)) c(0, 0.99) else opts$r_row_range
+  row_band <- function(nn) {
+    if (!(is.finite(nn) && nn > 3)) return(c(r_lo, r_hi))
+    zq <- stats::qnorm(0.999) / sqrt(nn - 3)
+    c(tanh(atanh(max(band11[1], -0.9999)) - zq), tanh(atanh(min(band11[2], 0.9999)) + zq))
+  }
   own_tol <- if (is.null(opts$r_row_rel_tolerance)) 0.05 else opts$r_row_rel_tolerance
   smd <- measure %in% c("dw", "gw")
   sig3 <- function(v) format(signif(v, 3), trim = TRUE, scientific = FALSE)
@@ -12154,6 +12214,26 @@
   clamp <- function(v) min(max(v, r_lo), r_hi)
   pad0 <- function(v) if (is.finite(v)) v else 0
   rng_txt <- paste0("[", format(r_lo, trim = TRUE), ", ", format(r_hi, trim = TRUE), "]")
+  # the messages of a row print the band it was read against, and a correlation inside it
+  clamp_b <- function(v, rb) min(max(v, rb[1]), rb[2])
+  # two decimals, or three where two would print a correlation inside the band as 1.00
+  cor_b <- function(v) if (is.finite(v) && abs(v) < 1 && abs(round(v, 2)) >= 1) sig3(v) else cor2(v)
+  band_txt <- function(rb, nn) {
+    if (!(is.finite(nn) && nn > 3)) return(paste0("in ", rng_txt))
+    paste0("from ", sig3(rb[1]), " to ", sig3(rb[2]), " (what a sample of ", format(nn, trim = TRUE),
+           " gives around a true correlation of ", format(band11[1], trim = TRUE), " to ",
+           format(band11[2], trim = TRUE), ")")
+  }
+  # the ranges of a [DISCORDANT] of an SMD: d_z reads the band of the row, d_rm r_implied_range, because with pre
+  # and post SDs that differ d_rm falls to 0 as the correlation reaches 1, so the top of the band would admit almost
+  # any value (H = e of the maintainer, 2026-12-08: Park 2017 of the published review in
+  # test-flags-within-implied-r.R, another outcome, read as d_rm at 0.995)
+  rng11_txt <- function(rb, nn, same_sd) {
+    if (same_sd || !(is.finite(nn) && nn > 3))
+      return(paste0(" for any pre-post correlation ", band_txt(rb, nn), " and the usual standardizers"))
+    paste0(" for d_z at any pre-post correlation ", band_txt(rb, nn), ", d_rm at any correlation in ",
+           rng_txt, " and the usual standardizers")
+  }
   plain_lab <- c("the baseline SD", "the follow-up SD",
                  "the mean of the baseline and follow-up SDs",
                  "the pooled baseline and follow-up SD (d_av)",
@@ -12162,6 +12242,7 @@
 
   for (i in which(eligible %in% TRUE)) {
     s0 <- sd_pre[i]; s1 <- sd_post[i]; nn <- n_arm[i]
+    rb11 <- row_band(nn)
     if (!(is.finite(s0) && is.finite(s1) && s0 > 0 && s1 > 0 && is.finite(nn) && nn >= 2)) next
     A <- s0^2 + s1^2
     B <- s0 * s1
@@ -12216,7 +12297,7 @@
       # an entered effect of 0 is d_rm at a correlation of 1 (its limit)
       r_rm <- if (same_sd || cd == 0) NA_real_ else if (uu == 0) 1 else
         (2 * cd^2 - uu^2 * A) / (2 * cd^2 - 2 * uu^2 * B)
-      in_dz <- uu + pad >= d_z(r_lo) && uu - pad <= d_z(r_hi)
+      in_dz <- uu + pad >= d_z(rb11[1]) && uu - pad <= d_z(rb11[2])
       in_rm <- !same_sd && uu + pad >= d_rm(r_hi) && uu - pad <= d_rm(r_lo)
       cd_v[i] <- cd; A_v[i] <- A; B_v[i] <- B; uu_v[i] <- uu; pad_v[i] <- pad
       if (in_rm && is.finite(r_rm)) r_rm_v[i] <- clamp(r_rm)
@@ -12261,7 +12342,7 @@
         ord_flags[[i]] <- if (cd == 0) character(0) else if (in_dz) {
           paste0(
             "[INFO] Within-group SMD reproduced from the pre/post means and SDs with a ",
-            "pre-post correlation of ", cor2(clamp(if (is.finite(r_dz[i])) r_dz[i] else -Inf)),
+            "pre-post correlation of ", cor_b(clamp_b(if (is.finite(r_dz[i])) r_dz[i] else -Inf, rb11)),
             " (change-score standardizer, d_z)",
             if (!is.na(k)) sprintf(", or within %d%% with %s as standardizer and no correlation",
                                    as.integer(pct), plain_lab[k]) else "")
@@ -12276,13 +12357,12 @@
         }
       } else {
         ord_disc[i] <- TRUE
-        att <- c(plain[!is.na(plain)], d_z(r_lo), d_z(r_hi),
+        att <- c(plain[!is.na(plain)], d_z(rb11[1]), d_z(rb11[2]),
                  if (!same_sd) c(d_rm(r_lo), d_rm(r_hi)))
         ord_flags[[i]] <- paste0(
           "[DISCORDANT] Within-group SMD not attainable from the pre/post means and SDs: |",
           measure, "| = ", num(uu), ", attainable range ", sig3(min(att)), " to ",
-          sig3(max(att)), " for any pre-post correlation in ", rng_txt,
-          " and the usual standardizers",
+          sig3(max(att)), rng11_txt(rb11, nn, same_sd),
           if (is.finite(r_dz[i])) paste0(" (implied correlation ", cor2(r_dz[i]), ")") else "",
           " - check the outcome, the time point, and whether an SE was entered as an SD")
       }
@@ -12360,9 +12440,9 @@
           next
         }
       }
-      att_z <- sdc - e <= sd_chg(r_lo) && sdc + e >= sd_chg(r_hi)
-      att_t <- is.finite(sdc_t_v[i]) && sdc_t_v[i] - sdc_t_pad_v[i] <= sd_chg(r_lo) &&
-        sdc_t_v[i] + sdc_t_pad_v[i] >= sd_chg(r_hi)
+      att_z <- sdc - e <= sd_chg(rb11[1]) && sdc + e >= sd_chg(rb11[2])
+      att_t <- is.finite(sdc_t_v[i]) && sdc_t_v[i] - sdc_t_pad_v[i] <= sd_chg(rb11[1]) &&
+        sdc_t_v[i] + sdc_t_pad_v[i] >= sd_chg(rb11[2])
       if (att_z || att_t) {
         # two independent groups: r = 0 is among the correlations the printed interval
         # allows (the standard error is then sqrt((s0^2 + s1^2) / n)), read on 1.96 or,
@@ -12371,15 +12451,15 @@
           (is.finite(r_t2_lo) && r_t2_lo <= 0 && r_t2_hi >= 0)
         flags[[i]] <- paste0(
           "[INFO] Interval of the within-group mean change reproduced from the pre/post ",
-          "SDs with a pre-post correlation of ", cor2(clamp(if (att_z) r_dz[i] else r_dz_t[i])))
+          "SDs with a pre-post correlation of ", cor_b(clamp_b(if (att_z) r_dz[i] else r_dz_t[i], rb11)))
       } else {
         discordant[i] <- TRUE
         unatt[i] <- TRUE
         flags[[i]] <- paste0(
           "[DISCORDANT] Interval of the within-group mean change not attainable from the ",
           "pre/post SDs: SE = ", sig3(se), ", attainable range ",
-          sig3(sd_chg(r_hi) / sqrt(nn)), " to ", sig3(sd_chg(r_lo) / sqrt(nn)),
-          " for any pre-post correlation in ", rng_txt,
+          sig3(sd_chg(rb11[2]) / sqrt(nn)), " to ", sig3(sd_chg(rb11[1]) / sqrt(nn)),
+          " for any pre-post correlation ", band_txt(rb11, nn),
           " (implied correlation ", cor2(r_dz[i]), ")",
           " - check the sample size, and whether an SE was entered as an SD or the ",
           "interval belongs to another estimate")

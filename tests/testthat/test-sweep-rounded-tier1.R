@@ -232,13 +232,19 @@ skip_on_cran()
     # the means of the row at exactly p decimals (none ends in 0, which a stored value loses)
     m <- switch(as.character(p), `0` = c(20, 23, 21, 22), `1` = c(20.4, 23.4, 21.1, 22.6),
                 `2` = c(2.04, 2.34, 2.11, 2.26))
+    # a tie of one arm whose mean does not repeat is a note where chance explains it, more than 0.5% of correct rows
+    # at a pre-post correlation of 0.95 (lot 2 of 2.0.3, uE-03, the maintainer's G = b of 2026-12-08): the one-arm
+    # rows are at 10 per group, where a tie of 12.34 printed to two decimals is still the alarm
+    nn <- if (arms == "one") 10 else 30
+    chance <- u / (sqrt(2 * pi) * v * sqrt((1 - 0.95^2) / (nn - 1))) > 0.005
     rows[[length(rows) + 1]] <- data.frame(
-      study_id = sprintf("g1t_%d_%d_%s", p, j, arms), n_exp = 30, n_nexp = 30,
+      study_id = sprintf("g1t_%d_%d_%s", p, j, arms), n_exp = nn, n_nexp = nn,
       mean_pre_exp = m[1], mean_exp = m[2], mean_pre_nexp = m[3], mean_nexp = m[4],
       mean_pre_sd_exp = v, mean_sd_exp = v,
       mean_pre_sd_nexp = round(v + u, p),
       mean_sd_nexp = round(if (arms == "both") v + u else v + 2 * u, p),
-      expect = if (arms == "one" && p < 2) "none" else if (sg < (if (arms == "one") 4 else 3)) "INFO" else "UNUSUAL")
+      expect = if (arms == "one" && p < 2) "none" else if (sg < (if (arms == "one") 4 else 3)) "INFO" else
+        if (arms == "one" && chance) "INFO" else "UNUSUAL")
   }
   do.call(rbind, rows)
 }

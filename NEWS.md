@@ -1,5 +1,5 @@
 # metaConvert (development version)
-- Reduced the false alarms of summary() on correct pre/post rows of two groups
+- Reduced the false alarms of summary() on correct pre/post rows of one or two groups
 - A mean change that differs from its pre/post means is now flagged under every standardizer
 - Endpoint and change estimates are now compared on their mean difference when both give one
 - Added a check for a pre/post SD that looks like a standard error

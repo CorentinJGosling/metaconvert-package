@@ -343,13 +343,16 @@
 #' #### Within-group effects
 #'
 #' A within-group effect (dw, gw, mdw) entered in `user_es_crude` beside the pre/post
-#' means and SDs of its group is flagged when no usual standardizer and no pre-post
-#' correlation within `r_implied_range` reproduce it. A row with `r_pre_post_exp` is
-#' compared with the effect computed at that correlation instead, and so are all rows
-#' when both `r_pre_post` and `pre_post_to_smd` are passed to [convert_df()].
+#' means and SDs of its group is flagged when no usual standardizer reproduces it, nor
+#' the SD of the change at a pre-post correlation that a sample of its size allows around
+#' `r_row_range`, nor its rescaling to the raw scores at a correlation within
+#' `r_implied_range`. A row with `r_pre_post_exp` is compared with the effect computed at that
+#' correlation instead, and so are all rows when both `r_pre_post` and
+#' `pre_post_to_smd` are passed to [convert_df()].
 #'
 #' When at least three rows and a share `r_implied_share` of the pool follow one
-#' convention, a row more than `r_implied_tolerance` away from it in correlation, or
+#' convention (a usual standardizer, or one correlation within `r_implied_range`), a row
+#' more than `r_implied_tolerance` away from it in correlation, or
 #' `r_implied_rel_tolerance` in effect, is flagged.
 #'
 #' A within-group row that reports its pre and post SDs and a statistic of the change
@@ -407,7 +410,7 @@
 #' | `baseline_imbalance_max` | 0.30 | Largest standardized difference between the arms at baseline |
 #' | `templated_min_match` | 3 | Number of values with decimals that a block of statistics identical in two studies must share to be flagged |
 #' | `identical_es_n_ratio` | 1.5 | Ratio between the sample sizes of two studies with the same effect size and CI above which they are flagged (see below) |
-#' | `paired_as_indep_tol` | 0.07 | Tolerance of the check that finds a within-subject CI built with the SE of two independent groups |
+#' | `paired_as_indep_tol` | 0.07 | Tolerance of the check that finds a within-subject CI built with the SE of two independent groups (flagged where three quarters of the rows of a pool match it, noted elsewhere) |
 #' | `range_sd_lo_mult`, `range_sd_hi_mult` | 0.5, 2.5 | Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged |
 #' | `range_iqr_lo_mult`, `range_iqr_hi_mult` | 0, 8 | Band, in multiples of the ratio of range to interquartile range expected for normal data of that size, outside which the range and quartiles of a group of 6 participants or more are flagged (`0` means no lower limit) |
 #' | `margin_range_min` | 0.3 | Spread of event rates above which an r or z pool built from 2x2 tables gets a note on the tetrachoric correlation (when a rate is below 0.10 or above 0.90) |
