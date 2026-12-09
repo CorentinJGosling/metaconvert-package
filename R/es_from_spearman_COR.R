@@ -32,9 +32,9 @@
 #' lacks (Bonett and Wright, 2000), and without it the standard error would be too small
 #' \deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}{r_p_se = sqrt((pi/3 cos(pi/6 r_s))^2 (1 + r_s^2/2) (1 - r_s^2)^2/(n - 1))}
 #'
-#' The standard error of Fisher's z comes from the delta method too. It carries the variance
-#' Bonett and Wright (2000) give for the Fisher z of a Spearman rho,
-#' \eqn{(1 + r_s^2 / 2) / (n - 3)}, over to the z of \eqn{r_p}
+#' Bonett and Wright (2000) give the variance \eqn{(1 + r_s^2 / 2) / (n - 3)} for the
+#' Fisher's z of a Spearman rho. The delta method carries this variance over to the Fisher's
+#' z of \eqn{r_p}
 #' \deqn{z\_se = \frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right) \frac{1 - r_s^2}{1 - r_p^2} \sqrt{\frac{1 + r_s^2 / 2}{n - 3}}}{z_se = (pi/3) cos(pi/6 r_s) (1 - r_s^2)/(1 - r_p^2) sqrt((1 + r_s^2/2)/(n - 3))}
 #'
 #' As for a Pearson correlation, the r scale uses \eqn{n - 1} and the z scale \eqn{n - 3}.

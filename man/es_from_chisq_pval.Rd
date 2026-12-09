@@ -27,7 +27,7 @@ the missing group size and the missing number of cases or controls}
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{yates_chisq}{Whether the chi-square used the Yates continuity correction, one
-logical value or one per row. Missing values are read as \code{FALSE}}
+logical value or one per row. Missing values count as \code{FALSE}}
 
 \item{reverse_chisq_pval}{If \code{TRUE}, the association is negative, with fewer events among
 the exposed than their share of the sample (see \code{\link[=es_from_chisq]{es_from_chisq()}})}
@@ -63,7 +63,7 @@ The function converts the p-value into the chi-square it implies (Lipsey and Wil
 2001, section 3.12), then computes the effect sizes as \code{\link[=es_from_chisq]{es_from_chisq()}}
 \deqn{chisq = qchisq(chisq\_pval, df = 1, lower.tail = FALSE)}
 
-With \code{yates_chisq = TRUE}, the chi-square is read as Yates-corrected when the 2x2 table
+With \code{yates_chisq = TRUE}, the chi-square is taken as Yates-corrected when the 2x2 table
 is rebuilt. \code{reverse_chisq_pval = TRUE} gives the chi-square a negative sign before the
 table is rebuilt, as \code{reverse_chisq} does in \code{\link[=es_from_chisq]{es_from_chisq()}}.
 }

@@ -7,21 +7,22 @@
 #' @param df_extractor_2 Second dataset. Its differences with the first are shown in red
 #' @param tolerance Numeric differences within this tolerance are not flagged (default 0,
 #'   every difference is flagged). It does not apply to categorical columns
-#' @param tolerance_type How `tolerance` is read. `"ratio"` (the default) reads it relative
-#'   to the value, and `"difference"` as an absolute difference
+#' @param tolerance_type How `tolerance` is applied. With `"ratio"` (the default) it is
+#'   relative to the value, and with `"difference"` it is an absolute difference
 #' @param output Type of object returned (see the Value section), `"html"` (the default),
 #'   `"html2"`, `"wide"`, `"long"` or `"xlsx"`
 #' @param file_name Name of the Excel file created when `output = "xlsx"` (default
 #'   `"comparison.xlsx"`)
-#' @param ordering_columns Names of the columns used to reorder the two datasets before the
-#'   comparison
+#' @param ordering_columns Names of the columns that identify each row (for example the
+#'   author and the year), with no missing value. The rows of the two datasets are matched
+#'   on them, and without them (the default) the rows are compared in their order
 #'
 #' @details
-#' `compare_df()` wraps several functions of the compareDF package.
+#' `compare_df()` wraps several functions of the compareDF package
 #'
 #' @return
-#' The rows that include a difference, identical rows being removed, in one of several
-#' forms.
+#' The rows that differ between the two datasets (identical rows are removed), in the form
+#' set by `output`
 #'
 #' | `output` | Returns |
 #' |---|---|
@@ -31,12 +32,11 @@
 #' | `"long"` | A long data frame with two rows per differing row, one per extractor (named in `chng_type`), with the differing cells shown |
 #' | `"xlsx"` | An Excel file, with a message giving its location. The function returns what `compareDF::create_output_table()` returns for that type, not the difference frame |
 #'
-#' When the two sheets agree, exactly or within `tolerance`, a message says so and an empty
-#' `data.frame()` is returned invisibly.
+#' When the two datasets agree, exactly or within `tolerance`, a message says so and an
+#' empty `data.frame()` is returned invisibly.
 #'
-#' The row key created for the comparison is named `rowname`, and a key of several
-#' `ordering_columns` is stored as `ID_metaConvert`. Sheets with a column of either name are
-#' refused, and `ordering_columns` must have no missing value and identify each row.
+#' A dataset with a column named `rowname` or `ID_metaConvert` is refused because the
+#' function creates columns of these names
 #'
 #' @md
 #'

@@ -38,8 +38,8 @@ the missing group size and the missing number of cases or controls. With
 2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
 \item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
-columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT, which also
-need the margins that give the standard error (see Standard error)}
+columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT, and the
+last two also need the margins that give the standard error (see Standard error)}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -87,7 +87,7 @@ table is determined, and the standard error is the Woolf standard error of that 
 
 Otherwise the function averages the variance of the log odds ratio over every 2x2 table
 compatible with the odds ratio and the numbers of cases and controls (Gosling et al.,
-2023). Near-empty tables, with a very large variance, count as much as plausible ones,
+2023). Near-empty tables have a very large variance and count as much as plausible ones,
 so this standard error is too wide and the study gets too little weight.
 
 Prefer \code{\link[=es_from_or_se]{es_from_or_se()}}, \code{\link[=es_from_or_ci]{es_from_or_ci()}} or \code{\link[=es_from_or_pval]{es_from_or_pval()}} whenever the study

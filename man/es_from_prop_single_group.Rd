@@ -17,8 +17,6 @@ es_from_prop_single_group(prop, n_sample, prop_to_es = "raw", reverse_prop)
 \item{reverse_prop}{If \code{TRUE}, the proportion of non-cases, \code{1 - prop}, is analysed}
 }
 \value{
-This function estimates a single-group proportion.
-
 \tabular{ll}{
 \code{natural effect size measure} \tab PROP\cr
 \tab \cr
@@ -28,11 +26,9 @@ This function estimates a single-group proportion.
 \tab \cr
 }
 
-When \code{prop_to_es = "logit"} or \code{"freeman_tukey"}, the returned
-\code{prop}, \code{prop_se}, \code{prop_ci_lo} and \code{prop_ci_up} columns are on
-the transformed scale (log odds, or Freeman-Tukey double arcsine), not on the
-proportion scale, and they are not back-transformed. Only
-\code{prop_to_es = "raw"} returns values on the proportion scale.
+When \code{prop_to_es = "logit"} or \code{"freeman_tukey"}, the columns \code{prop}, \code{prop_se},
+\code{prop_ci_lo} and \code{prop_ci_up} are on the transformed scale (log odds or Freeman-Tukey
+double arcsine) and are not back-transformed
 }
 \description{
 Puts the proportion of a single group on the scale chosen by \code{prop_to_es}, with a standard
@@ -55,7 +51,8 @@ A proportion of 0 or 1 is corrected to \eqn{(x + 0.5)/(n + 1)} under \code{"raw"
 \code{"logit"}, as metafor does for \code{"PR"} and \code{"PLO"}. The corrected value is the estimate
 under \code{"raw"}, and \eqn{n + 1} replaces n in the standard error of both.
 
-A proportion outside 0 to 1 is set to \code{NA} with a warning, without stopping the run.
+A proportion outside 0 to 1 is set to \code{NA} (with a warning), and the other rows are
+computed.
 }
 \examples{
 es_from_prop_single_group(prop = 0.30, n_sample = 100)

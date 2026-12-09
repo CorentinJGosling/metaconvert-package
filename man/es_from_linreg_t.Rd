@@ -76,8 +76,8 @@ the Fisher's z has the variance of a correlation corrected for the covariates
 \deqn{var(z_p) = \frac{1}{n - n\_covariates - 3}}
 
 The interval of the partial correlation is the back-transformed interval of z, so it
-stays between -1 and 1. The variance of \eqn{r_p} above is the one kept for
-meta-analysis.
+stays between -1 and 1. The standard error of the partial correlation is the square
+root of \eqn{var(r_p)} above.
 \subsection{Conversion to a Cohen's d}{
 
 The Cohen's d, the Hedges' g and the odds ratio are converted from the partial

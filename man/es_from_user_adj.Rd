@@ -45,8 +45,8 @@ es_from_user_adj(
 Details)}
 
 \item{user_es_adj}{Value of the adjusted effect size. A risk difference is entered in the
-direction given in \code{\link[=es_from_user_crude]{es_from_user_crude()}} (the risk of the control group minus that of
-the exposed group). For an RD printed the other way, set \code{reverse_user_es_adj = TRUE}}
+direction given in \code{\link[=es_from_user_crude]{es_from_user_crude()}} (the risk of the non-exposed group minus that
+of the exposed group). For an RD printed the other way, set \code{reverse_user_es_adj = TRUE}}
 
 \item{user_se_adj}{Standard error of the adjusted effect size. For or, rr, irr and hr
 it is on the log scale}
@@ -55,9 +55,9 @@ it is on the log scale}
 
 \item{user_ci_up_adj}{Upper bound of the 95\% CI of the adjusted effect size}
 
-\item{user_es_target_measure_adj}{Effect size measure of the output, one of the measures
-of \code{\link[=convert_df]{convert_df()}}, which sets it to its \code{measure} argument. A ratio named on either
-scale (\code{"or"} or \code{"logor"}) gives its columns on the log scale}
+\item{user_es_target_measure_adj}{Effect size measure of the output (one of the measures
+of \code{\link[=convert_df]{convert_df()}}). \code{\link[=convert_df]{convert_df()}} sets it to its \code{measure} argument, and a ratio named
+on either scale (\code{"or"} or \code{"logor"}) gives its columns on the log scale}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -91,10 +91,9 @@ difference (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 \item{rr_to_or}{Formula that converts a risk ratio into an odds ratio (see
 \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
-\item{alpha_to_es}{Transformation applied to Cronbach's alpha (see \code{\link[=convert_df]{convert_df()}}).
-Under any setting other than \code{"raw"}, a value entered for \code{measure = "alpha"} is set
-to \code{NA} (with a warning), because the analysis scale then differs from the scale of
-the coefficient}
+\item{alpha_to_es}{Transformation applied to Cronbach's alpha (see \code{\link[=convert_df]{convert_df()}}). A value
+entered for \code{measure = "alpha"} is set to \code{NA} (with a warning) under any setting other
+than \code{"raw"} because the analysis scale then differs from the scale of the coefficient}
 
 \item{icc_to_es}{Transformation applied to the ICC (see \code{\link[=convert_df]{convert_df()}}). The rule of
 \code{alpha_to_es} applies for \code{measure = "icc"}}
@@ -123,7 +122,7 @@ ignored (with a warning)}
 standard error of a d or g entered without one (see \code{\link[=es_from_cohen_d_adj]{es_from_cohen_d_adj()}}) and for the
 d of a mean difference (see Details)}
 
-\item{n_cov_ancova}{Number of covariates in the adjusted model. A blank counts as 0. It
+\item{n_cov_ancova}{Number of covariates in the adjusted model (a blank counts as 0). It
 sets the degrees of freedom of a d, a g or the d of a mean difference, and the variance
 of a partial correlation (see Details)}
 
@@ -139,8 +138,8 @@ can take}
 \item{user_es_measure_adj}{Former name of \code{user_es_original_measure_adj} (still
 accepted)}
 
-\item{reverse_user_es_adj}{TRUE for an adjusted value printed in the other direction, read as
-\code{reverse_user_es_crude} is in \code{\link[=es_from_user_crude]{es_from_user_crude()}}}
+\item{reverse_user_es_adj}{\code{TRUE} for an adjusted value printed in the other direction
+(see \code{reverse_user_es_crude} in \code{\link[=es_from_user_crude]{es_from_user_crude()}})}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -161,18 +160,16 @@ input used.
 }
 }
 \description{
-Convert an adjusted effect size reported by a study
+Takes an adjusted effect size reported by a study, with its standard error or its 95\% CI,
+and converts it into other measures where it can.
 }
 \details{
-The function takes an adjusted effect size reported by a study, with its standard error
-or its 95\% CI, and converts it into other measures where it can
-
-It reads the type of the value as \code{\link[=es_from_user_crude]{es_from_user_crude()}} does. Each type gives the same
+The type of the value is handled as in \code{\link[=es_from_user_crude]{es_from_user_crude()}}. Each type gives the same
 measures, and a value outside the range of its measure is returned as \code{NA} in the same
 way.
 
-\code{\link[=convert_df]{convert_df()}} reads \code{user_es_adj} only under the measures with an adjusted effect size.
-It does not read it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem.
+\code{\link[=convert_df]{convert_df()}} uses \code{user_es_adj} only under the measures with an adjusted effect size.
+It does not use it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem.
 \subsection{Degrees of freedom of the adjusted model}{
 
 The correction for small samples of an entered d or g uses

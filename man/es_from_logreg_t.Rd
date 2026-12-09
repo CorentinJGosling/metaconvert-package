@@ -68,8 +68,8 @@ default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{
 \item{rr_to_or}{Formula that converts a risk ratio into an odds ratio, \code{"metaumbrella"}
 (the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
-\item{reverse_or, reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed,
-\code{reverse_or} for an odds ratio and \code{reverse_rr} for a risk ratio}
+\item{reverse_or, reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed
+(\code{reverse_or} for an odds ratio and \code{reverse_rr} for a risk ratio)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -91,19 +91,16 @@ Convert an odds ratio or risk ratio and its Wald t statistic
 }
 \details{
 The function computes the standard error of the log odds ratio, or of the log risk
-ratio, from the Wald statistic of the regression, with \eqn{\beta} the log OR or the
-log RR
+ratio, from the Wald statistic of the regression (\eqn{\beta}{beta} is the log OR or the
+log RR)
 \deqn{SE(\beta) = \frac{|\beta|}{|t|}}
 
 An odds ratio then goes through \code{\link[=es_from_or_se]{es_from_or_se()}}, and a risk ratio through
 \code{\link[=es_from_rr_se]{es_from_rr_se()}}.
 
-The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come only from an odds
-ratio, because from a risk ratio they would need the OR and the baseline risk (see
-\code{\link[=es_from_rr_se]{es_from_rr_se()}}).
-
-To obtain them from a risk ratio, convert it to an odds ratio first, with the baseline
-risk, and enter the odds ratio.
+A risk ratio gives no Cohen's d, Hedges' g or correlation (see \code{\link[=es_from_rr_se]{es_from_rr_se()}}), so
+these come only from an odds ratio. To obtain them from a risk ratio, convert it to an
+odds ratio first (with the baseline risk) and enter the odds ratio.
 }
 \examples{
 # 30 of 100 against 15 of 100: with 45 cases and 155 controls, the odds ratio of a

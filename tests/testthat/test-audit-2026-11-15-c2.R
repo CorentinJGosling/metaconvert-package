@@ -147,8 +147,9 @@ test_that("jD-03, jD-04: the help of the user routes gives the sizes each conver
                fixed = TRUE)
   expect_match(rox, "| r, z | r and z. Also d, g and logor when `n_sample` or `n_exp` and `n_nexp` are given |",
                fixed = TRUE)
-  expect_match(rox, "reads no `user_es_crude` under `measure = \"sem\"`", fixed = TRUE)
-  expect_match(rox, "It does not read it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem",
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06): "does not use"
+  expect_match(rox, "Under `measure = \"sem\"`, [convert_df()] does not use `user_es_crude`", fixed = TRUE)
+  expect_match(rox, "It does not use it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem",
                fixed = TRUE)
   # what the pages say: a d without sizes gives no g, a value under sem is not read
   d <- data.frame(study_id = "a", user_es_original_measure_crude = "d", user_es_crude = 0.5,

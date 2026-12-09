@@ -31,13 +31,14 @@ returned unchanged}
 \item{method}{\code{"pool"} (the default) or \code{"split"}. The Cochrane Handbook recommends
 pooling. See Details}
 
-\item{verbose}{If \code{TRUE} (the default), a warning says which arms were converted from a
-median and which studies have only one row to pool or split. The other warnings are
-always given}
+\item{verbose}{If \code{TRUE} (the default), a warning lists the arms converted from a median
+and the studies with only one row to pool or split. The other warnings are always given}
 
 \item{med_to_mean}{Estimator of the mean of an arm reported as a median. \code{"luo"} (the
-default) uses Luo et al. (2018). \code{"wan"} uses Hozo et al. (2005) for a range and Wan
-et al. (2014) otherwise. The SD is always that of Wan et al. (2014)}
+default) uses Luo et al. (2018), and \code{"wan"} uses Hozo et al. (2005) for a range and
+Wan et al. (2014) otherwise
+
+The SD is always that of Wan et al. (2014)}
 }
 \value{
 A data frame that \code{\link[=convert_df]{convert_df()}} can read. The \code{pool_side} column is removed
@@ -66,8 +67,8 @@ reports one, the SD of each arm is computed from what it reports (as in \code{\l
 and these SDs are pooled
 \item An interval that is inverted or does not contain its mean is treated as missing (as in
 the input checks of \code{\link[=convert_df]{convert_df()}})
-\item The pre-post correlation of the pooled arm is computed exactly when every arm
-reports it with its means and SDs
+\item When every arm reports its pre-post correlation with its means and SDs, the pre-post
+correlation of the pooled arm is computed with an exact formula
 \item A statistic is pooled only when every arm reports it. Otherwise it is set to \code{NA}
 \item When every arm reports only a confidence interval for a mean, the intervals are set to
 \code{NA} because they cannot be pooled
@@ -96,6 +97,8 @@ size. They are set to \code{NA}
 \code{beta_std}, ...) are set to \code{NA} too
 \item The other point estimates (\code{cohen_d}, \code{md}, \code{or}, ...) are kept. \code{\link[=convert_df]{convert_df()}}
 rebuilds their uncertainty from the divided sample sizes
+\item A Hedges' g (\code{hedges_g}, \code{hedges_g_change}) is rescaled to keep the Cohen's d behind
+it, because its correction for small samples depends on the sample size
 }
 }
 

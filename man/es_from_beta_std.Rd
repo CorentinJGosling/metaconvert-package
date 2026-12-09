@@ -65,8 +65,8 @@ into an unstandardized one (Lipsey and Wilson, 2001), then computes the effect s
 \deqn{sd\_dummy = \sqrt{\frac{n_exp - (n_exp^2 / (n_exp + n_nexp))}{(n_exp + n_nexp - 1)}}}
 \deqn{unstd\_beta = beta\_std * \frac{sd\_dv}{sd\_dummy}}
 
-The SD of the dependent variable cancels in the result, so \code{sd_dv} is not needed, with
-\eqn{N = n\_exp + n\_nexp}
+The SD of the dependent variable cancels in the result, so \code{sd_dv} is not needed. In the
+formula below, \eqn{N = n\_exp + n\_nexp}{N = n_exp + n_nexp}
 \deqn{d = \frac{beta\_std}{sd\_dummy \sqrt{(N - 1)(1 - beta\_std^2)/(N - 2)}}}
 
 A coefficient outside -1 to 1 gives \code{NA}.

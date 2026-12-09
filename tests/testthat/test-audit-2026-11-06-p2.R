@@ -227,8 +227,9 @@ test_that("nF-03: the help pages of the user routes refer to the Note for the em
   # and es_from_user_adj() says it reads the type as es_from_user_crude() does
   expect_equal(lengths(regmatches(txt, gregexpr(
     "Under or, rr, irr, hr, logvr and logcvr it is refused because it may be the ratio or\\s+its log", txt))), 1L)
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06): "is handled as in"
   expect_equal(lengths(regmatches(txt, gregexpr(
-    "It reads the type of the value as \\[es_from_user_crude\\(\\)\\] does", txt))), 1L)
+    "The type of the value is handled as in \\[es_from_user_crude\\(\\)\\]", txt))), 1L)
   expect_false(grepl("logcvr \\(see\\s+Details\\)", txt))
   expect_false(grepl("\\(see\\s+Note\\)", txt))
 })

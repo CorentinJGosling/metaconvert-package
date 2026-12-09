@@ -2304,18 +2304,22 @@
 
 #' Convert a crude effect size reported by a study
 #'
+#' @description
+#' Takes an effect size reported by a study, with its standard error or its 95% CI, and
+#' converts it into other measures where it can.
+#'
 #' @param user_es_original_measure_crude Type of the effect size entered (see Details)
 #' @param user_es_crude Value of the effect size. A risk difference is entered as the risk of
-#'   the control group minus that of the exposed group, so that a protective effect gives a
-#'   positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
+#'   the non-exposed group minus that of the exposed group, so that a protective effect gives
+#'   a positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
 #'   metafor package and most papers), set `reverse_user_es_crude = TRUE`
 #' @param user_se_crude Standard error of the effect size. For or, rr, irr and hr it is
 #'   on the log scale
 #' @param user_ci_lo_crude Lower bound of the 95% CI of the effect size
 #' @param user_ci_up_crude Upper bound of the 95% CI of the effect size
-#' @param user_es_target_measure_crude Effect size measure of the output, one of the
-#'   measures of [convert_df()], which sets it to its `measure` argument. A ratio named on
-#'   either scale (`"or"` or `"logor"`) gives its columns on the log scale
+#' @param user_es_target_measure_crude Effect size measure of the output (one of the
+#'   measures of [convert_df()]). [convert_df()] sets it to its `measure` argument, and a
+#'   ratio named on either scale (`"or"` or `"logor"`) gives its columns on the log scale
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param n_sample Total number of participants
@@ -2336,10 +2340,9 @@
 #'   difference (see [es_from_pearson_r()])
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio (see
 #'   [es_from_rr_se()])
-#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
-#'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
-#'   to `NA` (with a warning), because the analysis scale then differs from the scale of
-#'   the coefficient
+#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]). A value
+#'   entered for `measure = "alpha"` is set to `NA` (with a warning) under any setting other
+#'   than `"raw"` because the analysis scale then differs from the scale of the coefficient
 #' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
 #'   `alpha_to_es` applies for `measure = "icc"`
 #' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
@@ -2364,22 +2367,17 @@
 #' @param measure Former name of `user_es_target_measure_crude` (still accepted)
 #' @param user_es_measure_crude Former name of `user_es_original_measure_crude` (still
 #'   accepted)
-#' @param reverse_user_es_crude TRUE for a value printed in the other direction. The value and its
-#'   interval are then reversed (1/x for a ratio on its natural scale, 1 - p for a proportion, a
-#'   sign change otherwise), but a reliability coefficient or a standard error of measurement is
-#'   left as entered
+#' @param reverse_user_es_crude `TRUE` for a value printed in the other direction. The value
+#'   and its interval are then reversed (see Details)
 #'
 #' @details
-#' The function takes an effect size reported by a study, with its standard error or its
-#' 95% CI, and converts it into other measures where it can
-#'
 #' ## Type of the value
 #'
 #' Case, spaces and punctuation are ignored in the type entered in
 #' `user_es_original_measure_crude`, and common names are recognised ("odds ratio",
 #' "Hedges' g", "risk ratio", ...).
 #'
-#' A type that names no measure gives `NA` with a warning. This includes "smd" because it
+#' A type that names no measure gives `NA` (with a warning). This includes "smd" because it
 #' does not say whether the value is a d or a g.
 #'
 #' For or, rr, irr and hr, enter the standard error on the log scale and the bounds of the
@@ -2388,7 +2386,7 @@
 #' ## Measures given by each type
 #'
 #' A measure the function cannot build from the type entered is returned as `NA`. With
-#' `guidance = TRUE`, `summary()` names the columns that would give an estimate.
+#' `guidance = TRUE`, `summary()` lists the columns that would give an estimate.
 #'
 #' | Type entered | Measures given |
 #' |---|---|
@@ -2405,7 +2403,7 @@
 #' | irr, logirr, hr, loghr | The value itself, without conversion |
 #' | rp, zp | rp and zp |
 #' | prop, alpha, omega, icc, logvr, logcvr | The value itself, under the same measure only. Under any other measure it is `NA` with a warning |
-#' | sem | The value itself in a direct call. [convert_df()] reads no `user_es_crude` under `measure = "sem"`, where the SEM of a study goes in `sem` |
+#' | sem | The value itself in a direct call. Under `measure = "sem"`, [convert_df()] does not use `user_es_crude` (the SEM of a study goes in `sem`) |
 #'
 #' A g entered without any sample size gives no d, because the correction of Hedges cannot
 #' be removed without them. For the same reason a dw gives no gw without `n_exp` or
@@ -2413,6 +2411,17 @@
 #'
 #' An mdw gives no standardized mean difference. To standardize it between groups, enter
 #' it as md with `n_exp` and `n_nexp`.
+#'
+#' ## Direction of the value
+#'
+#' `reverse_user_es_crude = TRUE` reverses the value and its interval.
+#'
+#' | Type entered | Reversed value |
+#' |---|---|
+#' | or, rr, irr, hr | 1/x |
+#' | prop | 1 - p |
+#' | alpha, omega, icc, sem | Left as entered (with a warning), because these measures have no direction |
+#' | Any other type | -x |
 #'
 #' ## Value without a standard error
 #'
@@ -2449,8 +2458,8 @@
 #'
 #' ## Values outside the range of their measure
 #'
-#' A value outside the range of the measure it is entered as is returned as `NA` with a
-#' warning
+#' A value outside the range of the measure it is entered as is returned as `NA` (with a
+#' warning)
 #'
 #' | Type | Values returned as `NA` |
 #' |---|---|
@@ -3081,18 +3090,22 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 
 #' Convert an adjusted effect size reported by a study
 #'
+#' @description
+#' Takes an adjusted effect size reported by a study, with its standard error or its 95% CI,
+#' and converts it into other measures where it can.
+#'
 #' @param user_es_original_measure_adj Type of the adjusted effect size entered (see
 #'   Details)
 #' @param user_es_adj Value of the adjusted effect size. A risk difference is entered in the
-#'   direction given in [es_from_user_crude()] (the risk of the control group minus that of
-#'   the exposed group). For an RD printed the other way, set `reverse_user_es_adj = TRUE`
+#'   direction given in [es_from_user_crude()] (the risk of the non-exposed group minus that
+#'   of the exposed group). For an RD printed the other way, set `reverse_user_es_adj = TRUE`
 #' @param user_se_adj Standard error of the adjusted effect size. For or, rr, irr and hr
 #'   it is on the log scale
 #' @param user_ci_lo_adj Lower bound of the 95% CI of the adjusted effect size
 #' @param user_ci_up_adj Upper bound of the 95% CI of the adjusted effect size
-#' @param user_es_target_measure_adj Effect size measure of the output, one of the measures
-#'   of [convert_df()], which sets it to its `measure` argument. A ratio named on either
-#'   scale (`"or"` or `"logor"`) gives its columns on the log scale
+#' @param user_es_target_measure_adj Effect size measure of the output (one of the measures
+#'   of [convert_df()]). [convert_df()] sets it to its `measure` argument, and a ratio named
+#'   on either scale (`"or"` or `"logor"`) gives its columns on the log scale
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param n_sample Total number of participants
@@ -3113,10 +3126,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   difference (see [es_from_pearson_r()])
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio (see
 #'   [es_from_rr_se()])
-#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
-#'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
-#'   to `NA` (with a warning), because the analysis scale then differs from the scale of
-#'   the coefficient
+#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]). A value
+#'   entered for `measure = "alpha"` is set to `NA` (with a warning) under any setting other
+#'   than `"raw"` because the analysis scale then differs from the scale of the coefficient
 #' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
 #'   `alpha_to_es` applies for `measure = "icc"`
 #' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
@@ -3136,7 +3148,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param cov_outcome_r Correlation between the covariates and the outcome. It serves for the
 #'   standard error of a d or g entered without one (see [es_from_cohen_d_adj()]) and for the
 #'   d of a mean difference (see Details)
-#' @param n_cov_ancova Number of covariates in the adjusted model. A blank counts as 0. It
+#' @param n_cov_ancova Number of covariates in the adjusted model (a blank counts as 0). It
 #'   sets the degrees of freedom of a d, a g or the d of a mean difference, and the variance
 #'   of a partial correlation (see Details)
 #' @param n_measurements Number of measurements (raters or occasions) behind an ICC
@@ -3147,19 +3159,16 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param measure Former name of `user_es_target_measure_adj` (still accepted)
 #' @param user_es_measure_adj Former name of `user_es_original_measure_adj` (still
 #'   accepted)
-#' @param reverse_user_es_adj TRUE for an adjusted value printed in the other direction, read as
-#'   `reverse_user_es_crude` is in [es_from_user_crude()]
+#' @param reverse_user_es_adj `TRUE` for an adjusted value printed in the other direction
+#'   (see `reverse_user_es_crude` in [es_from_user_crude()])
 #'
 #' @details
-#' The function takes an adjusted effect size reported by a study, with its standard error
-#' or its 95% CI, and converts it into other measures where it can
-#'
-#' It reads the type of the value as [es_from_user_crude()] does. Each type gives the same
+#' The type of the value is handled as in [es_from_user_crude()]. Each type gives the same
 #' measures, and a value outside the range of its measure is returned as `NA` in the same
 #' way.
 #'
-#' [convert_df()] reads `user_es_adj` only under the measures with an adjusted effect size.
-#' It does not read it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem.
+#' [convert_df()] uses `user_es_adj` only under the measures with an adjusted effect size.
+#' It does not use it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem.
 #'
 #' ## Degrees of freedom of the adjusted model
 #'

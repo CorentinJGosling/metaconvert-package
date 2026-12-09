@@ -245,8 +245,10 @@ test_that("jF-01, jF-02, jF-04, jF-08, jF-11, jE-08: the help pages of the OR an
   expect_true(grepl("or `n_sample` alone for two equal groups", rox_or, fixed = TRUE))
   # jF-11: baseline_risk does not replace the margins on es_from_or() (re-pinned in the broad audit of
   # 59f8bb0, hI-06: the margins that give the standard error are not only n_cases and n_controls)
-  expect_true(grepl("which also need the margins that give the standard error (see Standard error)", rox_or,
-                    fixed = TRUE))
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zB-41): "the last two" names
+  # the risk difference and the NNT
+  expect_true(grepl("the last two also need the margins that give the standard error (see Standard error)",
+                    rox_or, fixed = TRUE))
   # jE-08: no reference the page does not cite
   expect_false(grepl("Statistical inference for generalized Yule coefficients", rox_or, fixed = TRUE))
   expect_true(grepl("discussed by Veroniki et al. (2013)", rox_or, fixed = TRUE))

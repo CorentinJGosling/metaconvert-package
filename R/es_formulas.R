@@ -240,8 +240,10 @@
 #'
 #' For example, it evaluates the five formulas that convert an odds ratio into a risk
 #' ratio (`or_to_rr`). These formulas rest on different assumptions, so a discrepancy
-#' between them is not a sign of an extraction error, and `summary(formulas = TRUE)`
-#' labels it `[FORMULA]` instead of `[DISCORDANT]`.
+#' between them is not a sign of an extraction error.
+#'
+#' `summary(formulas = TRUE)` labels such a discrepancy `[FORMULA]` instead of
+#' `[DISCORDANT]`
 #'
 #' @param object An object of class `metaConvert` from [convert_df()]
 #' @param parameters Conversion parameters to vary. The default `NULL` varies every
@@ -277,16 +279,16 @@
 #' ## How the estimates are computed
 #' Each alternative estimate comes from a new run of [convert_df()] with one parameter
 #' changed, under the `split_adjusted` setting of the original call. With
-#' `split_adjusted = TRUE`, the default, the crude and adjusted estimates of a comparison
-#' are evaluated separately and reported on separate rows, and the `scope` column tells
-#' them apart.
+#' `split_adjusted = TRUE` (the default), the crude and adjusted estimates of a comparison
+#' are evaluated separately and reported on separate rows (told apart by the `scope`
+#' column).
 #'
 #' When the original call gave a parameter as a column of the data, the `deviation` of
 #' each comparison is measured against the formula that this comparison received
 #'
 #' ## Which comparisons are reported
 #' [convert_df()] gives each comparison one effect size, from the input data that the
-#' hierarchy selects and that `info_used` names. A parameter can change the result only
+#' hierarchy selects (recorded in `info_used`). A parameter can change the result only
 #' when these input data are converted through it.
 #'
 #' A comparison is reported when at least one formula gave an estimate and the formulas

@@ -11,10 +11,11 @@
 #'   `se` and `row_index` are reserved for the result
 #' @param es Name of the column of effect sizes (`"es"` by default)
 #' @param se Name of the column of standard errors (`"se"` by default)
-#' @param cor_unit Correlation between two effect sizes of a cluster (0.8 by default).
-#'   Under `"outcomes"` it applies to any two outcomes, and under `"times"` to two time
-#'   points one unit of `time_agg` apart, where a `cor_unit` column of the data takes
-#'   precedence. It is ignored under `"subgroups"`
+#' @param cor_unit Correlation between two effect sizes of a cluster (0.8 by default). Under
+#'   `"outcomes"` it applies to any two outcomes, and under `"times"` to two time points one
+#'   unit of `time_agg` apart (a `cor_unit` column of the data takes precedence)
+#'
+#'   It is ignored under `"subgroups"`
 #' @param col_mean Columns summarised by their mean within each cluster
 #' @param col_weighted_mean Columns summarised by their weighted mean within each cluster,
 #'   with the weights in `weights`
@@ -27,12 +28,11 @@
 #'   "/", and a cluster with only missing values gets `NA`. A factor keeps its levels, in
 #'   their order, followed by any joined labels
 #' @param na.rm If `TRUE` (the default), missing values are ignored in the numeric
-#'   summaries of the `col_*` arguments. It does not apply to the effect sizes, because a
-#'   row with a missing `es` or `se` is always dropped from its cluster
+#'   summaries of the `col_*` arguments. A row with a missing `es` or `se` is dropped from
+#'   its cluster whatever `na.rm`
 #'
 #' @details
-#' `aggregate_df()` combines the effect sizes of each cluster into one effect size and its
-#' standard error. Choose `dependence` by the source of the dependence.
+#' Choose `dependence` by the source of the dependence
 #'
 #' | `dependence` | Effect sizes combined |
 #' |---|---|
@@ -65,21 +65,21 @@
 #'
 #' ## Checks
 #' A row with a missing or infinite effect size, or with a standard error that is missing or
-#' not a positive finite number, is dropped from its cluster with a warning. A cluster
-#' with no usable row, or with an invalid correlation structure, gets `NA` with a warning.
+#' not a positive finite number, is dropped from its cluster (with a warning). A cluster
+#' with no usable row, or with an invalid correlation structure, gets `NA` (with a warning).
 #'
 #' Under `"outcomes"`, the common correlation must lie above \eqn{-1/(k - 1)} and at most
-#' 1, with k the number of outcomes retained. Under `"times"`, the correlation matrix must
-#' be finite and positive definite, so negative correlations need integer time
-#' differences and repeated time points or a correlation of 1 are refused.
+#' 1, with k the number of outcomes retained. Under `"times"`, two rows of a cluster at the
+#' same time point, or a `cor_unit` of 1, are refused.
+#'
+#' A negative `cor_unit` under `"times"` needs time points a whole number of units of
+#' `time_agg` apart
 #'
 #' Moderator columns must not include the clustering column or the reserved names `es`,
 #' `se`, `row_index` and `agg`
 #'
 #' @return
-#' A data frame with the `agg_fact` column, the combined effect size and its standard
-#' error, the columns named in the `col_*` arguments, and no other column of the input
-#' (see "Which columns survive" in Details)
+#' A data frame with one row per cluster
 #'
 #' | Column | Content |
 #' |---|---|

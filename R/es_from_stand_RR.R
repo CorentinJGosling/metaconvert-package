@@ -21,15 +21,15 @@
 #'   the missing group size and the missing number of cases or controls
 #'
 #' @details
-#' The function converts the risk ratio (RR) and its standard error into an odds ratio (OR)
-#' and a number needed to treat (NNT).
+#' The function converts the risk ratio (RR) and its standard error into an odds ratio (OR),
+#' a risk difference (RD) and a number needed to treat (NNT).
 #'
 #' ## Odds ratio
 #' | `rr_to_or` | Method | Needs |
 #' |---|---|---|
 #' | `"metaumbrella"` (the default) | Rebuilds the 2x2 table from the numbers of cases and controls (see below) | `n_cases` and `n_controls`, or `n_exp`, `n_nexp` and one of the two |
 #' | `"grant"` | Inverse of the OR-to-RR formula of Zhang and Yu (1998), restated by Grant (2014) | `baseline_risk` |
-#' | `"transpose"` | Takes the RR and its standard error as the OR, a good approximation for a rare outcome | Nothing more |
+#' | `"transpose"` | Takes the RR and its standard error as the OR (a good approximation for a rare outcome) | Nothing more |
 #' | `"dipietrantonj"` | Rebuilds the 2x2 table with the formulas of Di Pietrantonj (2006), discussed by Veroniki et al. (2013) | `n_exp` and `n_nexp` |
 #'
 #' With the group sizes and `n_cases` or `n_controls`, `"metaumbrella"` solves the table
@@ -44,8 +44,9 @@
 #' error computed from a confidence interval is not a printed value, so enter the interval
 #' itself (`rr_ci_lo`, `rr_ci_up`).
 #'
-#' When no table reproduces the values, when the tables give odds ratios more than 10% apart,
-#' or when the margins are too large for the search, the OR is `NA` and a warning says why.
+#' When no table reproduces the values, or when the tables give odds ratios more than 10%
+#' apart, the OR is `NA` (with a warning that gives the reason). The OR is also `NA` when the
+#' margins are too large to complete the search (with a warning).
 #' An adjusted RR, or one converted from another measure, is often reproduced by no table,
 #' because the search assumes a crude RR.
 #'
@@ -54,13 +55,14 @@
 #' standard error is the reported one times the ratio of the Woolf to the Katz standard
 #' error of the table, so it stays proportional to the reported precision.
 #'
-#' Zhang and Yu (1998) and Grant (2014) give no variance, so `"grant"` converts the bounds
-#' of the 95% CI of the RR, and the standard error comes from the converted bounds
-#' (br = `baseline_risk`)
+#' ### Formula of Zhang and Yu (`"grant"`)
+#' Zhang and Yu (1998) and Grant (2014) give no variance. The function therefore converts the
+#' bounds of the 95% CI of the RR and takes the standard error from the converted bounds (br
+#' is `baseline_risk`)
 #' \deqn{or = \frac{rr \times (1 - br)}{1 - rr \times br}}
 #'
-#' ## Number needed to treat
-#' The NNT needs `baseline_risk` (br)
+#' ## Risk difference and NNT
+#' The risk difference and the NNT need `baseline_risk` (br)
 #' \deqn{nnt = \frac{1}{br \times (1 - rr)}}
 #'
 #' @references

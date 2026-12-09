@@ -75,7 +75,8 @@ distribution on \eqn{n\_sample - n\_covariates - 2} degrees of freedom. It then 
 the effect sizes as \code{\link[=es_from_linreg_b_se]{es_from_linreg_b_se()}} (Aloe and Thompson, 2013)
 \deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, df)}}
 
-For a binary predictor without covariates, use \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}}.
+For a binary predictor without covariates, \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}} gives the Cohen's d
+directly.
 }
 \examples{
 es_from_linreg_b_ci(

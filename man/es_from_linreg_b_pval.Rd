@@ -73,7 +73,8 @@ The function recovers the t statistic from the two-sided p-value, on
 the coefficient gives the direction
 \deqn{t = qt(p / 2, df, lower.tail = FALSE) \times sign(b)}
 
-For a binary predictor without covariates, use \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}}.
+For a binary predictor without covariates, \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}} gives the Cohen's d
+directly.
 }
 \examples{
 es_from_linreg_b_pval(

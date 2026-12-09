@@ -113,7 +113,8 @@ test_that("C-07: the Note of the user pages says what the code does", {
   src <- src_lines("es_from_USER.R")
   skip_if(is.null(src))
   expect_false(grepl("outside the list above is exported", src, fixed = TRUE))
-  expect_true(grepl("A type that names no measure gives `NA` with a warning", src, fixed = TRUE))
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06): "(with a warning)"
+  expect_true(grepl("A type that names no measure gives `NA` (with a warning)", src, fixed = TRUE))
 })
 
 test_that("C-08: the natural-scale SE warning covers hr and irr", {

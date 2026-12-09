@@ -111,7 +111,8 @@ A standard error computed from a confidence interval is not a printed value, so 
 the interval itself (\code{or_ci_lo}, \code{or_ci_up}).
 
 When no table reproduces the values, or when the tables give risk ratios more than 10\%
-apart, the risk ratio is \code{NA} and a warning says why. An adjusted odds ratio, or one
+apart, the risk ratio is \code{NA} (with a warning that gives the reason). An adjusted odds
+ratio, or one
 converted from another measure, is often reproduced by no table, because the search
 assumes a crude odds ratio.
 
@@ -124,9 +125,10 @@ reproduces the values). Its standard error is rescaled to follow the precision t
 study reports.
 \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 
-Enter a margin of the other pair whenever the study reports it (\code{n_cases}, \code{n_controls} or
-\code{baseline_risk} beside \code{n_exp} and \code{n_nexp}, for example). The function then solves the
-table exactly.
+The margins come in two pairs (the two group sizes, and the numbers of cases and
+controls). When the study reports a margin of each pair (\code{n_cases}, \code{n_controls} or
+\code{baseline_risk} beside \code{n_exp} and \code{n_nexp}, for example), enter both, and the function
+solves the table exactly.
 
 This margin is required when the two margins entered are equal, because two tables
 then give the same odds ratio and different risk ratios. Without it, the risk ratio is

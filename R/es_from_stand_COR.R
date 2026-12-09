@@ -79,29 +79,29 @@
 #' ## Correlation and Fisher's z
 #' The standard error of r is that of Borenstein (2009, formula 12.27), and Fisher's z
 #' follows his formulas 12.28 and 12.29
-#' \deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
-#' \deqn{Z = atanh(r)}
-#' \deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
+#' \deqn{r\_se = \sqrt{\frac{(1 - r^2)^2}{n\_sample - 1}}}
+#' \deqn{z = atanh(r)}
+#' \deqn{z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
 #'
 #' The interval of r is the back-transformed interval of Fisher's z, as in `cor.test()` and
 #' metafor, so it always lies between -1 and 1.
 #'
 #' ## `cor_to_smd = "viechtbauer"` (the default)
-#' The correlation is read as a biserial correlation, and the delta method gives the Cohen's
+#' The correlation is taken as a biserial correlation, and the delta method gives the Cohen's
 #' d (Viechtbauer, 2023). This d is the standardized difference between the two groups
 #' formed by splitting the independent variable at the proportion `n_exp / (n_exp + n_nexp)`,
 #' or at its median when only `n_sample` is known.
 #'
 #' A point-biserial correlation, computed with a variable that is itself binary, goes in
-#' `pt_bis_r` instead. Read as a biserial correlation it gives a d that is too small, the
+#' `pt_bis_r` instead. Taken as a biserial correlation, it gives a d that is too small, the
 #' more so as the two groups differ in size.
 #'
 #' ## `cor_to_smd = "cooper"`
-#' Formulas 12.38 and 12.39 of Borenstein (2009) read the correlation as a point-biserial
+#' Formulas 12.38 and 12.39 of Borenstein (2009) take the correlation as a point-biserial
 #' one. The d returned is the standardized difference between two groups that lie two SDs
 #' of the independent variable apart
 #' \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
-#' \deqn{d\_se = \sqrt{\frac{4 * R\_se^2}{(1 - r^2)^3}}}
+#' \deqn{d\_se = \sqrt{\frac{4 * r\_se^2}{(1 - r^2)^3}}}
 #'
 #' This formula does not use `unit_increase_iv`, `unit_type` or `sd_iv`. Its d equals that
 #' of `"mathur"` only with `unit_type = "sd"` and `unit_increase_iv = 2`.

@@ -172,21 +172,21 @@
 #'
 #' The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come from the rebuilt
 #' table too, so R and Z are tetrachoric correlations, not the phi coefficient. The
-#' tetrachoric correlation needs the suggested package mvtnorm, and without it R and Z are
-#' `NA` with a message.
+#' tetrachoric correlation needs the suggested package mvtnorm. Without it, R and Z are `NA`
+#' (with a message).
 #'
 #' ## Without the margins
 #' The table cannot be rebuilt without one group size, one of `n_cases` and `n_controls`, and
-#' the total of the table. The phi coefficient is then read as a Pearson correlation and
+#' the total of the table. The phi coefficient is then taken as a Pearson correlation and
 #' passed to [es_from_pearson_r()]
 #' \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 #'
-#' D and G then come from R as in [es_from_pearson_r()], with the groups read as balanced.
+#' D and G then come from R as in [es_from_pearson_r()], with the groups taken as balanced.
 #' The OR, RR, RD and NNT are `NA`.
 #'
 #' With the margins, a phi coefficient outside the range they allow describes no table and
 #' gives no effect size. A margin of 0 (no cases, no controls or an empty group) leaves no
-#' association to measure, so the row gives no effect size and a warning names it.
+#' association to measure, so the row gives no effect size (with a warning).
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -326,7 +326,7 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
 #' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
-#'   logical value or one per row. Missing values are read as `FALSE`
+#'   logical value or one per row. Missing values count as `FALSE`
 #' @param reverse_chisq If `TRUE`, the association is negative, with fewer events among the
 #'   exposed than their share of the sample. A chi-square has no sign, so this flag gives
 #'   the direction (see Details)
@@ -337,7 +337,7 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' then computes the effect sizes as [es_from_phi()]
 #' \deqn{phi = \sqrt{\frac{chisq}{n\_sample}}}
 #'
-#' With `yates_chisq = TRUE`, the chi-square is read as Yates-corrected when the 2x2 table
+#' With `yates_chisq = TRUE`, the chi-square is taken as Yates-corrected when the 2x2 table
 #' is rebuilt.
 #'
 #' ## Direction
@@ -351,10 +351,11 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' With balanced margins the two tables mirror each other, and this equals flipping the
 #' effect sizes. With unequal margins it does not.
 #'
-#' For example, with `n_exp = 50` and `n_cases = 80`, `chisq = 40.1` with
-#' `reverse_chisq = TRUE` rebuilds the table (1, 49, 79, 71), with an OR of 0.018. Flipping
-#' the positive table (39, 11, 41, 109) would give 0.106, as if the group of 50 had 78%
-#' events rather than 2%.
+#' For example, with `n_sample = 200`, `n_exp = 50` and `n_cases = 80`, `chisq = 40.1` with
+#' `reverse_chisq = TRUE` rebuilds the table with 1 case and 49 controls among the exposed
+#' (79 and 71 among the non-exposed), an OR of 0.018. Flipping the positive table (39 and 11
+#' among the exposed, 41 and 109 among the non-exposed) would give 0.106, as if the group of
+#' 50 had 78% events rather than 2%.
 #'
 #' A signed phi, `phi = -sqrt(chisq / n_sample)`, entered with the same margins in
 #' [es_from_phi()], gives the same table.
@@ -504,7 +505,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
 #' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
-#'   logical value or one per row. Missing values are read as `FALSE`
+#'   logical value or one per row. Missing values count as `FALSE`
 #' @param reverse_chisq_pval If `TRUE`, the association is negative, with fewer events among
 #'   the exposed than their share of the sample (see [es_from_chisq()])
 #'
@@ -513,7 +514,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' 2001, section 3.12), then computes the effect sizes as [es_from_chisq()]
 #' \deqn{chisq = qchisq(chisq\_pval, df = 1, lower.tail = FALSE)}
 #'
-#' With `yates_chisq = TRUE`, the chi-square is read as Yates-corrected when the 2x2 table
+#' With `yates_chisq = TRUE`, the chi-square is taken as Yates-corrected when the 2x2 table
 #' is rebuilt. `reverse_chisq_pval = TRUE` gives the chi-square a negative sign before the
 #' table is rebuilt, as `reverse_chisq` does in [es_from_chisq()].
 #'

@@ -24,15 +24,14 @@
 #' `"logit"`, as metafor does for `"PR"` and `"PLO"`. The corrected value is the estimate
 #' under `"raw"`, and \eqn{n + 1} replaces n in the standard error of both.
 #'
-#' A proportion outside 0 to 1 is set to `NA` with a warning, without stopping the run.
+#' A proportion outside 0 to 1 is set to `NA` (with a warning), and the other rows are
+#' computed.
 #'
 #' @references
 #' Barendregt, J. J., Doi, S. A., Lee, Y. Y., Norman, R. E., & Vos, T. (2013).
 #' Meta-analysis of prevalence. Journal of Epidemiology and Community Health, 67(11), 974-978.
 #'
 #' @return
-#' This function estimates a single-group proportion.
-#'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab PROP\cr
 #'  \tab \cr
@@ -42,11 +41,9 @@
 #'  \tab \cr
 #' }
 #'
-#' When \code{prop_to_es = "logit"} or \code{"freeman_tukey"}, the returned
-#' \code{prop}, \code{prop_se}, \code{prop_ci_lo} and \code{prop_ci_up} columns are on
-#' the transformed scale (log odds, or Freeman-Tukey double arcsine), not on the
-#' proportion scale, and they are not back-transformed. Only
-#' \code{prop_to_es = "raw"} returns values on the proportion scale.
+#' When `prop_to_es = "logit"` or `"freeman_tukey"`, the columns `prop`, `prop_se`,
+#' `prop_ci_lo` and `prop_ci_up` are on the transformed scale (log odds or Freeman-Tukey
+#' double arcsine) and are not back-transformed
 #'
 #' @export es_from_prop_single_group
 #'
@@ -175,8 +172,8 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 #' the effect sizes as [es_from_prop_single_group()]
 #' \deqn{prop = \frac{n\_cases}{n\_sample}}
 #'
-#' A row with `n_cases` above `n_sample` has both values set to `NA` with a warning, without
-#' stopping the run.
+#' A row with `n_cases` above `n_sample` has both values set to `NA` (with a warning), and
+#' the other rows are computed.
 #'
 #' @return
 #' The same output as [es_from_prop_single_group()]

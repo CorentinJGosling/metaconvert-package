@@ -23,8 +23,8 @@
 #' \deqn{sd\_dummy = \sqrt{\frac{n_exp - (n_exp^2 / (n_exp + n_nexp))}{(n_exp + n_nexp - 1)}}}
 #' \deqn{unstd\_beta = beta\_std * \frac{sd\_dv}{sd\_dummy}}
 #'
-#' The SD of the dependent variable cancels in the result, so `sd_dv` is not needed, with
-#' \eqn{N = n\_exp + n\_nexp}
+#' The SD of the dependent variable cancels in the result, so `sd_dv` is not needed. In the
+#' formula below, \eqn{N = n\_exp + n\_nexp}{N = n_exp + n_nexp}
 #' \deqn{d = \frac{beta\_std}{sd\_dummy \sqrt{(N - 1)(1 - beta\_std^2)/(N - 2)}}}
 #'
 #' A coefficient outside -1 to 1 gives `NA`.
@@ -260,8 +260,8 @@ es_from_beta_unstd <- function(beta_unstd, sd_dv, n_exp, n_nexp,
 #' \deqn{var(z_p) = \frac{1}{n - n\_covariates - 3}}
 #'
 #' The interval of the partial correlation is the back-transformed interval of z, so it
-#' stays between -1 and 1. The variance of \eqn{r_p} above is the one kept for
-#' meta-analysis.
+#' stays between -1 and 1. The standard error of the partial correlation is the square
+#' root of \eqn{var(r_p)} above.
 #'
 #' ## Conversion to a Cohen's d
 #' The Cohen's d, the Hedges' g and the odds ratio are converted from the partial
@@ -655,7 +655,8 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #' the effect sizes as [es_from_linreg_b_se()] (Aloe and Thompson, 2013)
 #' \deqn{SE(b) = \frac{ci\_up - ci\_lo}{2 \times qt(0.975, df)}}
 #'
-#' For a binary predictor without covariates, use [es_from_beta_unstd()].
+#' For a binary predictor without covariates, [es_from_beta_unstd()] gives the Cohen's d
+#' directly.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -773,7 +774,8 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
 #' the coefficient gives the direction
 #' \deqn{t = qt(p / 2, df, lower.tail = FALSE) \times sign(b)}
 #'
-#' For a binary predictor without covariates, use [es_from_beta_unstd()].
+#' For a binary predictor without covariates, [es_from_beta_unstd()] gives the Cohen's d
+#' directly.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

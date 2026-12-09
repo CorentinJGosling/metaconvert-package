@@ -17,9 +17,10 @@ es_from_rd_se(
 )
 }
 \arguments{
-\item{rd}{Risk difference, computed as the risk of the non-exposed group minus that of
-the exposed group so that a protective effect gives a positive number needed to treat
-(NNT = 1/RD)}
+\item{rd}{Risk difference, entered as the risk of the non-exposed group minus that of the
+exposed group so that a protective effect gives a positive number needed to treat
+(NNT = 1/RD). An RD of the exposed group minus the non-exposed group is entered with
+its sign changed (see Details)}
 
 \item{rd_se}{Standard error of the risk difference}
 
@@ -72,12 +73,22 @@ ratio (RR).
 
 \subsection{Odds ratio and risk ratio}{
 
-With \eqn{pt = baseline\_risk - rd}, the risk of the exposed group, the standard errors
-come from the delta method, with the baseline risk taken as a fixed constant
+The risk of the exposed group is \eqn{pt = baseline\_risk - rd}{pt = baseline_risk - rd}.
+The standard errors come from the delta method, with the baseline risk taken as a fixed
+constant
 \deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}
 \deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}
 \deqn{rr =1 - \frac{rd}{baseline\_risk}}
 \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
+}
+
+\subsection{Direction}{
+
+\code{reverse_rd} reverses the effect sizes after their conversion. With \code{baseline_risk}, the
+odds ratio and the risk ratio are therefore those of the RD as entered.
+
+For example, beside a baseline risk of 0.2, an RD of 0.10 with \code{reverse_rd = TRUE} gives a
+risk ratio of 2, while an RD entered as -0.10 gives 1.5
 }
 
 \subsection{No standardized mean difference or correlation}{
@@ -86,12 +97,9 @@ A risk difference is not converted into a Cohen's d, a Hedges' g or a correlatio
 would need an odds ratio rebuilt from an assumed baseline risk, and with that risk taken
 as known the standard errors would be too small.
 
-The package reaches D, G, R and Z only through an odds ratio or a 2x2 table. To obtain
-them from a risk difference, convert it to an odds ratio first, with the baseline risk,
-and use \code{\link[=es_from_or_se]{es_from_or_se()}}.
-
-Scalar arguments are recycled to the longest argument, and other unequal lengths are
-refused, here and in \code{\link[=es_from_rd_ci]{es_from_rd_ci()}} and \code{\link[=es_from_rd_pval]{es_from_rd_pval()}}.
+From binary data, the package gives a Cohen's d, a Hedges' g and a correlation only
+through an odds ratio or a 2x2 table. To obtain them from a risk difference, convert it
+to an odds ratio first, with the baseline risk, and use \code{\link[=es_from_or_se]{es_from_or_se()}}.
 }
 }
 \examples{

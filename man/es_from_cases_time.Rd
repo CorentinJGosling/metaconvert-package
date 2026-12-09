@@ -54,7 +54,7 @@ cases and their disease-free person-time (Cochrane Handbook, section 6.7.1)
 \deqn{logirr = log(\frac{n\_cases\_exp / time\_exp}{n\_cases\_nexp / time\_nexp})}
 \deqn{logirr\_se = \sqrt{\frac{1}{n\_cases\_exp} + \frac{1}{n\_cases\_nexp}}}
 
-When an arm has no event, 0.5 is added to both counts, as
+When a group has no event, 0.5 is added to both counts, as
 \code{metafor::escalc(measure = "IRR")} does by default. The incidence rate difference and the
 NNT below use the same corrected counts.
 \subsection{Incidence rate difference and NNT}{
@@ -65,7 +65,8 @@ the non-exposed group. The incidence rate difference is in the \code{rd} columns
 \deqn{nnt = \frac{1}{ird}}
 
 Without \code{baseline_rate}, the standard error of the rate difference comes from the two
-observed rates. With a \code{baseline_rate} entered by the user, it comes from the delta method
+observed rates (first formula). With a \code{baseline_rate} entered by the user, it comes from
+the delta method (second formula)
 \deqn{ird\_se = \sqrt{\frac{n\_cases\_exp}{time\_exp^2} + \frac{n\_cases\_nexp}{time\_nexp^2}}}
 \deqn{ird\_se = baseline\_rate \times IRR \times logirr\_se}
 }

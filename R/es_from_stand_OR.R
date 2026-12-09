@@ -80,7 +80,8 @@
 #' the interval itself (`or_ci_lo`, `or_ci_up`).
 #'
 #' When no table reproduces the values, or when the tables give risk ratios more than 10%
-#' apart, the risk ratio is `NA` and a warning says why. An adjusted odds ratio, or one
+#' apart, the risk ratio is `NA` (with a warning that gives the reason). An adjusted odds
+#' ratio, or one
 #' converted from another measure, is often reproduced by no table, because the search
 #' assumes a crude odds ratio.
 #'
@@ -93,9 +94,10 @@
 #' study reports.
 #' \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 #'
-#' Enter a margin of the other pair whenever the study reports it (`n_cases`, `n_controls` or
-#' `baseline_risk` beside `n_exp` and `n_nexp`, for example). The function then solves the
-#' table exactly.
+#' The margins come in two pairs (the two group sizes, and the numbers of cases and
+#' controls). When the study reports a margin of each pair (`n_cases`, `n_controls` or
+#' `baseline_risk` beside `n_exp` and `n_nexp`, for example), enter both, and the function
+#' solves the table exactly.
 #'
 #' This margin is required when the two margins entered are equal, because two tables
 #' then give the same odds ratio and different risk ratios. Without it, the risk ratio is
@@ -705,8 +707,8 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #'   the missing group size and the missing number of cases or controls. With
 #'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
 #' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
-#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, which also
-#'   need the margins that give the standard error (see Standard error)
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, and the
+#'   last two also need the margins that give the standard error (see Standard error)
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
@@ -727,7 +729,7 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #'
 #' Otherwise the function averages the variance of the log odds ratio over every 2x2 table
 #' compatible with the odds ratio and the numbers of cases and controls (Gosling et al.,
-#' 2023). Near-empty tables, with a very large variance, count as much as plausible ones,
+#' 2023). Near-empty tables have a very large variance and count as much as plausible ones,
 #' so this standard error is too wide and the study gets too little weight.
 #'
 #' Prefer [es_from_or_se()], [es_from_or_ci()] or [es_from_or_pval()] whenever the study
@@ -1301,8 +1303,8 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #'   table
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
-#' @param reverse_or,reverse_rr If `TRUE`, the direction of the effect sizes is reversed,
-#'   `reverse_or` for an odds ratio and `reverse_rr` for a risk ratio
+#' @param reverse_or,reverse_rr If `TRUE`, the direction of the effect sizes is reversed
+#'   (`reverse_or` for an odds ratio and `reverse_rr` for a risk ratio)
 #' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
 #'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"grant"`, `"transpose"`
 #'   or `"dipietrantonj"` (see [es_from_or_se()])
@@ -1313,19 +1315,16 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #'
 #' @details
 #' The function computes the standard error of the log odds ratio, or of the log risk
-#' ratio, from the Wald statistic of the regression, with \eqn{\beta} the log OR or the
-#' log RR
+#' ratio, from the Wald statistic of the regression (\eqn{\beta}{beta} is the log OR or the
+#' log RR)
 #' \deqn{SE(\beta) = \frac{|\beta|}{|t|}}
 #'
 #' An odds ratio then goes through [es_from_or_se()], and a risk ratio through
 #' [es_from_rr_se()].
 #'
-#' The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come only from an odds
-#' ratio, because from a risk ratio they would need the OR and the baseline risk (see
-#' [es_from_rr_se()]).
-#'
-#' To obtain them from a risk ratio, convert it to an odds ratio first, with the baseline
-#' risk, and enter the odds ratio.
+#' A risk ratio gives no Cohen's d, Hedges' g or correlation (see [es_from_rr_se()]), so
+#' these come only from an odds ratio. To obtain them from a risk ratio, convert it to an
+#' odds ratio first (with the baseline risk) and enter the odds ratio.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

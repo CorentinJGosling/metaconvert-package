@@ -85,8 +85,8 @@ The RD is the risk of the non-exposed group minus that of the exposed group, so 
 protective exposure gives a positive RD. The same table gives an OR and an RR below 1,
 because they divide the exposed group by the non-exposed one.
 
-Keep this in mind when the RD is pooled beside ORs or RRs. \code{reverse_2x2} aligns the
-directions when needed.
+\code{reverse_2x2} reverses every effect size of the row together (the OR, the RR, the RD and
+the NNT).
 }
 
 \subsection{Tetrachoric correlation}{
@@ -94,7 +94,7 @@ directions when needed.
 The correlation is the tetrachoric correlation of metafor (\code{escalc(measure = "RTET")}),
 computed on the raw counts. It matches metafor on every table.
 
-It needs the suggested package mvtnorm, and without it R and Z are \code{NA} with a message.
+It needs the suggested package mvtnorm. Without it, R and Z are \code{NA} (with a message).
 
 On a table with a zero cell, r lies at -1 or 1 with a very large standard error, because
 such counts cannot determine the correlation. For example,
@@ -106,9 +106,9 @@ the OR, RR or RD of such a table, not its r.
 
 On some such tables metafor gives no variance, and r is then \code{NA} too.
 
-A table with both off-diagonal cells at 0 gives r = 1, with a variance of exactly 0 in
-metafor. metaConvert keeps r = 1 with \code{r_se}, the bounds of R and the Z columns set to
-\code{NA}, and the OR, RR and RD come from the corrected cells.
+A table with both off-diagonal cells at 0 gives r = 1 with a variance of exactly 0 in
+metafor. metaConvert keeps r = 1 and sets \code{r_se}, the bounds of R and the Z columns to
+\code{NA}, while the OR, RR and RD come from the corrected cells.
 }
 }
 \examples{

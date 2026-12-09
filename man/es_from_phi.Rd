@@ -52,21 +52,21 @@ ratio (RR), risk difference (RD) and number needed to treat (NNT) come from that
 
 The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come from the rebuilt
 table too, so R and Z are tetrachoric correlations, not the phi coefficient. The
-tetrachoric correlation needs the suggested package mvtnorm, and without it R and Z are
-\code{NA} with a message.
+tetrachoric correlation needs the suggested package mvtnorm. Without it, R and Z are \code{NA}
+(with a message).
 \subsection{Without the margins}{
 
 The table cannot be rebuilt without one group size, one of \code{n_cases} and \code{n_controls}, and
-the total of the table. The phi coefficient is then read as a Pearson correlation and
+the total of the table. The phi coefficient is then taken as a Pearson correlation and
 passed to \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}
 \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 
-D and G then come from R as in \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}, with the groups read as balanced.
+D and G then come from R as in \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}, with the groups taken as balanced.
 The OR, RR, RD and NNT are \code{NA}.
 
 With the margins, a phi coefficient outside the range they allow describes no table and
 gives no effect size. A margin of 0 (no cases, no controls or an empty group) leaves no
-association to measure, so the row gives no effect size and a warning names it.
+association to measure, so the row gives no effect size (with a warning).
 }
 }
 \examples{
