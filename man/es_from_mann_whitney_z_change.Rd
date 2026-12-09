@@ -18,7 +18,7 @@ es_from_mann_whitney_z_change(
 }
 \arguments{
 \item{mann_whitney_z_change}{z statistic of a Mann-Whitney test that compares the changes
-from baseline of the two groups. Its sign is not read (see Details)}
+from baseline of the two groups. Its sign is ignored (see Details)}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -85,7 +85,7 @@ The effect size is that of the ranks of the changes. It equals that of the chang
 are normal in both groups (see \code{\link[=es_from_mann_whitney_z]{es_from_mann_whitney_z()}}).
 \subsection{Direction of the effect}{
 
-The sign of a printed z is not read. The effect sizes are positive, and
+The function ignores the sign of a printed z. The effect sizes are positive, and
 \code{reverse_mann_whitney_z_change} gives them their sign.
 
 Set \code{reverse_mann_whitney_z_change} to \code{TRUE} when the effect size must be negative. By default
@@ -93,8 +93,8 @@ this is when the non-exposed group has the larger changes, post minus pre, as it
 change shows.
 
 In a review that reverses its effect sizes with \code{reverse_mean_change}, this is when the exposed
-group has the larger changes. On a score that falls in both groups, the group whose score falls
-less has the larger change.
+group has the larger changes. When the score falls in both groups, the group with the smaller
+fall has the larger change.
 }
 }
 \examples{

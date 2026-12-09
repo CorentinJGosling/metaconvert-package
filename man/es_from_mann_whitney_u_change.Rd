@@ -79,7 +79,7 @@ What the effect size estimates and the direction of the effect are described in
 such a test, and gives no effect size.
 
 The Wilcoxon W printed by SPSS is a sum of ranks, not the U, and the page of
-\code{\link[=es_from_mann_whitney_u]{es_from_mann_whitney_u()}} says how to read it
+\code{\link[=es_from_mann_whitney_u]{es_from_mann_whitney_u()}} gives the U of a W
 }
 \examples{
 es_from_mann_whitney_u_change(

@@ -63,24 +63,25 @@ test (Siegel, 1956), then computes the effect sizes as \code{\link[=es_from_mann
 A U and \eqn{n\_exp \times n\_nexp - U} give the same effect size, so either of the two U of a
 test can be entered.
 
-The z is not corrected for tied scores, so it is slightly smaller than the z of a test corrected
-for them
+The z is corrected neither for tied scores nor for continuity. Without the correction for ties,
+it is slightly smaller than the z of a test corrected for them.
 \subsection{U, not a sum of ranks}{
 
 The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. SPSS sums the
-ranks of the smaller group, or of the group named last when the two groups have the same size.
+ranks of the smaller group (or of the group named last when the two groups have the same size).
 
 The U of that group, with n its number of participants, is
 \deqn{U = W - \frac{n (n + 1)}{2}}
 
 The W printed by \code{wilcox.test()} in R is the U. A U above \eqn{n\_exp \times n\_nexp} cannot
-come from two groups of these sizes, and gives no effect size.
+come from two groups of these sizes, and gives no effect size (the input checks of
+\code{\link[=convert_df]{convert_df()}} flag it as a probable W).
 
-A W entered as U is named and gives no effect size when it is above
-\eqn{n\_exp \times n\_nexp}. Below it, a W passes as a U, and is named only when the z or the
-p-value of the same test is entered too and the two disagree.
+A W below \eqn{n\_exp \times n\_nexp} is taken as a U. The input checks of \code{\link[=convert_df]{convert_df()}} flag
+it only when the z or the p-value of the same test is entered too and the W gives the larger z.
 
-A W below \eqn{n\_exp \times n\_nexp} entered alone gives a wrong effect size, without a note
+A W entered alone gives a wrong effect size, without a note. A W that gives a smaller z than the
+z or the p-value entered beside it is not flagged either.
 }
 
 \subsection{Direction of the effect}{

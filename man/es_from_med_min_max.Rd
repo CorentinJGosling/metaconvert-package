@@ -60,7 +60,7 @@ Ratio measures are on the log scale, such as \code{logor}. The column \code{info
 input used.
 
 \tabular{ll}{
-\code{natural effect size measure} \tab \cr
+\code{natural effect size measure} \tab None\cr
 \tab \cr
 \code{converted effect size measure} \tab MD + D + G\cr
 \tab OR + R + Z \cr

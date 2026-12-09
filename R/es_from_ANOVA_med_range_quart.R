@@ -214,7 +214,7 @@
 #'
 #' Up to 201 participants per group, a constant tabulated by Wan et al. (2014) replaces the
 #' denominator. Their table assumes \eqn{n = 4Q + 1}, and for any other n the entry at
-#' \eqn{\lceil (n - 1)/4 \rceil} is read, as in the meta package.
+#' \eqn{\lceil (n - 1)/4 \rceil}{ceiling((n - 1)/4)} is used, as in the meta package.
 #'
 #' That entry belongs to the next tabulated sample size, so the recreated SD is slightly
 #' smaller, by 8% at n = 6 and by 0.5% at n = 20.
@@ -233,7 +233,7 @@
 #' input used.
 #'
 #' \tabular{ll}{
-#'  \code{natural effect size measure} \tab \cr
+#'  \code{natural effect size measure} \tab None\cr
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab MD + D + G\cr
 #'  \tab OR + R + Z \cr
@@ -346,7 +346,7 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #'
 #' At small sizes, constants tabulated by Wan et al. (2014) replace the two denominators,
 #' up to 50 participants per group for the range and up to 201 for the quartiles. The
-#' quartile table is read as in [es_from_med_quarts()].
+#' quartile table is used as in [es_from_med_quarts()].
 #'
 #' When the range and the interquartile range of a group are both 0, its SD is 0. When both
 #' groups are in this case, the pooled SD is 0, and the row gives no standardized effect
@@ -361,7 +361,7 @@ es_from_med_quarts <- function(q1_exp, med_exp, q3_exp, n_exp,
 #' input used.
 #'
 #' \tabular{ll}{
-#'  \code{natural effect size measure} \tab \cr
+#'  \code{natural effect size measure} \tab None\cr
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab MD + D + G\cr
 #'  \tab OR + R + Z \cr
@@ -485,7 +485,7 @@ es_from_med_min_max_quarts <- function(q1_exp, med_exp, q3_exp,
 #' input used.
 #'
 #' \tabular{ll}{
-#'  \code{natural effect size measure} \tab \cr
+#'  \code{natural effect size measure} \tab None\cr
 #'  \tab \cr
 #'  \code{converted effect size measure} \tab MD + D + G\cr
 #'  \tab OR + R + Z \cr

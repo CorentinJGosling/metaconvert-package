@@ -92,7 +92,7 @@ of 0.5
 \deqn{cohen\_d = d\_exp - d\_nexp \qquad var(cohen\_d) = var(d\_exp) + var(d\_nexp)}
 
 Under the default \code{"cooper"}, the effect size depends strongly on the pre-post
-correlation, 0.8 when missing. Run sensitivity analyses with other plausible values.
+correlation (0.8 when missing). Run sensitivity analyses with other plausible values.
 
 With \code{pre_post_to_smd = "morris_dz"}, each change is divided by the SD of the change, and
 the pre-post correlation is not used (Morris and DeShon, 2002)

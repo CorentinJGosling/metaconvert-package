@@ -33,8 +33,8 @@ standard error of Cohen's d, Hedges' g and the odds ratio converted from them (b
 from 50), but not that of the correlations}
 
 \item{mann_whitney_pval_exact}{If \code{TRUE}, the p-value is an exact p-value, computed from the
-exact distribution of U rather than from its normal approximation (see Details). Missing
-or \code{FALSE} reads it as the p-value of the normal approximation}
+exact distribution of U rather than from its normal approximation (see Details). With \code{FALSE}
+or a missing value, the p-value is taken as that of the normal approximation}
 
 \item{reverse_mann_whitney_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -69,25 +69,26 @@ With small groups a study may report the exact p-value of the test rather than t
 normal approximation. The function \code{wilcox.test()} of R does so by default below 50
 participants per group, and SPSS prints it as "Exact Sig."
 
-The two are close in most cases. Near a complete separation of the groups the exact p-value is
-much smaller, and read through the normal quantile it gives a z that is too large.
+The two are close in most cases. Near a complete separation of the groups, the exact p-value is
+much smaller, and converted through the normal distribution it gives a z that is too large.
 
-With \code{mann_whitney_pval_exact = TRUE} the p-value is placed on the exact distribution of U
-without tied scores. The U it gives back is then read as \code{\link[=es_from_mann_whitney_u]{es_from_mann_whitney_u()}} reads a U.
+With \code{mann_whitney_pval_exact = TRUE}, the p-value is placed on the exact distribution of U
+without tied scores, and the U found there is converted as in \code{\link[=es_from_mann_whitney_u]{es_from_mann_whitney_u()}}.
 
-A value of that distribution that gives the p-value back to its printed digits gives its U. A
-p-value computed with tied scores can fall between two values, and the U is then interpolated
-between them.
+The U is that of the p-value of this distribution that matches the printed p-value to its last
+printed digit. A p-value computed with tied scores can fall between two p-values of the
+distribution, and the U is then interpolated between them.
 
 A p-value below the smallest exact p-value of the two groups cannot come from such a test, and
 gives no effect size
 
-Above 100 participants in a group the exact distribution is not read. The exact p-value then
-follows its normal approximation closely.
+Above 100 participants in a group, the exact distribution is not used. The exact p-value is
+then close to its normal approximation.
 
-Without this column, a z above \eqn{\sqrt{N - 1}} cannot come from the normal approximation,
-so such a p-value gives no effect size. A z between the largest z without tied scores and
-\eqn{\sqrt{N - 1}} gives an effect size that is probably too large, and the input checks name it.
+Without \code{mann_whitney_pval_exact}, a z above \eqn{\sqrt{N - 1}} cannot come from the normal
+approximation, so such a p-value gives no effect size. A z between the largest z without tied
+scores and \eqn{\sqrt{N - 1}} gives an effect size that is probably too large, and the input
+checks of \code{\link[=convert_df]{convert_df()}} flag it.
 }
 
 \subsection{Direction of the effect}{

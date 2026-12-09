@@ -15,11 +15,12 @@
 #'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
 #'   from 50), but not that of the correlations.
 #'   It has no effect under `smd_denom = "glass_robust"`
-#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
-#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
-#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
-#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
-#'   variance
+#' @param smd_denom SD that standardizes the mean difference
+#'   - `"pooled"` (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+#'   - `"glass"` (also `"control"`) uses the SD of the non-exposed group and gives Glass's
+#'     delta
+#'   - `"glass_robust"` (also `"control_robust"`) gives Glass's delta with a sampling
+#'     variance that allows unequal SDs in the two groups. `smd_var` has no effect then
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -233,11 +234,12 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
 #'   from 50), but not that of the correlations.
 #'   It has no effect under `smd_denom = "glass_robust"`
-#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
-#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
-#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
-#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
-#'   variance
+#' @param smd_denom SD that standardizes the mean difference
+#'   - `"pooled"` (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+#'   - `"glass"` (also `"control"`) uses the SD of the non-exposed group and gives Glass's
+#'     delta
+#'   - `"glass_robust"` (also `"control_robust"`) gives Glass's delta with a sampling
+#'     variance that allows unequal SDs in the two groups. `smd_var` has no effect then
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
@@ -460,11 +462,12 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
 #'   from 50), but not that of the correlations.
 #'   It has no effect under `smd_denom = "glass_robust"`
-#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
-#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
-#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
-#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
-#'   variance
+#' @param smd_denom SD that standardizes the mean difference
+#'   - `"pooled"` (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+#'   - `"glass"` (also `"control"`) uses the SD of the non-exposed group and gives Glass's
+#'     delta
+#'   - `"glass_robust"` (also `"control_robust"`) gives Glass's delta with a sampling
+#'     variance that allows unequal SDs in the two groups. `smd_var` has no effect then
 #' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed

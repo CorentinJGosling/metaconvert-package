@@ -58,12 +58,13 @@ The function converts the F statistic into a t statistic (Borenstein, 2009, tabl
 then computes the effect sizes as \code{\link[=es_from_student_t]{es_from_student_t()}}
 \deqn{student\_t = \sqrt{anova\_f}}
 
-The identity \eqn{\sqrt{F} = |t|} holds only for an F test with one numerator degree of
-freedom, a one-way ANOVA of exactly two groups. An omnibus F of a factor with three or
+The identity \eqn{\sqrt{F} = |t|}{sqrt(F) = |t|} holds only for an F test with one
+numerator degree of freedom (a one-way ANOVA of exactly two groups). An omnibus F of a
+factor with three or
 more levels gives a meaningless effect size, and the function cannot detect it.
 
-The square root drops the sign of the effect, so the effect sizes are positive. Use
-\code{reverse_anova_f} to give the direction.
+The square root drops the sign of the effect, so the effect sizes are positive. Set
+\code{reverse_anova_f} to \code{TRUE} when the non-exposed group has the higher mean.
 }
 \examples{
 es_from_anova_f(anova_f = 2.01, n_exp = 20, n_nexp = 22)

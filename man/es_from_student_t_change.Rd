@@ -126,14 +126,14 @@ When the two mean changes are entered and differ, the effect sizes take the sign
 difference. Otherwise they take the sign of the t.
 
 \code{reverse_student_t_change} then reverses every effect size. A t and a difference of the
-mean changes of opposite signs cannot both be right, so such a row gives no effect size,
-with a warning.
+mean changes of opposite signs cannot both be right. Such a row gives no effect size and is
+listed in a warning.
 }
 
 \subsection{Student's t, not Welch's t}{
 
-The formula inverts the t test with pooled variance. A Welch t, the default of
-\code{t.test()}, gives a biased effect size when both the group sizes and the SDs of the
+The formula inverts the t test with pooled variance. A Welch t (the default of
+\code{t.test()}) gives a biased effect size when both the group sizes and the SDs of the
 change differ (see \code{\link[=es_from_student_t]{es_from_student_t()}}).
 }
 }

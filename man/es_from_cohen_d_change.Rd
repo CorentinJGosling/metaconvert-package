@@ -125,7 +125,7 @@ one.
 The pre-post correlation enters every case but the first. Run sensitivity analyses with other
 plausible values.
 
-A \code{"raw_score"} value is read as d_rm, whichever SD of the raw scores the study used. Its
+A \code{"raw_score"} value is taken as d_rm, whichever SD of the raw scores the study used. Its
 conversion to the change-score metric and its standard error are therefore exact only when
 the baseline and follow-up SDs are equal.
 }
@@ -139,8 +139,9 @@ therefore the one \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}
 
 \subsection{Mean difference}{
 
-When the two mean changes are entered, the function also returns their difference (MD), with
-the standard error \eqn{|md / t|} of the t that the reported value implies
+When the two mean changes are entered, the function also returns their difference (MD). Its
+standard error is \eqn{|md / t|}, with t the Student's t statistic that the reported value
+implies.
 
 Under \code{"raw_score"} this standard error depends on the pre-post correlation. Without the two
 mean changes, no mean difference is returned.
@@ -152,8 +153,8 @@ When the two mean changes are entered and differ, the effect sizes take the sign
 difference. Otherwise they take the sign of the reported value.
 
 \code{reverse_cohen_d_change} then reverses every effect size. A value and a difference of the mean
-changes of opposite signs cannot both be right, so such a row gives no effect size, with a
-warning.
+changes of opposite signs cannot both be right. Such a row gives no effect size and is listed
+in a warning.
 }
 }
 \examples{

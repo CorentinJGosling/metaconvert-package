@@ -33,10 +33,10 @@ from 50), but not that of the correlations}
 
 \item{reverse_g}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{Total number of participants, used when a group size is missing, as in
-\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}. With one group size, the other is \code{n_sample} minus it. With
-\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}. This split gives
-the smallest standard error that the total allows}
+\item{n_sample}{Total number of participants, used as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} when a group
+size is missing (the other group is then \code{n_sample} minus the one given). With \code{n_sample}
+alone, the sample is taken as two groups of \code{n_sample / 2} (the split with the smallest
+standard error for this total)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

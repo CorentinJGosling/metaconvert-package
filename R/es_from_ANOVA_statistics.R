@@ -109,8 +109,8 @@ es_from_student_t <- function(student_t, n_exp, n_nexp,
 #' computes the effect sizes as [es_from_student_t()]
 #' \deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #'
-#' A two-sided p-value has no direction, so the t and the effect sizes are positive. Use
-#' `reverse_student_t_pval` for an effect that favours the non-exposed group.
+#' A two-sided p-value has no direction, so the t and the effect sizes are positive. Set
+#' `reverse_student_t_pval` to `TRUE` when the non-exposed group has the higher mean.
 #'
 #' The t must come from a Student's t test with equal variances, as in [es_from_student_t()].
 #'
@@ -194,12 +194,13 @@ es_from_student_t_pval <- function(student_t_pval, n_exp, n_nexp,
 #' then computes the effect sizes as [es_from_student_t()]
 #' \deqn{student\_t = \sqrt{anova\_f}}
 #'
-#' The identity \eqn{\sqrt{F} = |t|} holds only for an F test with one numerator degree of
-#' freedom, a one-way ANOVA of exactly two groups. An omnibus F of a factor with three or
+#' The identity \eqn{\sqrt{F} = |t|}{sqrt(F) = |t|} holds only for an F test with one
+#' numerator degree of freedom (a one-way ANOVA of exactly two groups). An omnibus F of a
+#' factor with three or
 #' more levels gives a meaningless effect size, and the function cannot detect it.
 #'
-#' The square root drops the sign of the effect, so the effect sizes are positive. Use
-#' `reverse_anova_f` to give the direction.
+#' The square root drops the sign of the effect, so the effect sizes are positive. Set
+#' `reverse_anova_f` to `TRUE` when the non-exposed group has the higher mean.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
@@ -258,8 +259,7 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 
 #' Convert the p-value of a one-way ANOVA
 #'
-#' @param anova_f_pval P-value of a one-way ANOVA of two groups. A one-sided p-value must
-#'   first be multiplied by 2
+#' @param anova_f_pval P-value of a one-way ANOVA of two groups
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -280,10 +280,10 @@ es_from_anova_f <- function(anova_f, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #'
 #' As in [es_from_anova_f()], the conversion holds only for an F test with one numerator
 #' degree of freedom. The p-value of an omnibus F of a factor with three or more levels is
-#' read here as that of a two-group comparison, and the result is wrong.
+#' treated here as that of a two-group comparison, and the result is wrong.
 #'
-#' The p-value has no direction, so the effect sizes are positive. Use
-#' `reverse_anova_f_pval` to give the sign.
+#' The p-value has no direction, so the effect sizes are positive. Set
+#' `reverse_anova_f_pval` to `TRUE` when the non-exposed group has the higher mean.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

@@ -70,12 +70,12 @@
 #' Morris recommends it because it is more efficient, but it assumes equal true SDs in the
 #' two arms.
 #'
-#' The three other formulas pool their own SD in the same way
+#' Under the three other formulas, `pool_sd = TRUE` pools in the same way the SD that the
+#' formula divides by
 #'
 #' With `pre_post_to_smd = "bonett"`, `pool_sd = TRUE` pools only the baseline SD. The
-#' leading term of the variance is then
-#' \eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-#' so the arms may differ in change variance and in size.
+#' variance of the effect size still lets the two groups differ in the variance of their
+#' changes and in size.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

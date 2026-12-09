@@ -33,10 +33,10 @@ from 50), but not that of the correlations}
 
 \item{reverse_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{Total number of participants, used when a group size is missing. With
-one group size, the other is \code{n_sample} minus it. With \code{n_sample} alone, the sample is
-read as two groups of \code{n_sample / 2}. This split gives the smallest standard error
-that the total allows}
+\item{n_sample}{Total number of participants, used when a group size is missing (the
+other group is then \code{n_sample} minus the one given). With \code{n_sample} alone, the sample
+is taken as two groups of \code{n_sample / 2} (the split with the smallest standard error for
+this total)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -140,7 +140,7 @@ The interval of R is the back-transformed interval of Z
 \deqn{R\_ci\_up = tanh(Z\_ci\_up)}
 
 These are large-sample formulas. A point-biserial correlation entered in \code{pt_bis_r}
-therefore comes back a little closer to 0, the more so the smaller the sample.
+is therefore returned a little closer to 0, more so in a small sample.
 }
 }
 \examples{

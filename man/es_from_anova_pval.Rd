@@ -14,8 +14,7 @@ es_from_anova_pval(
 )
 }
 \arguments{
-\item{anova_f_pval}{P-value of a one-way ANOVA of two groups. A one-sided p-value must
-first be multiplied by 2}
+\item{anova_f_pval}{P-value of a one-way ANOVA of two groups}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -62,10 +61,10 @@ degrees of freedom (Borenstein, 2009, table 12.1), then computes the effect size
 
 As in \code{\link[=es_from_anova_f]{es_from_anova_f()}}, the conversion holds only for an F test with one numerator
 degree of freedom. The p-value of an omnibus F of a factor with three or more levels is
-read here as that of a two-group comparison, and the result is wrong.
+treated here as that of a two-group comparison, and the result is wrong.
 
-The p-value has no direction, so the effect sizes are positive. Use
-\code{reverse_anova_f_pval} to give the sign.
+The p-value has no direction, so the effect sizes are positive. Set
+\code{reverse_anova_f_pval} to \code{TRUE} when the non-exposed group has the higher mean.
 }
 \examples{
 es_from_anova_pval(anova_f_pval = 0.0012, n_exp = 20, n_nexp = 22)

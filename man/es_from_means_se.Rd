@@ -42,11 +42,14 @@ standard error of Cohen's d, Hedges' g and the odds ratio converted from them (b
 from 50), but not that of the correlations.
 It has no effect under \code{smd_denom = "glass_robust"}}
 
-\item{smd_denom}{SD that standardizes the mean difference. \code{"pooled"} (the default) uses
-the pooled SD and gives the Cohen's d and Hedges' g. \code{"glass"} (also \code{"control"}) uses
-the SD of the non-exposed group and gives Glass's delta, and \code{"glass_robust"} (also
-\code{"control_robust"}) gives Glass's delta with a heteroscedasticity-consistent sampling
-variance}
+\item{smd_denom}{SD that standardizes the mean difference
+\itemize{
+\item \code{"pooled"} (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+\item \code{"glass"} (also \code{"control"}) uses the SD of the non-exposed group and gives Glass's
+delta
+\item \code{"glass_robust"} (also \code{"control_robust"}) gives Glass's delta with a sampling
+variance that allows unequal SDs in the two groups. \code{smd_var} has no effect then
+}}
 
 \item{reverse_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
 

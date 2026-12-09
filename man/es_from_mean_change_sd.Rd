@@ -99,14 +99,9 @@ itself, not only its standard error.
 When the correlation is not reported, use \code{"morris_dz"} or a sensitivity analysis over
 several plausible values, such as 0.3, 0.5 and 0.7. The two formulas are not on the same
 scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
-}
 
-\subsection{Computation}{
-
-The mean changes and their SDs are passed to \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} as follow-up
-means and SDs, with baseline means and SDs of 0. With \code{pool_sd = FALSE} each group is
-standardized by the SD of its own change, and with \code{pool_sd = TRUE} by one SD of the
-change pooled across the groups.
+With \code{pool_sd = FALSE} each group is standardized by the SD of its own change, and with
+\code{pool_sd = TRUE} by one SD of the change pooled across the groups.
 }
 }
 \examples{

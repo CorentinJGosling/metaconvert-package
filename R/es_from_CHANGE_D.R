@@ -251,7 +251,7 @@
 #' The pre-post correlation enters every case but the first. Run sensitivity analyses with other
 #' plausible values.
 #'
-#' A `"raw_score"` value is read as d_rm, whichever SD of the raw scores the study used. Its
+#' A `"raw_score"` value is taken as d_rm, whichever SD of the raw scores the study used. Its
 #' conversion to the change-score metric and its standard error are therefore exact only when
 #' the baseline and follow-up SDs are equal.
 #'
@@ -261,8 +261,9 @@
 #' `pool_sd` argument of [convert_df()].
 #'
 #' ## Mean difference
-#' When the two mean changes are entered, the function also returns their difference (MD), with
-#' the standard error \eqn{|md / t|} of the t that the reported value implies
+#' When the two mean changes are entered, the function also returns their difference (MD). Its
+#' standard error is \eqn{|md / t|}, with t the Student's t statistic that the reported value
+#' implies.
 #'
 #' Under `"raw_score"` this standard error depends on the pre-post correlation. Without the two
 #' mean changes, no mean difference is returned.
@@ -272,8 +273,8 @@
 #' difference. Otherwise they take the sign of the reported value.
 #'
 #' `reverse_cohen_d_change` then reverses every effect size. A value and a difference of the mean
-#' changes of opposite signs cannot both be right, so such a row gives no effect size, with a
-#' warning.
+#' changes of opposite signs cannot both be right. Such a row gives no effect size and is listed
+#' in a warning.
 #'
 #' @references
 #' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059
@@ -488,9 +489,9 @@ es_from_hedges_g_change <- function(hedges_g_change, n_exp, n_nexp, cohen_d_chan
 #' @param reverse_md_change If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
-#' The function reads the difference between the mean changes of two independent groups, the
-#' change from baseline to follow-up, with its standard error. Studies often report it as the
-#' group by time interaction of a mixed model.
+#' The function reads the difference between the mean changes (from baseline to follow-up) of
+#' two independent groups, with its standard error. Studies often report it as the group by time
+#' interaction of a mixed model.
 #'
 #' The function returns the mean difference (MD), a Cohen's d (D) and a Hedges' g (G), and the
 #' odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d as in
@@ -498,8 +499,8 @@ es_from_hedges_g_change <- function(hedges_g_change, n_exp, n_nexp, cohen_d_chan
 #'
 #' A difference between the two groups at the end of the study goes in [es_from_md_se()].
 #' Entered there, a difference of the changes gives a Cohen's d standardized by the SD of the
-#' change, too large by \eqn{1 / \sqrt{2 (1 - r)}} on the raw-score metric of the other routes of
-#' the changes.
+#' change. This d is \eqn{1 / \sqrt{2 (1 - r)}}{1 / sqrt(2 (1 - r))} times the d on the raw-score
+#' metric that the other functions of the changes return.
 #'
 #' ## Mean difference
 #' The mean difference and its standard error are returned as [es_from_md_se()] returns them.
@@ -520,7 +521,7 @@ es_from_hedges_g_change <- function(hedges_g_change, n_exp, n_nexp, cohen_d_chan
 #' ## Direction of the effect
 #' The effect sizes take the sign of `md_change`, and `reverse_md_change` reverses them. When the
 #' two mean changes are entered and their difference has the opposite sign of `md_change`, one of
-#' them is wrong, so the row gives no effect size, with a warning.
+#' them is wrong. The row then gives no effect size and is listed in a warning.
 #'
 #' @references
 #' Morris, S. B. (2008). Estimating effect sizes from pretest-posttest-control group designs. Organizational Research Methods, 11(2), 364-386. https://doi.org/10.1177/1094428106291059

@@ -319,7 +319,7 @@
 #' Convert the z of a Mann-Whitney test
 #'
 #' @param mann_whitney_z z statistic of a Mann-Whitney test (also called the Wilcoxon rank-sum
-#'   test) that compares the two groups. Its sign is not read (see Details)
+#'   test) that compares the two groups. Its sign is ignored (see Details)
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
@@ -359,8 +359,9 @@
 #' A z above \eqn{\sqrt{N - 1}} cannot come from such a test, and gives no effect size
 #'
 #' ## Direction of the effect
-#' The sign of a printed z depends on the software and on the order of the groups, so it is not
-#' read. The effect sizes are positive, and `reverse_mann_whitney_z` gives them their sign.
+#' The sign of a printed z depends on the software and on the order of the groups, so the
+#' function ignores it. The effect sizes are positive, and `reverse_mann_whitney_z` gives them
+#' their sign.
 #'
 #' Set `reverse_mann_whitney_z` to `TRUE` when the effect size must be negative. By default this is
 #' when the non-exposed group has the higher scores, as the medians or the text of the study show.
@@ -452,24 +453,25 @@ es_from_mann_whitney_z <- function(mann_whitney_z, n_exp, n_nexp,
 #' A U and \eqn{n\_exp \times n\_nexp - U} give the same effect size, so either of the two U of a
 #' test can be entered.
 #'
-#' The z is not corrected for tied scores, so it is slightly smaller than the z of a test corrected
-#' for them
+#' The z is corrected neither for tied scores nor for continuity. Without the correction for ties,
+#' it is slightly smaller than the z of a test corrected for them.
 #'
 #' ## U, not a sum of ranks
 #' The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. SPSS sums the
-#' ranks of the smaller group, or of the group named last when the two groups have the same size.
+#' ranks of the smaller group (or of the group named last when the two groups have the same size).
 #'
 #' The U of that group, with n its number of participants, is
 #' \deqn{U = W - \frac{n (n + 1)}{2}}
 #'
 #' The W printed by `wilcox.test()` in R is the U. A U above \eqn{n\_exp \times n\_nexp} cannot
-#' come from two groups of these sizes, and gives no effect size.
+#' come from two groups of these sizes, and gives no effect size (the input checks of
+#' [convert_df()] flag it as a probable W).
 #'
-#' A W entered as U is named and gives no effect size when it is above
-#' \eqn{n\_exp \times n\_nexp}. Below it, a W passes as a U, and is named only when the z or the
-#' p-value of the same test is entered too and the two disagree.
+#' A W below \eqn{n\_exp \times n\_nexp} is taken as a U. The input checks of [convert_df()] flag
+#' it only when the z or the p-value of the same test is entered too and the W gives the larger z.
 #'
-#' A W below \eqn{n\_exp \times n\_nexp} entered alone gives a wrong effect size, without a note
+#' A W entered alone gives a wrong effect size, without a note. A W that gives a smaller z than the
+#' z or the p-value entered beside it is not flagged either.
 #'
 #' ## Direction of the effect
 #' The U does not say which group has the higher scores. The effect sizes are positive, and
@@ -541,8 +543,8 @@ es_from_mann_whitney_u <- function(mann_whitney_u, n_exp, n_nexp,
 #'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
 #'   from 50), but not that of the correlations
 #' @param mann_whitney_pval_exact If `TRUE`, the p-value is an exact p-value, computed from the
-#'   exact distribution of U rather than from its normal approximation (see Details). Missing
-#'   or `FALSE` reads it as the p-value of the normal approximation
+#'   exact distribution of U rather than from its normal approximation (see Details). With `FALSE`
+#'   or a missing value, the p-value is taken as that of the normal approximation
 #' @param reverse_mann_whitney_pval If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -555,25 +557,26 @@ es_from_mann_whitney_u <- function(mann_whitney_u, n_exp, n_nexp,
 #' normal approximation. The function `wilcox.test()` of R does so by default below 50
 #' participants per group, and SPSS prints it as "Exact Sig."
 #'
-#' The two are close in most cases. Near a complete separation of the groups the exact p-value is
-#' much smaller, and read through the normal quantile it gives a z that is too large.
+#' The two are close in most cases. Near a complete separation of the groups, the exact p-value is
+#' much smaller, and converted through the normal distribution it gives a z that is too large.
 #'
-#' With `mann_whitney_pval_exact = TRUE` the p-value is placed on the exact distribution of U
-#' without tied scores. The U it gives back is then read as [es_from_mann_whitney_u()] reads a U.
+#' With `mann_whitney_pval_exact = TRUE`, the p-value is placed on the exact distribution of U
+#' without tied scores, and the U found there is converted as in [es_from_mann_whitney_u()].
 #'
-#' A value of that distribution that gives the p-value back to its printed digits gives its U. A
-#' p-value computed with tied scores can fall between two values, and the U is then interpolated
-#' between them.
+#' The U is that of the p-value of this distribution that matches the printed p-value to its last
+#' printed digit. A p-value computed with tied scores can fall between two p-values of the
+#' distribution, and the U is then interpolated between them.
 #'
 #' A p-value below the smallest exact p-value of the two groups cannot come from such a test, and
 #' gives no effect size
 #'
-#' Above 100 participants in a group the exact distribution is not read. The exact p-value then
-#' follows its normal approximation closely.
+#' Above 100 participants in a group, the exact distribution is not used. The exact p-value is
+#' then close to its normal approximation.
 #'
-#' Without this column, a z above \eqn{\sqrt{N - 1}} cannot come from the normal approximation,
-#' so such a p-value gives no effect size. A z between the largest z without tied scores and
-#' \eqn{\sqrt{N - 1}} gives an effect size that is probably too large, and the input checks name it.
+#' Without `mann_whitney_pval_exact`, a z above \eqn{\sqrt{N - 1}} cannot come from the normal
+#' approximation, so such a p-value gives no effect size. A z between the largest z without tied
+#' scores and \eqn{\sqrt{N - 1}} gives an effect size that is probably too large, and the input
+#' checks of [convert_df()] flag it.
 #'
 #' ## Direction of the effect
 #' The p-value has no direction. The effect sizes are positive, and `reverse_mann_whitney_pval`
@@ -645,7 +648,7 @@ es_from_mann_whitney_pval <- function(mann_whitney_pval, n_exp, n_nexp,
 #' Convert the z of a Mann-Whitney test of the changes
 #'
 #' @param mann_whitney_z_change z statistic of a Mann-Whitney test that compares the changes
-#'   from baseline of the two groups. Its sign is not read (see Details)
+#'   from baseline of the two groups. Its sign is ignored (see Details)
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -683,7 +686,7 @@ es_from_mann_whitney_pval <- function(mann_whitney_pval, n_exp, n_nexp,
 #' are normal in both groups (see [es_from_mann_whitney_z()]).
 #'
 #' ## Direction of the effect
-#' The sign of a printed z is not read. The effect sizes are positive, and
+#' The function ignores the sign of a printed z. The effect sizes are positive, and
 #' `reverse_mann_whitney_z_change` gives them their sign.
 #'
 #' Set `reverse_mann_whitney_z_change` to `TRUE` when the effect size must be negative. By default
@@ -691,8 +694,8 @@ es_from_mann_whitney_pval <- function(mann_whitney_pval, n_exp, n_nexp,
 #' change shows.
 #'
 #' In a review that reverses its effect sizes with `reverse_mean_change`, this is when the exposed
-#' group has the larger changes. On a score that falls in both groups, the group whose score falls
-#' less has the larger change.
+#' group has the larger changes. When the score falls in both groups, the group with the smaller
+#' fall has the larger change.
 #'
 #' @references
 #' Fritz, C. O., Morris, P. E., & Richler, J. J. (2012). Effect size estimates: Current use, calculations, and interpretation. Journal of Experimental Psychology: General, 141(1), 2-18. https://doi.org/10.1037/a0024338
@@ -847,7 +850,7 @@ es_from_mann_whitney_z_change <- function(mann_whitney_z_change, n_exp, n_nexp,
 #' such a test, and gives no effect size.
 #'
 #' The Wilcoxon W printed by SPSS is a sum of ranks, not the U, and the page of
-#' [es_from_mann_whitney_u()] says how to read it
+#' [es_from_mann_whitney_u()] gives the U of a W
 #'
 #' @references
 #' Fritz, C. O., Morris, P. E., & Richler, J. J. (2012). Effect size estimates: Current use, calculations, and interpretation. Journal of Experimental Psychology: General, 141(1), 2-18. https://doi.org/10.1037/a0024338
@@ -936,8 +939,8 @@ es_from_mann_whitney_u_change <- function(mann_whitney_u_change, n_exp, n_nexp,
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"` (see [es_from_mann_whitney_z_change()])
 #' @param mann_whitney_pval_change_exact If `TRUE`, the p-value is an exact p-value, computed from
-#'   the exact distribution of U (see [es_from_mann_whitney_pval()]). Blank or `FALSE` reads it by
-#'   the normal approximation
+#'   the exact distribution of U (see [es_from_mann_whitney_pval()]). With `FALSE` or a missing
+#'   value, the p-value is taken as that of the normal approximation
 #' @param reverse_mann_whitney_pval_change If `TRUE`, the direction of the effect sizes is
 #'   reversed
 #'
@@ -946,9 +949,9 @@ es_from_mann_whitney_u_change <- function(mann_whitney_u_change, n_exp, n_nexp,
 #' computes the effect sizes as [es_from_mann_whitney_z_change()]
 #' \deqn{|z| = qnorm(\frac{mann\_whitney\_pval\_change}{2}, lower.tail = FALSE)}
 #'
-#' An exact p-value is read through the exact distribution of U when
-#' `mann_whitney_pval_change_exact` is `TRUE`, as [es_from_mann_whitney_pval()] reads it. What the
-#' effect size estimates and the direction of the effect are described in
+#' When `mann_whitney_pval_change_exact` is `TRUE`, the p-value is placed on the exact
+#' distribution of U, as in [es_from_mann_whitney_pval()]. What the effect size estimates and the
+#' direction of the effect are described in
 #' [es_from_mann_whitney_z_change()].
 #'
 #' @references

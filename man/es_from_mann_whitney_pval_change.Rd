@@ -47,8 +47,8 @@ from 50), but not that of the correlations}
 \code{"morris_dz"} (see \code{\link[=es_from_mann_whitney_z_change]{es_from_mann_whitney_z_change()}})}
 
 \item{mann_whitney_pval_change_exact}{If \code{TRUE}, the p-value is an exact p-value, computed from
-the exact distribution of U (see \code{\link[=es_from_mann_whitney_pval]{es_from_mann_whitney_pval()}}). Blank or \code{FALSE} reads it by
-the normal approximation}
+the exact distribution of U (see \code{\link[=es_from_mann_whitney_pval]{es_from_mann_whitney_pval()}}). With \code{FALSE} or a missing
+value, the p-value is taken as that of the normal approximation}
 
 \item{reverse_mann_whitney_pval_change}{If \code{TRUE}, the direction of the effect sizes is
 reversed}
@@ -79,9 +79,9 @@ The function converts the p-value into a z statistic as \code{\link[=es_from_man
 computes the effect sizes as \code{\link[=es_from_mann_whitney_z_change]{es_from_mann_whitney_z_change()}}
 \deqn{|z| = qnorm(\frac{mann\_whitney\_pval\_change}{2}, lower.tail = FALSE)}
 
-An exact p-value is read through the exact distribution of U when
-\code{mann_whitney_pval_change_exact} is \code{TRUE}, as \code{\link[=es_from_mann_whitney_pval]{es_from_mann_whitney_pval()}} reads it. What the
-effect size estimates and the direction of the effect are described in
+When \code{mann_whitney_pval_change_exact} is \code{TRUE}, the p-value is placed on the exact
+distribution of U, as in \code{\link[=es_from_mann_whitney_pval]{es_from_mann_whitney_pval()}}. What the effect size estimates and the
+direction of the effect are described in
 \code{\link[=es_from_mann_whitney_z_change]{es_from_mann_whitney_z_change()}}.
 }
 \examples{

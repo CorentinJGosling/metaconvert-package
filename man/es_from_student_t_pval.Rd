@@ -60,8 +60,8 @@ The function converts the two-sided p-value into a t statistic on
 computes the effect sizes as \code{\link[=es_from_student_t]{es_from_student_t()}}
 \deqn{student\_t = qt(\frac{student\_t\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 
-A two-sided p-value has no direction, so the t and the effect sizes are positive. Use
-\code{reverse_student_t_pval} for an effect that favours the non-exposed group.
+A two-sided p-value has no direction, so the t and the effect sizes are positive. Set
+\code{reverse_student_t_pval} to \code{TRUE} when the non-exposed group has the higher mean.
 
 The t must come from a Student's t test with equal variances, as in \code{\link[=es_from_student_t]{es_from_student_t()}}.
 }

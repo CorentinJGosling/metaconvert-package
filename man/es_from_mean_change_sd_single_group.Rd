@@ -84,12 +84,6 @@ When the correlation is not reported, use \code{"morris_dz"} or a sensitivity an
 several plausible values, such as 0.3, 0.5 and 0.7. The two formulas are not on the same
 scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
 }
-
-\subsection{Computation}{
-
-The mean change and its SD are passed to \code{\link[=es_from_means_sd_pre_post_single_group]{es_from_means_sd_pre_post_single_group()}} as a
-follow-up mean and SD, with a baseline mean and SD of 0.
-}
 }
 \examples{
 es_from_mean_change_sd_single_group(

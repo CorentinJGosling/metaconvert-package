@@ -46,11 +46,8 @@
 #' several plausible values, such as 0.3, 0.5 and 0.7. The two formulas are not on the same
 #' scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
 #'
-#' ## Computation
-#' The mean changes and their SDs are passed to [es_from_means_sd_pre_post()] as follow-up
-#' means and SDs, with baseline means and SDs of 0. With `pool_sd = FALSE` each group is
-#' standardized by the SD of its own change, and with `pool_sd = TRUE` by one SD of the
-#' change pooled across the groups.
+#' With `pool_sd = FALSE` each group is standardized by the SD of its own change, and with
+#' `pool_sd = TRUE` by one SD of the change pooled across the groups.
 #'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105

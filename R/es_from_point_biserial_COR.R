@@ -110,8 +110,8 @@ es_from_pt_bis_r <- function(pt_bis_r, n_exp, n_nexp, smd_to_cor = "viechtbauer"
 #' then computes the effect sizes as [es_from_student_t()]
 #' \deqn{t = qt(\frac{pt\_bis\_r\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 #'
-#' The p-value has no direction, so the effect sizes are positive. Use
-#' `reverse_pt_bis_r_pval` to give the sign.
+#' The p-value has no direction, so the effect sizes are positive. Set
+#' `reverse_pt_bis_r_pval` to `TRUE` when the non-exposed group has the higher mean.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

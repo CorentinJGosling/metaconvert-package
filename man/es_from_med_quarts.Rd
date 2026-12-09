@@ -60,7 +60,7 @@ Ratio measures are on the log scale, such as \code{logor}. The column \code{info
 input used.
 
 \tabular{ll}{
-\code{natural effect size measure} \tab \cr
+\code{natural effect size measure} \tab None\cr
 \tab \cr
 \code{converted effect size measure} \tab MD + D + G\cr
 \tab OR + R + Z \cr
@@ -96,7 +96,7 @@ The SD is that of Wan et al. (2014) under both settings
 
 Up to 201 participants per group, a constant tabulated by Wan et al. (2014) replaces the
 denominator. Their table assumes \eqn{n = 4Q + 1}, and for any other n the entry at
-\eqn{\lceil (n - 1)/4 \rceil} is read, as in the meta package.
+\eqn{\lceil (n - 1)/4 \rceil}{ceiling((n - 1)/4)} is used, as in the meta package.
 
 That entry belongs to the next tabulated sample size, so the recreated SD is slightly
 smaller, by 8\% at n = 6 and by 0.5\% at n = 20.

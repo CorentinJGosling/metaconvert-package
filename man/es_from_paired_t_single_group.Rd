@@ -78,15 +78,16 @@ entering it.
 
 With \code{"cooper"} (the default, also \code{"morris_drm"}), the change is standardized on the
 raw-score metric (Morris and DeShon, 2002). The estimate depends on the pre-post
-correlation, 0.8 when missing
+correlation (0.8 when missing)
 \deqn{d\_rm = paired\_t\_exp \times \sqrt{\frac{2(1 - r)}{n\_exp}} \qquad var(d\_rm) = \frac{2(1 - r)}{n\_exp} + \frac{d\_rm^2}{2 n\_exp}}
 
 With \code{"morris_dz"}, the change is divided by the SD of the change, and the pre-post
 correlation is not used
 \deqn{d\_z = \frac{paired\_t\_exp}{\sqrt{n\_exp}} \qquad var(d\_z) = \frac{1}{n\_exp} + \frac{d\_z^2}{2 n\_exp}}
 
-The Hedges' g is the Cohen's d times the small-sample correction J. These variances are
-those of the default \code{smd_var}, and \code{"hedges_olkin"} builds them on the g instead.
+The Hedges' g is the Cohen's d times the small-sample correction J, and these variances
+are those of the default \code{smd_var}. With \code{smd_var = "hedges_olkin"}, the variance of g
+takes g in place of d in these formulas.
 }
 
 \subsection{Mean difference}{

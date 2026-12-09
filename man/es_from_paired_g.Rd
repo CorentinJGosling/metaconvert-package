@@ -86,10 +86,14 @@ g is converted to a Cohen's d, and the calculations of \code{\link[=es_from_pair
 (Morris and DeShon, 2002)
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
 
+In \code{\link[=convert_df]{convert_df()}}, a g of the opposite sign to the mean change of its group gives no
+effect size
+
 The function assumes the correction of a within-group effect, on \eqn{n - 1} degrees of
-freedom in each group. A study that entered the baseline and the follow-up of a group as
-two independent groups corrected its g on \eqn{2n - 2} degrees of freedom, and such a g
-gives here a d about 5\% too large with 10 participants and 1\% with 30.
+freedom in each group. Some studies entered the baseline and the follow-up of a group as
+two independent groups, and corrected their g on \eqn{2n - 2} degrees of freedom.
+
+Such a g gives here a d about 5\% too large with 10 participants and 1\% with 30
 
 A standardized difference between the change scores of two groups is not a
 within-group g. Enter it in \code{hedges_g_change}, with \code{cohen_d_change_type} (see

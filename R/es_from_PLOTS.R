@@ -29,17 +29,19 @@
 #' estimates a mean difference (MD), a Cohen's d (D) and a Hedges' g (G). The odds ratio
 #' (OR) and the correlations (R, Z) are converted from the Cohen's d.
 #'
-#' Each group uses its SD bars, then its SE bars, then its CI bars. A plot with SD bars for
-#' one group and SE or CI bars for the other can therefore be used.
+#' Each group uses its SD bars when the plot shows them, else its SE bars, else its CI bars.
+#' A plot with SD bars for one group and SE or CI bars for the other can therefore be used.
 #'
-#' A bar gives the mean of the distances from the mean to its two ends, as in
+#' The SD of a group is the mean of the distances from its mean to the two ends of its SD
+#' bar, as in
 #' \deqn{mean\_sd\_exp = \frac{(plot\_mean\_exp - plot\_mean\_sd\_lo\_exp) + (plot\_mean\_sd\_up\_exp - plot\_mean\_exp)}{2}}
-#' or the distance to its only end when one end is read. The same holds for the SE bars and
-#' for the other group.
+#' or the distance to the only end when one end is given. The SE bars and the other group
+#' are handled in the same way.
 #'
-#' When only one end of a bar is shown, leave the other end blank. The flags of
-#' [summary.metaConvert()] name an end entered equal to the plotted mean, and a mean printed
-#' with fewer decimals than its bars can bring that note on a correct bar.
+#' When only one end of a bar is shown, leave the other end blank
+#'
+#' The flags of [summary.metaConvert()] point out an end entered equal to the plotted mean.
+#' A mean printed with fewer decimals than its bars can bring this note on a correct bar.
 #'
 #' The SDs then go through the calculations of [es_from_means_sd()], the SEs through those
 #' of [es_from_means_se()] and the CIs through those of [es_from_means_ci()]
@@ -234,17 +236,19 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #' covariates. The odds ratio (OR) and the correlations (R, Z) are converted from the
 #' Cohen's d.
 #'
-#' Each group uses its SD bars, then its SE bars, then its CI bars. A plot with SD bars for
-#' one group and SE or CI bars for the other can therefore be used.
+#' Each group uses its SD bars when the plot shows them, else its SE bars, else its CI bars.
+#' A plot with SD bars for one group and SE or CI bars for the other can therefore be used.
 #'
-#' A bar gives the mean of the distances from the mean to its two ends, as in
+#' The SD of a group is the mean of the distances from its mean to the two ends of its SD
+#' bar, as in
 #' \deqn{ancova\_mean\_sd\_exp = \frac{(plot\_ancova\_mean\_exp - plot\_ancova\_mean\_sd\_lo\_exp) + (plot\_ancova\_mean\_sd\_up\_exp - plot\_ancova\_mean\_exp)}{2}}
-#' or the distance to its only end when one end is read. The same holds for the SE bars and
-#' for the other group.
+#' or the distance to the only end when one end is given. The SE bars and the other group
+#' are handled in the same way.
 #'
-#' When only one end of a bar is shown, leave the other end blank. The flags of
-#' [summary.metaConvert()] name an end entered equal to the plotted mean, and a mean printed
-#' with fewer decimals than its bars can bring that note on a correct bar.
+#' When only one end of a bar is shown, leave the other end blank
+#'
+#' The flags of [summary.metaConvert()] point out an end entered equal to the plotted mean.
+#' A mean printed with fewer decimals than its bars can bring this note on a correct bar.
 #'
 #' The SDs then go through the calculations of [es_from_ancova_means_sd()], the SEs through
 #' those of [es_from_ancova_means_se()] and the CIs through those of

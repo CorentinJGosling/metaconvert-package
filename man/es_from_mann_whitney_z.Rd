@@ -15,7 +15,7 @@ es_from_mann_whitney_z(
 }
 \arguments{
 \item{mann_whitney_z}{z statistic of a Mann-Whitney test (also called the Wilcoxon rank-sum
-test) that compares the two groups. Its sign is not read (see Details)}
+test) that compares the two groups. Its sign is ignored (see Details)}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -85,8 +85,9 @@ A z above \eqn{\sqrt{N - 1}} cannot come from such a test, and gives no effect s
 
 \subsection{Direction of the effect}{
 
-The sign of a printed z depends on the software and on the order of the groups, so it is not
-read. The effect sizes are positive, and \code{reverse_mann_whitney_z} gives them their sign.
+The sign of a printed z depends on the software and on the order of the groups, so the
+function ignores it. The effect sizes are positive, and \code{reverse_mann_whitney_z} gives them
+their sign.
 
 Set \code{reverse_mann_whitney_z} to \code{TRUE} when the effect size must be negative. By default this is
 when the non-exposed group has the higher scores, as the medians or the text of the study show.

@@ -72,9 +72,13 @@ Convert the within-group Cohen's d of a single group
 }
 \details{
 The function reads a within-group Cohen's d reported by a study and returns a
-within-group Cohen's d (dw) and Hedges' g (gw). With the default hierarchy,
-\code{\link[=convert_df]{convert_df()}} uses it only for a row that gives neither the pre-post means and SDs nor
-a paired t statistic.
+within-group Cohen's d (Dw) and Hedges' g (Gw). With the default hierarchy,
+\code{\link[=convert_df]{convert_df()}} uses it only for a row where no other within-group statistic gives an
+estimate (the pre-post means with their dispersion, a mean change with its dispersion or
+its p-value, or a paired t statistic).
+
+In \code{\link[=convert_df]{convert_df()}}, a d of the opposite sign to the mean change of its group gives no
+effect size
 \subsection{Two kinds of standard deviation}{
 
 Studies divide the mean change by the SD of the change or by an SD of the raw scores
@@ -105,13 +109,13 @@ reported value and n the group size, the estimates and their variances are these
 
 
 These are the variances of d under the default \code{smd_var = "borenstein"}, and the
-variance of g is \eqn{J^2} times that of d. \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}} gives them
-under \code{smd_var = "hedges_olkin"}.
+variance of g is \eqn{J^2} times that of d. With \code{smd_var = "hedges_olkin"}, the variance
+of g takes g in place of d, as in \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}}.
 
 The pre-post correlation enters every case but the first, and 0.8 is used when
 \code{r_pre_post_exp} is missing. Run sensitivity analyses with other plausible values.
 
-A \code{"raw_score"} value is read as d_rm, whichever SD of the raw scores the study used.
+A \code{"raw_score"} value is taken as d_rm, whichever SD of the raw scores the study used.
 Its conversion to the change-score metric and its standard error are therefore exact
 only when the baseline and follow-up SDs are equal.
 

@@ -73,15 +73,19 @@ Convert the within-group Hedges' g of a single group
 }
 \details{
 The function reads a within-group Hedges' g reported by a study and returns a
-within-group Cohen's d (dw) and Hedges' g (gw). The reported g is converted to a
+within-group Cohen's d (Dw) and Hedges' g (Gw). The reported g is converted to a
 Cohen's d, and the calculations of \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} are applied
 (Morris and DeShon, 2002)
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
 
+In \code{\link[=convert_df]{convert_df()}}, a g of the opposite sign to the mean change of its group gives no
+effect size
+
 The function assumes the correction of a within-group effect, on \eqn{n\_exp - 1}
-degrees of freedom. A study that entered the baseline and the follow-up as two
-independent groups corrected its g on \eqn{2 n\_exp - 2} degrees of freedom, and such a
-g gives here a d about 5\% too large with 10 participants and 1\% with 30.
+degrees of freedom. Some studies entered the baseline and the follow-up as two
+independent groups, and corrected their g on \eqn{2 n\_exp - 2} degrees of freedom.
+
+Such a g gives here a d about 5\% too large with 10 participants and 1\% with 30
 
 A standardized difference between the change scores of two groups is not a
 within-group g. Enter it in \code{hedges_g_change}, with \code{cohen_d_change_type} (see

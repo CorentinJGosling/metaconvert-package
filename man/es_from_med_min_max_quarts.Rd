@@ -73,7 +73,7 @@ Ratio measures are on the log scale, such as \code{logor}. The column \code{info
 input used.
 
 \tabular{ll}{
-\code{natural effect size measure} \tab \cr
+\code{natural effect size measure} \tab None\cr
 \tab \cr
 \code{converted effect size measure} \tab MD + D + G\cr
 \tab OR + R + Z \cr
@@ -114,7 +114,7 @@ The SD is that of Wan et al. (2014) under both settings
 
 At small sizes, constants tabulated by Wan et al. (2014) replace the two denominators,
 up to 50 participants per group for the range and up to 201 for the quartiles. The
-quartile table is read as in \code{\link[=es_from_med_quarts]{es_from_med_quarts()}}.
+quartile table is used as in \code{\link[=es_from_med_quarts]{es_from_med_quarts()}}.
 
 When the range and the interquartile range of a group are both 0, its SD is 0. When both
 groups are in this case, the pooled SD is 0, and the row gives no standardized effect

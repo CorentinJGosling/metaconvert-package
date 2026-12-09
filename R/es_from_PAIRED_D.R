@@ -232,9 +232,13 @@
 #'
 #' @details
 #' The function reads a within-group Cohen's d reported by a study and returns a
-#' within-group Cohen's d (dw) and Hedges' g (gw). With the default hierarchy,
-#' [convert_df()] uses it only for a row that gives neither the pre-post means and SDs nor
-#' a paired t statistic.
+#' within-group Cohen's d (Dw) and Hedges' g (Gw). With the default hierarchy,
+#' [convert_df()] uses it only for a row where no other within-group statistic gives an
+#' estimate (the pre-post means with their dispersion, a mean change with its dispersion or
+#' its p-value, or a paired t statistic).
+#'
+#' In [convert_df()], a d of the opposite sign to the mean change of its group gives no
+#' effect size
 #'
 #' ## Two kinds of standard deviation
 #' Studies divide the mean change by the SD of the change or by an SD of the raw scores
@@ -263,13 +267,13 @@
 #' | `"raw_score"` | `"morris_dz"` | \eqn{d\_z = d / \sqrt{2(1 - r)}} | \eqn{1/n + d\_z^2/(2n)} |
 #'
 #' These are the variances of d under the default `smd_var = "borenstein"`, and the
-#' variance of g is \eqn{J^2} times that of d. [es_from_paired_t_single_group()] gives them
-#' under `smd_var = "hedges_olkin"`.
+#' variance of g is \eqn{J^2} times that of d. With `smd_var = "hedges_olkin"`, the variance
+#' of g takes g in place of d, as in [es_from_paired_t_single_group()].
 #'
 #' The pre-post correlation enters every case but the first, and 0.8 is used when
 #' `r_pre_post_exp` is missing. Run sensitivity analyses with other plausible values.
 #'
-#' A `"raw_score"` value is read as d_rm, whichever SD of the raw scores the study used.
+#' A `"raw_score"` value is taken as d_rm, whichever SD of the raw scores the study used.
 #' Its conversion to the change-score metric and its standard error are therefore exact
 #' only when the baseline and follow-up SDs are equal.
 #'
@@ -370,15 +374,19 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #'
 #' @details
 #' The function reads a within-group Hedges' g reported by a study and returns a
-#' within-group Cohen's d (dw) and Hedges' g (gw). The reported g is converted to a
+#' within-group Cohen's d (Dw) and Hedges' g (Gw). The reported g is converted to a
 #' Cohen's d, and the calculations of [es_from_paired_d_single_group()] are applied
 #' (Morris and DeShon, 2002)
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
 #'
+#' In [convert_df()], a g of the opposite sign to the mean change of its group gives no
+#' effect size
+#'
 #' The function assumes the correction of a within-group effect, on \eqn{n\_exp - 1}
-#' degrees of freedom. A study that entered the baseline and the follow-up as two
-#' independent groups corrected its g on \eqn{2 n\_exp - 2} degrees of freedom, and such a
-#' g gives here a d about 5% too large with 10 participants and 1% with 30.
+#' degrees of freedom. Some studies entered the baseline and the follow-up as two
+#' independent groups, and corrected their g on \eqn{2 n\_exp - 2} degrees of freedom.
+#'
+#' Such a g gives here a d about 5% too large with 10 participants and 1% with 30
 #'
 #' A standardized difference between the change scores of two groups is not a
 #' within-group g. Enter it in `hedges_g_change`, with `cohen_d_change_type` (see
@@ -472,6 +480,9 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #' The function reads the within-group Cohen's d that a study reports for each of two
 #' independent groups, and returns a Cohen's d (D) and a Hedges' g (G) comparing them. The
 #' odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
+#'
+#' In [convert_df()], a d of the opposite sign to the mean change of its group gives no
+#' effect size
 #'
 #' Each value is put on the standardizer requested by `pre_post_to_smd` (Morris and
 #' DeShon, 2002), as in [es_from_paired_d_single_group()]. The two are then subtracted,
@@ -584,10 +595,14 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #' (Morris and DeShon, 2002)
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
 #'
+#' In [convert_df()], a g of the opposite sign to the mean change of its group gives no
+#' effect size
+#'
 #' The function assumes the correction of a within-group effect, on \eqn{n - 1} degrees of
-#' freedom in each group. A study that entered the baseline and the follow-up of a group as
-#' two independent groups corrected its g on \eqn{2n - 2} degrees of freedom, and such a g
-#' gives here a d about 5% too large with 10 participants and 1% with 30.
+#' freedom in each group. Some studies entered the baseline and the follow-up of a group as
+#' two independent groups, and corrected their g on \eqn{2n - 2} degrees of freedom.
+#'
+#' Such a g gives here a d about 5% too large with 10 participants and 1% with 30
 #'
 #' A standardized difference between the change scores of two groups is not a
 #' within-group g. Enter it in `hedges_g_change`, with `cohen_d_change_type` (see

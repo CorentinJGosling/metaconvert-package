@@ -58,8 +58,8 @@ The function converts the two-sided p-value into a Student's t (Lipsey and Wilso
 then computes the effect sizes as \code{\link[=es_from_student_t]{es_from_student_t()}}
 \deqn{t = qt(\frac{pt\_bis\_r\_pval}{2}, df = n\_exp + n\_nexp - 2, lower.tail = FALSE)}
 
-The p-value has no direction, so the effect sizes are positive. Use
-\code{reverse_pt_bis_r_pval} to give the sign.
+The p-value has no direction, so the effect sizes are positive. Set
+\code{reverse_pt_bis_r_pval} to \code{TRUE} when the non-exposed group has the higher mean.
 }
 \examples{
 es_from_pt_bis_r_pval(pt_bis_r_pval = 0.2, n_exp = 121, n_nexp = 121)

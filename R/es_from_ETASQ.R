@@ -29,8 +29,8 @@
 #' ## One-way model only
 #' In a one-way ANOVA of two groups, eta-squared equals the partial eta-squared, so either
 #' label is correct here. A partial eta-squared from a factorial ANOVA has fewer error
-#' degrees of freedom and is defined on the residual SD of that model, so it would be
-#' overstated here.
+#' degrees of freedom and is defined on the residual SD of that model, so the effect size
+#' computed here from it would be too large.
 #'
 #' Use the group means and SDs instead, and for an ANCOVA use [es_from_etasq_adj()] with the
 #' partial form.
