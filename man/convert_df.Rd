@@ -48,26 +48,29 @@ convert_df(
 \item{x}{A data frame with one row per comparison and the columns of
 \code{\link[=data_extraction_sheet]{data_extraction_sheet()}}}
 
-\item{measure}{Effect size measure to estimate, one of the 23 listed in Details. Under the
-name of a ratio (\code{"or"}, \code{"rr"}, \code{"irr"}, \code{"hr"}), the effect size and its CI are on the
-natural scale, and under the name of its log (\code{"logor"}, \code{"logrr"}, \code{"logirr"},
-\code{"loghr"}) they are on the log scale. The standard error is that of the log under both
-names}
+\item{measure}{Effect size measure to estimate (one of the 23 listed in Details)
+
+Under \code{"or"}, \code{"rr"}, \code{"irr"} and \code{"hr"}, the effect size and its CI are on the
+natural scale, and under \code{"logor"}, \code{"logrr"}, \code{"logirr"} and \code{"loghr"} they are on
+the log scale. The standard error is that of the log under both names}
 
 \item{main_es}{If \code{TRUE} (the default), the function keeps one main effect size per
 row. If \code{FALSE}, every method that applies gives its own row}
 
 \item{es_selected}{Rule that chooses the main effect size of a row when several
-methods give one. \code{"auto"} (the default) and \code{"hierarchy"} take the first method
-of a hierarchy (see Details). \code{"minimum"} and \code{"maximum"} take the smallest or the
-largest effect size. As in the hierarchy, a Mann-Whitney test is used only on a row
-where no other method gives the effect size}
+methods give one. \code{"auto"} (the default) and \code{"hierarchy"} take the first method of
+a hierarchy (see Details)
+
+\code{"minimum"} and \code{"maximum"} take the smallest or the largest effect size. As in the
+hierarchy, a Mann-Whitney test is used only on a row where no other method gives the
+effect size}
 
 \item{selection_auto}{Built-in hierarchy that \code{es_selected = "auto"} uses for d, g
 and md, \code{"crude"} (the default), \code{"paired"} or \code{"adjusted"} (see Details)}
 
 \item{split_adjusted}{If \code{TRUE} (the default), crude and adjusted effect sizes are
-computed separately. If \code{FALSE}, the two kinds of input data are treated alike}
+computed separately. If \code{FALSE}, crude and adjusted input data are ranked in one
+hierarchy and each row gets one effect size}
 
 \item{format_adjusted}{Layout of crude and adjusted effect sizes when
 \code{split_adjusted = TRUE}. \code{"wide"} (the default) puts them in separate columns and
@@ -77,11 +80,13 @@ computed separately. If \code{FALSE}, the two kinds of input data are treated al
 \code{FALSE} only after reading them once}
 
 \item{max_asymmetry}{Largest asymmetry of a reported 95\% CI, in percent (default 50).
-The asymmetry of an interval is the difference between its two half-widths in percent
-of their mean (on the log scale for a ratio). An interval is flagged when it is more
-asymmetric than this tolerance and than the rounding of its printed values allows, but
-it is never modified. The intervals of a Cronbach's alpha, a McDonald's omega, an ICC,
-an SEM and an SDC are not checked, because their usual forms are asymmetric}
+The asymmetry of an interval is the difference between its two half-widths in
+percent of their mean (on the log scale for a ratio)
+
+An interval is flagged when it is more asymmetric than this tolerance and than the
+rounding of its printed values allows, but it is never modified. The intervals of a
+Cronbach's alpha, a McDonald's omega, an ICC, an SEM and an SDC are not checked,
+because their usual forms are asymmetric}
 
 \item{hierarchy}{Order of preference of the methods when \code{es_selected = "hierarchy"},
 as method names separated by \code{">"} (see Details). The names are those of the
@@ -97,18 +102,21 @@ as method names separated by \code{">"} (see Details). The names are those of th
 
 \item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
 \code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"transpose"}, \code{"grant"}
-or \code{"dipietrantonj"} (see \code{\link[=es_from_or_se]{es_from_or_se()}}). The default rebuilds the 2x2 table
-from the numbers of cases and controls, but in a case-control study the design
-sets these numbers. Use \code{"transpose"} for a rare outcome there, or \code{"grant"} with
-the risk among the non-exposed in \code{baseline_risk}}
+or \code{"dipietrantonj"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})
+
+The default rebuilds the 2x2 table from the numbers of cases and controls, but
+in a case-control study the design sets these numbers. Use \code{"transpose"} for a rare
+outcome there, or \code{"grant"} with the risk among the non-exposed in \code{baseline_risk}}
 
 \item{or_to_cor}{Formula that converts an odds ratio into a correlation, \code{"bonett"}
 (the default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{\link[=es_from_or_se]{es_from_or_se()}})}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
 correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
-\code{"lipsey_cooper"} a point-biserial one. Under \code{measure = "z"}, each gives the
-Fisher's z of its own correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
+\code{"lipsey_cooper"} a point-biserial one
+
+Under \code{measure = "z"}, each gives Fisher's z of its own correlation (see
+\code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
 \code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
@@ -118,24 +126,31 @@ from 50), but not that of the correlations.
 It has no effect under \code{smd_denom = "glass_robust"}}
 
 \item{smd_denom}{SD that standardizes a mean difference between two groups.
-\code{"pooled"} (the default) gives Cohen's d or Hedges' g, \code{"glass"} (also \code{"control"})
-the Glass's delta of the control group, and \code{"glass_robust"} (also
-\code{"control_robust"}) the same delta with a variance robust to unequal SDs. Only
-\code{\link[=es_from_means_sd]{es_from_means_sd()}}, \code{\link[=es_from_means_se]{es_from_means_se()}} and \code{\link[=es_from_means_ci]{es_from_means_ci()}} use it, and the
-other methods keep the pooled SD (with a message)}
+\code{"pooled"} (the default) gives Cohen's d or Hedges' g, and \code{"glass"} (also
+\code{"control"}) gives Glass's delta (the SD of the control group)
+
+\code{"glass_robust"} (also \code{"control_robust"}) gives the same delta with a variance
+robust to unequal SDs. Only \code{\link[=es_from_means_sd]{es_from_means_sd()}}, \code{\link[=es_from_means_se]{es_from_means_se()}} and
+\code{\link[=es_from_means_ci]{es_from_means_ci()}} use this option, and the other methods keep the pooled SD (with
+a message)}
 
 \item{pre_post_to_smd}{Formula that standardizes a pre-post change, \code{"bonett"} (the
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
-\code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}}). Mean changes, paired statistics, within-group d or g
-values and the statistics that compare the changes of two groups carry no separate
-pre and post SDs. For these rows, \code{"bonett"} and \code{"morris_dav"} are replaced by
-\code{"cooper"} (with a message)}
+\code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}})
+
+Mean changes, paired statistics, within-group d or g values and the statistics that
+compare the changes of two groups carry no separate pre and post SDs. For these rows,
+\code{"bonett"} and \code{"morris_dav"} are replaced by \code{"cooper"} (with a message)}
 
 \item{r_pre_post}{Pre-post correlation used for rows without \code{r_pre_post_exp} or
-\code{r_pre_post_nexp} (default 0.8). The standard errors of pre/post effect sizes depend
-on it (if the true correlation is 0.3, the default makes the variance about 68\% too
-small). Enter the correlations of the groups when they are known, or run a
-sensitivity analysis}
+\code{r_pre_post_nexp} (default 0.8)
+
+The standard errors of pre/post effect sizes depend on it, and so do the effect
+sizes of mean changes and paired statistics under the default \code{pre_post_to_smd}.
+With a true correlation of 0.3, the default makes the variance about 68\% too small
+
+Enter the correlations of the groups when they are known, or run a sensitivity
+analysis}
 
 \item{cor_to_smd}{Formula that converts a correlation into a standardized mean
 difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see
@@ -150,16 +165,18 @@ continuity correction of Yates (default \code{FALSE}). A column \code{yates_chis
 study by study, and rows left \code{NA} take this argument}
 
 \item{pool_sd}{Standardization of the pre/post means and the mean changes of two
-groups. With \code{FALSE} (the default), the change of each arm is divided by the SD of
-that arm before the difference. With \code{TRUE}, the difference is divided by one SD
-pooled across the arms (see Details)}
+groups (see Details)
+
+With \code{FALSE} (the default), the change of each group is divided by the SD of that
+group before the difference. With \code{TRUE}, the difference is divided by one SD pooled
+across the groups}
 
 \item{prop_to_es}{Scale of the analysis of a proportion, \code{"raw"} (the default),
 \code{"logit"} or \code{"freeman_tukey"} (see \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}})}
 
-\item{alpha_to_es}{Scale of the analysis of Cronbach's alpha. \code{"bonett"} (the
-default) analyses ln(1 - alpha) (Bonett, 2002), \code{"raw"} alpha itself, and
-\code{"hakstian_whalen"} the cube-root transform of most published reliability
+\item{alpha_to_es}{Scale of the analysis of Cronbach's alpha. \code{"bonett"} (the default)
+analyses ln(1 - alpha) (Bonett, 2002), \code{"raw"} alpha itself, and
+\code{"hakstian_whalen"} the cube-root transform used by most published reliability
 generalizations (see \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}})}
 
 \item{omega_to_es}{Scale of the analysis of McDonald's omega, \code{"bonett"} (the
@@ -167,60 +184,70 @@ default), \code{"raw"} or \code{"hakstian_whalen"} (see \code{\link[=es_from_ome
 
 \item{alpha_se_source}{Source of the standard error of an alpha reported without an
 SE or a CI. \code{"closed_form"} (the default) computes it from the sample size and the
-number of items, and \code{"reported"} leaves it \code{NA}, so the row is not pooled. The
-formula assumes normal items and gives too small an SE under a floor effect or on
-dichotomous items (see \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}})}
+number of items, and \code{"reported"} leaves it \code{NA}, so the row is not pooled
+
+The formula assumes normal items and gives too small an SE under a floor effect or
+on dichotomous items (see \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}})}
 
 \item{omega_se_source}{Source of the standard error of an omega reported without an
-SE or a CI. \code{"reported"} (the default) leaves it \code{NA}, so the row is not pooled.
+SE or a CI. \code{"reported"} (the default) leaves it \code{NA}, so the row is not pooled
+
 \code{"closed_form"} uses the formula of alpha, as published omega reliability
 generalizations do (see \code{\link[=es_from_omega]{es_from_omega()}})}
 
-\item{icc_to_es}{Scale of the analysis of an ICC, \code{"bonett"} (the default), \code{"raw"} or
-\code{"fisher_tf"} (see \code{\link[=es_from_icc]{es_from_icc()}}). Bhat and Beretvas (2026) found that the
-normalising transformation of Fisher (\code{"fisher_tf"}) gives the most accurate
-weights. It needs \code{n_measurements}}
+\item{icc_to_es}{Scale of the analysis of an ICC, \code{"bonett"} (the default), \code{"raw"}
+or \code{"fisher_tf"} (see \code{\link[=es_from_icc]{es_from_icc()}})
+
+Bhat and Beretvas (2026) found that the normalizing transformation of Fisher
+(\code{"fisher_tf"}) gives the most accurate weights. It needs \code{n_measurements}}
 
 \item{icc_agreement_se}{Standard error of an absolute-agreement ICC computed from the
-sample size and the number of measurements. \code{"compute"} (the default) returns it,
-and \code{"drop"} returns \code{NA}, so the row is excluded from the pool in a sensitivity
-analysis. This SE is too small when the raters differ systematically (more so as n
-grows, see \code{\link[=es_from_icc]{es_from_icc()}}). A reported SE or CI is kept either way, and consistency
-ICCs are not affected}
+sample size and the number of measurements. \code{"compute"} (the default) returns it, and
+\code{"drop"} returns \code{NA}, so the row is excluded from the pool in a sensitivity analysis
+
+This SE is too small when the raters differ systematically, and more so as n grows
+(see \code{\link[=es_from_icc]{es_from_icc()}}). A reported SE or CI is kept either way, and consistency ICCs
+are not affected}
 
 \item{sem_to_es}{Scale of the analysis under \code{measure = "sem"}. \code{"log"} (the default)
-analyses \eqn{\ln SEM + 1/(2 df)} with variance \eqn{1/(2 df)}, and \code{"raw"} the SEM
-itself, to reproduce pools computed on that scale (see \code{\link[=es_from_sem]{es_from_sem()}})}
+analyses \eqn{\ln SEM + 1/(2 df)}{ln(SEM) + 1/(2 df)} with variance 1/(2 df), and
+\code{"raw"} the SEM itself, to reproduce pools computed on that scale (see
+\code{\link[=es_from_sem]{es_from_sem()}})}
 
 \item{sem_df}{Degrees of freedom of the sampling variance of an SEM. \code{"n"} (the
-default) uses n - 1 and \code{"nk"} uses (n - 1)(k - 1). \code{"n"} gives a conservative SE on Likert
-items, but too small an SE on binary items that few respondents endorse. \code{"nk"} is
-exact only under the strict model of parallel normal items and gives too small an
-SE under a floor effect (see \code{\link[=es_from_sem]{es_from_sem()}})}
+default) uses n - 1 and \code{"nk"} uses (n - 1)(k - 1)
+
+\code{"n"} gives a conservative SE on Likert items, but too small an SE on
+binary items that few respondents endorse. \code{"nk"} is exact only under the strict
+model of parallel normal items and gives too small an SE under a floor effect (see
+\code{\link[=es_from_sem]{es_from_sem()}})}
 
 \item{med_to_mean}{Estimator of the mean of a group reported as a median with
-quartiles or a range. \code{"luo"} (the default) uses Luo et al. (2018). \code{"wan"} uses
-Wan et al. (2014), and Hozo et al. (2005) for a range. Under \code{"wan"} the mean from the
-five numbers keeps a fixed weight on the minimum and the maximum, so in large groups
-it is less precise than the mean from the quartiles (see
-\code{\link[=es_from_med_min_max_quarts]{es_from_med_min_max_quarts()}}). The SD is that of Wan et al. (2014) either way (see
-\code{\link[=es_from_med_quarts]{es_from_med_quarts()}})}
+quartiles or a range. \code{"luo"} (the default) uses Luo et al. (2018)
+
+\code{"wan"} uses Wan et al. (2014), and Hozo et al. (2005) for a range. Under \code{"wan"} the
+mean from the five numbers keeps a fixed weight on the minimum and the maximum, so in
+large groups it is less precise than the mean from the quartiles (see
+\code{\link[=es_from_med_min_max_quarts]{es_from_med_min_max_quarts()}})
+
+The SD is that of Wan et al. (2014) either way (see \code{\link[=es_from_med_quarts]{es_from_med_quarts()}})}
 
 \item{correct_inputs}{If \code{TRUE} (the default), invalid input values (a negative SD,
 inverted CI bounds...) are set to \code{NA} before the calculations. With \code{FALSE}, they
-are kept and flagged. An infinite value is never used in a calculation, whatever this
-setting}
+are kept and flagged
+
+An infinite value is never used in a calculation, whatever this setting}
 
 \item{flag_options}{Named list of thresholds of the quality flags (see
-\code{\link[=summary.metaConvert]{summary.metaConvert()}}). The options of the checks of the input data have an
-effect only here}
+\code{\link[=summary.metaConvert]{summary.metaConvert()}}). The options of its table "Checks of the input data" have
+an effect only here}
 }
 \value{
 The function returns an object of class \code{metaConvert}. It is a list with one data
-frame per calculation method of the requested measure.
+frame per calculation method.
 
-The list holds 93 data frames for the SMD, MD, correlation, OR and RR families, and
-down to two for hr, alpha, omega and icc.
+Under most measures the list has the 93 methods. Under dw, gw, mdw, sem, rp, zp,
+prop, hr, alpha, omega and icc it has only the methods of that measure (from 2 to 11).
 
 The columns of these data frames are described in \link{metaConvert-package}. Pass the
 object to \code{\link[=summary.metaConvert]{summary.metaConvert()}} to obtain one data frame ready for meta-analysis.
@@ -242,7 +269,7 @@ table...) has its calculation method, an \verb{es_from_*()} function. A row that
 several types of data can therefore give several estimates of one effect size.
 
 The hierarchy decides which estimate becomes the main effect size of the row (see
-"Hierarchy" below). The \code{info_used} column of \code{\link[=summary.metaConvert]{summary.metaConvert()}} names the
+"Hierarchy" below). The \code{info_used} column of \code{\link[=summary.metaConvert]{summary.metaConvert()}} gives the
 method behind each effect size.
 }
 
@@ -250,27 +277,27 @@ method behind each effect size.
 \enumerate{
 \item Cohen's d ("d")
 \item Hedges' g ("g")
-\item mean difference ("md")
-\item within-group Cohen's d ("dw")
-\item within-group Hedges' g ("gw")
-\item within-group mean difference ("mdw")
-\item (log) odds ratio ("or" and "logor")
-\item (log) risk ratio ("rr" and "logrr")
-\item (log) incidence rate ratio ("irr" and "logirr")
-\item (log) hazard ratio ("hr" and "loghr")
-\item correlation coefficient ("r")
+\item Mean difference ("md")
+\item Within-group Cohen's d ("dw")
+\item Within-group Hedges' g ("gw")
+\item Within-group mean difference ("mdw")
+\item Odds ratio, or its logarithm ("or" and "logor")
+\item Risk ratio, or its logarithm ("rr" and "logrr")
+\item Incidence rate ratio, or its logarithm ("irr" and "logirr")
+\item Hazard ratio, or its logarithm ("hr" and "loghr")
+\item Correlation coefficient ("r")
 \item Fisher's z of a correlation ("z")
-\item partial correlation coefficient ("rp")
+\item Partial correlation coefficient ("rp")
 \item Fisher's z of a partial correlation ("zp")
-\item log variability ratio ("logvr")
-\item log coefficient of variation ratio ("logcvr")
-\item number needed to treat ("nnt")
-\item risk difference ("rd")
-\item proportion ("prop")
+\item Log variability ratio ("logvr")
+\item Log coefficient of variation ratio ("logcvr")
+\item Number needed to treat ("nnt")
+\item Risk difference ("rd")
+\item Proportion of one group ("prop")
 \item Cronbach's alpha ("alpha")
 \item McDonald's omega ("omega")
-\item intraclass correlation coefficient ("icc")
-\item standard error of measurement ("sem"), pooled on the log scale (see
+\item Intraclass correlation coefficient ("icc")
+\item Standard error of measurement ("sem"), pooled on the log scale (see
 \code{\link[=es_from_sem]{es_from_sem()}} and \code{\link[=sem_backtransform]{sem_backtransform()}})
 }
 
@@ -286,9 +313,10 @@ standard error of zero and for asymmetric CIs. With \code{correct_inputs = TRUE}
 values are set to \code{NA}, and the \code{flags} column of \code{\link[=summary.metaConvert]{summary.metaConvert()}} reports
 every issue.
 
-A 2x2 table in which a group size is not the sum of its two cells is invalid. When the
-four cells are reported, a difference of at most 2 participants or 2\% of the group is
-accepted (the effect size is then computed from the cells and the row is flagged).
+A 2x2 table in which a group size is not the sum of its two cells is invalid, except
+for a difference of at most 2 participants (or 2\% of the group when that is larger)
+when the four cells are reported. Such a row is flagged and its effect size is
+computed from the cells.
 
 A row marked in the \code{discard} column (\code{TRUE}, 1 or "yes") is removed before the
 calculations (with a warning)
@@ -299,9 +327,9 @@ calculations (with a warning)
 A 2x2 table gives a tetrachoric correlation. It is the correlation between two
 continuous variables assumed to underlie the binary ones.
 
-Unlike phi, it does not depend on the margins of the table (Jacobs & Viechtbauer,
-2017). For variables that are truly binary (allocation, genotype, sex), use
-\code{measure = "logor"}, \code{"rr"} or \code{"rd"} instead.
+Phi depends on the margins of the table, and the tetrachoric correlation does not
+(Jacobs & Viechtbauer, 2017). For variables that are binary by nature (allocation,
+genotype, sex), use \code{measure = "or"}, \code{"rr"} or \code{"rd"} instead.
 }
 
 \subsection{Formulas chosen study by study}{
@@ -309,10 +337,11 @@ Unlike phi, it does not depend on the margins of the table (Jacobs & Viechtbauer
 The options \code{rr_to_or}, \code{or_to_rr}, \code{or_to_cor}, \code{smd_to_cor}, \code{smd_var},
 \code{smd_denom}, \code{pre_post_to_smd}, \code{cor_to_smd} and \code{unit_type} can also be columns of
 the dataset. A row left \code{NA} takes the argument, and a row with a value the function
-does not recognise gives no effect size (with a warning).
+does not recognize gives no effect size (with a warning).
 
 The other arguments apply to every row, except \code{yates_chisq}. A column named after
-one of them is ignored (with a warning).
+one of them is not used (a pre-post correlation that differs between studies goes in
+\code{r_pre_post_exp} and \code{r_pre_post_nexp}).
 }
 
 \subsection{Hierarchy}{
@@ -330,22 +359,22 @@ With \code{es_selected = "auto"}, the methods are ranked as follows
 \subsection{Crude SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="crude"})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item SMD value
+\item Cohen's d or Hedges' g
 \item Means at post-test
-\item ANOVA/Student's t-test/point biserial correlation statistics
+\item Student's t, F of an ANOVA, point-biserial correlation or eta-squared
 \item Linear regression estimates
-\item Mean difference values
-\item Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
-range
+\item Mean difference (with its SD, SE, CI or p-value)
+\item Median with quartiles or range (the five numbers first, then the quartiles, then the
+range)
 \item Post-test means extracted from a plot
-\item Pre-test+post-test means
-\item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-\item Mean change values, then the t or F, the difference of the mean changes, and the d or
-g comparing the changes of the two groups
-\item Odds ratio value
-\item Contingency table
-\item Correlation coefficients
-\item Phi/chi-square value
+\item Means at pre-test and post-test
+\item Paired t or F, and within-group d or g reported by the study
+\item Mean changes, then the t or F, the difference of the mean changes, and the d or g
+that compare the changes of the two groups
+\item Odds ratio
+\item 2x2 table
+\item Pearson or Spearman correlation coefficient, or its Fisher's z
+\item Phi or chi-square
 \item Adjusted (ANCOVA) estimates
 \item Adjusted effect size entered in \code{user_es_adj}
 \item Mann-Whitney test statistics, then those of such a test on the changes (no mean
@@ -356,23 +385,23 @@ difference)
 \subsection{Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item Pre-test+post-test means
-\item Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-\item Mean change values, then the t or F, the difference of the mean changes, and the d or
-g comparing the changes of the two groups
-\item SMD value
+\item Means at pre-test and post-test
+\item Paired t or F, and within-group d or g reported by the study
+\item Mean changes, then the t or F, the difference of the mean changes, and the d or g
+that compare the changes of the two groups
+\item Cohen's d or Hedges' g
 \item Means at post-test
-\item ANOVA/Student's t-test/point biserial correlation
+\item Student's t, F of an ANOVA, point-biserial correlation or eta-squared
 \item Linear regression estimates
-\item Mean difference values
-\item Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
-range
+\item Mean difference (with its SD, SE, CI or p-value)
+\item Median with quartiles or range (the five numbers first, then the quartiles, then the
+range)
 \item Post-test means extracted from a plot
 \item Adjusted (ANCOVA) estimates and the adjusted effect size entered in \code{user_es_adj}
-\item Odds ratio value
-\item Contingency table
-\item Correlation coefficients
-\item Phi/chi-square value
+\item Odds ratio
+\item 2x2 table
+\item Pearson or Spearman correlation coefficient, or its Fisher's z
+\item Phi or chi-square
 \item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
 }
@@ -381,14 +410,14 @@ difference)
 \subsection{Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})}{
 \enumerate{
 \item Adjusted effect size entered in \code{user_es_adj}
-\item Adjusted SMD value
+\item Adjusted Cohen's d
 \item Estimated marginal means from ANCOVA, with a standard deviation
 \item Adjusted mean difference from ANCOVA, with the residual standard deviation
 \item Estimated marginal means from ANCOVA, with a standard error or a confidence interval
 \item F- or t-test value (or partial eta-squared) from ANCOVA
 \item Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 \item Estimated marginal means from ANCOVA extracted from a plot
-\item Then the crude inputs, in the order of the crude hierarchy (its items 1 to 15)
+\item The crude inputs, in the order of the crude hierarchy (its items 1 to 15)
 \item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
 }
@@ -399,19 +428,19 @@ is unbalanced between the groups, this recovery shrinks the effect size and its
 standard error (Lai & Kelley, 2012).
 }
 
-\subsection{Odds Ratio (\code{measure=c("or")})}{
+\subsection{Odds ratio (\code{measure=c("or")})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item Odds ratio value
-\item Contingency table
-\item Risk ratio values
-\item Risk difference values (with the baseline risk)
-\item Phi/chi-square value
-\item Correlation coefficients
+\item Odds ratio
+\item 2x2 table
+\item Risk ratio
+\item Risk difference (with the baseline risk)
+\item Phi or chi-square
+\item Pearson or Spearman correlation coefficient, or its Fisher's z
 \item Post-test inputs of the crude SMD hierarchy (its items 2 to 8)
 \item Adjusted effect size entered in \code{user_es_adj}
-\item Pre-test+post-test means, paired statistics and within-group d or g values
-reported by the study, and mean changes (items 9 to 11 of the crude SMD
+\item Means at pre-test and post-test, paired statistics and within-group d or g reported
+by the study, and mean changes (items 9 to 11 of the crude SMD
 hierarchy)
 \item Adjusted (ANCOVA) estimates
 \item Mann-Whitney test statistics, then those of such a test on the changes
@@ -421,14 +450,14 @@ The inputs of items 8, 10, 11 and 12 give an odds ratio through their standardiz
 mean difference.
 }
 
-\subsection{Risk Ratio (\code{measure=c("rr")})}{
+\subsection{Risk ratio (\code{measure=c("rr")})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item Risk ratio values
-\item Contingency table
-\item Odds ratio values
-\item Risk difference values (with the baseline risk)
-\item Phi/chi-square value
+\item Risk ratio
+\item 2x2 table
+\item Odds ratio
+\item Risk difference (with the baseline risk)
+\item Phi or chi-square
 \item Adjusted effect size entered in \code{user_es_adj}
 }
 }
@@ -444,22 +473,22 @@ mean difference.
 \subsection{Correlation (\code{measure=c("r", "z")})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item Correlation coefficients
-\item Contingency table
-\item Odds ratio value
-\item Phi/chi-square value
-\item SMD value
+\item Pearson or Spearman correlation coefficient, or its Fisher's z
+\item 2x2 table
+\item Odds ratio
+\item Phi or chi-square
+\item Cohen's d or Hedges' g
 \item Means at post-test
-\item ANOVA/Student's t-test/point biserial correlation
+\item Student's t, F of an ANOVA, point-biserial correlation or eta-squared
 \item Linear regression estimates
-\item Mean difference values
-\item Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
-range
+\item Mean difference (with its SD, SE, CI or p-value)
+\item Median with quartiles or range (the five numbers first, then the quartiles, then the
+range)
 \item Post-test means extracted from a plot
-\item Pre-test+post-test means
-\item Paired ANOVA/t-test, and within-group d or g values reported by the study
-\item Mean change values, then the t or F, the difference of the mean changes, and the d or
-g comparing the changes of the two groups
+\item Means at pre-test and post-test
+\item Paired t or F, and within-group d or g reported by the study
+\item Mean changes, then the t or F, the difference of the mean changes, and the d or g
+that compare the changes of the two groups
 \item Adjusted effect size entered in \code{user_es_adj}
 \item Adjusted (ANCOVA) estimates
 \item Mann-Whitney test statistics, then those of such a test on the changes
@@ -469,22 +498,17 @@ g comparing the changes of the two groups
 \subsection{Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item Pre-test+post-test means of the group
-\item Mean change values of the group
+\item Means at pre-test and post-test of the group
+\item Mean changes of the group
 \item Paired t-test statistic of the group (no mean difference)
 \item Within-group d or g value reported by the study (no mean difference)
 }
-
-When a row gives both the pre-test and post-test means and the mean changes, the mean
-changes come first under md and mdw, and under d, g, dw and gw when the standardizer is
-\code{"morris_dz"}, because their standard error needs no pre-post correlation. These orders
-also rank the methods a user hierarchy does not name.
 }
 
 \subsection{Variability ratios (\code{measure=c("logvr", "logcvr")})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item means/variability indices (SD, SE or 95\% CI of the mean of each arm) at post-test
+\item Means at post-test with the SD, SE or 95\% CI of each group
 \item Adjusted effect size entered in \code{user_es_adj}
 }
 
@@ -494,13 +518,13 @@ No other input (a pooled SD, figure error bars, medians) is used by these method
 \subsection{Number needed to treat (\code{measure=c("nnt")})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item Risk difference values
-\item Contingency table
-\item Odds ratio values
-\item Risk ratio values
-\item Incidence rate ratio, giving a person-time NNT (the control rate is taken from the
+\item Risk difference
+\item 2x2 table
+\item Odds ratio
+\item Risk ratio
+\item Number of cases and disease-free observation time, giving a person-time NNT (the control rate is taken from the
 sample when \code{baseline_rate} is not given)
-\item Phi/chi-square value
+\item Phi or chi-square
 \item Adjusted effect size entered in \code{user_es_adj}
 }
 
@@ -512,14 +536,14 @@ pooled estimate into an NNT (Deeks, 2002, and chapter 15 of the Cochrane Handboo
 \subsection{Risk difference (\code{measure=c("rd")})}{
 \enumerate{
 \item Effect size entered in \code{user_es_crude}
-\item Risk difference values
-\item Contingency table
-\item Odds ratio values
-\item Risk ratio values
-\item Incidence rate ratio, giving an incidence rate difference in events per
+\item Risk difference
+\item 2x2 table
+\item Odds ratio
+\item Risk ratio
+\item Number of cases and disease-free observation time, giving an incidence rate difference in events per
 person-time (the control rate is taken from the sample when \code{baseline_rate} is not
 given)
-\item Phi/chi-square value
+\item Phi or chi-square
 \item Adjusted effect size entered in \code{user_es_adj}
 }
 }
@@ -558,6 +582,13 @@ Under alpha, omega and icc, the value entered in \code{user_es_crude} comes befo
 coefficient of the study. Under hr, \code{user_es_crude} comes before \code{user_es_adj}.
 }
 
+\subsection{Mean changes before pre/post means}{
+
+When a row gives both the pre-test and post-test means and the mean changes, the mean
+changes come first under md and mdw, and under d, g, dw and gw when the standardizer
+is \code{"morris_dz"}. Their standard error then needs no pre-post correlation.
+}
+
 }
 
 \subsection{Hierarchy given by the user}{
@@ -567,20 +598,23 @@ preference, separated by \code{">"}. For example, \code{"2x2 > or_se > phi"} use
 first, then the odds ratio and its SE, then phi.
 
 When no listed method can estimate the measure for a row, the function tries the
-other methods
+other methods in the order of the built-in hierarchy (the crude one for d, g and md)
 }
 
 }
 
 \subsection{Standardizing SD of two groups (\code{pool_sd})}{
 
-\code{pool_sd = FALSE} standardizes each arm by its own SD, with no assumption on the two
-SDs. Under \code{pre_post_to_smd = "bonett"} it is the \eqn{d_{ppc1}} of Morris (2008), from
-Becker (1988).
+With \code{pool_sd = FALSE}, each group is standardized by its own SD, and nothing is
+assumed about the two SDs. Under \code{pre_post_to_smd = "bonett"}, this is the
+\eqn{d_{ppc1}}{d_ppc1} of Morris (2008), from Becker (1988).
 
-\code{pool_sd = TRUE} uses one SD pooled across the arms and assumes equal true SDs in the
-two arms, as randomization implies at baseline. Under \code{"bonett"} it is his
-\eqn{d_{ppc2}}, and Morris recommends it because it is more efficient.
+With \code{pool_sd = TRUE}, one SD pooled across the groups standardizes the difference.
+This assumes that the two groups have equal true SDs, because randomization makes them
+equal at baseline.
+
+Under \code{"bonett"}, this is the \eqn{d_{ppc2}}{d_ppc2} of Morris (2008), who recommends
+it because it is more efficient.
 
 A statistic that compares the changes of the two groups (a t or F, a difference of the
 mean changes, a d or g, or a Mann-Whitney test) does not carry the SD of each group. Its
@@ -594,8 +628,8 @@ When a study reports an SD for some means and an SE or a CI for others, the SD o
 mean is taken from what it reports. The SD comes first, then the SE times the square
 root of the group size, then the CI.
 
-The \code{info_used} column then names the method of the least direct kind used, such as
-\code{means_se_pre_post} when an SE was converted
+The \code{info_used} column then gives the method of the least direct dispersion used (for
+example \code{means_se_pre_post} when an SE was converted)
 
 The group sizes are those this method uses. For two groups, a method from SEs takes a
 missing group size from \code{n_sample} minus the other group (when at least two
@@ -604,19 +638,20 @@ participants are left), and a method from CIs needs both sizes.
 
 \subsection{Within-group d or g reported by a study}{
 
-Enter such a value in \code{paired_d_exp} or \code{paired_g_exp}, with \code{paired_d_type}. Its
-value is \code{"change_score"} for a value standardized by the SD of the change and
+Enter such a value in \code{paired_d_exp} or \code{paired_g_exp}, with \code{paired_d_type}. This
+column takes \code{"change_score"} for a value standardized by the SD of the change and
 \code{"raw_score"} for one standardized by an SD of the raw scores.
 
-The two readings differ by 37\% at a pre-post correlation of 0.8, so the type has no
-default. See \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} and \code{\link[=es_from_paired_d]{es_from_paired_d()}}.
+The two types give values that differ by 37\% at a pre-post correlation of 0.8, so
+\code{paired_d_type} has no default. See \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}} and
+\code{\link[=es_from_paired_d]{es_from_paired_d()}}.
 
-The \code{cohen_d} and \code{hedges_g} columns hold effect sizes between two groups and are
+The \code{cohen_d} and \code{hedges_g} columns contain effect sizes between two groups and are
 not used under dw, gw and mdw
 }
 }
 \examples{
-# df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+# df.haza contains unsigned statistics, hence the reminder about the reverse_* columns,
 # and three rows that the input checks flag as invalid (see ?df.haza)
 res <- convert_df(df.haza,
   measure = "g",

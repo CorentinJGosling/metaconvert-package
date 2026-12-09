@@ -346,7 +346,10 @@ test_that("jD-08: the package page describes what data_extraction_sheet() return
   skip_if(is.null(rox), "no R sources in an installed package")
   expect_false(grepl("file with every available column", rox, fixed = TRUE))
   expect_false(grepl("lists every column the package recognises", rox, fixed = TRUE))
-  expect_true(grepl("measure = \"all\"} it gives every column", rox, fixed = TRUE))
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zA-07): the package page is written
+  # in markdown, so the code is in backticks and the sentence is read on the joined lines
+  expect_true(grepl("With `measure = \"all\"` it gives every column",
+                    gsub("\\s+", " ", gsub("\n#'\\s?", " ", rox)), fixed = TRUE))
   # what the page says: the default is a data frame of the columns of one measure, and
   # measure = "all" gives more columns
   d <- data_extraction_sheet()

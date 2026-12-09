@@ -7,17 +7,17 @@
 \method{print}{metaConvert_formulas}(x, ...)
 }
 \arguments{
-\item{x}{an object of class \dQuote{metaConvert_formulas}}
+\item{x}{An object of class \dQuote{metaConvert_formulas}}
 
-\item{...}{not used.}
+\item{...}{Not used}
 }
 \value{
-\code{x}, invisibly. Called for its printed output.
+\code{x}, invisibly
 }
 \description{
 Print the sensitivity of effect sizes to the conversion formulas
 }
 \details{
 Prints the first 40 rows of the table, then the ten comparisons most sensitive
-to the choice of conversion formula (the \code{"summary"} attribute).
+to the choice of conversion formula (the \code{"summary"} attribute)
 }

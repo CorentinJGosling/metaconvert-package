@@ -1,30 +1,31 @@
 #' Create a data extraction sheet
 #'
 #' Creates an empty data extraction sheet with the column names that [convert_df()]
-#' recognises, and a description of what to enter in each. Fill
+#' recognizes, and a description of what to enter in each. Fill
 #' in one row per comparison, then pass the sheet to [convert_df()].
 #'
 #' @param name Name of the file to create, without its extension (default
 #'   `"mcv_data_extraction"`). It is ignored when `extension = "data.frame"`
-#' @param measure Target effect size measure. One of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" to obtain every column. Default is "d".
-#' @param extension `"data.frame"` (default) returns the sheet in R. A file
-#'   extension, such as `".xlsx"`, `".csv"` or `".txt"`, writes the sheet to a file
-#'   of that format in the working directory. See Details.
+#' @param measure Effect size measure of the sheet, one of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" for every column (default "d")
+#' @param extension `"data.frame"` (the default) returns the sheet in R. `".xlsx"`,
+#'   `".csv"` or `".txt"` writes it to a file of that format in the working directory
+#'   (see Details)
 #' @param type_of_measure Input data to include. `"natural"` (the default) includes the input
 #'   data from which `measure` is estimated directly, and `"natural+converted"` also those
 #'   that metaConvert converts into `measure`, such as a 2x2 table or an odds ratio for
 #'   `measure = "d"`
-#' @param verbose Whether to print the location of the file created (default `TRUE`)
+#' @param verbose If `TRUE` (the default), the function prints the location of the file
+#'   it creates
 #'
 #' @details
-#' With a specific measure, such as `measure = "g"`, the sheet holds only the columns most
-#' often used to estimate it. A sheet for `measure = "d"`, for example, has no columns for a
+#' With a specific measure, such as `measure = "g"`, the sheet contains only the columns of
+#' the methods that estimate this measure directly. A sheet for `measure = "d"`, for example, has no columns for a
 #' 2x2 table, because [convert_df()] converts such a table into a d only through the odds
 #' ratio it estimates.
 #'
 #' Use `type_of_measure = "natural+converted"` to include such columns, and `measure = "all"`
-#' to obtain every column. The sheet is designed to be used with the tables of input data for
-#' each measure (<https://metaconvert.org/input.html>).
+#' to obtain every column. Use the sheet with the tables of input data of each measure at
+#' <https://metaconvert.org/input.html>.
 #'
 #' ## Extension
 #' With the default `extension = "data.frame"`, the sheet is returned in R and no file is
@@ -1068,28 +1069,33 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 #'   `"mcv_input_data"`). It is ignored when `extension = "data.frame"`
 #' @param measure Effect size measure of the input data to list, `"all"` (the default),
 #'   `"d"`, `"g"`, `"md"`, `"or"`, `"rr"`, `"nnt"`, `"r"`, `"z"`, `"irr"`, `"logvr"` or
-#'   `"logcvr"`. The table is built from the hierarchy of `measure = "d"` and does not cover
-#'   the twelve other measures. These are the within-group measures (dw, gw, mdw), the
-#'   partial correlations (rp, zp), the hazard ratio, the risk difference and the
-#'   psychometric measures (prop, alpha, omega, icc, sem), for which
-#'   [data_extraction_sheet()] serves
-#' @param extension `"data.frame"` (default) returns the table in R. A file
-#'   extension, such as `".xlsx"`, `".csv"` or `".txt"`, writes the table to a file
-#'   of that format in the working directory. See Details.
+#'   `"logcvr"`
+#'
+#'   The table is built from the hierarchy of `measure = "d"`, so it does not list the
+#'   input data of the within-group measures (dw, gw, mdw), the partial correlations (rp,
+#'   zp), the hazard ratio and the psychometric measures (prop, alpha, omega, icc, sem).
+#'   [data_extraction_sheet()] gives their columns, and the input data of a risk
+#'   difference are those listed under `"nnt"`
+#' @param extension `"data.frame"` (the default) returns the table in R. `".xlsx"`,
+#'   `".csv"` or `".txt"` writes it to a file of that format in the working directory
+#'   (see Details)
 #' @param type_of_measure Input data to include. `"natural"` (the default) includes the input
 #'   data from which `measure` is estimated directly, and `"natural+converted"` also those
 #'   that metaConvert converts into `measure`. With `measure = "all"` every type of input
 #'   data is listed under both settings
-#' @param verbose Whether to print the location of the file created (default `TRUE`)
+#' @param verbose If `TRUE` (the default), the function prints the location of the file
+#'   it creates
 #'
 #' @details
-#' Each row of the table is one type of input data. The table is designed to be used with
-#' the tables at <https://metaconvert.org/input.html>. These give the exact combination of
-#' input data that each method requires.
+#' Each row of the table is one type of input data.
 #'
-#' A median with quartiles or a range, and an odds ratio without its standard error, are
-#' converted into every measure they give. For a single measure they are therefore listed
-#' only under `type_of_measure = "natural+converted"`.
+#' Use the table with the tables at <https://metaconvert.org/input.html>. These give the
+#' exact combination of input data that each method requires.
+#'
+#' A median with quartiles or a range, and an odds ratio without its standard error, give
+#' every measure through a conversion, so the table gives them no natural measure. For a
+#' single measure they are therefore listed only under
+#' `type_of_measure = "natural+converted"`.
 #'
 #' ## Extension
 #' With the default `extension = "data.frame"`, the table is returned in R and no file is
@@ -1098,15 +1104,20 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 #' you give another `name`.
 #'
 #' @return
-#' With `extension = "data.frame"`, a data frame with one row per type of input
-#' data, giving its name in the hierarchy (`hierarch_name`, the name to use in the
-#' `hierarchy` argument of [convert_df()]), a description (`name_input_data`), the
-#' card of <https://metaconvert.org/input.html> that lists it
-#' (`list_input_data`), the R function that uses it (`corresponding_R_function`),
-#' the measures it estimates directly or by conversion
-#' (`natural_effect_size_measure`, `converted_effect_size_measure`) and whether it
-#' is adjusted input data (`adjusted_input_data`). With another extension, the
-#' table is written to a file in the working directory.
+#' With `extension = "data.frame"`, a data frame with one row per type of input data and
+#' these columns
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `hierarch_name` | Name of the method in the hierarchy (the name to use in the `hierarchy` argument of [convert_df()]) |
+#' | `name_input_data` | Description of the input data |
+#' | `list_input_data` | Card of <https://metaconvert.org/input.html> that lists it |
+#' | `corresponding_R_function` | R function that uses it |
+#' | `natural_effect_size_measure` | Measures it estimates directly |
+#' | `converted_effect_size_measure` | Measures it gives by conversion |
+#' | `adjusted_input_data` | Whether it is adjusted input data |
+#'
+#' With another extension, the table is written to a file in the working directory.
 #'
 #' @md
 #'

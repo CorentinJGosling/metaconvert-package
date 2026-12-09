@@ -7,16 +7,14 @@
 \method{print}{metaConvert}(x, digits = 3, ...)
 }
 \arguments{
-\item{x}{an object of class \dQuote{metaConvert}}
+\item{x}{An object of class \dQuote{metaConvert}}
 
-\item{digits}{number of decimal places in the printed summary columns (default 3),
-passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}.}
+\item{digits}{Number of decimals passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}} (default 3)}
 
-\item{...}{further arguments passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}.}
+\item{...}{Other arguments passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}}
 }
 \value{
-\code{x}, invisibly. The function prints the summary of
-\code{\link{summary.metaConvert}}.
+\code{x}, invisibly
 }
 \description{
 Print a summary of a \dQuote{metaConvert} object
@@ -26,7 +24,7 @@ Prints the data frame returned by \code{\link[=summary.metaConvert]{summary.meta
 }
 \examples{
 ### print the results of an object of class metaConvert
-# (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+# (df.haza contains unsigned statistics, hence the reminder about the reverse_* columns,
 # and three rows that the input checks flag as invalid: see ?df.haza)
 convert_df(df.haza, measure = "g")
 }

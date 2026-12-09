@@ -477,7 +477,9 @@ test_that("eH-01: the page of summary() says the rule of a value of no kind hold
   # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the rule moved from
   # the table cell to a subsection, so it is read on the roxygen lines joined
   src <- gsub("\\s+", " ", paste(sub("^#'\\s?", "", readLines(f, warn = FALSE)), collapse = " "))
-  expect_match(src, "On a row with estimates of different kinds, an effect entered by the user that no method of the row reproduces is reported only when it disagrees with every kind of estimate of the row",
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zA-44): "kind" became
+  # "estimates that measure different things" and "each set of estimates"
+  expect_match(src, "On a row with estimates that measure different things, an effect entered by the user that no method of the row reproduces is flagged only when it disagrees with each set of estimates of the row",
                fixed = TRUE)
   expect_match(src, "Estimates computed at the default pre-post correlation are left out of that comparison",
                fixed = TRUE)

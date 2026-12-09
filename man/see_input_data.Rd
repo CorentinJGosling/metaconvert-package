@@ -16,11 +16,13 @@ see_input_data(
 \arguments{
 \item{measure}{Effect size measure of the input data to list, \code{"all"} (the default),
 \code{"d"}, \code{"g"}, \code{"md"}, \code{"or"}, \code{"rr"}, \code{"nnt"}, \code{"r"}, \code{"z"}, \code{"irr"}, \code{"logvr"} or
-\code{"logcvr"}. The table is built from the hierarchy of \code{measure = "d"} and does not cover
-the twelve other measures. These are the within-group measures (dw, gw, mdw), the
-partial correlations (rp, zp), the hazard ratio, the risk difference and the
-psychometric measures (prop, alpha, omega, icc, sem), for which
-\code{\link[=data_extraction_sheet]{data_extraction_sheet()}} serves}
+\code{"logcvr"}
+
+The table is built from the hierarchy of \code{measure = "d"}, so it does not list the
+input data of the within-group measures (dw, gw, mdw), the partial correlations (rp,
+zp), the hazard ratio and the psychometric measures (prop, alpha, omega, icc, sem).
+\code{\link[=data_extraction_sheet]{data_extraction_sheet()}} gives their columns, and the input data of a risk
+difference are those listed under \code{"nnt"}}
 
 \item{type_of_measure}{Input data to include. \code{"natural"} (the default) includes the input
 data from which \code{measure} is estimated directly, and \code{"natural+converted"} also those
@@ -30,35 +32,43 @@ data is listed under both settings}
 \item{name}{Name of the file to create, without its extension (default
 \code{"mcv_input_data"}). It is ignored when \code{extension = "data.frame"}}
 
-\item{extension}{\code{"data.frame"} (default) returns the table in R. A file
-extension, such as \code{".xlsx"}, \code{".csv"} or \code{".txt"}, writes the table to a file
-of that format in the working directory. See Details.}
+\item{extension}{\code{"data.frame"} (the default) returns the table in R. \code{".xlsx"},
+\code{".csv"} or \code{".txt"} writes it to a file of that format in the working directory
+(see Details)}
 
-\item{verbose}{Whether to print the location of the file created (default \code{TRUE})}
+\item{verbose}{If \code{TRUE} (the default), the function prints the location of the file
+it creates}
 }
 \value{
-With \code{extension = "data.frame"}, a data frame with one row per type of input
-data, giving its name in the hierarchy (\code{hierarch_name}, the name to use in the
-\code{hierarchy} argument of \code{\link[=convert_df]{convert_df()}}), a description (\code{name_input_data}), the
-card of \url{https://metaconvert.org/input.html} that lists it
-(\code{list_input_data}), the R function that uses it (\code{corresponding_R_function}),
-the measures it estimates directly or by conversion
-(\code{natural_effect_size_measure}, \code{converted_effect_size_measure}) and whether it
-is adjusted input data (\code{adjusted_input_data}). With another extension, the
-table is written to a file in the working directory.
+With \code{extension = "data.frame"}, a data frame with one row per type of input data and
+these columns\tabular{ll}{
+   Column \tab Content \cr
+   \code{hierarch_name} \tab Name of the method in the hierarchy (the name to use in the \code{hierarchy} argument of \code{\link[=convert_df]{convert_df()}}) \cr
+   \code{name_input_data} \tab Description of the input data \cr
+   \code{list_input_data} \tab Card of \url{https://metaconvert.org/input.html} that lists it \cr
+   \code{corresponding_R_function} \tab R function that uses it \cr
+   \code{natural_effect_size_measure} \tab Measures it estimates directly \cr
+   \code{converted_effect_size_measure} \tab Measures it gives by conversion \cr
+   \code{adjusted_input_data} \tab Whether it is adjusted input data \cr
+}
+
+
+With another extension, the table is written to a file in the working directory.
 }
 \description{
 Lists the types of input data that \code{\link[=convert_df]{convert_df()}} can use and the effect size
 measures estimated or converted from each.
 }
 \details{
-Each row of the table is one type of input data. The table is designed to be used with
-the tables at \url{https://metaconvert.org/input.html}. These give the exact combination of
-input data that each method requires.
+Each row of the table is one type of input data.
 
-A median with quartiles or a range, and an odds ratio without its standard error, are
-converted into every measure they give. For a single measure they are therefore listed
-only under \code{type_of_measure = "natural+converted"}.
+Use the table with the tables at \url{https://metaconvert.org/input.html}. These give the
+exact combination of input data that each method requires.
+
+A median with quartiles or a range, and an odds ratio without its standard error, give
+every measure through a conversion, so the table gives them no natural measure. For a
+single measure they are therefore listed only under
+\code{type_of_measure = "natural+converted"}.
 \subsection{Extension}{
 
 With the default \code{extension = "data.frame"}, the table is returned in R and no file is

@@ -7,22 +7,23 @@
 \method{as.data.frame}{metaConvert}(x, ...)
 }
 \arguments{
-\item{x}{an object of class \dQuote{metaConvert}}
+\item{x}{An object of class \dQuote{metaConvert}}
 
-\item{...}{other arguments passed to \code{\link{summary.metaConvert}}}
+\item{...}{Other arguments passed to \code{\link[=summary.metaConvert]{summary.metaConvert()}}}
 }
 \value{
-A dataframe containing the effect size results, diagnostics, and all input data columns.
+The data frame of \code{\link[=summary.metaConvert]{summary.metaConvert()}} (effect sizes, quality flags and guidance,
+and the input columns with \code{include_raw = TRUE})
 }
 \description{
 Convert a \dQuote{metaConvert} object into a data frame
 }
 \details{
-Convenience wrapper around \code{summary.metaConvert(x, ...)}.
+Calls \code{summary.metaConvert(x, ...)} and returns its data frame
 }
 \examples{
 ### get the full output as a dataframe
-# (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+# (df.haza contains unsigned statistics, hence the reminder about the reverse_* columns,
 # and three rows that the input checks flag as invalid: see ?df.haza)
 as.data.frame(convert_df(df.haza, measure = "g"))
 }

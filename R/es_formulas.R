@@ -665,14 +665,14 @@ es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
 
 #' Print the sensitivity of effect sizes to the conversion formulas
 #'
-#' @param x an object of class \dQuote{metaConvert_formulas}
-#' @param ... not used.
+#' @param x An object of class \dQuote{metaConvert_formulas}
+#' @param ... Not used
 #'
 #' @details
 #' Prints the first 40 rows of the table, then the ten comparisons most sensitive
-#' to the choice of conversion formula (the `"summary"` attribute).
+#' to the choice of conversion formula (the `"summary"` attribute)
 #'
-#' @return \code{x}, invisibly. Called for its printed output.
+#' @return `x`, invisibly
 #'
 #' @exportS3Method
 #'

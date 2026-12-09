@@ -12,7 +12,7 @@
 - Improved the checks comparing the effect sizes that different methods give for one row
 - Improved the guidance of summary() for rows where adding columns would give no estimate
 - Rewrote the help pages and the Psychometrics vignette in plainer language
-- Conversion functions called directly now refuse numbers given as text or factors
+- Changed the conversion functions called directly to refuse numbers given as text or factors
 
 # metaConvert 2.0.1
 - Added McDonald's omega, the standard error of measurement and functions for reliability meta-analyses
