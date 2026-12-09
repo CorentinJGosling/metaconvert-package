@@ -2583,6 +2583,31 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   if (length(.shadowed)) {
     names(x)[match(paste0(".mcv_set_aside_", .shadowed), names(x))] <- .shadowed
   }
+  # A paired t, or a within-group d or g, whose sign contradicts the mean change of the same group
+  # (2.0.3, lot 3, uC-01, decided by the maintainer on 2026-12-07): t = change / SE with SE > 0, so
+  # one of the two is wrong, and the routes of the statistic give nothing on the row. The data are
+  # kept. The row is named below, where the route gave the measure requested before.
+  .psc <- .paired_sign_conflicts(x)
+  if (nrow(.psc)) {
+    .psc_blank <- function(fr, stem, groups) {
+      sel <- .psc[.psc$col %in% paste0(stem, "_", groups), , drop = FALSE]
+      if (!nrow(sel)) return(fr)
+      gave <- .frame_gives(fr, measure)
+      cols <- rep("", nrow(fr))
+      rows <- unique(sel$row)
+      for (i in rows) cols[i] <- paste(sel$col[sel$row == i], collapse = " + ")
+      for (nm in setdiff(names(fr), "info_used")) fr[[nm]][rows] <- NA
+      attr(fr, "paired_sign_conflict") <- cols
+      attr(fr, "paired_sign_gave") <- gave
+      fr
+    }
+    es_paired_t <- .psc_blank(es_paired_t, "paired_t", c("exp", "nexp"))
+    es_paired_t_sg <- .psc_blank(es_paired_t_sg, "paired_t", "exp")
+    es_paired_d <- .psc_blank(es_paired_d, "paired_d", c("exp", "nexp"))
+    es_paired_d_sg <- .psc_blank(es_paired_d_sg, "paired_d", "exp")
+    es_paired_g <- .psc_blank(es_paired_g, "paired_g", c("exp", "nexp"))
+    es_paired_g_sg <- .psc_blank(es_paired_g_sg, "paired_g", "exp")
+  }
   # ========================================= STEP 2. SYNTHESIS OF CALCULATIONS =========================================== #
 
   smd_list_L1 = list(es_cohen_d = es_cohen_d,
@@ -3161,6 +3186,29 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
         .add_issue(i, .change_sign_conflict_msg(x, i, .col))
       }
     }
+  }
+  # The rows whose paired t, or within-group d or g, contradicts the mean change of its group (see
+  # .paired_sign_conflicts() above): one message per statistic, where its route gave the measure
+  # requested, and one warning
+  .psc_rows <- integer(0)
+  .psc_done <- vector("list", nrow(x))
+  for (.fr in list(es_paired_t, es_paired_t_sg, es_paired_d, es_paired_d_sg, es_paired_g, es_paired_g_sg)) {
+    .pc <- attr(.fr, "paired_sign_conflict")
+    .pg <- attr(.fr, "paired_sign_gave")
+    if (length(.pc) != nrow(x)) next
+    for (i in which(nzchar(.pc) & .pg %in% TRUE)) {
+      for (.col in strsplit(.pc[i], " + ", fixed = TRUE)[[1]]) {
+        if (.col %in% .psc_done[[i]]) next
+        .psc_done[[i]] <- c(.psc_done[[i]], .col)
+        .add_issue(i, .paired_sign_conflict_msg(x, i, .col))
+        .psc_rows <- c(.psc_rows, i)
+      }
+    }
+  }
+  if (length(.psc_rows)) {
+    warning("On row(s) ", paste(sort(unique(.psc_rows)), collapse = ", "), ", the sign of a paired t, ",
+            "or of a within-group d or g, disagrees with the mean change of the same group. One of ",
+            "them is wrong, so these rows give no effect size from that statistic.", call. = FALSE)
   }
   # A significant rank test whose medians go the other way (the means are not read: yG-05, 2026-12-01)
   # (decision 3 of the maintainer, 2026-11-25): read on what the routes returned, under the

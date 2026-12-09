@@ -4645,6 +4645,11 @@
     }
   }
 
+  # The sign of a change statistic of one group against the change of its pre/post means (2.0.3,
+  # lot 3, uC-01): .paired_sign_vs_means(), [UNUSUAL], data kept, under the measures its routes give
+  ps_msgs <- .paired_sign_vs_means(x, measure)
+  for (i in which(lengths(ps_msgs) > 0)) row_issues[[i]] <- c(row_issues[[i]], ps_msgs[[i]])
+
   # V26: within-subject measure but reported CI matches the independent-groups SE
   # implied critical value compared to z and t. warn only
   #
@@ -16248,6 +16253,10 @@
                          "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
       v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
+    # The sign of a mean change against the change of its pre/post means (lot 3, (B)) is not
+    # repeated where cD-02 or E11 already names that change against those means (L, decided by
+    # the maintainer on 2026-12-08); it stays in attr(, "input_validation").
+    v_flags <- .drop_named_change_sign(v_flags, c(f_e[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]]))
     combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")

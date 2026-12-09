@@ -1018,7 +1018,8 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 
 #' Convert the paired t statistic of a single group
 #'
-#' @param paired_t_exp Paired t statistic of the group, comparing baseline and follow-up
+#' @param paired_t_exp Paired t statistic of the group, of the follow-up minus the baseline
+#'   (see Details)
 #' @param n_exp Number of participants in the group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
 #'   group, 0.8 when missing
@@ -1039,6 +1040,11 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #' The function converts the paired t statistic of one group into a within-group Cohen's d
 #' (Dw) and Hedges' g (Gw). The odds ratio (OR) and the correlations (R, Z) are converted
 #' from the Cohen's d as in [es_from_cohen_d()].
+#'
+#' ## Sign of the t
+#' The t is that of the follow-up minus the baseline. SPSS prints the t of the baseline minus
+#' the follow-up when the baseline is entered first in the pair, so change its sign before
+#' entering it.
 #'
 #' ## Standardizers
 #' With `"cooper"` (the default, also `"morris_drm"`), the change is standardized on the

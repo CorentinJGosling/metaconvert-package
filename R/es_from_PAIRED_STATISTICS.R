@@ -1,7 +1,9 @@
 #' Convert the paired t statistics of two groups
 #'
-#' @param paired_t_exp Paired t statistic of the exposed group
-#' @param paired_t_nexp Paired t statistic of the non-exposed group
+#' @param paired_t_exp Paired t statistic of the exposed group, of the follow-up minus the
+#'   baseline (see Details)
+#' @param paired_t_nexp Paired t statistic of the non-exposed group, of the follow-up minus the
+#'   baseline
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -26,6 +28,11 @@
 #' d, and returns their difference as a Cohen's d (D) and a Hedges' g (G). The odds ratio
 #' (OR) and the correlations (R, Z) are converted from the Cohen's d as in
 #' [es_from_cohen_d()].
+#'
+#' ## Sign of the t
+#' The t of each group is that of the follow-up minus the baseline. SPSS prints the t of the
+#' baseline minus the follow-up when the baseline is entered first in the pair, so change its
+#' sign before entering it.
 #'
 #' ## Standardizers
 #' The estimates follow Borenstein (2009, table 12.2). The variances follow Morris and

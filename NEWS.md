@@ -3,6 +3,7 @@
 - A mean change that differs from its pre/post means is now flagged under every standardizer
 - Endpoint and change estimates are now compared on their mean difference when both give one
 - Added a check for a pre/post SD that looks like a standard error
+- A paired t, d, g or mean change contradicting its group's change is flagged
 
 # metaConvert 2.0.2
 - Added input columns for a d, g, mean difference, Mann-Whitney U or p-value comparing changes

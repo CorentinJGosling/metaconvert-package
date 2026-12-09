@@ -217,11 +217,16 @@ test_that("eA2: on a row of one plan read by group, a value of no plan is read b
 })
 
 test_that("eR: two routes of the change that read the same imputed correlation are compared", {
-  # the exposed paired t entered with the wrong sign (-6.33 beside a mean change of 9.37): the two change estimates
-  # are read against each other, at the correlation they both impute
-  d <- .v3_t1(50, 48.07, 57.44, 10.48, 8.18, 48.96, 52.14, 9.36, 9.94, 9.37, 3.18, 10.47, 10.55, -6.33, 2.13)
+  # the exposed paired t of another outcome (15 beside a mean change of 9.37 whose own t is 6.33): the two change
+  # estimates are read against each other, at the correlation they both impute (re-pinned by lot 3 of 2.0.3: the row
+  # had the t entered with the wrong sign, -6.33, which now gives no estimate and its own [INVALID])
+  d <- .v3_t1(50, 48.07, 57.44, 10.48, 8.18, 48.96, 52.14, 9.36, 9.94, 9.37, 3.18, 10.47, 10.55, 15, 2.13)
   f <- .v3_flags(d, "g")
-  expect_match(f, "[DISCORDANT] Zero CI overlap between two change estimates - paired_t and mean_change_sd", fixed = TRUE)
+  expect_match(f, "[DISCORDANT] Zero CI overlap between two change estimates - mean_change_sd and paired_t", fixed = TRUE)
+  s <- .v3_t1(50, 48.07, 57.44, 10.48, 8.18, 48.96, 52.14, 9.36, 9.94, 9.37, 3.18, 10.47, 10.55, -6.33, 2.13)
+  f <- .v3_flags(s, "g")
+  expect_match(f, "[INVALID] Sign of 'paired_t_exp' (-6.33) disagrees with 'mean_change_exp' (9.37)", fixed = TRUE)
+  expect_false(grepl("CI overlap", f, fixed = TRUE))
 })
 
 test_that("eF: E5 does not oppose a route standardized group by group to an endpoint route", {

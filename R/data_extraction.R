@@ -368,8 +368,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              "paired_d_type")
   inf_paired_statistics = c(
   "whether the direction of the effect size generated from the paired t-tests should be flipped - logical",
-  "paired t-test value of the experimental/exposed group - numeric",
-  "paired t-test value of the non-experimental/non-exposed group - numeric",
+  paste("paired t-test value of the experimental/exposed group, of the follow-up minus the baseline",
+        "(SPSS prints the baseline minus the follow-up when the baseline is entered first, so change its sign)",
+        "- numeric"),
+  paste("paired t-test value of the non-experimental/non-exposed group, of the follow-up minus the baseline",
+        "(SPSS prints the baseline minus the follow-up when the baseline is entered first, so change its sign)",
+        "- numeric"),
 
   "whether the direction of the effect size generated from the paired t-test p-values should be flipped - logical",
   "p-value of the paired t-test value of the experimental/exposed group - numeric",

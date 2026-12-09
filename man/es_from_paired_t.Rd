@@ -18,9 +18,11 @@ es_from_paired_t(
 )
 }
 \arguments{
-\item{paired_t_exp}{Paired t statistic of the exposed group}
+\item{paired_t_exp}{Paired t statistic of the exposed group, of the follow-up minus the
+baseline (see Details)}
 
-\item{paired_t_nexp}{Paired t statistic of the non-exposed group}
+\item{paired_t_nexp}{Paired t statistic of the non-exposed group, of the follow-up minus the
+baseline}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -74,6 +76,13 @@ The function converts the paired t statistic of each group into a within-group C
 d, and returns their difference as a Cohen's d (D) and a Hedges' g (G). The odds ratio
 (OR) and the correlations (R, Z) are converted from the Cohen's d as in
 \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Sign of the t}{
+
+The t of each group is that of the follow-up minus the baseline. SPSS prints the t of the
+baseline minus the follow-up when the baseline is entered first in the pair, so change its
+sign before entering it.
+}
+
 \subsection{Standardizers}{
 
 The estimates follow Borenstein (2009, table 12.2). The variances follow Morris and

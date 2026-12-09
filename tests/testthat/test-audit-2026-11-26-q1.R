@@ -169,10 +169,11 @@ test_that("cD-03: a within-group d of the raw-score type is read on the SD of th
   # the paired d -1.5 and -0.02 of the raw-score type are on the SD of the scores already: under d_rm the route gives
   # -1.5 - (-0.02) = -1.48 whatever r, which E14 compares with the endpoint d (60 - 50) / sqrt((10.2^2 + 10.1^2) / 2)
   # = 0.9852, entered as a Cohen's d (re-pinned by eB3 of 2.0.3: beside the endpoint means E14 read the md of the mean
-  # changes, 0.5 against 10, and not the within-group d)
+  # changes, 0.5 against 10, and not the within-group d; the exposed mean change -0.3 has the sign of its paired d since
+  # lot 3 of 2.0.3, which gives no estimate from a paired d whose sign contradicts the change of its group)
   d <- data.frame(n_exp = 100, n_nexp = 100, pre_post_to_smd = "morris_dz", cohen_d = 0.9852, mean_sd_exp = 10.2,
                   mean_sd_nexp = 10.1, paired_d_exp = -1.5, paired_d_nexp = -0.02,
-                  paired_d_type = "raw_score", mean_pre_sd_exp = 10.11, mean_change_exp = 0.3, mean_change_sd_exp = 0.5,
+                  paired_d_type = "raw_score", mean_pre_sd_exp = 10.11, mean_change_exp = -0.3, mean_change_sd_exp = 0.5,
                   mean_pre_sd_nexp = 10.05, mean_change_nexp = -0.2, mean_change_sd_nexp = 6.3)
   expect_equal(round(10 / sqrt((10.2^2 + 10.1^2) / 2), 4), 0.9852)
   f <- .q1_f(d, "d")

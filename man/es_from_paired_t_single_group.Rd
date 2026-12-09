@@ -15,7 +15,8 @@ es_from_paired_t_single_group(
 )
 }
 \arguments{
-\item{paired_t_exp}{Paired t statistic of the group, comparing baseline and follow-up}
+\item{paired_t_exp}{Paired t statistic of the group, of the follow-up minus the baseline
+(see Details)}
 
 \item{n_exp}{Number of participants in the group}
 
@@ -66,6 +67,13 @@ Convert the paired t statistic of a single group
 The function converts the paired t statistic of one group into a within-group Cohen's d
 (Dw) and Hedges' g (Gw). The odds ratio (OR) and the correlations (R, Z) are converted
 from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Sign of the t}{
+
+The t is that of the follow-up minus the baseline. SPSS prints the t of the baseline minus
+the follow-up when the baseline is entered first in the pair, so change its sign before
+entering it.
+}
+
 \subsection{Standardizers}{
 
 With \code{"cooper"} (the default, also \code{"morris_drm"}), the change is standardized on the
