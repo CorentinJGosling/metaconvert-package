@@ -28,20 +28,20 @@ for an ANCOVA term (SPSS, \code{car}, \code{effectsize}). Do not enter the class
 \item{n_cov_ancova}{Number of covariates in the ANCOVA model, 0 when missing}
 
 \item{cov_outcome_r}{Correlation between the outcome and the covariates within the
-groups, or the multiple correlation when the model has several covariates. It is the R
-of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
-sample or the square root of the R-squared of the model. Both bias the effect size and
-its standard error without changing the p-value, so no check can detect the error}
+groups (the multiple correlation when the model has several covariates). A correlation
+in the whole sample, or the square root of the R-squared of the model, biases the effect
+size and its standard error without changing the p-value, so no check can detect it}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
 correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_etasq}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -50,8 +50,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr

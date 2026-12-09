@@ -31,18 +31,20 @@ interest, 0 when missing}
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
 value given under another formula is ignored (with a warning)}
 
-\item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
-describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
-with a warning}
+\item{unit_increase_iv}{Increase in the independent variable that Cohen's d describes, in
+the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is ignored (with a
+warning)}
 
-\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
-or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
-its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
+\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) for the raw units of the independent variable or \code{"sd"} for its SDs.
+It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
-\item{n_exp}{Number of participants in the exposed group, optional}
+\item{n_exp}{Number of participants in the exposed group (optional). With \code{n_nexp}, it
+sets the split of the independent variable when the correlation is converted into a
+Cohen's d (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
-\item{n_nexp}{Number of participants in the non-exposed group, optional}
+\item{n_nexp}{Number of participants in the non-exposed group (optional, see \code{n_exp})}
 
 \item{cor_to_smd}{Formula that converts a correlation into a standardized mean
 difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur"} (see
@@ -55,8 +57,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 \tabular{ll}{
 \code{natural effect size measure} \tab Rp (partial correlation) + Zp (Fisher's z of partial r)\cr
 \tab \cr
@@ -64,12 +66,13 @@ input used.
 }
 }
 \description{
-Convert an unstandardized regression coefficient and its standard error
+Computes the Wald t statistic of an unstandardized regression coefficient, then the
+effect sizes as \code{\link[=es_from_linreg_t]{es_from_linreg_t()}} does
 }
 \details{
 The function computes the Wald t statistic of the coefficient, then the effect sizes as
 \code{\link[=es_from_linreg_t]{es_from_linreg_t()}} (Aloe and Thompson, 2013)
-\deqn{t = \frac{b}{SE(b)}}
+\deqn{t = \frac{b}{SE(b)}}{t = b / SE(b)}
 
 For a binary predictor without covariates, \code{\link[=es_from_beta_unstd]{es_from_beta_unstd()}} gives the Cohen's d
 directly.

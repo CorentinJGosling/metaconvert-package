@@ -46,8 +46,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RD\cr
@@ -59,7 +59,8 @@ input used.
 }
 }
 \description{
-Convert a risk difference and its standard error
+Converts a risk difference and its standard error into a number needed to treat, and into
+an odds ratio and a risk ratio when \code{baseline_risk} is given
 }
 \details{
 The function converts the risk difference (RD) and its standard error into a number
@@ -67,8 +68,8 @@ needed to treat (NNT). With \code{baseline_risk}, it also gives an odds ratio (O
 ratio (RR).
 \subsection{Number needed to treat}{
 
-\deqn{nnt = \frac{1}{rd}}
-\deqn{nnt\_se = \frac{rd\_se}{rd^2}}
+\deqn{nnt = \frac{1}{rd}}{nnt = 1 / rd}
+\deqn{nnt\_se = \frac{rd\_se}{rd^2}}{nnt_se = rd_se / rd^2}
 }
 
 \subsection{Odds ratio and risk ratio}{
@@ -76,10 +77,10 @@ ratio (RR).
 The risk of the exposed group is \eqn{pt = baseline\_risk - rd}{pt = baseline_risk - rd}.
 The standard errors come from the delta method, with the baseline risk taken as a fixed
 constant
-\deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}
-\deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}
-\deqn{rr =1 - \frac{rd}{baseline\_risk}}
-\deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
+\deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}{or = pt (1 - baseline_risk) / (baseline_risk (1 - pt))}
+\deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}{logor_se = rd_se / (pt (1 - pt))}
+\deqn{rr = 1 - \frac{rd}{baseline\_risk}}{rr = 1 - rd / baseline_risk}
+\deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}{logrr_se = rd_se / |baseline_risk - rd|}
 }
 
 \subsection{Direction}{

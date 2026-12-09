@@ -180,19 +180,20 @@
 #'   Details)
 #' @param mean_change_nexp Mean change of the non-exposed group, when the study reports it
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
-#'   exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is 0.8
+#'   exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is 0.8
 #'   when missing
 #' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
-#'   non-exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is
+#'   non-exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is
 #'   0.8 when missing
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -262,8 +263,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -338,19 +339,20 @@ es_from_student_t_change <- function(student_t_change, n_exp, n_nexp,
 #'   Details)
 #' @param mean_change_nexp Mean change of the non-exposed group, when the study reports it
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
-#'   exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is 0.8
+#'   exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is 0.8
 #'   when missing
 #' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
-#'   non-exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is
+#'   non-exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is
 #'   0.8 when missing
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see
@@ -382,8 +384,8 @@ es_from_student_t_change <- function(student_t_change, n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -468,19 +470,20 @@ es_from_student_t_change_pval <- function(student_t_change_pval, n_exp, n_nexp,
 #'   Details)
 #' @param mean_change_nexp Mean change of the non-exposed group, when the study reports it
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
-#'   exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is 0.8
+#'   exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is 0.8
 #'   when missing
 #' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
-#'   non-exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is
+#'   non-exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is
 #'   0.8 when missing
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see
@@ -521,8 +524,8 @@ es_from_student_t_change_pval <- function(student_t_change_pval, n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -592,19 +595,20 @@ es_from_anova_f_change <- function(anova_f_change, n_exp, n_nexp,
 #'   Details)
 #' @param mean_change_nexp Mean change of the non-exposed group, when the study reports it
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
-#'   exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is 0.8
+#'   exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is 0.8
 #'   when missing
 #' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
-#'   non-exposed group, used only by `"morris_drm"` (also `"cooper"`, the default). It is
+#'   non-exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is
 #'   0.8 when missing
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see
@@ -642,8 +646,8 @@ es_from_anova_f_change <- function(anova_f_change, n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr

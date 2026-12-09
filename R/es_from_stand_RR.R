@@ -1,24 +1,27 @@
 #' Convert a risk ratio and its standard error
 #'
+#' Converts a risk ratio and its standard error into an odds ratio, a risk difference and a
+#' number needed to treat
+#'
 #' @param rr Risk ratio
 #' @param logrr Log risk ratio
 #' @param logrr_se Standard error of the log risk ratio
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
-#' @param n_exp Number of participants in the exposed group. With \code{n_nexp} and
-#'   \code{n_cases} or \code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve
-#'   the 2x2 table exactly
-#' @param n_nexp Number of participants in the non-exposed group (see \code{n_exp})
-#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
-#'   \code{rr_to_or = "grant"}, the risk difference and the NNT. It is never derived from
-#'   other columns
+#' @param n_exp Number of participants in the exposed group. With `n_nexp` and `n_cases` or
+#'   `n_controls`, it lets `rr_to_or = "metaumbrella"` solve the 2x2 table exactly, and
+#'   `rr_to_or = "dipietrantonj"` needs it
+#' @param n_nexp Number of participants in the non-exposed group (see `n_exp`)
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). It is needed by `rr_to_or = "grant"`, the risk difference and the NNT
 #' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see Details)
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #'
 #' @details
 #' The function converts the risk ratio (RR) and its standard error into an odds ratio (OR),
@@ -81,8 +84,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RR\cr
@@ -318,6 +321,9 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 
 #' Convert a risk ratio and its 95% CI
 #'
+#' Computes the standard error of the log risk ratio from its 95% CI, then the effect sizes
+#' as [es_from_rr_se()] does
+#'
 #' @param rr Risk ratio
 #' @param logrr Log risk ratio
 #' @param rr_ci_lo Lower bound of the 95% CI of the risk ratio
@@ -329,29 +335,30 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'   lets \code{rr_to_or = "metaumbrella"} (the default) rebuild the 2x2 table
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together (see \code{n_cases})
-#' @param n_exp Number of participants in the exposed group, needed by \code{rr_to_or =
-#'   "dipietrantonj"} (see also \code{n_cases})
-#' @param n_nexp Number of participants in the non-exposed group, needed by \code{rr_to_or
-#'   = "dipietrantonj"} (see also \code{n_cases})
-#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
-#'   \code{rr_to_or = "grant"}, the risk difference and the NNT
+#' @param n_exp Number of participants in the exposed group. With `n_nexp` and `n_cases` or
+#'   `n_controls`, it lets `rr_to_or = "metaumbrella"` solve the 2x2 table exactly, and
+#'   `rr_to_or = "dipietrantonj"` needs it
+#' @param n_nexp Number of participants in the non-exposed group (see `n_exp`)
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). It is needed by `rr_to_or = "grant"`, the risk difference and the NNT
 #' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see [es_from_rr_se()])
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #'
 #' @details
 #' The function computes the standard error of the log risk ratio from its 95% CI
 #' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_rr_se()]
-#' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr\_ci\_lo)}{2 \times qnorm(0.975)}}
+#' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr\_ci\_lo)}{2 \times qnorm(0.975)}}{logrr_se = (log(rr_ci_up) - log(rr_ci_lo)) / (2 * qnorm(0.975))}
 #'
 #' A lower bound of exactly 0 is taken as a small bound printed as 0.00. The standard error
 #' then comes from the upper half of the interval and needs the risk ratio itself
-#' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr)}{qnorm(0.975)}}
+#' \deqn{logrr\_se = \frac{\log(rr\_ci\_up) - \log(rr)}{qnorm(0.975)}}{logrr_se = (log(rr_ci_up) - log(rr)) / qnorm(0.975)}
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -361,8 +368,8 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RR\cr
@@ -488,6 +495,9 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 
 #' Convert a risk ratio and its p-value
 #'
+#' Computes the standard error of the log risk ratio from its p-value, then the effect sizes
+#' as [es_from_rr_se()] does
+#'
 #' @param rr Risk ratio
 #' @param logrr Log risk ratio
 #' @param rr_pval P-value of the risk ratio
@@ -496,18 +506,19 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #'   lets \code{rr_to_or = "metaumbrella"} (the default) rebuild the 2x2 table
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together (see \code{n_cases})
-#' @param n_exp Number of participants in the exposed group, needed by \code{rr_to_or =
-#'   "dipietrantonj"} (see also \code{n_cases})
-#' @param n_nexp Number of participants in the non-exposed group, needed by \code{rr_to_or
-#'   = "dipietrantonj"} (see also \code{n_cases})
-#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
-#'   \code{rr_to_or = "grant"}, the risk difference and the NNT
+#' @param n_exp Number of participants in the exposed group. With `n_nexp` and `n_cases` or
+#'   `n_controls`, it lets `rr_to_or = "metaumbrella"` solve the 2x2 table exactly, and
+#'   `rr_to_or = "dipietrantonj"` needs it
+#' @param n_nexp Number of participants in the non-exposed group (see `n_exp`)
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). It is needed by `rr_to_or = "grant"`, the risk difference and the NNT
 #' @param reverse_rr If `TRUE`, the direction of the effect sizes is reversed
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio, `"metaumbrella"`
 #'   (the default), `"grant"`, `"transpose"` or `"dipietrantonj"` (see [es_from_rr_se()])
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #'
 #' @details
 #' The function computes the standard error of the log risk ratio from its p-value
@@ -524,8 +535,8 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RR\cr

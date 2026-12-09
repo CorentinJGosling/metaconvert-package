@@ -161,6 +161,9 @@ es_from_prop_single_group <- function(prop, n_sample, prop_to_es = "raw", revers
 
 #' Convert the number of cases and the size of a single group
 #'
+#' Computes the proportion of a single group from its numbers of cases and participants,
+#' then the effect sizes as [es_from_prop_single_group()] does
+#'
 #' @param n_cases Number of cases in the group
 #' @param n_sample Total number of participants
 #' @param prop_to_es Scale of the proportion, \code{"raw"} (the default), \code{"logit"} or

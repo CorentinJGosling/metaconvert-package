@@ -31,13 +31,13 @@ difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
 value given under another formula is ignored (with a warning)}
 
-\item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
-describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see Details), and a value given under another formula is ignored (with a warning)}
+\item{unit_increase_iv}{Increase in the independent variable that Cohen's d describes, in
+the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"} (see Details),
+and a value given under another formula is ignored (with a warning)}
 
-\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
-or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
-its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
+\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) for the raw units of the independent variable or \code{"sd"} for its SDs.
+It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{reverse_pearson_r}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -46,8 +46,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr
@@ -60,7 +60,8 @@ input used.
 }
 }
 \description{
-Convert a Pearson correlation coefficient
+Computes the standard error of a Pearson correlation and its Fisher's z, then converts
+the correlation into a Cohen's d, a Hedges' g and an odds ratio
 }
 \details{
 The function computes the standard error of the Pearson correlation (R) and its Fisher's

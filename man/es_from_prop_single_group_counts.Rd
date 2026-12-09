@@ -25,7 +25,8 @@ es_from_prop_single_group_counts(
 The same output as \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}}
 }
 \description{
-Convert the number of cases and the size of a single group
+Computes the proportion of a single group from its numbers of cases and participants,
+then the effect sizes as \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}} does
 }
 \details{
 The function computes the proportion from the numbers of cases and participants, then

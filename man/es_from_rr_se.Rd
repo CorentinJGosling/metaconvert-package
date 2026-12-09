@@ -25,13 +25,12 @@ es_from_rr_se(
 
 \item{logrr_se}{Standard error of the log risk ratio}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
-\code{rr_to_or = "grant"}, the risk difference and the NNT. It is never derived from
-other columns}
+\item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
+columns). It is needed by \code{rr_to_or = "grant"}, the risk difference and the NNT}
 
-\item{n_exp}{Number of participants in the exposed group. With \code{n_nexp} and
-\code{n_cases} or \code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve
-the 2x2 table exactly}
+\item{n_exp}{Number of participants in the exposed group. With \code{n_nexp} and \code{n_cases} or
+\code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve the 2x2 table exactly, and
+\code{rr_to_or = "dipietrantonj"} needs it}
 
 \item{n_nexp}{Number of participants in the non-exposed group (see \code{n_exp})}
 
@@ -46,16 +45,17 @@ together}
 \item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RR\cr
@@ -68,7 +68,8 @@ input used.
 }
 }
 \description{
-Convert a risk ratio and its standard error
+Converts a risk ratio and its standard error into an odds ratio, a risk difference and a
+number needed to treat
 }
 \details{
 The function converts the risk ratio (RR) and its standard error into an odds ratio (OR),

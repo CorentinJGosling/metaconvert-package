@@ -19,8 +19,9 @@ es_from_chisq_pval(
 \item{chisq_pval}{P-value of a chi-square test with one degree of freedom}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls}
 
 \item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
@@ -42,8 +43,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -56,7 +57,8 @@ input used.
 }
 }
 \description{
-Convert the p-value of a chi-square test
+Converts the p-value of a chi-square test into the chi-square it implies, then computes
+the effect sizes as \code{\link[=es_from_chisq]{es_from_chisq()}} does
 }
 \details{
 The function converts the p-value into the chi-square it implies (Lipsey and Wilson,

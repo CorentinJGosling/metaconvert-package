@@ -31,11 +31,11 @@ es_from_mean_change_pval(
 group}
 
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
-exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the default). It is 0.8
+exposed group, used only by \code{"cooper"} (the default, also called \code{"morris_drm"}). It is 0.8
 when missing}
 
 \item{r_pre_post_nexp}{Correlation between the baseline and follow-up scores of the
-non-exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the default). It is
+non-exposed group, used only by \code{"cooper"} (the default, also called \code{"morris_drm"}). It is
 0.8 when missing}
 
 \item{n_exp}{Number of participants in the exposed group}
@@ -47,18 +47,19 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
 and \code{"morris_dz"} divides by the SD of the change without it (see Details)}
 
-\item{pool_sd}{With \code{FALSE} (the default), the change of each arm is divided by the SD
-of that arm before the difference. With \code{TRUE}, the difference is divided by one SD
-pooled across the arms (see Details)}
+\item{pool_sd}{With \code{FALSE} (the default), the change of each group is divided by the SD
+of that group before the difference. With \code{TRUE}, the difference is divided by one SD
+pooled across the groups (see Details)}
 
 \item{reverse_mean_change}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -67,8 +68,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr

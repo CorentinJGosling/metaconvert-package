@@ -324,7 +324,9 @@ test_that("jE-10: the four CI routes measure the asymmetry as convert_df() does,
                  c("es_from_PAIRED_SINGLE_GROUP.R", "es_from_means_ci_pre_post_single_group"),
                  c("es_from_PAIRED_SINGLE_GROUP.R", "es_from_mean_change_ci_single_group"),
                  c("es_from_PAIRED_MC.R", "es_from_mean_change_ci"))) {
-    expect_true(grepl("the difference between its two half-widths in percent of their mean (default 10)",
+    # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zC-31): same definition, reworded
+    expect_true(grepl("in percent (default 10)", .c6_fun(f[1], f[2]), fixed = TRUE), info = f[2])
+    expect_true(grepl("the difference between the two half-widths, in percent of their mean",
                       .c6_fun(f[1], f[2]), fixed = TRUE), info = f[2])
   }
 })

@@ -26,10 +26,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_student_t}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -38,8 +39,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -66,11 +67,11 @@ equal variances, not the Welch t that \code{t.test()} gives by default. A Welch 
 \eqn{\sqrt{s_1^2/n_1 + s_2^2/n_2}} in place of \eqn{s_{pooled}\sqrt{1/n_1 + 1/n_2}}.
 
 When both the group sizes and the variances differ, a Welch t gives a biased d, upwards or
-downwards depending on the arm with the larger variance. The bias vanishes with equal
+downwards depending on the group with the larger variance. The bias vanishes with equal
 groups or equal variances.
 
 A Welch t cannot be converted from the t and the group sizes alone, because the pooled SD
-needs the SDs of the two arms. Use \code{\link[=es_from_means_sd]{es_from_means_sd()}} with them.
+needs the SDs of the two groups. Use \code{\link[=es_from_means_sd]{es_from_means_sd()}} with them.
 }
 }
 \examples{

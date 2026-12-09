@@ -2352,13 +2352,15 @@
 #' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
 #'   `"hedges_olkin"` (see [es_from_md_se()]). It is used when the standard error of a d or g
 #'   is computed from a mean difference or from the group sizes
-#' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
-#'   [es_from_pearson_r()]). A value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
-#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is
-#'   ignored (with a warning)
-#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
-#'   `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is ignored (with a warning)
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()]), and a value given under another formula is ignored (with a
+#'   warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_measurements Number of measurements (raters or occasions) behind an ICC
 #'   entered as the value. It serves only to find the lowest value this ICC can take
 #' @param icc_type Definition of an ICC entered as the value, `"agreement"` (the default
@@ -2483,8 +2485,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr
@@ -3138,13 +3140,15 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
 #'   `"hedges_olkin"` (see [es_from_md_se()]). It is used when the standard error of a d or g
 #'   is computed from a mean difference or from the group sizes
-#' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
-#'   [es_from_pearson_r()]). A value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
-#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is
-#'   ignored (with a warning)
-#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
-#'   `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is ignored (with a warning)
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()]), and a value given under another formula is ignored (with a
+#'   warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param cov_outcome_r Correlation between the covariates and the outcome. It serves for the
 #'   standard error of a d or g entered without one (see [es_from_cohen_d_adj()]) and for the
 #'   d of a mean difference (see Details)
@@ -3220,8 +3224,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr

@@ -80,19 +80,19 @@
 #'   Under `measure = "z"`, each gives Fisher's z of its own correlation (see
 #'   [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations.
-#'   It has no effect under `smd_denom = "glass_robust"`
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param smd_denom SD that standardizes a mean difference between two groups.
 #'   `"pooled"` (the default) gives Cohen's d or Hedges' g, and `"glass"` (also
 #'   `"control"`) gives Glass's delta (the SD of the control group)
 #'
 #'   `"glass_robust"` (also `"control_robust"`) gives the same delta with a variance
-#'   robust to unequal SDs. Only [es_from_means_sd()], [es_from_means_se()] and
-#'   [es_from_means_ci()] use this option, and the other methods keep the pooled SD (with
-#'   a message)
+#'   robust to unequal SDs, and `smd_var` has no effect then. Only [es_from_means_sd()],
+#'   [es_from_means_se()] and [es_from_means_ci()] use this option, and the other methods
+#'   keep the pooled SD (with a message)
 #' @param cor_to_smd Formula that converts a correlation into a standardized mean
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
 #'   [es_from_pearson_r()])

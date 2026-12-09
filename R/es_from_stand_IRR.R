@@ -1,5 +1,8 @@
 #' Convert the numbers of cases and the person-time of two groups
 #'
+#' Computes the incidence rate ratio of two groups from their numbers of cases and their
+#' person-time, with the incidence rate difference and the number needed to treat
+#'
 #' @param n_cases_exp Number of cases in the exposed group
 #' @param n_cases_nexp Number of cases in the non-exposed group
 #' @param time_exp Disease-free person-time of observation in the exposed group
@@ -35,8 +38,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab IRR + IRD (returned in the \code{rd} columns) + NNT\cr

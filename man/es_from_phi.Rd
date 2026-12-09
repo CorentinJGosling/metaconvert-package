@@ -14,8 +14,9 @@ es_from_phi(phi, n_cases, n_exp, n_sample, reverse_phi, n_nexp, n_controls)
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls}
 
 \item{reverse_phi}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
@@ -29,8 +30,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -43,7 +44,8 @@ input used.
 }
 }
 \description{
-Convert a phi coefficient
+Rebuilds the 2x2 table from a phi coefficient and the margins of the table, then computes
+the effect sizes as \code{\link[=es_from_2x2]{es_from_2x2()}} does
 }
 \details{
 The function rebuilds the 2x2 table from the phi coefficient and the margins (Viechtbauer,

@@ -119,20 +119,20 @@ Under \code{measure = "z"}, each gives Fisher's z of its own correlation (see
 \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations.
-It has no effect under \code{smd_denom = "glass_robust"}}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{smd_denom}{SD that standardizes a mean difference between two groups.
 \code{"pooled"} (the default) gives Cohen's d or Hedges' g, and \code{"glass"} (also
 \code{"control"}) gives Glass's delta (the SD of the control group)
 
 \code{"glass_robust"} (also \code{"control_robust"}) gives the same delta with a variance
-robust to unequal SDs. Only \code{\link[=es_from_means_sd]{es_from_means_sd()}}, \code{\link[=es_from_means_se]{es_from_means_se()}} and
-\code{\link[=es_from_means_ci]{es_from_means_ci()}} use this option, and the other methods keep the pooled SD (with
-a message)}
+robust to unequal SDs, and \code{smd_var} has no effect then. Only \code{\link[=es_from_means_sd]{es_from_means_sd()}},
+\code{\link[=es_from_means_se]{es_from_means_se()}} and \code{\link[=es_from_means_ci]{es_from_means_ci()}} use this option, and the other methods
+keep the pooled SD (with a message)}
 
 \item{pre_post_to_smd}{Formula that standardizes a pre-post change, \code{"bonett"} (the
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see

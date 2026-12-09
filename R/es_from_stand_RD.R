@@ -1,5 +1,8 @@
 #' Convert a risk difference and its standard error
 #'
+#' Converts a risk difference and its standard error into a number needed to treat, and into
+#' an odds ratio and a risk ratio when `baseline_risk` is given
+#'
 #' @param rd Risk difference, entered as the risk of the non-exposed group minus that of the
 #'   exposed group so that a protective effect gives a positive number needed to treat
 #'   (NNT = 1/RD). An RD of the exposed group minus the non-exposed group is entered with
@@ -22,17 +25,17 @@
 #' ratio (RR).
 #'
 #' ## Number needed to treat
-#' \deqn{nnt = \frac{1}{rd}}
-#' \deqn{nnt\_se = \frac{rd\_se}{rd^2}}
+#' \deqn{nnt = \frac{1}{rd}}{nnt = 1 / rd}
+#' \deqn{nnt\_se = \frac{rd\_se}{rd^2}}{nnt_se = rd_se / rd^2}
 #'
 #' ## Odds ratio and risk ratio
 #' The risk of the exposed group is \eqn{pt = baseline\_risk - rd}{pt = baseline_risk - rd}.
 #' The standard errors come from the delta method, with the baseline risk taken as a fixed
 #' constant
-#' \deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}
-#' \deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}
-#' \deqn{rr =1 - \frac{rd}{baseline\_risk}}
-#' \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}
+#' \deqn{or = \frac{pt \times (1 - baseline\_risk)}{baseline\_risk \times (1 - pt)}}{or = pt (1 - baseline_risk) / (baseline_risk (1 - pt))}
+#' \deqn{logor\_se = \frac{rd\_se}{pt \times (1 - pt)}}{logor_se = rd_se / (pt (1 - pt))}
+#' \deqn{rr = 1 - \frac{rd}{baseline\_risk}}{rr = 1 - rd / baseline_risk}
+#' \deqn{logrr\_se = \frac{rd\_se}{|baseline\_risk - rd|}}{logrr_se = rd_se / |baseline_risk - rd|}
 #'
 #' ## Direction
 #' `reverse_rd` reverses the effect sizes after their conversion. With `baseline_risk`, the
@@ -55,8 +58,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -197,6 +200,9 @@ es_from_rd_se <- function(rd, rd_se,
 
 #' Convert a risk difference and its 95% CI
 #'
+#' Computes the standard error of a risk difference from its 95% CI, then the effect sizes
+#' as [es_from_rd_se()] does
+#'
 #' @param rd Risk difference, entered as the risk of the non-exposed group minus that of the
 #'   exposed group so that a protective effect gives a positive number needed to treat
 #'   (NNT = 1/RD). An RD of the exposed group minus the non-exposed group is entered with
@@ -216,7 +222,7 @@ es_from_rd_se <- function(rd, rd_se,
 #' @details
 #' The function computes the standard error of the risk difference from its 95% CI
 #' (Cochrane Handbook, section 6.3.1), then the effect sizes as [es_from_rd_se()]
-#' \deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}
+#' \deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}{rd_se = (rd_ci_up - rd_ci_lo) / (2 * qnorm(.975))}
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -226,8 +232,8 @@ es_from_rd_se <- function(rd, rd_se,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr
@@ -306,6 +312,9 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 
 #' Convert a risk difference and its p-value
 #'
+#' Computes the standard error of a risk difference from its p-value, then the effect sizes
+#' as [es_from_rd_se()] does
+#'
 #' @param rd Risk difference, entered as the risk of the non-exposed group minus that of the
 #'   exposed group so that a protective effect gives a positive number needed to treat
 #'   (NNT = 1/RD). An RD of the exposed group minus the non-exposed group is entered with
@@ -334,8 +343,8 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab RD\cr

@@ -8,13 +8,13 @@
 #' @param n_sample Total number of participants
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
-#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
-#'   with a warning
-#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
-#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
-#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()]), and a value given under another formula is ignored (with a
+#'   warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param cor_to_smd Formula that converts the derived Pearson correlation into a
@@ -64,8 +64,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr

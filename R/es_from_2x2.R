@@ -1,5 +1,9 @@
 #' Convert a 2x2 table
 #'
+#' Computes the odds ratio, the risk ratio, the risk difference, the number needed to treat
+#' and the tetrachoric correlation of a 2x2 table, with a Cohen's d and a Hedges' g
+#' converted from the odds ratio
+#'
 #' @param n_cases_exp Number of cases or events in the exposed group
 #' @param n_cases_nexp Number of cases or events in the non-exposed group
 #' @param n_controls_exp Number of controls or participants without the event in the
@@ -71,8 +75,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -332,6 +336,9 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 
 #' Convert the numbers of cases and the sizes of two groups
 #'
+#' Rebuilds the 2x2 table from the numbers of cases and the sizes of two groups, then
+#' computes the effect sizes as [es_from_2x2()] does
+#'
 #' @param n_cases_exp Number of cases or events in the exposed group
 #' @param n_cases_nexp Number of cases or events in the non-exposed group
 #' @param n_exp Number of participants in the exposed group
@@ -351,8 +358,8 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -404,6 +411,9 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 
 #' Convert the proportions of events in two groups
 #'
+#' Rebuilds the 2x2 table from the proportions of events and the sizes of two groups, then
+#' computes the effect sizes as [es_from_2x2()] does
+#'
 #' @param prop_cases_exp Proportion of cases or events in the exposed group, between 0 and
 #'   1
 #' @param prop_cases_nexp Proportion of cases or events in the non-exposed group, between 0
@@ -430,8 +440,8 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr

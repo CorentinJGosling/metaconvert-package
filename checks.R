@@ -290,7 +290,14 @@ PKG_ROOT <- .check_package_root()
 ## Lot 2 de la 2.0.3, lignes d'un groupe (2026-12-08, depart 4ea35c1) : main 32480 (+38 : test-v203-lot2.R 7 blocs
 ## et les reepinglages de V30 et d'E11), mesure en place le 2026-12-08 au soir, 0 echec, 2 sauts
 ## (audit/2026-12-07-fausses-alertes-prepost/suites/suite_main_blocks_lot2.csv) ; archived et sims non relancees.
-BASELINE <- c(main = 32480L, archived = 7413L, sims = 1880L)
+## Lot 3 de la 2.0.3, signe d'une statistique de changement d'un groupe (2026-12-09, depart decb89c) : main 32536
+## (+56 : test-v203-lot3.R 47, test-v203-lot1.R 60 -> 62 par le reepinglage d'eR, test-audit-2026-11-02b-fxd.R
+## 554 -> 561 par les pages d'aide que le lot modifie), mesure le 2026-12-09 sur 365843c.
+## Audit de la documentation du 2026-12-06 applique (2026-12-09, depart 365843c) : main 32541 (+5 : deux blocs
+## reepingles qui verifient maintenant deux phrases au lieu d'une, jE-10 de test-audit-2026-11-15-c6.R 14 -> 18
+## et le bloc de la vignette de test-reliability-generalization.R 3 -> 4), 0 echec, 2 sauts, bloc par bloc dans
+## audit/2026-12-08-v203-cran/doc/suites/ ; archived et sims non relancees (avant tag).
+BASELINE <- c(main = 32541L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

@@ -39,10 +39,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
@@ -55,8 +56,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -99,14 +100,14 @@ the pre-post correlation is not used (Morris and DeShon, 2002)
 \deqn{d\_exp = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
 }
 
-\subsection{One SD per arm}{
+\subsection{One SD per group}{
 
 The function has no \code{pool_sd} argument, because a paired t statistic gives the ratio of
-the mean change to the SD of the change in each arm, not the ratio of the two SDs. Each
-arm is standardized by its own SD, and the result equals the pooled version only when
-the SDs of the arms are equal.
+the mean change to the SD of the change in each group, not the ratio of the two SDs. Each
+group is standardized by its own SD, and the result equals the pooled version only when
+the SDs of the groups are equal.
 
-When the SDs of the arms are reported, prefer \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or
+When the SDs of the groups are reported, prefer \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or
 \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
 }
 }

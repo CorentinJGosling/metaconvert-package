@@ -154,10 +154,14 @@
 
 #' Convert a phi coefficient
 #'
+#' Rebuilds the 2x2 table from a phi coefficient and the margins of the table, then computes
+#' the effect sizes as [es_from_2x2()] does
+#'
 #' @param phi Value of the phi coefficient
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param reverse_phi If `TRUE`, the direction of the effect sizes is reversed
@@ -193,8 +197,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -316,10 +320,14 @@ es_from_phi <- function(phi, n_cases, n_exp,
 
 #' Convert a chi-square statistic
 #'
+#' Converts a chi-square statistic into a phi coefficient, then computes the effect sizes as
+#' [es_from_phi()] does
+#'
 #' @param chisq Chi-square statistic, with one degree of freedom
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -368,8 +376,8 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -495,10 +503,14 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 
 #' Convert the p-value of a chi-square test
 #'
+#' Converts the p-value of a chi-square test into the chi-square it implies, then computes
+#' the effect sizes as [es_from_chisq()] does
+#'
 #' @param chisq_pval P-value of a chi-square test with one degree of freedom
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -526,8 +538,8 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr

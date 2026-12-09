@@ -106,15 +106,17 @@ rule of \code{alpha_to_es} applies for \code{measure = "omega"}}
 \code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}). It is used when the standard error of a d or g
 is computed from a mean difference or from the group sizes}
 
-\item{sd_iv}{SD of the independent variable, for \code{cor_to_smd = "mathur"} (see
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is ignored (with a warning)}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is ignored (with a warning)}
 
-\item{unit_increase_iv}{Size of the increase in the independent variable that Cohen's
-d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is
-ignored (with a warning)}
+\item{unit_increase_iv}{Increase in the independent variable that Cohen's d describes, in
+the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is ignored (with a
+warning)}
 
-\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
-\code{cor_to_smd = "mathur"}}
+\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) for the raw units of the independent variable or \code{"sd"} for its SDs.
+It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{n_measurements}{Number of measurements (raters or occasions) behind an ICC
 entered as the value. It serves only to find the lowest value this ICC can take}
@@ -136,8 +138,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab Any of the available measures\cr

@@ -34,8 +34,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -48,7 +48,8 @@ input used.
 }
 }
 \description{
-Convert the proportions of events in two groups
+Rebuilds the 2x2 table from the proportions of events and the sizes of two groups, then
+computes the effect sizes as \code{\link[=es_from_2x2]{es_from_2x2()}} does
 }
 \details{
 The function rebuilds the 2x2 table from the proportions and the group sizes, then

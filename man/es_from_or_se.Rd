@@ -28,16 +28,17 @@ es_from_or_se(
 \item{logor_se}{Standard error of the log odds ratio}
 
 \item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
-columns). The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT.
-With \code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2
-table}
+columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT. With
+\code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2 table}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
 2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
-\item{n_exp}{Number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group (see Details for the formulas that
+need it)}
 
-\item{n_nexp}{Number of participants in the non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group (see Details for the formulas
+that need it)}
 
 \item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
@@ -45,9 +46,10 @@ table}
 groups together}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls. With
-\code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls.
+With \code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
 
 \item{or_to_rr}{Formula that converts the odds ratio into a risk ratio (see Details)}
 
@@ -60,8 +62,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR\cr
@@ -75,7 +77,8 @@ input used.
 }
 }
 \description{
-Convert an odds ratio and its standard error
+Converts an odds ratio and its standard error into a risk ratio, a risk difference, a
+number needed to treat, a Cohen's d, a Hedges' g and a correlation
 }
 \details{
 The function converts the odds ratio into a risk ratio, a risk difference, an NNT,
