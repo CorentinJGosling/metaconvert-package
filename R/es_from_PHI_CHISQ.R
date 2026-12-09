@@ -338,7 +338,6 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' @param reverse_chisq If `TRUE`, the association is negative, with fewer events among the
 #'   exposed than their share of the sample. A chi-square has no sign, so this flag gives
 #'   the direction (see Details)
-#' @param .caller,.info For internal use. Leave them at their defaults
 #'
 #' @details
 #' The function converts the chi-square into a phi coefficient (Lipsey and Wilson, 2001),
@@ -398,7 +397,6 @@ es_from_phi <- function(phi, n_cases, n_exp,
 es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                           yates_chisq = FALSE,
                           reverse_chisq,
-                          .caller = "es_from_chisq", .info = "chisq",
                           n_nexp, n_controls) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
@@ -406,6 +404,19 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                         "n_controls"), environment(), "es_from_chisq")) {
     return(.route_empty(sys.function(), environment()))
   }
+  .es_from_chisq_core(chisq = chisq, n_sample = n_sample, n_cases = n_cases, n_exp = n_exp,
+                      yates_chisq = yates_chisq, reverse_chisq = reverse_chisq,
+                      n_nexp = n_nexp, n_controls = n_controls,
+                      caller = "es_from_chisq", info = "chisq")
+}
+
+# The computation of es_from_chisq(), which es_from_chisq_pval() calls too. `caller` and `info`
+# name the exported route in the messages and the fallback row (the function and the info_used
+# its row came from). They were two arguments of es_from_chisq() itself, `.caller` and `.info`,
+# which an exported function should not carry (tM-05 of the submission audit of 2.0.2). An
+# argument left out of the route reaches this function as missing.
+.es_from_chisq_core <- function(chisq, n_sample, n_cases, n_exp, yates_chisq, reverse_chisq,
+                                n_nexp, n_controls, caller, info) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -428,7 +439,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                            n_nexp = n_nexp, n_controls = n_controls),
                       .n_rows(chisq, n_sample, n_exp, n_cases, reverse_chisq, n_nexp,
                               n_controls),
-                      .caller)
+                      caller)
   list2env(.a, environment())
   reverse_chisq <- .read_flag_argument(reverse_chisq, "reverse_chisq", "es_from_chisq")
 
@@ -458,7 +469,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   # the margins of the table by the rule of the package, and the total of the table
   # (.phi_margins(), I-1 of the broad audit of 59f8bb0, hF-01, hC-08)
   mg <- .phi_margins(n_exp, n_nexp, n_cases, n_controls, n_sample,
-                     has_stat = !is.na(chisq), fn = .caller)
+                     has_stat = !is.na(chisq), fn = caller)
   n_sample <- mg$n_sample
   cont_table <- .conv_2x2_guarded(
     x2i = ifelse(reverse_chisq, -chisq, chisq), ni = n_sample,
@@ -491,7 +502,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
     # Labels come from the caller: es_from_chisq_pval() delegates here, and a message
     # naming es_from_chisq()/"chisq" would send the reader to a function and an
     # info_used its row never used.
-    fn = .caller, quantity = "phi = sqrt(chisq/n) itself", info = .info
+    fn = caller, quantity = "phi = sqrt(chisq/n) itself", info = info
   )
 
   es$info_used <- "chisq"
@@ -586,16 +597,16 @@ es_from_chisq_pval <- function(chisq_pval, n_sample, n_cases, n_exp,
   chisq_pval <- .pval_or_na(chisq_pval, se_from_ratio = FALSE)  # p <= 0 -> chisq = Inf -> NA
   chisq <- stats::qchisq(p = chisq_pval, df = 1, lower.tail = FALSE)
 
-  es <- es_from_chisq(
+  es <- .es_from_chisq_core(
     chisq = chisq, n_sample = n_sample,
     yates_chisq = yates_chisq,
     n_cases = n_cases,
     n_exp = n_exp,
     reverse_chisq = reverse_chisq_pval,
+    n_nexp = n_nexp, n_controls = n_controls,
     # so the phi-family fallback message names THIS entry point and this row's
     # info_used, not the function it happens to delegate through
-    .caller = "es_from_chisq_pval", .info = "chisq_pval",
-    n_nexp = n_nexp, n_controls = n_controls
+    caller = "es_from_chisq_pval", info = "chisq_pval"
   )
 
   es$info_used <- "chisq_pval"

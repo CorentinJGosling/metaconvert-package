@@ -11,8 +11,6 @@ es_from_chisq(
   n_exp,
   yates_chisq = FALSE,
   reverse_chisq,
-  .caller = "es_from_chisq",
-  .info = "chisq",
   n_nexp,
   n_controls
 )
@@ -35,8 +33,6 @@ logical value or one per row. Missing values count as \code{FALSE}}
 \item{reverse_chisq}{If \code{TRUE}, the association is negative, with fewer events among the
 exposed than their share of the sample. A chi-square has no sign, so this flag gives
 the direction (see Details)}
-
-\item{.caller, .info}{For internal use. Leave them at their defaults}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 

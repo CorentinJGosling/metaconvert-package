@@ -5,8 +5,7 @@
 ## two-sided p-value. The expected values come from raw data simulated here (t.test() on the change
 ## scores, aov() on the long data) and from formulas written in this file, not from the package.
 ## Every block errors on the tree before the batch (the four functions do not exist there).
-
-skip_on_cran()
+## It runs under CRAN: it is in the short list of tests/testthat.R (preparation of 2.0.3).
 
 # ---- raw data: two groups, two time points, different SDs and pre-post correlations ----------
 .ct_data <- local({

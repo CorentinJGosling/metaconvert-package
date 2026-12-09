@@ -11,7 +11,8 @@ data_extraction_sheet(
   type_of_measure = c("natural", "natural+converted"),
   name = "mcv_data_extraction",
   extension = c("data.frame", ".txt", ".csv", ".xlsx"),
-  verbose = TRUE
+  verbose = TRUE,
+  overwrite = FALSE
 )
 }
 \arguments{
@@ -31,6 +32,9 @@ that metaConvert converts into \code{measure}, such as a 2x2 table or an odds ra
 
 \item{verbose}{If \code{TRUE} (the default), the function prints the location of the file
 it creates}
+
+\item{overwrite}{If \code{TRUE}, a file of the same name that already exists is replaced. By
+default it is not, and the function stops with an error that names the file}
 }
 \value{
 With \code{extension = "data.frame"}, a data frame with one column per input and
@@ -57,6 +61,8 @@ With the default \code{extension = "data.frame"}, the sheet is returned in R and
 written. With a file extension, the sheet is written to the working directory as \code{name}
 followed by the extension, so \code{extension = ".xlsx"} writes \code{mcv_data_extraction.xlsx}
 unless you give another \code{name}.
+
+A file that already exists is replaced only with \code{overwrite = TRUE}.
 }
 }
 \examples{

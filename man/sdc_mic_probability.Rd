@@ -66,12 +66,10 @@ The MIC must come from anchor-based studies of the same instrument, version and 
 in a comparable population. The package cannot supply it.
 }
 \examples{
-\donttest{
 s <- es_from_sem(sem = c(1.6, 2.1, 1.4, 1.9, 2.4, 1.7),
                  n_sample = c(120, 300, 95, 210, 150, 400))
 m <- metafor::rma(yi = s$sem, sei = s$sem_se, method = "REML", test = "knha")
 sdc_mic_probability(m, mic = c(4, 5, 6))
-}
 }
 \references{
 Mathur, M. B., & VanderWeele, T. J. (2019). New metrics for meta-analyses of

@@ -1,9 +1,11 @@
 # metaConvert (development version)
 - Reduced the false alarms of summary() on correct pre/post rows of one or two groups
 - A mean change that differs from its pre/post means is now flagged under every standardizer
-- Endpoint and change estimates are now compared on their mean difference when both give one
-- Added a check for a pre/post SD that looks like a standard error
-- A paired t, d, g or mean change contradicting its group's change is flagged
+- Flagged pre/post SDs that look like standard errors and paired statistics of the wrong sign
+- Now requires R 4.0.0 or later and metafor 4.8-0 or later
+- data_extraction_sheet(), see_input_data() and compare_df() replace an existing file only with overwrite = TRUE
+- A group size larger than n_sample now gives no effect size and a warning
+- Corrected help pages and vignettes where the code contradicted them, and shortened their sentences
 
 # metaConvert 2.0.2
 - Added input columns for a d, g, mean difference, Mann-Whitney U or p-value comparing changes

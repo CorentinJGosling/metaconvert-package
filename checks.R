@@ -297,7 +297,13 @@ PKG_ROOT <- .check_package_root()
 ## reepingles qui verifient maintenant deux phrases au lieu d'une, jE-10 de test-audit-2026-11-15-c6.R 14 -> 18
 ## et le bloc de la vignette de test-reliability-generalization.R 3 -> 4), 0 echec, 2 sauts, bloc par bloc dans
 ## audit/2026-12-08-v203-cran/doc/suites/ ; archived et sims non relancees (avant tag).
-BASELINE <- c(main = 32541L, archived = 7413L, sims = 1880L)
+## Preparation de 2.0.3 pour CRAN, phase 1 (2026-12-09, depart 47642e3) : main 33027 (+486 : test-v203-prep.R 441,
+## test-cran-subset.R 30, test-compare-df.R 13, test-see-input-data.R +2 car "rd" entre dans ses deux boucles ;
+## reepingles : "rd" quitte la liste des mesures refusees de test-see-input-data.R, ".caller" et ".info" quittent
+## not_numeric4 de test-v202-lot4-direct-inputs.R), 0 echec, 2 sauts, bloc par bloc dans
+## audit/2026-12-08-v203-cran/prep/suites/ ; archived et sims non relancees (avant tag). Le 2026-12-10 : 33037 (+10, le
+## bloc du message de compare_df() pour un chemin complet dans test-v203-prep.R ; fichier relance seul, suite non relancee).
+BASELINE <- c(main = 33037L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

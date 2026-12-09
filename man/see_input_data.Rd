@@ -5,24 +5,25 @@
 \title{List the effect sizes that each type of input data gives}
 \usage{
 see_input_data(
-  measure = c("all", "d", "g", "md", "or", "rr", "nnt", "r", "z", "logvr", "logcvr",
-    "irr"),
+  measure = c("all", "d", "g", "md", "or", "rr", "nnt", "rd", "r", "z", "logvr",
+    "logcvr", "irr"),
   type_of_measure = c("natural", "natural+converted"),
   name = "mcv_input_data",
   extension = c("data.frame", ".txt", ".csv", ".xlsx"),
-  verbose = TRUE
+  verbose = TRUE,
+  overwrite = FALSE
 )
 }
 \arguments{
 \item{measure}{Effect size measure of the input data to list, \code{"all"} (the default),
-\code{"d"}, \code{"g"}, \code{"md"}, \code{"or"}, \code{"rr"}, \code{"nnt"}, \code{"r"}, \code{"z"}, \code{"irr"}, \code{"logvr"} or
-\code{"logcvr"}
+\code{"d"}, \code{"g"}, \code{"md"}, \code{"or"}, \code{"rr"}, \code{"nnt"}, \code{"rd"}, \code{"r"}, \code{"z"}, \code{"irr"}, \code{"logvr"}
+or \code{"logcvr"}
 
 The table is built from the hierarchy of \code{measure = "d"}, so it does not list the
 input data of the within-group measures (dw, gw, mdw), the partial correlations (rp,
 zp), the hazard ratio and the psychometric measures (prop, alpha, omega, icc, sem).
-\code{\link[=data_extraction_sheet]{data_extraction_sheet()}} gives their columns, and the input data of a risk
-difference are those listed under \code{"nnt"}}
+\code{\link[=data_extraction_sheet]{data_extraction_sheet()}} gives their columns. The risk difference and the number
+needed to treat have the same input data, so \code{"rd"} gives the table of \code{"nnt"}}
 
 \item{type_of_measure}{Input data to include. \code{"natural"} (the default) includes the input
 data from which \code{measure} is estimated directly, and \code{"natural+converted"} also those
@@ -38,6 +39,9 @@ data is listed under both settings}
 
 \item{verbose}{If \code{TRUE} (the default), the function prints the location of the file
 it creates}
+
+\item{overwrite}{If \code{TRUE}, a file of the same name that already exists is replaced. By
+default it is not, and the function stops with an error that names the file}
 }
 \value{
 With \code{extension = "data.frame"}, a data frame with one row per type of input data and
@@ -75,6 +79,8 @@ With the default \code{extension = "data.frame"}, the table is returned in R and
 written. With a file extension, the table is written to the working directory as \code{name}
 followed by the extension, so \code{extension = ".xlsx"} writes \code{mcv_input_data.xlsx} unless
 you give another \code{name}.
+
+A file that already exists is replaced only with \code{overwrite = TRUE}.
 }
 }
 \examples{

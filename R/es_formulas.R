@@ -366,7 +366,7 @@
 #' dat <- data.frame(or = 2.5, or_ci_lo = 1.6, or_ci_up = 3.9,
 #'                   n_exp = 100, n_nexp = 100,
 #'                   n_cases = 60, n_controls = 140, baseline_risk = 0.2)
-#' es_formulas(convert_df(dat, measure = "rr", verbose = FALSE))
+#' es_formulas(convert_df(dat, measure = "rr", verbose = FALSE), parameters = "or_to_rr")
 #' }
 es_formulas <- function(object, parameters = NULL, digits = 3, verbose = TRUE) {
   if (!inherits(object, "metaConvert")) {

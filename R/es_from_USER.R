@@ -1267,6 +1267,20 @@
   rec
 }
 
+# The record of a value on a row whose group is larger than n_sample (tB-03, .arm_above_total()):
+# the route empties the row, and its line says why, whatever the branch the value went through
+# (a value without a standard error included, whose line comes from .user_no_se())
+.user_record_arm_above_total <- function(rec, big) {
+  k <- rec$row %in% which(big %in% TRUE)
+  if (!any(k)) return(rec)
+  rec$estimate[k] <- FALSE
+  rec$source[k] <- NA_character_
+  rec$reason[k] <- "arm_above_total"
+  rec$needs[k] <- NA_character_
+  if ("ci_crit" %in% names(rec)) rec$ci_crit[k] <- NA_real_
+  rec
+}
+
 # The standard error a value is probed with (.user_se_lifts()): a tenth of the value, at least 0.1
 .user_stand_in_se <- function(es) 0.1 * pmax(1, abs(es), na.rm = TRUE)
 
@@ -2610,6 +2624,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     reverse_user_es_crude = reverse_user_es_crude), n_row, "es_from_user_crude")
   list2env(.a, environment())
   len <- n_row
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_user_crude", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   # NA = raw units, as on the native correlation routes; an unreadable value stops
   unit_type <- .unit_type_or_raw(unit_type, len)
   # A standard error of 0 or below, or not finite, is no variance: it is read as missing,
@@ -3047,6 +3064,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # type without direction keeps its value, and the route says so
   res <- .user_reverse_output(res, reverse_user_es_crude %in% TRUE & !rev_in, prop_to_es)
   .user_reverse_warn(reverse_user_es_crude, ifelse(typ$blank, target, typ$type), target, "crude")
+  # no estimate on a row whose group is larger than n_sample (tB-03)
+  res <- .blank_route_rows(res, arm_big)
   # the quantile of each interval the route built (interface I-A6), read by the CI-width check
   handed[nse$rec$row] <- FALSE
   ci_crit <- .user_ci_crit(res, target, handed)
@@ -3062,12 +3081,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # under r and z, where the correlation assumes the split (maintainer, QH1 of the broad audit of
   # 59f8bb0, hB-06). A value without a usable standard error has the note of the record (Q6).
   attr(res, "arms_from_n_sample") <- has_known_type & orig_type %in% c("d", "g") & has_var &
-    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split
+    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split & !arm_big
   # what the route made of every value entered (interface I-1 of the audit of 2026-11-15)
   rec <- .user_record(
     res, target, "crude", typ, orig_type, has_known_type, entered, has_var,
     se_entered = !is.na(user_se_crude), refused = refused, dom = dom, why = why,
     fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered)
+  rec <- .user_record_arm_above_total(rec, arm_big)
   # a value without a standard error whose cause reads the sizes: this route, called again on it
   # with one, says whether the study's standard error gives the estimate (cB-01, .user_se_lifts())
   attr(res, "user_no_se") <- .user_se_lifts(rec, "crude", target, function(k) {
@@ -3356,6 +3376,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     reverse_user_es_adj = reverse_user_es_adj), n_row, "es_from_user_adj")
   list2env(.a, environment())
   len <- n_row
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_user_adj", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   # NA = raw units, as on the native correlation routes; an unreadable value stops
   unit_type <- .unit_type_or_raw(unit_type, len)
   # See es_from_user_crude(): an SE of 0 or below is read as missing (audit mB-01).
@@ -3747,6 +3770,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # (.user_reverse_output()); a type without direction keeps its value, and the route says so
   res <- .user_reverse_output(res, reverse_user_es_adj %in% TRUE & !rev_in, prop_to_es)
   .user_reverse_warn(reverse_user_es_adj, ifelse(typ$blank, target, typ$type), target, "adj")
+  # no estimate on a row whose group is larger than n_sample (tB-03)
+  res <- .blank_route_rows(res, arm_big)
   # See es_from_user_crude(): the quantile of each interval the route built (I-A6)
   handed[nse$rec$row] <- FALSE
   ci_crit <- .user_ci_crit(res, target, handed)
@@ -3756,7 +3781,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   attr(res, "measure") <- typ$type
   # See es_from_user_crude(): the d or g with a standard error read with n_sample alone (QH1)
   attr(res, "arms_from_n_sample") <- has_known_type & orig_type %in% c("d", "g") & has_var &
-    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split
+    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split & !arm_big
   # See es_from_user_crude(): what the route made of every value entered (I-1), and whether the
   # study's standard error gives the estimate of a value without one whose cause reads the sizes
   # (cB-01, .user_se_lifts())
@@ -3764,6 +3789,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     res, target, "adj", typ, orig_type, has_known_type, entered, has_var,
     se_entered = !is.na(user_se_adj), refused = refused, dom = dom, why = why,
     fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered)
+  rec <- .user_record_arm_above_total(rec, arm_big)
   attr(res, "user_no_se") <- .user_se_lifts(rec, "adj", target, function(k) {
     at <- function(v) if (length(v) == len) v[k] else v
     na_k <- rep(NA_real_, length(k))

@@ -45,9 +45,10 @@ test_that("both type_of_measure settings work for every documented measure", {
 
 test_that("a measure this table does not cover is rejected by name", {
   # These are real metaConvert measures, but see_input_data()'s table is built from the
-  # measure = "d" hierarchy and carries no RD/ALPHA/ICC/PROP/HR tags, so it cannot report
-  # them. The error must name the value and point at data_extraction_sheet().
-  for (m in c("rd", "alpha", "icc", "prop", "hr")) {
+  # measure = "d" hierarchy and carries no ALPHA/ICC/PROP/HR tags, so it cannot report
+  # them. The error must name the value and point at data_extraction_sheet(). "rd" left
+  # this list in 2.0.3: it gives the table of "nnt" (zA-60, pinned in test-v203-prep.R).
+  for (m in c("alpha", "icc", "prop", "hr")) {
     expect_error(see_input_data(measure = m, extension = "data.frame", verbose = FALSE),
                  "unsupported 'measure' value", fixed = TRUE)
     expect_error(see_input_data(measure = m, extension = "data.frame", verbose = FALSE),

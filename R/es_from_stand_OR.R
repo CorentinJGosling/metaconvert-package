@@ -344,6 +344,11 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or_se", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_se")
   if (length(reverse_or) == 1) reverse_or = c(rep(reverse_or, length(or)))
   if (length(reverse_or) != length(or)) stop("The length of the 'reverse_or' argument is incorrectly specified.")
@@ -695,6 +700,7 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
                           ifelse(reverse_or, -1 / rd_ci_up_raw, 1 / rd_ci_lo_raw))
 
   es$info_used <- "or_se"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }
 
@@ -853,6 +859,12 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R):
+  # the route hands its sizes to es_from_or_se(), which refuses such a row, so it is refused here,
+  # under the name of this route
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or")
 
   or_printed <- ifelse(!is.na(or), or, logor)
@@ -924,6 +936,7 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 
   es <- .blank_nnt(es, is.na(es$logor_se))
   es$info_used <- "or"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }
 
@@ -1082,6 +1095,11 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or_ci", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_ci")
 
   # the odds ratio and its interval as printed, for the table reconstruction of or_to_rr =
@@ -1121,6 +1139,7 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   # leaves no NNT, as on the RD routes (audit of 2026-11-15, H-C7-1, sisters of jC-03)
   es <- .blank_nnt(es, is.na(.positive_or_na(logor_se)))
   es$info_used <- "or_ci"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }
@@ -1259,6 +1278,11 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or_pval", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_pval")
 
   # the odds ratio and its p-value as printed, for the table reconstruction of or_to_rr =
@@ -1287,6 +1311,7 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 
   es <- .blank_nnt(es, is.na(.positive_or_na(logor_se)))
   es$info_used <- "or_pval"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }
@@ -1424,6 +1449,12 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   if (missing(n_cases)) n_cases <- rep(NA_real_, len)
   if (missing(n_controls)) n_controls <- rep(NA_real_, len)
   if (missing(n_sample)) n_sample <- rep(NA_real_, len)
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_logreg_t", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
+  rr[arm_big] <- NA_real_; logrr[arm_big] <- NA_real_
   if (missing(logreg_t)) logreg_t <- rep(NA_real_, len)
   if (missing(reverse_or)) reverse_or <- rep(FALSE, len)
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_logreg_t")
@@ -1490,11 +1521,11 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   if (!any(use_rr)) {
     es_or$info_used <- "logreg_t"
     attr(es_or, "ratio_read") <- ratio_read
-    return(es_or)
+    return(.blank_route_rows(es_or, arm_big))
   } else if (all(use_rr)) {
     es_rr$info_used <- "logreg_t"
     attr(es_rr, "ratio_read") <- ratio_read
-    return(es_rr)
+    return(.blank_route_rows(es_rr, arm_big))
   }
 
   all_cols <- union(names(es_or), names(es_rr))
@@ -1512,6 +1543,7 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   es <- .ci_crit_copy(es, es_or, which(!use_rr))
   es <- .ci_crit_copy(es, es_rr, which(use_rr))
   attr(es, "ratio_read") <- ratio_read
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }

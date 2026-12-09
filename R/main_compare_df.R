@@ -13,6 +13,9 @@
 #'   `"html2"`, `"wide"`, `"long"` or `"xlsx"`
 #' @param file_name Name of the Excel file created when `output = "xlsx"` (default
 #'   `"comparison.xlsx"`)
+#' @param overwrite If `TRUE`, an Excel file of the same name that already exists is replaced
+#'   when `output = "xlsx"`. By default it is not, and the function stops with an error that
+#'   names the file
 #' @param ordering_columns Names of the columns that identify each row (for example the
 #'   author and the year), with no missing value. The rows of the two datasets are matched
 #'   on them, and without them (the default) the rows are compared in their order
@@ -59,7 +62,8 @@ compare_df <- function(df_extractor_1, df_extractor_2,
                        tolerance = 0,
                        tolerance_type = "ratio",
                        output = "html",
-                       file_name = "comparison.xlsx") {
+                       file_name = "comparison.xlsx",
+                       overwrite = FALSE) {
   # An unrecognised value used to fall through every branch and fail later with
   # "object 'res' not found", which says nothing about the argument that caused it.
   # Each option is checked under its own name, case and surrounding spaces folded and a
@@ -70,6 +74,15 @@ compare_df <- function(df_extractor_1, df_extractor_2,
   tolerance_type <- .validate_choice_argument(tolerance_type, "tolerance_type",
                                               c("ratio", "difference"))
   tolerance <- .validate_number_argument(tolerance, "tolerance", lower = 0)
+  # an existing Excel file is replaced only on request, and the check comes before the comparison
+  # (tA-01 of the submission audit of 2.0.2)
+  overwrite <- .validate_flag_argument(overwrite, "overwrite")
+  if (output == "xlsx") {
+    if (!grepl(".xlsx", file_name)) {
+      file_name <- paste0(file_name, ".xlsx")
+    }
+    .refuse_existing_file(file_name, overwrite, "compare_df")
+  }
 
   df_extractor_1 = data.frame(df_extractor_1)
   df_extractor_2 = data.frame(df_extractor_2)
@@ -252,10 +265,7 @@ compare_df <- function(df_extractor_1, df_extractor_2,
     }
     res <- suppressMessages(compareDF::view_html(comp))
   } else if (output == "xlsx") {
-    if (!grepl(".xlsx", file_name)) {
-      file_name <- paste0(file_name, ".xlsx")
-    }
-    message("File generated at '", paste0(getwd(), "/", file_name, "'"))
+    message("File generated at '", .shown_path(file_name), "'")
     res <- compareDF::create_output_table(comp,
       output_type = "xlsx",
       file_name = file_name, limit = 5000

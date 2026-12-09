@@ -131,16 +131,12 @@ test_that("hC-09: pool_arms() says what it does with rows that give different va
 
 test_that("hX-08: aggregate_df() on a tibble gives the result of the same data frame", {
   skip_if_not_installed("tibble")
-  # tibble is not a dependency of the package: read its function without '::', which R CMD check
-  # counts as an undeclared dependency of the tests
-  tbl_pkg <- "tibble"
-  as_tbl <- getExportedValue(tbl_pkg, "as_tibble")
-  ag <- data.frame(id = c("a", "a", "b", "b", "c"), es = c(.5, .6, .2, .1, .4),
+  ag <-data.frame(id = c("a", "a", "b", "b", "c"), es = c(.5, .6, .2, .1, .4),
                    se = c(.1, .12, .2, .21, .15), n = c(10, 12, 20, 22, 30),
                    g = c("x", "x", "y", "y", "z"), stringsAsFactors = FALSE)
   # Borenstein's composite of two correlated outcomes, r = 0.8
   comp <- function(e, s) c(mean(e), sqrt((sum(s^2) + 2 * .8 * prod(s)) / 4))
-  tb <- .k5_q(aggregate_df(as_tbl(ag), agg_fact = "id", col_mean = "n", col_fact = "g"))
+  tb <- .k5_q(aggregate_df(tibble::as_tibble(ag), agg_fact = "id", col_mean = "n", col_fact = "g"))
   tb <- as.data.frame(tb)
   expect_equal(nrow(tb), 3)
   expect_equal(c(tb$es[tb$id == "a"], tb$se[tb$id == "a"]), comp(c(.5, .6), c(.1, .12)), tolerance = 1e-10)
@@ -149,14 +145,14 @@ test_that("hX-08: aggregate_df() on a tibble gives the result of the same data f
   expect_equal(tb$g[tb$id == "b"], "y")
   for (dep in c("subgroups", "times")) {
     d <- ag; d$time_agg <- c(1, 2, 1, 2, 1)
-    expect_equal(as.data.frame(.k5_q(aggregate_df(as_tbl(d), agg_fact = "id", dependence = dep))),
+    expect_equal(as.data.frame(.k5_q(aggregate_df(tibble::as_tibble(d), agg_fact = "id", dependence = dep))),
                  .k5_q(aggregate_df(d, agg_fact = "id", dependence = dep)), ignore_attr = TRUE, info = dep)
   }
   # the chain convert_df() -> summary() -> a tibble (a sheet read back with readr or readxl)
   dd <- data.frame(study_id = c("a", "a", "b", "b", "c"), cohen_d = c(.5, .6, .2, .1, .4),
                    n_exp = c(20, 22, 30, 28, 25), n_nexp = c(20, 21, 30, 29, 25))
   res <- .k5_sum(dd, "d")
-  agt <- as.data.frame(.k5_q(aggregate_df(as_tbl(res), agg_fact = "study_id",
+  agt <- as.data.frame(.k5_q(aggregate_df(tibble::as_tibble(res), agg_fact = "study_id",
                                           es = "es_crude", se = "se_crude")))
   ia <- res$study_id == "a"
   expect_equal(c(agt$es[agt$study_id == "a"], agt$se[agt$study_id == "a"]),

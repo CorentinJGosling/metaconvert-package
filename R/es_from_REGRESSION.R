@@ -354,6 +354,9 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   if (missing(n_exp)) n_exp <- rep(NA, length(linreg_t))
   if (missing(n_nexp)) n_nexp <- rep(NA, length(linreg_t))
   if (missing(n_sample)) n_sample <- rep(NA, length(linreg_t))
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_linreg_t", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) sd_iv <- rep(NA, length(linreg_t))
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_t))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_t))
@@ -506,6 +509,7 @@ es_from_linreg_t <- function(linreg_t, n_sample, n_covariates,
   es$zp_ci_up <- zp_ci_up
 
   es$info_used <- "linreg_t"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }
@@ -623,6 +627,10 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
   if (missing(sd_iv)) sd_iv <- rep(NA, length(linreg_b))
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_b))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
+  if (missing(n_sample)) n_sample <- rep(NA, length(linreg_b))
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_linreg_b_se", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
 
   # A non-positive standard error negates the t statistic and hence every effect
   # size derived from it, while linreg_b keeps its own sign and d_se stays
@@ -639,6 +647,7 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
   )
 
   es$info_used <- "linreg_b_se"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }
@@ -740,6 +749,9 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   if (missing(n_exp)) n_exp <- rep(NA, length(linreg_b))
   if (missing(n_nexp)) n_nexp <- rep(NA, length(linreg_b))
   if (missing(n_sample)) n_sample <- rep(NA, length(linreg_b))
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_linreg_b_ci", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) sd_iv <- rep(NA, length(linreg_b))
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_b))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
@@ -763,6 +775,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   )
 
   es$info_used <- "linreg_b_ci"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }
@@ -867,6 +880,9 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
   if (missing(n_exp)) n_exp <- rep(NA, length(linreg_b))
   if (missing(n_nexp)) n_nexp <- rep(NA, length(linreg_b))
   if (missing(n_sample)) n_sample <- rep(NA, length(linreg_b))
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_linreg_b_pval", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) sd_iv <- rep(NA, length(linreg_b))
   if (missing(unit_increase_iv)) unit_increase_iv <- rep(NA, length(linreg_b))
   unit_type <- .unit_type_or_raw(unit_type, length(linreg_b))
@@ -895,6 +911,7 @@ es_from_linreg_b_pval <- function(linreg_b, linreg_b_pval,
   )
 
   es$info_used <- "linreg_b_pval"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }

@@ -11,7 +11,8 @@ compare_df(
   tolerance = 0,
   tolerance_type = "ratio",
   output = "html",
-  file_name = "comparison.xlsx"
+  file_name = "comparison.xlsx",
+  overwrite = FALSE
 )
 }
 \arguments{
@@ -34,6 +35,10 @@ relative to the value, and with \code{"difference"} it is an absolute difference
 
 \item{file_name}{Name of the Excel file created when \code{output = "xlsx"} (default
 \code{"comparison.xlsx"})}
+
+\item{overwrite}{If \code{TRUE}, an Excel file of the same name that already exists is replaced
+when \code{output = "xlsx"}. By default it is not, and the function stops with an error that
+names the file}
 }
 \value{
 The rows that differ between the two datasets (identical rows are removed), in the form

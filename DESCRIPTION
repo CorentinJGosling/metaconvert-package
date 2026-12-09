@@ -43,15 +43,16 @@ Description: Automatically estimates 23 effect size measures from the summary
     reliability of change scores. Other functions combine dependent effect sizes
     and identify the differences between two datasets. The package is designed
     for systematic reviews with meta-analysis but can be useful to any researcher
-    who needs an effect size.
-Imports: compareDF, metafor, estimraw, rio
+    who needs an effect size. The package is described in Gosling et al. (2025)
+    <doi:10.1017/rsm.2025.11>.
+Imports: compareDF, metafor (>= 4.8-0), estimraw, rio
 URL: https://metaconvert.org/, https://github.com/CorentinJGosling/metaconvert-package
 BugReports: https://github.com/CorentinJGosling/metaconvert-package/issues
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
 Depends: 
-    R (>= 3.5.0)
+    R (>= 4.0.0)
 Suggests:
     testthat (>= 3.0.0),
     metaumbrella,
@@ -66,6 +67,7 @@ Suggests:
     mvtnorm,
     psych,
     psychmeta,
+    tibble,
     knitr,
     DT,
     rmarkdown

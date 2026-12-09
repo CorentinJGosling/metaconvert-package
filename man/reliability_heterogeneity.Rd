@@ -93,12 +93,10 @@ its own between-study variance.
 }
 }
 \examples{
-\donttest{
 es <- es_from_cronbach_alpha(cronbach_alpha = c(0.62, 0.71, 0.78, 0.85, 0.74, 0.69),
                              n_sample = c(150, 220, 400, 310, 180, 260), n_items = 7)
 m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML", test = "knha")
 reliability_heterogeneity(m, threshold = 0.70)
-}
 }
 \references{
 Mathur, M. B., & VanderWeele, T. J. (2019). New metrics for meta-analyses of

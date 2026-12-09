@@ -823,12 +823,10 @@ sem_backtransform <- function(x, ci_lo, ci_up, level = 0.95, sem_to_es = "log",
 #' @md
 #' @export sdc_mic_probability
 #' @examples
-#' \donttest{
 #' s <- es_from_sem(sem = c(1.6, 2.1, 1.4, 1.9, 2.4, 1.7),
 #'                  n_sample = c(120, 300, 95, 210, 150, 400))
 #' m <- metafor::rma(yi = s$sem, sei = s$sem_se, method = "REML", test = "knha")
 #' sdc_mic_probability(m, mic = c(4, 5, 6))
-#' }
 sdc_mic_probability <- function(x, mic, level = 0.95, z = NULL, sem_to_es = "log",
                                 pi_type = "riley") {
   sem_to_es <- .fold_choice(sem_to_es)   # case and spaces, as convert_df() (Q5)

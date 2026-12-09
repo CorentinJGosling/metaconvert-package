@@ -201,6 +201,9 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
   if (missing(n_sample)) {
     n_sample <- rep(NA, length(pearson_r))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_pearson_r", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) {
     sd_iv <- rep(NA, length(pearson_r))
   }
@@ -322,6 +325,7 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
   es$r_ci_up <- tanh(es$z_ci_up)
 
   es$info_used <- "pearson_r"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }
 
@@ -409,6 +413,9 @@ es_from_fisher_z <- function(fisher_z, n_sample, n_exp, n_nexp,
   if (missing(n_sample)) {
     n_sample <- rep(NA, length(fisher_z))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_fisher_z", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) {
     sd_iv <- rep(NA, length(fisher_z))
   }
@@ -426,5 +433,6 @@ es_from_fisher_z <- function(fisher_z, n_sample, n_exp, n_nexp,
   )
 
   es$info_used <- "fisher_z"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }

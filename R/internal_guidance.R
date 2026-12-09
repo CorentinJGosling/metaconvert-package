@@ -2835,6 +2835,19 @@
       # value fell back to the generic text)
       .guidance_user_out_of_range(type, v, raw_lab, sfx, icc_floor = fl, reason = reason)
     },
+    arm_above_total = {
+      # a group larger than n_sample (tB-03 of the submission audit of 2.0.2, .arm_above_total())
+      ns <- num("n_sample")
+      big <- c(n_exp = num("n_exp"), n_nexp = num("n_nexp"))
+      big <- big[is.finite(big) & is.finite(ns) & big > ns]
+      paste0(
+        if (length(big)) paste0(paste0("'", names(big), "' = ", fmt(big), collapse = " and "),
+                                if (length(big) > 1) " are" else " is",
+                                " larger than 'n_sample' = ", fmt(ns)) else
+          "A group size is larger than 'n_sample'",
+        ", and a group cannot be larger than the whole sample, so ", who,
+        " gives no effect size: check the group sizes and 'n_sample'")
+    },
     cor_out_of_range = paste0(
       Who, " is converted to a correlation outside -1 to 1 (the biserial correlation of a large ",
       "d under smd_to_cor = 'viechtbauer'), which has no Fisher's z, so it gives no effect size ",

@@ -118,14 +118,12 @@ coefficients instead.
 reliability_backtransform(c(-2.12, -1.90, -1.61))
 
 # A pooled metafor model: CI and prediction interval, bounds swapped for you
-\donttest{
 es <- es_from_cronbach_alpha(
   cronbach_alpha = c(0.78, 0.85, 0.91, 0.88),
   n_sample = 200, n_items = 10
 )
 m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML")
 reliability_backtransform(m)
-}
 }
 \references{
 Bonett, D. G. (2002). Sample size requirements for testing and estimating

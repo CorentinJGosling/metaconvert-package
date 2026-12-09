@@ -641,14 +641,12 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' reliability_backtransform(c(-2.12, -1.90, -1.61))
 #'
 #' # A pooled metafor model: CI and prediction interval, bounds swapped for you
-#' \donttest{
 #' es <- es_from_cronbach_alpha(
 #'   cronbach_alpha = c(0.78, 0.85, 0.91, 0.88),
 #'   n_sample = 200, n_items = 10
 #' )
 #' m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML")
 #' reliability_backtransform(m)
-#' }
 reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
                                       pi_type = "riley", n_measurements = NULL) {
 
@@ -985,12 +983,10 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #' @md
 #' @export reliability_heterogeneity
 #' @examples
-#' \donttest{
 #' es <- es_from_cronbach_alpha(cronbach_alpha = c(0.62, 0.71, 0.78, 0.85, 0.74, 0.69),
 #'                              n_sample = c(150, 220, 400, 310, 180, 260), n_items = 7)
 #' m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML", test = "knha")
 #' reliability_heterogeneity(m, threshold = 0.70)
-#' }
 reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
                                       pi_type = "riley", n_measurements = NULL) {
   # case and spaces folded (mM-01), NULL or two values refused on one line (hX-04)
