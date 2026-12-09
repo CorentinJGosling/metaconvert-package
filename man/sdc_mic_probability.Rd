@@ -15,9 +15,11 @@ sdc_mic_probability(
 }
 \arguments{
 \item{x}{Intercept-only \code{metafor::rma()} or \code{rma.mv()} fit of SEM estimates from
-\code{convert_df(measure = "sem")}. As in \code{\link[=reliability_heterogeneity]{reliability_heterogeneity()}}, the variances of
-nested random effects are added, and a fit with one between-study variance per level
-of a factor, or a location-scale model (\code{rma()} with \code{scale}), is refused}
+\code{convert_df(measure = "sem")}. The variances of nested random effects are added (as in
+\code{\link[=reliability_heterogeneity]{reliability_heterogeneity()}})
+
+A fit with one between-study variance per level of a factor, or a location-scale model
+(\code{rma()} with \code{scale}), is refused}
 
 \item{mic}{One or more minimal important changes, in the units of the SEMs (raw scores,
 not T-scores, unless the SEMs are)}
@@ -40,19 +42,19 @@ COSMIN comparison of the pooled SDC with the MIC), \code{p_below}, \code{p_below
 }
 \description{
 COSMIN rates measurement error "+" when the smallest detectable change (SDC) is below
-the minimal important change (MIC). Comparing the pooled SDC with the MIC answers that
-for the average population only.
+the minimal important change (MIC). The pooled SDC gives this comparison for the average
+population only.
 }
 \details{
-This function reads the whole distribution of true SEMs in a pool of SEMs from
-\code{\link[=convert_df]{convert_df()}} (\code{measure = "sem"}). For each MIC, it returns the share of populations in
-which the true SDC is below it.
+For each MIC, this function gives the share of populations in which the true SDC is
+below it. It uses the distribution of the true SEMs of a pool from
+\code{convert_df(measure = "sem")}.
 
-With the true log SEMs normal around the pooled \eqn{\mu} with SD \eqn{\tau}, the share
+With the true log SEMs normal around the pooled \eqn{\mu}{mu} with SD \eqn{\tau}{tau}, the share
 of populations in which the true SDC is below the MIC is (Mathur and VanderWeele, 2019)
-\deqn{\Phi\{(\ln(MIC / (z\sqrt{2})) - \mu) / \tau\}}
+\deqn{\Phi\{(\ln(MIC / (z\sqrt{2})) - \mu) / \tau\}}{pnorm((ln(MIC / (z sqrt(2))) - mu) / tau)}
 
-\code{p_below_new} adds the uncertainty of \eqn{\mu} for a new population, under the
+\code{p_below_new} adds the uncertainty of \eqn{\mu}{mu} for a new population, under the
 distribution of the prediction interval returned on the same row (see \code{pi_type}).
 \code{p_below_calibrated} counts the calibrated study estimates (Wang and Lee, 2019).
 

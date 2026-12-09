@@ -10,7 +10,7 @@
 #' @details
 #' The formula assumes equal variances and equal reliabilities at the two occasions (Lord,
 #' 1963, and Cronbach and Furby, 1970)
-#' \deqn{rel_{change} = \frac{rel - r_{12}}{1 - r_{12}}}
+#' \deqn{rel_{change} = \frac{rel - r_{12}}{1 - r_{12}}}{rel_change = (rel - r_12) / (1 - r_12)}
 #'
 #' It is a special case of the general formula of Lord (1963). When the variances or the
 #' reliabilities of the two occasions differ much, use the general formula.
@@ -31,7 +31,7 @@
 #' @md
 #'
 #' @return
-#' A data.frame containing the change-score reliability (\code{rel_change}).
+#' A data frame with the reliability of the change score (`rel_change`)
 #'
 #' @examples
 #' reliability_change_score(reliability = 0.85, r_pre_post = 0.60)
@@ -84,59 +84,62 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' Compute a standard error of measurement
 #'
 #' @description
-#' Computes the standard error of measurement (SEM) of one study, \eqn{SD \sqrt{1 - \rho}},
+#' Computes the standard error of measurement (SEM) of one study, \eqn{SD \sqrt{1 - \rho}}{SD sqrt(1 - rho)},
 #' with its standard error and 95% confidence interval, from the SD of the scores and a
 #' reliability coefficient (ICC, alpha or omega). To pool SEMs across studies, use
 #' `convert_df(measure = "sem")` and [sem_backtransform()].
 #'
 #' @param sd Standard deviation of the scores
-#' @param icc Reliability coefficient of the scores, read as an ICC. The formula holds for
+#' @param icc Reliability coefficient of the scores, treated as an ICC. The formula holds for
 #'   any reliability, but give an alpha or an omega as `reliability`, because the check on
-#'   `icc_se` reads a coefficient given here as an absolute-agreement ICC
+#'   `icc_se` treats a coefficient given here as an absolute-agreement ICC
 #' @param reliability An alpha or an omega, in place of `icc`. Supply one of the two
 #' @param reliability_se Alias of `icc_se`
 #' @param icc_se_scale Scale of `icc_se`, `"raw"` (the default, the scale of the
-#'   coefficient) or `"bonett"` (the \eqn{\ln(1 - \rho)} scale). With `"bonett"`, the
+#'   coefficient) or `"bonett"` (the \eqn{\ln(1 - \rho)}{ln(1 - rho)} scale). With `"bonett"`, the
 #'   standard error that [es_from_icc()], [es_from_cronbach_alpha()] or [es_from_omega()]
 #'   return under their default scale can be passed as it is
 #' @param n_sample Sample size. Without it, the standard error and the interval of the SEM
 #'   are `NA`
-#' @param icc_se Standard error of the reliability coefficient, optional. Supplying it
-#'   treats the coefficient as an estimate independent of `sd`, so leave it out when both
+#' @param icc_se Standard error of the reliability coefficient, optional. With it, the
+#'   coefficient is treated as an estimate independent of `sd`, so leave it out when both
 #'   come from the same sample (see Details)
-#' @param n_measurements Number k of measurements behind the reliability, at least 2. For
-#'   a test-retest or inter-rater ICC it is the number of occasions or raters, and the
-#'   default 2 is right. For an alpha or an omega, set it to the number of items,
-#'   `n_items`, because the residual then has \eqn{(n - 1)(k - 1)} degrees of freedom. The
-#'   SEM itself does not depend on k, except for an average-measures ICC (see Details)
+#' @param n_measurements Number k of measurements behind the reliability, at least 2. For an
+#'   alpha or an omega, set it to the number of items (`n_items`), because the residual then
+#'   has \eqn{(n - 1)(k - 1)} degrees of freedom
+#'
+#'   For a test-retest or inter-rater ICC, k is the number of occasions or raters, and the
+#'   default 2 is right. The SEM itself does not depend on k, except for an average-measures
+#'   ICC (see Details)
 #' @param icc_type Type of an ICC, as in [es_from_icc()], `"agreement"` (the default for a
-#'   coefficient given as `icc`) or `"consistency"`. It sets how the check on `icc_se` reads
-#'   the standard error, and an average-measures type is converted first (see Details).
+#'   coefficient given as `icc`) or `"consistency"`. It sets the limit that the check on
+#'   `icc_se` applies, and an average-measures type is converted first (see Details).
 #'   Leave it out for an alpha or an omega given as `reliability`
 #'
 #' @details
 #' ## Standard error of the SEM
 #' The SEM is
-#' \deqn{SEM = SD \times \sqrt{1 - ICC}}
+#' \deqn{SEM = SD \times \sqrt{1 - ICC}}{SEM = SD x sqrt(1 - ICC)}
 #' and its variance is computed in one of two ways.
 #'
 #' When `icc_se` is supplied, the ICC is treated as independent of the SD, and the delta
 #' method gives
-#' \deqn{Var(SEM) = \frac{SD^2}{4(1 - ICC)} \times Var(ICC) + (1 - ICC) \times Var(SD)}
-#' with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}. The interval
-#' is the Wald interval, truncated at 0.
+#' \deqn{Var(SEM) = \frac{SD^2}{4(1 - ICC)} \times Var(ICC) + (1 - ICC) \times Var(SD)}{Var(SEM) = SD^2 / (4 (1 - ICC)) x Var(ICC) + (1 - ICC) x Var(SD)}
+#' with \eqn{Var(ICC) = icc\_se^2}{Var(ICC) = icc_se^2} and
+#' \eqn{Var(SD) \approx SD^2 / (2(n-1))}{Var(SD) = SD^2 / (2 (n - 1)) approximately}. The
+#' interval is the Wald interval, truncated at 0.
 #'
 #' When `icc_se` is not supplied, the ICC and the SD are taken to come from the same
 #' sample, and the SEM is the residual root mean square of that sample. It has
 #' \eqn{df = (n - 1)(k - 1)} degrees of freedom, with k = `n_measurements`, so
-#' \deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}
+#' \deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}{Var(SEM) = SEM^2 / (2 (n - 1) (k - 1))}
 #' and the interval is the exact chi-square interval
-#' \deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}
+#' \deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}{[SEM sqrt(df / chi2(0.975, df)), SEM sqrt(df / chi2(0.025, df))]}
 #'
 #' ## Absolute-agreement ICCs
-#' The second case is exact for a consistency ICC(3,1). For an absolute-agreement
-#' ICC(2,1), the default of [es_from_icc()], \eqn{SD^2 (1 - ICC)} also contains the
-#' systematic variance between raters or occasions.
+#' For a consistency ICC(3,1), the second case is exact at leading order. For an
+#' absolute-agreement ICC(2,1), the default of [es_from_icc()], \eqn{SD^2 (1 - ICC)} also
+#' contains the systematic variance between raters or occasions.
 #'
 #' That variance rests on only k - 1 degrees of freedom, so the standard error and the
 #' interval are too small, more so as n grows. They are best read as a lower bound on the
@@ -158,14 +161,16 @@ reliability_change_score <- function(reliability, r_pre_post) {
 #' when the label and `n_measurements` disagree, the result is `NA` with a warning.
 #'
 #' ## Checks
-#' A warning says when `icc_se` looks like a standard error on a transformed scale, above
-#' \eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha or an omega
-#' given as `reliability`, or a consistency ICC, with `n_sample` known. An
-#' absolute-agreement ICC is checked against \eqn{1 - \rho} only, because its standard error
-#' stays large in any sample when raters differ systematically.
+#' A warning says when `icc_se` looks like a standard error on a transformed scale. The
+#' limit is the smaller of \eqn{1 - \rho}{1 - rho} and
+#' \eqn{3 (1 - \rho) / \sqrt{n - 2}}{3 (1 - rho) / sqrt(n - 2)} when `n_sample` is known and
+#' the coefficient is an alpha, an omega or a consistency ICC, and \eqn{1 - \rho}{1 - rho}
+#' otherwise.
 #'
-#' The warning can misfire when the reliability comes from a much smaller sample than
-#' `sd`, and the value is always used as given
+#' An absolute-agreement ICC is checked against \eqn{1 - \rho}{1 - rho} only, because its
+#' standard error stays large in any sample when raters differ systematically. The warning
+#' can misfire when the reliability comes from a much smaller sample than `sd`, and the
+#' value is always used as given.
 #'
 #' @export compute_sem
 #'
@@ -414,19 +419,19 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #' @param sem Standard error of measurement
 #' @param sem_se Standard error of the SEM (optional), to propagate its uncertainty
 #' @param sem_ci_lo,sem_ci_up Bounds of the confidence interval of the SEM (optional), as
-#'   returned by [compute_sem()]. When given, they are rescaled rather than discarded (see
-#'   Details)
+#'   returned by [compute_sem()]. When they are given, the interval of the SDC is this
+#'   interval rescaled (see Details)
 #' @param level Confidence level of the SDC, 0.95 by default (SDC95 or MDC95, z = 1.96).
-#'   `0.90` gives the MDC90 (z = 1.645), and the MDC67 of de Vet et al. (2011),
-#'   \eqn{\sqrt{2} \times SEM} with z = 1, is any level from 0.665 to 0.685, as in
-#'   [es_from_sdc()]. The level scales the SDC, its standard error and its rescaled interval,
-#'   and the interval around the SDC estimate itself stays at 95%. A level below 0.5 is an
-#'   error
+#'   `0.90` gives the MDC90 (z = 1.645), and any level from 0.665 to 0.685 gives the MDC67
+#'   of de Vet et al. (2011), \eqn{\sqrt{2} \times SEM}{sqrt(2) x SEM} with z = 1
+#'
+#'   The level scales the SDC, its standard error and the bounds of its interval, and the
+#'   interval stays a 95% confidence interval. A level below 0.5 is an error
 #'
 #' @details
 #' The SDC is the smallest change in scores that can be detected beyond measurement error at
 #' the given confidence. With `sem_se`, its uncertainty is propagated
-#' \deqn{SDC = z_{level} \sqrt{2} \times SEM \qquad SDC\_se = z_{level} \sqrt{2} \times SEM\_se}
+#' \deqn{SDC = z_{level} \sqrt{2} \times SEM \qquad SDC\_se = z_{level} \sqrt{2} \times SEM\_se}{SDC = z_level sqrt(2) x SEM,   SDC_se = z_level sqrt(2) x SEM_se}
 #'
 #' With `sem_ci_lo` and `sem_ci_up`, the interval of the SDC is that of the SEM multiplied
 #' by the same constant, so it keeps the coverage of the SEM interval. Pass the whole result
@@ -435,7 +440,7 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #' A Wald interval rebuilt from `sdc_se` would cover less than its level in small samples,
 #' because the sampling distribution of an SEM is skewed. Without an SEM interval, for
 #' example for an SDC computed from a published SEM, the bounds are
-#' \eqn{SDC \pm 1.96 \times SDC\_se}, truncated at 0.
+#' \eqn{SDC \pm 1.96 \times SDC\_se}{SDC +/- 1.96 x SDC_se}, truncated at 0.
 #'
 #' @export compute_sdc
 #'
@@ -446,7 +451,8 @@ compute_sem <- function(sd, icc, n_sample, icc_se, n_measurements = 2,
 #' @md
 #'
 #' @return
-#' A data.frame with the SDC, its standard error and 95% CI.
+#' A data frame with the SDC (`sdc`), its standard error (`sdc_se`) and the bounds of its
+#' 95% confidence interval (`sdc_ci_lo`, `sdc_ci_up`)
 #'
 #' @examples
 #' sem_res <- compute_sem(sd = 10, icc = 0.85, n_sample = 100)
@@ -553,29 +559,30 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' @param pi_type How the prediction interval of a fit is built, passed to
 #'   `predict(x, pi.type = )`. `"riley"` (the default) uses a t distribution, with k - 2
 #'   degrees of freedom for an `rma` fit of k studies (Higgins, Thompson & Spiegelhalter,
-#'   2009, and Riley et al., 2011). `"default"` gives the interval of metafor, and the
-#'   `"simple"` and `"t"` types of metafor are accepted too. The argument is ignored when
-#'   `x` is numeric or the output of `predict()`, and [reliability_backtransform()] gives
-#'   the degrees of freedom of an `rma.mv` fit
+#'   2009, and Riley et al., 2011)
+#'
+#'   `"default"` gives the interval of metafor, and its `"simple"` and `"t"` types are
+#'   accepted too. The argument has no effect when `x` is numeric or the output of
+#'   `predict()`
 #'
 #' @details
 #' ## The Bonett scale
-#' Under the default `"bonett"` scale, [convert_df()] returns \eqn{T = \ln(1 - \rho)}, so
-#' the coefficient is recovered with
-#' \deqn{\rho = 1 - \exp(T)}
+#' Under the default `"bonett"` scale, [convert_df()] returns
+#' \eqn{T = \ln(1 - \rho)}{T = ln(1 - rho)}, so the coefficient is recovered with
+#' \deqn{\rho = 1 - \exp(T)}{rho = 1 - exp(T)}
 #'
-#' This map is decreasing, so the upper bound on the \eqn{T} scale is the lower bound of
-#' the reliability. A wrong swap goes unnoticed, because the interval still looks like an
-#' interval, so this function makes it.
+#' This map is decreasing, so the upper bound on the T scale is the lower bound of the
+#' reliability. This function swaps the bounds. A missed swap goes unnoticed, because the
+#' interval still looks like an interval.
 #'
 #' ## Why not transf.iabt
-#' `metafor::transf.iabt` computes \eqn{1 - \exp(-x)} and sets negative inputs to 0,
-#' because the `measure = "ABT"` of metafor stores \eqn{-\ln(1 - \rho)}. This package
-#' follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}, with the same standard errors
-#' and every sign opposite.
+#' `metafor::transf.iabt` computes \eqn{1 - \exp(-x)}{1 - exp(-x)} and sets negative inputs
+#' to 0, because the `measure = "ABT"` of metafor stores \eqn{-\ln(1 - \rho)}{-ln(1 - rho)}.
+#' This package follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}{+ln(1 - rho)}, with
+#' the same standard errors and every sign opposite.
 #'
 #' For any coefficient between 0 and 1, the values of this package are negative, so
-#' `transf.iabt` maps the whole pool to exactly 0, with no error, warning or `NA`
+#' `transf.iabt` maps the whole pool to exactly 0 (with no error and no warning)
 #'
 #' ## Other scales
 #' Under `"raw"` the analysis scale is already the scale of the coefficient, so the values
@@ -583,20 +590,20 @@ compute_sdc <- function(sem, sem_se, sem_ci_lo, sem_ci_up, level = 0.95) {
 #' increasing orientation of metafor, so its bounds keep their order too.
 #'
 #' Under `"fisher_tf"`, for an ICC pooled on the Fisher scale, the inverse is
-#' \eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}. It is increasing, it needs the one k of the
+#' \eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}{rho = (exp(2z) - 1)/(exp(2z) + k - 1)}. It is increasing, it needs the one k of the
 #' pool, and at k = 2 it is `tanh()`.
 #'
 #' On this scale a prediction interval never falls below \eqn{-1/(k - 1)}. On the Bonett
 #' scale it can, although no single-measurement ICC lies below that value.
 #'
 #' ## Negative values and small pools
-#' A negative reliability is returned as computed, not set to 0. A negative Cronbach's
-#' alpha is unusual but possible, with a negative average covariance between items, and a
-#' floor at 0 would hide an extraction problem.
+#' A negative reliability is returned as computed, because a floor at 0 would hide an
+#' extraction problem. A negative Cronbach's alpha is unusual but possible (with a negative
+#' average covariance between items).
 #'
 #' For an `rma` fit, the prediction interval follows `pi_type`, a t distribution with
 #' k - 2 degrees of freedom by default. With the 3 to 10 studies of a typical reliability
-#' pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}).
+#' pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}{t_1 = 12.7, t_2 = 4.3}).
 #'
 #' Under `"riley"` metafor gives the t distribution the number of estimates minus 1 and
 #' minus 1 per variance component, so k - 2 for an `rma` fit. An `rma.mv` fit with two
@@ -904,7 +911,7 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #'
 #' @param x Intercept-only `metafor::rma()` or `rma.mv()` fit of reliability estimates from
 #'   [convert_df()] (`measure = "alpha"`, `"omega"` or `"icc"`). The variances of nested
-#'   random effects of an `rma.mv()` fit are added (see Details)
+#'   random effects of an `rma.mv()` fit are added into one between-study variance
 #' @param threshold Value to reach, on the scale of the coefficient (default 0.70, the
 #'   COSMIN criterion for internal consistency and reliability)
 #' @param method Scale of the estimates, as passed to `alpha_to_es`, `omega_to_es` or
@@ -919,7 +926,7 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #'
 #' @details
 #' ## Three shares above the threshold
-#' They answer different questions and can disagree.
+#' The three shares answer different questions and can disagree
 #'
 #' | Column | Share | Notes |
 #' |---|---|---|
@@ -928,7 +935,7 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #' | `p_above_calibrated` | Calibrated study estimates at or above the threshold | No normality assumed, but steps of 1/k, so not to be read below about ten studies (Wang and Lee, 2019, and Mathur and VanderWeele, 2020) |
 #'
 #' The calibrated estimates are shrunk towards the pooled mean by
-#' \eqn{\sqrt{\tau^2/(\tau^2 + v_i)}}, with the tau^2 of the fit. `MetaUtility::prop_stronger()`
+#' \eqn{\sqrt{\tau^2/(\tau^2 + v_i)}}{sqrt(tau^2 / (tau^2 + v_i))}, with the tau^2 of the fit. `MetaUtility::prop_stronger()`
 #' re-estimates tau^2 (DerSimonian-Laird by default), so fit with `method = "DL"` to
 #' reproduce its point estimate.
 #'
@@ -944,10 +951,10 @@ reliability_backtransform <- function(x, ci_lo, ci_up, method = "bonett",
 #'
 #' | Scale | `tau_reliability` |
 #' |---|---|
-#' | `"bonett"` | \eqn{(1 - \rho)\tau} |
-#' | `"hakstian_whalen"` | \eqn{3(1 - T)^2\tau}, with T the pooled value on that scale |
-#' | `"raw"` | \eqn{\tau} |
-#' | `"fisher_tf"` | \eqn{(1 - \rho)(1 + (k - 1)\rho)\tau \times 2/k} |
+#' | `"bonett"` | \eqn{(1 - \rho)\tau}{(1 - rho) tau} |
+#' | `"hakstian_whalen"` | \eqn{3(1 - T)^2\tau}{3 (1 - T)^2 tau}, with T the pooled value on that scale |
+#' | `"raw"` | \eqn{\tau}{tau} |
+#' | `"fisher_tf"` | \eqn{(1 - \rho)(1 + (k - 1)\rho)\tau \times 2/k}{(1 - rho) (1 + (k - 1) rho) tau x 2/k} |
 #'
 #' I-squared is not returned. On the Bonett scale the within-study variance does not depend
 #' on the coefficient, so I-squared tracks the sample sizes rather than the heterogeneity
@@ -1035,9 +1042,9 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #'
 #' Computes the internal consistency of a total score that is the sum of subscales, from the
 #' alphas and SDs of the subscales and the SD of the total, all on one sample (Cronbach,
-#' Schoenemann and McKie, 1965). Use it to check a reported total alpha, or, marked as
-#' derived, in place of a total alpha that a study did not report
-#' \deqn{\alpha_{strat} = 1 - \frac{\sum_j SD_j^2 (1 - \alpha_j)}{SD_{total}^2}}
+#' Schoenemann and McKie, 1965). Use it to check a reported total alpha, or in place of a
+#' total alpha that a study did not report (marked as derived)
+#' \deqn{\alpha_{strat} = 1 - \frac{\sum_j SD_j^2 (1 - \alpha_j)}{SD_{total}^2}}{alpha_strat = 1 - sum_j(SD_j^2 (1 - alpha_j)) / SD_total^2}
 #'
 #' @param alpha Alphas of the subscales, one per subscale and at least two
 #' @param sd SDs of the subscale scores, in the same order
@@ -1051,7 +1058,7 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #' The variance of the total is the sum of the subscale variances plus twice the sum of their
 #' covariances, so `sd_total` fixes these covariances. `mean_between_r` is the mean
 #' correlation between subscales that it implies
-#' \deqn{\frac{SD_{total}^2 - \sum_j SD_j^2}{2 \sum_{j<l} SD_j SD_l}}
+#' \deqn{\frac{SD_{total}^2 - \sum_j SD_j^2}{2 \sum_{j<l} SD_j SD_l}}{(SD_total^2 - sum_j(SD_j^2)) / (2 sum_(j<l)(SD_j SD_l))}
 #'
 #' A total SD above the sum of the subscale SDs would need a correlation above 1, and the
 #' function then returns `NA` with a warning. Such an SD usually comes from another sample
@@ -1062,16 +1069,16 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #' scale with distinct subscales it is expected to sit a little above the alpha of all the
 #' items together.
 #'
-#' A large gap either way, or an impossible `sd_total`, points to the inputs rather than to
-#' the scale. Typical causes are the SD of one table beside the alphas of another, the SD of
-#' a subgroup, or a typing error.
+#' A large gap either way, or an impossible `sd_total`, usually comes from an error in the
+#' inputs. Typical causes are the SD of one table beside the alphas of another, the SD of a
+#' subgroup, or a typing error.
 #'
 #' `alpha_stratified_lo` and `alpha_stratified_hi` are the values when every input moves by
 #' half a unit of its last printed decimal. A reported total alpha inside this band cannot
 #' be told apart from the stratified one.
 #'
-#' R does not keep trailing zeros, so a value printed 0.90 counts as one decimal and an SD
-#' printed 3.0 counts as a whole number. Both widen the band.
+#' A value with a trailing zero, such as 0.90 or 3.0, counts one decimal less, so its band
+#' is wider
 #'
 #' ## No standard error
 #' `alpha_stratified_se` is always `NA`, because the sampling variance depends on the
@@ -1086,8 +1093,8 @@ reliability_heterogeneity <- function(x, threshold = 0.70, method = "bonett",
 #' With `mean` and `mean_total`, `mean_gap` is the reported total mean minus the sum of the
 #' subscale means, and `mean_gap_rel` that gap over the sum.
 #'
-#' Pro-rating missing items allows a small gap. A large gap is a typing error or a total from
-#' another group, and it affects every use of the row based on the SDs too.
+#' Pro-rating missing items allows a small gap. A large gap comes from a typing error or from
+#' a total of another group, so the SDs of the row are suspect too.
 #'
 #' @return A data frame of one row with `n_subscales`, `alpha_stratified`,
 #'   `alpha_stratified_lo`, `alpha_stratified_hi`, `alpha_stratified_se` (always `NA`),
@@ -1208,13 +1215,13 @@ alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NUL
 #' @details
 #' ## Expected share
 #' Without selection, the share of values in \eqn{[c, c + w)} among those in
-#' \eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off, as it does
-#' for reliabilities around 0.70, most of them above. It is read from two flanking windows,
-#' \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}.
+#' \eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off (as it does
+#' around 0.70, where most reliabilities lie above the cut-off). This share is estimated from
+#' two flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}.
 #'
 #' Their counts \eqn{n_-} and \eqn{n_+} give a locally log-linear density, and the formula
 #' is exact for an exponential density. `excess` is the observed share minus \eqn{p_0}
-#' \deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}
+#' \deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}{p_0 = 1 / (1 + (n_- / n_+)^(1/4))}
 #'
 #' ## Tests
 #' `p_value` is the one-sided exact binomial test of the share against \eqn{p_0}, with the
@@ -1228,12 +1235,9 @@ alpha_stratified <- function(alpha, sd, sd_total, alpha_total = NULL, mean = NUL
 #' | Limit | Why |
 #' |---|---|
 #' | Why values bunch above a cut-off | Selective reporting, rounding up, a value copied from a manual and instruments revised until they pass all give the same count |
-#' | Anything with few values | The test needs tens of values in the windows, so it has little power in a review of one instrument. Fewer than `min_count` values in the two windows together are flagged in `note`, with a warning |
+#' | Anything with few values | The test needs tens of values in the windows, so it has little power in a review of one instrument. Fewer than `min_count` values in the two windows together are flagged in `note` and in a warning |
 #' | A bias of the pooled estimate | The count is about the reported values, not their weights or the pooled mean |
 #' | Anything when a flanking window is empty | The slope of the density cannot be estimated, and \eqn{p_0} is `NA` |
-#'
-#' Values with two decimals are counted where they are printed. A spreadsheet that stores
-#' 0.80 as 0.8 does not change the count, because 0.8 rounds to 0.80.
 #'
 #' @return One row per cut-off, with `cutoff`, `width`, `n_below`, `n_above`,
 #'   `share_above`, `n_flank_below`, `n_flank_above`, `p0`, `excess`, `excess_ci_lo`,

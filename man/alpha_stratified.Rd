@@ -35,9 +35,9 @@ means \code{mean_total}, \code{mean_sum}, \code{mean_gap} and \code{mean_gap_rel
 \description{
 Computes the internal consistency of a total score that is the sum of subscales, from the
 alphas and SDs of the subscales and the SD of the total, all on one sample (Cronbach,
-Schoenemann and McKie, 1965). Use it to check a reported total alpha, or, marked as
-derived, in place of a total alpha that a study did not report
-\deqn{\alpha_{strat} = 1 - \frac{\sum_j SD_j^2 (1 - \alpha_j)}{SD_{total}^2}}
+Schoenemann and McKie, 1965). Use it to check a reported total alpha, or in place of a
+total alpha that a study did not report (marked as derived)
+\deqn{\alpha_{strat} = 1 - \frac{\sum_j SD_j^2 (1 - \alpha_j)}{SD_{total}^2}}{alpha_strat = 1 - sum_j(SD_j^2 (1 - alpha_j)) / SD_total^2}
 }
 \details{
 \subsection{Correlation between subscales}{
@@ -45,7 +45,7 @@ derived, in place of a total alpha that a study did not report
 The variance of the total is the sum of the subscale variances plus twice the sum of their
 covariances, so \code{sd_total} fixes these covariances. \code{mean_between_r} is the mean
 correlation between subscales that it implies
-\deqn{\frac{SD_{total}^2 - \sum_j SD_j^2}{2 \sum_{j<l} SD_j SD_l}}
+\deqn{\frac{SD_{total}^2 - \sum_j SD_j^2}{2 \sum_{j<l} SD_j SD_l}}{(SD_total^2 - sum_j(SD_j^2)) / (2 sum_(j<l)(SD_j SD_l))}
 
 A total SD above the sum of the subscale SDs would need a correlation above 1, and the
 function then returns \code{NA} with a warning. Such an SD usually comes from another sample
@@ -58,16 +58,16 @@ Stratified alpha treats the subscales as the strata of a multidimensional score.
 scale with distinct subscales it is expected to sit a little above the alpha of all the
 items together.
 
-A large gap either way, or an impossible \code{sd_total}, points to the inputs rather than to
-the scale. Typical causes are the SD of one table beside the alphas of another, the SD of
-a subgroup, or a typing error.
+A large gap either way, or an impossible \code{sd_total}, usually comes from an error in the
+inputs. Typical causes are the SD of one table beside the alphas of another, the SD of a
+subgroup, or a typing error.
 
 \code{alpha_stratified_lo} and \code{alpha_stratified_hi} are the values when every input moves by
 half a unit of its last printed decimal. A reported total alpha inside this band cannot
 be told apart from the stratified one.
 
-R does not keep trailing zeros, so a value printed 0.90 counts as one decimal and an SD
-printed 3.0 counts as a whole number. Both widen the band.
+A value with a trailing zero, such as 0.90 or 3.0, counts one decimal less, so its band
+is wider
 }
 
 \subsection{No standard error}{
@@ -86,8 +86,8 @@ the row as derived, and check the pool without it.
 With \code{mean} and \code{mean_total}, \code{mean_gap} is the reported total mean minus the sum of the
 subscale means, and \code{mean_gap_rel} that gap over the sum.
 
-Pro-rating missing items allows a small gap. A large gap is a typing error or a total from
-another group, and it affects every use of the row based on the SDs too.
+Pro-rating missing items allows a small gap. A large gap comes from a typing error or from
+a total of another group, so the SDs of the row are suspect too.
 }
 }
 \examples{

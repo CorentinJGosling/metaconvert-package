@@ -70,7 +70,7 @@ show_table <- function(x, ..., digits = 3) {
 
 The COSMIN (COnsensus-based Standards for the selection of health Measurement INstruments) framework defines the measurement properties used to evaluate patient-reported outcome measures (PROMs). A meta-analysis of these properties pools effect sizes that are specific to psychometric studies.
 
-The table below lists the COSMIN measurement properties that `metaConvert` covers
+The table below lists the COSMIN measurement properties and how far `metaConvert` covers each
 
 | COSMIN property | Coverage | metaConvert function(s) |
 |:---|:---:|:---|
@@ -86,7 +86,9 @@ The table below lists the COSMIN measurement properties that `metaConvert` cover
 | Cross-cultural validity | Partial | DIF log odds ratios with `convert_df(measure = "or")` (invariance is described narratively) |
 | Interpretability (MIC) | Partial | MIC entered in `user_es_crude` and `user_se_crude` |
 
-Throughout this vignette, we use the `df.psychom` dataset distributed with metaConvert. It simulates a COSMIN systematic review of a fictional 9-item self-report PROM called the Mental Health Wellbeing Scale (MHWS), scored 0--27, validated across multiple populations and languages.
+Throughout this vignette, we use the `df.psychom` dataset distributed with metaConvert. It simulates a COSMIN systematic review of a fictional self-report PROM called the Mental Health Wellbeing Scale (MHWS).
+
+The MHWS has 9 items, is scored from 0 to 27 and was validated in several populations and languages.
 
 ```{r}
 data(df.psychom)
@@ -141,7 +143,7 @@ The table below lists the main psychometric columns
 | `n_items` | numeric | `es_from_cronbach_alpha()` |
 | `icc` | numeric | `es_from_icc()` |
 | `n_measurements` | numeric | `es_from_icc()` |
-| `icc_type` | character | `es_from_icc()`: `"agreement"` or `"consistency"` |
+| `icc_type` | character | `es_from_icc()` (`"agreement"` or `"consistency"`) |
 | `spearman_r` | numeric | `es_from_spearman_rho()` |
 | `prop` | numeric | `es_from_prop_single_group()` |
 | `n_cases` | numeric | `es_from_prop_single_group_counts()` |
@@ -184,7 +186,7 @@ show_table(summary_alpha[, c("author", "es", "se", "es_ci_lo", "es_ci_up", "info
 
 <br>
 
-The `es` column holds values on the Bonett scale, $\ln(1 - \alpha)$ (negative for any alpha between 0 and 1). They are back-transformed for reporting with $\hat{\alpha} = 1 - \exp(T)$.
+The `es` column contains values on the Bonett scale, $\ln(1 - \alpha)$ (negative for any alpha between 0 and 1). They are back-transformed for reporting with $\hat{\alpha} = 1 - \exp(T)$.
 
 ## Meta-analysis
 
@@ -279,7 +281,9 @@ Report the back-transformed prediction interval and the observed range of alphas
 
 Funnel plots, trim-and-fill and Egger's test do not apply either. They look for studies missing because of their significance, while a low alpha goes unreported (or is replaced by the value of the manual) whatever the sample size.
 
-On the Bonett scale the precision depends on $n$ and $k$ alone, so an asymmetric funnel means that alpha varies with sample size (large samples are often broader populations, with a wider score range and a higher alpha), not that studies are missing. Edelsbrunner et al. (2025) found trim-and-fill pointing in the opposite direction to three other diagnostics on the same data.
+On the Bonett scale the precision depends on $n$ and $k$ alone. An asymmetric funnel then means that alpha varies with sample size, not that studies are missing.
+
+Large samples often come from broader populations, where the score range is wider and alpha is higher. Edelsbrunner et al. (2025) found trim-and-fill pointing in the opposite direction to three other diagnostics on the same data.
 
 To look at selective reporting, compare the studies that did and did not report alpha. `summary(flags = TRUE)` also flags identical coefficients in different studies (a sign of reliability induction).
 
@@ -311,7 +315,7 @@ reliability_backtransform(ma_omega)
 
 A confidence interval is transformed bound by bound, so an asymmetric bootstrap interval keeps its shape. Its width gives the weight.
 
-An omega with neither an SE nor a CI is not pooled. `summary()` shows its row with `es` and `se` at `NA`, so the study stays visible and countable, and `summary(guidance = TRUE)` names what is missing.
+An omega with neither an SE nor a CI is not pooled. `summary()` shows its row with `es` and `se` at `NA`, so the study stays visible and countable, and `summary(guidance = TRUE)` lists what is missing.
 
 Published omega reliability generalizations compute the variance with the formula of alpha, and `omega_se_source = "closed_form"` in `convert_df()` does the same. It is off by default because it brings rows without a reported uncertainty into the pool.
 
@@ -356,11 +360,13 @@ Report a pool that is mostly `unspecified` as such, because the estimator is the
 
 With Likert items, many papers fit a categorical CFA (WLSMV, on polychoric correlations) and compute omega from its standardized loadings. This ordinal omega is the reliability of the latent responses assumed to underlie the categories, not of the observed score.
 
-Ordinal omega is higher than an omega from Pearson correlations on the same data (Chalmers, 2018, makes the same point about ordinal alpha). The categorical omega of Green & Yang (2009) fits the same model but returns to the observed score.
+Ordinal omega is higher than an omega from Pearson correlations on the same data. Chalmers (2018) makes the same point about ordinal alpha.
+
+The categorical omega of Green & Yang (2009) fits the same model but returns to the observed score.
 
 Record which one in `omega_matrix` (`pearson`, `polychoric`, `categorical` or `unspecified`), because both can come from the same WLSMV fit and the estimator does not tell them apart. Ordinal alpha goes in `alpha_type = "polychoric"`.
 
-Both flags fire only when two known values coexist
+The flags on `omega_matrix` and on `alpha_type` fire only when two known values coexist
 
 ```{r}
 mixed_mat <- data.frame(study_id = c("A", "B"), omega = c(0.84, 0.90), omega_se = 0.02,
@@ -403,7 +409,9 @@ summary(convert_df(mixed, measure = "omega", verbose = FALSE, split_adjusted = F
 
 Do not pool omega with alpha, because $\omega_{total} \ge \alpha$ (with equality only when the loadings are equal) and their average estimates neither. The standard errors of alpha are also computed from $n$ and $k$ while those of omega come from reported intervals, so the weights would differ by coefficient.
 
-Run two pools and report them side by side. When some studies report both, estimate the difference within each study, because the two coefficients come from the same data and a comparison of the two pooled means understates the standard error of the difference.
+Run two pools and report them side by side.
+
+When some studies report both, estimate the difference within each study. A comparison of the two pooled means treats them as independent although they come from the same data, so it overstates the standard error of the difference.
 
 
 # Test-retest reliability
@@ -459,7 +467,7 @@ A label that names two definitions or a correlation is flagged too, and a cell s
 
 When raters or occasions differ systematically, the standard error of an agreement ICC is too small, and more so as *n* grows, because the estimate depends on a mean square between raters with *k* - 1 degrees of freedom. A large agreement study can thus get far too much weight, and `summary(flags = TRUE)` notes the agreement rows with a computed standard error.
 
-Enter the standard error or the confidence interval of the study when it reports one, and `es_from_icc()` uses it in place of the computed value. Otherwise `convert_df(icc_agreement_se = "drop")` leaves the row out of the pool, for example in a sensitivity analysis (see `?es_from_icc`).
+Enter the standard error or the confidence interval of the study when it reports one, and `es_from_icc()` uses it in place of the computed value. Otherwise `convert_df(icc_agreement_se = "drop")` excludes the row from the pool, for example in a sensitivity analysis (see `?es_from_icc`).
 
 ```{r}
 summary_icc[nzchar(summary_icc$flags), c("author", "icc_type")]
@@ -517,7 +525,7 @@ Prefer `log(interval)` to the raw interval, because the decrease is closer to li
 
 A study reporting several subscales or several retest intervals contributes rows that are not independent. `aggregate_df()` combines them into one effect size per study before pooling.
 
-It returns four columns and drops everything else (a row index, the aggregating factor, the aggregated effect size and its standard error). Name the moderators to keep, or merge them back afterwards.
+It returns four columns (a row index, the aggregating factor, the aggregated effect size and its standard error) and drops the others. Name the moderators to keep, or merge them back afterwards.
 
 ```{r, eval = FALSE}
 # df.psychom has one ICC per study, so on these rows the call returns them unchanged,
@@ -562,7 +570,7 @@ Every method needs `n_sample` for the variance, unless the study reports its own
 
 ## Two SEMs that are not the same quantity
 
-The last two methods give an internal-consistency SEM, computed on one occasion with the items as replications. It counts item-specific variance as error and leaves out day-to-day error, and a test-retest SEM does the reverse (Schmidt, Le & Ilies, 2003), so either can be the larger on the same scores.
+The methods `sd_alpha` and `sd_omega` give an internal-consistency SEM, computed on one occasion with the items as replications. It counts item-specific variance as error and leaves out day-to-day error, and a test-retest SEM does the reverse (Schmidt, Le & Ilies, 2003), so either can be the larger on the same scores.
 
 The COSMIN Risk of Bias checklist rates the internal-consistency SEM as inadequate for measurement error, but it is the easiest one to obtain because most studies report an alpha and a score SD and few report a retest. The code below computes both kinds in `df.psychom`.
 
@@ -608,7 +616,9 @@ The back-transformed estimate is the median SEM across settings (the exponential
 
 Five of these seven SEMs come from an absolute-agreement ICC, and `summary(flags = TRUE)` notes them. Their standard error leaves out the sampling of the occasion variance, so their interval is too narrow when scores shift between occasions.
 
-COSMIN rates measurement error positively when the SDC is below the minimal important change (MIC), and the pooled SDC answers that for the average population only. For each MIC, `sdc_mic_probability()` returns the share of populations with an SDC95 below it, the probability for a new population and the share of calibrated study estimates.
+COSMIN rates measurement error positively when the SDC is below the minimal important change (MIC). The pooled SDC gives this comparison for the average population only.
+
+For each MIC, `sdc_mic_probability()` returns the share of populations with an SDC95 below it, the probability for a new population and the share of calibrated study estimates.
 
 The MICs below are made up for the 0--27 scale. A real MIC must come from anchor-based studies of the same PROM, version and metric.
 
@@ -620,7 +630,9 @@ sdc_mic_probability(ma_sem, mic = c(5, 6, 7))
 
 For a test-retest SEM on two occasions, $df = n - 1$ is exact. For an SEM from more occasions or raters, or from alpha, `sem_df = "nk"` uses $df = (n - 1)(k - 1)$ and assumes strictly parallel normal measurements.
 
-With skewed or binary items that is optimistic, because the standard error is too small and the heterogeneity of a pool can be inflated. The default `sem_df = "n"` is conservative for Likert-type items, but it too can give too small a standard error for binary items that few respondents endorse.
+With skewed or binary items this model is optimistic. The standard error is then too small, and the heterogeneity of a pool can be inflated.
+
+The default `sem_df = "n"` is conservative for Likert-type items, but it too can give too small a standard error for binary items that few respondents endorse.
 
 ## Single-study SEM and SDC
 
@@ -678,7 +690,9 @@ The `info_used` column says whether each correlation came from `"pearson_r"` or 
 
 ## (a) Pooling uncorrected correlations
 
-Correlations are usually pooled on the scale of Fisher's z and back-transformed. With `measure = "r"` the `es` column holds correlations, and their SE on the z scale is $\text{SE}(r) / (1 - r^2)$ (so it keeps the uncertainty of a Spearman conversion).
+Correlations are usually pooled on the scale of Fisher's z and back-transformed. With `measure = "r"` the `es` column contains correlations.
+
+Their SE on the z scale is $\text{SE}(r) / (1 - r^2)$, so it keeps the uncertainty of a Spearman conversion.
 
 ```{r, fig.width=7, fig.height=5}
 # Pool observed (uncorrected) correlations on Fisher's z scale

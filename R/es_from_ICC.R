@@ -1,12 +1,12 @@
 #' Convert an intraclass correlation coefficient
 #'
 #' @description
-#' Puts an ICC on the analysis scale chosen by `icc_to_es`. The default is the scale of
-#' Bonett (2002), \eqn{\ln(1 - ICC)}, called the Bonett scale below.
+#' Puts an ICC on the analysis scale chosen by `icc_to_es`. The default Bonett scale is
+#' \eqn{\ln(1 - ICC)}{ln(1 - ICC)} (Bonett, 2002).
 #'
 #' The standard error comes from the reported standard error, then from the reported
 #' interval, then from a formula in the sample size n and the number of measurements k.
-#' For an absolute-agreement ICC, the default, this formula gives a standard error that is
+#' For an absolute-agreement ICC (the default), this formula gives a standard error that is
 #' too small when raters or occasions differ systematically (see Details).
 #'
 #' @param icc Intraclass correlation coefficient
@@ -14,12 +14,12 @@
 #' @param n_measurements Number of measurements or raters, k
 #' @param icc_type Type of the ICC, `"agreement"` (the default) for an absolute-agreement
 #'   ICC such as ICC(2,1), or `"consistency"` for a consistency ICC such as ICC(3,1).
-#'   Labels from papers and software are read too, and an average-measures ICC is
+#'   Labels from papers and software are recognized too, and an average-measures ICC is
 #'   converted to a single-measurement ICC (see Details)
 #' @param icc_se Standard error of the ICC, on the ICC scale. It takes precedence over the
 #'   interval and the formula
-#' @param icc_ci_lo Lower bound of the 95% confidence interval of the ICC
-#' @param icc_ci_up Upper bound of the 95% confidence interval of the ICC
+#' @param icc_ci_lo,icc_ci_up Bounds of the 95% confidence interval of the ICC, on the ICC
+#'   scale
 #' @param icc_to_es Analysis scale, `"bonett"` (the default), `"raw"` or `"fisher_tf"`
 #'   (see Details)
 #' @param agreement_se What to do with the standard error that the formula gives an
@@ -30,14 +30,14 @@
 #' @details
 #' ## Analysis scales
 #' Three analysis scales are available through `icc_to_es`. The default, `"bonett"`,
-#' analyses \eqn{T = \ln(1 - ICC)}, with the standard error of Bonett (2002) and of
-#' Donner and Eliasziw (1987)
-#' \deqn{T\_se = \sqrt{\frac{2 (1 + (k-1) ICC)^2}{k (k - 1)(n - 1)}}}
+#' analyses \eqn{T = \ln(1 - ICC)}{T = ln(1 - ICC)}, with the standard error of Bonett
+#' (2002) and of Donner and Eliasziw (1987)
+#' \deqn{T\_se = \sqrt{\frac{2 (1 + (k-1) ICC)^2}{k (k - 1)(n - 1)}}}{T_se = sqrt(2 (1 + (k - 1) ICC)^2 / (k (k - 1) (n - 1)))}
 #'
 #' `"raw"` analyses the ICC itself, with \eqn{1 - ICC} times that standard error.
 #' `"fisher_tf"` analyses the Fisher transformation of an ICC with k measurements per
 #' subject (Bhat & Beretvas, 2026)
-#' \deqn{Z_F = \frac{1}{2} \ln\frac{1 + (k - 1) ICC}{1 - ICC}}
+#' \deqn{Z_F = \frac{1}{2} \ln\frac{1 + (k - 1) ICC}{1 - ICC}}{Z_F = ln((1 + (k - 1) ICC) / (1 - ICC)) / 2}
 #' \deqn{Z\_se = \sqrt{\frac{1}{2}\left(\frac{1}{n - 1} + \frac{1}{n (k - 1)}\right)}}{Z_se = sqrt((1/(n - 1) + 1/(n (k - 1)))/2)}
 #'
 #' At k = 2 this transformation is \eqn{atanh(ICC)}, the one that version 1.0 of the
@@ -46,11 +46,13 @@
 #' pooling ICCs.
 #'
 #' For a consistency ICC, \eqn{Z_F} is half the logarithm of the ANOVA F ratio. Its exact
-#' variance, \eqn{(\psi'((n - 1)/2) + \psi'((n - 1)(k - 1)/2))/4} with \eqn{\psi'} the
-#' trigamma function, then replaces the formula above.
+#' variance, \eqn{(\psi'((n - 1)/2) + \psi'((n - 1)(k - 1)/2))/4}{(psi'((n - 1)/2) + psi'((n - 1)(k - 1)/2))/4}
+#' with \eqn{\psi'}{psi'} the trigamma function, then replaces the formula above.
 #'
-#' The Fisher estimate needs `n_measurements`, and a pool on this scale should hold one k
-#' for [reliability_backtransform()] and [reliability_heterogeneity()] to map it back.
+#' The Fisher estimate needs `n_measurements`. All the ICCs of a pool on this scale should
+#' share one k, because [reliability_backtransform()] and [reliability_heterogeneity()] map
+#' the pool back with one k.
+#'
 #' Only this scale keeps the back-transformed interval of a small pool above
 #' \eqn{-1/(k - 1)}.
 #'
@@ -60,8 +62,9 @@
 #' pooled without its sample size.
 #'
 #' The interval is transformed bound by bound, so an asymmetric interval keeps its shape.
-#' A row with none of the three keeps its estimate with `icc_se = NA`, and
-#' [summary.metaConvert()] does not pool it.
+#' A row with neither a standard error nor an interval, and without both `n_sample` and
+#' `n_measurements`, keeps its estimate with `icc_se = NA`, and `summary()` does not pool
+#' it.
 #'
 #' ## Absolute-agreement ICCs
 #' The formula is exact at leading order for a consistency ICC(3,1). For an
@@ -70,7 +73,7 @@
 #'
 #' When they do, the estimator depends on a mean square between raters with only k - 1
 #' degrees of freedom, and the standard error is too small. Coverage degrades as n grows,
-#' because the computed standard error falls like \eqn{1/\sqrt{n}} while the true sampling
+#' because the computed standard error falls like \eqn{1/\sqrt{n}}{1/sqrt(n)} while the true sampling
 #' error barely shrinks.
 #'
 #' Summary data do not report the rater variance, so no scale corrects this. Supply the
@@ -81,27 +84,27 @@
 #' exchangeable.
 #'
 #' ## Labels of `icc_type`
-#' Matching ignores case and punctuation, and a label may combine several terms. The model
+#' Case and punctuation are ignored, and a label may combine several terms. The model
 #' (one-way, two-way random or two-way mixed) and the definition (absolute agreement or
-#' consistency) are separate choices (McGraw & Wong, 1996), so a label is read by its
+#' consistency) are separate choices (McGraw & Wong, 1996), so a label is classified by its
 #' definition.
 #'
-#' | Label | Read as |
+#' | Label | Treated as |
 #' |---|---|
 #' | `"ICC(2,1)"`, `"absolute agreement"`, `"two-way mixed, absolute agreement, single rater"` | Absolute agreement |
 #' | `"ICC(3,1)"`, `"consistency"` | Consistency |
-#' | A one-way model | Absolute agreement, its only definition |
-#' | A two-way model without its definition | Absolute agreement, the default, with a flag |
+#' | A one-way model | Absolute agreement (its only definition) |
+#' | A two-way model without its definition | Absolute agreement (the default), flagged |
 #' | `"Two-Way Random, Average Measures"` | Absolute agreement of average measures |
-#' | `"Two-Way Mixed, Average Measures"` | Consistency of average measures, the definition most often used with this model (Shrout & Fleiss, 1979) |
-#' | A one-way and a two-way model in one label | Not read, flagged and read as the default |
+#' | `"Two-Way Mixed, Average Measures"` | Consistency of average measures (the definition most often used with this model, Shrout & Fleiss, 1979) |
+#' | A one-way and a two-way model in one label | Not recognized, flagged and treated as the default |
 #' | `"average"`, `"ICC(2,k)"`, `"ICC(3,k)"`, `"ICC(k)"`, `"multiple raters"` (Koo & Li, 2016) | Average measures |
 #' | `"ICC(2,3)"`, `"ICC 2,3"`, `"average of 3 raters"` | Average of 3 measurements, so k = 3 |
 #'
 #' ## Average-measures ICCs
 #' An average-measures ICC describes the mean of k measurements. It is converted to a
 #' single-measurement ICC with the inverse Spearman-Brown formula
-#' \deqn{ICC_1 = \frac{ICC_k}{k - (k - 1) ICC_k}}
+#' \deqn{ICC_1 = \frac{ICC_k}{k - (k - 1) ICC_k}}{ICC_1 = ICC_k / (k - (k - 1) ICC_k)}
 #'
 #' The k of this formula is `n_measurements`, or the number in a label such as
 #' `"ICC(2,3)"`. By definition this number counts the ratings averaged (Shrout & Fleiss,
@@ -109,7 +112,8 @@
 #'
 #' Without k, or when the label and `n_measurements` give two numbers, the row is set to
 #' `NA` with a warning. Entered as a single-measurement ICC, an ICC(2,k) would overstate
-#' the reliability by up to 1.9 log units with an almost unchanged standard error.
+#' the reliability by up to ln(k) on the Bonett scale, while its standard error barely
+#' changes.
 #'
 #' Before the conversion an average-measures estimate or limit can be below -1, and after
 #' it a single-measurement ICC below the lowest value its k allows is set to `NA`. That
@@ -119,10 +123,11 @@
 #'
 #' ## Scale of the output
 #' Under the default `icc_to_es = "bonett"`, the returned `icc` and `icc_se` are on the
-#' \eqn{\ln(1 - ICC)} scale. The example below returns `icc = -1.609` for an ICC of 0.80.
+#' \eqn{\ln(1 - ICC)}{ln(1 - ICC)} scale. The example below returns `icc = -1.609` for an
+#' ICC of 0.80.
 #'
 #' To pass this `icc_se` to [compute_sem()], set `icc_se_scale = "bonett"` there and give
-#' it the single-measurement ICC returned here, \eqn{1 - \exp(icc)}. For an
+#' it the single-measurement ICC returned here, \eqn{1 - \exp(icc)}{1 - exp(icc)}. For an
 #' average-measures ICC this differs from the value entered, because the returned ICC and
 #' its standard error are those of a single measurement.
 #'
@@ -169,10 +174,10 @@
 #'  \tab \cr
 #' }
 #'
-#' The `icc_se_source` column gives the source of the standard error, `"reported_se"`,
-#' `"reported_ci"`, `"closed_form"`, or `NA` when there is none. A reported confidence
-#' interval is returned at its own bounds on the analysis scale, in reverse order on the
-#' Bonett scale.
+#' The column `icc_se_source` gives the source of the standard error (`"reported_se"`,
+#' `"reported_ci"` or `"closed_form"`), and it is `NA` when there is none. A reported
+#' interval is returned at its own bounds on the analysis scale (in reverse order on the
+#' Bonett scale).
 #'
 #' @examples
 #' es_from_icc(

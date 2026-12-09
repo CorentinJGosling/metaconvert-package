@@ -23,9 +23,8 @@ es_from_omega(
 
 \item{omega_se}{Standard error of omega, on the omega scale}
 
-\item{omega_ci_lo}{Lower bound of the 95\% confidence interval of omega}
-
-\item{omega_ci_up}{Upper bound of the 95\% confidence interval of omega}
+\item{omega_ci_lo, omega_ci_up}{Bounds of the 95\% confidence interval of omega, on the
+omega scale}
 
 \item{n_sample}{Number of participants who completed the scale. It enters the standard
 error only under \code{omega_se_source = "closed_form"}}
@@ -67,14 +66,14 @@ interval, and the inputs used
 \tab \cr
 }
 
-The \code{omega_se_source} column gives the source of the standard error, \code{"reported_se"},
-\code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when there is none. A reported confidence
-interval is returned at its own bounds on the analysis scale, swapped on the Bonett
-scale, so a bootstrap interval keeps its asymmetry.
+The column \code{omega_se_source} gives the source of the standard error (\code{"reported_se"},
+\code{"reported_ci"} or \code{"closed_form"}), and it is \code{NA} when there is none. A reported
+interval is returned at its own bounds on the analysis scale (in reverse order on the
+Bonett scale).
 }
 \description{
-Puts a reported omega on the analysis scale chosen by \code{omega_to_es}. The default is the
-scale of Bonett (2002), \eqn{\ln(1 - \omega)}, called the Bonett scale below.
+Puts a reported omega on the analysis scale chosen by \code{omega_to_es}. The default Bonett
+scale is \eqn{\ln(1 - \omega)}{ln(1 - omega)} (Bonett, 2002).
 
 The standard error comes from the study, as a reported standard error or confidence
 interval. A row with neither keeps its estimate but is not pooled, unless
@@ -91,8 +90,8 @@ data (Kelley & Pornprasertmanit, 2016).
 The standard error is taken from \code{omega_se}, then from the confidence interval. The
 interval is transformed bound by bound, so a bootstrap interval keeps its asymmetry.
 
-A row with neither keeps its estimate with \code{omega_se = NA}, and
-\code{\link[=summary.metaConvert]{summary.metaConvert()}} does not pool it. Its flags name the row.
+A row with neither keeps its estimate with \code{omega_se = NA}, and \code{summary()} does not
+pool it. \code{summary(flags = TRUE)} notes the row.
 
 \code{omega_se_source = "closed_form"} uses the formula of alpha instead, as the published
 omega reliability generalizations do. It is off by default because it brings rows with
@@ -132,11 +131,12 @@ The estimator also moves omega. On the same data, Zinbarg et al. (2006) found th
 first principal component overestimated \eqn{\omega_h} by about 0.40 on average,
 against 0.02 for a bifactor confirmatory factor analysis.
 
-The software usually tells the estimator. \code{psych::omega()} runs an exploratory factor
-analysis with a Schmid-Leiman transformation (\code{"efa_schmid_leiman"}), and
-\code{semTools::compRelSEM()} and \code{MBESS::ci.reliability()} fit a confirmatory one, coded
-after the model the paper reports (\code{"cfa_1factor"}, \code{"cfa_correlated"},
-\code{"cfa_higher_order"} or \code{"cfa_bifactor"}).
+The software used usually identifies the estimator. \code{psych::omega()} runs an exploratory
+factor analysis with a Schmid-Leiman transformation (\code{"efa_schmid_leiman"}).
+
+\code{semTools::compRelSEM()} and \code{MBESS::ci.reliability()} fit a confirmatory factor
+analysis, so code the model that the paper reports (\code{"cfa_1factor"}, \code{"cfa_correlated"},
+\code{"cfa_higher_order"} or \code{"cfa_bifactor"})
 
 None of \code{omega_type}, \code{omega_matrix} and \code{omega_estimator} changes a number, and all
 three ignore case and accept common synonyms. \code{\link[=summary.metaConvert]{summary.metaConvert()}} notes a pool in
@@ -149,8 +149,8 @@ value.
 Do not pool omega with alpha. Total omega is at least alpha, with equality only when
 the loadings are equal, so their average estimates neither.
 
-Run two pools, and estimate the difference of a study that reports both within that
-study
+Run two pools. When a study reports both coefficients, estimate their difference within
+that study.
 }
 
 \subsection{Two extraction errors}{
