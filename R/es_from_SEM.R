@@ -227,8 +227,10 @@
 #' @param n_items Number of items, used as k under `sem_df = "nk"` when `sem_basis` says
 #'   that the SEM comes from internal consistency
 #' @param sem_basis How the study obtained its SEM, `"test_retest"` (across occasions or
-#'   raters) or `"internal_consistency"` (from alpha or omega). It matters only under
-#'   `sem_df = "nk"`, where it decides which k enters the degrees of freedom
+#'   raters) or `"internal_consistency"` (from alpha or omega). It changes no number under
+#'   the default `sem_df = "n"`. Under `"nk"` it decides which k enters the degrees of
+#'   freedom. `summary(flags = TRUE)` notes an internal-consistency SEM, and a pool that
+#'   mixes the two
 #' @param sem_to_es Analysis scale, `"log"` (the default) or `"raw"`. `"log"` is
 #'   \eqn{\ln(SEM) + 1/(2\,df)}{ln(SEM) + 1/(2 df)} with variance
 #'   \eqn{1/(2\,df)}{1/(2 df)}, as `"SDLN"` in metafor at \eqn{df = n - 1}. `"raw"` is the

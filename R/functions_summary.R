@@ -250,8 +250,8 @@
 #'
 #' #### Dispersion, range and overlap
 #'
-#' The thresholds ending in `_smd` also apply to the measures other than the SMDs, r and
-#' the log ratios.
+#' `dispersion_max_smd` and `diff_max_smd` also apply to the measures other than the SMDs, r
+#' and the log ratios. The measures that no `overlap_min_diff` option covers have no smallest difference.
 #'
 #' Dispersion and range are not checked for md and mdw, because each study has its own
 #' units. They are not checked for nnt either, because the NNT grows without limit as the
@@ -320,7 +320,12 @@
 #' When both estimates give a mean difference, the direction is that of the mean
 #' difference. An estimate
 #' that standardizes each group by its own SD (a paired t, or the mean changes with
-#' `pool_sd = FALSE`) is not compared for direction with an endpoint estimate.
+#' `pool_sd = FALSE`) is not compared for direction with an endpoint estimate when the row
+#' gives the two baseline SDs.
+#'
+#' With `pool_sd = TRUE`, the mean changes pool one SD of the change over the two groups. A
+#' paired t, F, d or g standardizes each group by its own SD, and it is compared with the
+#' mean changes computed that way.
 #'
 #' #### Standard errors of two methods
 #'
@@ -489,6 +494,11 @@
 #'
 #' The SD is taken at the high end of its rounding, so an SD printed 2 counts as 2.5. The
 #' value is kept.
+#'
+#' When no mean is negative, the ratio of the SD to its mean must also be below 0.4 times
+#' the median ratio of the other cells. A cell whose mean is 0 is not flagged.
+#'
+#' An SD that falls with its mean keeps that ratio, and a standard error does not
 #'
 #' ### Optional notes
 #'

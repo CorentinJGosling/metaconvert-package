@@ -35,6 +35,9 @@
 #' baseline minus the follow-up when the baseline is entered first in the pair, so change its
 #' sign before entering it.
 #'
+#' In [convert_df()], a t of the opposite sign to the mean change of its group gives no effect
+#' size when it is above 2 in absolute value. Below, it keeps its effect size and the row carries a note.
+#'
 #' ## Standardizers
 #' The estimates follow Borenstein (2009, table 12.2). The variances follow Morris and
 #' DeShon (2002), and they differ from those of the table except at a pre-post correlation

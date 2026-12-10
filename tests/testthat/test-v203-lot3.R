@@ -54,14 +54,28 @@ test_that("(A) two groups, the reverse flags, a within-group d or g", {
   # under md the paired t gives nothing to protect: no message
   expect_false(any(grepl("Sign of 'paired_t_", unlist(.l3_run(two, "md")$flags))))
   expect_true(.l3_A_msg %in% r$flags[[1]])
-  expect_true("[INVALID] Sign of 'paired_t_nexp' (0.9) disagrees with 'mean_change_nexp' (-1.1): one of them is wrong" %in%
-                r$flags[[1]])
-  # the t corrected by reverse_paired_t is read the way of its mean change: no conflict
+  # re-pinned by the round of the audit of 2.0.3 (sC-01): the t of the other group (0.9, within the gate
+  # 2 |t| > 4) is not named on a row whose paired t route the exposed group's t emptied
+  expect_false(any(grepl("'paired_t_nexp'", r$flags[[1]])))
+  # the t corrected by reverse_paired_t beside a mean change without dispersion: the flags differ and
+  # the mean change gives no effect size, so the signs are not compared and the row says so (re-pinned
+  # by the round of the audit of 2.0.3, sC-09)
+  .l3_flags_info <- function(t) paste0(
+    "[INFO] Signs not compared: 'paired_t_exp' (", t, ") is read with 'reverse_paired_t' = TRUE, 'mean_change_exp' ",
+    "(-5.57) with 'reverse_mean_change' = FALSE, and 'mean_change_exp' gives no effect size on this row. If a flag ",
+    "reverses the scale, set the two flags alike. If it corrects the sign of one printed value, leave them as they are")
   r <- .l3_run(cbind(.l3_base, mean_change_exp = -5.57, paired_t_exp = 3.08, reverse_paired_t = TRUE))
   expect_false(any(grepl("Sign of", unlist(r$flags))))
+  expect_true(.l3_flags_info("3.08") %in% r$flags[[1]])
   expect_equal(r$s$es_crude, -0.3773, tolerance = 1e-3)
-  # the same numbers read the other way by the two flags: named, with the flags
+  # the same numbers read the other way by the two flags: the estimate is kept, and the note names the
+  # flags (re-pinned by the round of the audit of 2.0.3, sC-09: it gave no estimate)
   r <- .l3_run(cbind(.l3_base, mean_change_exp = -5.57, paired_t_exp = -3.08, reverse_paired_t = TRUE))
+  expect_true(.l3_flags_info("-3.08") %in% r$flags[[1]])
+  expect_equal(r$s$es_crude, 0.3773, tolerance = 1e-3)
+  # with the dispersion of the mean change, which then gives an effect size, the rule stands
+  r <- .l3_run(cbind(.l3_base, mean_change_exp = -5.57, mean_change_sd_exp = 9.04, paired_t_exp = -3.08,
+                     reverse_paired_t = TRUE))
   expect_true(paste0("[INVALID] Sign of 'paired_t_exp' (-3.08) disagrees with 'mean_change_exp' (-5.57), as ",
                      "'reverse_paired_t' and 'reverse_mean_change' read them: one of them is wrong") %in% r$flags[[1]])
   # a within-group d of the change-score type
@@ -87,8 +101,16 @@ test_that("(B) the audit's case: a paired t of the other sign than the change of
   f <- .l3_run(two, "g")$flags[[1]]
   expect_true(.l3_B_t %in% f)
   expect_false(any(grepl("'paired_t_nexp'", f)))
-  # reverse_paired_t, which reverses the contrast, reads both t the other way
-  expect_false(any(grepl("Sign of", unlist(.l3_run(cbind(two, reverse_paired_t = TRUE), "g")$flags))))
+  # reverse_paired_t, which reverses the contrast, reads both t the other way; the pre/post means give no
+  # effect size (no SDs), so the signs are not compared and the exposed group (2 |t| above 4) is noted
+  # (re-pinned by the round of the audit of 2.0.3, sC-10)
+  f <- .l3_run(cbind(two, reverse_paired_t = TRUE), "g")$flags[[1]]
+  expect_false(any(grepl("Sign of", f)))
+  expect_true(paste0("[INFO] Signs not compared: 'paired_t_exp' (3.08) is read with 'reverse_paired_t' = TRUE, ",
+                     "'mean_exp' - 'mean_pre_exp' (-5.57) with 'reverse_means_pre_post' = FALSE, and the pre/post ",
+                     "means give no effect size on this row. If a flag reverses the scale, set the two flags alike. ",
+                     "If it corrects the sign of one printed value, leave them as they are") %in% f)
+  expect_false(any(grepl("'paired_t_nexp'", f)))
 })
 
 test_that("(B) a mean change, a d of the change, the reverse flag of the means, and the measures", {
@@ -98,8 +120,15 @@ test_that("(B) a mean change, a d of the change, the reverse flag of the means, 
                 "beside the baseline mean of all participants)")
   expect_true(msg %in% .l3_run(mc)$flags[[1]])
   expect_true(msg %in% .l3_run(mc, "mdw")$flags[[1]])
-  # reverse_means_pre_post reads the means the other way, and so does the change: no conflict
-  expect_false(any(grepl("Sign of", unlist(.l3_run(cbind(mc, reverse_means_pre_post = TRUE))$flags))))
+  # reverse_means_pre_post reads the means the other way, the change keeps its sign, and the means give no
+  # effect size (no SDs): the signs are not compared, and the note names the two flags (re-pinned by the
+  # round of the audit of 2.0.3, sC-10)
+  f <- .l3_run(cbind(mc, reverse_means_pre_post = TRUE))$flags[[1]]
+  expect_false(any(grepl("Sign of", f)))
+  expect_true(paste0("[INFO] Signs not compared: 'mean_change_exp' (5.57) is read with 'reverse_mean_change' = FALSE, ",
+                     "'mean_exp' - 'mean_pre_exp' (-5.57) with 'reverse_means_pre_post' = TRUE, and the pre/post ",
+                     "means give no effect size on this row. If a flag reverses the scale, set the two flags alike. ",
+                     "If it corrects the sign of one printed value, leave them as they are") %in% f)
   # a paired t is not read under mdw (its routes give no mean difference)
   expect_false(any(grepl("Sign of", unlist(.l3_run(cbind(.l3_base, paired_t_exp = 3.08), "mdw")$flags))))
   # a within-group d of the change-score type

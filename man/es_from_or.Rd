@@ -39,8 +39,8 @@ With \code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two g
 2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
 \item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
-columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT, and the
-last two also need the margins that give the standard error (see Standard error)}
+columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT, and all
+three also need the margins that give the standard error (see Standard error)}
 
 \item{n_exp}{Number of participants in the exposed group (see \code{\link[=es_from_or_se]{es_from_or_se()}} for the
 formulas that need it)}

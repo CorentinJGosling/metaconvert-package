@@ -84,7 +84,8 @@ independent groups, and returns a Cohen's d (D) and a Hedges' g (G) comparing th
 odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 
 In \code{\link[=convert_df]{convert_df()}}, a d of the opposite sign to the mean change of its group gives no
-effect size
+effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+effect size and the row carries a note.
 
 Each value is put on the standardizer requested by \code{pre_post_to_smd} (Morris and
 DeShon, 2002), as in \code{\link[=es_from_paired_d_single_group]{es_from_paired_d_single_group()}}. The two are then subtracted,

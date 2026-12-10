@@ -2621,17 +2621,37 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # (2.0.3, lot 3, uC-01, decided by the maintainer on 2026-12-07): t = change / SE with SE > 0, so
   # one of the two is wrong, and the routes of the statistic give nothing on the row. The data are
   # kept. The row is named below, where the route gave the measure requested before.
-  .psc <- .paired_sign_conflicts(x)
+  # The round of the audit of 2.0.3 (decided by the maintainer on 2026-12-10): the routes give nothing
+  # only beyond the gate 2 |t| > 4 (sC-01: a mean change estimated by a model, or on other
+  # participants, beside the t of the raw change, takes the other sign on correct rows when the change
+  # is small), and the signs are not compared where the two reverse flags differ and the mean change
+  # gives no effect size (sC-09). "Gives no effect size" is read on the frames of the routes of the
+  # mean change (the two-group routes read both groups, the single-group routes the exposed one), and
+  # likewise for the pre/post means, the reference of the check below (.paired_sign_vs_means(), sC-10)
+  .gives_any <- function(frs) Reduce(`|`, lapply(frs, function(fr) .frame_gives(fr, measure) %in% TRUE))
+  .mc_2g <- .gives_any(list(es_means_change_sd, es_mean_change_se, es_mean_change_ci, es_mean_change_pval))
+  .mc_1g <- .gives_any(list(es_mean_change_sg, es_mean_change_se_sg, es_mean_change_ci_sg, es_mean_change_pval_sg))
+  .pp_2g <- .gives_any(list(es_means_sd_pre_post, es_means_se_pre_post, es_means_ci_pre_post))
+  .pp_1g <- .gives_any(list(es_means_pp_sg, es_means_se_pp_sg, es_means_ci_pp_sg))
+  .psc <- .paired_sign_conflicts(x, mc_gives = list(exp = .mc_2g | .mc_1g, nexp = .mc_2g))
+  .pp_gives <- list(exp = .pp_2g | .pp_1g, nexp = .pp_2g)
   if (nrow(.psc)) {
     .psc_blank <- function(fr, stem, groups) {
       sel <- .psc[.psc$col %in% paste0(stem, "_", groups), , drop = FALSE]
       if (!nrow(sel)) return(fr)
       gave <- .frame_gives(fr, measure)
-      cols <- rep("", nrow(fr))
-      rows <- unique(sel$row)
-      for (i in rows) cols[i] <- paste(sel$col[sel$row == i], collapse = " + ")
-      for (nm in setdiff(names(fr), "info_used")) fr[[nm]][rows] <- NA
+      # beyond the gate: no estimate from the statistic (named below, and the cause recorded)
+      blk <- sel[sel$kind == "conflict" & sel$gate, , drop = FALSE]
+      # within the gate, or the flags differ beside a mean change without an effect size: the estimate
+      # is kept, and the row carries a note
+      nte <- sel[!(sel$kind == "conflict" & sel$gate), , drop = FALSE]
+      cols <- rep("", nrow(fr)); ncols <- rep("", nrow(fr))
+      rows <- unique(blk$row)
+      for (i in rows) cols[i] <- paste(blk$col[blk$row == i], collapse = " + ")
+      for (i in unique(nte$row)) ncols[i] <- paste(nte$col[nte$row == i], collapse = " + ")
+      if (length(rows)) for (nm in setdiff(names(fr), "info_used")) fr[[nm]][rows] <- NA
       attr(fr, "paired_sign_conflict") <- cols
+      attr(fr, "paired_sign_note") <- ncols
       attr(fr, "paired_sign_gave") <- gave
       fr
     }
@@ -3121,7 +3141,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     93
   }
   if (length(res) != expected_length) {
-    stop ("failure to estimate all effect sizes (not expected, you trigerred a bug, please contact cgosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
+    stop ("failure to estimate all effect sizes (not expected, you triggered a bug, please contact corentin.gosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
   }
   # A row whose formula-option cell could not be read gives no effect size from any
   # method (see the reading of the nine columns above): its cell was replaced by the
@@ -3228,6 +3248,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   .psc_done <- vector("list", nrow(x))
   for (.fr in list(es_paired_t, es_paired_t_sg, es_paired_d, es_paired_d_sg, es_paired_g, es_paired_g_sg)) {
     .pc <- attr(.fr, "paired_sign_conflict")
+    .pn <- attr(.fr, "paired_sign_note")
     .pg <- attr(.fr, "paired_sign_gave")
     if (length(.pc) != nrow(x)) next
     for (i in which(nzchar(.pc) & .pg %in% TRUE)) {
@@ -3238,7 +3259,28 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
         .psc_rows <- c(.psc_rows, i)
       }
     }
+    # the notes of the round of the audit of 2.0.3 (sC-01 within the gate, sC-09 the flags), where the
+    # route still gives the measure (a row whose route a statistic beyond the gate emptied has its
+    # [INVALID] above)
+    if (length(.pn) != nrow(x)) next
+    for (i in which(nzchar(.pn) & .pg %in% TRUE & !nzchar(.pc))) {
+      for (.col in strsplit(.pn[i], " + ", fixed = TRUE)[[1]]) {
+        if (.col %in% .psc_done[[i]]) next
+        .psc_done[[i]] <- c(.psc_done[[i]], .col)
+        .k <- which(.psc$row == i & .psc$col == .col)[1]
+        .add_issue(i, if (.psc$kind[.k] == "flags") {
+          .paired_sign_flags_msg(x, i, .col, .paired_sign_stats()$flag[
+            match(sub("_(exp|nexp)$", "", .col), .paired_sign_stats()$stem)], "change")
+        } else .paired_sign_small_msg(x, i, .col, .psc$t[.k]))
+      }
+    }
   }
+  # The sign of a change statistic of one group against the change of its pre/post means (2.0.3,
+  # lot 3, uC-01): .paired_sign_vs_means(), [UNUSUAL], data kept, under the measures its routes give.
+  # Written here, after the routes, since the round of the audit of 2.0.3 (sC-10): where the reverse
+  # flags differ, whether the pre/post means give an effect size is read on the frames of their routes
+  .ps_msgs <- .paired_sign_vs_means(x, measure, pp_gives = .pp_gives, conf = .psc)
+  for (i in which(lengths(.ps_msgs) > 0)) for (.m in .ps_msgs[[i]]) .add_issue(i, .m)
   if (length(.psc_rows)) {
     warning("On row(s) ", paste(sort(unique(.psc_rows)), collapse = ", "), ", the sign of a paired t, ",
             "or of a within-group d or g, disagrees with the mean change of the same group. One of ",

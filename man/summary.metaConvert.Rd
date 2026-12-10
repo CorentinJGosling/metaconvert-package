@@ -204,8 +204,8 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
 
 \subsection{Dispersion, range and overlap}{
 
-The thresholds ending in \verb{_smd} also apply to the measures other than the SMDs, r and
-the log ratios.
+\code{dispersion_max_smd} and \code{diff_max_smd} also apply to the measures other than the SMDs, r
+and the log ratios. The measures that no \code{overlap_min_diff} option covers have no smallest difference.
 
 Dispersion and range are not checked for md and mdw, because each study has its own
 units. They are not checked for nnt either, because the NNT grows without limit as the
@@ -277,7 +277,12 @@ alone gives to it (\code{estimand_gap_z} when one of them is rebuilt from median
 When both estimates give a mean difference, the direction is that of the mean
 difference. An estimate
 that standardizes each group by its own SD (a paired t, or the mean changes with
-\code{pool_sd = FALSE}) is not compared for direction with an endpoint estimate.
+\code{pool_sd = FALSE}) is not compared for direction with an endpoint estimate when the row
+gives the two baseline SDs.
+
+With \code{pool_sd = TRUE}, the mean changes pool one SD of the change over the two groups. A
+paired t, F, d or g standardizes each group by its own SD, and it is compared with the
+mean changes computed that way.
 }
 
 \subsection{Standard errors of two methods}{
@@ -459,6 +464,11 @@ baseline SD.
 
 The SD is taken at the high end of its rounding, so an SD printed 2 counts as 2.5. The
 value is kept.
+
+When no mean is negative, the ratio of the SD to its mean must also be below 0.4 times
+the median ratio of the other cells. A cell whose mean is 0 is not flagged.
+
+An SD that falls with its mean keeps that ratio, and a standard error does not
 }
 
 }

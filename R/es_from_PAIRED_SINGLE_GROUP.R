@@ -1050,6 +1050,9 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #' the follow-up when the baseline is entered first in the pair, so change its sign before
 #' entering it.
 #'
+#' In [convert_df()], a t of the opposite sign to the mean change of its group gives no effect
+#' size when it is above 2 in absolute value. Below, it keeps its effect size and the row carries a note.
+#'
 #' ## Standardizers
 #' With `"cooper"` (the default, also `"morris_drm"`), the change is standardized on the
 #' raw-score metric (Morris and DeShon, 2002). The estimate depends on the pre-post

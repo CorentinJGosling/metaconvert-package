@@ -73,6 +73,9 @@ from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
 The t is that of the follow-up minus the baseline. SPSS prints the t of the baseline minus
 the follow-up when the baseline is entered first in the pair, so change its sign before
 entering it.
+
+In \code{\link[=convert_df]{convert_df()}}, a t of the opposite sign to the mean change of its group gives no effect
+size when it is above 2 in absolute value. Below, it keeps its effect size and the row carries a note.
 }
 
 \subsection{Standardizers}{

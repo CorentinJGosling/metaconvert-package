@@ -239,7 +239,8 @@
 #' its p-value, or a paired t statistic).
 #'
 #' In [convert_df()], a d of the opposite sign to the mean change of its group gives no
-#' effect size
+#' effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+#' effect size and the row carries a note.
 #'
 #' ## Two kinds of standard deviation
 #' Studies divide the mean change by the SD of the change or by an SD of the raw scores
@@ -382,7 +383,8 @@ es_from_paired_d_single_group <- function(paired_d_exp, n_exp, paired_d_type,
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)}}
 #'
 #' In [convert_df()], a g of the opposite sign to the mean change of its group gives no
-#' effect size
+#' effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+#' effect size and the row carries a note.
 #'
 #' The function assumes the correction of a within-group effect, on \eqn{n\_exp - 1}
 #' degrees of freedom. Some studies entered the baseline and the follow-up as two
@@ -485,7 +487,8 @@ es_from_paired_g_single_group <- function(paired_g_exp, n_exp, paired_d_type,
 #' odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d.
 #'
 #' In [convert_df()], a d of the opposite sign to the mean change of its group gives no
-#' effect size
+#' effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+#' effect size and the row carries a note.
 #'
 #' Each value is put on the standardizer requested by `pre_post_to_smd` (Morris and
 #' DeShon, 2002), as in [es_from_paired_d_single_group()]. The two are then subtracted,
@@ -600,7 +603,8 @@ es_from_paired_d <- function(paired_d_exp, paired_d_nexp, n_exp, n_nexp, paired_
 #' \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
 #'
 #' In [convert_df()], a g of the opposite sign to the mean change of its group gives no
-#' effect size
+#' effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+#' effect size and the row carries a note.
 #'
 #' The function assumes the correction of a within-group effect, on \eqn{n - 1} degrees of
 #' freedom in each group. Some studies entered the baseline and the follow-up of a group as

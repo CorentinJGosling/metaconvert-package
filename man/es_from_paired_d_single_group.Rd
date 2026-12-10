@@ -79,7 +79,8 @@ estimate (the pre-post means with their dispersion, a mean change with its dispe
 its p-value, or a paired t statistic).
 
 In \code{\link[=convert_df]{convert_df()}}, a d of the opposite sign to the mean change of its group gives no
-effect size
+effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+effect size and the row carries a note.
 \subsection{Two kinds of standard deviation}{
 
 Studies divide the mean change by the SD of the change or by an SD of the raw scores

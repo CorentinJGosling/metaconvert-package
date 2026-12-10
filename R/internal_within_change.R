@@ -873,32 +873,81 @@
   .dir_sign(v, f)
 }
 
+#' The t of a paired t, or of a within-group d or g, of one group, as the sign checks read it: the
+#' t as entered, a d times sqrt(n), a g brought to d by J(n - 1) first. A d or g of the raw-score
+#' type is the change-score d times sqrt(2 (1 - r)), below it for r above 0.5: read as a change-score
+#' d, its t is the smaller and the rule the more cautious (M2's reading). A d or g without its type
+#' gives no estimate and no t. One reading for the rule against the mean change of the group and for
+#' the check against its pre/post means (the round of the audit of 2.0.3, sC-01: the gate of the
+#' first is that of the second)
+#' @param x the data, `g` the group ("exp" or "nexp")
+#' @return a list of three numeric vectors named by the stems of .paired_sign_stats()
+#' @noRd
+.paired_stat_t <- function(x, g) {
+  n <- nrow(x)
+  num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
+  ptype <- if ("paired_d_type" %in% names(x)) .normalise_paired_d_type(x$paired_d_type) else rep(NA_character_, n)
+  nn <- num(paste0("n_", g))
+  nn[!(is.finite(nn) & nn > 0)] <- NA_real_
+  n_ok <- is.finite(nn) & nn >= 2
+  jj <- suppressWarnings(.d_j(ifelse(n_ok, nn - 1, NA_real_)))
+  list(paired_t = num(paste0("paired_t_", g)),
+       paired_d = ifelse(is.na(ptype), NA_real_, num(paste0("paired_d_", g)) * sqrt(nn)),
+       paired_g = ifelse(is.na(ptype), NA_real_, num(paste0("paired_g_", g)) / jj * sqrt(nn)))
+}
+
 #' A paired t, or a within-group d or g, whose sign contradicts the mean change of the same group
 #' entered on the row (2.0.3, lot 3, uC-01, decided by the maintainer on 2026-12-07): t = change /
 #' SE with SE > 0, so one of the two is wrong, as for the t of the changes of two groups. Each sign
-#' is read as its routes read it (its reverse flag). One predicate, read by convert_df() (the routes
-#' of the statistic give nothing on the row, which is named, and the record of the inputs that give
-#' no estimate has the cause) and by the check against the pre/post means (which does not repeat
-#' such a statistic).
-#' @return a data.frame, one line per row, group and statistic: `row`, `group`, `col`
+#' is read as its routes read it (its reverse flag). One predicate, read by convert_df() and by the
+#' check against the pre/post means (which does not repeat such a statistic).
+#'
+#' The round of the audit of 2.0.3 (decided by the maintainer on 2026-12-10):
+#'   * sC-01: a mean change estimated by a model (a least-squares mean, a change adjusted for
+#'     baseline) or on other participants, beside the t of the raw change, takes the other sign on
+#'     correct rows when the change is small (never with |t| above 2 in 80 000 simulated trials). The
+#'     routes of the statistic give nothing on the row only beyond the gate of the check against the
+#'     pre/post means, 2 |t| > 4 (`gate`): below it the estimate is kept and convert_df() writes a note.
+#'   * sC-09: where the two reverse flags differ and the mean change gives no effect size of the
+#'     measure on the row (`mc_gives`, read on the frames of its routes), the signs cannot be compared:
+#'     a flag set to correct the sign of one printed value is read as the routes read it, a flag set
+#'     to reverse the scale as printed, and nothing on the row says which (`kind` "flags": no
+#'     blanking, a note that names the two flags). Where the mean change gives an effect size, its
+#'     flag is the one its routes read, and the rule stands.
+#' @param mc_gives NULL (the mean change read as giving an effect size everywhere), or a list with
+#'   `exp` and `nexp`: logical vectors, a route of the mean change of that group gives the measure
+#' @return a data.frame, one line per row, group and statistic: `row`, `group`, `col`, `kind`
+#'   ("conflict": the signs disagree as the routes read them; "flags": the flags differ and the
+#'   mean change gives no effect size), `gate` (2 |t| > 4) and `t`
 #' @noRd
-.paired_sign_conflicts <- function(x) {
+.paired_sign_conflicts <- function(x, mc_gives = NULL) {
   st <- .paired_sign_stats()
+  n <- nrow(x)
+  flg <- function(cc) if (cc %in% names(x)) x[[cc]] %in% TRUE else rep(FALSE, n)
   out <- list()
   for (g in c("exp", "nexp")) {
     mc <- .route_sign(x, paste0("mean_change_", g), "reverse_mean_change")
+    f_mc <- flg("reverse_mean_change")
+    gives <- if (is.null(mc_gives) || is.null(mc_gives[[g]])) rep(TRUE, n) else mc_gives[[g]] %in% TRUE
+    tt <- .paired_stat_t(x, g)
     for (k in seq_len(nrow(st))) {
       col <- paste0(st$stem[k], "_", g)
       s <- .route_sign(x, col, st$flag[k])
-      hit <- which(!is.na(s) & !is.na(mc) & s != mc)
+      both <- !is.na(s) & !is.na(mc)
+      undec <- both & (flg(st$flag[k]) != f_mc) & !gives
+      hit <- which(undec | (both & s != mc))
       if (length(hit)) {
-        out[[length(out) + 1L]] <- data.frame(row = hit, group = g, col = col, stringsAsFactors = FALSE)
+        t_k <- tt[[st$stem[k]]][hit]
+        out[[length(out) + 1L]] <- data.frame(row = hit, group = g, col = col,
+                                              kind = ifelse(undec[hit], "flags", "conflict"),
+                                              gate = is.finite(t_k) & 2 * abs(t_k) > 4, t = t_k,
+                                              stringsAsFactors = FALSE)
       }
     }
   }
   if (!length(out)) {
-    return(data.frame(row = integer(0), group = character(0), col = character(0),
-                      stringsAsFactors = FALSE))
+    return(data.frame(row = integer(0), group = character(0), col = character(0), kind = character(0),
+                      gate = logical(0), t = numeric(0), stringsAsFactors = FALSE))
   }
   do.call(rbind, out)
 }
@@ -923,6 +972,61 @@
           } else "")
 }
 
+#' The note of such a statistic within the gate (2 |t| at most 4: sC-01 of the audit of 2.0.3,
+#' decided by the maintainer on 2026-12-10): the estimate of the statistic is kept, and the note names
+#' the two values and the two readings. Written by convert_df() where the route of the statistic gives
+#' the measure requested
+#' @param t the t of the statistic as .paired_stat_t() reads it
+#' @noRd
+.paired_sign_small_msg <- function(x, i, col, t) {
+  st <- .paired_sign_stats()
+  g <- sub("^.*_", "", col)
+  flag <- st$flag[match(sub(paste0("_", g, "$"), "", col), st$stem)]
+  mcc <- paste0("mean_change_", g)
+  num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]][i])) else NA_real_
+  rev <- function(cc) cc %in% names(x) && isTRUE(x[[cc]][i])
+  fmt <- function(v) format(v, digits = 7, scientific = FALSE, trim = TRUE)
+  sprintf(paste0("[INFO] Sign of '%s' (%s) differs from '%s' (%s)%s, a small change (|t| = %s, not above 2): ",
+                 "a change estimated by a model (a least-squares mean, a change adjusted for baseline) or on ",
+                 "other participants, beside a statistic of the raw change, can do this, or one of the two values ",
+                 "has the wrong sign. The effect size from '%s' is kept"),
+          col, fmt(num(col)), mcc, fmt(num(mcc)),
+          if (!identical(rev(flag), rev("reverse_mean_change"))) {
+            paste0(", as '", flag, "' and 'reverse_mean_change' read them")
+          } else "", formatC(abs(t), format = "f", digits = 2), col)
+}
+
+#' The note of a statistic of the change of one group whose reverse flag differs from that of its
+#' reference, where the reference gives no effect size of the measure on the row (sC-09, sC-10 of the
+#' audit of 2.0.3, decided by the maintainer on 2026-12-10): the two signs are not compared, and the
+#' note names the two flags and how to set them
+#' @param col the column of the statistic, `flag` its reverse flag
+#' @param ref "change" (the mean change of the group, the rule of convert_df()) or "means" (the change
+#'   of its pre/post means, the check of .paired_sign_vs_means())
+#' @noRd
+.paired_sign_flags_msg <- function(x, i, col, flag, ref) {
+  g <- sub("^.*_", "", col)
+  num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]][i])) else NA_real_
+  rev <- function(cc) cc %in% names(x) && isTRUE(x[[cc]][i])
+  fmt <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+  tf <- function(b) if (b) "TRUE" else "FALSE"
+  if (ref == "change") {
+    rcol <- paste0("mean_change_", g)
+    rtxt <- sprintf("'%s' (%s)", rcol, fmt(num(rcol)))
+    rflag <- "reverse_mean_change"
+    gone <- sprintf("'%s' gives", rcol)
+  } else {
+    rtxt <- sprintf("'mean_%s' - 'mean_pre_%s' (%s)", g, g,
+                    fmt(num(paste0("mean_", g)) - num(paste0("mean_pre_", g))))
+    rflag <- "reverse_means_pre_post"
+    gone <- "the pre/post means give"
+  }
+  sprintf(paste0("[INFO] Signs not compared: '%s' (%s) is read with '%s' = %s, %s with '%s' = %s, and %s no ",
+                 "effect size on this row. If a flag reverses the scale, set the two flags alike. If it ",
+                 "corrects the sign of one printed value, leave them as they are"),
+          col, fmt(num(col)), flag, tf(rev(flag)), rtxt, rflag, tf(rev(rflag)), gone)
+}
+
 #' A signed statistic of the change of one group (a paired t, a within-group d or g, a mean change
 #' with its dispersion) whose sign, as its routes read it, contradicts the change of the pre/post
 #' means of the same group, beyond the rounding of the two means and beyond a gap chance explains
@@ -936,23 +1040,35 @@
 #' 10): no correct row named; sign errors beside means without SDs seen on 46% of the rows (82% for a
 #' change of half an SD, every row from 200 participants); the gate of bD-05 (2 SEs of the baseline
 #' mean) saw fewer of them (36% beside means with SDs) and named more completers' rows of a paired t.
+#' The round of the audit of 2.0.3 (sC-10, sC-04, decided by the maintainer on 2026-12-10): it is
+#' called by convert_df() after the routes. Where the reverse flag of the statistic differs from
+#' 'reverse_means_pre_post' and the pre/post means of the group give no effect size of the measure on
+#' the row (`pp_gives`, read on the frames of their routes), the signs are not compared and the row
+#' carries a note that names the two flags (.paired_sign_flags_msg()). Where the means give one, the
+#' rule stands and the message names the two flags when they differ, without the sentences on the
+#' participants and on SPSS, which describe values entered with opposite signs.
+#' @param pp_gives NULL (the pre/post means read as giving an effect size everywhere), or a list with
+#'   `exp` and `nexp`: logical vectors, a route of the pre/post means of that group gives the measure
+#' @param conf the result of .paired_sign_conflicts() on the row (computed when NULL): a statistic it
+#'   names against its mean change is not read here
 #' @return a list with one character vector per row
 #' @noRd
-.paired_sign_vs_means <- function(x, measure = NULL) {
+.paired_sign_vs_means <- function(x, measure = NULL, pp_gives = NULL, conf = NULL) {
   n <- nrow(x)
   out <- vector("list", n)
   num <- function(cc) if (cc %in% names(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
   flg <- function(cc) if (cc %in% names(x)) x[[cc]] %in% TRUE else rep(FALSE, n)
   in_m <- function(ms) is.null(measure) || !nzchar(measure) || measure %in% ms
   two <- c("d", "g", "r", "z", "or", "logor")
-  conf <- .paired_sign_conflicts(x)
+  if (is.null(conf)) conf <- .paired_sign_conflicts(x)
   fmt <- function(v) format(signif(v, 7), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
-  ptype <- if ("paired_d_type" %in% names(x)) .normalise_paired_d_type(x$paired_d_type) else rep(NA_character_, n)
   for (g in c("exp", "nexp")) {
     m0 <- num(paste0("mean_pre_", g)); m1 <- num(paste0("mean_", g))
     D <- m1 - m0
     pad <- .print_pad(m0) + .print_pad(m1)
-    dsg <- .dir_sign(D, flg("reverse_means_pre_post"))
+    f_pp <- flg("reverse_means_pre_post")
+    dsg <- .dir_sign(D, f_pp)
+    ppg <- if (is.null(pp_gives) || is.null(pp_gives[[g]])) rep(TRUE, n) else pp_gives[[g]] %in% TRUE
     nn <- num(paste0("n_", g))
     nn[!(is.finite(nn) & nn > 0)] <- NA_real_
     n_ok <- is.finite(nn) & nn >= 2
@@ -968,38 +1084,46 @@
     tp <- ifelse(is.finite(p) & p > 0 & p < 1 & !.pval_is_bound(p),
                  suppressWarnings(stats::qt(p / 2, ifelse(n_ok, nn - 1, NA_real_), lower.tail = FALSE)), NA_real_)
     se_mc <- ifelse(is.finite(se_mc), se_mc, ifelse(is.finite(tp) & tp > 0, abs(mcv) / tp, NA_real_))
-    jj <- suppressWarnings(.d_j(ifelse(n_ok, nn - 1, NA_real_)))
     m_t <- c(two, if (g == "exp") c("dw", "gw"))
-    # a d or g of the raw-score type is the change-score d times sqrt(2 (1 - r)), below it for r above
-    # 0.5: read as a change-score d, its t is the smaller and the rule the more cautious (M2's reading)
+    # the t of a paired t, d or g as the rule against the mean change reads it (.paired_stat_t())
+    tt <- .paired_stat_t(x, g)
     st <- list(
-      list(col = paste0("paired_t_", g), flag = "reverse_paired_t", meas = m_t,
-           t = num(paste0("paired_t_", g))),
-      list(col = paste0("paired_d_", g), flag = "reverse_paired_d", meas = m_t,
-           t = ifelse(is.na(ptype), NA_real_, num(paste0("paired_d_", g)) * sqrt(nn))),
-      list(col = paste0("paired_g_", g), flag = "reverse_paired_g", meas = m_t,
-           t = ifelse(is.na(ptype), NA_real_, num(paste0("paired_g_", g)) / jj * sqrt(nn))),
+      list(col = paste0("paired_t_", g), flag = "reverse_paired_t", meas = m_t, t = tt$paired_t),
+      list(col = paste0("paired_d_", g), flag = "reverse_paired_d", meas = m_t, t = tt$paired_d),
+      list(col = paste0("paired_g_", g), flag = "reverse_paired_g", meas = m_t, t = tt$paired_g),
       list(col = paste0("mean_change_", g), flag = "reverse_mean_change",
            meas = c(two, "md", if (g == "exp") c("dw", "gw", "mdw")), t = mcv / se_mc))
     for (s in st) {
       if (!in_m(s$meas) || !s$col %in% names(x)) next
       v <- num(s$col)
-      ssg <- .dir_sign(v, flg(s$flag))
+      f_s <- flg(s$flag)
+      ssg <- .dir_sign(v, f_s)
       is_mc <- startsWith(s$col, "mean_change_")
       gap_t <- if (is_mc) (abs(mcv) + abs(D)) / se_mc else 2 * abs(s$t)
+      # the flags differ and the pre/post means give no effect size: the signs are not compared (sC-10)
+      fd <- f_s != f_pp
+      undec <- fd & !ppg
       # beyond the rounding of the two means (1e-9: 49.87 - 49.88 is a hair beyond 0.01 in floating point)
-      on <- is.finite(s$t) & !is.na(ssg) & !is.na(dsg) & ssg != dsg & abs(D) - pad > 1e-9 &
-        is.finite(gap_t) & gap_t > 4
-      on[conf$row[conf$col == s$col]] <- FALSE
+      base <- is.finite(s$t) & !is.na(ssg) & !is.na(dsg) & abs(D) - pad > 1e-9 & is.finite(gap_t) & gap_t > 4
+      on <- base & !undec & ssg != dsg
+      inf <- base & undec
+      named <- conf$row[conf$col == s$col]
+      on[named] <- FALSE; inf[named] <- FALSE
       for (i in which(on)) {
-        out[[i]] <- c(out[[i]], sprintf(paste0(
-          "[UNUSUAL] Sign of '%s' (%s) disagrees with 'mean_%s' - 'mean_pre_%s' = %s: one of them is ",
-          "wrong, unless they describe different participants (the change of the completers beside the ",
-          "baseline mean of all participants)%s"), s$col, fmt(v[i]), g, g, fmt(D[i]),
-          if (startsWith(s$col, "paired_t_")) {
-            ". SPSS prints the t of the baseline minus the follow-up when the baseline is entered first"
-          } else ""))
+        out[[i]] <- c(out[[i]], if (fd[i]) {
+          sprintf("[UNUSUAL] Sign of '%s' (%s) disagrees with 'mean_%s' - 'mean_pre_%s' = %s, as '%s' and 'reverse_means_pre_post' read them: one of them is wrong",
+                  s$col, fmt(v[i]), g, g, fmt(D[i]), s$flag)
+        } else {
+          sprintf(paste0(
+            "[UNUSUAL] Sign of '%s' (%s) disagrees with 'mean_%s' - 'mean_pre_%s' = %s: one of them is ",
+            "wrong, unless they describe different participants (the change of the completers beside the ",
+            "baseline mean of all participants)%s"), s$col, fmt(v[i]), g, g, fmt(D[i]),
+            if (startsWith(s$col, "paired_t_")) {
+              ". SPSS prints the t of the baseline minus the follow-up when the baseline is entered first"
+            } else "")
+        })
       }
+      for (i in which(inf)) out[[i]] <- c(out[[i]], .paired_sign_flags_msg(x, i, s$col, s$flag, "means"))
     }
   }
   out

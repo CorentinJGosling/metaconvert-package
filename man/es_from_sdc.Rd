@@ -38,8 +38,10 @@ inter-rater SEM, 2 when missing. It is used only under \code{sem_df = "nk"}}
 that the SEM comes from internal consistency}
 
 \item{sem_basis}{How the study obtained its SEM, \code{"test_retest"} (across occasions or
-raters) or \code{"internal_consistency"} (from alpha or omega). It matters only under
-\code{sem_df = "nk"}, where it decides which k enters the degrees of freedom}
+raters) or \code{"internal_consistency"} (from alpha or omega). It changes no number under
+the default \code{sem_df = "n"}. Under \code{"nk"} it decides which k enters the degrees of
+freedom. \code{summary(flags = TRUE)} notes an internal-consistency SEM, and a pool that
+mixes the two}
 
 \item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
 \eqn{\ln(SEM) + 1/(2\,df)}{ln(SEM) + 1/(2 df)} with variance

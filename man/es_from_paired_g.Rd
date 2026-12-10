@@ -88,7 +88,8 @@ g is converted to a Cohen's d, and the calculations of \code{\link[=es_from_pair
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
 
 In \code{\link[=convert_df]{convert_df()}}, a g of the opposite sign to the mean change of its group gives no
-effect size
+effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+effect size and the row carries a note.
 
 The function assumes the correction of a within-group effect, on \eqn{n - 1} degrees of
 freedom in each group. Some studies entered the baseline and the follow-up of a group as

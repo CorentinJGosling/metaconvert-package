@@ -175,8 +175,10 @@ test_that("jD-01, jD-02, jD-07 (QJ16): ?summary.metaConvert gives the scale of s
   # now sit in a subsection and span roxygen lines, so they are read on the joined text
   flat <- gsub("\\s+", " ", gsub("\n#'\\s?", " ", src))
   # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zA-42): the sentence names
-  # the thresholds it speaks of
-  expect_match(flat, "The thresholds ending in `_smd` also apply to the measures other than the SMDs, r and the log ratios",
+  # the thresholds it speaks of; re-pinned by the round of the audit of 2.0.3 (sE-01): overlap_min_diff_smd
+  # is not a fallback for the other measures, so the sentence names the two thresholds that are
+  expect_false(grepl("The thresholds ending in `_smd` also apply", flat, fixed = TRUE))
+  expect_match(flat, "`dispersion_max_smd` and `diff_max_smd` also apply to the measures other than the SMDs, r and the log ratios. The measures that no `overlap_min_diff` option covers have no smallest difference.",
                fixed = TRUE)
   expect_match(flat, "Two intervals that do not overlap at all are reported without these two conditions",
                fixed = TRUE)

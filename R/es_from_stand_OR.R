@@ -724,8 +724,8 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #'   This total gives the missing group size and the missing number of cases or controls.
 #'   With `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
 #' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
-#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, and the
-#'   last two also need the margins that give the standard error (see Standard error)
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, and all
+#'   three also need the margins that give the standard error (see Standard error)
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed

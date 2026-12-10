@@ -4646,9 +4646,9 @@
   }
 
   # The sign of a change statistic of one group against the change of its pre/post means (2.0.3,
-  # lot 3, uC-01): .paired_sign_vs_means(), [UNUSUAL], data kept, under the measures its routes give
-  ps_msgs <- .paired_sign_vs_means(x, measure)
-  for (i in which(lengths(ps_msgs) > 0)) row_issues[[i]] <- c(row_issues[[i]], ps_msgs[[i]])
+  # lot 3, uC-01, .paired_sign_vs_means()) is written by convert_df() after the routes since the round
+  # of the audit of 2.0.3 (sC-10): where the reverse flags differ, it reads whether the pre/post means
+  # give an effect size on the frames of their routes
 
   # V26: within-subject measure but reported CI matches the independent-groups SE
   # implied critical value compared to z and t. warn only
@@ -4910,13 +4910,31 @@
   # was measured before it was coded (audit/2026-12-07-fausses-alertes-prepost/MESURES.md). For a
   # baseline SD the message names the other cause: an inclusion criterion on this score narrows
   # the baseline SD (condition b of answer 2)
+  # The round of the audit of 2.0.3 (sA-02, decided by the maintainer on 2026-12-10): an SD of the end
+  # that fell with its mean (a positive marker divided by 3 or more in the treated group, a score at
+  # its floor) keeps its ratio to the mean, which an SE entered as an SD does not (the mean stays in
+  # place, the ratio falls by sqrt(n)). Where the four means are positive, an SD is named only when its
+  # ratio SD / mean is also below half the median of the ratios of the other cells, the rule of the
+  # check of the SDs of a pool. Measured outside the package (verif/replay/p_v72_cv.R of the audit):
+  # correct rows of a marker divided by 4, 65.0% -> 0 at 50 per group; an SE entered as an SD seen as
+  # before. Option CD of the maintainer's answer of 2026-12-10 (question 3 of the round): the factor is
+  # 0.4, and a mean of 0 (a score at its floor printed 0.0) is read as a ratio SD / mean without bound,
+  # so its cell is never named and the ratio rule applies when the four means are 0 or more (correct rows
+  # at a floor, 19.7% -> 0 at 20 per group; a marker divided by 4, 2.1% -> 1.4% at 5 per group; an SE
+  # entered as an SD seen as with the factor 0.5). With a negative mean, the rule as it was
   v72_cols <- c("mean_pre_sd_exp", "mean_sd_exp", "mean_pre_sd_nexp", "mean_sd_nexp")
+  v72_mcols <- c("mean_pre_exp", "mean_exp", "mean_pre_nexp", "mean_nexp")
   if (n > 0L && all(c(v72_cols, "n_exp", "n_nexp") %in% colnames(x))) {
     v72_sd <- vapply(v72_cols, function(cl) suppressWarnings(as.numeric(x[[cl]])), numeric(n))
     if (!is.matrix(v72_sd)) v72_sd <- matrix(v72_sd, nrow = n, dimnames = list(NULL, v72_cols))
+    v72_m <- vapply(v72_mcols, function(cl) {
+      if (cl %in% colnames(x)) suppressWarnings(as.numeric(x[[cl]])) else rep(NA_real_, n)
+    }, numeric(n))
+    if (!is.matrix(v72_m)) v72_m <- matrix(v72_m, nrow = n, dimnames = list(NULL, v72_mcols))
     v72_ne <- suppressWarnings(as.numeric(x$n_exp)); v72_nn <- suppressWarnings(as.numeric(x$n_nexp))
     for (i in seq_len(n)) {
       s <- v72_sd[i, ]
+      mi <- v72_m[i, ]
       ni <- c(v72_ne[i], v72_ne[i], v72_nn[i], v72_nn[i])
       if (sum(is.finite(s) & s > 0) < 3) next
       for (j in 1:4) {
@@ -4927,7 +4945,14 @@
         ref <- stats::median(oth)
         w <- stats::qnorm(0.999) * sqrt(1 / (ni[j] - 1))
         s_hi <- s[j] + .print_pad(s[j])
-        if (log(ref / s_hi) > log(2) + w && abs(log(s[j] * sqrt(ni[j]) / ref)) < log(1.5) + w) {
+        cv_ok <- TRUE
+        if (all(is.finite(mi) & mi >= 0)) {
+          cv <- s / mi  # a mean of 0 gives an infinite ratio: never named, left out of the median
+          cv_o <- cv[-j]
+          cv_o <- cv_o[is.finite(cv_o) & cv_o > 0]
+          cv_ok <- length(cv_o) >= 2 && is.finite(cv[j]) && cv[j] < 0.4 * stats::median(cv_o)
+        }
+        if (cv_ok && log(ref / s_hi) > log(2) + w && abs(log(s[j] * sqrt(ni[j]) / ref)) < log(1.5) + w) {
           row_issues[[i]] <- c(row_issues[[i]], sprintf(
             "[UNUSUAL] '%s' = %s is about the other SDs of this row (median %s) divided by the square root of its group size (%s): possibly a standard error entered as a standard deviation%s",
             v72_cols[j], format(s[j]), format(signif(ref, 3)), format(ni[j]),
@@ -10102,12 +10127,18 @@
 #' 2.0.2). The label names the pair in their messages; .pooled_route() gives the route back to the
 #' rules that read a route by its name.
 #' @noRd
-.pooled_label <- function(rt) paste0(as.character(rt), " with one SD pooled over the two groups")
+.pooled_label <- function(rt, own = FALSE) {
+  paste0(as.character(rt), if (isTRUE(own)) " with each group standardized by its own SD" else
+    " with one SD pooled over the two groups")
+}
 .is_pooled_label <- function(lab) {
   lab <- as.character(lab)
-  !is.na(lab) & endsWith(lab, " with one SD pooled over the two groups")
+  !is.na(lab) & (endsWith(lab, " with one SD pooled over the two groups") |
+                   endsWith(lab, " with each group standardized by its own SD"))
 }
-.pooled_route <- function(lab) sub(" with one SD pooled over the two groups$", "", as.character(lab))
+.pooled_route <- function(lab) {
+  sub(" with (one SD pooled over the two groups|each group standardized by its own SD)$", "", as.character(lab))
+}
 
 # E14 (fD-01 of the verification of 2026-11-22, A, decided by the maintainer): the chance SD of
 # the gap between the mean a median route rebuilds (Luo et al. 2018, or "wan" under
@@ -10315,7 +10346,7 @@
             if (fld %in% c("n_e", "n_n")) unname(cur[at_rt]) else rep(NA_real_, length(kp))
           rw[[fld]] <- c(unname(cur), ext)
         }
-        rw$routes <- c(as.character(rw$routes), .pooled_label(pc$routes[kp]))
+        rw$routes <- c(as.character(rw$routes), .pooled_label(pc$routes[kp], own = isTRUE(pool_sd)))
       }
     }
     rts <- as.character(rw$routes)
@@ -10506,8 +10537,10 @@
     Hx <- matrix(FALSE, R, R)
     # the routes of the change the pooled element is read against: all but a d or g of the changes of the raw-score
     # type under an imputed correlation, which differs from it by that correlation alone (decision 12 of 2026-12-01,
-    # below; 2.0.3: that pair was still read, a false alarm on a correct row of the change alone)
-    ct_ps <- ct & !xr & !(raw_cd & isTRUE(at(r_imputed, i)))
+    # below; 2.0.3: that pair was still read, a false alarm on a correct row of the change alone). Under
+    # pool_sd = TRUE the element is the mean changes standardized group by group, read against the paired
+    # routes of two groups (option C of sA-03)
+    ct_ps <- if (isTRUE(pool_sd)) per_arm & !xr else ct & !xr & !(raw_cd & isTRUE(at(r_imputed, i)))
     if (any(ct)) {
       Hx[ct, per_arm] <- TRUE; Hx[per_arm, ct] <- TRUE
       # under the change-SD standardizer it is the pre/post means route that reads the imputed
@@ -10526,11 +10559,24 @@
       Hx[ps, ] <- TRUE; Hx[, ps] <- TRUE
       Hx[ps, ct_ps] <- FALSE; Hx[ct_ps, ps] <- FALSE
     }
+    # Under pool_sd = TRUE the mean-change routes standardize by one SD of the change pooled over the two
+    # groups, and a route that standardizes each group by its own SD (a paired t or F, a within-group d
+    # or g of each group) differs from them by that alone: two standardizations of one change, not
+    # compared by the checks of one estimand nor by E5 (sA-03 of the audit of 2.0.3, decided by the
+    # maintainer on 2026-12-10, the rule of yA-01 and of eR: 3% to 54% of correct rows were "Low CI
+    # overlap ... paired_t and mean_change_sd"). Under md the paired routes give no mean difference, so
+    # the pair does not occur there; mdw is not read here
+    mc_pool <- isTRUE(pool_sd) & !ps &
+      rts %in% c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")
+    pa_pool <- isTRUE(pool_sd) & per_arm
+    two_std <- any(mc_pool) && any(pa_pool)
+    if (two_std) { Hx[mc_pool, pa_pool] <- TRUE; Hx[pa_pool, mc_pool] <- TRUE }
     diag(Hx) <- FALSE
     trig <- any(Hx)
-    # a route of such a pair is left out of the dispersion E1 reads, whose pairs E2 and E3 read
+    # a route of such a pair is left out of the dispersion E1 reads, whose pairs E2 and E3 read (under
+    # pool_sd = TRUE, the route standardized group by group beside a pooled mean change)
     disp_drop <- ps | (ct & (any(per_arm) | (isTRUE(at(r_imputed, i)) & any(pp_m)))) |
-      (raw_cd & isTRUE(at(r_imputed, i)) & any(ct & !raw_cd))
+      (raw_cd & isTRUE(at(r_imputed, i)) & any(ct & !raw_cd)) | (pa_pool & two_std)
     # E5 does not oppose the t or F to a route that standardizes each group by its own SD either: their
     # signs can differ on correct data when the two SDs differ. It still reads the t or F against the
     # pre/post means, whose signs do not depend on the correlation (a t entered with the wrong sign)
@@ -10541,8 +10587,20 @@
     # other sign than the endpoint d on correct rows (yA-01's reason, which covered the t of the
     # changes only). A sign error of such a route stays seen against the other routes of its
     # standardization and correlation (eR) and, where both ends give one, on the mean difference
+    # The round of the audit of 2.0.3 (sA-06, sG-06, decided by the maintainer on 2026-12-10): the rule
+    # holds where a standardizer enters the comparison and E14 reads the pair on the mean difference.
+    # Under md no standardizer enters (each group's d is not read), and without the two baseline SDs E14
+    # reads the pair on the d at the imputed correlation, at 3.29 from 40 participants, where E5 read its
+    # sign at 2.58: an endpoint or a change of the wrong sign was no longer seen (51.3% -> 30.7% of the
+    # exchanged endpoint means of 20 per group without baseline means; under md a change entered with
+    # the wrong sign 90.0% -> 86.5%). There E5 reads the pair again
+    sb_ef <- if (is.null(se_base)) NA_real_ else at(se_base, i)
     end_pool <- !des & !smm & !usr & !ps
-    Hy <- Hy | outer(per_arm, end_pool, `&`) | outer(end_pool, per_arm, `&`)
+    if (!is_md && is.finite(sb_ef) && sb_ef > 0) {
+      Hy <- Hy | outer(per_arm, end_pool, `&`) | outer(end_pool, per_arm, `&`)
+    }
+    # (sA-03) the two standardizations of one change under pool_sd = TRUE
+    if (two_std) Hy <- Hy | outer(pa_pool, mc_pool, `&`) | outer(mc_pool, pa_pool, `&`)
     if (any(Hy)) {
       hx_w <- which(Hy & upper.tri(Hy), arr.ind = TRUE)
       if (nrow(hx_w)) {
@@ -11908,8 +11966,9 @@
   # standardized by the SD of the change is brought to the SD of the scores first
   on_d <- isTRUE(e14$on_d)
   scaled <- isTRUE(e14$scaled[i])
-  # a means / medians pair is read on the mean difference of its two routes
-  d_txt <- if (isTRUE(e14$on_md[i])) {
+  # a means / medians pair is read on the mean difference of its two routes (under md and mdw the
+  # estimates printed are those mean differences already: sA-08 of the audit of 2.0.3)
+  d_txt <- if (isTRUE(e14$on_md[i]) && !measure %in% c("md", "mdw")) {
     paste0(", md = ", sig(e14$x_mi[i]), " and ", sig(e14$x_ma[i]))
   } else if (on_d) {
     paste0(", d = ", sig(e14$x_mi[i]), " and ", sig(e14$x_ma[i]))
@@ -15121,19 +15180,27 @@
     # estimand compare that version with the t or F, so the gap of the two standardizations is no
     # longer read, and an SD of one group entered wrong still is. With the standardizer and the
     # correlation the route read (raw_data), bonett and morris_dav given as cooper, as convert_df()
-    # gives them to the mean-change routes
+    # gives them to the mean-change routes.
+    # The mirror under pool_sd = TRUE (sA-03 of the audit of 2.0.3, option C decided by the maintainer on
+    # 2026-12-10): the mean-change routes of a row that also carries a paired t, F, d or g of two groups,
+    # which standardize each group by its own SD, are called again with pool_sd = FALSE and that version
+    # is compared with the paired routes only. The pooled mean changes stay out of the pairs with the
+    # paired routes, whose gap is that of the two standardizations (E2b on correct rows 1-54% -> 0), and
+    # an SE of the change entered as its SD is still seen (62.3% before the round, 98.3% after)
     pooled_chg14 <- NULL
     mc4 <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")
-    if (!isTRUE(pool_sd)) {
+    pa4 <- c("paired_t", "paired_t_pval", "paired_f", "paired_f_pval", "paired_d", "paired_g")
+    partner4 <- if (isTRUE(pool_sd)) pa4 else .change_pooled_routes()
+    {
       w_pc <- which(!is.na(row_idx_map) & vapply(rows14, function(r) {
-        !is.null(r) && any(r$routes %in% .change_pooled_routes()) && any(r$routes %in% mc4)
+        !is.null(r) && any(r$routes %in% partner4) && any(r$routes %in% mc4)
       }, logical(1)))
       if (length(w_pc)) {
         pc_i <- unlist(lapply(w_pc, function(i) rep(i, sum(rows14[[i]]$routes %in% mc4))))
         pc_rt <- unlist(lapply(w_pc, function(i) rows14[[i]]$routes[rows14[[i]]$routes %in% mc4]))
         std_pc <- ifelse(eff_method[pc_i] %in% c("bonett", "morris_dav"), "cooper", eff_method[pc_i])
         rr_pc <- .route_reread(pc_rt, raw_data, row_idx_map[pc_i],
-                               override = list(pool_sd = TRUE, pre_post_to_smd = std_pc),
+                               override = list(pool_sd = !isTRUE(pool_sd), pre_post_to_smd = std_pc),
                                measure = measure, mixed = mixed_dispersion, exp = exp)
         pooled_chg14 <- vector("list", n)
         for (i in w_pc) {
@@ -16164,9 +16231,9 @@
         ps5 <- e5_pooled(i, mn_rt, mx_rt)
         if (!is.null(ps5)) {
           if (ps5$end == "min") {
-            mn_v <- ps5$v; mn_se <- ps5$se; lab_mn <- .pooled_label(mn_rt)
+            mn_v <- ps5$v; mn_se <- ps5$se; lab_mn <- .pooled_label(mn_rt, own = isTRUE(pool_sd))
           } else {
-            mx_v <- ps5$v; mx_se <- ps5$se; lab_mx <- .pooled_label(mx_rt)
+            mx_v <- ps5$v; mx_se <- ps5$se; lab_mx <- .pooled_label(mx_rt, own = isTRUE(pool_sd))
           }
         }
         # Where both ends give a mean difference, the direction is read on it (2.0.3, the false alarms
