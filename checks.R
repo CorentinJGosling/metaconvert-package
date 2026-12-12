@@ -303,7 +303,7 @@ PKG_ROOT <- .check_package_root()
 ## not_numeric4 de test-v202-lot4-direct-inputs.R), 0 echec, 2 sauts, bloc par bloc dans
 ## audit/2026-12-08-v203-cran/prep/suites/ ; archived et sims non relancees (avant tag). Le 2026-12-10 : 33037 (+10, le
 ## bloc du message de compare_df() pour un chemin complet dans test-v203-prep.R ; fichier relance seul, suite non relancee).
-BASELINE <- c(main = 33130L, archived = 7413L, sims = 1880L)
+BASELINE <- c(main = 33531L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

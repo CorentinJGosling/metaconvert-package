@@ -2628,18 +2628,31 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # gives no effect size (sC-09). "Gives no effect size" is read on the frames of the routes of the
   # mean change (the two-group routes read both groups, the single-group routes the exposed one), and
   # likewise for the pre/post means, the reference of the check below (.paired_sign_vs_means(), sC-10)
-  .gives_any <- function(frs) Reduce(`|`, lapply(frs, function(fr) .frame_gives(fr, measure) %in% TRUE))
-  .mc_2g <- .gives_any(list(es_means_change_sd, es_mean_change_se, es_mean_change_ci, es_mean_change_pval))
-  .mc_1g <- .gives_any(list(es_mean_change_sg, es_mean_change_se_sg, es_mean_change_ci_sg, es_mean_change_pval_sg))
-  .pp_2g <- .gives_any(list(es_means_sd_pre_post, es_means_se_pre_post, es_means_ci_pre_post))
-  .pp_1g <- .gives_any(list(es_means_pp_sg, es_means_se_pp_sg, es_means_ci_pp_sg))
+  # The round r of 2.0.3 (rA-01, rA-02, decided by the maintainer on 2026-12-11): a frame is read only
+  # where the hierarchy of the measure holds its route. The frames of the single-group routes carry d,
+  # g, r, z and logor columns, and those of the two-group routes d and g, which dw and gw read, so a
+  # frame of a route the hierarchy does not hold "gave" the measure: under g a paired t lost its
+  # estimate beside a mean change only the single-group route read, and under d or g a row of one
+  # group got a note saying an estimate it did not have was kept. .within_hier is the one test of the
+  # hierarchy below: the single-group routes under dw, gw and mdw, the two-group routes otherwise.
+  .within_hier <- measure %in% c("dw", "gw", "mdw")
+  .gives_any <- function(frs, read) {
+    if (!read) return(rep(FALSE, nrow(x)))
+    Reduce(`|`, lapply(frs, function(fr) .frame_gives(fr, measure) %in% TRUE))
+  }
+  .mc_2g <- .gives_any(list(es_means_change_sd, es_mean_change_se, es_mean_change_ci, es_mean_change_pval),
+                       !.within_hier)
+  .mc_1g <- .gives_any(list(es_mean_change_sg, es_mean_change_se_sg, es_mean_change_ci_sg, es_mean_change_pval_sg),
+                       .within_hier)
+  .pp_2g <- .gives_any(list(es_means_sd_pre_post, es_means_se_pre_post, es_means_ci_pre_post), !.within_hier)
+  .pp_1g <- .gives_any(list(es_means_pp_sg, es_means_se_pp_sg, es_means_ci_pp_sg), .within_hier)
   .psc <- .paired_sign_conflicts(x, mc_gives = list(exp = .mc_2g | .mc_1g, nexp = .mc_2g))
   .pp_gives <- list(exp = .pp_2g | .pp_1g, nexp = .pp_2g)
   if (nrow(.psc)) {
-    .psc_blank <- function(fr, stem, groups) {
+    .psc_blank <- function(fr, stem, groups, read) {
       sel <- .psc[.psc$col %in% paste0(stem, "_", groups), , drop = FALSE]
       if (!nrow(sel)) return(fr)
-      gave <- .frame_gives(fr, measure)
+      gave <- .frame_gives(fr, measure) & read
       # beyond the gate: no estimate from the statistic (named below, and the cause recorded)
       blk <- sel[sel$kind == "conflict" & sel$gate, , drop = FALSE]
       # within the gate, or the flags differ beside a mean change without an effect size: the estimate
@@ -2655,12 +2668,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       attr(fr, "paired_sign_gave") <- gave
       fr
     }
-    es_paired_t <- .psc_blank(es_paired_t, "paired_t", c("exp", "nexp"))
-    es_paired_t_sg <- .psc_blank(es_paired_t_sg, "paired_t", "exp")
-    es_paired_d <- .psc_blank(es_paired_d, "paired_d", c("exp", "nexp"))
-    es_paired_d_sg <- .psc_blank(es_paired_d_sg, "paired_d", "exp")
-    es_paired_g <- .psc_blank(es_paired_g, "paired_g", c("exp", "nexp"))
-    es_paired_g_sg <- .psc_blank(es_paired_g_sg, "paired_g", "exp")
+    es_paired_t <- .psc_blank(es_paired_t, "paired_t", c("exp", "nexp"), !.within_hier)
+    es_paired_t_sg <- .psc_blank(es_paired_t_sg, "paired_t", "exp", .within_hier)
+    es_paired_d <- .psc_blank(es_paired_d, "paired_d", c("exp", "nexp"), !.within_hier)
+    es_paired_d_sg <- .psc_blank(es_paired_d_sg, "paired_d", "exp", .within_hier)
+    es_paired_g <- .psc_blank(es_paired_g, "paired_g", c("exp", "nexp"), !.within_hier)
+    es_paired_g_sg <- .psc_blank(es_paired_g_sg, "paired_g", "exp", .within_hier)
   }
   # ========================================= STEP 2. SYNTHESIS OF CALCULATIONS =========================================== #
 
@@ -2987,7 +3000,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
               RR, IRR, RANK)
 
-    } else if (measure %in% c("dw", "gw", "mdw")) {
+    } else if (.within_hier) {
       res = c(USER_crude, within_group_list_L25)
 
     } else if (measure == "prop") {
@@ -3009,7 +3022,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
     }
   } else {
-    if (measure %in% c("dw", "gw", "mdw")) {
+    if (.within_hier) {
       res = c(USER_crude, within_group_list_L25)
     } else if (measure == "prop") {
       res = c(USER_crude, prop_list_L26)
@@ -3127,7 +3140,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   if (.rank_dir && verbose && measure %in% .mann_whitney_measures()) {
     warning("The sign of a Mann-Whitney z, U or p-value is not read: do not forget to properly set up the direction of the generated effect size using the corresponding reverse_* column.")
   }
-  expected_length <- if (measure %in% c("dw", "gw", "mdw")) {
+  expected_length <- if (.within_hier) {
     11
   } else if (measure == "prop") {
     3
@@ -3468,11 +3481,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     x, measure,
     # (the t and F that compare the changes of the two groups are statistics of the change, and
     # read no correlation under morris_dz)
-    change = c(md_paired_list_L14, change_t_list_L33, md_change_list_L36, change_d_list_L35,
-               within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
-                                       "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
-    prepost = c(means_paired_list_L15, within_group_list_L25[c("es_means_pp_sg", "es_means_se_pp_sg",
-                                                               "es_means_ci_pp_sg")]))
+    # Only the routes the hierarchy holds (.within_hier; the round r of 2.0.3, the sister of rA-01):
+    # under d or g a row whose only pre/post means were those of the exposed group was marked by the
+    # single-group route, and its mean change p-value took the place of the paired t (fE-02)
+    change = c(if (!.within_hier) c(md_paired_list_L14, change_t_list_L33, md_change_list_L36, change_d_list_L35),
+               if (.within_hier) within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
+                                                         "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
+    prepost = c(if (!.within_hier) means_paired_list_L15,
+                if (.within_hier) within_group_list_L25[c("es_means_pp_sg", "es_means_se_pp_sg",
+                                                          "es_means_ci_pp_sg")]))
   # Which transform each route put in the `z` column. Since C-10 (audit 2026-11-02) every
   # route gives Fisher's atanh(r) of its own correlation, the SMD family included (metafor
   # ZBIS under smd_to_cor = "viechtbauer"), so the E8 mixing flag that reads this attribute
