@@ -158,7 +158,7 @@ same column\tabular{ll}{
    Outliers \tab An effect size or an SE far from those of the other rows \cr
    Agreement between methods \tab Estimates or SEs of one row that disagree, within-group effects that the pre/post data of their row cannot reproduce, and pools that mix standardizers or NNT types \cr
    SE and sample size \tab An SE too small or too large for the sample size, or below what the number of events allows \cr
-   Direction \tab Significantly positive and significantly negative studies in one pool \cr
+   Direction \tab Significantly positive and significantly negative studies in one pool, and a row whose sign opposes most of its pool \cr
    Duplication \tab Several rows with one \code{study_id}, and two studies that report the same results \cr
    Columns not used \tab A within-group d or g without \code{paired_d_type}, a d or g of the changes of two groups without \code{cohen_d_change_type}, and a \code{cohen_d} or \code{hedges_g} under dw, gw or mdw \cr
 }
@@ -368,6 +368,12 @@ groups. A statistic that no correlation can produce, and a correlation outside w
    \code{sd_cv_outlier}, \code{sd_cv_outlier_ratio} \tab \code{TRUE}, 3 \tab In a d or g pool, flags an SD at least \code{sd_cv_outlier_ratio} times below the median, both as it is and divided by its mean (see below) \cr
    \code{direction_conflict_min}, \code{direction_conflict_pct}, \code{direction_conflict_lone_pct} \tab 2, 10, 20 \tab Number of studies and shares of the pool for a pool with studies significant in both directions (see below) \cr
    \code{direction_conflict_info} \tab \code{TRUE} \tab With \code{FALSE}, only the minority side of such a pool is flagged (the majority side otherwise gets a note) \cr
+   \code{minority_sign} \tab \code{TRUE} \tab Flags or notes a row whose sign opposes most of its pool, for d, g, md, or and rr (see below) \cr
+   \code{minority_sign_min_rows} \tab 4 \tab Smallest number of rows with an estimate in the pool for that check \cr
+   \code{minority_sign_max_share} \tab 0.25 \tab Largest share of the rows that the sign of the row can have \cr
+   \code{minority_sign_size_ratio} \tab 1 \tab Smallest absolute effect of the row, as a multiple of the median absolute effect of the other sign \cr
+   \code{minority_sign_flip_min} \tab 2 \tab How much better the reversed row must agree with the other rows (see below) \cr
+   \code{sign_convention} \tab \code{TRUE} \tab Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) \cr
 }
 
 
@@ -389,6 +395,53 @@ A pool with significantly positive and significantly negative studies is flagged
 each side has \code{direction_conflict_min} studies and \code{direction_conflict_pct} percent of
 the pool. One study making up \code{direction_conflict_lone_pct} percent of the pool is
 also enough (\code{Inf} switches this case off).
+}
+
+\subsection{A row of the other sign}{
+
+A row is read when its sign is that of at most \code{minority_sign_max_share} of the rows of
+its pool and its absolute effect reaches \code{minority_sign_size_ratio} times the median of
+the other sign. A ratio is read on its log.
+
+The row is then compared with a random-effects pool of the other rows (DerSimonian and
+Laird), with its sign as it is and reversed. It is kept when the reversed row is closer
+to them by more than \code{minority_sign_flip_min}, in squared standard deviations of their
+prediction.
+
+The row is flagged when reversing it changes the conclusion of the pool of all the rows
+(its significance at 5\%, or the sign of a significant result), and it is noted
+otherwise. A row that the check of significant studies in opposite directions already
+flags gets no second message.
+}
+
+\subsection{Sign conventions}{
+
+A review can print every effect with the sign that favours the treatment, or divide a
+change by the SD of the changes. The check reads a value entered in \code{user_es_crude}
+beside the means of its row, under d and g.
+
+The value follows a convention when a method of its row gives it back with the
+opposite sign, or with its own sign only once the change is divided by the SD of the
+changes (within 0.02 in both cases). When most rows of the pool that follow a convention
+follow that one, the methods of the row are not compared, and a note says why.
+
+A value that a method gives back with its own sign under the settings of the analysis
+follows no convention. Its row is compared as usual.
+
+The checks of the values of the row itself still run, such as the check of a mean change
+that is not the difference of its pre/post means
+}
+
+\subsection{Tables without events}{
+
+Adding 0.5 to the cells of a 2x2 table with an empty cell gives it a large standard
+error. A log odds ratio or log risk ratio entered without its counts is not flagged as
+an SE outlier when its SE is above what any table with an event and a non-event in
+each group allows.
+
+An effect and an SE that are those of a table without any event, at the group sizes of
+the row, are not flagged as an SE too large for the sample size. They are left out of
+the check of a row of the other sign.
 }
 
 }

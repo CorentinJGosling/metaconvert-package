@@ -206,7 +206,7 @@
 #' | Outliers | An effect size or an SE far from those of the other rows |
 #' | Agreement between methods | Estimates or SEs of one row that disagree, within-group effects that the pre/post data of their row cannot reproduce, and pools that mix standardizers or NNT types |
 #' | SE and sample size | An SE too small or too large for the sample size, or below what the number of events allows |
-#' | Direction | Significantly positive and significantly negative studies in one pool |
+#' | Direction | Significantly positive and significantly negative studies in one pool, and a row whose sign opposes most of its pool |
 #' | Duplication | Several rows with one `study_id`, and two studies that report the same results |
 #' | Columns not used | A within-group d or g without `paired_d_type`, a d or g of the changes of two groups without `cohen_d_change_type`, and a `cohen_d` or `hedges_g` under dw, gw or mdw |
 #'
@@ -405,6 +405,12 @@
 #' | `sd_cv_outlier`, `sd_cv_outlier_ratio` | `TRUE`, 3 | In a d or g pool, flags an SD at least `sd_cv_outlier_ratio` times below the median, both as it is and divided by its mean (see below) |
 #' | `direction_conflict_min`, `direction_conflict_pct`, `direction_conflict_lone_pct` | 2, 10, 20 | Number of studies and shares of the pool for a pool with studies significant in both directions (see below) |
 #' | `direction_conflict_info` | `TRUE` | With `FALSE`, only the minority side of such a pool is flagged (the majority side otherwise gets a note) |
+#' | `minority_sign` | `TRUE` | Flags or notes a row whose sign opposes most of its pool, for d, g, md, or and rr (see below) |
+#' | `minority_sign_min_rows` | 4 | Smallest number of rows with an estimate in the pool for that check |
+#' | `minority_sign_max_share` | 0.25 | Largest share of the rows that the sign of the row can have |
+#' | `minority_sign_size_ratio` | 1 | Smallest absolute effect of the row, as a multiple of the median absolute effect of the other sign |
+#' | `minority_sign_flip_min` | 2 | How much better the reversed row must agree with the other rows (see below) |
+#' | `sign_convention` | `TRUE` | Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) |
 #'
 #' Set `flag_group` when the sheet contains several outcomes or several meta-analyses.
 #'
@@ -424,6 +430,50 @@
 #' each side has `direction_conflict_min` studies and `direction_conflict_pct` percent of
 #' the pool. One study making up `direction_conflict_lone_pct` percent of the pool is
 #' also enough (`Inf` switches this case off).
+#'
+#' #### A row of the other sign
+#'
+#' A row is read when its sign is that of at most `minority_sign_max_share` of the rows of
+#' its pool and its absolute effect reaches `minority_sign_size_ratio` times the median of
+#' the other sign. A ratio is read on its log.
+#'
+#' The row is then compared with a random-effects pool of the other rows (DerSimonian and
+#' Laird), with its sign as it is and reversed. It is kept when the reversed row is closer
+#' to them by more than `minority_sign_flip_min`, in squared standard deviations of their
+#' prediction.
+#'
+#' The row is flagged when reversing it changes the conclusion of the pool of all the rows
+#' (its significance at 5%, or the sign of a significant result), and it is noted
+#' otherwise. A row that the check of significant studies in opposite directions already
+#' flags gets no second message.
+#'
+#' #### Sign conventions
+#'
+#' A review can print every effect with the sign that favours the treatment, or divide a
+#' change by the SD of the changes. The check reads a value entered in `user_es_crude`
+#' beside the means of its row, under d and g.
+#'
+#' The value follows a convention when a method of its row gives it back with the
+#' opposite sign, or with its own sign only once the change is divided by the SD of the
+#' changes (within 0.02 in both cases). When most rows of the pool that follow a convention
+#' follow that one, the methods of the row are not compared, and a note says why.
+#'
+#' A value that a method gives back with its own sign under the settings of the analysis
+#' follows no convention. Its row is compared as usual.
+#'
+#' The checks of the values of the row itself still run, such as the check of a mean change
+#' that is not the difference of its pre/post means
+#'
+#' #### Tables without events
+#'
+#' Adding 0.5 to the cells of a 2x2 table with an empty cell gives it a large standard
+#' error. A log odds ratio or log risk ratio entered without its counts is not flagged as
+#' an SE outlier when its SE is above what any table with an event and a non-event in
+#' each group allows.
+#'
+#' An effect and an SE that are those of a table without any event, at the group sizes of
+#' the row, are not flagged as an SE too large for the sample size. They are left out of
+#' the check of a row of the other sign.
 #'
 #' ### Checks of the input data
 #'

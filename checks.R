@@ -303,7 +303,11 @@ PKG_ROOT <- .check_package_root()
 ## not_numeric4 de test-v202-lot4-direct-inputs.R), 0 echec, 2 sauts, bloc par bloc dans
 ## audit/2026-12-08-v203-cran/prep/suites/ ; archived et sims non relancees (avant tag). Le 2026-12-10 : 33037 (+10, le
 ## bloc du message de compare_df() pour un chemin complet dans test-v203-prep.R ; fichier relance seul, suite non relancee).
-BASELINE <- c(main = 33531L, archived = 7413L, sims = 1880L)
+## Lot de la calibration de 2.0.3 (A, D, M ; 2026-12-12, depart 746789e) : main 33722 (+191 : test-v203-calibration.R
+## 184, test-audit-2026-11-02b-fxd.R 564 -> 571 parce que H-06 lit les sept blocs roxygen @noRd du nouveau
+## R/internal_flags_pools.R), 0 echec ; mesure sur une copie propre (33713 le 2026-12-13 apres la reponse a Q1, 5 blocs sautes dont les 3 de test-buildignore.R, ses 9 reussites dans le depot),
+## bloc par bloc dans audit/2026-12-08-v203-cran/lot_cal/suites/suite_main_blocks.csv ; archived et sims non relancees.
+BASELINE <- c(main = 33722L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

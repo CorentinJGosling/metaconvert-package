@@ -1,6 +1,6 @@
 # metaConvert (development version)
-- Reduced the false alarms of summary() on correct pre/post rows of one or two groups
-- Flagged mean changes differing from their pre/post means, and SDs that look like standard errors
+- Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs
+- Flagged signs opposing most of a pool, sparing sign conventions and tables without events
 - A paired t, d or g clearly contradicting its group's mean change gives no estimate
 - Now requires R 4.0.0 or later and metafor 4.8-0 or later
 - data_extraction_sheet(), see_input_data() and compare_df() replace an existing file only with overwrite = TRUE

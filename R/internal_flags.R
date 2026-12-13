@@ -116,6 +116,22 @@
     direction_conflict_pct = 10, # G1
     direction_conflict_lone_pct = 20, # G1, Inf to disable the lone tier
     direction_conflict_info = TRUE, # G1
+    # M, the minority sign of a pool at two levels (the calibration of metaDETECT on EBIACT,
+    # decided by the maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R): in a pool of
+    # minority_sign_min_rows rows or more, a row of the sign of at most minority_sign_max_share of
+    # them, whose absolute effect reaches minority_sign_size_ratio times the median of the majority,
+    # and which agrees better with the other rows reversed (z^2 - zf^2 above minority_sign_flip_min).
+    # Measured on the four sets of the calibration (audit/2026-12-10-calibration-ebiact,
+    # CALIBRATION-3.md): the elbow of each setting
+    minority_sign = TRUE, # M
+    minority_sign_min_rows = 4, # M
+    minority_sign_max_share = 0.25, # M
+    minority_sign_size_ratio = 1, # M
+    minority_sign_flip_min = 2, # M
+    # A, the sign convention of a pool (same calibration): a value entered by the user that a means
+    # route of its row gives back with the opposite sign, or under the SD of the changes only, as
+    # most such rows of its pool, has its methods not compared
+    sign_convention = TRUE, # A
     direction_disagreement_min = 0.1, # E5, in SDs for md/mdw (QH13)
     enable_informational = FALSE, # V8
     ignore_sign_reversal = FALSE, # E1-E3
@@ -342,6 +358,10 @@
                               "se_two_group_floor_margin", "se_two_group_floor_info",
                               "pool_sd_diff_max")) ok_num <- v >= 0
       if (ok_num && identical(nm, "sd_cv_outlier_ratio")) ok_num <- v > 0
+      # M (the minority sign of a pool): at least two rows, and a share of a pool strictly between 0
+      # and 1 (a minority is below one half in any case)
+      if (ok_num && identical(nm, "minority_sign_min_rows")) ok_num <- v >= 2
+      if (ok_num && identical(nm, "minority_sign_max_share")) ok_num <- v > 0 && v < 1
       if (ok_num && v < 0) negative <- c(negative, nm)
       ok_num
     } else if (identical(nm, "flag_group")) {
@@ -13677,6 +13697,33 @@
     .flag_cross_row_direction_conflict(esR[idx], ci_loR[idx], ci_upR[idx], opts,
                                        info_usedR[idx], measure, exp)))
 
+  # D, the 2x2 tables without events (the calibration of metaDETECT on EBIACT, decided by the
+  # maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R). The effect on the analysis
+  # scale (the log of a ratio shown on its natural scale) and the group sizes the route read.
+  es_an <- if (isTRUE(exp) && measure %in% c("logor", "logrr", "logirr", "loghr")) {
+    ifelse(is.finite(es) & es > 0, log(es), NA_real_)
+  } else es
+  # an effect and an SE that are those of a table without any event at the row's group sizes: F2
+  # does not call such an SE implausibly large, and the minority sign (M) does not read the row
+  zero_table_row <- .zero_event_table(es_an, se, n_exp_rd, n_nexp_rd, measure)
+  # a log odds or risk ratio entered without counts whose SE no table with an event and a
+  # non-event in each group reaches: D2 names no SE outlier there (the SE of a table with an
+  # empty cell is large by construction)
+  d2_quiet_row <- .se_above_full_table(se, n_exp_rd, n_nexp_rd, measure,
+                                       has_counts = is.finite(.b5_ce) | is.finite(.b5_cn))
+  for (i in which(d2_quiet_row)) {
+    f_d[[i]] <- f_d[[i]][!grepl("^\\[UNUSUAL\\] SE outlier, (IQR|ratio) method", f_d[[i]])]
+  }
+  # M, the minority sign of a pool, on the comparison representatives pool by pool, beside G: a
+  # row G already names for its direction (a direction outlier, or a pool evenly split) gets no
+  # second message for the same cause
+  g_namedR <- vapply(f_g[cmp_rep_i], function(m)
+    any(grepl("^\\[(UNUSUAL|INVALID)\\] Direction (conflict|outlier)", m)), logical(1))
+  zero_tableR <- zero_table_row[cmp_rep_i]
+  f_m <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
+    .flag_minority_sign(esR[idx], seR[idx], opts, measure, exp, skip = zero_tableR[idx],
+                        quiet = g_namedR[idx], info_used = info_usedR[idx])))
+
   # H: cross-row study duplication, reading study_id from raw_data. Always pass a
   # length-n vector so f_dup[[i]] is safe downstream. Scoped within group_key,
   # because sharing a study_id across different groups, as when one trial reports
@@ -13873,6 +13920,11 @@
                               within_lead = within_lead,
                               two_lead = two_lead, r_floor = r_floor,
                               two_group_user = f5_user)
+  # D: the large SE of a table without any event is that of its continuity correction, fixed by
+  # the group sizes (the calibration of 2026-12-12, R/internal_flags_pools.R)
+  for (i in which(zero_table_row)) {
+    f_f[[i]] <- f_f[[i]][!grepl("^\\[UNUSUAL\\] Implausibly large SE", f_f[[i]])]
+  }
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
   min_es_vec <- if (min_es_col %in% colnames(res)) {
@@ -16275,6 +16327,22 @@
     }
   }
 
+  # A, the sign convention of a pool (the calibration of metaDETECT on EBIACT, decided by the
+  # maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R): a value the user entered that a
+  # means route of its row gives back with the opposite sign, or only under the SD of the changes,
+  # as most such rows of its pool, is a convention of the review: its row loses the [DISCORDANT]
+  # messages that compare its methods and gets a note. Read in the crude scope (the value of
+  # user_es_crude), or in an unsplit object, under d and g, under enable_cross_row
+  a_scope <- if (identical(suffix, "_adjusted")) rep(FALSE, n) else
+    if (identical(suffix, "") && "adjusted_input" %in% colnames(res)) !(res$adjusted_input %in% TRUE) else rep(TRUE, n)
+  sign_conv <- if (isTRUE(opts$sign_convention) && isTRUE(opts$enable_cross_row) && measure %in% c("d", "g")) {
+    .sign_convention(n, cmp_rep_i, cmp_map, row_idx_map, a_scope, route_es, raw_data, group_key,
+                     measure, mixed = mixed_dispersion)
+  } else NULL
+  if (!is.null(sign_conv)) {
+    for (i in which(sign_conv$accept)) sign_conv$note[[i]] <- paste0(sign_conv$note[[i]], .gtxt(group_key[i]))
+  }
+
   # Merge all flags per row (V-flags first, then A-F)
   # Under format_adjusted = "long" a row is one scope of its comparison (adjusted_input),
   # and the messages of the input checks are routed to it as the wide layout routes them
@@ -16324,7 +16392,14 @@
     # repeated where cD-02 or E11 already names that change against those means (L, decided by
     # the maintainer on 2026-12-08); it stays in attr(, "input_validation").
     v_flags <- .drop_named_change_sign(v_flags, c(f_e[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]]))
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_g[[i]], f_m[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    # A: a row whose entered value follows the sign convention of its pool loses the [DISCORDANT]
+    # messages that compare its methods (.sign_convention_dropped(); the prototype, 42_convention.R,
+    # removed them all, the maintainer kept the checks of the row's own values on 2026-12-13) and
+    # gets the note that says why
+    if (!is.null(sign_conv) && isTRUE(sign_conv$accept[i])) {
+      combined <- c(combined[!.sign_convention_dropped(combined)], sign_conv$note[[i]])
+    }
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")
   }, character(1))
