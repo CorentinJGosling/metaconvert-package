@@ -5,8 +5,10 @@
 #
 #   A  the sign convention of a pool (d, g): a value the user entered that a method of its row
 #      gives back with the opposite sign, or only under the SD of the changes, is a convention
-#      of the review when most such rows of its pool follow it; the methods of the row are then
-#      not compared (its [DISCORDANT] messages that compare methods leave) and a note says why;
+#      of the review when the values of its pool that a method gives back (with their own sign
+#      under the settings of the analysis included) mostly agree with it; the methods of the row
+#      are then not compared (its [DISCORDANT] messages that compare methods leave) and a note
+#      says why;
 #   D  the 2x2 tables without events: the SE outlier messages of D2 are not given to a log odds
 #      ratio or a log risk ratio entered without counts whose SE no table with an event and a
 #      non-event in each group reaches, and the large-SE message of F2 is not given to an
@@ -263,9 +265,15 @@
 #' route read as convert_df() read it nor with the opposite sign; none otherwise (a value the route
 #' of the call gives back with its sign is no convention: Dionne-Odom 2020 of validation set no. 1,
 #' an SE entered as an SD, is given back by the route that reads the same SDs). Sign of the pool:
-#' that of the majority of its signed rows when they are two or more, +1 for a single row signed
-#' +1, 0 otherwise. A row is accepted when it is signed +1 in a pool of sign 0 or more, or -1 in a
-#' pool of sign -1.
+#' read on every row a method gives back, as the prototype read it (42_convention.R, signe_pool()):
+#' +1 for a row given back with its own sign by any reading, the route of the call included, and
+#' never with the opposite sign; -1 for a row given back with the opposite sign only (`ps`). The
+#' pool takes the sign of the majority of these rows when they are two or more, +1 for a single row
+#' of +1, 0 otherwise. A row is accepted when its sign of a row (`sgn`, above) is +1 in a pool of
+#' sign 0 or more, or -1 in a pool of sign -1. A row the route of the call gives back with its sign
+#' therefore counts in the sign of the pool but is never accepted (qA-01 of the verification of
+#' 2026-12-13: read on the signed rows only, the sign of an ordinary pool came from its sign errors
+#' alone, and two of them were accepted as a convention).
 #' @param res_n the number of rows of the frame of .flag_es_quality()
 #' @param rep_i the comparison representatives (cmp_rep_i), `cmp_map` every row to its slot
 #' @param row_idx_map the row of raw_data of each row
@@ -316,6 +324,7 @@
                 own = "under the SD of the changes of each group (pre_post_to_smd = 'morris_dz', pool_sd = FALSE)")
   sgn <- rep(NA_real_, length(rows))
   hit_rt <- hit_rd <- rep(NA_character_, length(rows))
+  ps <- rep(NA_real_, length(rows))
   eps <- 1e-9
   for (j in seq_along(rows)) {
     i <- rows[j]
@@ -332,6 +341,7 @@
     opp <- abs(uj) > tol & abs(-cand$v - uj) <= tol + eps
     same_call <- any(same & cand$rd == "call")
     same_dz <- any(same & cand$rd != "call")
+    ps[j] <- if (any(same) && !any(opp)) 1 else if (any(opp) && !any(same)) -1 else NA_real_
     if (any(opp) && !any(same)) {
       sgn[j] <- -1
       h <- which(opp)[1]
@@ -343,13 +353,13 @@
     hit_rd[j] <- cand$rd[h]
   }
 
-  # the sign of each pool, on the signed rows of the scope
+  # the sign of each pool, on every row of the scope a method gives back (ps, not sgn: qA-01)
   gk <- group_key[rows]
   pool_sign <- rep(0, length(rows))
   for (g in unique(gk)) {
     w <- which(gk == g)
-    n_p <- sum(sgn[w] %in% 1)
-    n_m <- sum(sgn[w] %in% -1)
+    n_p <- sum(ps[w] %in% 1)
+    n_m <- sum(ps[w] %in% -1)
     pool_sign[w] <- if (n_p + n_m >= 2) sign(n_p - n_m) else if (n_p > 0) 1 else 0
   }
   acc <- (sgn %in% 1 & pool_sign >= 0) | (sgn %in% -1 & pool_sign == -1)

@@ -453,13 +453,20 @@
 #' change by the SD of the changes. The check reads a value entered in `user_es_crude`
 #' beside the means of its row, under d and g.
 #'
-#' The value follows a convention when a method of its row gives it back with the
+#' The value can follow a convention when a method of its row gives it back with the
 #' opposite sign, or with its own sign only once the change is divided by the SD of the
-#' changes (within 0.02 in both cases). When most rows of the pool that follow a convention
-#' follow that one, the methods of the row are not compared, and a note says why.
+#' changes (within 0.02 in both cases). Whether it does depends on every value of the pool
+#' that a method gives back, in these ways or under the settings of the analysis.
 #'
+#' A value given back with the opposite sign follows a convention when at least two values
+#' of the pool are given back with the opposite sign and they outnumber those given back
+#' with their own sign. A value given back with its own sign only under the SD of the
+#' changes follows one unless more values are given back with the opposite sign than with
+#' their own sign.
+#'
+#' The methods of a row that follows a convention are not compared, and a note says why.
 #' A value that a method gives back with its own sign under the settings of the analysis
-#' follows no convention. Its row is compared as usual.
+#' follows no convention, and its row is compared as usual.
 #'
 #' The checks of the values of the row itself still run, such as the check of a mean change
 #' that is not the difference of its pre/post means

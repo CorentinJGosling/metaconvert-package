@@ -307,7 +307,11 @@ PKG_ROOT <- .check_package_root()
 ## 184, test-audit-2026-11-02b-fxd.R 564 -> 571 parce que H-06 lit les sept blocs roxygen @noRd du nouveau
 ## R/internal_flags_pools.R), 0 echec ; mesure sur une copie propre (33713 le 2026-12-13 apres la reponse a Q1, 5 blocs sautes dont les 3 de test-buildignore.R, ses 9 reussites dans le depot),
 ## bloc par bloc dans audit/2026-12-08-v203-cran/lot_cal/suites/suite_main_blocks.csv ; archived et sims non relancees.
-BASELINE <- c(main = 33722L, archived = 7413L, sims = 1880L)
+## Correction de qA-01 (2026-12-14, depart 4ed9e64) : main 33777 (+55 : le bloc du signe du pool dans
+## test-v203-calibration.R), 0 echec ; mesure sur une copie propre plus profonde d'un dossier (lot_cal/qa01/copy_main) : 33668,
+## ou H-06 de test-audit-2026-11-02b-fxd.R ne trouve pas web/input.html (326 au lieu de 426) et test-buildignore.R saute
+## ses 9 ; ces deux fichiers relances dans le depot donnent 426 et 9 (lot_cal/qa01/suites/) ; archived et sims non relancees.
+BASELINE <- c(main = 33777L, archived = 7413L, sims = 1880L)
 
 
 .report <- function(label, r, key = NULL) {

@@ -4,8 +4,8 @@ skip_on_cran()
 ## The calibration lot of 2.0.3 (the calibration of metaDETECT on the EBIACT umbrella review, decided by the maintainer
 ## on 2026-12-12; audit/2026-12-08-v203-cran/lot_cal, R/internal_flags_pools.R). Three checks between the rows of a pool:
 ##   A  the sign convention of a pool (d, g): an entered value a means route of its row gives back with the opposite
-##      sign, or with its own sign under the SD of the changes only, as most such rows of its pool, keeps no
-##      [DISCORDANT] message and gets a note;
+##      sign, or with its own sign under the SD of the changes only, as most values of its pool that a method gives
+##      back, keeps no [DISCORDANT] message and gets a note;
 ##   D  the 2x2 tables without events: no SE outlier for a log ratio entered without counts whose SE no table with an
 ##      event and a non-event in each group reaches (D2), no "Implausibly large SE" for the effect and SE of a table
 ##      without any event at the row's sizes (F2);
@@ -113,8 +113,8 @@ test_that("A: an entered value given back with its own sign under the SD of the 
 
 test_that("A: the sign of the pool decides, pool by pool", {
   # pool a: three rows given back with the opposite sign (accepted). Pool b: one such row, and two rows whose entered value
-  # is the endpoint g (the route of the call gives it back: no sign), so the pool has one signed row, of sign -1, and its
-  # sign is 0: that row keeps its [DISCORDANT]
+  # is the endpoint g (the route of the call gives it back with its sign: no sign as a row, but +1 in the sign of the
+  # pool since qA-01), so the pool has two rows of +1 and one of -1, and its sign is +1: the row -1 keeps its [DISCORDANT]
   b <- .cal_a(3, seed = 2)
   e <- es_from_means_sd(mean_exp = b$mean_exp, mean_sd_exp = b$mean_sd_exp, mean_nexp = b$mean_nexp,
                         mean_sd_nexp = b$mean_sd_nexp, n_exp = b$n_exp, n_nexp = b$n_nexp)
@@ -239,6 +239,42 @@ test_that("A: an accepted row loses the [DISCORDANT] messages that compare metho
             "[INFO] Default r_pre_post = 0.8 used")
   for (m in lost) expect_true(.sign_convention_dropped(m), info = m)
   for (m in kept) expect_false(.sign_convention_dropped(m), info = m)
+})
+
+test_that("A: the sign of the pool counts every value a method gives back, so two or three sign errors are no convention", {
+  # qA-01 of the verification of 2026-12-13 (audit/2026-12-13-verif-cal/cards/qA01_pool_sign.R): 8 rows of endpoint means
+  # whose entered g is the g the review computed from those means, which the route of the call gives back with its own
+  # sign, and the last one, two or three rows entered with the wrong sign. The correct rows count +1 in the sign of the
+  # pool, as in the prototype (42_convention.R, signe_pool()), so the errors are not accepted and keep their messages. On
+  # 4ed9e64 the sign of the pool was read on the signed rows alone, that is on the sign errors, and two or three of them
+  # were accepted as a convention
+  mk <- function(k_err, k = 8) {
+    set.seed(1)
+    m_n <- round(rnorm(k, 20, 1), 2); sd_e <- round(runif(k, 9, 11), 2); sd_n <- round(runif(k, 9, 11), 2)
+    m_e <- round(m_n + 5 + rnorm(k, 0, 1), 2)
+    x <- data.frame(study_id = paste0("s", seq_len(k)), n_exp = 40, n_nexp = 40, mean_exp = m_e, mean_sd_exp = sd_e,
+                    mean_nexp = m_n, mean_sd_nexp = sd_n)
+    e <- es_from_means_sd(mean_exp = m_e, mean_sd_exp = sd_e, mean_nexp = m_n, mean_sd_nexp = sd_n,
+                          n_exp = x$n_exp, n_nexp = x$n_nexp)
+    x$user_es_crude <- round(e$g, 2)
+    x$user_se_crude <- round(e$g_se, 2)
+    x$user_es_original_measure_crude <- "g"
+    err <- seq_len(k_err) + (k - k_err)
+    x$user_es_crude[err] <- -x$user_es_crude[err]
+    x
+  }
+  expect_equal(mk(2)$user_es_crude, c(0.49, 0.57, 0.61, 0.54, 0.54, 0.60, -0.50, -0.31))
+  for (k_err in 1:3) {
+    r <- .cal_run(mk(k_err), "g")
+    err <- seq_len(k_err) + (8 - k_err)
+    for (i in seq_len(8)) expect_false(.cal_has(r$fl[[i]], "Sign convention of the pool"), info = paste(k_err, i))
+    for (i in err) {
+      expect_true(.cal_has(r$fl[[i]], "^\\[DISCORDANT\\] Direction disagreement: min ES = -0\\.[0-9]+, max ES = 0\\.[0-9]+ - check group labeling - min: user_input_crude, max: means_sd$"),
+                  info = paste(k_err, i))
+      expect_true(.cal_has(r$fl[[i]], "^\\[DISCORDANT\\] (Zero|Low) CI overlap between min"), info = paste(k_err, i))
+    }
+    for (i in setdiff(seq_len(8), err)) expect_false(.cal_disc(r$fl[[i]]), info = paste(k_err, i))
+  }
 })
 
 test_that("D: no SE outlier for a log ratio entered without counts whose SE no full table reaches", {
