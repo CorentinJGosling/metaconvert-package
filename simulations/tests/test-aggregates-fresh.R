@@ -184,6 +184,12 @@ test_that("a namespaced call to an internal is seeded too", {
   # and restores the four environments of the session, two of them defined in es_from_REGRESSION.R
   # (.linreg_stat_env) and internal_multiple_formulas.R (.mcv_notices), so those files are genuine
   # dependencies too.
+  # 18 files after lot 3 of 2.0.3 (2026-12-08, uC-01): the check of a paired t, d or g against the
+  # change of the pre/post means of its group (.paired_sign_vs_means()) ran in the input checks and
+  # read the type of a paired d through .normalise_paired_d_type(), in es_from_PAIRED_D.R.
+  # 17 files again since the round s of the 2.0.3 audit (2026-12-10, sC-10): that check is written by
+  # convert_df() after the routes, so es_from_PAIRED_D.R left the input checks. The bound stays at 18
+  # (sM-01 of that audit, counted on the tree of 730d915).
   expect_lt(length(.pkg_files_for(s10)), 18L)
 
   # Study 01's arithmetic does not depend on the flag layer.
