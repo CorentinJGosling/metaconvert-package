@@ -1,4 +1,4 @@
-# metaConvert (development version)
+# metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs
 - Flagged signs opposing most of a pool, sparing sign conventions and tables without events
 - A paired t, d or g clearly contradicting its group's mean change gives no estimate
