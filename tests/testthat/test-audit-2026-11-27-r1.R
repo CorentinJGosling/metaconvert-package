@@ -210,7 +210,8 @@ test_that("bA-03: a value printed with the Welch interval of a small trial is st
                   user_es_crude = 5, user_ci_lo_crude = round(5 - 1.96 * 1.5 * 1, 2),
                   user_ci_up_crude = round(5 + 1.96 * 1.5 * 1, 2), user_es_original_measure_crude = "md")
   expect_gt(1.5, max(1.25, qt(0.975, 199) / qnorm(0.975)))
-  expect_match(.r1_f(e, "g"), "[DISCORDANT] Low CI overlap between min/max estimates: 40.92% (threshold: 85%) - min: user_input_crude, max: means_sd",
+  # (re-pinned by eA2 of 2.0.3: the row holds routes of two plans, read in two plans, so the message names the plan)
+  expect_match(.r1_f(e, "g"), "[DISCORDANT] Low CI overlap between two endpoint estimates: 40.92% (threshold: 85%) - user_input_crude and means_sd",
                fixed = TRUE)
 })
 
@@ -233,11 +234,13 @@ test_that("bA-04: under morris_dz the r note leaves the pairs of two change rout
 
 test_that("bD-02: E14 names the change statistic no correlation gives, and gives the SD advice to an SD only", {
   # 120 / 120, the exposed group 50 -> 56 with SDs 9.8 / 12.1 and a paired t of 100: the SD of the change it implies is
-  # 6 sqrt(120) / 100 = 0.6573, below |9.8 - 12.1| = 2.3, on a row without any SD of the change
+  # 6 sqrt(120) / 100 = 0.6573, below |9.8 - 12.1| = 2.3, on a row without any SD of the change. Re-pinned by eB3 of
+  # 2.0.3: beside the endpoint means E14 reads the md of the pair and no correlation, so the changes 6 and 0.5 are
+  # entered and the endpoint enters as its Cohen's d, 5.5 / 11.19 = 0.49
   expect_equal(round(6 * sqrt(120) / 100, 3), 0.657)
-  d <- data.frame(n_exp = 120, n_nexp = 120, pre_post_to_smd = "morris_dz", mean_pre_exp = 50, mean_pre_sd_exp = 9.8,
-                  mean_exp = 56, mean_sd_exp = 12.1, mean_pre_nexp = 50, mean_pre_sd_nexp = 9.9, mean_nexp = 50.5,
-                  mean_sd_nexp = 10.2, paired_t_exp = 100, paired_t_nexp = 0.9)
+  d <- data.frame(n_exp = 120, n_nexp = 120, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 9.8, mean_sd_exp = 12.1,
+                  mean_pre_sd_nexp = 9.9, mean_sd_nexp = 10.2, cohen_d = 0.49, mean_change_exp = 6, mean_change_nexp = 0.5,
+                  paired_t_exp = 100, paired_t_nexp = 0.9)
   for (m in c("d", "g")) {
     f <- .r1_f(d, m)
     expect_match(f, "no pre-post correlation gives the paired t of the exposed group (an SD of the change of 0.657, below |9.8 - 12.1| = 2.3), so that group is compared as it stands. Check the paired t",
@@ -260,15 +263,18 @@ test_that("bD-02: E14 names the change statistic no correlation gives, and gives
 
 test_that("bD-03: the two correlations printed beside a scaled value give back the value as printed", {
   # far_ent_039 of D/05: two groups of 120 / 250, r entered 0.512 / 0.413, the pre/post means route brought to the SD of
-  # the scores with them: d_rm = D_j sqrt(2 (1 - x)) / sqrt(s0^2 + s1^2 - 2 x s0 s1) per group
-  d <- data.frame(n_exp = 120, n_nexp = 250, pre_post_to_smd = "morris_dz", mean_pre_exp = 69.11, mean_pre_sd_exp = 13.26,
-                  mean_exp = 81.27, mean_sd_exp = 14.96, mean_pre_nexp = 50, mean_pre_sd_nexp = 12.17, mean_nexp = 49.13,
+  # the scores with them: d_rm = D_j sqrt(2 (1 - x)) / sqrt(s0^2 + s1^2 - 2 x s0 s1) per group. Re-pinned by eB3 of
+  # 2.0.3: beside endpoint means E14 reads the md of the pair and no correlation, so the endpoint enters as its Cohen's
+  # d, 32.14 / 13.575 = 2.37, and the mean-change route is the one brought back (its SDs of the change, 14.017 and
+  # 13.571, are the ones the pre/post SDs give at 0.512 and 0.413, so the scaled value is the same)
+  d <- data.frame(n_exp = 120, n_nexp = 250, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 13.26,
+                  cohen_d = 2.37, mean_sd_exp = 14.96, mean_pre_sd_nexp = 12.17,
                   mean_sd_nexp = 12.86, mean_change_exp = 12.16, mean_change_sd_exp = 14.017, mean_change_nexp = -0.87,
                   mean_change_sd_nexp = 13.571, r_pre_post_exp = 0.512, r_pre_post_nexp = 0.413)
-  sch <- function(a, b, x) sqrt(a^2 + b^2 - 2 * x * a * b)
-  v_at <- function(xe, xn) 12.16 / sch(13.26, 14.96, xe) * sqrt(2 * (1 - xe)) - (-0.87) / sch(12.17, 12.86, xn) * sqrt(2 * (1 - xn))
+  # the mean-change route: d_z of each group times sqrt(2 (1 - x)), its SD of the change as entered
+  v_at <- function(xe, xn) 12.16 / 14.017 * sqrt(2 * (1 - xe)) - (-0.87) / 13.571 * sqrt(2 * (1 - xn))
   f <- .r1_f(d, "d")
-  m <- regmatches(f, regexpr("computed with \\(([0-9.]+) and ([0-9.]+) in the two groups\\): ([-0-9.]+) and ([-0-9.]+)", f))
+  m <- regmatches(f, regexpr("of the row \\(([0-9.]+) and ([0-9.]+) in the two groups\\): ([-0-9.]+) and ([-0-9.]+)", f))
   expect_length(m, 1L)
   xs <- as.numeric(regmatches(m, gregexpr("-?[0-9]+\\.[0-9]+", m))[[1]])
   # the printed value is the scaled one at 4 significant digits, and the printed correlations give it back
@@ -309,7 +315,7 @@ test_that("bD-05: a mean change off its means within twice the SE of the baselin
   expect_lt(0.3, 2 * 10.1 / sqrt(80))
   for (m in c("d", "or")) {
     f <- .r1_f(d, m)
-    expect_match(f, "[UNUSUAL] Mean change differs from the pre/post means: 1.5 against 1.8 (non-exposed group) - a change of the completers beside the baseline mean of all participants assessed at baseline gives such a gap",
+    expect_match(f, "[UNUSUAL] Mean change differs from the pre/post means: 1.5 against 1.8 (non-exposed group) - a change of the completers beside the baseline mean of all participants assessed at baseline, or a change estimated by a model (least-squares mean), gives such a gap",
                  fixed = TRUE, info = m)
     expect_false(grepl("[DISCORDANT] Mean change differs", f, fixed = TRUE), info = m)
   }
@@ -356,12 +362,32 @@ test_that("bD-06: the r note of an E14 pair is read on its verdict, under cooper
   dr <- function(r) drm(4, 10, 20, r) - drm(-2, 10, 20, r)
   expect_gt((d_end - dr(0.8)) / ch, 3.29)
   expect_lt((d_end - dr(0.5)) / ch, 3.29)
+  # (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair, 6 against 16, a gap of 10 = the
+  # baseline difference, which reads no correlation: no note under either standardizer)
   for (st in c("cooper", "morris_dz")) {
     m <- grep("Endpoint and change estimates differ", .r1_msgs(.r1_f(b, "d", pre_post_to_smd = st)), value = TRUE)
     expect_length(m, 1L)
-    expect_match(m, "(r-sensitive: depends on the default r_pre_post - re-check with the true pre-post correlation)",
+    expect_match(m, "md = 6 and 16, a difference of 10 (9 beyond the rounding of the printed values), 6.4 times",
                  fixed = TRUE, info = st)
+    expect_false(grepl("r-sensitive", m, fixed = TRUE), info = st)
   }
+  # the rule of the note is read where the endpoint gives no md, a Cohen's d beside mean changes under cooper (the d_rm
+  # of the changes at the default 0.8): 1.09 against changes 2 and 0 with an SD of the change of 6.708 (the one SDs of
+  # 10 and 11 give at 0.8), 0.1886, 6.4 times, 5.6 at r 0.5 and 7.4 at 0.99: no note; 0.8 against changes 4 and -2 with
+  # an SD of the change of 13.42 (SDs of 10 and 20 at 0.8), 0.2828, 3.7 times, 2.5 at r 0.5: the note
+  for (r in c(0.5, 0.8, 0.99)) expect_gt((1.09 - 2 / 6.708 * sqrt(2 * (1 - r))) / ch, 3.29)
+  expect_lt((0.8 - 6 / 13.42 * sqrt(2 * (1 - 0.5))) / ch, 3.29)
+  a2 <- data.frame(study_id = "a2", n_exp = 100, n_nexp = 100, cohen_d = 1.09, mean_change_exp = 2, mean_change_sd_exp = 6.708,
+                   mean_change_nexp = 0, mean_change_sd_nexp = 6.708)
+  ma <- grep("Endpoint and change estimates differ", .r1_msgs(.r1_f(a2, "d", pre_post_to_smd = "cooper")), value = TRUE)
+  expect_length(ma, 1L)
+  expect_false(grepl("r-sensitive", ma, fixed = TRUE))
+  b2 <- data.frame(study_id = "b2", n_exp = 100, n_nexp = 100, cohen_d = 0.8, mean_change_exp = 4, mean_change_sd_exp = 13.42,
+                   mean_change_nexp = -2, mean_change_sd_nexp = 13.42)
+  mb <- grep("Endpoint and change estimates differ", .r1_msgs(.r1_f(b2, "d", pre_post_to_smd = "cooper")), value = TRUE)
+  expect_length(mb, 1L)
+  expect_match(mb, "(r-sensitive: depends on the default r_pre_post - re-check with the true pre-post correlation)",
+               fixed = TRUE)
 })
 
 test_that("bA-02: a represented value whose estimate of the measure analysed is far from its twin's is named", {

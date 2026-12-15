@@ -47,10 +47,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the default) for
 the raw-score metric or \code{"morris_dz"} for the SD of the change. \code{"cooper"} is also called
@@ -64,8 +65,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -125,7 +126,7 @@ one.
 The pre-post correlation enters every case but the first. Run sensitivity analyses with other
 plausible values.
 
-A \code{"raw_score"} value is read as d_rm, whichever SD of the raw scores the study used. Its
+A \code{"raw_score"} value is taken as d_rm, whichever SD of the raw scores the study used. Its
 conversion to the change-score metric and its standard error are therefore exact only when
 the baseline and follow-up SDs are equal.
 }
@@ -139,8 +140,9 @@ therefore the one \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}
 
 \subsection{Mean difference}{
 
-When the two mean changes are entered, the function also returns their difference (MD), with
-the standard error \eqn{|md / t|} of the t that the reported value implies
+When the two mean changes are entered, the function also returns their difference (MD). Its
+standard error is \eqn{|md / t|}, with t the Student's t statistic that the reported value
+implies.
 
 Under \code{"raw_score"} this standard error depends on the pre-post correlation. Without the two
 mean changes, no mean difference is returned.
@@ -152,8 +154,8 @@ When the two mean changes are entered and differ, the effect sizes take the sign
 difference. Otherwise they take the sign of the reported value.
 
 \code{reverse_cohen_d_change} then reverses every effect size. A value and a difference of the mean
-changes of opposite signs cannot both be right, so such a row gives no effect size, with a
-warning.
+changes of opposite signs cannot both be right. Such a row gives no effect size and is listed
+in a warning.
 }
 }
 \examples{

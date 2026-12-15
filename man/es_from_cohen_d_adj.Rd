@@ -18,9 +18,9 @@ es_from_cohen_d_adj(
 }
 \arguments{
 \item{cohen_d_adj}{Adjusted Cohen's d, standardized by the unadjusted SD within the
-groups as in the \verb{es_from_ancova_*} functions, so adjusted and unadjusted studies stay
-poolable. A d standardized by the residual SD, as ANCOVA software usually reports it,
-must first be multiplied by \code{sqrt(1 - cov_outcome_r^2)}, or entered through
+groups (as in the \verb{es_from_ancova_*} functions) so that it can be pooled with
+unadjusted studies. A d standardized by the residual SD (the usual output of ANCOVA
+software) must first be multiplied by \code{sqrt(1 - cov_outcome_r^2)}, or entered through
 \code{\link[=es_from_ancova_md_sd]{es_from_ancova_md_sd()}}}
 
 \item{n_cov_ancova}{Number of covariates in the ANCOVA model, 0 when missing}
@@ -38,25 +38,26 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_d}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
-\item{n_sample}{Total number of participants, used when a group size is missing, as in
-\code{\link[=es_from_cohen_d]{es_from_cohen_d()}}. With one group size, the other is \code{n_sample} minus it. With
-\code{n_sample} alone, the sample is read as two groups of \code{n_sample / 2}. This split gives
-the smallest standard error that the total allows}
+\item{n_sample}{Total number of participants, used as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}} when a group
+size is missing (the other group is then \code{n_sample} minus the one given). With \code{n_sample}
+alone, the sample is taken as two groups of \code{n_sample / 2} (the split with the smallest
+standard error for this total)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr

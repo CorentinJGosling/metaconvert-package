@@ -56,18 +56,19 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the pre-post change, \code{"bonett"} (the
 default), \code{"morris_drm"} (also \code{"cooper"}), \code{"morris_dz"} or \code{"morris_dav"} (see
 Details)}
 
-\item{pool_sd}{With \code{FALSE} (the default), the change of each arm is divided by the SD
-of that arm before the difference. With \code{TRUE}, the difference is divided by one SD
-pooled across the arms (see Details)}
+\item{pool_sd}{With \code{FALSE} (the default), the change of each group is divided by the SD
+of that group before the difference. With \code{TRUE}, the difference is divided by one SD
+pooled across the groups (see Details)}
 
 \item{reverse_means_pre_post}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -76,8 +77,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -119,27 +120,27 @@ sum of their variances
 \deqn{cohen\_d = d\_exp - d\_nexp \qquad cohen\_d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 }
 
-\subsection{One SD per arm or one pooled SD}{
+\subsection{One SD per group or one pooled SD}{
 
-The two settings of \code{pool_sd} estimate the same quantity when the true SDs of the arms
+The two settings of \code{pool_sd} estimate the same quantity when the true SDs of the groups
 are equal, as randomization implies at baseline. The literature does not agree on which
 to prefer.
 
 With \code{"bonett"}, \code{pool_sd = FALSE} gives the \eqn{d_{ppc1}} of Morris (2008), from
-Becker (1988), and makes no assumption about the SDs of the arms. Viechtbauer describes
+Becker (1988), and makes no assumption about the SDs of the groups. Viechtbauer describes
 it as the more broadly applicable of the two (see the metafor-project page on Morris,
 2008).
 
 With \code{"bonett"}, \code{pool_sd = TRUE} gives the \eqn{d_{ppc2}} of Morris (2008, eq. 8-9).
 Morris recommends it because it is more efficient, but it assumes equal true SDs in the
-two arms.
+two groups.
 
-The three other formulas pool their own SD in the same way
+Under the three other formulas, \code{pool_sd = TRUE} pools in the same way the SD that the
+formula divides by
 
 With \code{pre_post_to_smd = "bonett"}, \code{pool_sd = TRUE} pools only the baseline SD. The
-leading term of the variance is then
-\eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-so the arms may differ in change variance and in size.
+variance of the effect size still lets the two groups differ in the variance of their
+changes and in size.
 }
 }
 \examples{

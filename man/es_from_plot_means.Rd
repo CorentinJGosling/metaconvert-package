@@ -48,10 +48,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_plot_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
@@ -63,8 +64,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -84,17 +85,19 @@ The function reads a standard deviation from the error bars of each group, then
 estimates a mean difference (MD), a Cohen's d (D) and a Hedges' g (G). The odds ratio
 (OR) and the correlations (R, Z) are converted from the Cohen's d.
 
-Each group uses its SD bars, then its SE bars, then its CI bars. A plot with SD bars for
-one group and SE or CI bars for the other can therefore be used.
+Each group uses its SD bars when the plot shows them, else its SE bars, else its CI bars.
+A plot with SD bars for one group and SE or CI bars for the other can therefore be used.
 
-A bar gives the mean of the distances from the mean to its two ends, as in
+The SD of a group is the mean of the distances from its mean to the two ends of its SD
+bar, as in
 \deqn{mean\_sd\_exp = \frac{(plot\_mean\_exp - plot\_mean\_sd\_lo\_exp) + (plot\_mean\_sd\_up\_exp - plot\_mean\_exp)}{2}}
-or the distance to its only end when one end is read. The same holds for the SE bars and
-for the other group.
+or the distance to the only end when one end is given. The SE bars and the other group
+are handled in the same way.
 
-When only one end of a bar is shown, leave the other end blank. The flags of
-\code{\link[=summary.metaConvert]{summary.metaConvert()}} name an end entered equal to the plotted mean, and a mean printed
-with fewer decimals than its bars can bring that note on a correct bar.
+When only one end of a bar is shown, leave the other end blank
+
+The flags of \code{\link[=summary.metaConvert]{summary.metaConvert()}} point out an end entered equal to the plotted mean.
+A mean printed with fewer decimals than its bars can bring this note on a correct bar.
 
 The SDs then go through the calculations of \code{\link[=es_from_means_sd]{es_from_means_sd()}}, the SEs through those
 of \code{\link[=es_from_means_se]{es_from_means_se()}} and the CIs through those of \code{\link[=es_from_means_ci]{es_from_means_ci()}}

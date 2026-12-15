@@ -34,15 +34,16 @@ inter-rater SEM, 2 when missing. It is used only under \code{sem_df = "nk"}}
 that the SEM comes from internal consistency}
 
 \item{sem_basis}{How the study obtained its SEM, \code{"test_retest"} (across occasions or
-raters) or \code{"internal_consistency"} (from alpha or omega). Common labels such as
-\code{"ICC"}, \code{"retest"} or \code{"Cronbach alpha"} are read as one of the two, and a blank or an
-unreadable value is \code{"unspecified"}. It changes no number under the default
-\code{sem_df = "n"}, and under \code{"nk"} it decides which k enters the degrees of freedom}
+raters) or \code{"internal_consistency"} (from alpha or omega). It changes no number under
+the default \code{sem_df = "n"}. Under \code{"nk"} it decides which k enters the degrees of
+freedom. \code{summary(flags = TRUE)} notes an internal-consistency SEM, and a pool that
+mixes the two}
 
 \item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
-\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
-\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
+\eqn{\ln(SEM) + 1/(2\,df)}{ln(SEM) + 1/(2 df)} with variance
+\eqn{1/(2\,df)}{1/(2 df)}, as \code{"SDLN"} in metafor at \eqn{df = n - 1}. \code{"raw"} is the
+SEM itself with the standard error \eqn{SEM/\sqrt{2\,df}}{SEM/sqrt(2 df)}, kept to
+reproduce pools computed on the raw scale}
 
 \item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
 for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
@@ -51,7 +52,8 @@ of \code{\link[=es_from_sem]{es_from_sem()}})}
 \value{
 A data frame with the SEM on the analysis scale (\code{sem}, \code{sem_se}, \code{sem_ci_lo},
 \code{sem_ci_up}), the SEM in score units (\code{sem_natural}), the degrees of freedom used
-(\code{sem_df}), \code{sem_se_source}, \code{sem_basis}, \code{sem_type}, \code{n_sample} and \code{info_used}
+(\code{sem_df}), \code{sem_se_source}, \code{sem_basis}, \code{sem_type} (agreement or consistency, when
+known), \code{n_sample} and \code{info_used}
 }
 \description{
 Puts a reported SEM on the analysis scale of \code{convert_df(measure = "sem")}, with its
@@ -67,8 +69,8 @@ pool leans towards the studies with the smallest SEMs.
 
 \code{\link[=sem_backtransform]{sem_backtransform()}} returns a pooled log SEM to score units and gives the smallest
 detectable change (SDC) at any level. SDC95, SDC90 and SDC67 are the same pooled SEM
-times \eqn{1.96\sqrt{2}}, \eqn{1.645\sqrt{2}} and \eqn{\sqrt{2}}, so one meta-analysis
-is enough.
+times \eqn{1.96\sqrt{2}}{1.96 sqrt(2)}, \eqn{1.645\sqrt{2}}{1.645 sqrt(2)} and
+\eqn{\sqrt{2}}{sqrt(2)}, so one meta-analysis is enough.
 \subsection{Degrees of freedom}{
 
 For a test-retest SEM on two occasions, both settings of \code{sem_df} give \eqn{n - 1}
@@ -92,14 +94,14 @@ otherwise from the degrees of freedom. The column \code{sem_se_source} says whic
 \code{sem_natural} keeps the SEM in score units.
 
 A reported interval is returned at its bounds. On the log scale they take the same
-correction \eqn{1/(2\,df)} as the SEM, so the estimate stays inside the interval and the
+correction \eqn{1/(2\,df)}{1/(2 df)} as the SEM, so the estimate stays inside the interval and the
 weight is unchanged.
 }
 
 \subsection{One instrument per pool}{
 
-An SEM is in the units of the instrument, so a pool must hold one version and one
-scoring of it. Raw scores and T-scores, for example, cannot be pooled.
+An SEM is in the units of the instrument, so the studies of a pool must use one version
+and one scoring of it. Raw scores and T-scores, for example, cannot be pooled.
 
 The package cannot check this, so split the analysis by version and scoring.
 }

@@ -35,10 +35,10 @@ Details)}
 \item{mean_change_nexp}{Mean change of the non-exposed group, when the study reports it}
 
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the exposed
-group, used only by \code{"morris_drm"} (also \code{"cooper"}, the default). It is 0.8 when missing}
+group, used only by \code{"cooper"} (the default, also called \code{"morris_drm"}). It is 0.8 when missing}
 
 \item{r_pre_post_nexp}{Correlation between the baseline and follow-up scores of the
-non-exposed group, used only by \code{"morris_drm"} (also \code{"cooper"}, the default). It is 0.8
+non-exposed group, used only by \code{"cooper"} (the default, also called \code{"morris_drm"}). It is 0.8
 when missing}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
@@ -46,10 +46,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
@@ -63,8 +64,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr
@@ -80,9 +81,9 @@ input used.
 Convert the mean difference of the changes of two groups, with its standard error
 }
 \details{
-The function reads the difference between the mean changes of two independent groups, the
-change from baseline to follow-up, with its standard error. Studies often report it as the
-group by time interaction of a mixed model.
+The function reads the difference between the mean changes (from baseline to follow-up) of
+two independent groups, with its standard error. Studies often report it as the group by time
+interaction of a mixed model.
 
 The function returns the mean difference (MD), a Cohen's d (D) and a Hedges' g (G), and the
 odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d as in
@@ -90,8 +91,8 @@ odds ratio (OR) and the correlations (R, Z) are converted from the Cohen's d as 
 
 A difference between the two groups at the end of the study goes in \code{\link[=es_from_md_se]{es_from_md_se()}}.
 Entered there, a difference of the changes gives a Cohen's d standardized by the SD of the
-change, too large by \eqn{1 / \sqrt{2 (1 - r)}} on the raw-score metric of the other routes of
-the changes.
+change. This d is \eqn{1 / \sqrt{2 (1 - r)}}{1 / sqrt(2 (1 - r))} times the d on the raw-score
+metric that the other functions of the changes return.
 \subsection{Mean difference}{
 
 The mean difference and its standard error are returned as \code{\link[=es_from_md_se]{es_from_md_se()}} returns them.
@@ -116,7 +117,7 @@ change pooled across the two groups, so the effect size is the pooled one whatev
 
 The effect sizes take the sign of \code{md_change}, and \code{reverse_md_change} reverses them. When the
 two mean changes are entered and their difference has the opposite sign of \code{md_change}, one of
-them is wrong, so the row gives no effect size, with a warning.
+them is wrong. The row then gives no effect size and is listed in a warning.
 }
 }
 \examples{

@@ -16,7 +16,7 @@ es_from_cronbach_alpha(
 )
 }
 \arguments{
-\item{cronbach_alpha}{Value of the Cronbach's alpha}
+\item{cronbach_alpha}{Cronbach's alpha}
 
 \item{n_sample}{Number of participants who completed the scale}
 
@@ -49,9 +49,10 @@ confidence interval and the inputs used.
 \tab \cr
 }
 
-The column \code{alpha_se_source} says where the standard error came from, \code{"reported_se"},
-\code{"reported_ci"}, \code{"closed_form"}, or \code{NA} when there is none. A reported interval is
-returned at its bounds on the analysis scale, in reverse order on the Bonett scale.
+The column \code{alpha_se_source} gives the source of the standard error (\code{"reported_se"},
+\code{"reported_ci"} or \code{"closed_form"}), and it is \code{NA} when there is none. A reported
+interval is returned at its own bounds on the analysis scale (in reverse order on the
+Bonett scale).
 }
 \description{
 Puts Cronbach's alpha on the analysis scale chosen by \code{alpha_to_es}. The standard error
@@ -90,8 +91,9 @@ from the formula above. The interval is transformed bound by bound, so an asymme
 interval keeps its shape.
 
 \code{n_sample} and \code{n_items} serve only the formula, so an alpha reported with its interval
-but no item count can still be pooled. A row with none of the three keeps its estimate
-with \code{alpha_se = NA}, and \code{summary()} does not pool it.
+but no item count can still be pooled. A row with neither a standard error nor an
+interval, and without both \code{n_sample} and \code{n_items}, keeps its estimate with
+\code{alpha_se = NA}, and \code{summary()} does not pool it.
 
 The formula assumes normally distributed items, and it is too small for skewed or
 dichotomous items (Maydeu-Olivares et al., 2007).
@@ -100,14 +102,15 @@ With \code{scale_mean} and the range of the items (\code{item_min}, \code{item_m
 (\code{score_min_possible}, \code{score_max_possible}), \code{summary(flags = TRUE)} flags the rows at
 risk.
 
-An alpha of exactly 1 is not pooled on a transformed scale, and a confidence limit of 1
-gives no standard error on the Bonett scale.
+An alpha of exactly 1 can be pooled only on the raw scale, with a reported standard error
+or interval. On the Bonett scale, an interval with a limit of 1 gives no standard error,
+and the formula is used instead.
 }
 
 \subsection{Types of alpha}{
 
-The column \code{alpha_type}, read by \code{\link[=convert_df]{convert_df()}}, records which alpha the study
-reported. Raw and standardized alpha differ when the item variances differ.\tabular{ll}{
+In the data given to \code{\link[=convert_df]{convert_df()}}, the column \code{alpha_type} records which alpha the
+study reported. Raw and standardized alpha differ when the item variances differ.\tabular{ll}{
    \code{alpha_type} \tab Alpha reported \cr
    \code{"covariance"} \tab Raw alpha, \code{raw_alpha} in \code{psych::alpha()} \cr
    \code{"correlation"} \tab Standardized alpha, \code{std.alpha} in \code{psych::alpha()} \cr

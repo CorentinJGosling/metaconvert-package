@@ -8,13 +8,13 @@
 #' @param n_sample Total number of participants
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
-#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
-#'   with a warning
-#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
-#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
-#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()]), and a value given under another formula is ignored (with a
+#'   warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param cor_to_smd Formula that converts the derived Pearson correlation into a
@@ -32,9 +32,9 @@
 #' lacks (Bonett and Wright, 2000), and without it the standard error would be too small
 #' \deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}{r_p_se = sqrt((pi/3 cos(pi/6 r_s))^2 (1 + r_s^2/2) (1 - r_s^2)^2/(n - 1))}
 #'
-#' The standard error of Fisher's z comes from the delta method too. It carries the variance
-#' Bonett and Wright (2000) give for the Fisher z of a Spearman rho,
-#' \eqn{(1 + r_s^2 / 2) / (n - 3)}, over to the z of \eqn{r_p}
+#' Bonett and Wright (2000) give the variance \eqn{(1 + r_s^2 / 2) / (n - 3)} for the
+#' Fisher's z of a Spearman rho. The delta method carries this variance over to the Fisher's
+#' z of \eqn{r_p}
 #' \deqn{z\_se = \frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right) \frac{1 - r_s^2}{1 - r_p^2} \sqrt{\frac{1 + r_s^2 / 2}{n - 3}}}{z_se = (pi/3) cos(pi/6 r_s) (1 - r_s^2)/(1 - r_p^2) sqrt((1 + r_s^2/2)/(n - 3))}
 #'
 #' As for a Pearson correlation, the r scale uses \eqn{n - 1} and the z scale \eqn{n - 3}.
@@ -64,8 +64,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr
@@ -116,6 +116,9 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   if (missing(n_sample)) {
     n_sample <- rep(NA, length(spearman_r))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_spearman_rho", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) {
     sd_iv <- rep(NA, length(spearman_r))
   }
@@ -217,5 +220,6 @@ es_from_spearman_rho <- function(spearman_r, n_sample,
   es$r_ci_up <- tanh(es$z_ci_up)
 
   es$info_used <- "spearman_r"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }

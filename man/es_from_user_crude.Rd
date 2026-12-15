@@ -42,8 +42,8 @@ es_from_user_crude(
 \item{user_es_original_measure_crude}{Type of the effect size entered (see Details)}
 
 \item{user_es_crude}{Value of the effect size. A risk difference is entered as the risk of
-the control group minus that of the exposed group, so that a protective effect gives a
-positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
+the non-exposed group minus that of the exposed group, so that a protective effect gives
+a positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
 metafor package and most papers), set \code{reverse_user_es_crude = TRUE}}
 
 \item{user_se_crude}{Standard error of the effect size. For or, rr, irr and hr it is
@@ -53,9 +53,9 @@ on the log scale}
 
 \item{user_ci_up_crude}{Upper bound of the 95\% CI of the effect size}
 
-\item{user_es_target_measure_crude}{Effect size measure of the output, one of the
-measures of \code{\link[=convert_df]{convert_df()}}, which sets it to its \code{measure} argument. A ratio named on
-either scale (\code{"or"} or \code{"logor"}) gives its columns on the log scale}
+\item{user_es_target_measure_crude}{Effect size measure of the output (one of the
+measures of \code{\link[=convert_df]{convert_df()}}). \code{\link[=convert_df]{convert_df()}} sets it to its \code{measure} argument, and a
+ratio named on either scale (\code{"or"} or \code{"logor"}) gives its columns on the log scale}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -89,10 +89,9 @@ difference (see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 \item{rr_to_or}{Formula that converts a risk ratio into an odds ratio (see
 \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
-\item{alpha_to_es}{Transformation applied to Cronbach's alpha (see \code{\link[=convert_df]{convert_df()}}).
-Under any setting other than \code{"raw"}, a value entered for \code{measure = "alpha"} is set
-to \code{NA} (with a warning), because the analysis scale then differs from the scale of
-the coefficient}
+\item{alpha_to_es}{Transformation applied to Cronbach's alpha (see \code{\link[=convert_df]{convert_df()}}). A value
+entered for \code{measure = "alpha"} is set to \code{NA} (with a warning) under any setting other
+than \code{"raw"} because the analysis scale then differs from the scale of the coefficient}
 
 \item{icc_to_es}{Transformation applied to the ICC (see \code{\link[=convert_df]{convert_df()}}). The rule of
 \code{alpha_to_es} applies for \code{measure = "icc"}}
@@ -107,15 +106,17 @@ rule of \code{alpha_to_es} applies for \code{measure = "omega"}}
 \code{"hedges_olkin"} (see \code{\link[=es_from_md_se]{es_from_md_se()}}). It is used when the standard error of a d or g
 is computed from a mean difference or from the group sizes}
 
-\item{sd_iv}{SD of the independent variable, for \code{cor_to_smd = "mathur"} (see
-\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}). A value given under another formula is ignored (with a warning)}
+\item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
+value given under another formula is ignored (with a warning)}
 
-\item{unit_increase_iv}{Size of the increase in the independent variable that Cohen's
-d describes, for \code{cor_to_smd = "mathur"}. A value given under another formula is
-ignored (with a warning)}
+\item{unit_increase_iv}{Increase in the independent variable that Cohen's d describes, in
+the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is ignored (with a
+warning)}
 
-\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default) or \code{"sd"}, for
-\code{cor_to_smd = "mathur"}}
+\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) for the raw units of the independent variable or \code{"sd"} for its SDs.
+It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{n_measurements}{Number of measurements (raters or occasions) behind an ICC
 entered as the value. It serves only to find the lowest value this ICC can take}
@@ -129,18 +130,16 @@ can take}
 \item{user_es_measure_crude}{Former name of \code{user_es_original_measure_crude} (still
 accepted)}
 
-\item{reverse_user_es_crude}{TRUE for a value printed in the other direction. The value and its
-interval are then reversed (1/x for a ratio on its natural scale, 1 - p for a proportion, a
-sign change otherwise), but a reliability coefficient or a standard error of measurement is
-left as entered}
+\item{reverse_user_es_crude}{\code{TRUE} for a value printed in the other direction. The value
+and its interval are then reversed (see Details)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab Any of the available measures\cr
@@ -153,18 +152,17 @@ input used.
 }
 }
 \description{
-Convert a crude effect size reported by a study
+Takes an effect size reported by a study, with its standard error or its 95\% CI, and
+converts it into other measures where it can.
 }
 \details{
-The function takes an effect size reported by a study, with its standard error or its
-95\% CI, and converts it into other measures where it can
 \subsection{Type of the value}{
 
 Case, spaces and punctuation are ignored in the type entered in
 \code{user_es_original_measure_crude}, and common names are recognised ("odds ratio",
 "Hedges' g", "risk ratio", ...).
 
-A type that names no measure gives \code{NA} with a warning. This includes "smd" because it
+A type that names no measure gives \code{NA} (with a warning). This includes "smd" because it
 does not say whether the value is a d or a g.
 
 For or, rr, irr and hr, enter the standard error on the log scale and the bounds of the
@@ -174,7 +172,7 @@ CI on the natural scale
 \subsection{Measures given by each type}{
 
 A measure the function cannot build from the type entered is returned as \code{NA}. With
-\code{guidance = TRUE}, \code{summary()} names the columns that would give an estimate.\tabular{ll}{
+\code{guidance = TRUE}, \code{summary()} lists the columns that would give an estimate.\tabular{ll}{
    Type entered \tab Measures given \cr
    d \tab d, dw and logor. Also g, r and z when \code{n_sample} or \code{n_exp} and \code{n_nexp} are given \cr
    g \tab g and gw. Also d, r, z and logor when \code{n_sample} or \code{n_exp} and \code{n_nexp} are given \cr
@@ -189,7 +187,7 @@ A measure the function cannot build from the type entered is returned as \code{N
    irr, logirr, hr, loghr \tab The value itself, without conversion \cr
    rp, zp \tab rp and zp \cr
    prop, alpha, omega, icc, logvr, logcvr \tab The value itself, under the same measure only. Under any other measure it is \code{NA} with a warning \cr
-   sem \tab The value itself in a direct call. \code{\link[=convert_df]{convert_df()}} reads no \code{user_es_crude} under \code{measure = "sem"}, where the SEM of a study goes in \code{sem} \cr
+   sem \tab The value itself in a direct call. Under \code{measure = "sem"}, \code{\link[=convert_df]{convert_df()}} does not use \code{user_es_crude} (the SEM of a study goes in \code{sem}) \cr
 }
 
 
@@ -199,6 +197,18 @@ be removed without them. For the same reason a dw gives no gw without \code{n_ex
 
 An mdw gives no standardized mean difference. To standardize it between groups, enter
 it as md with \code{n_exp} and \code{n_nexp}.
+}
+
+\subsection{Direction of the value}{
+
+\code{reverse_user_es_crude = TRUE} reverses the value and its interval.\tabular{ll}{
+   Type entered \tab Reversed value \cr
+   or, rr, irr, hr \tab 1/x \cr
+   prop \tab 1 - p \cr
+   alpha, omega, icc, sem \tab Left as entered (with a warning), because these measures have no direction \cr
+   Any other type \tab -x \cr
+}
+
 }
 
 \subsection{Value without a standard error}{
@@ -240,8 +250,8 @@ and \code{sd_iv}. \code{sd_iv} is not needed with \code{unit_type = "sd"}.
 
 \subsection{Values outside the range of their measure}{
 
-A value outside the range of the measure it is entered as is returned as \code{NA} with a
-warning\tabular{ll}{
+A value outside the range of the measure it is entered as is returned as \code{NA} (with a
+warning)\tabular{ll}{
    Type \tab Values returned as \code{NA} \cr
    rd, r, rp \tab Below -1 or above 1 \cr
    nnt \tab An absolute value below 1 \cr

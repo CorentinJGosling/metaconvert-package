@@ -193,7 +193,10 @@ run_reverse_test <- function(data, hierarchy, reverse_col) {
 }
 
 test_that("REVERSE — paired_t: es flips, SE preserved", {
-  rv <- run_reverse_test(dat, "paired_t", "reverse_paired_t")
+  # the mean changes are left out: a reversed paired t beside the same mean changes contradicts their sign, and since
+  # lot 3 of 2.0.3 such a t gives no estimate (re-pinned, the reversal of the route is what this block tests)
+  rv <- run_reverse_test(dat[, setdiff(names(dat), c("mean_change_exp", "mean_change_nexp"))], "paired_t",
+                         "reverse_paired_t")
   expect_equal(rv$fwd$d$info_used_crude, rv$rev$d$info_used_crude)
   for (m in c("d", "g", "r", "z", "logor")) {
     expect_equal(rv$fwd[[m]]$es_crude, -rv$rev[[m]]$es_crude, tolerance = 1e-10,

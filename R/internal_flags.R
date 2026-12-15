@@ -116,6 +116,22 @@
     direction_conflict_pct = 10, # G1
     direction_conflict_lone_pct = 20, # G1, Inf to disable the lone tier
     direction_conflict_info = TRUE, # G1
+    # M, the minority sign of a pool at two levels (the calibration of metaDETECT on EBIACT,
+    # decided by the maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R): in a pool of
+    # minority_sign_min_rows rows or more, a row of the sign of at most minority_sign_max_share of
+    # them, whose absolute effect reaches minority_sign_size_ratio times the median of the majority,
+    # and which agrees better with the other rows reversed (z^2 - zf^2 above minority_sign_flip_min).
+    # Measured on the four sets of the calibration (audit/2026-12-10-calibration-ebiact,
+    # CALIBRATION-3.md): the elbow of each setting
+    minority_sign = TRUE, # M
+    minority_sign_min_rows = 4, # M
+    minority_sign_max_share = 0.25, # M
+    minority_sign_size_ratio = 1, # M
+    minority_sign_flip_min = 2, # M
+    # A, the sign convention of a pool (same calibration): a value entered by the user that a means
+    # route of its row gives back with the opposite sign, or under the SD of the changes only, as
+    # most such rows of its pool, has its methods not compared
+    sign_convention = TRUE, # A
     direction_disagreement_min = 0.1, # E5, in SDs for md/mdw (QH13)
     enable_informational = FALSE, # V8
     ignore_sign_reversal = FALSE, # E1-E3
@@ -342,6 +358,10 @@
                               "se_two_group_floor_margin", "se_two_group_floor_info",
                               "pool_sd_diff_max")) ok_num <- v >= 0
       if (ok_num && identical(nm, "sd_cv_outlier_ratio")) ok_num <- v > 0
+      # M (the minority sign of a pool): at least two rows, and a share of a pool strictly between 0
+      # and 1 (a minority is below one half in any case)
+      if (ok_num && identical(nm, "minority_sign_min_rows")) ok_num <- v >= 2
+      if (ok_num && identical(nm, "minority_sign_max_share")) ok_num <- v > 0 && v < 1
       if (ok_num && v < 0) negative <- c(negative, nm)
       ok_num
     } else if (identical(nm, "flag_group")) {
@@ -4645,6 +4665,11 @@
     }
   }
 
+  # The sign of a change statistic of one group against the change of its pre/post means (2.0.3,
+  # lot 3, uC-01, .paired_sign_vs_means()) is written by convert_df() after the routes since the round
+  # of the audit of 2.0.3 (sC-10): where the reverse flags differ, it reads whether the pre/post means
+  # give an effect size on the frames of their routes
+
   # V26: within-subject measure but reported CI matches the independent-groups SE
   # implied critical value compared to z and t. warn only
   #
@@ -4653,7 +4678,11 @@
   # value is qt(.975, n-1) * sqrt(1 - r), which re-enters the z/t band whenever r is
   # low: measured, it false-fires for r below about 0.135 as n grows and up to r = 0.33
   # at n = 11, i.e. on exactly the outcomes (biomarkers, single-item VAS, symptom
-  # counts) where a paired analysis is least redundant.
+  # counts) where a paired analysis is least redundant. Those are thresholds on the
+  # population correlation: the sample correlation of a correct row varies around it,
+  # and measured on correct rows printed to two decimals V26 fired on 21 to 98% of them
+  # at a true r of 0 and on about 30% at 0.3 or 0.5 for n of 5 to 10 (uE-06, 2.0.3),
+  # hence the reading on the pool below.
   #
   # Remedy taken: where the row supplies its own r_pre_post, reconstruct the paired SE
   # too and stand down when the reported half-width is ALSO consistent with it -- fire
@@ -4670,6 +4699,13 @@
     r_pp_nexp <- if ("r_pre_post_nexp" %in% colnames(x)) {
       suppressWarnings(as.numeric(x[["r_pre_post_nexp"]]))
     } else rep(NA_real_, n)
+    # Read on the pool (uE-06, 2.0.3): a correct paired interval at a low sample correlation is the same number as
+    # an independent-groups one, so a lone row says little. [UNUSUAL] where three rows at least and three quarters
+    # of the rows V26 can read in the pool (flag_group) match, or every row of a pool of fewer than three (E11's
+    # rule for two independent groups, B1 of 2026-10-11), [INFO] elsewhere.
+    m26 <- list(crude = rep(FALSE, n), adj = rep(FALSE, n))
+    ev26 <- list(crude = rep(FALSE, n), adj = rep(FALSE, n))
+    msg26 <- list(crude = rep(NA_character_, n), adj = rep(NA_character_, n))
     for (sfx in c("crude", "adj")) {
       lo_col <- paste0("user_ci_lo_", sfx)
       up_col <- paste0("user_ci_up_", sfx)
@@ -4688,6 +4724,7 @@
         indep_se <- sqrt(sde^2 / ne + sdn^2 / nn)
         if (!is.finite(indep_se) || indep_se <= 0) next
         implied_crit <- ((up - lo) / 2) / indep_se
+        ev26[[sfx]][i] <- TRUE
         t_crit <- stats::qt(0.975, ne + nn - 2)
         matches <- (abs(implied_crit - z_crit) / z_crit <= paired_as_indep_tol) ||
                    (abs(implied_crit - t_crit) / t_crit <= paired_as_indep_tol)
@@ -4710,13 +4747,26 @@
           }
         }
         if (isTRUE(matches)) {
-          row_issues[[i]] <- c(row_issues[[i]],
-            # The leading quoted column is load-bearing: .v_flag_matches_scope() routes
-            # a Tier-1 message on the FIRST quoted token and returns TRUE for BOTH
-            # scopes when it finds none, so without it a flag raised from the adjusted
-            # user CI was copied verbatim into flags_crude, where no user CI exists.
-            sprintf("[UNUSUAL] Within-subject design (%s) but the reported CI in '%s' matches an independent-groups SE (n_exp = n_nexp = %g, implied critical value %.2f). Paired pre/post data analysed as two independent groups overestimates the variance - verify the SE formula (a paired/within-subject SE should be used)",
-                    tolower(measure), lo_col, ne, implied_crit))
+          m26[[sfx]][i] <- TRUE
+          # The leading quoted column is load-bearing: .v_flag_matches_scope() routes
+          # a Tier-1 message on the FIRST quoted token and returns TRUE for BOTH
+          # scopes when it finds none, so without it a flag raised from the adjusted
+          # user CI was copied verbatim into flags_crude, where no user CI exists.
+          msg26[[sfx]][i] <- sprintf("[UNUSUAL] Within-subject design (%s) but the reported CI in '%s' matches an independent-groups SE (n_exp = n_nexp = %g, implied critical value %.2f). Paired pre/post data analysed as two independent groups overestimates the variance - verify the SE formula (a paired/within-subject SE should be used). A pre-post correlation near 0 gives the same interval, with no error",
+                    tolower(measure), lo_col, ne, implied_crit)
+        }
+      }
+      gk26 <- if (isTRUE(enable_cross_row)) v_group_key else as.character(seq_len(n))
+      for (g in unique(gk26[ev26[[sfx]]])) {
+        ev <- which(ev26[[sfx]] & gk26 == g)
+        ind <- ev[m26[[sfx]][ev]]
+        if (!length(ind)) next
+        whole <- if (length(ev) >= 3L) length(ind) >= 3L && length(ind) >= 0.75 * length(ev) else
+          length(ind) == length(ev)
+        for (i in ind) {
+          mm <- msg26[[sfx]][i]
+          if (!whole) mm <- sub("[UNUSUAL] Within-subject design", "[INFO] Within-subject design", mm, fixed = TRUE)
+          row_issues[[i]] <- c(row_issues[[i]], mm)
         }
       }
     }
@@ -4865,6 +4915,74 @@
     }
   }
 
+  # V72 (eS; 2.0.3, the false alarms of pre/post rows, decided by the maintainer on 2026-12-07, the
+  # compensation of E14 read on the mean difference): on a row of two groups with three or four of
+  # the pre/post SDs, an SD s that is about the median of the others (ref) divided by the square root
+  # of its group size n: possibly a standard error entered as a standard deviation (Tendal et al.
+  # 2009 list it among the extraction errors). Two gates, ln(ref / s) > ln 2 + w (well below the
+  # others: ln 2 for SDs that legitimately differ) and |ln(s sqrt(n) / ref)| < ln 1.5 + w (about
+  # ref / sqrt(n)), w = qnorm(0.999) sqrt(1 / (n - 1)) sampling SDs of a log SD ratio (the variance
+  # of ln SD is 1 / (2 (n - 1)), the SD of a difference of two at most sqrt(1 / (n - 1)), cautious as
+  # the pre and post SDs are correlated). The first gate reads s at the high end of its rounding (an
+  # SD printed 2 can be 2.5: condition a of the maintainer's answer 2). Data kept, warn only, under
+  # every measure (a property of the data, like V18 and V30). E14 read on the d used to see such
+  # rows through the gap of the standardizers, which it no longer reads; on correct rows the rule
+  # was measured before it was coded (audit/2026-12-07-fausses-alertes-prepost/MESURES.md). For a
+  # baseline SD the message names the other cause: an inclusion criterion on this score narrows
+  # the baseline SD (condition b of answer 2)
+  # The round of the audit of 2.0.3 (sA-02, decided by the maintainer on 2026-12-10): an SD of the end
+  # that fell with its mean (a positive marker divided by 3 or more in the treated group, a score at
+  # its floor) keeps its ratio to the mean, which an SE entered as an SD does not (the mean stays in
+  # place, the ratio falls by sqrt(n)). Where the four means are positive, an SD is named only when its
+  # ratio SD / mean is also below half the median of the ratios of the other cells, the rule of the
+  # check of the SDs of a pool. Measured outside the package (verif/replay/p_v72_cv.R of the audit):
+  # correct rows of a marker divided by 4, 65.0% -> 0 at 50 per group; an SE entered as an SD seen as
+  # before. Option CD of the maintainer's answer of 2026-12-10 (question 3 of the round): the factor is
+  # 0.4, and a mean of 0 (a score at its floor printed 0.0) is read as a ratio SD / mean without bound,
+  # so its cell is never named and the ratio rule applies when the four means are 0 or more (correct rows
+  # at a floor, 19.7% -> 0 at 20 per group; a marker divided by 4, 2.1% -> 1.4% at 5 per group; an SE
+  # entered as an SD seen as with the factor 0.5). With a negative mean, the rule as it was
+  v72_cols <- c("mean_pre_sd_exp", "mean_sd_exp", "mean_pre_sd_nexp", "mean_sd_nexp")
+  v72_mcols <- c("mean_pre_exp", "mean_exp", "mean_pre_nexp", "mean_nexp")
+  if (n > 0L && all(c(v72_cols, "n_exp", "n_nexp") %in% colnames(x))) {
+    v72_sd <- vapply(v72_cols, function(cl) suppressWarnings(as.numeric(x[[cl]])), numeric(n))
+    if (!is.matrix(v72_sd)) v72_sd <- matrix(v72_sd, nrow = n, dimnames = list(NULL, v72_cols))
+    v72_m <- vapply(v72_mcols, function(cl) {
+      if (cl %in% colnames(x)) suppressWarnings(as.numeric(x[[cl]])) else rep(NA_real_, n)
+    }, numeric(n))
+    if (!is.matrix(v72_m)) v72_m <- matrix(v72_m, nrow = n, dimnames = list(NULL, v72_mcols))
+    v72_ne <- suppressWarnings(as.numeric(x$n_exp)); v72_nn <- suppressWarnings(as.numeric(x$n_nexp))
+    for (i in seq_len(n)) {
+      s <- v72_sd[i, ]
+      mi <- v72_m[i, ]
+      ni <- c(v72_ne[i], v72_ne[i], v72_nn[i], v72_nn[i])
+      if (sum(is.finite(s) & s > 0) < 3) next
+      for (j in 1:4) {
+        if (!is.finite(s[j]) || s[j] <= 0 || !is.finite(ni[j]) || ni[j] < 2) next
+        oth <- s[-j]
+        oth <- oth[is.finite(oth) & oth > 0]
+        if (length(oth) < 2) next
+        ref <- stats::median(oth)
+        w <- stats::qnorm(0.999) * sqrt(1 / (ni[j] - 1))
+        s_hi <- s[j] + .print_pad(s[j])
+        cv_ok <- TRUE
+        if (all(is.finite(mi) & mi >= 0)) {
+          cv <- s / mi  # a mean of 0 gives an infinite ratio: never named, left out of the median
+          cv_o <- cv[-j]
+          cv_o <- cv_o[is.finite(cv_o) & cv_o > 0]
+          cv_ok <- length(cv_o) >= 2 && is.finite(cv[j]) && cv[j] < 0.4 * stats::median(cv_o)
+        }
+        if (cv_ok && log(ref / s_hi) > log(2) + w && abs(log(s[j] * sqrt(ni[j]) / ref)) < log(1.5) + w) {
+          row_issues[[i]] <- c(row_issues[[i]], sprintf(
+            "[UNUSUAL] '%s' = %s is about the other SDs of this row (median %s) divided by the square root of its group size (%s): possibly a standard error entered as a standard deviation%s",
+            v72_cols[j], format(s[j]), format(signif(ref, 3)), format(ni[j]),
+            if (startsWith(v72_cols[j], "mean_pre_sd")) ", or a baseline SD narrowed by an inclusion criterion on this score" else ""))
+          break
+        }
+      }
+    }
+  }
+
   # V30: baseline statistic copied into the endpoint slot (Kanukula 2024 #9/#10).
   # Two timepoints from the same patients essentially never reproduce an
   # identical SD (or mean); an exact baseline<->endpoint tie signals a copy.
@@ -4935,6 +5053,31 @@
     # 4 digits keep it at 1.2% at most over the same grid. A tie on both arms keeps 3 digits.
     sig_min30 <- if (both_sd) 3L else 4L
     weak30 <- all(vapply(tied_sd, sig_at, integer(1)) < sig_min30)
+    # A tie of one arm's SD whose mean does not repeat is a note where it happens by chance on more than 0.5% of
+    # correct rows of that arm at a pre-post correlation of 0.95 (the SD of the difference of two SDs of n is about
+    # SD sqrt((1 - r^2) / (n - 1)), and a tie at the printing unit u has the probability u / (sqrt(2 pi) of it)):
+    # large trials at a high correlation repeat their SD by chance (uE-03, 2.0.3).
+    chance30 <- FALSE
+    if (!weak30 && !both_sd) {
+      arm30 <- if (has_e) "exp" else "nexp"
+      mn_rep30 <- !is.na(if (has_e) v30_mn_e[i] else v30_mn_n[i])
+      n30 <- if (paste0("n_", arm30) %in% colnames(x)) suppressWarnings(as.numeric(x[[paste0("n_", arm30)]][i])) else NA_real_
+      if (!mn_rep30 && is.finite(n30) && n30 >= 2) {
+        sdd30 <- lone_val * sqrt((1 - 0.95^2) / (n30 - 1))
+        if (10^(-dp_i) / (sqrt(2 * pi) * sdd30) > 0.005) {
+          weak30 <- TRUE
+          chance30 <- TRUE
+        }
+      }
+    }
+    if (chance30) {
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_%s' = 'mean_pre_sd_%s' = %s). In a group ",
+        "of %s, an SD printed to %d decimals can repeat by chance between two highly correlated timepoints, ",
+        "but verify the endpoint (post-treatment) SD was not overwritten with the baseline SD"),
+        arm30, arm30, format(lone_val, scientific = FALSE), format(n30, scientific = FALSE), dp_i))
+      next
+    }
     if (weak30) {
       parts_w <- c(if (has_e) sprintf("'mean_sd_exp' = 'mean_pre_sd_exp' = %s", format(sd_e, scientific = FALSE)),
                    if (has_n) sprintf("'mean_sd_nexp' = 'mean_pre_sd_nexp' = %s", format(sd_n, scientific = FALSE)))
@@ -9764,6 +9907,106 @@
   out
 }
 
+#' The p-value columns a route reads
+#'
+#' The formals of the route's function (.route_function()) that name a p-value, without the
+#' direction flags, among `cols`. Read by .flag_pval_bound() and .rows_pval_bound().
+#' @param u a route (info_used)
+#' @param cols the columns of the data
+#' @noRd
+.route_pval_cols <- function(u, cols) {
+  f <- .route_function(u)
+  if (is.null(f)) return(character(0))
+  fm <- names(formals(f))
+  intersect(fm[grepl("pval", fm, fixed = TRUE) & !startsWith(fm, "reverse_")], cols)
+}
+
+#' The routes of each row that read a p-value printed as a bound
+#'
+#' Read by .e14_rows(), which leaves them out of the pairs (2.0.3): the routes of `rows14` whose
+#' p-value columns (.route_pval_cols()) hold a value .pval_is_bound() reads as a bound.
+#' @param rows the routes of each row (a list of NULL or list(routes, ...))
+#' @param raw_data,idx the input data and the row of raw_data for each element of `rows`
+#' @return a list of character vectors, one per row
+#' @noRd
+.rows_pval_bound <- function(rows, raw_data, idx) {
+  cache <- list()
+  lapply(seq_along(rows), function(i) {
+    rr <- rows[[i]]
+    if (is.null(rr) || is.na(idx[i])) return(character(0))
+    us <- unique(as.character(rr$routes))
+    us <- us[grepl("pval", us, fixed = TRUE)]
+    res <- character(0)
+    for (u in us) {
+      if (is.null(cache[[u]])) cache[[u]] <<- .route_pval_cols(u, colnames(raw_data))
+      pc <- cache[[u]]
+      if (!length(pc)) next
+      p <- vapply(pc, function(cl) suppressWarnings(as.numeric(as.character(raw_data[[cl]][idx[i]]))), numeric(1))
+      if (any(.pval_is_bound(p) %in% TRUE)) res <- c(res, u)
+    }
+    res
+  })
+}
+
+#' The printed values the mean difference of each route of a row is made of
+#'
+#' Read by .e14_rows() to take the rounding of the printed values off the gap of an endpoint and a
+#' change mean difference (2.0.3, the false alarms of pre/post rows, condition a of the
+#' maintainer's answer 1 of 2026-12-07). The mean difference a route returned is matched, among the
+#' columns its function reads (.route_function()), with the first combination of printed values it
+#' equals in magnitude: the difference column `md`, `md_change`, the two mean changes, the changes of
+#' the pre/post means, the two endpoint means, the two plotted means, the ANCOVA columns, a value
+#' the user entered. Reading the route's output, not a copy of its arithmetic: a route whose mean
+#' difference matches none has no terms, and its pair is read without a rounding pad.
+#' @param rows the routes of each row (a list of NULL or list(routes, md, ...))
+#' @param raw_data,idx the input data and the row of raw_data for each element of `rows`
+#' @return a list by row: NULL, or list(terms = a named list by route of named coefficient vectors
+#'   (column -> +1 or -1, the sign the route returned the difference with), pads = the half unit of
+#'   the last printed decimal of each column, .print_pad())
+#' @noRd
+.md_print_terms <- function(rows, raw_data, idx) {
+  combos <- list(
+    c(md = 1), c(md_change = 1), c(ancova_md = 1),
+    c(mean_change_exp = 1, mean_change_nexp = -1),
+    c(mean_exp = 1, mean_pre_exp = -1, mean_nexp = -1, mean_pre_nexp = 1),
+    c(mean_exp = 1, mean_nexp = -1),
+    c(plot_mean_exp = 1, plot_mean_nexp = -1),
+    c(ancova_mean_exp = 1, ancova_mean_nexp = -1),
+    c(user_es_crude = 1), c(user_es_adj = 1))
+  cols_all <- intersect(unique(unlist(lapply(combos, names))), colnames(raw_data))
+  fm_cache <- list()
+  lapply(seq_along(rows), function(i) {
+    rr <- rows[[i]]
+    if (is.null(rr) || is.null(rr$md) || is.na(idx[i]) || !any(is.finite(rr$md))) return(NULL)
+    vals <- vapply(cols_all, function(cl) suppressWarnings(as.numeric(as.character(raw_data[[cl]][idx[i]]))),
+                   numeric(1))
+    terms <- list()
+    for (k in which(is.finite(rr$md))) {
+      u <- as.character(rr$routes[k])
+      if (is.null(fm_cache[[u]])) {
+        # a value the user entered is read from its own column (the user routes are not named
+        # es_from_<route>)
+        f <- if (u %in% c("user_input_crude", "user_input_adj")) NULL else .route_function(u)
+        fm_cache[[u]] <<- if (identical(u, "user_input_crude")) "user_es_crude" else
+          if (identical(u, "user_input_adj")) "user_es_adj" else if (is.null(f)) character(0) else names(formals(f))
+      }
+      fm <- fm_cache[[u]]
+      for (cb in combos) {
+        cn <- names(cb)
+        if (!all(cn %in% fm) || !all(cn %in% names(vals)) || !all(is.finite(vals[cn]))) next
+        val <- sum(cb * vals[cn])
+        m <- rr$md[k]
+        if (abs(abs(m) - abs(val)) <= 1e-8 * max(1, abs(m))) {
+          terms[[u]] <- cb * (if (val != 0 && m != 0 && sign(m) != sign(val)) -1 else 1)
+          break
+        }
+      }
+    }
+    if (!length(terms)) return(NULL)
+    list(terms = terms, pads = stats::setNames(.print_pad(vals), names(vals)))
+  })
+}
+
 #' A p-value read by the route of a row that is as often a bound as a value
 #'
 #' fE-06 of the verification of 2026-11-22 (yes, decided by the maintainer): a p-value of 0.001
@@ -9788,7 +10031,7 @@
     f <- .route_function(u)
     if (is.null(f)) next
     fm <- names(formals(f))
-    pcols <- intersect(fm[grepl("pval", fm, fixed = TRUE) & !startsWith(fm, "reverse_")], colnames(raw_data))
+    pcols <- .route_pval_cols(u, colnames(raw_data))
     if (!length(pcols)) next
     for (i in which(iu %in% u & !is.na(idx))) {
       p <- vapply(pcols, function(cl) suppressWarnings(as.numeric(as.character(raw_data[[cl]][idx[i]]))),
@@ -9904,12 +10147,18 @@
 #' 2.0.2). The label names the pair in their messages; .pooled_route() gives the route back to the
 #' rules that read a route by its name.
 #' @noRd
-.pooled_label <- function(rt) paste0(as.character(rt), " with one SD pooled over the two groups")
+.pooled_label <- function(rt, own = FALSE) {
+  paste0(as.character(rt), if (isTRUE(own)) " with each group standardized by its own SD" else
+    " with one SD pooled over the two groups")
+}
 .is_pooled_label <- function(lab) {
   lab <- as.character(lab)
-  !is.na(lab) & endsWith(lab, " with one SD pooled over the two groups")
+  !is.na(lab) & (endsWith(lab, " with one SD pooled over the two groups") |
+                   endsWith(lab, " with each group standardized by its own SD"))
 }
-.pooled_route <- function(lab) sub(" with one SD pooled over the two groups$", "", as.character(lab))
+.pooled_route <- function(lab) {
+  sub(" with (one SD pooled over the two groups|each group standardized by its own SD)$", "", as.character(lab))
+}
 
 # E14 (fD-01 of the verification of 2026-11-22, A, decided by the maintainer): the chance SD of
 # the gap between the mean a median route rebuilds (Luo et al. 2018, or "wan" under
@@ -10037,6 +10286,15 @@
 #'   mean-change routes of the row called again with one SD of the change pooled over the two
 #'   groups (yA-01): each is compared with the t or F of the changes in place of the route
 #' @param pool_sd the pool_sd of the run (TRUE: the mean-change routes pool the SD already)
+#' @param pval_bnd NULL, or a list by row: the routes of the row that read a p-value printed as a
+#'   bound (.pval_is_bound()), left out of the pairs as a route of a rank test is
+#' @param se_base,df_base NULL, or numeric vectors: the SE of the difference of the two baseline
+#'   means, sqrt(s0e^2 / n_exp + s0n^2 / n_nexp), and its Welch degrees of freedom. An endpoint and a
+#'   change route that both give a mean difference are compared on it, against that SE, the gap
+#'   read as a Welch t brought to its normal equivalent before the thresholds (2.0.3, eB3)
+#' @param md_terms NULL, or the result of .md_print_terms(): the printed values each route's mean
+#'   difference is made of, whose rounding is taken off the gap of such a pair (condition a of the
+#'   maintainer's answer 1 of 2026-12-07)
 #' @return list of vectors of length n: `on` (TRUE: the minimum and the maximum are of two
 #'   plans, FALSE: of one, NA: the routes do not describe the row), the pair E14 reads (`mi`,
 #'   `ma`, `es_mi`, `es_ma` reported, `x_mi`, `x_ma` compared, `gap`, `chance`, `z`, `thr`,
@@ -10051,11 +10309,13 @@
 .e14_rows <- function(measure, exp, rows, mi, ma, n_e, n_n, n_two, opts,
                       med_to_mean = "luo", dz_row = NULL, dz_scaled = NULL, user_print = NULL,
                       r_imputed = NULL, r_free = NULL, pd_r_free = NULL, std_split = NULL,
-                      pooled_chg = NULL, pool_sd = FALSE, cd_r_free = NULL, cd_raw = NULL) {
+                      pooled_chg = NULL, pool_sd = FALSE, cd_r_free = NULL, cd_raw = NULL,
+                      pval_bnd = NULL, se_base = NULL, df_base = NULL, md_terms = NULL) {
   n <- length(rows)
   na_c <- rep(NA_character_, n); na_r <- rep(NA_real_, n); na_l <- rep(FALSE, n)
   out <- list(on = rep(NA, n), split = na_l, mi = na_c, ma = na_c, es_mi = na_r, es_ma = na_r,
               x_mi = na_r, x_ma = na_r, gap = na_r, chance = na_r, z = na_r, thr = na_r,
+              pad = na_r, ratio = na_r, on_mdc = na_l, un_mm = na_l,
               design = na_l, summary = na_l, med_route = na_c, scaled = na_l, f_txt = na_c,
               high_r = na_c,
               on_md = na_l, on_d = measure %in% c("r", "z", "logor"), un = vector("list", n),
@@ -10106,7 +10366,7 @@
             if (fld %in% c("n_e", "n_n")) unname(cur[at_rt]) else rep(NA_real_, length(kp))
           rw[[fld]] <- c(unname(cur), ext)
         }
-        rw$routes <- c(as.character(rw$routes), .pooled_label(pc$routes[kp]))
+        rw$routes <- c(as.character(rw$routes), .pooled_label(pc$routes[kp], own = isTRUE(pool_sd)))
       }
     }
     rts <- as.character(rw$routes)
@@ -10223,8 +10483,15 @@
     # read a value as the route that gives its point back (`twin` of the result, read by
     # .flag_internal_consistency(); dA-01)
     tw <- usr & rep_v
-    # the routes the checks leave out: a represented value, and a route of a rank test (`rk`)
-    xr <- tw | rk
+    # the routes the checks leave out: a represented value, a route of a rank test (`rk`), and a route
+    # read on a p-value printed as a bound (`pb`; 2.0.3, the false alarms of pre/post rows): a p-value of
+    # 0.001 or a conventional threshold is as often "p < 0.001" as a value, and the estimate it gives is
+    # then a bound, closer to no effect than the study's (the difference of the mean changes read on its
+    # p-value of 0.001 was "Zero CI overlap" against the same difference read on its interval on every
+    # correct row of 50 per group and a large effect). The row's note on such a p-value names it
+    # (.flag_pval_bound()), and E10 does not read its SE either
+    pb <- rts %in% (if (is.null(pval_bnd) || length(pval_bnd) < i) character(0) else pval_bnd[[i]])
+    xr <- tw | rk | pb
     pt <- usr & !is.na(twin)
     if (any(pt)) out$twin[[i]] <- stats::setNames(rts[twin[pt]], rts[pt])
     # the values a route represents, and that route (`rep`: the note on a represented value whose
@@ -10288,6 +10555,12 @@
     #     alerted 7.4% -> 32.8% once the statistic was entered beside the pre/post means). The pair of
     #     yA-01 reads the same imputed correlation on its two routes, so it stays read
     Hx <- matrix(FALSE, R, R)
+    # the routes of the change the pooled element is read against: all but a d or g of the changes of the raw-score
+    # type under an imputed correlation, which differs from it by that correlation alone (decision 12 of 2026-12-01,
+    # below; 2.0.3: that pair was still read, a false alarm on a correct row of the change alone). Under
+    # pool_sd = TRUE the element is the mean changes standardized group by group, read against the paired
+    # routes of two groups (option C of sA-03)
+    ct_ps <- if (isTRUE(pool_sd)) per_arm & !xr else ct & !xr & !(raw_cd & isTRUE(at(r_imputed, i)))
     if (any(ct)) {
       Hx[ct, per_arm] <- TRUE; Hx[per_arm, ct] <- TRUE
       # under the change-SD standardizer it is the pre/post means route that reads the imputed
@@ -10304,17 +10577,50 @@
     }
     if (any(ps)) {
       Hx[ps, ] <- TRUE; Hx[, ps] <- TRUE
-      Hx[ps, ct & !xr] <- FALSE; Hx[ct & !xr, ps] <- FALSE
+      Hx[ps, ct_ps] <- FALSE; Hx[ct_ps, ps] <- FALSE
     }
+    # Under pool_sd = TRUE the mean-change routes standardize by one SD of the change pooled over the two
+    # groups, and a route that standardizes each group by its own SD (a paired t or F, a within-group d
+    # or g of each group) differs from them by that alone: two standardizations of one change, not
+    # compared by the checks of one estimand nor by E5 (sA-03 of the audit of 2.0.3, decided by the
+    # maintainer on 2026-12-10, the rule of yA-01 and of eR: 3% to 54% of correct rows were "Low CI
+    # overlap ... paired_t and mean_change_sd"). Under md the paired routes give no mean difference, so
+    # the pair does not occur there; mdw is not read here
+    mc_pool <- isTRUE(pool_sd) & !ps &
+      rts %in% c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")
+    pa_pool <- isTRUE(pool_sd) & per_arm
+    two_std <- any(mc_pool) && any(pa_pool)
+    if (two_std) { Hx[mc_pool, pa_pool] <- TRUE; Hx[pa_pool, mc_pool] <- TRUE }
     diag(Hx) <- FALSE
     trig <- any(Hx)
-    # a route of such a pair is left out of the dispersion E1 reads, whose pairs E2 and E3 read
+    # a route of such a pair is left out of the dispersion E1 reads, whose pairs E2 and E3 read (under
+    # pool_sd = TRUE, the route standardized group by group beside a pooled mean change)
     disp_drop <- ps | (ct & (any(per_arm) | (isTRUE(at(r_imputed, i)) & any(pp_m)))) |
-      (raw_cd & isTRUE(at(r_imputed, i)) & any(ct & !raw_cd))
+      (raw_cd & isTRUE(at(r_imputed, i)) & any(ct & !raw_cd)) | (pa_pool & two_std)
     # E5 does not oppose the t or F to a route that standardizes each group by its own SD either: their
     # signs can differ on correct data when the two SDs differ. It still reads the t or F against the
     # pre/post means, whose signs do not depend on the correlation (a t entered with the wrong sign)
     Hy <- outer(ct, per_arm, `&`) | outer(per_arm, ct, `&`)
+    # nor a route that standardizes each group by its own SD against an endpoint route (one SD pooled
+    # over the groups; 2.0.3, the false alarms of pre/post rows, eF, decided by the maintainer on
+    # 2026-12-07): with unequal SDs between the groups and a change over time, the per-arm d takes the
+    # other sign than the endpoint d on correct rows (yA-01's reason, which covered the t of the
+    # changes only). A sign error of such a route stays seen against the other routes of its
+    # standardization and correlation (eR) and, where both ends give one, on the mean difference
+    # The round of the audit of 2.0.3 (sA-06, sG-06, decided by the maintainer on 2026-12-10): the rule
+    # holds where a standardizer enters the comparison and E14 reads the pair on the mean difference.
+    # Under md no standardizer enters (each group's d is not read), and without the two baseline SDs E14
+    # reads the pair on the d at the imputed correlation, at 3.29 from 40 participants, where E5 read its
+    # sign at 2.58: an endpoint or a change of the wrong sign was no longer seen (51.3% -> 30.7% of the
+    # exchanged endpoint means of 20 per group without baseline means; under md a change entered with
+    # the wrong sign 90.0% -> 86.5%). There E5 reads the pair again
+    sb_ef <- if (is.null(se_base)) NA_real_ else at(se_base, i)
+    end_pool <- !des & !smm & !usr & !ps
+    if (!is_md && is.finite(sb_ef) && sb_ef > 0) {
+      Hy <- Hy | outer(per_arm, end_pool, `&`) | outer(end_pool, per_arm, `&`)
+    }
+    # (sA-03) the two standardizations of one change under pool_sd = TRUE
+    if (two_std) Hy <- Hy | outer(pa_pool, mc_pool, `&`) | outer(mc_pool, pa_pool, `&`)
     if (any(Hy)) {
       hx_w <- which(Hy & upper.tri(Hy), arr.ind = TRUE)
       if (nrow(hx_w)) {
@@ -10328,13 +10634,23 @@
     # the maintainer on 2026-11-24)
     std_i <- isTRUE(at(std_split, i)) & des & !pp_m
     grp <- paste(des, smm, adj, bin, std_i)
-    # the pairs the checks of one estimand do not compare: two plans, a route that uses the imputed
-    # correlation, two groups of routes above, or a route of no known plan
-    H <- !KK | CROSS | outer(ur, ur, `|`) | outer(grp, grp, `!=`) | Hx
+    # Under an imputed correlation two routes of one plan are compared when that correlation cancels
+    # between them (2.0.3, the false alarms of pre/post rows, eR, decided by the maintainer on
+    # 2026-12-07): two routes of the change that multiply their d_z by the same sqrt(2 (1 - r)) (a mean
+    # change and the paired t of the same groups), two pre/post means routes, two routes that read
+    # none. A pre/post means route against a route of the change still differs by the correlation
+    # alone, and is not compared. Before, no pair with a route that read the imputed correlation was
+    # compared, which left the sign of a paired t or an SE of the change entered as its SD to the
+    # checks between two standardizations of one change, which name a quarter of the correct rows
+    rcls <- ifelse(!ur, "none", ifelse(pp_m, "pp", "chg"))
+    grp <- paste(grp, rcls)
+    # the pairs the checks of one estimand do not compare: two plans, two groups of routes above
+    # (the correlation each imputes included), or a route of no known plan
+    H <- !KK | CROSS | outer(grp, grp, `!=`) | Hx
     H[xr, ] <- TRUE; H[, xr] <- TRUE
     # the pooled element and the t or F read the same correlation: their pair is read whether it is
     # imputed or not
-    if (any(ps)) { H[ps, ct & !xr] <- FALSE; H[ct & !xr, ps] <- FALSE }
+    if (any(ps)) { H[ps, ct_ps] <- FALSE; H[ct_ps, ps] <- FALSE }
     diag(H) <- FALSE
     plan_lab <- plan_of(des, smm)
     # the value of no known plan against each route of each plan of the row, a pair of two
@@ -10371,7 +10687,18 @@
       if (length(cand)) out$un[[i]] <<- cand
       invisible(NULL)
     }
-    out$on[i] <- CROSS[k_mi, k_ma]
+    # A row with an endpoint route and a change route is read as two plans whatever the place of its
+    # minimum and maximum (2.0.3, the false alarms of pre/post rows, eA2, decided by the maintainer on
+    # 2026-12-07; eG-03's "a pre/post row always carries the endpoint route"): when the endpoint g fell
+    # between the pre/post means route and a route of the change, the row was read as one plan and
+    # E2b compared those two standardizations of one change, on 21% of the correct rows of two groups
+    # with their changes. Post-intervention values and change scores "should not in principle be
+    # combined" in an SMD, because "the SDs used in the standardization reflect different things"
+    # (Cochrane Handbook 6.5.1, section 10.5.2); E14 reads the endpoint against the change (on the
+    # mean difference where both give one)
+    keep_x <- !xr & !ps
+    xplan <- any((CROSS & outer(des, des, `!=`))[keep_x, keep_x, drop = FALSE])
+    out$on[i] <- CROSS[k_mi, k_ma] || xplan
     if (!out$on[i]) {
       # A row whose minimum and maximum are of one plan but are a binary route and a continuous one
       # (eD-09, decided by the maintainer on 2026-11-24: the example of the finding is such a row):
@@ -10385,7 +10712,9 @@
         # maximum are taken from, a represented value left out, as .generate_df() gives them
         # A row with a pair set aside (yA-01, yF-01) is read the same way: the pairs it compares are
         # those of one plan, the pair set aside apart (the pooled element in its place for yA-01)
-        if (any(xr) || trig) {
+        # (and, eA2, a row whose routes the checks of one estimand read in several groups: two
+        # standardizations of one change, or two classes of the correlation imputed, eR)
+        if (any(xr) || trig || any(ur) || any(std_i)) {
           tfm <- function(v) if (on_exp) ifelse(is.finite(v) & v > 0, log(v), NA_real_) else v
           vvm <- tfm(rw$v); llm <- tfm(rw$lo); uum <- tfm(rw$up)
           Hm <- matrix(FALSE, R, R)
@@ -10393,6 +10722,20 @@
           if (trig) {
             Hm <- Hm | Hx | (KK & outer(plan_lab, plan_lab, `!=`))
             Hm[xr, ] <- TRUE; Hm[, xr] <- TRUE
+          }
+          # the pairs of one group of routes only (eA2), as on a row of two plans; the pooled element
+          # and the t or F of the changes read the same correlation and stay read (yA-01), as in H
+          Hm <- Hm | outer(grp, grp, `!=`)
+          if (any(ps)) { Hm[ps, ct_ps] <- FALSE; Hm[ct_ps, ps] <- FALSE }
+          Hm[xr, ] <- TRUE; Hm[, xr] <- TRUE
+          # and, as on a row of two plans, a value of no known plan is in none of these pairs: it is
+          # read against each route of the row and reported only when none agrees with it (Q-M1-7,
+          # `un`). Without this the grouping left such a value compared with nothing on a row whose
+          # routes it splits (a value typed beside the mean changes under the baseline SD)
+          if (any(!known & is.finite(vvm) & is.finite(rw$se))) {
+            Hm[!known, ] <- TRUE; Hm[, !known] <- TRUE
+            user_cands(vvm, llm, uum)
+            out$un_mm[i] <- TRUE
           }
           diag(Hm) <- FALSE
           stm <- .within_e_stats(vvm, rw$se, llm, uum, rts, Hm)
@@ -10407,7 +10750,15 @@
           out$mm$min_se[i] <- stm$min_se; out$mm$max_se[i] <- stm$max_se
           out$mm$overlap[i] <- stm$overlap
           out$mm$diff[i] <- if (on_exp) backm(stm$max_es) - backm(stm$min_es) else stm$diff
-          dsm <- .dispersion_stat(vvm[okm])
+          # the dispersion within each group of routes the checks compare (eA2), the largest
+          fullm <- is.finite(vvm) & is.finite(llm) & is.finite(uum) & is.finite(rw$se)
+          dsm <- NA_real_
+          for (gm in unique(grp[known])) {
+            mem <- which(fullm & known & !xr & grp == gm & !(trig & disp_drop))
+            if (length(mem) < 2L || all(smm[mem])) next
+            ds <- .dispersion_stat(vvm[mem])
+            if (is.finite(ds) && (is.na(dsm) || ds > dsm)) dsm <- ds
+          }
           if (on_exp) out$mm$disp_log[i] <- dsm else out$mm$disp[i] <- dsm
         }
         next
@@ -10498,6 +10849,41 @@
       }
       mc_row[[key]]
     }
+    # An endpoint and a change route that both give a mean difference (not a median route) are compared
+    # on it (2.0.3, the false alarms of pre/post rows, eB3, decided by the maintainer on 2026-12-07,
+    # uE-02 of the audit of 2026-12-06): the endpoint difference minus the change difference is the
+    # difference of the two baseline means, whose chance is the SE of that difference read on the
+    # baseline SDs. Read on the d, the gap also held the difference of the two standardizers (the SD
+    # after against the SD before, unequal SDs of the groups), which is no chance: E14 named up to 90%
+    # of the correct rows of a cell with a true effect and an SD that changes over time. The gap is
+    # read as a Welch t of the baseline means, brought to its normal equivalent before the thresholds,
+    # so that 2.58 keeps its 1% below 40 participants, and the rounding of the printed values it is
+    # made of is taken off it first (condition a of the maintainer's answer: baseline means printed as
+    # integers made a correct baseline difference of 0.2 SE read as 5)
+    sb_i <- if (is.null(se_base)) NA_real_ else at(se_base, i)
+    db_i <- if (is.null(df_base)) NA_real_ else at(df_base, i)
+    md_okv <- if (is.null(md)) rep(FALSE, R) else is.finite(md)
+    MDC <- CROSS & outer(des, des, `!=`) & !outer(smm, smm, `|`) & outer(md_okv, md_okv, `&`)
+    any_mdc <- is.finite(sb_i) && sb_i > 0 && any(MDC)
+    mt_i <- if (is.null(md_terms) || length(md_terms) < i) NULL else md_terms[[i]]
+    terms_of <- function(k) {
+      if (is.null(mt_i)) return(NULL)
+      tk <- mt_i$terms[[rts[k]]]
+      # a value the user entered whose difference is its twin's (eA-05) is made of the twin's values
+      if (is.null(tk) && usr[k] && !is.na(twin[k])) tk <- mt_i$terms[[rts[twin[k]]]]
+      tk
+    }
+    # half a unit of the last printed decimal of each value the gap of the two differences is made of
+    # (.print_pad(), as V70 and M2 read it), a value both differences carry with one sign cancelling
+    pad_pair <- function(a, b) {
+      ta <- terms_of(a); tb <- terms_of(b)
+      if (is.null(ta) || is.null(tb)) return(0)
+      cl <- union(names(ta), names(tb))
+      co <- vapply(cl, function(cc) (if (cc %in% names(ta)) ta[[cc]] else 0) - (if (cc %in% names(tb)) tb[[cc]] else 0),
+                   numeric(1))
+      pd <- mt_i$pads[cl]
+      sum(abs(co) * ifelse(is.finite(pd), pd, 0))
+    }
     best <- NULL
     pr <- which(CROSS & upper.tri(CROSS), arr.ind = TRUE)
     pr <- pr[order(pr[, 1], pr[, 2]), , drop = FALSE]
@@ -10543,13 +10929,17 @@
       # g of another outcome beside the quartiles was seen on no row)
       on_md <- sm && !dsg && !is_md && !is.null(md) && is.finite(md[a]) && is.finite(md[b])
       if (on_md) { xa <- md[a]; xb <- md[b] }
+      # an endpoint and a change route that both give a mean difference: read on it (eB3 above)
+      on_mdc <- any_mdc && dsg && !sm && MDC[a, b]
+      if (on_mdc) { xa <- md[a]; xb <- md[b] }
       # under the change-SD standardizer the change route is brought to the SD of the scores
-      # (fG-03, eD-01, eD-02); a change route without a known correlation is not compared
+      # (fG-03, eD-01, eD-02); a change route without a known correlation is not compared. A pair
+      # read on its mean difference needs no correlation (eB3)
       scaled <- FALSE
       e5_only <- FALSE
       f_txt <- NA_character_
       high_p <- NA_character_
-      if (dsg && !is_md && isTRUE(at(dz_row, i))) {
+      if (dsg && !is_md && !on_mdc && isTRUE(at(dz_row, i))) {
         kc <- if (des[a]) a else b
         sv <- sc_of(kc)
         # a change route of unknown correlation: E14 does not compare the pair (dD-02 = B), but E5,
@@ -10564,7 +10954,7 @@
       }
       # the reference: the endpoint route of a pair of designs, the means one otherwise
       ref <- if (dsg) (if (des[a]) b else a) else (if (smm[a]) b else a)
-      unit <- if (on_md) mdse[ref] else if (!is_md && sizes) sqrt(1 / ne + 1 / nn) else xse[ref]
+      unit <- if (on_mdc) sb_i else if (on_md) mdse[ref] else if (!is_md && sizes) sqrt(1 / ne + 1 / nn) else xse[ref]
       if (!is.finite(unit) || unit <= 0) next
       med2 <- 0
       mr <- NA_integer_
@@ -10594,6 +10984,19 @@
       }
       chance <- sqrt(as.numeric(dsg) * unit^2 + med2)
       z <- abs(xa - xb) / chance
+      pad_p <- 0
+      ratio_p <- z
+      if (on_mdc && is.finite(z)) {
+        # the rounding of the printed values the two differences are made of, taken off the gap (a
+        # pair whose gap the rounding explains is not read beyond chance), then the Welch t of the
+        # baseline means brought to its normal equivalent
+        pad_p <- pad_pair(a, b)
+        ratio_p <- max(0, abs(xa - xb) - pad_p) / chance
+        z <- ratio_p
+        if (is.finite(db_i) && db_i > 0) {
+          z <- stats::qnorm(stats::pt(z, db_i, lower.tail = FALSE, log.p = TRUE), lower.tail = FALSE, log.p = TRUE)
+        }
+      }
       if (!is.finite(z)) next
       # the threshold of the pair: estimand_gap_z for a pair with a median route at every size
       # (eD-07, decided by the maintainer on 2026-11-24: 6.9% of correct rows of very skewed small
@@ -10605,7 +11008,10 @@
       # endpoint means were seen on 49% of rows of 20 to 100 per group against 33% at 3.29, no correct row
       # more under bonett, 0.5% under morris_dz); a pair with a median route keeps estimand_gap_z (eD-07)
       if (cq > 0L) { cz_z[cq] <- z; cz_thr[cq] <- thr_p; cz_thr5[cq] <- if (sm) z_big else z_small }
-      if (e5_only) next
+      # on a row where an endpoint and a change route both give a mean difference, E14 reads those
+      # pairs only: a pair of designs one of whose routes gives no mean difference (a paired t) is not
+      # read by E14 on that row (E5 still reads its z on the d, as before)
+      if (e5_only || (any_mdc && dsg && !sm && !on_mdc)) next
       # on a tie, a pair of two routes of the package is kept before the pair of a value the user
       # entered with the same route's figures (eA-05: its d and md are the route's)
       has_usr <- usr[a] || usr[b]
@@ -10615,7 +11021,8 @@
         lo_first <- if (is.finite(rw$v[a]) && is.finite(rw$v[b])) rw$v[a] <= rw$v[b] else x[a] <= x[b]
         best <- list(z = z, thr = thr_p, a = if (lo_first) a else b, b = if (lo_first) b else a,
                      xa = if (lo_first) xa else xb, xb = if (lo_first) xb else xa,
-                     chance = chance, dsg = dsg, sm = sm, mr = mr, scaled = scaled, on_md = on_md,
+                     chance = chance, dsg = dsg, sm = sm, mr = mr, scaled = scaled, on_md = on_md || on_mdc,
+                     on_mdc = on_mdc, pad = pad_p, ratio = ratio_p,
                      f_txt = f_txt, has_usr = has_usr, high = high_p)
       }
     }
@@ -10623,6 +11030,7 @@
                                                   stringsAsFactors = FALSE)
     if (!is.null(best)) {
       out$on_md[i] <- best$on_md
+      out$on_mdc[i] <- isTRUE(best$on_mdc); out$pad[i] <- best$pad; out$ratio[i] <- best$ratio
       out$z[i] <- best$z; out$thr[i] <- best$thr; out$mi[i] <- rts[best$a]; out$ma[i] <- rts[best$b]
       out$es_mi[i] <- rw$v[best$a]; out$es_ma[i] <- rw$v[best$b]
       out$x_mi[i] <- best$xa; out$x_ma[i] <- best$xb
@@ -10661,7 +11069,7 @@
     full <- is.finite(vv) & is.finite(ll) & is.finite(uu) & is.finite(rw$se)
     disp <- NA_real_
     for (g in unique(grp[known])) {
-      mem <- which(full & known & !xr & grp == g & !ur & !disp_drop)
+      mem <- which(full & known & !xr & grp == g & !disp_drop)
       if (length(mem) < 2L || all(smm[mem])) next
       ds <- .dispersion_stat(vv[mem])
       if (is.finite(ds) && (is.na(disp) || ds > disp)) {
@@ -10766,7 +11174,7 @@
                                         n_arms = NULL,
                                         e14 = NULL,
                                         e14_notes = NULL,
-                                        table_empty = NULL) {
+                                        table_empty = NULL, std_split = NULL) {
   n <- length(n_estimations)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -11029,6 +11437,26 @@
         } else FALSE
       }
       not_same_kind <- (binary10(mi) != binary10(ma)) || (fixed_br10(mi) != fixed_br10(ma))
+      # Nor an endpoint route against a route of the change (wF-05 and NF-8 of the audits of 2026-11-02
+      # and 2026-12-04; 2.0.3, the false alarms of pre/post rows): the ratio of their SEs depends on the
+      # pre-post correlation and on the SDs after and before, without any error (up to 99.6% of
+      # correct rows of 200 per group past the threshold once the true correlation was entered). Nor,
+      # under the baseline or average-SD standardizer, a pre/post means route against another route of
+      # the change, two standardizations of one change (eG-03; 58% of correct rows of 50 per group at
+      # r = 0.95). A value the user entered is read as the route that gives it back; one that no route
+      # gives back keeps the comparison
+      plan10 <- function(rt) {
+        r0 <- as_rt(rt)
+        if (is.na(r0) || grepl("^user_input", r0)) NA else r0 %in% .e14_change_routes()
+      }
+      if (measure %in% c("d", "g", "md", "r", "z", "logor")) {
+        if (isTRUE(plan10(mi) != plan10(ma))) not_same_kind <- TRUE
+        pp10 <- c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post")
+        if (!is.null(std_split) && length(std_split) >= i && isTRUE(std_split[i]) &&
+            isTRUE(plan10(mi)) && isTRUE(plan10(ma)) && xor(as_rt(mi) %in% pp10, as_rt(ma) %in% pp10)) {
+          not_same_kind <- TRUE
+        }
+      }
       se_ratio_eff <- se_ratio
       # md: a route that adds the two arm variances (Welch) beside one built on the pooled
       # SD differs from it by the ratio of the two SEs on the same SDs, which is divided
@@ -11467,8 +11895,10 @@
     # the four checks fire against every plan (against each route of each plan: a plan agrees
     # when one of its routes raises none of them). The messages are those of its nearest pair,
     # the smallest gap, so that even the nearest estimate of the row disagrees with it.
-    # on a row of two plans, and on a row of one plan split by data type (dA-04)
-    un_i <- if ((isTRUE(e14_on) || e14_split) && !is.null(e14$un) && length(e14$un) >= i) e14$un[[i]] else NULL
+    # on a row of two plans, on a row of one plan split by data type (dA-04), and on a row of one plan
+    # whose routes the checks read by group (eA2, `un_mm`)
+    e14_un_mm <- !is.null(e14$un_mm) && length(e14$un_mm) >= i && isTRUE(e14$un_mm[i])
+    un_i <- if ((isTRUE(e14_on) || e14_split || e14_un_mm) && !is.null(e14$un) && length(e14$un) >= i) e14$un[[i]] else NULL
     if (length(un_i)) {
       nt_un <- function(nm) {
         v <- if (is.null(e14_notes)) NULL else e14_notes[[nm]]
@@ -11556,8 +11986,9 @@
   # standardized by the SD of the change is brought to the SD of the scores first
   on_d <- isTRUE(e14$on_d)
   scaled <- isTRUE(e14$scaled[i])
-  # a means / medians pair is read on the mean difference of its two routes
-  d_txt <- if (isTRUE(e14$on_md[i])) {
+  # a means / medians pair is read on the mean difference of its two routes (under md and mdw the
+  # estimates printed are those mean differences already: sA-08 of the audit of 2.0.3)
+  d_txt <- if (isTRUE(e14$on_md[i]) && !measure %in% c("md", "mdw")) {
     paste0(", md = ", sig(e14$x_mi[i]), " and ", sig(e14$x_ma[i]))
   } else if (on_d) {
     paste0(", d = ", sig(e14$x_mi[i]), " and ", sig(e14$x_ma[i]))
@@ -11578,15 +12009,29 @@
   # 2026-11-24): a measure that hardly varies over time (body weight) has such a correlation, and
   # so has a row whose SE of the change was entered as its SD
   high <- if (!is.null(e14$high_r) && !is.na(e14$high_r[i])) e14$high_r[i] else NA_character_
+  # an endpoint and a change mean difference (eB3): the gap beyond the rounding of the printed values
+  # it is made of (condition a of the maintainer's answer 1 of 2026-12-07), and the multiple of its
+  # chance SE that this gap is (the Welch t; the check reads its normal equivalent)
+  mdc <- !is.null(e14$on_mdc) && isTRUE(e14$on_mdc[i])
+  pad_i <- if (mdc && !is.null(e14$pad)) e14$pad[i] else NA_real_
+  pad_txt <- if (mdc && is.finite(pad_i) && pad_i > 0) {
+    paste0(" (", sig(max(0, abs(e14$gap[i]) - pad_i), 3), " beyond the rounding of the printed values)")
+  } else ""
+  mult <- if (mdc && !is.null(e14$ratio) && is.finite(e14$ratio[i])) e14$ratio[i] else e14$z[i]
+  # an endpoint against a change: in a randomised study the gap is chance, otherwise it can be real
+  # (condition b of the maintainer's answer 1 of 2026-12-07; Cochrane Handbook, section 10.5.2)
+  nrand <- if (dsg) paste0(". In a non-randomised study the baseline difference can be real. An estimate adjusted ",
+                           "for the baseline (ANCOVA), when the study reports one, is preferred to both.") else ""
   paste0(
     if (is.na(high)) "[DISCORDANT] " else "[UNUSUAL] ", what, " differ beyond chance: ", lab, " = ",
     es_txt(e14$es_mi[i], e14$mi[i]), " and ", es_txt(e14$es_ma[i], e14$ma[i]), d_txt, f_txt,
-    ", a difference of ", sig(abs(e14$gap[i]), 3), ", ", round(e14$z[i], 1), " times what ", cause,
+    ", a difference of ", sig(abs(e14$gap[i]), 3), pad_txt, ", ", round(mult, 1), " times what ", cause,
     " by chance (", sig(e14$chance[i], 3), ")",
     # the text of `high` says why a group is compared as it stands (its own correlation above the
     # band, or a statistic of the change no correlation gives, cD-04), what the comparison does with
     # it (the whole change estimate, or that group alone: dD-04), and what to check
-    if (is.na(high)) paste0(" - they measure different things: ", advice) else paste0(" - ", high))
+    if (is.na(high)) paste0(" - they measure different things: ", advice) else paste0(" - ", high),
+    nrand)
 }
 
 #' Whether the verdict of the pair E14 reports moves with the pre-post correlation
@@ -11835,6 +12280,16 @@
 
   r_lo <- opts$r_implied_range[1]
   r_hi <- opts$r_implied_range[2]
+  # A row is read against the band a sample of its size gives around r_row_range, E12's band (Fisher z,
+  # qnorm(0.999) / sqrt(n - 3)): a review that takes the study's own d_z reads the correlation of the sample, which
+  # leaves r_implied_range when the true correlation is near 0 or near its upper end (uE-01, 2.0.3). The convention
+  # of the pool (the correlation a review imputes) keeps r_implied_range, and so does d_rm (below, rng11_txt).
+  band11 <- if (is.null(opts$r_row_range)) c(0, 0.99) else opts$r_row_range
+  row_band <- function(nn) {
+    if (!(is.finite(nn) && nn > 3)) return(c(r_lo, r_hi))
+    zq <- stats::qnorm(0.999) / sqrt(nn - 3)
+    c(tanh(atanh(max(band11[1], -0.9999)) - zq), tanh(atanh(min(band11[2], 0.9999)) + zq))
+  }
   own_tol <- if (is.null(opts$r_row_rel_tolerance)) 0.05 else opts$r_row_rel_tolerance
   smd <- measure %in% c("dw", "gw")
   sig3 <- function(v) format(signif(v, 3), trim = TRUE, scientific = FALSE)
@@ -11843,6 +12298,26 @@
   clamp <- function(v) min(max(v, r_lo), r_hi)
   pad0 <- function(v) if (is.finite(v)) v else 0
   rng_txt <- paste0("[", format(r_lo, trim = TRUE), ", ", format(r_hi, trim = TRUE), "]")
+  # the messages of a row print the band it was read against, and a correlation inside it
+  clamp_b <- function(v, rb) min(max(v, rb[1]), rb[2])
+  # two decimals, or three where two would print a correlation inside the band as 1.00
+  cor_b <- function(v) if (is.finite(v) && abs(v) < 1 && abs(round(v, 2)) >= 1) sig3(v) else cor2(v)
+  band_txt <- function(rb, nn) {
+    if (!(is.finite(nn) && nn > 3)) return(paste0("in ", rng_txt))
+    paste0("from ", sig3(rb[1]), " to ", sig3(rb[2]), " (what a sample of ", format(nn, trim = TRUE),
+           " gives around a true correlation of ", format(band11[1], trim = TRUE), " to ",
+           format(band11[2], trim = TRUE), ")")
+  }
+  # the ranges of a [DISCORDANT] of an SMD: d_z reads the band of the row, d_rm r_implied_range, because with pre
+  # and post SDs that differ d_rm falls to 0 as the correlation reaches 1, so the top of the band would admit almost
+  # any value (H = e of the maintainer, 2026-12-08: Park 2017 of the published review in
+  # test-flags-within-implied-r.R, another outcome, read as d_rm at 0.995)
+  rng11_txt <- function(rb, nn, same_sd) {
+    if (same_sd || !(is.finite(nn) && nn > 3))
+      return(paste0(" for any pre-post correlation ", band_txt(rb, nn), " and the usual standardizers"))
+    paste0(" for d_z at any pre-post correlation ", band_txt(rb, nn), ", d_rm at any correlation in ",
+           rng_txt, " and the usual standardizers")
+  }
   plain_lab <- c("the baseline SD", "the follow-up SD",
                  "the mean of the baseline and follow-up SDs",
                  "the pooled baseline and follow-up SD (d_av)",
@@ -11851,6 +12326,7 @@
 
   for (i in which(eligible %in% TRUE)) {
     s0 <- sd_pre[i]; s1 <- sd_post[i]; nn <- n_arm[i]
+    rb11 <- row_band(nn)
     if (!(is.finite(s0) && is.finite(s1) && s0 > 0 && s1 > 0 && is.finite(nn) && nn >= 2)) next
     A <- s0^2 + s1^2
     B <- s0 * s1
@@ -11905,7 +12381,7 @@
       # an entered effect of 0 is d_rm at a correlation of 1 (its limit)
       r_rm <- if (same_sd || cd == 0) NA_real_ else if (uu == 0) 1 else
         (2 * cd^2 - uu^2 * A) / (2 * cd^2 - 2 * uu^2 * B)
-      in_dz <- uu + pad >= d_z(r_lo) && uu - pad <= d_z(r_hi)
+      in_dz <- uu + pad >= d_z(rb11[1]) && uu - pad <= d_z(rb11[2])
       in_rm <- !same_sd && uu + pad >= d_rm(r_hi) && uu - pad <= d_rm(r_lo)
       cd_v[i] <- cd; A_v[i] <- A; B_v[i] <- B; uu_v[i] <- uu; pad_v[i] <- pad
       if (in_rm && is.finite(r_rm)) r_rm_v[i] <- clamp(r_rm)
@@ -11950,7 +12426,7 @@
         ord_flags[[i]] <- if (cd == 0) character(0) else if (in_dz) {
           paste0(
             "[INFO] Within-group SMD reproduced from the pre/post means and SDs with a ",
-            "pre-post correlation of ", cor2(clamp(if (is.finite(r_dz[i])) r_dz[i] else -Inf)),
+            "pre-post correlation of ", cor_b(clamp_b(if (is.finite(r_dz[i])) r_dz[i] else -Inf, rb11)),
             " (change-score standardizer, d_z)",
             if (!is.na(k)) sprintf(", or within %d%% with %s as standardizer and no correlation",
                                    as.integer(pct), plain_lab[k]) else "")
@@ -11965,13 +12441,12 @@
         }
       } else {
         ord_disc[i] <- TRUE
-        att <- c(plain[!is.na(plain)], d_z(r_lo), d_z(r_hi),
+        att <- c(plain[!is.na(plain)], d_z(rb11[1]), d_z(rb11[2]),
                  if (!same_sd) c(d_rm(r_lo), d_rm(r_hi)))
         ord_flags[[i]] <- paste0(
           "[DISCORDANT] Within-group SMD not attainable from the pre/post means and SDs: |",
           measure, "| = ", num(uu), ", attainable range ", sig3(min(att)), " to ",
-          sig3(max(att)), " for any pre-post correlation in ", rng_txt,
-          " and the usual standardizers",
+          sig3(max(att)), rng11_txt(rb11, nn, same_sd),
           if (is.finite(r_dz[i])) paste0(" (implied correlation ", cor2(r_dz[i]), ")") else "",
           " - check the outcome, the time point, and whether an SE was entered as an SD")
       }
@@ -12049,9 +12524,9 @@
           next
         }
       }
-      att_z <- sdc - e <= sd_chg(r_lo) && sdc + e >= sd_chg(r_hi)
-      att_t <- is.finite(sdc_t_v[i]) && sdc_t_v[i] - sdc_t_pad_v[i] <= sd_chg(r_lo) &&
-        sdc_t_v[i] + sdc_t_pad_v[i] >= sd_chg(r_hi)
+      att_z <- sdc - e <= sd_chg(rb11[1]) && sdc + e >= sd_chg(rb11[2])
+      att_t <- is.finite(sdc_t_v[i]) && sdc_t_v[i] - sdc_t_pad_v[i] <= sd_chg(rb11[1]) &&
+        sdc_t_v[i] + sdc_t_pad_v[i] >= sd_chg(rb11[2])
       if (att_z || att_t) {
         # two independent groups: r = 0 is among the correlations the printed interval
         # allows (the standard error is then sqrt((s0^2 + s1^2) / n)), read on 1.96 or,
@@ -12060,15 +12535,15 @@
           (is.finite(r_t2_lo) && r_t2_lo <= 0 && r_t2_hi >= 0)
         flags[[i]] <- paste0(
           "[INFO] Interval of the within-group mean change reproduced from the pre/post ",
-          "SDs with a pre-post correlation of ", cor2(clamp(if (att_z) r_dz[i] else r_dz_t[i])))
+          "SDs with a pre-post correlation of ", cor_b(clamp_b(if (att_z) r_dz[i] else r_dz_t[i], rb11)))
       } else {
         discordant[i] <- TRUE
         unatt[i] <- TRUE
         flags[[i]] <- paste0(
           "[DISCORDANT] Interval of the within-group mean change not attainable from the ",
           "pre/post SDs: SE = ", sig3(se), ", attainable range ",
-          sig3(sd_chg(r_hi) / sqrt(nn)), " to ", sig3(sd_chg(r_lo) / sqrt(nn)),
-          " for any pre-post correlation in ", rng_txt,
+          sig3(sd_chg(rb11[2]) / sqrt(nn)), " to ", sig3(sd_chg(rb11[1]) / sqrt(nn)),
+          " for any pre-post correlation ", band_txt(rb11, nn),
           " (implied correlation ", cor2(r_dz[i]), ")",
           " - check the sample size, and whether an SE was entered as an SD or the ",
           "interval belongs to another estimate")
@@ -13222,6 +13697,33 @@
     .flag_cross_row_direction_conflict(esR[idx], ci_loR[idx], ci_upR[idx], opts,
                                        info_usedR[idx], measure, exp)))
 
+  # D, the 2x2 tables without events (the calibration of metaDETECT on EBIACT, decided by the
+  # maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R). The effect on the analysis
+  # scale (the log of a ratio shown on its natural scale) and the group sizes the route read.
+  es_an <- if (isTRUE(exp) && measure %in% c("logor", "logrr", "logirr", "loghr")) {
+    ifelse(is.finite(es) & es > 0, log(es), NA_real_)
+  } else es
+  # an effect and an SE that are those of a table without any event at the row's group sizes: F2
+  # does not call such an SE implausibly large, and the minority sign (M) does not read the row
+  zero_table_row <- .zero_event_table(es_an, se, n_exp_rd, n_nexp_rd, measure)
+  # a log odds or risk ratio entered without counts whose SE no table with an event and a
+  # non-event in each group reaches: D2 names no SE outlier there (the SE of a table with an
+  # empty cell is large by construction)
+  d2_quiet_row <- .se_above_full_table(se, n_exp_rd, n_nexp_rd, measure,
+                                       has_counts = is.finite(.b5_ce) | is.finite(.b5_cn))
+  for (i in which(d2_quiet_row)) {
+    f_d[[i]] <- f_d[[i]][!grepl("^\\[UNUSUAL\\] SE outlier, (IQR|ratio) method", f_d[[i]])]
+  }
+  # M, the minority sign of a pool, on the comparison representatives pool by pool, beside G: a
+  # row G already names for its direction (a direction outlier, or a pool evenly split) gets no
+  # second message for the same cause
+  g_namedR <- vapply(f_g[cmp_rep_i], function(m)
+    any(grepl("^\\[(UNUSUAL|INVALID)\\] Direction (conflict|outlier)", m)), logical(1))
+  zero_tableR <- zero_table_row[cmp_rep_i]
+  f_m <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
+    .flag_minority_sign(esR[idx], seR[idx], opts, measure, exp, skip = zero_tableR[idx],
+                        quiet = g_namedR[idx], info_used = info_usedR[idx])))
+
   # H: cross-row study duplication, reading study_id from raw_data. Always pass a
   # length-n vector so f_dup[[i]] is safe downstream. Scoped within group_key,
   # because sharing a study_id across different groups, as when one trial reports
@@ -13418,6 +13920,11 @@
                               within_lead = within_lead,
                               two_lead = two_lead, r_floor = r_floor,
                               two_group_user = f5_user)
+  # D: the large SE of a table without any event is that of its continuity correction, fixed by
+  # the group sizes (the calibration of 2026-12-12, R/internal_flags_pools.R)
+  for (i in which(zero_table_row)) {
+    f_f[[i]] <- f_f[[i]][!grepl("^\\[UNUSUAL\\] Implausibly large SE", f_f[[i]])]
+  }
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
   min_es_vec <- if (min_es_col %in% colnames(res)) {
@@ -14490,17 +14997,9 @@
         # the verification of 2026-11-26, yes, decided by the maintainer on 2026-11-27): the group's
         # correlation cannot be read and the pair is not compared, so the row says why (the rule
         # and the text of E11 under mdw, .change_off_means())
-        if (!is.null(cs_a$same_chg)) {
-          d_pp <- rw(paste0("mean_", arm)) - rw(paste0("mean_pre_", arm))
-          mc_a <- rw(paste0("mean_change_", arm))
-          # the severity reads the gap the rule read (the magnitudes) against twice the SE of the
-          # group's baseline mean, its SD and size as the routes read them (bD-05)
-          se0_a <- s0a / sqrt(n_a)
-          for (h in which(cs_a$same_chg %in% FALSE)) {
-            chg_off_out[w_dz[h]] <- .change_off_means_msg(mc_a[h], d_pp[h], arm, se0 = se0_a[h],
-                                                          gap = abs(abs(mc_a[h]) - abs(d_pp[h])))
-          }
-        }
+        # (the SE of the group's baseline mean with its SD and size as the routes read them, bD-05)
+        chg_off_out[w_dz] <- .change_off_msgs(cs_a, rw(paste0("mean_pre_", arm)), rw(paste0("mean_", arm)),
+                                              rw(paste0("mean_change_", arm)), arm, se0 = s0a / sqrt(n_a))
         list(r = r_out, bad = bad_out, high = high_out, incoh = incoh_out, small = small_out,
              chg_off = chg_off_out, incoh_lab = incoh_lab_out, incoh_sd = incoh_sd_out,
              high_lab = high_lab_out, high_sd = high_sd_out)
@@ -14694,6 +15193,35 @@
         f_chg14[[i]] <- m_i[!is.na(m_i)]
       }
     }
+    # A group whose entered change is not the difference of its pre/post means (cD-02) is named under
+    # every standardizer (2.0.3, the false alarms of pre/post rows): under the baseline or average-SD
+    # standardizer, and under md, it was seen only through the checks between estimates (a third of
+    # the rows of two groups whose changes are those of the completers, against 99% under morris_dz).
+    # The rows read above under morris_dz are not read again
+    w_cd <- which(!(dz_row & !identical(measure, "md")) & !is.na(row_idx_map))
+    mc_cd <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval", .change_pooled_routes())
+    if (length(w_cd)) {
+      w_cd <- w_cd[vapply(w_cd, function(i) !is.null(rows14[[i]]) && any(rows14[[i]]$routes %in% mc_cd),
+                          logical(1))]
+    }
+    if (length(w_cd)) {
+      sd_cd <- .pre_post_mixed_dispersion(raw_data, arms = c("exp", "nexp"), all_rows = TRUE)$sd
+      # the sizes the mean-change routes read their dispersions with (I-I1), as under morris_dz
+      mx_cd <- .mixed_dispersion(raw_data, stems = c(chg = "mean_change"), arms = c("exp", "nexp"),
+                                 all_rows = TRUE)
+      idx_cd <- row_idx_map[w_cd]
+      rw_cd <- function(nm) raw_n14(nm)[w_cd]
+      for (arm in c("exp", "nexp")) {
+        n_a <- rw_cd(paste0("n_", arm))
+        n_rc <- if (is.null(mx_cd$n) || is.null(mx_cd$n[[arm]])) NULL else mx_cd$n[[arm]][idx_cd]
+        if (!is.null(n_rc)) n_a <- ifelse(is.finite(n_rc), n_rc, n_a)
+        pre_a <- rw_cd(paste0("mean_pre_", arm)); post_a <- rw_cd(paste0("mean_", arm))
+        cs_cd <- .within_change_stats(raw_data, idx_cd, n_a, pre_a, post_a, arm = arm)
+        m_cd <- .change_off_msgs(cs_cd, pre_a, post_a, rw_cd(paste0("mean_change_", arm)), arm,
+                                 se0 = sd_cd[[paste0("pre_", arm)]][idx_cd] / sqrt(n_a))
+        for (h in which(!is.na(m_cd))) f_chg14[[w_cd[h]]] <- c(f_chg14[[w_cd[h]]], m_cd[h])
+      }
+    }
     # under the baseline or average-SD standardizer the pre/post means routes and the routes of the
     # change are two standardizations of one change (eG-03); under md the two give one mean
     # difference, unstandardized, and stay compared
@@ -14704,19 +15232,27 @@
     # estimand compare that version with the t or F, so the gap of the two standardizations is no
     # longer read, and an SD of one group entered wrong still is. With the standardizer and the
     # correlation the route read (raw_data), bonett and morris_dav given as cooper, as convert_df()
-    # gives them to the mean-change routes
+    # gives them to the mean-change routes.
+    # The mirror under pool_sd = TRUE (sA-03 of the audit of 2.0.3, option C decided by the maintainer on
+    # 2026-12-10): the mean-change routes of a row that also carries a paired t, F, d or g of two groups,
+    # which standardize each group by its own SD, are called again with pool_sd = FALSE and that version
+    # is compared with the paired routes only. The pooled mean changes stay out of the pairs with the
+    # paired routes, whose gap is that of the two standardizations (E2b on correct rows 1-54% -> 0), and
+    # an SE of the change entered as its SD is still seen (62.3% before the round, 98.3% after)
     pooled_chg14 <- NULL
     mc4 <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval")
-    if (!isTRUE(pool_sd)) {
+    pa4 <- c("paired_t", "paired_t_pval", "paired_f", "paired_f_pval", "paired_d", "paired_g")
+    partner4 <- if (isTRUE(pool_sd)) pa4 else .change_pooled_routes()
+    {
       w_pc <- which(!is.na(row_idx_map) & vapply(rows14, function(r) {
-        !is.null(r) && any(r$routes %in% .change_pooled_routes()) && any(r$routes %in% mc4)
+        !is.null(r) && any(r$routes %in% partner4) && any(r$routes %in% mc4)
       }, logical(1)))
       if (length(w_pc)) {
         pc_i <- unlist(lapply(w_pc, function(i) rep(i, sum(rows14[[i]]$routes %in% mc4))))
         pc_rt <- unlist(lapply(w_pc, function(i) rows14[[i]]$routes[rows14[[i]]$routes %in% mc4]))
         std_pc <- ifelse(eff_method[pc_i] %in% c("bonett", "morris_dav"), "cooper", eff_method[pc_i])
         rr_pc <- .route_reread(pc_rt, raw_data, row_idx_map[pc_i],
-                               override = list(pool_sd = TRUE, pre_post_to_smd = std_pc),
+                               override = list(pool_sd = !isTRUE(pool_sd), pre_post_to_smd = std_pc),
                                measure = measure, mixed = mixed_dispersion, exp = exp)
         pooled_chg14 <- vector("list", n)
         for (i in w_pc) {
@@ -14726,7 +15262,22 @@
         }
       }
     }
+    # The SE of the difference of the two baseline means and its Welch degrees of freedom (eB3): an
+    # endpoint and a change route that both give a mean difference are compared on it. The baseline
+    # SDs and the sizes they are read with (I-I1: an SE in every cell is read as SE x sqrt(n) with
+    # the sizes of the SE route), the sizes of the row elsewhere
+    mx_b14 <- .pre_post_mixed_dispersion(raw_data, arms = c("exp", "nexp"), all_rows = TRUE)
+    nb_e14 <- mx_b14$n$exp[row_idx_map]; nb_n14 <- mx_b14$n$nexp[row_idx_map]
+    nb_e14 <- ifelse(is.finite(nb_e14), nb_e14, suppressWarnings(as.numeric(n_exp_vec)))
+    nb_n14 <- ifelse(is.finite(nb_n14), nb_n14, suppressWarnings(as.numeric(n_nexp_vec)))
+    va14 <- mx_b14$sd$pre_exp[row_idx_map]^2 / nb_e14
+    vb14 <- mx_b14$sd$pre_nexp[row_idx_map]^2 / nb_n14
+    se_base14 <- sqrt(va14 + vb14)
+    df_base14 <- (va14 + vb14)^2 / (va14^2 / (nb_e14 - 1) + vb14^2 / (nb_n14 - 1))
     e14_res <- .e14_rows(measure, exp, rows14, e_min_info, e_max_info,
+                         pval_bnd = .rows_pval_bound(rows14, raw_data, row_idx_map),
+                         se_base = se_base14, df_base = df_base14,
+                         md_terms = .md_print_terms(rows14, raw_data, row_idx_map),
                          suppressWarnings(as.numeric(n_exp_vec)), suppressWarnings(as.numeric(n_nexp_vec)),
                          n_two_vec, opts, med_to_mean = med_to_mean, dz_row = dz_row, dz_scaled = dz_scaled,
                          user_print = user_print, r_imputed = r_def_row %in% TRUE,
@@ -14801,6 +15352,9 @@
   }
 
   f_e <- .flag_internal_consistency(e_n, e_disp, e_overlap,
+                                     # the two standardizations of one change (eG-03), read by E10
+                                     std_split = eff_method %in% c("bonett", "morris_dav") &
+                                       !(measure %in% c("md", "mdw")),
                                      e_diff, opts, measure,
                                      e_min_info, e_max_info,
                                      min_es = e_min_es, max_es = e_max_es,
@@ -15729,12 +16283,29 @@
         ps5 <- e5_pooled(i, mn_rt, mx_rt)
         if (!is.null(ps5)) {
           if (ps5$end == "min") {
-            mn_v <- ps5$v; mn_se <- ps5$se; lab_mn <- .pooled_label(mn_rt)
+            mn_v <- ps5$v; mn_se <- ps5$se; lab_mn <- .pooled_label(mn_rt, own = isTRUE(pool_sd))
           } else {
-            mx_v <- ps5$v; mx_se <- ps5$se; lab_mx <- .pooled_label(mx_rt)
+            mx_v <- ps5$v; mx_se <- ps5$se; lab_mx <- .pooled_label(mx_rt, own = isTRUE(pool_sd))
           }
         }
-        if (!med_e5(i, mn_rt, mx_rt) && e5_reads(i, lab_mn, lab_mx) && !is.na(mn_v) && !is.na(mx_v) &&
+        # Where both ends give a mean difference, the direction is read on it (2.0.3, the false alarms
+        # of pre/post rows): a d standardized group by group (pool_sd = FALSE: each group's own
+        # baseline SD, SD of the change or paired t) can take the other sign than the difference of
+        # the raw means when the SDs of the two groups differ, on correct rows (measured in
+        # audit/2026-12-07-fausses-alertes-prepost/MESURES.md); the difference of the means cannot.
+        # A value entered with the wrong sign moves its mean difference too. An end without one (a
+        # paired t of two groups, a value the user entered) is read on its estimate, as before
+        md_agree5 <- FALSE
+        if (is.null(ps5) && !(measure %in% c("md", "mdw"))) {
+          rr_md5 <- if (!is.null(rows14_e5) && length(rows14_e5) >= i) rows14_e5[[i]] else NULL
+          if (!is.null(rr_md5) && !is.null(rr_md5$md)) {
+            a_md5 <- rr_md5$md[match(as.character(mn_rt), as.character(rr_md5$routes))]
+            b_md5 <- rr_md5$md[match(as.character(mx_rt), as.character(rr_md5$routes))]
+            md_agree5 <- length(a_md5) == 1L && length(b_md5) == 1L && is.finite(a_md5) && is.finite(b_md5) &&
+              a_md5 * b_md5 >= 0
+          }
+        }
+        if (!md_agree5 && !med_e5(i, mn_rt, mx_rt) && e5_reads(i, lab_mn, lab_mx) && !is.na(mn_v) && !is.na(mx_v) &&
             is.finite(mn_v) && is.finite(mx_v) &&
             mn_v < null_ref && mx_v > null_ref &&
             e5_dist(mn_v, mn_se, i, mn_rt, "min", sz_mn) >= dd_min &&
@@ -15754,6 +16325,22 @@
         }
       }
     }
+  }
+
+  # A, the sign convention of a pool (the calibration of metaDETECT on EBIACT, decided by the
+  # maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R): a value the user entered that a
+  # means route of its row gives back with the opposite sign, or only under the SD of the changes,
+  # as most such rows of its pool, is a convention of the review: its row loses the [DISCORDANT]
+  # messages that compare its methods and gets a note. Read in the crude scope (the value of
+  # user_es_crude), or in an unsplit object, under d and g, under enable_cross_row
+  a_scope <- if (identical(suffix, "_adjusted")) rep(FALSE, n) else
+    if (identical(suffix, "") && "adjusted_input" %in% colnames(res)) !(res$adjusted_input %in% TRUE) else rep(TRUE, n)
+  sign_conv <- if (isTRUE(opts$sign_convention) && isTRUE(opts$enable_cross_row) && measure %in% c("d", "g")) {
+    .sign_convention(n, cmp_rep_i, cmp_map, row_idx_map, a_scope, route_es, raw_data, group_key,
+                     measure, mixed = mixed_dispersion)
+  } else NULL
+  if (!is.null(sign_conv)) {
+    for (i in which(sign_conv$accept)) sign_conv$note[[i]] <- paste0(sign_conv$note[[i]], .gtxt(group_key[i]))
   }
 
   # Merge all flags per row (V-flags first, then A-F)
@@ -15801,7 +16388,18 @@
                          "^\\[UNUSUAL\\] Raw-scale (alpha|omega|ICC) CI"), f_b[[i]]))) {
       v_flags <- v_flags[!startsWith(v_flags, "[UNUSUAL] Reported CI bound outside the valid range")]
     }
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_g[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    # The sign of a mean change against the change of its pre/post means (lot 3, (B)) is not
+    # repeated where cD-02 or E11 already names that change against those means (L, decided by
+    # the maintainer on 2026-12-08); it stays in attr(, "input_validation").
+    v_flags <- .drop_named_change_sign(v_flags, c(f_e[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]]))
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_g[[i]], f_m[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    # A: a row whose entered value follows the sign convention of its pool loses the [DISCORDANT]
+    # messages that compare its methods (.sign_convention_dropped(); the prototype, 42_convention.R,
+    # removed them all, the maintainer kept the checks of the row's own values on 2026-12-13) and
+    # gets the note that says why
+    if (!is.null(sign_conv) && isTRUE(sign_conv$accept[i])) {
+      combined <- c(combined[!.sign_convention_dropped(combined)], sign_conv$note[[i]])
+    }
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")
   }, character(1))

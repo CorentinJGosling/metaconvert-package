@@ -1,7 +1,9 @@
 #' Convert the paired t statistics of two groups
 #'
-#' @param paired_t_exp Paired t statistic of the exposed group
-#' @param paired_t_nexp Paired t statistic of the non-exposed group
+#' @param paired_t_exp Paired t statistic of the exposed group, of the follow-up minus the
+#'   baseline (see Details)
+#' @param paired_t_nexp Paired t statistic of the non-exposed group, of the follow-up minus the
+#'   baseline
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
@@ -12,10 +14,11 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -27,6 +30,14 @@
 #' (OR) and the correlations (R, Z) are converted from the Cohen's d as in
 #' [es_from_cohen_d()].
 #'
+#' ## Sign of the t
+#' The t of each group is that of the follow-up minus the baseline. SPSS prints the t of the
+#' baseline minus the follow-up when the baseline is entered first in the pair, so change its
+#' sign before entering it.
+#'
+#' In [convert_df()], a t of the opposite sign to the mean change of its group gives no effect
+#' size when it is above 2 in absolute value. Below, it keeps its effect size and the row carries a note.
+#'
 #' ## Standardizers
 #' The estimates follow Borenstein (2009, table 12.2). The variances follow Morris and
 #' DeShon (2002), and they differ from those of the table except at a pre-post correlation
@@ -35,19 +46,19 @@
 #' \deqn{cohen\_d = d\_exp - d\_nexp \qquad var(cohen\_d) = var(d\_exp) + var(d\_nexp)}
 #'
 #' Under the default `"cooper"`, the effect size depends strongly on the pre-post
-#' correlation, 0.8 when missing. Run sensitivity analyses with other plausible values.
+#' correlation (0.8 when missing). Run sensitivity analyses with other plausible values.
 #'
 #' With `pre_post_to_smd = "morris_dz"`, each change is divided by the SD of the change, and
 #' the pre-post correlation is not used (Morris and DeShon, 2002)
 #' \deqn{d\_exp = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
 #'
-#' ## One SD per arm
+#' ## One SD per group
 #' The function has no `pool_sd` argument, because a paired t statistic gives the ratio of
-#' the mean change to the SD of the change in each arm, not the ratio of the two SDs. Each
-#' arm is standardized by its own SD, and the result equals the pooled version only when
-#' the SDs of the arms are equal.
+#' the mean change to the SD of the change in each group, not the ratio of the two SDs. Each
+#' group is standardized by its own SD, and the result equals the pooled version only when
+#' the SDs of the groups are equal.
 #'
-#' When the SDs of the arms are reported, prefer [es_from_means_sd_pre_post()] or
+#' When the SDs of the groups are reported, prefer [es_from_means_sd_pre_post()] or
 #' [es_from_mean_change_sd()].
 #'
 #' @return
@@ -55,8 +66,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -181,10 +192,11 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -204,20 +216,20 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #' [es_from_paired_t()]
 #'
 #' ## Direction of the change
-#' A two-sided p-value has no sign, so only the size of the change of each arm is
-#' recovered. The function assumes that both arms moved in the same direction, and no check
+#' A two-sided p-value has no sign, so only the size of the change of each group is
+#' recovered. The function assumes that both groups moved in the same direction, and no check
 #' of the package can detect when they did not.
 #'
-#' If the control arm moved the other way, the correct contrast is
+#' If the non-exposed group moved the other way, the correct contrast is
 #' \eqn{|d\_exp| + |d\_nexp|} and the function returns \eqn{|d\_exp| - |d\_nexp|}. This is
-#' 0 when the two arms changed by the same amount, and of the wrong sign when the control
-#' arm changed more.
+#' 0 when the two groups changed by the same amount, and of the wrong sign when the non-exposed
+#' group changed more.
 #'
-#' Mark an arm that moved down with `reverse_paired_t_pval_exp` or
-#' `reverse_paired_t_pval_nexp`. These flags flip the sign of the t of that arm before the
+#' Mark a group that moved down with `reverse_paired_t_pval_exp` or
+#' `reverse_paired_t_pval_nexp`. These flags flip the sign of the t of that group before the
 #' difference, in a direct call as in [convert_df()].
 #'
-#' `reverse_paired_t_pval` flips the whole contrast, so it cannot express two arms moving
+#' `reverse_paired_t_pval` flips the whole contrast, so it cannot express two groups moving
 #' apart. When signed t statistics are reported, use [es_from_paired_t()].
 #'
 #' @references
@@ -230,8 +242,8 @@ es_from_paired_t <- function(paired_t_exp, paired_t_nexp, n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -329,10 +341,11 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -353,19 +366,19 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #'
 #' ## Direction of the change
 #' A paired F statistic is the square of the paired t and has no sign, so only the size of
-#' the change of each arm is recovered. The function assumes that both arms moved in the
+#' the change of each group is recovered. The function assumes that both groups moved in the
 #' same direction, and no check of the package can detect when they did not.
 #'
-#' If the control arm moved the other way, the correct contrast is
+#' If the non-exposed group moved the other way, the correct contrast is
 #' \eqn{|d\_exp| + |d\_nexp|} and the function returns \eqn{|d\_exp| - |d\_nexp|}. This is
-#' 0 when the two arms changed by the same amount, and of the wrong sign when the control
-#' arm changed more.
+#' 0 when the two groups changed by the same amount, and of the wrong sign when the non-exposed
+#' group changed more.
 #'
-#' Mark an arm that moved down with `reverse_paired_f_exp` or `reverse_paired_f_nexp`.
-#' These flags flip the sign of the t of that arm before the difference, in a direct call
+#' Mark a group that moved down with `reverse_paired_f_exp` or `reverse_paired_f_nexp`.
+#' These flags flip the sign of the t of that group before the difference, in a direct call
 #' as in [convert_df()].
 #'
-#' `reverse_paired_f` flips the whole contrast, so it cannot express two arms moving apart.
+#' `reverse_paired_f` flips the whole contrast, so it cannot express two groups moving apart.
 #' When signed t statistics are reported, use [es_from_paired_t()].
 #'
 #' @references
@@ -378,8 +391,8 @@ es_from_paired_t_pval <- function(paired_t_pval_exp, paired_t_pval_nexp, n_exp, 
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -478,10 +491,11 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -501,20 +515,20 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #' [es_from_paired_t()]
 #'
 #' ## Direction of the change
-#' A p-value has no sign, so only the size of the change of each arm is recovered. The
-#' function assumes that both arms moved in the same direction, and no check of the package
+#' A p-value has no sign, so only the size of the change of each group is recovered. The
+#' function assumes that both groups moved in the same direction, and no check of the package
 #' can detect when they did not.
 #'
-#' If the control arm moved the other way, the correct contrast is
+#' If the non-exposed group moved the other way, the correct contrast is
 #' \eqn{|d\_exp| + |d\_nexp|} and the function returns \eqn{|d\_exp| - |d\_nexp|}. This is
-#' 0 when the two arms changed by the same amount, and of the wrong sign when the control
-#' arm changed more.
+#' 0 when the two groups changed by the same amount, and of the wrong sign when the non-exposed
+#' group changed more.
 #'
-#' Mark an arm that moved down with `reverse_paired_f_pval_exp` or
-#' `reverse_paired_f_pval_nexp`. These flags flip the sign of the t of that arm before the
+#' Mark a group that moved down with `reverse_paired_f_pval_exp` or
+#' `reverse_paired_f_pval_nexp`. These flags flip the sign of the t of that group before the
 #' difference, in a direct call as in [convert_df()].
 #'
-#' `reverse_paired_f_pval` flips the whole contrast, so it cannot express two arms moving
+#' `reverse_paired_f_pval` flips the whole contrast, so it cannot express two groups moving
 #' apart. When signed t statistics are reported, use [es_from_paired_t()].
 #'
 #' @references
@@ -527,8 +541,8 @@ es_from_paired_f <- function(paired_f_exp, paired_f_nexp, n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr

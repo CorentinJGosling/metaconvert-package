@@ -28,16 +28,17 @@ es_from_or_se(
 \item{logor_se}{Standard error of the log odds ratio}
 
 \item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
-columns). The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT.
-With \code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2
-table}
+columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT. With
+\code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2 table}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
 2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
-\item{n_exp}{Number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group (see Details for the formulas that
+need it)}
 
-\item{n_nexp}{Number of participants in the non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group (see Details for the formulas
+that need it)}
 
 \item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
@@ -45,9 +46,10 @@ table}
 groups together}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls. With
-\code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls.
+With \code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
 
 \item{or_to_rr}{Formula that converts the odds ratio into a risk ratio (see Details)}
 
@@ -60,8 +62,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR\cr
@@ -75,7 +77,8 @@ input used.
 }
 }
 \description{
-Convert an odds ratio and its standard error
+Converts an odds ratio and its standard error into a risk ratio, a risk difference, a
+number needed to treat, a Cohen's d, a Hedges' g and a correlation
 }
 \details{
 The function converts the odds ratio into a risk ratio, a risk difference, an NNT,
@@ -111,7 +114,8 @@ A standard error computed from a confidence interval is not a printed value, so 
 the interval itself (\code{or_ci_lo}, \code{or_ci_up}).
 
 When no table reproduces the values, or when the tables give risk ratios more than 10\%
-apart, the risk ratio is \code{NA} and a warning says why. An adjusted odds ratio, or one
+apart, the risk ratio is \code{NA} (with a warning that gives the reason). An adjusted odds
+ratio, or one
 converted from another measure, is often reproduced by no table, because the search
 assumes a crude odds ratio.
 
@@ -124,9 +128,10 @@ reproduces the values). Its standard error is rescaled to follow the precision t
 study reports.
 \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 
-Enter a margin of the other pair whenever the study reports it (\code{n_cases}, \code{n_controls} or
-\code{baseline_risk} beside \code{n_exp} and \code{n_nexp}, for example). The function then solves the
-table exactly.
+The margins come in two pairs (the two group sizes, and the numbers of cases and
+controls). When the study reports a margin of each pair (\code{n_cases}, \code{n_controls} or
+\code{baseline_risk} beside \code{n_exp} and \code{n_nexp}, for example), enter both, and the function
+solves the table exactly.
 
 This margin is required when the two margins entered are equal, because two tables
 then give the same odds ratio and different risk ratios. Without it, the risk ratio is

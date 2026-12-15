@@ -24,14 +24,16 @@ es_from_sd_reliability(
 
 \item{reliability}{Reliability coefficient, a single-measurement ICC, an alpha or an
 omega. An average-measures ICC is first converted to a single-measurement ICC with the
-Spearman-Brown formula, because the SEM of interest is that of a single score}
+inverse Spearman-Brown formula, because the SEM of interest is that of a single score}
 
 \item{n_sample}{Number of participants the SEM was estimated on}
 
 \item{k}{Number of occasions or raters for an ICC, or of items for an alpha or an omega.
-It is the k of \code{sem_df = "nk"} and of the conversion of an average-measures ICC. A
-label such as \code{"ICC(2,3)"} gives k when it is missing. A different \code{k}, or an
-average-measures ICC without any k, gives \code{NA} with a warning}
+It is the k of \code{sem_df = "nk"} and of the conversion of an average-measures ICC
+
+When \code{k} is missing, a label such as \code{"ICC(2,3)"} gives it. A \code{k} that differs from the
+number in the label, or an average-measures ICC without any k, gives \code{NA} (with a
+warning)}
 
 \item{reliability_type}{\code{"icc"} (the default), \code{"alpha"} or \code{"omega"}, with case and
 surrounding spaces ignored}
@@ -40,20 +42,22 @@ surrounding spaces ignored}
 
 \item{alpha_type, omega_matrix, omega_type}{Type of the coefficient, as in
 \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}} and \code{\link[=es_from_omega]{es_from_omega()}}, optional. A coefficient that is not
-the reliability of the observed score gives no SEM (see Details), and a value that
-cannot be read counts as unspecified, with a warning}
+the reliability of the observed score gives no SEM (see Details), and an unrecognized
+value counts as unspecified (with a warning)}
 
 \item{retest_mean_diff}{Mean difference between the two occasions of a test-retest ICC,
 of either sign, optional. With an absolute-agreement ICC on two occasions, it gives
-the agreement SEM (see Details). \code{scale_sd} is then the SD of one occasion or the
-pooled SDs of the two occasions, not the SD of all the scores of both occasions taken
-together. It is ignored for a consistency ICC, for more than two occasions, and for
-alpha and omega}
+the agreement SEM (see Details)
+
+\code{scale_sd} is then the SD of one occasion or the pooled SDs of the two occasions, not
+the SD of all the scores of both occasions taken together. \code{retest_mean_diff} is
+ignored for a consistency ICC, for more than two occasions, and for alpha and omega}
 
 \item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
-\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
-\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
+\eqn{\ln(SEM) + 1/(2\,df)}{ln(SEM) + 1/(2 df)} with variance
+\eqn{1/(2\,df)}{1/(2 df)}, as \code{"SDLN"} in metafor at \eqn{df = n - 1}. \code{"raw"} is the
+SEM itself with the standard error \eqn{SEM/\sqrt{2\,df}}{SEM/sqrt(2 df)}, kept to
+reproduce pools computed on the raw scale}
 
 \item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
 for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
@@ -64,8 +68,8 @@ As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used} set to \code
 \code{"sd_omega"}
 }
 \description{
-Computes the SEM \eqn{SD \sqrt{1 - \rho}}, with \eqn{\rho} an ICC (test-retest or
-inter-rater), a Cronbach's alpha or a McDonald's omega
+Computes the SEM \eqn{SD \sqrt{1 - \rho}}{SD sqrt(1 - rho)}, with \eqn{\rho}{rho} an ICC
+(test-retest or inter-rater), a Cronbach's alpha or a McDonald's omega
 }
 \details{
 \subsection{Two kinds of SEM}{
@@ -81,7 +85,7 @@ for measurement error. Both kinds are returned, and \code{sem_basis} says which.
 
 \subsection{The agreement SEM}{
 
-The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}, with an absolute-agreement ICC and
+The COSMIN guideline gives \eqn{SD \sqrt{1 - ICC}}{SD sqrt(1 - ICC)}, with an absolute-agreement ICC and
 the SD pooled over the test and retest scores, as the agreement SEM (Mokkink et al.,
 2024). When the occasions differ systematically, this product falls short of the
 agreement SEM whichever SD is used.
@@ -91,7 +95,7 @@ systematic difference between occasions (de Vet et al., 2006). The SD of all the
 of both occasions taken together contains only half of that variance.
 
 With the mean difference between two occasions in \code{retest_mean_diff}, the SEM becomes
-the agreement SEM \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}. With the SD of all the
+the agreement SEM \eqn{\sqrt{SD^2 + \bar d^2/2} \sqrt{1 - ICC}}{sqrt(SD^2 + dbar^2/2) sqrt(1 - ICC)}. With the SD of all the
 scores, this correction would overstate the SEM.
 
 Neither form repairs the standard error when the occasions are a random facet. The
@@ -101,13 +105,13 @@ is too small, more so as n grows.
 
 \subsection{Coefficients that give no SEM}{
 
-\eqn{SD \sqrt{1 - \rho}} is the SEM of a score only when \eqn{\rho} is the reliability
+\eqn{SD \sqrt{1 - \rho}}{SD sqrt(1 - rho)} is the SEM of a score only when \eqn{\rho}{rho} is the reliability
 of that score. No SEM is returned from an ordinal alpha or omega (Chalmers, 2018), a
 hierarchical omega or the asymptotic omega, while a categorical omega (Green & Yang,
 2009) is used.
 
-A coefficient below 0, or of 1 or more, gives no SEM either. The flags of
-\code{\link[=summary.metaConvert]{summary.metaConvert()}} name each row that gives none.
+A coefficient below 0, or of 1 or more, gives no SEM either. \code{summary(flags = TRUE)}
+notes each row that gives none.
 }
 }
 \examples{

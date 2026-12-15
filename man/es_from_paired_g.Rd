@@ -46,10 +46,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
 default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
@@ -63,8 +64,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -86,10 +87,15 @@ g is converted to a Cohen's d, and the calculations of \code{\link[=es_from_pair
 (Morris and DeShon, 2002)
 \deqn{paired\_d\_exp = \frac{paired\_g\_exp}{J(n\_exp - 1)} \qquad paired\_d\_nexp = \frac{paired\_g\_nexp}{J(n\_nexp - 1)}}
 
+In \code{\link[=convert_df]{convert_df()}}, a g of the opposite sign to the mean change of its group gives no
+effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+effect size and the row carries a note.
+
 The function assumes the correction of a within-group effect, on \eqn{n - 1} degrees of
-freedom in each group. A study that entered the baseline and the follow-up of a group as
-two independent groups corrected its g on \eqn{2n - 2} degrees of freedom, and such a g
-gives here a d about 5\% too large with 10 participants and 1\% with 30.
+freedom in each group. Some studies entered the baseline and the follow-up of a group as
+two independent groups, and corrected their g on \eqn{2n - 2} degrees of freedom.
+
+Such a g gives here a d about 5\% too large with 10 participants and 1\% with 30
 
 A standardized difference between the change scores of two groups is not a
 within-group g. Enter it in \code{hedges_g_change}, with \code{cohen_d_change_type} (see

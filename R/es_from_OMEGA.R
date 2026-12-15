@@ -1,8 +1,8 @@
 #' Convert a McDonald's omega
 #'
 #' @description
-#' Puts a reported omega on the analysis scale chosen by `omega_to_es`. The default is the
-#' scale of Bonett (2002), \eqn{\ln(1 - \omega)}, called the Bonett scale below.
+#' Puts a reported omega on the analysis scale chosen by `omega_to_es`. The default Bonett
+#' scale is \eqn{\ln(1 - \omega)}{ln(1 - omega)} (Bonett, 2002).
 #'
 #' The standard error comes from the study, as a reported standard error or confidence
 #' interval. A row with neither keeps its estimate but is not pooled, unless
@@ -10,8 +10,8 @@
 #'
 #' @param omega McDonald's omega, usually between 0 and 1
 #' @param omega_se Standard error of omega, on the omega scale
-#' @param omega_ci_lo Lower bound of the 95% confidence interval of omega
-#' @param omega_ci_up Upper bound of the 95% confidence interval of omega
+#' @param omega_ci_lo,omega_ci_up Bounds of the 95% confidence interval of omega, on the
+#'   omega scale
 #' @param n_sample Number of participants who completed the scale. It enters the standard
 #'   error only under `omega_se_source = "closed_form"`
 #' @param n_items Number of items of the scale. It enters the standard error only under
@@ -43,8 +43,8 @@
 #' The standard error is taken from `omega_se`, then from the confidence interval. The
 #' interval is transformed bound by bound, so a bootstrap interval keeps its asymmetry.
 #'
-#' A row with neither keeps its estimate with `omega_se = NA`, and
-#' [summary.metaConvert()] does not pool it. Its flags name the row.
+#' A row with neither keeps its estimate with `omega_se = NA`, and `summary()` does not
+#' pool it. `summary(flags = TRUE)` notes the row.
 #'
 #' `omega_se_source = "closed_form"` uses the formula of alpha instead, as the published
 #' omega reliability generalizations do. It is off by default because it brings rows with
@@ -80,11 +80,12 @@
 #' first principal component overestimated \eqn{\omega_h} by about 0.40 on average,
 #' against 0.02 for a bifactor confirmatory factor analysis.
 #'
-#' The software usually tells the estimator. `psych::omega()` runs an exploratory factor
-#' analysis with a Schmid-Leiman transformation (`"efa_schmid_leiman"`), and
-#' `semTools::compRelSEM()` and `MBESS::ci.reliability()` fit a confirmatory one, coded
-#' after the model the paper reports (`"cfa_1factor"`, `"cfa_correlated"`,
-#' `"cfa_higher_order"` or `"cfa_bifactor"`).
+#' The software used usually identifies the estimator. `psych::omega()` runs an exploratory
+#' factor analysis with a Schmid-Leiman transformation (`"efa_schmid_leiman"`).
+#'
+#' `semTools::compRelSEM()` and `MBESS::ci.reliability()` fit a confirmatory factor
+#' analysis, so code the model that the paper reports (`"cfa_1factor"`, `"cfa_correlated"`,
+#' `"cfa_higher_order"` or `"cfa_bifactor"`)
 #'
 #' None of `omega_type`, `omega_matrix` and `omega_estimator` changes a number, and all
 #' three ignore case and accept common synonyms. [summary.metaConvert()] notes a pool in
@@ -95,8 +96,8 @@
 #' Do not pool omega with alpha. Total omega is at least alpha, with equality only when
 #' the loadings are equal, so their average estimates neither.
 #'
-#' Run two pools, and estimate the difference of a study that reports both within that
-#' study
+#' Run two pools. When a study reports both coefficients, estimate their difference within
+#' that study.
 #'
 #' ## Two extraction errors
 #' With `std.lv = TRUE` in `lavaan`, the "Estimate" column is not standardized.
@@ -165,10 +166,10 @@
 #'  \tab \cr
 #' }
 #'
-#' The `omega_se_source` column gives the source of the standard error, `"reported_se"`,
-#' `"reported_ci"`, `"closed_form"`, or `NA` when there is none. A reported confidence
-#' interval is returned at its own bounds on the analysis scale, swapped on the Bonett
-#' scale, so a bootstrap interval keeps its asymmetry.
+#' The column `omega_se_source` gives the source of the standard error (`"reported_se"`,
+#' `"reported_ci"` or `"closed_form"`), and it is `NA` when there is none. A reported
+#' interval is returned at its own bounds on the analysis scale (in reverse order on the
+#' Bonett scale).
 #'
 #' @examples
 #' # from a reported standard error (natural scale)

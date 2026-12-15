@@ -4,102 +4,105 @@
 \name{metaConvert-package}
 \alias{metaConvert}
 \alias{metaConvert-package}
-\title{metaConvert: An R Package Dedicated to Automated Effect Size Calculations}
+\title{metaConvert: An Automatic Suite for Estimation of Various Effect Size Measures}
 \description{
 \pkg{metaConvert} computes effect sizes from the summary statistics reported in
-primary studies. It estimates 23 effect size measures from a dataset in the
-package's wide format, and offers tools to prepare that dataset, aggregate
-dependent effect sizes and compare two extractions of the same studies. It is
-designed for systematic reviews with meta-analysis, but any researcher who
-needs an effect size can use it.
+primary studies. It estimates 23 effect size measures from a dataset in the wide
+format of the package.
+}
+\details{
+It also offers tools to prepare that dataset, aggregate dependent effect sizes and
+compare two extractions of the same studies. It is designed for systematic reviews
+with meta-analysis, but any researcher who needs an effect size can use it.
 }
 \section{Workflow}{
 \enumerate{
-\item Prepare the dataset with \code{\link{data_extraction_sheet}()}, which lists
-the columns that can estimate a measure and what to enter in each.
-\item Compute the effect sizes with \code{\link{convert_df}()}.
-\item Pass the result to \code{\link{summary.metaConvert}()} to obtain one effect
-size per row, with quality flags, ready for meta-analysis.
+\item Prepare the dataset with \code{\link[=data_extraction_sheet]{data_extraction_sheet()}} (see "Format of the dataset"
+below)
+\item Compute the effect sizes with \code{\link[=convert_df]{convert_df()}}
+\item Pass the result to \code{\link[=summary.metaConvert]{summary.metaConvert()}} to obtain one effect size per row and
+its quality flags
 }
 }
 
 \section{Other tools}{
 \itemize{
-\item \code{\link{see_input_data}()} lists the types of input data from which each
-measure can be estimated. It covers the measures of the \code{measure = "d"}
-hierarchy; for the others, use \code{data_extraction_sheet(measure = "all")}.
-\item \code{\link{pool_arms}()} pools or splits the arms of multi-arm trials.
-\item \code{\link{aggregate_df}()} aggregates dependent effect sizes: several subgroups or
-outcomes with the formulas of Borenstein et al. (2009), several time points by generalized least
-squares under a first-order autoregressive correlation.
-\item \code{\link{es_formulas}()} shows how much each effect size depends on the
-choice of conversion formula.
-\item \code{\link{compare_df}()} flags the differences between two datasets
-extracted by two reviewers.
-\item \code{\link{compute_sem}()}, \code{\link{compute_sdc}()},
-\code{\link{reliability_backtransform}()} and the other psychometric
-functions support reviews of measurement properties; see
-\code{vignette("Psychometrics", package = "metaConvert")}.
+\item \code{\link[=see_input_data]{see_input_data()}} lists the types of input data from which each measure can be
+estimated. For the measures it does not cover, use
+\code{data_extraction_sheet(measure = "all")}
+\item \code{\link[=pool_arms]{pool_arms()}} pools or splits the arms of multi-arm trials
+\item \code{\link[=aggregate_df]{aggregate_df()}} combines dependent effect sizes. It uses the formulas of Borenstein
+et al. (2009) for several subgroups or outcomes, and generalized least
+squares under a first-order autoregressive correlation for several time points
+\item \code{\link[=es_formulas]{es_formulas()}} shows how much each effect size depends on the choice of conversion
+formula
+\item \code{\link[=compare_df]{compare_df()}} flags the differences between two datasets extracted by two
+reviewers
+\item \code{\link[=compute_sem]{compute_sem()}}, \code{\link[=compute_sdc]{compute_sdc()}}, \code{\link[=reliability_backtransform]{reliability_backtransform()}} and the other
+psychometric functions support reviews of measurement properties (see
+\code{vignette("Psychometrics", package = "metaConvert")})
 }
 }
 
 \section{Format of the dataset}{
-\code{\link{convert_df}()} has no arguments naming the columns of your dataset:
-it recognises them by their names, so the dataset must use the column names of
-the package. Two tools list them:
+\code{\link[=convert_df]{convert_df()}} has no argument that names the columns of your dataset. It finds them
+by their names, so the dataset must use the column names of the package.
+
+Two tools list these names
 \enumerate{
-\item \code{\link{data_extraction_sheet}()} returns a sheet with the columns used to
-estimate a measure and a description of what each should contain. With
-\code{measure = "all"} it gives every column, and \code{extension} writes the sheet
-to an Excel, csv or txt file.
-\item \code{\link{see_input_data}()} lists the types of input data and the effect
-size measures estimated or converted from each, and points to the
-corresponding tables at \url{https://metaconvert.org}.
+\item \code{\link[=data_extraction_sheet]{data_extraction_sheet()}} returns a sheet with the columns used to estimate a
+measure and a description of what each should contain. With \code{measure = "all"} it
+gives every column, and \code{extension} writes the sheet to an Excel, csv or txt file
+\item \code{\link[=see_input_data]{see_input_data()}} lists the types of input data and the effect size measures
+estimated or converted from each, and points to the corresponding tables at
+\url{https://metaconvert.org}
 }
 }
 
 \section{Effect size measures available}{
-Twenty-three effect size measures are accepted:
-
-\itemize{
-\item \bold{"d"}: standardized mean difference (i.e., Cohen's d)
-\item \bold{"g"}: Hedges' g
-\item \bold{"md"}: mean difference
-\item \bold{"dw"}: within-group standardized mean difference
-\item \bold{"gw"}: within-group Hedges' g
-\item \bold{"mdw"}: within-group mean difference
-\item \bold{"r"}: correlation coefficient
-\item \bold{"z"}: Fisher's r-to-z correlation
-\item \bold{"rp"}: partial correlation coefficient
-\item \bold{"zp"}: Fisher's r-to-z transformation of the partial correlation coefficient
-\item \bold{"or"} or \bold{"logor"}: odds ratio or its logarithm
-\item \bold{"rr"} or \bold{"logrr"}: risk ratio or its logarithm
-\item \bold{"irr"} or \bold{"logirr"}: incidence rate ratio or its logarithm
-\item \bold{"hr"} or \bold{"loghr"}: hazard ratio or its logarithm (accepted only as user input)
-\item \bold{"rd"}: risk difference
-\item \bold{"nnt"}: number needed to treat
-\item \bold{"logcvr"}: log coefficient of variation ratio
-\item \bold{"logvr"}: log variability ratio
-\item \bold{"prop"}: single-group proportion
-\item \bold{"alpha"}: Cronbach's alpha
-\item \bold{"omega"}: McDonald's omega
-\item \bold{"icc"}: intraclass correlation coefficient
-\item \bold{"sem"}: standard error of measurement
+\tabular{ll}{
+   \code{measure} \tab Effect size measure \cr
+   \code{"d"} \tab Cohen's d \cr
+   \code{"g"} \tab Hedges' g \cr
+   \code{"md"} \tab Mean difference \cr
+   \code{"dw"} \tab Within-group Cohen's d \cr
+   \code{"gw"} \tab Within-group Hedges' g \cr
+   \code{"mdw"} \tab Within-group mean difference \cr
+   \code{"r"} \tab Correlation coefficient \cr
+   \code{"z"} \tab Fisher's z of a correlation \cr
+   \code{"rp"} \tab Partial correlation coefficient \cr
+   \code{"zp"} \tab Fisher's z of a partial correlation \cr
+   \code{"or"}, \code{"logor"} \tab Odds ratio, or its logarithm \cr
+   \code{"rr"}, \code{"logrr"} \tab Risk ratio, or its logarithm \cr
+   \code{"irr"}, \code{"logirr"} \tab Incidence rate ratio, or its logarithm \cr
+   \code{"hr"}, \code{"loghr"} \tab Hazard ratio, or its logarithm (only from a value entered by the user) \cr
+   \code{"rd"} \tab Risk difference \cr
+   \code{"nnt"} \tab Number needed to treat \cr
+   \code{"logvr"} \tab Log variability ratio \cr
+   \code{"logcvr"} \tab Log coefficient of variation ratio \cr
+   \code{"prop"} \tab Proportion of one group \cr
+   \code{"alpha"} \tab Cronbach's alpha \cr
+   \code{"omega"} \tab McDonald's omega \cr
+   \code{"icc"} \tab Intraclass correlation coefficient \cr
+   \code{"sem"} \tab Standard error of measurement \cr
 }
 }
 
 \section{Output of the calculation functions}{
-Every calculation function (\verb{es_from_*()}) returns a data frame with the
-column \code{info_used} (the input data used to generate the effect size) and,
-for each effect size measure it computes, four columns: the value, its
-standard error (\verb{_se}) and the bounds of its 95\% CI (\verb{_ci_lo}, \verb{_ci_up}). For
-example, a function computing Hedges' g returns \code{g}, \code{g_se},
-\code{g_ci_lo} and \code{g_ci_up}. The columns are named after the
-measures listed above, with the ratio measures on the log scale (\code{logor},
-\code{logrr}, \code{logirr}, \code{loghr}). \code{prop}, \code{alpha},
-\code{omega}, \code{icc} and \code{sem} are on the scale set by the
-\code{prop_to_es}, \code{alpha_to_es}, \code{omega_to_es}, \code{icc_to_es}
-and \code{sem_to_es} arguments.
+Every calculation function (\verb{es_from_*()}) returns a data frame with these columns
+(here for a function that computes Hedges' g)\tabular{ll}{
+   Column \tab Content \cr
+   \code{info_used} \tab Input data used to compute the effect size \cr
+   \code{g} \tab Value of the effect size \cr
+   \code{g_se} \tab Its standard error \cr
+   \code{g_ci_lo}, \code{g_ci_up} \tab Bounds of its 95\% CI \cr
+}
+
+
+The columns are named after the measures above, and the ratio measures are on the
+log scale (\code{logor}, \code{logrr}, \code{logirr}, \code{loghr}). \code{prop}, \code{alpha}, \code{omega}, \code{icc} and
+\code{sem} are on the scale set by the arguments \code{prop_to_es}, \code{alpha_to_es},
+\code{omega_to_es}, \code{icc_to_es} and \code{sem_to_es}.
 }
 
 \references{

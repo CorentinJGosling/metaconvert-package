@@ -39,10 +39,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
@@ -62,8 +63,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -87,20 +88,20 @@ The two formulas of \code{pre_post_to_smd} (Morris and DeShon, 2002) are describ
 \code{\link[=es_from_paired_t]{es_from_paired_t()}}
 \subsection{Direction of the change}{
 
-A two-sided p-value has no sign, so only the size of the change of each arm is
-recovered. The function assumes that both arms moved in the same direction, and no check
+A two-sided p-value has no sign, so only the size of the change of each group is
+recovered. The function assumes that both groups moved in the same direction, and no check
 of the package can detect when they did not.
 
-If the control arm moved the other way, the correct contrast is
+If the non-exposed group moved the other way, the correct contrast is
 \eqn{|d\_exp| + |d\_nexp|} and the function returns \eqn{|d\_exp| - |d\_nexp|}. This is
-0 when the two arms changed by the same amount, and of the wrong sign when the control
-arm changed more.
+0 when the two groups changed by the same amount, and of the wrong sign when the non-exposed
+group changed more.
 
-Mark an arm that moved down with \code{reverse_paired_t_pval_exp} or
-\code{reverse_paired_t_pval_nexp}. These flags flip the sign of the t of that arm before the
+Mark a group that moved down with \code{reverse_paired_t_pval_exp} or
+\code{reverse_paired_t_pval_nexp}. These flags flip the sign of the t of that group before the
 difference, in a direct call as in \code{\link[=convert_df]{convert_df()}}.
 
-\code{reverse_paired_t_pval} flips the whole contrast, so it cannot express two arms moving
+\code{reverse_paired_t_pval} flips the whole contrast, so it cannot express two groups moving
 apart. When signed t statistics are reported, use \code{\link[=es_from_paired_t]{es_from_paired_t()}}.
 }
 }

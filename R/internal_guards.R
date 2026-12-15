@@ -705,3 +705,57 @@
     near(m, lo)
   list(by_q = by_q, by_r = by_r)
 }
+
+# ---- A group larger than the whole sample (tB-03 of the submission audit of 2.0.2) ----
+#
+# A group size larger than n_sample is not a design: a trial of several groups has n_exp + n_nexp
+# different from n_sample, never one group above it. It is an input error, and often a call written
+# by position for an older order of the arguments: es_from_pearson_r(0.3, 10, 150), written for
+# es_from_pearson_r(pearson_r, sd_iv, n_sample) of 2.0.0, read 10 as n_sample and 150 as n_exp,
+# and gave the standard error of r of 10 participants (0.303 for 0.075), without a word. The routes
+# that compute an estimate on n_sample in that case give no estimate on such a row (the three
+# correlation routes, the four linear regression routes, the four odds ratio routes and the two
+# user routes; found by their formals, audit/2026-12-08-v203-cran/prep/10_tb03_sweep.R), and
+# es_from_or(), which hands its sizes to es_from_or_se() (its odds ratio alone did not read
+# n_sample, but the route it calls refuses the row, and the row is named under its own name). A route
+# calls .arm_above_total() once its sizes are recycled: it names the rows, their values and the
+# order of the route's arguments up to its group sizes, and returns the rows. The route then sets
+# n_sample to missing on them, so that a route it calls does not name them again, and empties its
+# output there with .blank_route_rows(). Inside convert_df() the input checks set both sizes to
+# missing first under correct_inputs = TRUE, so there the rule acts under FALSE only.
+.arm_above_total <- function(n_exp, n_nexp, n_sample, fn, args) {
+  len <- max(length(n_exp), length(n_nexp), length(n_sample))
+  num <- function(x) {
+    rep_len(if (is.null(x) || !length(x)) NA_real_ else suppressWarnings(as.numeric(x)), len)
+  }
+  ne <- num(n_exp); nn <- num(n_nexp); ns <- num(n_sample)
+  big_e <- !is.na(ne) & !is.na(ns) & ne > ns
+  big_n <- !is.na(nn) & !is.na(ns) & nn > ns
+  big <- big_e | big_n
+  rows <- which(big)
+  if (length(rows)) {
+    vals <- paste0(ifelse(big_e[rows], paste0("'n_exp' = ", ne[rows]), paste0("'n_nexp' = ", nn[rows])),
+                   ifelse(big_e[rows] & big_n[rows], paste0(" and 'n_nexp' = ", nn[rows]), ""),
+                   " beside 'n_sample' = ", ns[rows])
+    k <- max(match(c("n_sample", "n_exp", "n_nexp"), args), na.rm = TRUE)
+    call_txt <- paste0(fn, "(", paste(args[seq_len(k)], collapse = ", "),
+                       if (k < length(args)) ", ..." else "", ")")
+    .mcv_row_warning(rows, function(r) paste0(
+      fn, "(): a group cannot be larger than the whole sample, so row(s) ",
+      paste0(r, " (", vals, ")", collapse = ", "), " give no effect size. Check these values, ",
+      "and the order of the arguments in a call written by position: ", call_txt))
+  }
+  big
+}
+
+# The output of a route emptied on the rows `rows` (logical): every numeric column but the sizes
+# the route hands back. Read by the routes of .arm_above_total().
+.blank_route_rows <- function(res, rows) {
+  rows <- which(rows %in% TRUE)
+  if (!length(rows) || !is.data.frame(res)) return(res)
+  keep <- c("n_exp", "n_nexp", "n_sample", "n_cases", "n_controls")
+  for (k in setdiff(names(res), keep)) {
+    if (is.numeric(res[[k]])) res[[k]][rows] <- NA_real_
+  }
+  res
+}

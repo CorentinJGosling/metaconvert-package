@@ -1,36 +1,41 @@
 #' Create a data extraction sheet
 #'
 #' Creates an empty data extraction sheet with the column names that [convert_df()]
-#' recognises, and a description of what to enter in each. Fill
+#' recognizes, and a description of what to enter in each. Fill
 #' in one row per comparison, then pass the sheet to [convert_df()].
 #'
 #' @param name Name of the file to create, without its extension (default
 #'   `"mcv_data_extraction"`). It is ignored when `extension = "data.frame"`
-#' @param measure Target effect size measure. One of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" to obtain every column. Default is "d".
-#' @param extension `"data.frame"` (default) returns the sheet in R. A file
-#'   extension, such as `".xlsx"`, `".csv"` or `".txt"`, writes the sheet to a file
-#'   of that format in the working directory. See Details.
+#' @param measure Effect size measure of the sheet, one of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" for every column (default "d")
+#' @param extension `"data.frame"` (the default) returns the sheet in R. `".xlsx"`,
+#'   `".csv"` or `".txt"` writes it to a file of that format in the working directory
+#'   (see Details)
 #' @param type_of_measure Input data to include. `"natural"` (the default) includes the input
 #'   data from which `measure` is estimated directly, and `"natural+converted"` also those
 #'   that metaConvert converts into `measure`, such as a 2x2 table or an odds ratio for
 #'   `measure = "d"`
-#' @param verbose Whether to print the location of the file created (default `TRUE`)
+#' @param verbose If `TRUE` (the default), the function prints the location of the file
+#'   it creates
+#' @param overwrite If `TRUE`, a file of the same name that already exists is replaced. By
+#'   default it is not, and the function stops with an error that names the file
 #'
 #' @details
-#' With a specific measure, such as `measure = "g"`, the sheet holds only the columns most
-#' often used to estimate it. A sheet for `measure = "d"`, for example, has no columns for a
+#' With a specific measure, such as `measure = "g"`, the sheet contains only the columns of
+#' the methods that estimate this measure directly. A sheet for `measure = "d"`, for example, has no columns for a
 #' 2x2 table, because [convert_df()] converts such a table into a d only through the odds
 #' ratio it estimates.
 #'
 #' Use `type_of_measure = "natural+converted"` to include such columns, and `measure = "all"`
-#' to obtain every column. The sheet is designed to be used with the tables of input data for
-#' each measure (<https://metaconvert.org/input.html>).
+#' to obtain every column. Use the sheet with the tables of input data of each measure at
+#' <https://metaconvert.org/input.html>.
 #'
 #' ## Extension
 #' With the default `extension = "data.frame"`, the sheet is returned in R and no file is
 #' written. With a file extension, the sheet is written to the working directory as `name`
 #' followed by the extension, so `extension = ".xlsx"` writes `mcv_data_extraction.xlsx`
 #' unless you give another `name`.
+#'
+#' A file that already exists is replaced only with `overwrite = TRUE`.
 #'
 #' @return
 #' With `extension = "data.frame"`, a data frame with one column per input and
@@ -53,7 +58,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                                   type_of_measure = c("natural", "natural+converted"),
                                   name = "mcv_data_extraction",
                                   extension = c("data.frame", ".txt", ".csv", ".xlsx"),
-                                  verbose = TRUE
+                                  verbose = TRUE,
+                                  overwrite = FALSE
                                   ) {
   # case and surrounding spaces folded, a factor read by its label, NA, a vector or an empty
   # value refused on one line naming the argument (broad audit of 59f8bb0, hX-03 / hX-04:
@@ -65,6 +71,11 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   measure = .sheet_option(measure, "measure", eval(formals(data_extraction_sheet)$measure),
                           !missing(measure))
   verbose = .validate_flag_argument(verbose, "verbose")
+  # a file that exists is replaced only on request (tA-01 of the submission audit of 2.0.2)
+  overwrite = .validate_flag_argument(overwrite, "overwrite")
+  if (extension != "data.frame") {
+    .refuse_existing_file(paste0(name, extension), overwrite, "data_extraction_sheet")
+  }
   # A misspelt value used to fall through to the natural+converted sheet in silence,
   # while see_input_data() refuses the same string (audit 2026-09-13, P2-15).
   if (!is.character(type_of_measure) || is.na(type_of_measure) ||
@@ -368,8 +379,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              "paired_d_type")
   inf_paired_statistics = c(
   "whether the direction of the effect size generated from the paired t-tests should be flipped - logical",
-  "paired t-test value of the experimental/exposed group - numeric",
-  "paired t-test value of the non-experimental/non-exposed group - numeric",
+  paste("paired t-test value of the experimental/exposed group, of the follow-up minus the baseline",
+        "(SPSS prints the baseline minus the follow-up when the baseline is entered first, so change its sign)",
+        "- numeric"),
+  paste("paired t-test value of the non-experimental/non-exposed group, of the follow-up minus the baseline",
+        "(SPSS prints the baseline minus the follow-up when the baseline is entered first, so change its sign)",
+        "- numeric"),
 
   "whether the direction of the effect size generated from the paired t-test p-values should be flipped - logical",
   "p-value of the paired t-test value of the experimental/exposed group - numeric",
@@ -1063,29 +1078,36 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 #' @param name Name of the file to create, without its extension (default
 #'   `"mcv_input_data"`). It is ignored when `extension = "data.frame"`
 #' @param measure Effect size measure of the input data to list, `"all"` (the default),
-#'   `"d"`, `"g"`, `"md"`, `"or"`, `"rr"`, `"nnt"`, `"r"`, `"z"`, `"irr"`, `"logvr"` or
-#'   `"logcvr"`. The table is built from the hierarchy of `measure = "d"` and does not cover
-#'   the twelve other measures. These are the within-group measures (dw, gw, mdw), the
-#'   partial correlations (rp, zp), the hazard ratio, the risk difference and the
-#'   psychometric measures (prop, alpha, omega, icc, sem), for which
-#'   [data_extraction_sheet()] serves
-#' @param extension `"data.frame"` (default) returns the table in R. A file
-#'   extension, such as `".xlsx"`, `".csv"` or `".txt"`, writes the table to a file
-#'   of that format in the working directory. See Details.
+#'   `"d"`, `"g"`, `"md"`, `"or"`, `"rr"`, `"nnt"`, `"rd"`, `"r"`, `"z"`, `"irr"`, `"logvr"`
+#'   or `"logcvr"`
+#'
+#'   The table is built from the hierarchy of `measure = "d"`, so it does not list the
+#'   input data of the within-group measures (dw, gw, mdw), the partial correlations (rp,
+#'   zp), the hazard ratio and the psychometric measures (prop, alpha, omega, icc, sem).
+#'   [data_extraction_sheet()] gives their columns. The risk difference and the number
+#'   needed to treat have the same input data, so `"rd"` gives the table of `"nnt"`
+#' @param extension `"data.frame"` (the default) returns the table in R. `".xlsx"`,
+#'   `".csv"` or `".txt"` writes it to a file of that format in the working directory
+#'   (see Details)
 #' @param type_of_measure Input data to include. `"natural"` (the default) includes the input
 #'   data from which `measure` is estimated directly, and `"natural+converted"` also those
 #'   that metaConvert converts into `measure`. With `measure = "all"` every type of input
 #'   data is listed under both settings
-#' @param verbose Whether to print the location of the file created (default `TRUE`)
+#' @param verbose If `TRUE` (the default), the function prints the location of the file
+#'   it creates
+#' @param overwrite If `TRUE`, a file of the same name that already exists is replaced. By
+#'   default it is not, and the function stops with an error that names the file
 #'
 #' @details
-#' Each row of the table is one type of input data. The table is designed to be used with
-#' the tables at <https://metaconvert.org/input.html>. These give the exact combination of
-#' input data that each method requires.
+#' Each row of the table is one type of input data.
 #'
-#' A median with quartiles or a range, and an odds ratio without its standard error, are
-#' converted into every measure they give. For a single measure they are therefore listed
-#' only under `type_of_measure = "natural+converted"`.
+#' Use the table with the tables at <https://metaconvert.org/input.html>. These give the
+#' exact combination of input data that each method requires.
+#'
+#' A median with quartiles or a range, and an odds ratio without its standard error, give
+#' every measure through a conversion, so the table gives them no natural measure. For a
+#' single measure they are therefore listed only under
+#' `type_of_measure = "natural+converted"`.
 #'
 #' ## Extension
 #' With the default `extension = "data.frame"`, the table is returned in R and no file is
@@ -1093,16 +1115,23 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 #' followed by the extension, so `extension = ".xlsx"` writes `mcv_input_data.xlsx` unless
 #' you give another `name`.
 #'
+#' A file that already exists is replaced only with `overwrite = TRUE`.
+#'
 #' @return
-#' With `extension = "data.frame"`, a data frame with one row per type of input
-#' data, giving its name in the hierarchy (`hierarch_name`, the name to use in the
-#' `hierarchy` argument of [convert_df()]), a description (`name_input_data`), the
-#' card of <https://metaconvert.org/input.html> that lists it
-#' (`list_input_data`), the R function that uses it (`corresponding_R_function`),
-#' the measures it estimates directly or by conversion
-#' (`natural_effect_size_measure`, `converted_effect_size_measure`) and whether it
-#' is adjusted input data (`adjusted_input_data`). With another extension, the
-#' table is written to a file in the working directory.
+#' With `extension = "data.frame"`, a data frame with one row per type of input data and
+#' these columns
+#'
+#' | Column | Content |
+#' |---|---|
+#' | `hierarch_name` | Name of the method in the hierarchy (the name to use in the `hierarchy` argument of [convert_df()]) |
+#' | `name_input_data` | Description of the input data |
+#' | `list_input_data` | Card of <https://metaconvert.org/input.html> that lists it |
+#' | `corresponding_R_function` | R function that uses it |
+#' | `natural_effect_size_measure` | Measures it estimates directly |
+#' | `converted_effect_size_measure` | Measures it gives by conversion |
+#' | `adjusted_input_data` | Whether it is adjusted input data |
+#'
+#' With another extension, the table is written to a file in the working directory.
 #'
 #' @md
 #'
@@ -1110,12 +1139,13 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 #'
 #' @examples
 #' see_input_data(measure = "md", extension = "data.frame")
-see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
+see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt", "rd",
                                             "r", "z", "logvr", "logcvr", "irr"),
                           type_of_measure = c("natural", "natural+converted"),
                           name = "mcv_input_data",
                           extension = c("data.frame", ".txt", ".csv", ".xlsx"),
-                          verbose = TRUE) {
+                          verbose = TRUE,
+                          overwrite = FALSE) {
 
   # folded and checked as in data_extraction_sheet() (hX-03 / hX-04)
   type_of_measure = .sheet_option(type_of_measure, "type_of_measure",
@@ -1128,7 +1158,9 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
   # The switch() blocks below have no default, so an unmatched value silently produced a
   # NULL 'dat' and the subsequent order() failed with "argument 1 is not a vector". The
   # measures this table does not cover are rejected here, by name, instead.
-  supported_measures = c("all", "d", "g", "md", "or", "rr", "nnt",
+  # "rd" has the hierarchy of "nnt" in convert_df(), so it lists the same input data (zA-60 of
+  # the documentation audit of 2.0.2, decided by the maintainer on 2026-12-09)
+  supported_measures = c("all", "d", "g", "md", "or", "rr", "nnt", "rd",
                          "r", "z", "Z", "logvr", "logcvr", "irr")
   if (!measure %in% supported_measures) {
     # The message used to enumerate the uncovered measures by name, and the
@@ -1141,8 +1173,13 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
          "values are ", paste0("\"", setdiff(supported_measures, "Z"), "\"", collapse = ", "),
          ". This table is built from the measure = d hierarchy, so the remaining ",
          "metaConvert measures - the within-group and partial-correlation families, ",
-         "the hazard ratio, the risk difference and the psychometric measures - are ",
+         "the hazard ratio and the psychometric measures - are ",
          "not covered by it; use data_extraction_sheet() for those.", call. = FALSE)
+  }
+  # a file that exists is replaced only on request (tA-01 of the submission audit of 2.0.2)
+  overwrite = .validate_flag_argument(overwrite, "overwrite")
+  if (extension != "data.frame") {
+    .refuse_existing_file(paste0(name, extension), overwrite, "see_input_data")
   }
 
   hier_list = convert_df(df.haza[1, ], measure = "d", verbose=FALSE)
@@ -1761,7 +1798,8 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                  "md" = subset(dat, .has_code(.both, "MD")),
                  "or" = subset(dat, .has_code(.both, "OR")),
                  "rr" = subset(dat, .has_code(.both, "RR")),
-                 "nnt" = subset(dat, .has_code(.both, "NNT")),
+                 "nnt" = ,
+                 "rd" = subset(dat, .has_code(.both, "NNT")),
                  "r" = subset(dat, .has_code(.both, "R")),
                  "z" = ,
                  "Z" = subset(dat, .has_code(.both, "Z")),
@@ -1777,7 +1815,8 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                  "md" = subset(dat, .has_code(dat[, 5], "MD")),
                  "or" = subset(dat, .has_code(dat[, 5], "OR")),
                  "rr" = subset(dat, .has_code(dat[, 5], "RR")),
-                 "nnt" = subset(dat, .has_code(dat[, 5], "NNT")),
+                 "nnt" = ,
+                 "rd" = subset(dat, .has_code(dat[, 5], "NNT")),
                  "r" = subset(dat, .has_code(dat[, 5], "R")),
                  "z" = ,
                  "Z" = subset(dat, .has_code(dat[, 5], "Z")),
@@ -1819,6 +1858,27 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                          "\n\n Good luck with your research!"))
     }
   }
+}
+
+# The file written by data_extraction_sheet(), see_input_data() and compare_df(output = "xlsx"):
+# an existing file is replaced only with overwrite = TRUE (tA-01 of the submission audit of 2.0.2,
+# decided by the maintainer on 2026-12-08). They replaced it without a word, as rio::export() and
+# compareDF do. The check comes before anything is computed, so a refused call writes nothing.
+.refuse_existing_file <- function(path, overwrite, fn) {
+  if (!overwrite && file.exists(path)) {
+    stop(fn, "(): the file '", path, "' already exists. Use overwrite = TRUE to replace it.",
+         call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# The path a file writer shows in its message: a full path (a drive letter, a leading slash or
+# backslash, or a tilde) as the user gave it, a relative one after the working directory. The
+# message of compare_df(output = "xlsx") put getwd() before a full path, which named a file
+# that does not exist (preparation of 2.0.3 for CRAN, the maintainer's request of 2026-12-10).
+.shown_path <- function(path) {
+  full <- grepl("^([A-Za-z]:|/|~)", path) || startsWith(path, "\\")
+  if (full) path else paste0(getwd(), "/", path)
 }
 
 # The choice options of data_extraction_sheet() and see_input_data() (broad audit of 59f8bb0,

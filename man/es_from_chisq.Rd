@@ -11,8 +11,6 @@ es_from_chisq(
   n_exp,
   yates_chisq = FALSE,
   reverse_chisq,
-  .caller = "es_from_chisq",
-  .info = "chisq",
   n_nexp,
   n_controls
 )
@@ -21,21 +19,20 @@ es_from_chisq(
 \item{chisq}{Chi-square statistic, with one degree of freedom}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls}
 
 \item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{yates_chisq}{Whether the chi-square used the Yates continuity correction, one
-logical value or one per row. Missing values are read as \code{FALSE}}
+logical value or one per row. Missing values count as \code{FALSE}}
 
 \item{reverse_chisq}{If \code{TRUE}, the association is negative, with fewer events among the
 exposed than their share of the sample. A chi-square has no sign, so this flag gives
 the direction (see Details)}
-
-\item{.caller, .info}{For internal use. Leave them at their defaults}
 
 \item{n_nexp}{Number of participants in the non-exposed group}
 
@@ -47,8 +44,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -61,14 +58,15 @@ input used.
 }
 }
 \description{
-Convert a chi-square statistic
+Converts a chi-square statistic into a phi coefficient, then computes the effect sizes as
+\code{\link[=es_from_phi]{es_from_phi()}} does
 }
 \details{
 The function converts the chi-square into a phi coefficient (Lipsey and Wilson, 2001),
 then computes the effect sizes as \code{\link[=es_from_phi]{es_from_phi()}}
 \deqn{phi = \sqrt{\frac{chisq}{n\_sample}}}
 
-With \code{yates_chisq = TRUE}, the chi-square is read as Yates-corrected when the 2x2 table
+With \code{yates_chisq = TRUE}, the chi-square is taken as Yates-corrected when the 2x2 table
 is rebuilt.
 \subsection{Direction}{
 
@@ -82,10 +80,11 @@ then used, and its effect sizes are reported as they are.
 With balanced margins the two tables mirror each other, and this equals flipping the
 effect sizes. With unequal margins it does not.
 
-For example, with \code{n_exp = 50} and \code{n_cases = 80}, \code{chisq = 40.1} with
-\code{reverse_chisq = TRUE} rebuilds the table (1, 49, 79, 71), with an OR of 0.018. Flipping
-the positive table (39, 11, 41, 109) would give 0.106, as if the group of 50 had 78\%
-events rather than 2\%.
+For example, with \code{n_sample = 200}, \code{n_exp = 50} and \code{n_cases = 80}, \code{chisq = 40.1} with
+\code{reverse_chisq = TRUE} rebuilds the table with 1 case and 49 controls among the exposed
+(79 and 71 among the non-exposed), an OR of 0.018. Flipping the positive table (39 and 11
+among the exposed, 41 and 109 among the non-exposed) would give 0.106, as if the group of
+50 had 78\% events rather than 2\%.
 
 A signed phi, \code{phi = -sqrt(chisq / n_sample)}, entered with the same margins in
 \code{\link[=es_from_phi]{es_from_phi()}}, gives the same table.

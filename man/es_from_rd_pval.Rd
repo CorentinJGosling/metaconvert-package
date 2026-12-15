@@ -17,9 +17,10 @@ es_from_rd_pval(
 )
 }
 \arguments{
-\item{rd}{Risk difference, computed as the risk of the non-exposed group minus that of
-the exposed group so that a protective effect gives a positive number needed to treat
-(NNT = 1/RD)}
+\item{rd}{Risk difference, entered as the risk of the non-exposed group minus that of the
+exposed group so that a protective effect gives a positive number needed to treat
+(NNT = 1/RD). An RD of the exposed group minus the non-exposed group is entered with
+its sign changed (see Details of \code{\link[=es_from_rd_se]{es_from_rd_se()}})}
 
 \item{rd_pval}{P-value of the risk difference}
 
@@ -44,8 +45,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RD\cr
@@ -57,7 +58,8 @@ input used.
 }
 }
 \description{
-Convert a risk difference and its p-value
+Computes the standard error of a risk difference from its p-value, then the effect sizes
+as \code{\link[=es_from_rd_se]{es_from_rd_se()}} does
 }
 \details{
 The function computes the standard error of the risk difference from its p-value

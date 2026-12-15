@@ -12,7 +12,7 @@ reliability_change_score(reliability, r_pre_post)
 \item{r_pre_post}{Pre-post correlation of the observed scores}
 }
 \value{
-A data.frame containing the change-score reliability (\code{rel_change}).
+A data frame with the reliability of the change score (\code{rel_change})
 }
 \description{
 Computes the reliability of a change score from the reliability of one occasion and the
@@ -22,7 +22,7 @@ with this reliability, not with that of one occasion (see \code{\link[=es_disatt
 \details{
 The formula assumes equal variances and equal reliabilities at the two occasions (Lord,
 1963, and Cronbach and Furby, 1970)
-\deqn{rel_{change} = \frac{rel - r_{12}}{1 - r_{12}}}
+\deqn{rel_{change} = \frac{rel - r_{12}}{1 - r_{12}}}{rel_change = (rel - r_12) / (1 - r_12)}
 
 It is a special case of the general formula of Lord (1963). When the variances or the
 reliabilities of the two occasions differ much, use the general formula.

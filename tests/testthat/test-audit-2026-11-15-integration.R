@@ -30,8 +30,11 @@ test_that("H-C5-2: pool_arms() reads its numeric columns with the reading of .ch
 test_that("H-C6-1 (jE-04 on ?convert_df): d_ppc1 and d_ppc2 of Morris (2008) only under pre_post_to_smd = 'bonett'", {
   x <- paste(.int_src("R", "main_convert_df.R"), collapse = "\n")
   expect_false(grepl("`pool_sd = FALSE` is the \\eqn{d_{ppc1}}", x, fixed = TRUE))
-  expect_true(grepl("Under `pre_post_to_smd = \"bonett\"` it is the \\eqn{d_{ppc1}} of Morris (2008)", x, fixed = TRUE))
-  expect_true(grepl("Under `\"bonett\"` it is his\n#' \\eqn{d_{ppc2}}", x, fixed = TRUE))
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zA-22 and zA-31): the two sentences say "this is",
+  # the formulas carry a console form, and they are read on the joined roxygen lines
+  flat <- gsub("\\s+", " ", gsub("\n#'\\s?", " ", x))
+  expect_true(grepl("Under `pre_post_to_smd = \"bonett\"`, this is the \\eqn{d_{ppc1}}{d_ppc1} of Morris (2008)", flat, fixed = TRUE))
+  expect_true(grepl("Under `\"bonett\"`, this is the \\eqn{d_{ppc2}}{d_ppc2} of Morris (2008)", flat, fixed = TRUE))
 })
 
 test_that("H-C6-2 and H-C3-1 (jD-08, jD-10): the README and the Tutorial vignette describe what the calls return", {

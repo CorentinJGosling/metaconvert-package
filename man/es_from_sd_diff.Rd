@@ -14,9 +14,10 @@ es_from_sd_diff(sd_diff, loa_lo, loa_up, n_sample, sem_to_es = "log")
 \item{n_sample}{Number of participants the SEM was estimated on}
 
 \item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
-\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
-\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
+\eqn{\ln(SEM) + 1/(2\,df)}{ln(SEM) + 1/(2 df)} with variance
+\eqn{1/(2\,df)}{1/(2 df)}, as \code{"SDLN"} in metafor at \eqn{df = n - 1}. \code{"raw"} is the
+SEM itself with the standard error \eqn{SEM/\sqrt{2\,df}}{SEM/sqrt(2 df)}, kept to
+reproduce pools computed on the raw scale}
 }
 \value{
 As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used = "sd_diff"}, \code{sem_basis = "test_retest"} and
@@ -25,14 +26,16 @@ As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used = "sd_diff"},
 \description{
 Converts the SD of the differences between two occasions into the consistency SEM (de
 Vet et al., 2006)
-\deqn{SEM = \frac{SD_{diff}}{\sqrt{2}}}
+\deqn{SEM = \frac{SD_{diff}}{\sqrt{2}}}{SEM = SD_diff / sqrt(2)}
 }
 \details{
-When only the 95\% limits of agreement are reported, \eqn{SD_{diff}} is recovered as
-\eqn{(LoA_{up} - LoA_{lo}) / (2 \times 1.96)}. The centre of the limits, the mean
-difference, is the systematic bias between occasions and does not enter the SEM.
+When only the 95\% limits of agreement are reported, \eqn{SD_{diff}}{SD_diff} is recovered
+as \eqn{(LoA_{up} - LoA_{lo}) / (2 \times 1.96)}{(LoA_up - LoA_lo) / (2 x 1.96)}. The
+centre of the limits (the mean difference) is the systematic bias between occasions, and
+it does not enter the SEM.
 
-With two occasions, \eqn{df = n - 1} whatever \code{sem_df} says.
+With two occasions the degrees of freedom are n - 1, and the \code{sem_df} argument of
+\code{\link[=convert_df]{convert_df()}} does not change them
 }
 \examples{
 es_from_sd_diff(sd_diff = 3.0, n_sample = 80)

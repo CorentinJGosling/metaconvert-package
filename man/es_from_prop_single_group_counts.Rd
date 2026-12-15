@@ -25,15 +25,16 @@ es_from_prop_single_group_counts(
 The same output as \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}}
 }
 \description{
-Convert the number of cases and the size of a single group
+Computes the proportion of a single group from its numbers of cases and participants,
+then the effect sizes as \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}} does
 }
 \details{
 The function computes the proportion from the numbers of cases and participants, then
 the effect sizes as \code{\link[=es_from_prop_single_group]{es_from_prop_single_group()}}
 \deqn{prop = \frac{n\_cases}{n\_sample}}
 
-A row with \code{n_cases} above \code{n_sample} has both values set to \code{NA} with a warning, without
-stopping the run.
+A row with \code{n_cases} above \code{n_sample} has both values set to \code{NA} (with a warning), and
+the other rows are computed.
 }
 \examples{
 es_from_prop_single_group_counts(n_cases = 25, n_sample = 100)

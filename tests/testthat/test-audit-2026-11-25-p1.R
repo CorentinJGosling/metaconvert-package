@@ -111,8 +111,10 @@ test_that("dD-01: the correlation of the rescaling is printed with the decimals 
   sc <- function(x) signif(-2 / 1.23 * sqrt(2 * (1 - x)), 4)
   expect_equal(sc(0.99486), v)
   expect_false(sc(0.9949) == v)
-  d <- data.frame(n_exp = 40, n_nexp = 40, pre_post_to_smd = "morris_dz", mean_exp = 95, mean_sd_exp = 12.13,
-                  mean_nexp = 85, mean_sd_nexp = 12.13, mean_change_exp = -2, mean_change_sd_exp = 1.23,
+  # (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair and no correlation, so the endpoint
+  # enters as its Cohen's d, (95 - 85) / 12.13 = 0.8244)
+  d <- data.frame(n_exp = 40, n_nexp = 40, pre_post_to_smd = "morris_dz", cohen_d = 0.8244, mean_sd_exp = 12.13,
+                  mean_sd_nexp = 12.13, mean_change_exp = -2, mean_change_sd_exp = 1.23,
                   mean_change_nexp = 0, mean_change_sd_nexp = 1.23, mean_pre_sd_exp = 12.13, mean_pre_sd_nexp = 12.13)
   f <- .p1_f(d, "d")
   expect_match(f, sprintf("with the pre-post correlation of the row (0.99486): %s and 0.8244", v), fixed = TRUE)
@@ -154,9 +156,12 @@ test_that("dD-04: the change route is brought to the SD of the scores group by g
   # 300 per group, baseline SDs 10.35 / 10.92, endpoints 59.74 (10.97) / 49.62 (10.89): d 0.926. Changes 10.04
   # (SD 5.9: own r (10.35^2 + 10.97^2 - 5.9^2) / (2 x 10.35 x 10.97) = 0.848, inside the band) and -0.03 (SD
   # 0.75: own r 0.9976, above it). The exposed group with its r, the other as it stands:
-  # 10.04 / 5.9 x sqrt(2 x 0.152) - (-0.03 / 0.75) = 0.98, 0.6 times the chance sqrt(2 / 300): no message
+  # 10.04 / 5.9 x sqrt(2 x 0.152) - (-0.03 / 0.75) = 0.98, 0.6 times the chance sqrt(2 / 300): no message.
+  # Re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair and no correlation (f2 with its means
+  # is named on its md, 20.11 against 10.12, without the correlation of either group, and f3 with its means is silent,
+  # a cost the maintainer is asked about), so the endpoint enters as its Cohen's d 0.93
   d <- data.frame(n_exp = 300, n_nexp = 300, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 10.35, mean_pre_sd_nexp = 10.92,
-                  mean_exp = 59.74, mean_sd_exp = 10.97, mean_nexp = 49.62, mean_sd_nexp = 10.89,
+                  cohen_d = 0.93, mean_sd_exp = 10.97, mean_sd_nexp = 10.89,
                   mean_change_exp = 10.04, mean_change_sd_exp = 5.9, mean_change_nexp = -0.03, mean_change_sd_nexp = 0.75)
   re <- (10.35^2 + 10.97^2 - 5.9^2) / (2 * 10.35 * 10.97)
   rn <- (10.92^2 + 10.89^2 - 0.75^2) / (2 * 10.92 * 10.89)

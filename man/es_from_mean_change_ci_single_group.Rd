@@ -29,19 +29,20 @@ es_from_mean_change_ci_single_group(
 \item{r_pre_post_exp}{Correlation between the baseline and follow-up scores of the
 group, 0.8 when missing}
 
-\item{max_asymmetry}{Tolerance for the asymmetry of a reported 95\% CI, the difference
-between its two half-widths in percent of their mean (default 10). A larger asymmetry
-raises a warning and does not change the computation}
+\item{max_asymmetry}{Largest asymmetry of a reported 95\% CI, in percent (default 10). A
+larger asymmetry raises a warning and does not change the computation (the asymmetry is
+the difference between the two half-widths, in percent of their mean)}
 
 \item{smd_to_cor}{Formula that converts a standardized mean difference into a
 correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
@@ -54,8 +55,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 The within-group SMDs (Dw, Gw) are in the \code{d} and \code{g} columns, and the within-group
 mean difference, when it can be computed, in the \code{mdw} columns

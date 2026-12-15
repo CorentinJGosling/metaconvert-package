@@ -32,14 +32,14 @@ standardized mean difference, \code{"viechtbauer"} (the default), \code{"cooper"
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
 value given under another formula is ignored (with a warning)}
 
-\item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
-describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is not used,
-with a warning}
+\item{unit_increase_iv}{Increase in the independent variable that Cohen's d describes, in
+the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"} (see
+\code{\link[=es_from_pearson_r]{es_from_pearson_r()}}), and a value given under another formula is ignored (with a
+warning)}
 
-\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
-or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
-its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
+\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) for the raw units of the independent variable or \code{"sd"} for its SDs.
+It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{reverse_spearman_r}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -48,8 +48,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr
@@ -76,9 +76,9 @@ variance of a Spearman rho carries a factor \eqn{(1 + r_s^2 / 2)} that the Pears
 lacks (Bonett and Wright, 2000), and without it the standard error would be too small
 \deqn{r_p\_se = \sqrt{\left(\frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right)\right)^2 \times \left(1 + \frac{r_s^2}{2}\right)\frac{(1 - r_s^2)^2}{n - 1}}}{r_p_se = sqrt((pi/3 cos(pi/6 r_s))^2 (1 + r_s^2/2) (1 - r_s^2)^2/(n - 1))}
 
-The standard error of Fisher's z comes from the delta method too. It carries the variance
-Bonett and Wright (2000) give for the Fisher z of a Spearman rho,
-\eqn{(1 + r_s^2 / 2) / (n - 3)}, over to the z of \eqn{r_p}
+Bonett and Wright (2000) give the variance \eqn{(1 + r_s^2 / 2) / (n - 3)} for the
+Fisher's z of a Spearman rho. The delta method carries this variance over to the Fisher's
+z of \eqn{r_p}
 \deqn{z\_se = \frac{\pi}{3} \cos\left(\frac{\pi}{6} r_s\right) \frac{1 - r_s^2}{1 - r_p^2} \sqrt{\frac{1 + r_s^2 / 2}{n - 3}}}{z_se = (pi/3) cos(pi/6 r_s) (1 - r_s^2)/(1 - r_p^2) sqrt((1 + r_s^2/2)/(n - 3))}
 
 As for a Pearson correlation, the r scale uses \eqn{n - 1} and the z scale \eqn{n - 3}.

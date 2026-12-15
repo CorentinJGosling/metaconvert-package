@@ -25,14 +25,14 @@ es_from_rr_pval(
 
 \item{rr_pval}{P-value of the risk ratio}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
-\code{rr_to_or = "grant"}, the risk difference and the NNT}
+\item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
+columns). It is needed by \code{rr_to_or = "grant"}, the risk difference and the NNT}
 
-\item{n_exp}{Number of participants in the exposed group, needed by \code{rr_to_or =
-"dipietrantonj"} (see also \code{n_cases})}
+\item{n_exp}{Number of participants in the exposed group. With \code{n_nexp} and \code{n_cases} or
+\code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve the 2x2 table exactly, and
+\code{rr_to_or = "dipietrantonj"} needs it}
 
-\item{n_nexp}{Number of participants in the non-exposed group, needed by \code{rr_to_or
-= "dipietrantonj"} (see also \code{n_cases})}
+\item{n_nexp}{Number of participants in the non-exposed group (see \code{n_exp})}
 
 \item{n_cases}{Number of cases (participants with the event) in the two groups together.
 With \code{n_controls}, or with \code{n_exp}, \code{n_nexp} and one of the two, it
@@ -47,16 +47,17 @@ together (see \code{n_cases})}
 \item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RR\cr
@@ -69,7 +70,8 @@ input used.
 }
 }
 \description{
-Convert a risk ratio and its p-value
+Computes the standard error of the log risk ratio from its p-value, then the effect sizes
+as \code{\link[=es_from_rr_se]{es_from_rr_se()}} does
 }
 \details{
 The function computes the standard error of the log risk ratio from its p-value

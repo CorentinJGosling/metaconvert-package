@@ -14,23 +14,27 @@ Haza B, Gosling CJ, Ciminaghi F, Conty L & Pinabiaux C (2024). Research Review: 
 df.haza
 }
 \description{
-Dataset of a meta-analysis exploring the specificity of social functioning of children with ADHD (compared to healthy controls) in case-control studies.
-Most of its columns use the names of \code{\link{data_extraction_sheet}()}, so it can be passed directly to \code{\link{convert_df}()}.
-This dataset contains
-\enumerate{
-  \item several effect sizes coming from the same participants (due to the completion of multiple outcomes).
-  \item several effect sizes coming from the same study (due to the presence of multiple subgroups).
-  \item overlapping information for the same comparison.
-  \item several types of input data from which a standardized mean difference can be estimated or converted.
-}
+Dataset of a meta-analysis on the specificity of the social functioning of children with
+ADHD (compared with healthy controls) in case-control studies. Most of its columns use the
+names of \code{\link{data_extraction_sheet}()}, so it can be passed directly to
+\code{\link{convert_df}()}.
 }
 \details{
+The dataset contains
+\enumerate{
+  \item several effect sizes from participants who completed several outcomes
+  \item several effect sizes from one study with several subgroups
+  \item overlapping information for one comparison
+  \item several types of input data that give a standardized mean difference
+}
+
 The input checks of \code{\link{convert_df}()} flag three rows of this dataset as
-invalid. In row 51, the chi-square, entered with \code{reverse_chisq = TRUE}, is
-larger than a negative association allows with the margins of its table. In row 78,
-and in row 147, which repeats it, one group has a standard deviation of zero
-(\code{ancova_mean_sd_nexp}). Several columns also hold statistics that carry no sign
-(F, chi-square, p-values), so \code{convert_df()} reminds you, with a warning, to set
+invalid. In row 51 the chi-square (entered with \code{reverse_chisq = TRUE}) is larger
+than a negative association allows with the margins of its table.
+
+Row 147 repeats row 78, and in both one group has a standard deviation of zero
+(\code{ancova_mean_sd_nexp}). Several columns also contain statistics that carry no sign
+(F, chi-square, p-values), and a warning of \code{\link{convert_df}()} reminds you to set
 their direction with the \code{reverse_*} columns.
 }
 \keyword{datasets}

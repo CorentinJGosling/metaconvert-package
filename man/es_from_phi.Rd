@@ -14,8 +14,9 @@ es_from_phi(phi, n_cases, n_exp, n_sample, reverse_phi, n_nexp, n_controls)
 \item{n_exp}{Number of participants in the exposed group}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls}
 
 \item{reverse_phi}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
@@ -29,8 +30,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -43,7 +44,8 @@ input used.
 }
 }
 \description{
-Convert a phi coefficient
+Rebuilds the 2x2 table from a phi coefficient and the margins of the table, then computes
+the effect sizes as \code{\link[=es_from_2x2]{es_from_2x2()}} does
 }
 \details{
 The function rebuilds the 2x2 table from the phi coefficient and the margins (Viechtbauer,
@@ -52,21 +54,21 @@ ratio (RR), risk difference (RD) and number needed to treat (NNT) come from that
 
 The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come from the rebuilt
 table too, so R and Z are tetrachoric correlations, not the phi coefficient. The
-tetrachoric correlation needs the suggested package mvtnorm, and without it R and Z are
-\code{NA} with a message.
+tetrachoric correlation needs the suggested package mvtnorm. Without it, R and Z are \code{NA}
+(with a message).
 \subsection{Without the margins}{
 
 The table cannot be rebuilt without one group size, one of \code{n_cases} and \code{n_controls}, and
-the total of the table. The phi coefficient is then read as a Pearson correlation and
+the total of the table. The phi coefficient is then taken as a Pearson correlation and
 passed to \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}
 \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 
-D and G then come from R as in \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}, with the groups read as balanced.
+D and G then come from R as in \code{\link[=es_from_pearson_r]{es_from_pearson_r()}}, with the groups taken as balanced.
 The OR, RR, RD and NNT are \code{NA}.
 
 With the margins, a phi coefficient outside the range they allow describes no table and
 gives no effect size. A margin of 0 (no cases, no controls or an empty group) leaves no
-association to measure, so the row gives no effect size and a warning names it.
+association to measure, so the row gives no effect size (with a warning).
 }
 }
 \examples{

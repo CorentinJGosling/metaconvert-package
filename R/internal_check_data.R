@@ -226,14 +226,6 @@
     # multi-arm trial pooling
     "pool_side"
   )
-  # res = data.frame(Comment = rep("N/A", 5))
-  # res[, c(expected_cols)] <- NA
-  # res$study_id = paste("study ", 1:5)
-  # res$author = c("Bern", "Smith", "Jonh", "Doe", "Bakari")
-  # res$year = c(2018, 2011, 2023, 2001, 2015)
-  # res$factor = "Early Intensive Behavioral Intervention"
-  # res$outcome = "Vineland-III"
-  # rio::export(res, "C:/Users/Corentin Gosling/drive_gmail/Recherche/es.utils/web/background/extraction_sheet.xlsx", overwrite=TRUE)
 
   expected_cols_type <- ifelse(grepl("study_id", expected_cols, fixed = TRUE) |
     grepl("info_expected", expected_cols, fixed = TRUE) |

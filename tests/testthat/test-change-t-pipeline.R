@@ -323,15 +323,15 @@ test_that("the pre-post correlation: the note of a default r, its absence when r
                     .r_consuming_columns()))
 })
 
-test_that("a value entered beside the t: the note on r under cooper with a default r, none under morris_dz", {
+test_that("a value entered beside the t: not compared at a default r under cooper, compared under morris_dz and with r entered", {
   d <- data.frame(study_id = "u", n_exp = 40, n_nexp = 40, student_t_change = 2.2,
                   user_es_crude = 1.6, user_se_crude = 0.25, user_es_original_measure_crude = "g")
-  note <- "(r-sensitive: depends on the default r_pre_post - re-check with the true pre-post correlation)"
+  # (re-pinned by eA2 of 2.0.3: a value of no known plan on a row whose routes the checks read by group is read by the
+  # vote, which does not pair it with a route at the imputed correlation, the rule of a row of two plans decided on
+  # 2026-11-23. Before, the value and the t were the two ends of the row and were compared at the default r with the
+  # note on r. A question to the maintainer, the answers to lot 1 of 2.0.3)
   f1 <- .cp_flags(.cp_run(d, "g")$s)
-  hit1 <- grep("^\\[DISCORDANT\\] (Zero CI overlap|Large min-max difference)", f1, value = TRUE)
-  expect_length(hit1, 2L)
-  expect_true(all(grepl(note, hit1, fixed = TRUE)))
-  expect_true(all(grepl("student_t_change", hit1, fixed = TRUE)))
+  expect_false(any(grepl("^\\[DISCORDANT\\] (Zero CI overlap|Large min-max difference)", f1)))
   # under the SD of the change the route reads no correlation: the same checks, no note
   f2 <- .cp_flags(.cp_run(d, "g", pre_post_to_smd = "morris_dz")$s)
   hit2 <- grep("^\\[DISCORDANT\\] (Zero CI overlap|Large min-max difference)", f2, value = TRUE)

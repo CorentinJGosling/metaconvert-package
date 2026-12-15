@@ -117,17 +117,27 @@ test_that("fD-01: a mean against a median route is read with the chance gap of t
 test_that("fD-07: E14 reads the gap at 2.58 below 40 participants in all, at 3.29 beyond", {
   expect_equal(.default_flag_options()$estimand_gap_z_small, 2.58)
   expect_equal(.default_flag_options()$estimand_gap_small_n, 40)
-  # 15 / 15, endpoint d 1 (12 against 10, SD 2), change d -0.07 (baseline 12.14 against 10): a gap of
-  # 1.07, 1.07 / sqrt(2 / 15) = 2.93 SEs of a baseline difference
-  d <- data.frame(study_id = "s", n_exp = 15, n_nexp = 15, mean_exp = 12, mean_nexp = 10, mean_sd_exp = 2,
-                  mean_sd_nexp = 2, mean_pre_exp = 12.14, mean_pre_nexp = 10, mean_pre_sd_exp = 2,
+  # 15 / 15, endpoint d 1 (12.01 against 10.01, SD 2), change d -0.07 (baseline 12.15 against 10.01). Since 2.0.3 E14
+  # reads the pair on the mean difference (eB3, decided by the maintainer on 2026-12-07): the endpoint md 2 and the
+  # change md -0.14 differ by the baseline difference 2.14, 2.13 once the rounding of the two printed baseline means is
+  # taken off (1a), 2.13 / sqrt(8 / 15) = 2.92 SEs of a baseline difference, a Welch t on 28 df whose normal equivalent
+  # 2.70 is above 2.58 (re-pinned: the row had integer means 12 and 10, whose rounding of 0.5 each now leaves the gap
+  # within chance; the message gives the md and the gap beyond the rounding)
+  d <- data.frame(study_id = "s", n_exp = 15, n_nexp = 15, mean_exp = 12.01, mean_nexp = 10.01, mean_sd_exp = 2,
+                  mean_sd_nexp = 2, mean_pre_exp = 12.15, mean_pre_nexp = 10.01, mean_pre_sd_exp = 2,
                   mean_pre_sd_nexp = 2, r_pre_post_exp = 0.7, r_pre_post_nexp = 0.7)
+  t15 <- 2.13 / sqrt(8 / 15)
+  expect_gt(qnorm(pt(t15, 28, lower.tail = FALSE), lower.tail = FALSE), 2.58)
   f <- .m1_f(d, "d")
-  expect_match(f, sprintf("Endpoint and change estimates differ beyond chance: d = -0.07 (means_sd_pre_post) and 1 (means_sd), a difference of 1.07, %s times",
-                          round(1.07 / sqrt(2 / 15), 1)), fixed = TRUE)
+  expect_match(f, sprintf("Endpoint and change estimates differ beyond chance: d = -0.07 (means_sd_pre_post) and 1 (means_sd), md = -0.14 and 2, a difference of 2.14 (2.13 beyond the rounding of the printed values), %s times",
+                          round(t15, 1)), fixed = TRUE)
   for (w in .m1_four) expect_false(grepl(w, f, fixed = TRUE), info = w)
-  # the same 2.93 SEs at 25 / 25 (N = 50): below 3.29, nothing
-  d25 <- transform(d, n_exp = 25, n_nexp = 25, mean_pre_exp = 12 - 2 * (1 - 2.93 * sqrt(2 / 25)))
+  # about the same gap at 25 / 25 (N = 50): (11.68 - 10.01 - 0.01) / sqrt(8 / 25) = 2.93, normal equivalent 2.80,
+  # below 3.29: nothing
+  d25 <- transform(d, n_exp = 25, n_nexp = 25, mean_pre_exp = 11.68)
+  t25 <- 1.66 / sqrt(8 / 25)
+  expect_lt(qnorm(pt(t25, 48, lower.tail = FALSE), lower.tail = FALSE), 3.29)
+  expect_gt(qnorm(pt(t25, 48, lower.tail = FALSE), lower.tail = FALSE), 2.58)
   f25 <- .m1_f(d25, "d")
   for (w in c(.m1_four, "differ beyond chance")) expect_false(grepl(w, f25, fixed = TRUE), info = w)
   # the option: 3.29 at every size silences the small trial
@@ -140,25 +150,36 @@ test_that("fD-07: E14 reads the gap at 2.58 below 40 participants in all, at 3.2
 
 test_that("fD-06: a value the user entered that a route gives back at its printing takes the plan of that route", {
   # 9 / 16, the review printed the endpoint g 1.60 [0.67, 2.53], which the endpoint means give back
-  # (1.600); the pre/post means give 2.189: the pair is the pair endpoint / pre-post, 0.589 apart,
-  # 1.4 times the chance of a baseline difference (0.417): no message
+  # (1.600); the pre/post means give 2.189 at the correlation entered (0.8): the value is represented by the
+  # endpoint route, and the endpoint and the pre/post means agree on their mean differences: no message
   d <- data.frame(study_id = "u", n_exp = 9, n_nexp = 16, mean_exp = 64.3, mean_nexp = 49.7, mean_sd_exp = 9.4,
                   mean_sd_nexp = 8.5, mean_pre_exp = 50.8, mean_pre_nexp = 47.5, mean_pre_sd_exp = 5.1,
                   mean_pre_sd_nexp = 10.4, user_es_crude = 1.60, user_ci_lo_crude = 0.67, user_ci_up_crude = 2.53,
-                  user_es_original_measure_crude = "g")
+                  user_es_original_measure_crude = "g", r_pre_post_exp = 0.8, r_pre_post_nexp = 0.8)
   f <- .m1_f(d, "g")
   for (w in c(.m1_four, "differ beyond chance")) expect_false(grepl(w, f, fixed = TRUE), info = w)
-  # a printed value no route gives back keeps the four checks (2.60 for 1.60): High dispersion
+  # a printed value no route gives back (2.9 [1.97, 3.83]) has no plan: since 2.0.3 the row is read in two plans
+  # whatever its ends (eA2, decided by the maintainer on 2026-12-07), so the value is read against each plan and
+  # named with its nearest pair, here the change estimate (re-pinned: the row was read as one plan and the value
+  # was in a "High dispersion" of the three estimates)
   f2 <- .m1_f(transform(d, user_es_crude = 2.9, user_ci_lo_crude = 1.97, user_ci_up_crude = 3.83), "g")
   expect_false(grepl("differ beyond chance", f2, fixed = TRUE))
-  expect_true(any(vapply(.m1_four, function(w) grepl(w, f2, fixed = TRUE), logical(1))))
-  # a value stored 1.6 was printed 1.60 at least (two decimals for an SMD), so it is read to 0.005 and
-  # the endpoint means of exposed mean 64.65, which give 1.638, do not give it back: it keeps the four
-  # checks (High dispersion 0.612); 1.64 is given back by them and does not (eH-06 of the verification
-  # of 2026-11-23: read on the stored decimals, 1.6 to 0.05, both would be given back)
+  expect_match(f2, "[DISCORDANT] Low CI overlap between the entered value and a change estimate", fixed = TRUE)
+  # without the correlation the change plan rests on the default r, which the vote does not read (Q-M1-7, decided
+  # by the maintainer on 2026-11-23): nothing is said
+  f2n <- .m1_f(transform(d, user_es_crude = 2.9, user_ci_lo_crude = 1.97, user_ci_up_crude = 3.83,
+                         r_pre_post_exp = NA, r_pre_post_nexp = NA), "g")
+  for (w in c(.m1_four, "differ beyond chance")) expect_false(grepl(w, f2n, fixed = TRUE), info = w)
+  # a value stored 1.6 was printed 1.60 at least (two decimals for an SMD), so it is read to 0.005 and the endpoint
+  # means of exposed mean 64.65, which give 1.638, do not give it back; 1.64 is given back by them (eH-06 of the
+  # verification of 2026-11-23). Since 2.0.3 neither is named: 1.64 is represented by the endpoint route, and 1.6,
+  # read against each plan, agrees with the endpoint estimate (0.038 apart). Re-pinned: 1.6 was in a "High
+  # dispersion" of the row read as one plan; the reading of the printed decimals stays in .e14_rows()
   d6 <- transform(d, mean_exp = 64.65, user_ci_lo_crude = 0.7, user_ci_up_crude = 2.5)
-  expect_match(.m1_f(transform(d6, user_es_crude = 1.6), "g"), "[DISCORDANT] High dispersion", fixed = TRUE)
-  expect_false(grepl("High dispersion", .m1_f(transform(d6, user_es_crude = 1.64), "g"), fixed = TRUE))
+  for (v in c(1.6, 1.64)) {
+    f6 <- .m1_f(transform(d6, user_es_crude = v), "g")
+    for (w in c(.m1_four, "differ beyond chance")) expect_false(grepl(w, f6, fixed = TRUE), info = paste(v, w))
+  }
 })
 
 test_that("Q-M1-7: a printed value no route gives back is reported only when it agrees with none of the plans of the row", {
@@ -221,43 +242,41 @@ test_that("fG-03: under morris_dz the change route is brought to the SD of the s
   f_own <- .m1_f(transform(d, r_pre_post_exp = NA, r_pre_post_nexp = NA), "d")
   expect_false(grepl("differ beyond chance", f_own, fixed = TRUE))
   # the SE of the change taken for its SD (2.7 / sqrt(40) = 0.43): d_z 6 / 0.43 = 13.95, 6.24 on the
-  # SD of the scores, against 1
+  # SD of the scores, against 1. Since 2.0.3 E14 reads the endpoint and the change on their mean differences (eB3,
+  # decided by the maintainer on 2026-12-07), 6 and 6 here, so it says nothing; the two change estimates, read at the
+  # correlation entered, are compared with each other (eA2) and the error is named there. Re-pinned from "[DISCORDANT]
+  # Endpoint and change estimates differ beyond chance: d = 1 (means_sd) and 13.95 (mean_change_sd), the change
+  # estimate brought to the SD of the scores with the pre-post correlation of the row (0.90): 1 and 6.24"
   fe <- .m1_f(transform(d, mean_change_sd_exp = 0.43, mean_change_sd_nexp = 0.43), "d")
-  expect_match(fe, "[DISCORDANT] Endpoint and change estimates differ beyond chance: d = 1 (means_sd) and 13.95 (mean_change_sd), the change estimate brought to the SD of the scores with the pre-post correlation of the row (0.90): 1 and 6.24",
+  expect_match(fe, "[DISCORDANT] Zero CI overlap between two change estimates - means_sd_pre_post and mean_change_sd",
                fixed = TRUE)
-  # the same SE taken for the SD of the change, r not entered: the row's own r, (36 + 36 - 0.43^2) / 72
-  # = 0.9974, is above what 40 participants give for a true correlation of 0.99 or less (E12's band,
-  # tanh(atanh(0.99) + qnorm(0.999) / sqrt(37)) = 0.9964), so the pair is compared unscaled (Q-M1-6,
-  # decided by the maintainer on 2026-11-23): 13.95 against 1, an [UNUSUAL] naming that correlation
-  # (eD-05, decided by the maintainer on 2026-11-24; re-pinned from "[DISCORDANT] Endpoint ...")
+  expect_false(grepl("differ beyond chance", fe, fixed = TRUE))
+  # the same SE taken for the SD of the change, r not entered: the row's own r, (36 + 36 - 0.43^2) / 72 = 0.9974, is
+  # above what 40 participants give for a true correlation of 0.99 or less (E12's band). On 2.0.2 E14 compared the
+  # pair unscaled and named that correlation in an [UNUSUAL] (Q-M1-6, eD-05). Since 2.0.3 nothing names this row:
+  # E14 reads the md, the pre/post means route rests on the default correlation and the mean-change route on none,
+  # so the two are not compared (eR). A loss of the rules of 2.0.3, put to the maintainer on 2026-12-07
+  # (audit/2026-12-07-fausses-alertes-prepost/questions.md); pinned as it stands
   expect_gt((72 - 0.435^2) / 72, tanh(atanh(0.99) + qnorm(0.999) / sqrt(37)))
   fo <- .m1_f(transform(d, mean_change_sd_exp = 0.43, mean_change_sd_nexp = 0.43,
                         r_pre_post_exp = NA, r_pre_post_nexp = NA), "d")
-  expect_match(fo, "[UNUSUAL] Endpoint and change estimates differ beyond chance: d = 1 (means_sd) and 13.95 (mean_change_sd), a difference of",
-               fixed = TRUE)
-  expect_match(fo, "the pre-post correlation of this row from its own data, 0.997", fixed = TRUE)
-  expect_false(grepl("brought to the SD of the scores", fo, fixed = TRUE))
-  # an SD of the change of 13 beside SDs of 6 and 6, r not entered and no baseline means: only within
-  # the rounding of the integers (6.5 + 6.5 = 13), at a correlation of -0.85 at most, outside the band, so
-  # the pair is compared unscaled, 6 / 13 = 0.4615 against 1, a gap of 0.538 for a chance SD of
-  # sqrt(2 / 100) = 0.141 (3.8 times)
+  for (w in c(.m1_four, "differ beyond chance")) expect_false(grepl(w, fo, fixed = TRUE), info = w)
+  # an SD of the change of 13 beside SDs of 6 and 6, r not entered and no baseline means: only within the rounding of
+  # the integers (6.5 + 6.5 = 13), at a correlation of -0.85 at most, outside the band; with SDs of 6.1 no correlation
+  # gives it (12.5 > 6.15 + 6.15). On 2.0.2 E14 compared the pair unscaled and named the SD of the change (cD-04).
+  # Since 2.0.3 the endpoint and change md are 6 and 6 (no baseline difference) and nothing names it: the same loss,
+  # pinned as it stands
   h <- data.frame(study_id = "s1", n_exp = 100, n_nexp = 100, pre_post_to_smd = "morris_dz",
                   mean_pre_sd_exp = 6, mean_exp = 36, mean_sd_exp = 6, mean_pre_sd_nexp = 6, mean_nexp = 30,
                   mean_sd_nexp = 6, mean_change_exp = 6, mean_change_sd_exp = 13, mean_change_nexp = 0,
                   mean_change_sd_nexp = 13)
   expect_lt((6.5^2 + 6.5^2 - 12.5^2) / (2 * 6.5 * 6.5), tanh(atanh(0) - qnorm(0.999) / sqrt(97)))
-  expect_match(.m1_f(h, "d"), sprintf("[DISCORDANT] Endpoint and change estimates differ beyond chance: d = 0.4615 (mean_change_sd) and 1 (means_sd), a difference of 0.538, %s times",
-                                      round((1 - 6 / 13) / sqrt(2 / 100), 1)), fixed = TRUE)
-  # beside SDs of 6.1 no correlation gives it (12.5 > 6.15 + 6.15): compared unscaled as well,
-  # 0.4615 against 6 / 6.1 = 0.9836, an [UNUSUAL] that names the SD of the change of each group (re-pinned in the
-  # sixth round, cD-04: it was "[DISCORDANT] ... - they measure different things")
   h61 <- transform(h, mean_pre_sd_exp = 6.1, mean_sd_exp = 6.1, mean_pre_sd_nexp = 6.1, mean_sd_nexp = 6.1)
   expect_gt(12.5, 6.15 + 6.15)
-  f61 <- .m1_f(h61, "d")
-  expect_match(f61, sprintf("[UNUSUAL] Endpoint and change estimates differ beyond chance: d = 0.4615 (mean_change_sd) and 0.9836 (means_sd), a difference of 0.522, %s times",
-                            round((6 / 6.1 - 6 / 13) / sqrt(2 / 100), 1)), fixed = TRUE)
-  expect_match(f61, "no pre-post correlation gives the SD of the change of the exposed group (13, above 6.1 + 6.1 = 12.2) nor of the non-exposed group (13, above 6.1 + 6.1 = 12.2), so the change estimate is compared as it stands. Check the SD of the change",
-               fixed = TRUE)
+  for (hh in list(h, h61)) {
+    fh <- .m1_f(hh, "d")
+    for (w in c(.m1_four, "differ beyond chance")) expect_false(grepl(w, fh, fixed = TRUE), info = w)
+  }
   # the default correlation alone (no r, no statistic of the change): the pair is not compared
   g <- data.frame(study_id = "a", n_exp = 40, n_nexp = 40, mean_pre_exp = 10, mean_exp = 17, mean_pre_sd_exp = 4,
                   mean_sd_exp = 4, mean_pre_nexp = 10, mean_nexp = 10, mean_pre_sd_nexp = 4, mean_sd_nexp = 4)
@@ -266,22 +285,26 @@ test_that("fG-03: under morris_dz the change route is brought to the SD of the s
 })
 
 test_that("fD-04: E14 reads an endpoint and a change route under r, z and or on their d", {
-  # endpoint d 1.0, change d -0.3 (baseline 12.6 against 10, SD 2), 20 / 20: 1.3 / sqrt(1/20 + 1/20)
-  # = 4.1 SEs of a baseline difference, under every measure
-  d <- data.frame(study_id = "a", n_exp = 20, n_nexp = 20, mean_exp = 12, mean_nexp = 10, mean_sd_exp = 2,
-                  mean_sd_nexp = 2, mean_pre_exp = 12.6, mean_pre_nexp = 10, mean_pre_sd_exp = 2,
+  # endpoint d 1.0, change d -0.3 (baseline 12.61 against 10.01, SD 2), 20 / 20. Since 2.0.3 the pair is read on its
+  # mean differences (eB3, decided by the maintainer on 2026-12-07): 2 and -0.6, the baseline difference 2.6, 2.59
+  # once the rounding of the two printed baseline means is taken off (1a), 2.59 / sqrt(8 / 20) = 4.1 SEs of a
+  # baseline difference (a Welch t on 38 df, normal equivalent 3.7, above 3.29), under every measure. Re-pinned:
+  # the row had integer means 12 and 10 and printed "d = -0.3 and 1, a difference of 1.3"
+  d <- data.frame(study_id = "a", n_exp = 20, n_nexp = 20, mean_exp = 12.01, mean_nexp = 10.01, mean_sd_exp = 2,
+                  mean_sd_nexp = 2, mean_pre_exp = 12.61, mean_pre_nexp = 10.01, mean_pre_sd_exp = 2,
                   mean_pre_sd_nexp = 2, r_pre_post_exp = 0.7, r_pre_post_nexp = 0.7)
+  expect_gt(qnorm(pt(2.59 / sqrt(0.4), 38, lower.tail = FALSE), lower.tail = FALSE), 3.29)
   for (m in c("r", "z", "or")) {
     f <- .m1_f(d, m)
     lab <- if (m == "or") "or" else m
     expect_match(f, paste0("[DISCORDANT] Endpoint and change estimates differ beyond chance: ", lab, " = "), fixed = TRUE, info = m)
-    expect_match(f, sprintf("(means_sd), d = -0.3 and 1, a difference of 1.3, %s times", round(1.3 / sqrt(0.1), 1)),
-                 fixed = TRUE, info = m)
+    expect_match(f, sprintf("(means_sd), md = -0.6 and 2, a difference of 2.6 (2.59 beyond the rounding of the printed values), %s times",
+                            round(2.59 / sqrt(0.4), 1)), fixed = TRUE, info = m)
     for (w in .m1_four) expect_false(grepl(w, f, fixed = TRUE), info = paste(m, w))
   }
-  # within chance (baseline 11: 0.5 / 0.316 = 1.6 SEs): nothing of the five under r, z, or
+  # within chance (baseline 11.01: 0.99 / 0.632 = 1.6 SEs): nothing of the five under r, z, or
   for (m in c("r", "z", "or")) {
-    f2 <- .m1_f(transform(d, mean_pre_exp = 11), m)
+    f2 <- .m1_f(transform(d, mean_pre_exp = 11.01), m)
     for (w in c(.m1_four, "differ beyond chance")) expect_false(grepl(w, f2, fixed = TRUE), info = paste(m, w))
   }
 })

@@ -201,7 +201,8 @@ test_that("kA-10: the help of the two user routes says when a value with an empt
   expect_equal(one(paste("Under nnt, r and rp, its interval is taken on the scale of a risk difference (nnt)",
                          "or of Fisher's z (r, rp)")), 1L)
   expect_equal(one("Under the other measures, it is passed through unchanged"), 1L)
-  expect_equal(one("It reads the type of the value as [es_from_user_crude()] does"), 1L)
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06): "is handled as in"
+  expect_equal(one("The type of the value is handled as in [es_from_user_crude()]"), 1L)
 })
 
 test_that("kB-06 (I-3): a user ICC below V41's floor gives no estimate under correct_inputs = FALSE, as the icc column", {

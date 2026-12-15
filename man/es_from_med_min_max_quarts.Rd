@@ -53,10 +53,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_med}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
@@ -69,11 +70,11 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
-\code{natural effect size measure} \tab \cr
+\code{natural effect size measure} \tab None\cr
 \tab \cr
 \code{converted effect size measure} \tab MD + D + G\cr
 \tab OR + R + Z \cr
@@ -114,7 +115,7 @@ The SD is that of Wan et al. (2014) under both settings
 
 At small sizes, constants tabulated by Wan et al. (2014) replace the two denominators,
 up to 50 participants per group for the range and up to 201 for the quartiles. The
-quartile table is read as in \code{\link[=es_from_med_quarts]{es_from_med_quarts()}}.
+quartile table is used as in \code{\link[=es_from_med_quarts]{es_from_med_quarts()}}.
 
 When the range and the interquartile range of a group are both 0, its SD is 0. When both
 groups are in this case, the pooled SD is 0, and the row gives no standardized effect

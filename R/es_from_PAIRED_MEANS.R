@@ -21,13 +21,14 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
-#' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
-#'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
-#'   pooled across the arms (see Details)
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param pool_sd With `FALSE` (the default), the change of each group is divided by the SD
+#'   of that group before the difference. With `TRUE`, the difference is divided by one SD
+#'   pooled across the groups (see Details)
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -56,34 +57,34 @@
 #' sum of their variances
 #' \deqn{cohen\_d = d\_exp - d\_nexp \qquad cohen\_d\_se = \sqrt{cohen\_d\_se\_exp^2 + cohen\_d\_se\_nexp^2}}
 #'
-#' ## One SD per arm or one pooled SD
-#' The two settings of `pool_sd` estimate the same quantity when the true SDs of the arms
+#' ## One SD per group or one pooled SD
+#' The two settings of `pool_sd` estimate the same quantity when the true SDs of the groups
 #' are equal, as randomization implies at baseline. The literature does not agree on which
 #' to prefer.
 #'
 #' With `"bonett"`, `pool_sd = FALSE` gives the \eqn{d_{ppc1}} of Morris (2008), from
-#' Becker (1988), and makes no assumption about the SDs of the arms. Viechtbauer describes
+#' Becker (1988), and makes no assumption about the SDs of the groups. Viechtbauer describes
 #' it as the more broadly applicable of the two (see the metafor-project page on Morris,
 #' 2008).
 #'
 #' With `"bonett"`, `pool_sd = TRUE` gives the \eqn{d_{ppc2}} of Morris (2008, eq. 8-9).
 #' Morris recommends it because it is more efficient, but it assumes equal true SDs in the
-#' two arms.
+#' two groups.
 #'
-#' The three other formulas pool their own SD in the same way
+#' Under the three other formulas, `pool_sd = TRUE` pools in the same way the SD that the
+#' formula divides by
 #'
 #' With `pre_post_to_smd = "bonett"`, `pool_sd = TRUE` pools only the baseline SD. The
-#' leading term of the variance is then
-#' \eqn{(SD_{change,exp}^2/n_{exp} + SD_{change,nexp}^2/n_{nexp})/SD_{baseline,pooled}^2},
-#' so the arms may differ in change variance and in size.
+#' variance of the effect size still lets the two groups differ in the variance of their
+#' changes and in size.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -328,13 +329,14 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
-#' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
-#'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
-#'   pooled across the arms (see Details)
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param pool_sd With `FALSE` (the default), the change of each group is divided by the SD
+#'   of that group before the difference. With `TRUE`, the difference is divided by one SD
+#'   pooled across the groups (see Details)
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
@@ -358,8 +360,8 @@ es_from_means_sd_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_sd_exp, m
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -509,20 +511,21 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' @param pre_post_to_smd Formula that standardizes the pre-post change, `"bonett"` (the
 #'   default), `"morris_drm"` (also `"cooper"`), `"morris_dz"` or `"morris_dav"` (see
 #'   Details)
-#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
-#'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
-#'   raises a warning and does not change the computation
+#' @param max_asymmetry Largest asymmetry of a reported 95% CI, in percent (default 10). A
+#'   larger asymmetry raises a warning and does not change the computation (the asymmetry is
+#'   the difference between the two half-widths, in percent of their mean)
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
-#' @param pool_sd With `FALSE` (the default), the change of each arm is divided by the SD
-#'   of that arm before the difference. With `TRUE`, the difference is divided by one SD
-#'   pooled across the arms (see Details)
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param pool_sd With `FALSE` (the default), the change of each group is divided by the SD
+#'   of that group before the difference. With `TRUE`, the difference is divided by one SD
+#'   pooled across the groups (see Details)
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -546,8 +549,8 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr

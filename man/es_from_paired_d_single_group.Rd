@@ -34,10 +34,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Standardizer of the effect size returned, \code{"cooper"} (the
 default) for the raw-score metric or \code{"morris_dz"} for the SD of the change.
@@ -51,8 +52,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 The within-group SMDs (Dw, Gw) are in the \code{d} and \code{g} columns, and the within-group
 mean difference, when it can be computed, in the \code{mdw} columns
@@ -72,9 +73,14 @@ Convert the within-group Cohen's d of a single group
 }
 \details{
 The function reads a within-group Cohen's d reported by a study and returns a
-within-group Cohen's d (dw) and Hedges' g (gw). With the default hierarchy,
-\code{\link[=convert_df]{convert_df()}} uses it only for a row that gives neither the pre-post means and SDs nor
-a paired t statistic.
+within-group Cohen's d (Dw) and Hedges' g (Gw). With the default hierarchy,
+\code{\link[=convert_df]{convert_df()}} uses it only for a row where no other within-group statistic gives an
+estimate (the pre-post means with their dispersion, a mean change with its dispersion or
+its p-value, or a paired t statistic).
+
+In \code{\link[=convert_df]{convert_df()}}, a d of the opposite sign to the mean change of its group gives no
+effect size when the t it implies is above 2 in absolute value. Below, it keeps its
+effect size and the row carries a note.
 \subsection{Two kinds of standard deviation}{
 
 Studies divide the mean change by the SD of the change or by an SD of the raw scores
@@ -105,13 +111,13 @@ reported value and n the group size, the estimates and their variances are these
 
 
 These are the variances of d under the default \code{smd_var = "borenstein"}, and the
-variance of g is \eqn{J^2} times that of d. \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}} gives them
-under \code{smd_var = "hedges_olkin"}.
+variance of g is \eqn{J^2} times that of d. With \code{smd_var = "hedges_olkin"}, the variance
+of g takes g in place of d, as in \code{\link[=es_from_paired_t_single_group]{es_from_paired_t_single_group()}}.
 
 The pre-post correlation enters every case but the first, and 0.8 is used when
 \code{r_pre_post_exp} is missing. Run sensitivity analyses with other plausible values.
 
-A \code{"raw_score"} value is read as d_rm, whichever SD of the raw scores the study used.
+A \code{"raw_score"} value is taken as d_rm, whichever SD of the raw scores the study used.
 Its conversion to the change-score metric and its standard error are therefore exact
 only when the baseline and follow-up SDs are equal.
 

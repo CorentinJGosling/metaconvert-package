@@ -1,3 +1,12 @@
+# metaConvert 2.0.3
+- Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs
+- Flagged signs opposing most of a pool, sparing sign conventions and tables without events
+- A paired t, d or g clearly contradicting its group's mean change gives no estimate
+- Now requires R 4.0.0 or later and metafor 4.8-0 or later
+- data_extraction_sheet(), see_input_data() and compare_df() replace an existing file only with overwrite = TRUE
+- Correlation, regression, odds ratio and user input functions called directly refuse a group exceeding n_sample
+- Corrected help pages and vignettes where the code contradicted them, and shortened their sentences
+
 # metaConvert 2.0.2
 - Added input columns for a d, g, mean difference, Mann-Whitney U or p-value comparing changes
 - Added reverse_user_es_crude and reverse_user_es_adj to reverse an effect size entered by the user
@@ -5,7 +14,7 @@
 - Improved the checks comparing the effect sizes that different methods give for one row
 - Improved the guidance of summary() for rows where adding columns would give no estimate
 - Rewrote the help pages and the Psychometrics vignette in plainer language
-- Conversion functions called directly now refuse numbers given as text or factors
+- Changed the conversion functions called directly to refuse numbers given as text or factors
 
 # metaConvert 2.0.1
 - Added McDonald's omega, the standard error of measurement and functions for reliability meta-analyses

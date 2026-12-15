@@ -203,7 +203,9 @@ test_that("yH-02 and yH-03: the sheet and the page say the rule of the code", {
   skip_if_not(file.exists(rd_f) && file.exists(news_f), "no sources in an installed package")
   rd <- paste(readLines(rd_f, warn = FALSE), collapse = " ")
   expect_match(rd, "has the larger changes, post minus pre", fixed = TRUE)
-  expect_match(rd, "the group whose score falls less has the larger change", fixed = TRUE)
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zC-10): the same rule in plainer words
+  expect_match(rd, "When the score falls in both groups, the group with the smaller fall has the larger change",
+               fixed = TRUE)
   news <- paste(readLines(news_f, warn = FALSE), collapse = " ")
   # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the
   # detailed sentence pinned here left NEWS, the false wording stays absent

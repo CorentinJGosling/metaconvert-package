@@ -5,7 +5,7 @@
 #' from the sample size n and the number of items k, unless
 #' `alpha_se_source = "reported"`.
 #'
-#' @param cronbach_alpha Value of the Cronbach's alpha
+#' @param cronbach_alpha Cronbach's alpha
 #' @param n_sample Number of participants who completed the scale
 #' @param n_items Number of items of the scale
 #' @param cronbach_alpha_se Standard error of alpha, on the scale of the coefficient. It
@@ -47,8 +47,9 @@
 #' interval keeps its shape.
 #'
 #' `n_sample` and `n_items` serve only the formula, so an alpha reported with its interval
-#' but no item count can still be pooled. A row with none of the three keeps its estimate
-#' with `alpha_se = NA`, and `summary()` does not pool it.
+#' but no item count can still be pooled. A row with neither a standard error nor an
+#' interval, and without both `n_sample` and `n_items`, keeps its estimate with
+#' `alpha_se = NA`, and `summary()` does not pool it.
 #'
 #' The formula assumes normally distributed items, and it is too small for skewed or
 #' dichotomous items (Maydeu-Olivares et al., 2007).
@@ -57,12 +58,13 @@
 #' (`score_min_possible`, `score_max_possible`), `summary(flags = TRUE)` flags the rows at
 #' risk.
 #'
-#' An alpha of exactly 1 is not pooled on a transformed scale, and a confidence limit of 1
-#' gives no standard error on the Bonett scale.
+#' An alpha of exactly 1 can be pooled only on the raw scale, with a reported standard error
+#' or interval. On the Bonett scale, an interval with a limit of 1 gives no standard error,
+#' and the formula is used instead.
 #'
 #' ## Types of alpha
-#' The column `alpha_type`, read by [convert_df()], records which alpha the study
-#' reported. Raw and standardized alpha differ when the item variances differ.
+#' In the data given to [convert_df()], the column `alpha_type` records which alpha the
+#' study reported. Raw and standardized alpha differ when the item variances differ.
 #'
 #' | `alpha_type` | Alpha reported |
 #' |---|---|
@@ -116,9 +118,10 @@
 #'  \tab \cr
 #' }
 #'
-#' The column `alpha_se_source` says where the standard error came from, `"reported_se"`,
-#' `"reported_ci"`, `"closed_form"`, or `NA` when there is none. A reported interval is
-#' returned at its bounds on the analysis scale, in reverse order on the Bonett scale.
+#' The column `alpha_se_source` gives the source of the standard error (`"reported_se"`,
+#' `"reported_ci"` or `"closed_form"`), and it is `NA` when there is none. A reported
+#' interval is returned at its own bounds on the analysis scale (in reverse order on the
+#' Bonett scale).
 #'
 #' @examples
 #' es_from_cronbach_alpha(

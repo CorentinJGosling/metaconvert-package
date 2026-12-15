@@ -14,8 +14,7 @@ es_from_anova_pval(
 )
 }
 \arguments{
-\item{anova_f_pval}{P-value of a one-way ANOVA of two groups. A one-sided p-value must
-first be multiplied by 2}
+\item{anova_f_pval}{P-value of a one-way ANOVA of two groups}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -26,10 +25,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_anova_f_pval}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -38,8 +38,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -62,10 +62,10 @@ degrees of freedom (Borenstein, 2009, table 12.1), then computes the effect size
 
 As in \code{\link[=es_from_anova_f]{es_from_anova_f()}}, the conversion holds only for an F test with one numerator
 degree of freedom. The p-value of an omnibus F of a factor with three or more levels is
-read here as that of a two-group comparison, and the result is wrong.
+treated here as that of a two-group comparison, and the result is wrong.
 
-The p-value has no direction, so the effect sizes are positive. Use
-\code{reverse_anova_f_pval} to give the sign.
+The p-value has no direction, so the effect sizes are positive. Set
+\code{reverse_anova_f_pval} to \code{TRUE} when the non-exposed group has the higher mean.
 }
 \examples{
 es_from_anova_pval(anova_f_pval = 0.0012, n_exp = 20, n_nexp = 22)

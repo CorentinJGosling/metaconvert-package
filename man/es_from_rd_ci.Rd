@@ -18,9 +18,10 @@ es_from_rd_ci(
 )
 }
 \arguments{
-\item{rd}{Risk difference, computed as the risk of the non-exposed group minus that of
-the exposed group so that a protective effect gives a positive number needed to treat
-(NNT = 1/RD)}
+\item{rd}{Risk difference, entered as the risk of the non-exposed group minus that of the
+exposed group so that a protective effect gives a positive number needed to treat
+(NNT = 1/RD). An RD of the exposed group minus the non-exposed group is entered with
+its sign changed (see Details of \code{\link[=es_from_rd_se]{es_from_rd_se()}})}
 
 \item{rd_ci_lo}{Lower bound of the 95\% CI of the risk difference}
 
@@ -47,8 +48,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RD\cr
@@ -60,12 +61,13 @@ input used.
 }
 }
 \description{
-Convert a risk difference and its 95\% CI
+Computes the standard error of a risk difference from its 95\% CI, then the effect sizes
+as \code{\link[=es_from_rd_se]{es_from_rd_se()}} does
 }
 \details{
 The function computes the standard error of the risk difference from its 95\% CI
 (Cochrane Handbook, section 6.3.1), then the effect sizes as \code{\link[=es_from_rd_se]{es_from_rd_se()}}
-\deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}
+\deqn{rd\_se = \frac{rd\_ci\_up - rd\_ci\_lo}{2 \times qnorm(.975)}}{rd_se = (rd_ci_up - rd_ci_lo) / (2 * qnorm(.975))}
 }
 \examples{
 es_from_rd_ci(

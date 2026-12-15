@@ -2,7 +2,7 @@
 % Please edit documentation in R/functions_summary.R
 \name{summary.metaConvert}
 \alias{summary.metaConvert}
-\title{Summarise a metaConvert object into a data frame of effect sizes}
+\title{Summarize a metaConvert object into a data frame of effect sizes}
 \usage{
 \method{summary}{metaConvert}(
   object,
@@ -28,10 +28,10 @@ Details)}
 
 \item{flag_options}{Named list of thresholds of the quality flags (see Details). It
 overrides the defaults and the values set in \code{\link[=convert_df]{convert_df()}}. The options of the
-checks of the input data have an effect only in \code{\link[=convert_df]{convert_df()}}}
+table "Checks of the input data" below have an effect only in \code{\link[=convert_df]{convert_df()}}}
 
 \item{guidance}{If \code{TRUE} (the default), the function adds the column \code{es_guidance}.
-For a row without an effect size, it names the closest calculation methods and the
+For a row without an effect size, it lists the closest calculation methods and the
 input columns they still need}
 
 \item{include_raw}{If \code{TRUE} (the default), the input columns follow the effect size
@@ -39,10 +39,12 @@ columns}
 
 \item{formulas}{If \code{TRUE}, the function reports how much each effect size depends on
 the choice of a conversion formula such as \code{or_to_rr} or \code{pre_post_to_smd}
-(default \code{FALSE}). A \verb{[FORMULA]} message is added to the rows concerned, and the
-table of \code{\link[=es_formulas]{es_formulas()}} is attached as the attribute \code{"formulas"}. Each alternative
-formula takes one more run of \code{\link[=convert_df]{convert_df()}}, so on a few hundred rows this can take
-a minute or more}
+(default \code{FALSE})
+
+A \verb{[FORMULA]} message is added to the rows concerned, and the table of
+\code{\link[=es_formulas]{es_formulas()}} is attached as the attribute \code{"formulas"}. Each alternative formula
+takes one more run of \code{\link[=convert_df]{convert_df()}}, so on a few hundred rows this can take a
+minute or more}
 
 \item{...}{Not used}
 }
@@ -55,7 +57,7 @@ or \verb{_adjusted} when crude and adjusted estimates are in separate columns.
 These columns copy the identifiers of the input data. A column absent from the input
 is absent from the output.\tabular{ll}{
    Column \tab Content \cr
-   \code{row_id} \tab Number of the row in the data passed to \code{\link[=convert_df]{convert_df()}}, once the rows marked in \code{discard} are removed (the number a flag gives when it names another row) \cr
+   \code{row_id} \tab Number of the row in the data passed to \code{\link[=convert_df]{convert_df()}}, once the rows marked in \code{discard} are removed (the number a flag gives when it refers to another row) \cr
    \code{study_id} \tab Identifier of the study \cr
    \code{author} \tab Author of the study \cr
    \code{year} \tab Year of publication \cr
@@ -108,7 +110,7 @@ These columns matter when several methods give an estimate for the row\tabular{l
 }
 
 
-On a row with one method, these columns hold a sentence instead of a number. In a
+On a row with one method, these columns contain a sentence instead of a number. In a
 dataset with such rows they are text, so convert them with \code{as.numeric()} before a
 calculation.
 }
@@ -119,7 +121,7 @@ calculation.
    \verb{es_summary*} \tab Main estimate and its interval, in words \cr
    \verb{es_consistency*} \tab Agreement between the methods of the row, in words \cr
    \verb{es_guidance*} \tab For a row without an effect size, the closest methods and the columns they still need \cr
-   \code{adjusted_input} \tab With \code{format_adjusted = "long"}, \code{TRUE} on rows that hold the adjusted estimate \cr
+   \code{adjusted_input} \tab With \code{format_adjusted = "long"}, \code{TRUE} on rows that contain the adjusted estimate \cr
 }
 
 }
@@ -128,9 +130,9 @@ calculation.
 \code{summary()} turns the object returned by \code{\link[=convert_df]{convert_df()}} into a data frame ready for
 meta-analysis. By default it gives one row per comparison.
 
-Each row holds the main effect size with its standard error and 95\% CI, columns that
-compare the calculation methods of the row and the quality flags. A row without an
-effect size also gets the input columns it still needs.
+Each row gives the main effect size with its standard error and 95\% CI, the columns
+that compare the calculation methods of the row, and the quality flags. For a row
+without an effect size, a column lists the input columns it still needs.
 }
 \details{
 For each row, \code{summary()} keeps the main effect size chosen by the \code{es_selected}
@@ -156,9 +158,9 @@ same column\tabular{ll}{
    Outliers \tab An effect size or an SE far from those of the other rows \cr
    Agreement between methods \tab Estimates or SEs of one row that disagree, within-group effects that the pre/post data of their row cannot reproduce, and pools that mix standardizers or NNT types \cr
    SE and sample size \tab An SE too small or too large for the sample size, or below what the number of events allows \cr
-   Direction \tab Significantly positive and significantly negative studies in one pool \cr
+   Direction \tab Significantly positive and significantly negative studies in one pool, and a row whose sign opposes most of its pool \cr
    Duplication \tab Several rows with one \code{study_id}, and two studies that report the same results \cr
-   Columns not read \tab A within-group d or g without \code{paired_d_type}, a d or g of the changes of two groups without \code{cohen_d_change_type}, and a \code{cohen_d} or \code{hedges_g} under dw, gw or mdw \cr
+   Columns not used \tab A within-group d or g without \code{paired_d_type}, a d or g of the changes of two groups without \code{cohen_d_change_type}, and a \code{cohen_d} or \code{hedges_g} under dw, gw or mdw \cr
 }
 
 }
@@ -171,7 +173,7 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
 \subsection{Plausibility of each effect size}{\tabular{lll}{
    Option \tab Default \tab Effect \cr
    \code{smd_max} \tab 3 \tab Largest absolute d or g, and largest mean difference in SDs \cr
-   \code{smd_within_max} \tab \code{Inf} \tab Same limit for dw, gw and a within-group mean difference (none by default, because the change of one group over time is often several SDs) \cr
+   \code{smd_within_max} \tab \code{Inf} \tab Same limit for dw, gw and a within-group mean difference. There is none by default, because the change of one group over time is often several SDs \cr
    \code{r_max} \tab 0.95 \tab Largest absolute r \cr
    \code{log_or_max} \tab 5 \tab Largest absolute logOR, logRR, logIRR or logHR \cr
    \code{n_min} \tab 10 \tab A smaller sample gets a note with \code{enable_informational = TRUE} \cr
@@ -195,55 +197,68 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
    \code{se_route_ratio_max}, \code{se_route_ratio_max_empty_cell} \tab 2, 3 \tab Largest ratio between the SEs of two methods of a row (see below) \cr
    \code{pool_sd_diff_max} \tab 0.2 \tab With \code{pool_sd = FALSE}, a note gives both values of a two-group pre/post d or g when the two settings of \code{pool_sd} differ in sign or by more than this value (\code{Inf} switches the note off) \cr
    \code{r_implied_range}, \code{r_implied_tolerance}, \code{r_implied_share}, \code{r_implied_rel_tolerance} \tab \code{c(0, 0.95)}, 0.2, 0.75, 0.10 \tab Checks of a within-group effect entered by the user (see below) \cr
-   \code{r_row_range}, \code{r_row_rel_tolerance} \tab \code{c(0, 0.99)}, 0.05 \tab Pre-post correlation computed from the data of a row (see below) \cr
+   \code{r_row_range}, \code{r_row_rel_tolerance} \tab \code{c(0, 0.99)}, 0.05 \tab Range of the pre-post correlation computed from the data of a row, and tolerance of an effect entered beside it (see below) \cr
    \code{direction_disagreement_min} \tab 0.1 \tab Smallest distance from the null for two estimates to be reported in opposite directions (in SDs for a mean difference) \cr
    \code{ignore_sign_reversal} \tab \code{FALSE} \tab With \code{TRUE}, when the two estimates of every row are exact reversals of each other, the reversal is taken as a coding of direction and not reported \cr
 }
 
 \subsection{Dispersion, range and overlap}{
 
-The SMD values apply to the measures other than the SMDs, r and the log ratios.
-Dispersion and range are not checked for md, mdw and nnt, because each study has its
-own units.
+\code{dispersion_max_smd} and \code{diff_max_smd} also apply to the measures other than the SMDs, r
+and the log ratios. The measures that no \code{overlap_min_diff} option covers have no smallest difference.
 
-A low overlap is reported only for two estimates from the same kind of data that
+Dispersion and range are not checked for md and mdw, because each study has its own
+units. They are not checked for nnt either, because the NNT grows without limit as the
+risk difference nears 0.
+
+A low overlap is reported only for two estimates from the same type of data that
 differ by at least a quarter of the SE of their difference. Two intervals that do not
 overlap at all are reported without these two conditions.
 
-Under or, two estimates from continuous data are compared at \code{overlap_min_diff_smd}
-brought to the log odds ratio (0.18 by default). Under r and z, two estimates
-converted from a standardized mean difference are compared at \code{overlap_min_diff_smd}
-brought to a biserial correlation (0.063 by default).
+Under or, the smallest difference between two estimates from continuous data is
+\code{overlap_min_diff_smd} converted to the log odds ratio (0.18 by default). Under r and
+z, the smallest difference between two estimates converted from a standardized mean
+difference is \code{overlap_min_diff_smd} converted to a biserial correlation (0.063 by
+default).
 }
 
 \subsection{Estimates that measure different things}{
 
 An endpoint estimate and a change estimate measure different things, and so do an
 estimate from the means and one from the medians. The checks of dispersion, range and
-overlap compare only estimates of one kind.
+overlap compare only estimates that measure the same thing, standardized the same way
+and relying on an assumed pre-post correlation in the same way.
 
-Two estimates of different kinds are reported when they differ by more than
-\code{estimand_gap_z} standard errors of what chance gives. An endpoint and a change
-estimate are compared at \code{estimand_gap_z_small} below \code{estimand_gap_small_n}
-participants in all.
+Two estimates that measure different things are flagged when they differ by more
+than \code{estimand_gap_z} times the standard error that chance alone gives to their
+difference. An endpoint and a change estimate are compared at \code{estimand_gap_z_small}
+below \code{estimand_gap_small_n} participants in all.
+
+When both give a mean difference, an endpoint and a change estimate are compared on
+it, because the two mean differences then differ exactly by the difference between
+the groups at baseline. That difference is compared with its standard error once the
+rounding of the printed means is taken off.
 
 For a mean rebuilt from medians, the chance difference is computed with
 \code{estimand_gap_med_n_max} participants per group at most, because the skew of the
 scores does not shrink as the sample grows.
 
-On a row with estimates of different kinds, an effect entered by the user that no
-method of the row reproduces is reported only when it disagrees with every kind of
-estimate of the row. Estimates computed at the default pre-post correlation are left
-out of that comparison.
+On a row with estimates that measure different things, an effect entered by the user
+that no method of the row reproduces is flagged only when it disagrees with each set
+of estimates of the row (the endpoint ones and the change ones, for example).
+Estimates computed at the default pre-post correlation are left out of that
+comparison.
 
 An estimate from a Mann-Whitney test is the effect size of the ranks. It is left out
-of the checks of dispersion, range and overlap, and of the comparison of two kinds.
+of the checks of dispersion, range and overlap, and of the comparison of estimates
+that measure different things.
 }
 
 \subsection{Estimates rebuilt from medians}{
 
-Two estimates rebuilt from the medians of one row differ by the estimator and the skew
-of the scores. They are not compared by the checks of dispersion, range and direction.
+Two estimates rebuilt from the medians of one row can differ because of the estimator
+and the skew of the scores. They are not compared by the checks of dispersion, range
+and direction.
 
 Their intervals are not compared for a standardized mean difference, a correlation or
 an odds ratio, because these divide by two SDs rebuilt from different summaries. For a
@@ -255,9 +270,19 @@ mean difference they are compared only when the intervals do not overlap at all.
 An estimate from a Mann-Whitney test is compared with another for its direction only
 when the test is significant at 5\%.
 
-An endpoint and a change estimate are reported in opposite directions only when they
-differ by more than \code{estimand_gap_z_small} standard errors of what chance gives
-(\code{estimand_gap_z} when one of them is rebuilt from medians).
+An endpoint and a change estimate are flagged in opposite directions only when their
+difference is more than \code{estimand_gap_z_small} times the standard error that chance
+alone gives to it (\code{estimand_gap_z} when one of them is rebuilt from medians).
+
+When both estimates give a mean difference, the direction is that of the mean
+difference. An estimate
+that standardizes each group by its own SD (a paired t, or the mean changes with
+\code{pool_sd = FALSE}) is not compared for direction with an endpoint estimate when the row
+gives the two baseline SDs.
+
+With \code{pool_sd = TRUE}, the mean changes pool one SD of the change over the two groups. A
+paired t, F, d or g standardizes each group by its own SD, and it is compared with the
+mean changes computed that way.
 }
 
 \subsection{Standard errors of two methods}{
@@ -272,8 +297,10 @@ The ratio is not checked in these cases
 \item One of the standard errors relies on an assumed pre-post correlation
 \item The larger one comes from a p-value, or from an odds ratio entered without the
 sizes of the two groups
-\item One method uses binary data and the other continuous data, because dichotomising an
+\item One method uses binary data and the other continuous data, because dichotomizing an
 outcome costs precision
+\item One method estimates an endpoint and the other a change, or the two standardize one
+change differently (under the baseline or the average SD)
 \item One estimate is converted at a fixed baseline risk (a risk difference from an odds
 ratio or a risk ratio, the reverse, or \code{or_to_rr = "grant"} and \code{rr_to_or = "grant"})
 \item A proportion has no event or events only
@@ -288,17 +315,29 @@ when \code{cov_outcome_r} is known. Its standard error is first brought back to 
 of the crude one.
 }
 
-\subsection{Within-group effects}{
+\subsection{Within-group effects entered by the user}{
 
 A within-group effect (dw, gw, mdw) entered in \code{user_es_crude} beside the pre/post
-means and SDs of its group is flagged when no usual standardizer and no pre-post
-correlation within \code{r_implied_range} reproduce it. A row with \code{r_pre_post_exp} is
-compared with the effect computed at that correlation instead, and so are all rows
-when both \code{r_pre_post} and \code{pre_post_to_smd} are passed to \code{\link[=convert_df]{convert_df()}}.
+means and SDs of its group is flagged when none of these reproduces it
+\itemize{
+\item A usual standardizer
+\item The SD of the change, at a pre-post correlation that a sample of its size allows
+around \code{r_row_range}
+\item The effect from that SD rescaled to the raw scores, at a correlation within
+\code{r_implied_range}
+}
+
+A row with \code{r_pre_post_exp} is compared with the effect computed at that correlation
+instead, and so are all rows when both \code{r_pre_post} and \code{pre_post_to_smd} are passed
+to \code{\link[=convert_df]{convert_df()}}.
 
 When at least three rows and a share \code{r_implied_share} of the pool follow one
-convention, a row more than \code{r_implied_tolerance} away from it in correlation, or
+convention (a usual standardizer, or one correlation within \code{r_implied_range}), a row
+more than \code{r_implied_tolerance} away from it in correlation, or
 \code{r_implied_rel_tolerance} in effect, is flagged.
+}
+
+\subsection{Pre-post correlation computed from a row}{
 
 A within-group row that reports its pre and post SDs and a statistic of the change
 gives its own pre-post correlation. Its methods are not compared with one another,
@@ -306,11 +345,13 @@ because they differ only by the correlation each assumes.
 
 A statistic that no correlation can produce is flagged, and so is a correlation
 outside what \code{r_row_range} allows at that sample size. An effect in \code{user_es_crude}
-within \code{r_row_rel_tolerance} of what the change statistic gives is taken as computed
-from it
+within \code{r_row_rel_tolerance} of the value the change statistic gives is taken as
+computed from that statistic, and is only noted
 
-A row of two groups that reports the pre and post SDs of both groups and a statistic
-comparing their changes is read the same way, with one correlation for the two groups
+For a row of two groups that reports the pre and post SDs of both groups and a
+statistic that compares their changes, one correlation is computed for the two
+groups. A statistic that no correlation can produce, and a correlation outside what
+\code{r_row_range} allows, are flagged in the same way
 }
 
 }
@@ -320,24 +361,32 @@ comparing their changes is read the same way, with one correlation for the two g
    \code{enable_cross_row} \tab \code{TRUE} \tab Runs the checks that compare rows \cr
    \code{flag_group} \tab \code{NULL} \tab Columns that define the pools within which rows are compared, such as \code{"outcome"} or \code{c("outcome", "subgroup")} (the whole dataset by default) \cr
    \code{iqr_mult} \tab 3 \tab Multiplier of the interquartile range in the outlier checks (not run for nnt) \cr
-   \code{outlier_min_deviation} \tab \code{NULL} \tab Smallest deviation from the median of the pool for an outlier (by default 1.0 for the SMDs and the log ratios, 0.3 for r and rd, 0.5 for z, and other values for other measures) \cr
+   \code{outlier_min_deviation} \tab \code{NULL} \tab Smallest deviation from the median of the pool for an outlier (by default 1.0 for the SMDs and the log ratios, 0.3 for r, rp and rd, 0.5 for z, zp, and alpha, omega, icc and sem on their default scale, and none for the mean differences, nnt, prop, logvr and logcvr) \cr
    \code{se_outlier_min_ratio}, \code{se_ratio_extreme} \tab 3, 10 \tab Ratios to the median of the pool above which a standard error, relative to its sample size, is an outlier or an extreme one \cr
    \code{se_outlier_missing_n}, \code{se_missing_n_ratio} \tab \code{FALSE}, 5 \tab With \code{TRUE}, a row without a sample size is flagged when its standard error is more than \code{se_missing_n_ratio} times below the median (it is otherwise left out of the outlier checks) \cr
    \code{sd_outlier_ratio}, \code{sd_outlier_smd} \tab 5, \code{FALSE} \tab Flags an SD at least \code{sd_outlier_ratio} times below the median of the pool, for md and mdw (and for the SMDs with \code{sd_outlier_smd = TRUE}) \cr
    \code{sd_cv_outlier}, \code{sd_cv_outlier_ratio} \tab \code{TRUE}, 3 \tab In a d or g pool, flags an SD at least \code{sd_cv_outlier_ratio} times below the median, both as it is and divided by its mean (see below) \cr
    \code{direction_conflict_min}, \code{direction_conflict_pct}, \code{direction_conflict_lone_pct} \tab 2, 10, 20 \tab Number of studies and shares of the pool for a pool with studies significant in both directions (see below) \cr
    \code{direction_conflict_info} \tab \code{TRUE} \tab With \code{FALSE}, only the minority side of such a pool is flagged (the majority side otherwise gets a note) \cr
+   \code{minority_sign} \tab \code{TRUE} \tab Flags or notes a row whose sign opposes most of its pool, for d, g, md, or and rr (see below) \cr
+   \code{minority_sign_min_rows} \tab 4 \tab Smallest number of rows with an estimate in the pool for that check \cr
+   \code{minority_sign_max_share} \tab 0.25 \tab Largest share of the rows that the sign of the row can have \cr
+   \code{minority_sign_size_ratio} \tab 1 \tab Smallest absolute effect of the row, as a multiple of the median absolute effect of the other sign \cr
+   \code{minority_sign_flip_min} \tab 2 \tab How much better the reversed row must agree with the other rows (see below) \cr
+   \code{sign_convention} \tab \code{TRUE} \tab Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) \cr
 }
 
 
-Set \code{flag_group} when the sheet holds several outcomes or several meta-analyses.
+Set \code{flag_group} when the sheet contains several outcomes or several meta-analyses.
 \subsection{Standard deviations of the pool}{
 
-In an SMD pool, the SDs of three rows or more with one \code{instrument} are always
-compared with each other (\code{sd_outlier_ratio = Inf} switches this off).
+In an SMD pool, the SDs of three rows or more that share one \code{instrument} are
+compared with each other, whatever \code{sd_outlier_smd} says (\code{sd_outlier_ratio = Inf}
+switches this off).
 
-A standard error entered as an SD is too small both as it is and divided by its mean.
-Another instrument changes only the first.
+\code{sd_cv_outlier} compares an SD both as it is and divided by its mean, because a
+standard error entered as an SD is too small both ways. An SD on another instrument
+can be small as it is, but not once divided by its mean.
 }
 
 \subsection{Studies in opposite directions}{
@@ -346,6 +395,60 @@ A pool with significantly positive and significantly negative studies is flagged
 each side has \code{direction_conflict_min} studies and \code{direction_conflict_pct} percent of
 the pool. One study making up \code{direction_conflict_lone_pct} percent of the pool is
 also enough (\code{Inf} switches this case off).
+}
+
+\subsection{A row of the other sign}{
+
+A row is read when its sign is that of at most \code{minority_sign_max_share} of the rows of
+its pool and its absolute effect reaches \code{minority_sign_size_ratio} times the median of
+the other sign. A ratio is read on its log.
+
+The row is then compared with a random-effects pool of the other rows (DerSimonian and
+Laird), with its sign as it is and reversed. It is kept when the reversed row is closer
+to them by more than \code{minority_sign_flip_min}, in squared standard deviations of their
+prediction.
+
+The row is flagged when reversing it changes the conclusion of the pool of all the rows
+(its significance at 5\%, or the sign of a significant result), and it is noted
+otherwise. A row that the check of significant studies in opposite directions already
+flags gets no second message.
+}
+
+\subsection{Sign conventions}{
+
+A review can print every effect with the sign that favours the treatment, or divide a
+change by the SD of the changes. The check reads a value entered in \code{user_es_crude}
+beside the means of its row, under d and g.
+
+The value can follow a convention when a method of its row gives it back with the
+opposite sign, or with its own sign only once the change is divided by the SD of the
+changes (within 0.02 in both cases). Whether it does depends on every value of the pool
+that a method gives back, in these ways or under the settings of the analysis.
+
+A value given back with the opposite sign follows a convention when at least two values
+of the pool are given back with the opposite sign and they outnumber those given back
+with their own sign. A value given back with its own sign only under the SD of the
+changes follows one unless more values are given back with the opposite sign than with
+their own sign.
+
+The methods of a row that follows a convention are not compared, and a note says why.
+A value that a method gives back with its own sign under the settings of the analysis
+follows no convention, and its row is compared as usual.
+
+The checks of the values of the row itself still run, such as the check of a mean change
+that is not the difference of its pre/post means
+}
+
+\subsection{Tables without events}{
+
+Adding 0.5 to the cells of a 2x2 table with an empty cell gives it a large standard
+error. A log odds ratio or log risk ratio entered without its counts is not flagged as
+an SE outlier when its SE is above what any table with an event and a non-event in
+each group allows.
+
+An effect and an SE that are those of a table without any event, at the group sizes of
+the row, are not flagged as an SE too large for the sample size. They are left out of
+the check of a row of the other sign.
 }
 
 }
@@ -359,9 +462,9 @@ Pass these options to \code{\link[=convert_df]{convert_df()}}\tabular{lll}{
    \code{baseline_imbalance_max} \tab 0.30 \tab Largest standardized difference between the arms at baseline \cr
    \code{templated_min_match} \tab 3 \tab Number of values with decimals that a block of statistics identical in two studies must share to be flagged \cr
    \code{identical_es_n_ratio} \tab 1.5 \tab Ratio between the sample sizes of two studies with the same effect size and CI above which they are flagged (see below) \cr
-   \code{paired_as_indep_tol} \tab 0.07 \tab Tolerance of the check that finds a within-subject CI built with the SE of two independent groups \cr
-   \code{range_sd_lo_mult}, \code{range_sd_hi_mult} \tab 0.5, 2.5 \tab Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged \cr
-   \code{range_iqr_lo_mult}, \code{range_iqr_hi_mult} \tab 0, 8 \tab Band, in multiples of the ratio of range to interquartile range expected for normal data of that size, outside which the range and quartiles of a group of 6 participants or more are flagged (\code{0} means no lower limit) \cr
+   \code{paired_as_indep_tol} \tab 0.07 \tab Tolerance of the check that finds a within-subject CI built with the SE of two independent groups (flagged where three quarters of the rows of a pool match it, noted elsewhere) \cr
+   \code{range_sd_lo_mult}, \code{range_sd_hi_mult} \tab 0.5, 2.5 \tab Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged. The upper limit widens up to twice above 100 participants, and the lower limit is never above a ratio of 3 \cr
+   \code{range_iqr_lo_mult}, \code{range_iqr_hi_mult} \tab 0, 8 \tab Band, in multiples of the ratio of range to interquartile range expected for normal data of that size, outside which the range and quartiles of a group of 6 participants or more are flagged. The upper limit is wider below 20 participants, and \code{0} means no lower limit \cr
    \code{margin_range_min} \tab 0.3 \tab Spread of event rates above which an r or z pool built from 2x2 tables gets a note on the tetrachoric correlation (when a rate is below 0.10 or above 0.90) \cr
    \code{floor_position_severe}, \code{floor_position_mild} \tab 0.20, 0.28 \tab Positions of \code{scale_mean} below which the SE of a reliability computed from n and k is flagged or noted (see below) \cr
    \code{omega_hs_suspect_max} \tab 0.40 \tab A total or subscale omega at or below this value is flagged as a possible omega_hierarchical_subscale (\code{0} switches the check off) \cr
@@ -377,15 +480,23 @@ are only noted, because one trial can appear in two pools under two labels.
 
 Two studies with the same effect size and CI are flagged when their sample sizes
 differ by \code{identical_es_n_ratio} or more, or when they belong to one pool and the
-values have three decimals or more. Otherwise they are only noted.
+values have three decimals or more. In the second case a proportion, an odds ratio, a
+risk ratio, a risk difference or an NNT is only noted, because its interval follows
+from counts that can repeat.
+
+In the other cases they are only noted.
 }
 
 \subsection{Position of the scale mean}{
 
-The position of \code{scale_mean} is measured on the possible range of the score
-(\code{score_min_possible}, \code{score_max_possible}) when \code{scale_metric} is 'sum' (the
-default) or not reported. Otherwise it is measured on the range of one item
-(\code{item_min}, \code{item_max}, with \code{n_items} for a sum score).
+When \code{score_min_possible} and \code{score_max_possible} are given, the position of
+\code{scale_mean} is measured on that range under 'sum' (the default for an empty cell) and
+when \code{scale_metric} says the metric is not reported. Otherwise, under 'sum' and
+'item_mean', it is measured on the range of one item (\code{item_min} and \code{item_max}), with
+the mean divided by \code{n_items} for a sum score.
+
+When \code{scale_metric} says the metric is not reported and the possible range of the
+score is not given, the check is not run.
 
 Under 'item_mean', when the range of one item is not given, the possible range of the
 score is taken as the range of one item if \code{scale_mean} lies inside it, and the check
@@ -404,6 +515,22 @@ minimum or a maximum outside that range is flagged as invalid, and so is an SD l
 than the range allows. The range of the items is compared with it when given.
 }
 
+\subsection{An SD that looks like a standard error}{
+
+On a row of two groups with at least three of the four pre/post SDs, an SD close to the
+others divided by the square root of its group size is flagged. A standard error entered
+as an SD gives such a value, and so does an inclusion criterion on the score for a
+baseline SD.
+
+The SD is taken at the high end of its rounding, so an SD printed 2 counts as 2.5. The
+value is kept.
+
+When no mean is negative, the ratio of the SD to its mean must also be below 0.4 times
+the median ratio of the other cells. A cell whose mean is 0 is not flagged.
+
+An SD that falls with its mean keeps that ratio, and a standard error does not
+}
+
 }
 
 \subsection{Optional notes}{\tabular{lll}{
@@ -417,7 +544,7 @@ than the range allows. The range of the items is compared with it when given.
 }
 \examples{
 ### generate a summary of the results of a metaConvert object
-# (df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+# (df.haza contains unsigned statistics, hence the reminder about the reverse_* columns,
 # and three rows that the input checks flag as invalid: see ?df.haza)
 summary(
   convert_df(df.haza, measure = "g"),

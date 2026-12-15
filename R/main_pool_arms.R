@@ -19,12 +19,13 @@
 #'   returned unchanged
 #' @param method `"pool"` (the default) or `"split"`. The Cochrane Handbook recommends
 #'   pooling. See Details
-#' @param verbose If `TRUE` (the default), a warning says which arms were converted from a
-#'   median and which studies have only one row to pool or split. The other warnings are
-#'   always given
+#' @param verbose If `TRUE` (the default), a warning lists the arms converted from a median
+#'   and the studies with only one row to pool or split. The other warnings are always given
 #' @param med_to_mean Estimator of the mean of an arm reported as a median. `"luo"` (the
-#'   default) uses Luo et al. (2018). `"wan"` uses Hozo et al. (2005) for a range and Wan
-#'   et al. (2014) otherwise. The SD is always that of Wan et al. (2014)
+#'   default) uses Luo et al. (2018), and `"wan"` uses Hozo et al. (2005) for a range and
+#'   Wan et al. (2014) otherwise
+#'
+#'   The SD is always that of Wan et al. (2014)
 #'
 #' @details
 #' ## Pooling the arms (`method = "pool"`)
@@ -42,8 +43,8 @@
 #'   and these SDs are pooled
 #' - An interval that is inverted or does not contain its mean is treated as missing (as in
 #'   the input checks of [convert_df()])
-#' - The pre-post correlation of the pooled arm is computed exactly when every arm
-#'   reports it with its means and SDs
+#' - When every arm reports its pre-post correlation with its means and SDs, the pre-post
+#'   correlation of the pooled arm is computed with an exact formula
 #' - A statistic is pooled only when every arm reports it. Otherwise it is set to `NA`
 #' - When every arm reports only a confidence interval for a mean, the intervals are set to
 #'   `NA` because they cannot be pooled
@@ -70,6 +71,8 @@
 #'   `beta_std`, ...) are set to `NA` too
 #' - The other point estimates (`cohen_d`, `md`, `or`, ...) are kept. [convert_df()]
 #'   rebuilds their uncertainty from the divided sample sizes
+#' - A Hedges' g (`hedges_g`, `hedges_g_change`) is rescaled to keep the Cohen's d behind
+#'   it, because its correction for small samples depends on the sample size
 #'
 #' ## Arms reported as a median
 #'

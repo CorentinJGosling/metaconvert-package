@@ -19,35 +19,37 @@ compute_sem(
 \arguments{
 \item{sd}{Standard deviation of the scores}
 
-\item{icc}{Reliability coefficient of the scores, read as an ICC. The formula holds for
+\item{icc}{Reliability coefficient of the scores, treated as an ICC. The formula holds for
 any reliability, but give an alpha or an omega as \code{reliability}, because the check on
-\code{icc_se} reads a coefficient given here as an absolute-agreement ICC}
+\code{icc_se} treats a coefficient given here as an absolute-agreement ICC}
 
 \item{n_sample}{Sample size. Without it, the standard error and the interval of the SEM
 are \code{NA}}
 
-\item{icc_se}{Standard error of the reliability coefficient, optional. Supplying it
-treats the coefficient as an estimate independent of \code{sd}, so leave it out when both
+\item{icc_se}{Standard error of the reliability coefficient, optional. With it, the
+coefficient is treated as an estimate independent of \code{sd}, so leave it out when both
 come from the same sample (see Details)}
 
-\item{n_measurements}{Number k of measurements behind the reliability, at least 2. For
-a test-retest or inter-rater ICC it is the number of occasions or raters, and the
-default 2 is right. For an alpha or an omega, set it to the number of items,
-\code{n_items}, because the residual then has \eqn{(n - 1)(k - 1)} degrees of freedom. The
-SEM itself does not depend on k, except for an average-measures ICC (see Details)}
+\item{n_measurements}{Number k of measurements behind the reliability, at least 2. For an
+alpha or an omega, set it to the number of items (\code{n_items}), because the residual then
+has \eqn{(n - 1)(k - 1)} degrees of freedom
+
+For a test-retest or inter-rater ICC, k is the number of occasions or raters, and the
+default 2 is right. The SEM itself does not depend on k, except for an average-measures
+ICC (see Details)}
 
 \item{reliability}{An alpha or an omega, in place of \code{icc}. Supply one of the two}
 
 \item{reliability_se}{Alias of \code{icc_se}}
 
 \item{icc_se_scale}{Scale of \code{icc_se}, \code{"raw"} (the default, the scale of the
-coefficient) or \code{"bonett"} (the \eqn{\ln(1 - \rho)} scale). With \code{"bonett"}, the
+coefficient) or \code{"bonett"} (the \eqn{\ln(1 - \rho)}{ln(1 - rho)} scale). With \code{"bonett"}, the
 standard error that \code{\link[=es_from_icc]{es_from_icc()}}, \code{\link[=es_from_cronbach_alpha]{es_from_cronbach_alpha()}} or \code{\link[=es_from_omega]{es_from_omega()}}
 return under their default scale can be passed as it is}
 
 \item{icc_type}{Type of an ICC, as in \code{\link[=es_from_icc]{es_from_icc()}}, \code{"agreement"} (the default for a
-coefficient given as \code{icc}) or \code{"consistency"}. It sets how the check on \code{icc_se} reads
-the standard error, and an average-measures type is converted first (see Details).
+coefficient given as \code{icc}) or \code{"consistency"}. It sets the limit that the check on
+\code{icc_se} applies, and an average-measures type is converted first (see Details).
 Leave it out for an alpha or an omega given as \code{reliability}}
 }
 \value{
@@ -55,7 +57,7 @@ A data frame with the SEM (\code{sem}), its standard error (\code{sem_se}) and t
 95\% confidence interval (\code{sem_ci_lo}, \code{sem_ci_up})
 }
 \description{
-Computes the standard error of measurement (SEM) of one study, \eqn{SD \sqrt{1 - \rho}},
+Computes the standard error of measurement (SEM) of one study, \eqn{SD \sqrt{1 - \rho}}{SD sqrt(1 - rho)},
 with its standard error and 95\% confidence interval, from the SD of the scores and a
 reliability coefficient (ICC, alpha or omega). To pool SEMs across studies, use
 \code{convert_df(measure = "sem")} and \code{\link[=sem_backtransform]{sem_backtransform()}}.
@@ -64,28 +66,29 @@ reliability coefficient (ICC, alpha or omega). To pool SEMs across studies, use
 \subsection{Standard error of the SEM}{
 
 The SEM is
-\deqn{SEM = SD \times \sqrt{1 - ICC}}
+\deqn{SEM = SD \times \sqrt{1 - ICC}}{SEM = SD x sqrt(1 - ICC)}
 and its variance is computed in one of two ways.
 
 When \code{icc_se} is supplied, the ICC is treated as independent of the SD, and the delta
 method gives
-\deqn{Var(SEM) = \frac{SD^2}{4(1 - ICC)} \times Var(ICC) + (1 - ICC) \times Var(SD)}
-with \eqn{Var(ICC) = icc\_se^2} and \eqn{Var(SD) \approx SD^2 / (2(n-1))}. The interval
-is the Wald interval, truncated at 0.
+\deqn{Var(SEM) = \frac{SD^2}{4(1 - ICC)} \times Var(ICC) + (1 - ICC) \times Var(SD)}{Var(SEM) = SD^2 / (4 (1 - ICC)) x Var(ICC) + (1 - ICC) x Var(SD)}
+with \eqn{Var(ICC) = icc\_se^2}{Var(ICC) = icc_se^2} and
+\eqn{Var(SD) \approx SD^2 / (2(n-1))}{Var(SD) = SD^2 / (2 (n - 1)) approximately}. The
+interval is the Wald interval, truncated at 0.
 
 When \code{icc_se} is not supplied, the ICC and the SD are taken to come from the same
 sample, and the SEM is the residual root mean square of that sample. It has
 \eqn{df = (n - 1)(k - 1)} degrees of freedom, with k = \code{n_measurements}, so
-\deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}
+\deqn{Var(SEM) = \frac{SEM^2}{2(n-1)(k-1)}}{Var(SEM) = SEM^2 / (2 (n - 1) (k - 1))}
 and the interval is the exact chi-square interval
-\deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}
+\deqn{[SEM \sqrt{df / \chi^2_{0.975, df}},\; SEM \sqrt{df / \chi^2_{0.025, df}}]}{[SEM sqrt(df / chi2(0.975, df)), SEM sqrt(df / chi2(0.025, df))]}
 }
 
 \subsection{Absolute-agreement ICCs}{
 
-The second case is exact for a consistency ICC(3,1). For an absolute-agreement
-ICC(2,1), the default of \code{\link[=es_from_icc]{es_from_icc()}}, \eqn{SD^2 (1 - ICC)} also contains the
-systematic variance between raters or occasions.
+For a consistency ICC(3,1), the second case is exact at leading order. For an
+absolute-agreement ICC(2,1), the default of \code{\link[=es_from_icc]{es_from_icc()}}, \eqn{SD^2 (1 - ICC)} also
+contains the systematic variance between raters or occasions.
 
 That variance rests on only k - 1 degrees of freedom, so the standard error and the
 interval are too small, more so as n grows. They are best read as a lower bound on the
@@ -113,14 +116,16 @@ when the label and \code{n_measurements} disagree, the result is \code{NA} with 
 
 \subsection{Checks}{
 
-A warning says when \code{icc_se} looks like a standard error on a transformed scale, above
-\eqn{1 - \rho}, or above \eqn{3 (1 - \rho) / \sqrt{n - 2}} for an alpha or an omega
-given as \code{reliability}, or a consistency ICC, with \code{n_sample} known. An
-absolute-agreement ICC is checked against \eqn{1 - \rho} only, because its standard error
-stays large in any sample when raters differ systematically.
+A warning says when \code{icc_se} looks like a standard error on a transformed scale. The
+limit is the smaller of \eqn{1 - \rho}{1 - rho} and
+\eqn{3 (1 - \rho) / \sqrt{n - 2}}{3 (1 - rho) / sqrt(n - 2)} when \code{n_sample} is known and
+the coefficient is an alpha, an omega or a consistency ICC, and \eqn{1 - \rho}{1 - rho}
+otherwise.
 
-The warning can misfire when the reliability comes from a much smaller sample than
-\code{sd}, and the value is always used as given
+An absolute-agreement ICC is checked against \eqn{1 - \rho}{1 - rho} only, because its
+standard error stays large in any sample when raters differ systematically. The warning
+can misfire when the reliability comes from a much smaller sample than \code{sd}, and the
+value is always used as given.
 }
 }
 \examples{

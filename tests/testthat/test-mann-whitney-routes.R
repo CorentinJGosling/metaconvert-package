@@ -7,8 +7,7 @@
 ## approximation of Siegel 1956, eq. 6.8; the p-value by the normal quantile; d by the inverse of
 ## the point-biserial formula of McGrath & Meyer 2006, note 4), not from the package.
 ## Every block errors on the tree before the batch (the four functions do not exist there).
-
-skip_on_cran()
+## It runs under CRAN: it is in the short list of tests/testthat.R (preparation of 2.0.3).
 
 .mw_j <- function(df) exp(lgamma(df / 2) - 0.5 * log(df / 2) - lgamma((df - 1) / 2))
 # the d, its SE, g and its SE of a |z| at n_e and n_n, written here (ways A, B, C of the plan)

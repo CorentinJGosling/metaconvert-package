@@ -10,16 +10,17 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations.
-#'   It has no effect under `smd_denom = "glass_robust"`
-#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
-#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
-#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
-#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
-#'   variance
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param smd_denom SD that standardizes the mean difference
+#'   - `"pooled"` (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+#'   - `"glass"` (also `"control"`) uses the SD of the non-exposed group and gives Glass's
+#'     delta
+#'   - `"glass_robust"` (also `"control_robust"`) gives Glass's delta with a sampling
+#'     variance that allows unequal SDs in the two groups. `smd_var` has no effect then
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -48,8 +49,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -228,16 +229,17 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations.
-#'   It has no effect under `smd_denom = "glass_robust"`
-#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
-#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
-#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
-#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
-#'   variance
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param smd_denom SD that standardizes the mean difference
+#'   - `"pooled"` (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+#'   - `"glass"` (also `"control"`) uses the SD of the non-exposed group and gives Glass's
+#'     delta
+#'   - `"glass_robust"` (also `"control_robust"`) gives Glass's delta with a sampling
+#'     variance that allows unequal SDs in the two groups. `smd_var` has no effect then
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
@@ -252,8 +254,8 @@ es_from_means_sd <- function(mean_exp, mean_sd_exp, mean_nexp, mean_sd_nexp, n_e
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -343,10 +345,11 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -367,8 +370,8 @@ es_from_means_se <- function(mean_exp, mean_se_exp, mean_nexp, mean_se_nexp, n_e
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -455,16 +458,17 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations.
-#'   It has no effect under `smd_denom = "glass_robust"`
-#' @param smd_denom SD that standardizes the mean difference. `"pooled"` (the default) uses
-#'   the pooled SD and gives the Cohen's d and Hedges' g. `"glass"` (also `"control"`) uses
-#'   the SD of the non-exposed group and gives Glass's delta, and `"glass_robust"` (also
-#'   `"control_robust"`) gives Glass's delta with a heteroscedasticity-consistent sampling
-#'   variance
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param smd_denom SD that standardizes the mean difference
+#'   - `"pooled"` (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+#'   - `"glass"` (also `"control"`) uses the SD of the non-exposed group and gives Glass's
+#'     delta
+#'   - `"glass_robust"` (also `"control_robust"`) gives Glass's delta with a sampling
+#'     variance that allows unequal SDs in the two groups. `smd_var` has no effect then
 #' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
@@ -481,8 +485,8 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr

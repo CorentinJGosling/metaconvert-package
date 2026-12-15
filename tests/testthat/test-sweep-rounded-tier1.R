@@ -232,13 +232,19 @@ skip_on_cran()
     # the means of the row at exactly p decimals (none ends in 0, which a stored value loses)
     m <- switch(as.character(p), `0` = c(20, 23, 21, 22), `1` = c(20.4, 23.4, 21.1, 22.6),
                 `2` = c(2.04, 2.34, 2.11, 2.26))
+    # a tie of one arm whose mean does not repeat is a note where chance explains it, more than 0.5% of correct rows
+    # at a pre-post correlation of 0.95 (lot 2 of 2.0.3, uE-03, the maintainer's G = b of 2026-12-08): the one-arm
+    # rows are at 10 per group, where a tie of 12.34 printed to two decimals is still the alarm
+    nn <- if (arms == "one") 10 else 30
+    chance <- u / (sqrt(2 * pi) * v * sqrt((1 - 0.95^2) / (nn - 1))) > 0.005
     rows[[length(rows) + 1]] <- data.frame(
-      study_id = sprintf("g1t_%d_%d_%s", p, j, arms), n_exp = 30, n_nexp = 30,
+      study_id = sprintf("g1t_%d_%d_%s", p, j, arms), n_exp = nn, n_nexp = nn,
       mean_pre_exp = m[1], mean_exp = m[2], mean_pre_nexp = m[3], mean_nexp = m[4],
       mean_pre_sd_exp = v, mean_sd_exp = v,
       mean_pre_sd_nexp = round(v + u, p),
       mean_sd_nexp = round(if (arms == "both") v + u else v + 2 * u, p),
-      expect = if (arms == "one" && p < 2) "none" else if (sg < (if (arms == "one") 4 else 3)) "INFO" else "UNUSUAL")
+      expect = if (arms == "one" && p < 2) "none" else if (sg < (if (arms == "one") 4 else 3)) "INFO" else
+        if (arms == "one" && chance) "INFO" else "UNUSUAL")
   }
   do.call(rbind, rows)
 }
@@ -332,4 +338,34 @@ test_that("sweep G3: a user mean difference or OR with a rounded interval raises
 
 test_that("sweep G6: a correct SEM, SDC, SD of the differences or limits of agreement beside the scale SD raise no V56 alarm (kM-10)", {
   for (p in 0:2) .rnd_expect_none(.rnd_run(.rnd_g6(p), "sem"), sprintf("G6, %d decimals", p))
+})
+
+# G1s: a pre/post SD that is the other SDs of its row divided by about the square root of n (V72,
+# 2.0.3: an SE entered as an SD). Three SDs of 11, 12 and 13, the fourth drawn from its true value
+# just at the gate of the check (the median of the others over 2 exp(w), w = qnorm(.999) /
+# sqrt(n - 1)) to half a unit of the printed decimal above it, then printed: a value that is not
+# named as it is must not be named once rounded down (the check reads the SD at the high end of its
+# rounding, answer 2a of the maintainer, 2026-12-07). n of 10, 25 and 50 per group, where the second
+# gate (the SD times sqrt(n) near the others) holds; the small SD in each of the four columns.
+.rnd_g1s <- function(p) {
+  set.seed(20261207 + p)
+  cols <- c("mean_pre_sd_exp", "mean_sd_exp", "mean_pre_sd_nexp", "mean_sd_nexp")
+  rows <- list()
+  for (n in c(10, 25, 50)) for (j in 1:4) for (rep in 1:25) {
+    g <- 12 / (2 * exp(stats::qnorm(0.999) * sqrt(1 / (n - 1))))
+    s <- c(11, 12, 13)[sample(3)]
+    v <- numeric(4); v[j] <- round(stats::runif(1, g, g + 0.5 * 10^(-p)), p); v[-j] <- s
+    d <- data.frame(study_id = sprintf("g1s_%d_%d_%d", n, j, rep), n_exp = n, n_nexp = n,
+                    mean_pre_exp = 50, mean_exp = 53, mean_pre_nexp = 50.5, mean_nexp = 51)
+    for (k in 1:4) d[[cols[k]]] <- v[k]
+    rows[[length(rows) + 1]] <- d
+  }
+  do.call(rbind, rows)
+}
+
+test_that("sweep G1s: an SD just above the gate of the SD check, printed in integers or decimals, is not named (V72, answer 2a)", {
+  for (p in 0:2) {
+    d <- .rnd_g1s(p)
+    .rnd_expect_none(.rnd_run(d, "md"), sprintf("G1s, %d decimals", p), data = d)
+  }
 })

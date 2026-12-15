@@ -27,10 +27,11 @@ aggregate_df(
 \item{dependence}{Source of the dependence, \code{"outcomes"} (the default), \code{"times"} or
 \code{"subgroups"} (see Details)}
 
-\item{cor_unit}{Correlation between two effect sizes of a cluster (0.8 by default).
-Under \code{"outcomes"} it applies to any two outcomes, and under \code{"times"} to two time
-points one unit of \code{time_agg} apart, where a \code{cor_unit} column of the data takes
-precedence. It is ignored under \code{"subgroups"}}
+\item{cor_unit}{Correlation between two effect sizes of a cluster (0.8 by default). Under
+\code{"outcomes"} it applies to any two outcomes, and under \code{"times"} to two time points one
+unit of \code{time_agg} apart (a \code{cor_unit} column of the data takes precedence)
+
+It is ignored under \code{"subgroups"}}
 
 \item{agg_fact}{Name of the column of clusters. Rows with the same value are combined,
 and a missing value is refused because its dependence is unknown. The names \code{es},
@@ -59,13 +60,11 @@ with the weights in \code{weights}}
 their order, followed by any joined labels}
 
 \item{na.rm}{If \code{TRUE} (the default), missing values are ignored in the numeric
-summaries of the \verb{col_*} arguments. It does not apply to the effect sizes, because a
-row with a missing \code{es} or \code{se} is always dropped from its cluster}
+summaries of the \verb{col_*} arguments. A row with a missing \code{es} or \code{se} is dropped from
+its cluster whatever \code{na.rm}}
 }
 \value{
-A data frame with the \code{agg_fact} column, the combined effect size and its standard
-error, the columns named in the \verb{col_*} arguments, and no other column of the input
-(see "Which columns survive" in Details)\tabular{ll}{
+A data frame with one row per cluster\tabular{ll}{
    Column \tab Content \cr
    \code{row_index} \tab Row number in the original data \cr
    \code{es} \tab Combined effect size \cr
@@ -78,8 +77,7 @@ Combines dependent effect sizes, such as several outcomes, time points or subgro
 one study, into one effect size per cluster before meta-analysis
 }
 \details{
-\code{aggregate_df()} combines the effect sizes of each cluster into one effect size and its
-standard error. Choose \code{dependence} by the source of the dependence.\tabular{ll}{
+Choose \code{dependence} by the source of the dependence\tabular{ll}{
    \code{dependence} \tab Effect sizes combined \cr
    \code{"outcomes"} \tab Several outcomes of the same participants at one time point, with the correlation \code{cor_unit} \cr
    \code{"times"} \tab The same participants at several time points, given in a \code{time_agg} column \cr
@@ -114,13 +112,15 @@ publication, the country or the risk of bias.
 \subsection{Checks}{
 
 A row with a missing or infinite effect size, or with a standard error that is missing or
-not a positive finite number, is dropped from its cluster with a warning. A cluster
-with no usable row, or with an invalid correlation structure, gets \code{NA} with a warning.
+not a positive finite number, is dropped from its cluster (with a warning). A cluster
+with no usable row, or with an invalid correlation structure, gets \code{NA} (with a warning).
 
 Under \code{"outcomes"}, the common correlation must lie above \eqn{-1/(k - 1)} and at most
-1, with k the number of outcomes retained. Under \code{"times"}, the correlation matrix must
-be finite and positive definite, so negative correlations need integer time
-differences and repeated time points or a correlation of 1 are refused.
+1, with k the number of outcomes retained. Under \code{"times"}, two rows of a cluster at the
+same time point, or a \code{cor_unit} of 1, are refused.
+
+A negative \code{cor_unit} under \code{"times"} needs time points a whole number of units of
+\code{time_agg} apart
 
 Moderator columns must not include the clustering column or the reserved names \code{es},
 \code{se}, \code{row_index} and \code{agg}

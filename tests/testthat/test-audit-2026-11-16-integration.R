@@ -20,7 +20,9 @@ skip_on_cran()
     starts <- grep(paste0("^#' @param ", arg, "\\b"), x)
     for (s in starts) {
       e <- s + 1L
-      while (e <= length(x) && grepl("^#'", x[e]) && !grepl("^#'\\s*@", x[e]) && trimws(x[e]) != "#'") e <- e + 1L
+      # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zC-29): a parameter can have two paragraphs,
+      # so the block runs to the next tag, not to the first empty line
+      while (e <= length(x) && grepl("^#'", x[e]) && !grepl("^#'\\s*@", x[e])) e <- e + 1L
       out <- c(out, paste(trimws(sub("^#'", "", x[s:(e - 1L)])), collapse = " "))
     }
   }

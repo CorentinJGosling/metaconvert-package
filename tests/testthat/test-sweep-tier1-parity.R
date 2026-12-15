@@ -130,6 +130,9 @@ skip_on_cran()
   "[INVALID] ANCOVA residual df <= 0:" = "sizes",
   "[INVALID] %s = 1: the SD of a single participant" = "sizes",
   # the value is kept (warn only): nothing is set to missing
+  # (V72, an SD that looks like an SE, 2.0.3, is an [UNUSUAL] that keeps the value: the first block reads the
+  # [INVALID] messages only, so this entry is never hit and only says where the rule stands)
+  "[UNUSUAL] '%s' = %s is about the other SDs of this row" = "kept",
   "[INVALID] Mean outside its reported range" = "kept",
   "[INVALID] Value outside the possible range of the score" = "kept",
   "[INVALID] SD larger than the possible range of the score" = "kept",

@@ -251,6 +251,16 @@
     m <- .frame_method(fr)
     if (is.na(m) || grepl("^user_input", m)) next
     gives <- .frame_gives(fr, measure) | bad_row
+    # A paired t, or a within-group d or g, whose sign contradicts the mean change of its group
+    # (2.0.3, lot 3, uC-01): convert_df() set the route to missing on the row and marked it
+    psc_fr <- attr(fr, "paired_sign_conflict", exact = TRUE)
+    if (length(psc_fr) == n) {
+      psg <- attr(fr, "paired_sign_gave", exact = TRUE)
+      for (i in which(nzchar(psc_fr) & psg %in% TRUE & !gives)) {
+        add(i, m, "paired_sign_conflict",
+            .paired_sign_conflict_msg(x, i, strsplit(psc_fr[i], " + ", fixed = TRUE)[[1]][1]))
+      }
+    }
     # (a), (b), (c): a group of 2 corrected by Hedges' J(n - 1), which does not exist at one
     # degree of freedom
     if (m %in% c(single, two)) {

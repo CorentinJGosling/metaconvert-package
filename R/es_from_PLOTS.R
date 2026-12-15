@@ -16,10 +16,11 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_plot_means If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
@@ -29,17 +30,19 @@
 #' estimates a mean difference (MD), a Cohen's d (D) and a Hedges' g (G). The odds ratio
 #' (OR) and the correlations (R, Z) are converted from the Cohen's d.
 #'
-#' Each group uses its SD bars, then its SE bars, then its CI bars. A plot with SD bars for
-#' one group and SE or CI bars for the other can therefore be used.
+#' Each group uses its SD bars when the plot shows them, else its SE bars, else its CI bars.
+#' A plot with SD bars for one group and SE or CI bars for the other can therefore be used.
 #'
-#' A bar gives the mean of the distances from the mean to its two ends, as in
+#' The SD of a group is the mean of the distances from its mean to the two ends of its SD
+#' bar, as in
 #' \deqn{mean\_sd\_exp = \frac{(plot\_mean\_exp - plot\_mean\_sd\_lo\_exp) + (plot\_mean\_sd\_up\_exp - plot\_mean\_exp)}{2}}
-#' or the distance to its only end when one end is read. The same holds for the SE bars and
-#' for the other group.
+#' or the distance to the only end when one end is given. The SE bars and the other group
+#' are handled in the same way.
 #'
-#' When only one end of a bar is shown, leave the other end blank. The flags of
-#' [summary.metaConvert()] name an end entered equal to the plotted mean, and a mean printed
-#' with fewer decimals than its bars can bring that note on a correct bar.
+#' When only one end of a bar is shown, leave the other end blank
+#'
+#' The flags of [summary.metaConvert()] point out an end entered equal to the plotted mean.
+#' A mean printed with fewer decimals than its bars can bring this note on a correct bar.
 #'
 #' The SDs then go through the calculations of [es_from_means_sd()], the SEs through those
 #' of [es_from_means_se()] and the CIs through those of [es_from_means_ci()]
@@ -51,8 +54,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -208,10 +211,9 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #'   Lower and upper ends of the error bars of the 95% confidence intervals of the adjusted
 #'   means of the two groups
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
-#'   groups, or the multiple correlation when the model has several covariates. It is the R
-#'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
-#'   sample or the square root of the R-squared of the model. Both bias the effect size and
-#'   its standard error without changing the p-value, so no check can detect the error
+#'   groups (the multiple correlation when the model has several covariates). A correlation
+#'   in the whole sample, or the square root of the R-squared of the model, biases the effect
+#'   size and its standard error without changing the p-value, so no check can detect it
 #' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -219,10 +221,11 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_plot_ancova_means If `TRUE`, the direction of the effect sizes is
 #'   reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
@@ -234,17 +237,19 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #' covariates. The odds ratio (OR) and the correlations (R, Z) are converted from the
 #' Cohen's d.
 #'
-#' Each group uses its SD bars, then its SE bars, then its CI bars. A plot with SD bars for
-#' one group and SE or CI bars for the other can therefore be used.
+#' Each group uses its SD bars when the plot shows them, else its SE bars, else its CI bars.
+#' A plot with SD bars for one group and SE or CI bars for the other can therefore be used.
 #'
-#' A bar gives the mean of the distances from the mean to its two ends, as in
+#' The SD of a group is the mean of the distances from its mean to the two ends of its SD
+#' bar, as in
 #' \deqn{ancova\_mean\_sd\_exp = \frac{(plot\_ancova\_mean\_exp - plot\_ancova\_mean\_sd\_lo\_exp) + (plot\_ancova\_mean\_sd\_up\_exp - plot\_ancova\_mean\_exp)}{2}}
-#' or the distance to its only end when one end is read. The same holds for the SE bars and
-#' for the other group.
+#' or the distance to the only end when one end is given. The SE bars and the other group
+#' are handled in the same way.
 #'
-#' When only one end of a bar is shown, leave the other end blank. The flags of
-#' [summary.metaConvert()] name an end entered equal to the plotted mean, and a mean printed
-#' with fewer decimals than its bars can bring that note on a correct bar.
+#' When only one end of a bar is shown, leave the other end blank
+#'
+#' The flags of [summary.metaConvert()] point out an end entered equal to the plotted mean.
+#' A mean printed with fewer decimals than its bars can bring this note on a correct bar.
 #'
 #' The SDs then go through the calculations of [es_from_ancova_means_sd()], the SEs through
 #' those of [es_from_ancova_means_se()] and the CIs through those of
@@ -255,8 +260,8 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr

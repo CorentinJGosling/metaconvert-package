@@ -24,7 +24,7 @@ skip_on_cran()
 # Hedges' J, exact
 .n1_J <- function(df) exp(lgamma(df / 2) - log(sqrt(df / 2)) - lgamma((df - 1) / 2))
 
-test_that("eG-04, eA-06: the statistics of the change are read on the rows under morris_dz only, the chance of a median route once per row", {
+test_that("eG-04, eA-06: the statistics of the change are read once per group of each row, the chance of a median route once per row", {
   ns <- asNamespace("metaConvert")
   # 12 rows of endpoint means, pre/post means and the change, 2 of them under morris_dz
   d <- data.frame(study_id = sprintf("s%02d", 1:12), n_exp = 40, n_nexp = 40, mean_pre_exp = 30, mean_pre_sd_exp = 6,
@@ -40,8 +40,11 @@ test_that("eG-04, eA-06: the statistics of the change are read on the rows under
   }, .package = "metaConvert")
   .n1_q(summary(o, flags = TRUE))
   expect_true(length(seen) > 0)
-  # read twice (one per group), on the two rows under morris_dz (it was every row of the data)
-  expect_true(all(seen == 2L))
+  # read twice (one per group), on the two rows under morris_dz (it was every row of the data). Re-pinned on 2026-12-07
+  # (2.0.3, lot 1 of the false alarms of pre/post rows): the ten rows under bonett are read too, once per group, by the
+  # check of a mean change off its pre/post means (cD-02), which runs under every standardizer now; no row is read
+  # twice for one group
+  expect_equal(sort(seen), c(2L, 2L, 2L, 2L, 10L, 10L))
   # .printed_dec(): the decimals format() gives value by value, for a whole vector at once
   v <- c(0.1, 0.2, 0.1 + 0.2, 1.005, 2.675, 1e-05, 123456.7, 5, 100, -3.25, NA, Inf, 1 / 3, 1e-20)
   ref <- vapply(v, function(z) {
@@ -208,15 +211,18 @@ test_that("eD-01, eD-02: under morris_dz each change route is brought to the SD 
                    mean_change_sd_nexp = 6)
   expect_equal(6 / sqrt(72 - 2 * 0.8 * 36) * sqrt(2 * (1 - 0.8)), 1)
   .n1_none(.n1_f(d1, "d"), c(.n1_four, "differ beyond chance"))
-  # with unequal SDs (4 before, 8 after) d_rm depends on r: the pre/post means route is brought back with
-  # the 0.8 it was computed with, 6 / sqrt(80 - 51.2) x sqrt(0.4) = 0.7071, not with the row's own 0.6875
-  # (16 + 64 - 2 r 32 = 36), which gives 0.79; exposed baseline 6 points above, endpoint d 12 / 8 = 1.5
+  # with unequal SDs (4 before, 8 after) d_rm depends on r: the pre/post means route was brought back with
+  # the 0.8 it was computed with, 6 / sqrt(80 - 51.2) x sqrt(0.4) = 0.7071; exposed baseline 6 points above,
+  # endpoint d 12 / 8 = 1.5. Re-pinned by eB3 of 2.0.3: beside the endpoint means E14 reads the md of the pair,
+  # 6 against 12, a gap of 6 = the baseline difference 36 - 30, less the rounding of the two printed baseline
+  # means (1), over the SE of that difference 4 sqrt(2 / 100) = 0.566: 8.8 times, no correlation read
   d1b <- data.frame(n_exp = 100, n_nexp = 100, pre_post_to_smd = "morris_dz", mean_pre_exp = 36, mean_pre_sd_exp = 4,
                     mean_exp = 42, mean_sd_exp = 8, mean_pre_nexp = 30, mean_pre_sd_nexp = 4, mean_nexp = 30,
                     mean_sd_nexp = 8, mean_change_exp = 6, mean_change_sd_exp = 6, mean_change_nexp = 0,
                     mean_change_sd_nexp = 6)
   expect_lt(abs(6 / sqrt(80 - 2 * 0.8 * 32) * sqrt(0.4) - 0.7071), 1e-4)
-  expect_match(.n1_f(d1b, "d"), "with the pre-post correlation it was computed with (0.80): 0.7071 and 1.5", fixed = TRUE)
+  expect_match(.n1_f(d1b, "d"), "d = 1.118 (means_sd_pre_post) and 1.5 (means_sd), md = 6 and 12, a difference of 6 (5 beyond the rounding of the printed values), 8.8 times what a baseline difference between the groups gives by chance (0.566)",
+               fixed = TRUE)
   # eD-02: r 0.4 and 0.9 entered, change 9 (SD 6.57) against 0 (SD 2.68): each group with its own
   # correlation, 9 / 6.57 x sqrt(1.2) = 1.5006, the endpoint d 1.5 (the mean r 0.65 gave 1.146)
   d2 <- data.frame(n_exp = 200, n_nexp = 200, pre_post_to_smd = "morris_dz", mean_pre_exp = 30, mean_pre_sd_exp = 6,
@@ -225,12 +231,20 @@ test_that("eD-01, eD-02: under morris_dz each change route is brought to the SD 
                    mean_change_sd_nexp = 2.68, r_pre_post_exp = 0.4, r_pre_post_nexp = 0.9)
   expect_lt(abs(9 / 6.57 * sqrt(2 * 0.6) - 1.5), 0.01)
   expect_false(grepl("differ beyond chance", .n1_f(d2, "d"), fixed = TRUE))
-  # the same row with the exposed baseline 3 points above (33 to 42: endpoint d 2, change at the scores
-  # 9 / 6 = 1.5, a gap of 0.5 for a chance of sqrt(2 / 200) = 0.1): named, each group with its correlation
+  # the same row with the exposed baseline 3 points above (33 to 42). Re-pinned by eB3 of 2.0.3: E14 reads the md of
+  # the pair, 9 against 12, a gap of 3 = the baseline difference, less the rounding of the printed baseline means (1),
+  # over the SE of that difference 6 sqrt(2 / 200) = 0.6: 3.3 times, no correlation read
   f2 <- .n1_f(transform(d2, mean_pre_exp = 33, mean_exp = 42), "d")
-  expect_match(f2, "Endpoint and change estimates differ beyond chance", fixed = TRUE)
-  expect_match(f2, "(0.40 and 0.90 in the two groups): ", fixed = TRUE)
-  expect_match(f2, "1.5 and 2, a difference of 0.5", fixed = TRUE)
+  expect_match(f2, "md = 9 and 12, a difference of 3 (2 beyond the rounding of the printed values), 3.3 times", fixed = TRUE)
+  # each group is brought back with its own correlation where the endpoint gives no md, a Cohen's d: 1.5 (the
+  # endpoint d of d2), nothing; 2 (12 / 6), the change at the scores 9 / 6.57 x sqrt(1.2) = 1.501, a gap of 0.499 for a
+  # chance of sqrt(2 / 200) = 0.1
+  d2c <- transform(d2[, setdiff(names(d2), c("mean_pre_exp", "mean_exp", "mean_pre_nexp", "mean_nexp"))], cohen_d = 1.5)
+  expect_false(grepl("differ beyond chance", .n1_f(d2c, "d"), fixed = TRUE))
+  f2c <- .n1_f(transform(d2c, cohen_d = 2), "d")
+  expect_match(f2c, "Endpoint and change estimates differ beyond chance", fixed = TRUE)
+  expect_match(f2c, "(0.40 and 0.90 in the two groups): ", fixed = TRUE)
+  expect_match(f2c, "1.501 and 2, a difference of 0.499", fixed = TRUE)
 })
 
 test_that("eD-03: the correlation the change estimate is brought back with is printed below 1", {
@@ -244,9 +258,11 @@ test_that("eD-03: the correlation the change estimate is brought back with is pr
   # (re-pinned by dD-02 too: the baseline means 85 / 85 beside the exposed change -2 against 70 - 85 = -15
   # left the exposed group's own correlation unread, and its pair is not compared since it borrows none;
   # without them the own correlation of each group is read on its SDs and its change)
+  # (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair and no correlation, so the
+  # endpoint enters as its Cohen's d, (70 - 85) / 12.13 = -1.24)
   d <- data.frame(n_exp = 40, n_nexp = 40, pre_post_to_smd = "morris_dz", mean_pre_sd_exp = 12.13,
-                  mean_exp = 70, mean_sd_exp = 12.13, mean_change_exp = -2, mean_change_sd_exp = 1.07,
-                  mean_pre_sd_nexp = 12.13, mean_nexp = 85, mean_sd_nexp = 12.13,
+                  cohen_d = -1.24, mean_sd_exp = 12.13, mean_change_exp = -2, mean_change_sd_exp = 1.07,
+                  mean_pre_sd_nexp = 12.13, mean_sd_nexp = 12.13,
                   mean_change_nexp = 0, mean_change_sd_nexp = 1.07)
   f <- .n1_f(d, "d")
   expect_match(f, "with the pre-post correlation of the row (0.99611)", fixed = TRUE)
@@ -277,14 +293,18 @@ test_that("eD-04: a correlation entered equal to the default is read as entered"
 test_that("eD-05: a correlation of the row above E12's band gives an [UNUSUAL] naming it", {
   # body weight: SDs 12.13, SD of the change 1.07 (own r 0.9961), 200 per group, equal bases: the pair is
   # compared as it stands (17 times the chance of a baseline difference), and named as unusual, with the
-  # correlation, not as a baseline difference to check
-  d <- data.frame(n_exp = 200, n_nexp = 200, pre_post_to_smd = "morris_dz", mean_pre_exp = 85, mean_pre_sd_exp = 12.13,
-                  mean_exp = 83, mean_sd_exp = 12.13, mean_change_exp = -2, mean_change_sd_exp = 1.07,
-                  mean_pre_nexp = 85, mean_pre_sd_nexp = 12.13, mean_nexp = 85, mean_sd_nexp = 12.13,
-                  mean_change_nexp = 0, mean_change_sd_nexp = 1.07)
+  # correlation, not as a baseline difference to check. Re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the
+  # md of the pair, -2 against -2, and the row with its means is silent (a cost the maintainer is asked about, question
+  # 1 of the answers to lot 1); the endpoint enters as its Cohen's d, -2 / 12.13 = -0.16
+  dm <- data.frame(n_exp = 200, n_nexp = 200, pre_post_to_smd = "morris_dz", mean_pre_exp = 85, mean_pre_sd_exp = 12.13,
+                   mean_exp = 83, mean_sd_exp = 12.13, mean_change_exp = -2, mean_change_sd_exp = 1.07,
+                   mean_pre_nexp = 85, mean_pre_sd_nexp = 12.13, mean_nexp = 85, mean_sd_nexp = 12.13,
+                   mean_change_nexp = 0, mean_change_sd_nexp = 1.07)
+  expect_false(grepl("differ beyond chance", .n1_f(dm, "d"), fixed = TRUE))
+  d <- transform(dm[, setdiff(names(dm), c("mean_pre_exp", "mean_exp", "mean_pre_nexp", "mean_nexp"))], cohen_d = -0.16)
   expect_gt(1 - 1.07^2 / (2 * 12.13^2), tanh(atanh(0.99) + qnorm(0.999) / sqrt(197)))
   f <- .n1_f(d, "d")
-  expect_match(f, "[UNUSUAL] Endpoint and change estimates differ beyond chance: d = -1.869 (mean_change_sd) and -0.1649 (means_sd)",
+  expect_match(f, "[UNUSUAL] Endpoint and change estimates differ beyond chance: d = -1.869 (mean_change_sd) and -0.16 (cohen_d)",
                fixed = TRUE)
   expect_match(f, "the pre-post correlation of this row from its own data, 0.996", fixed = TRUE)
   expect_match(f, "the SE of the change entered as its SD", fixed = TRUE)
@@ -317,17 +337,24 @@ test_that("eD-06, eD-07: the chance gap of a median route reads each group at 10
 
 test_that("eD-08: under z, E14 reads the d of a route that has no z", {
   # the endpoint SE entered as the SD (0.99 and 1.23): its biserial correlation is above 1, no z, but its
-  # d (9.34) exists; against the pre/post means (d 1.055) the gap is 57 times the chance
-  d <- data.frame(study_id = "s", n_exp = 116, n_nexp = 82, mean_exp = 59.04, mean_sd_exp = 0.99, mean_nexp = 48.81,
-                  mean_sd_nexp = 1.23, mean_pre_exp = 48.78, mean_pre_sd_exp = 9.93, mean_pre_nexp = 49.04,
-                  mean_pre_sd_nexp = 10.53)
+  # d (9.34) exists. Re-pinned by eB3 of 2.0.3: an SE entered as an SD moves the d and not the md, so E14, which reads
+  # the md of the pair, no longer sees it, and the check of the SDs of a row names it (eS, answer 2 of 2.0.3)
+  d0 <- data.frame(study_id = "s", n_exp = 116, n_nexp = 82, mean_exp = 59.04, mean_sd_exp = 0.99, mean_nexp = 48.81,
+                   mean_sd_nexp = 1.23, mean_pre_exp = 48.78, mean_pre_sd_exp = 9.93, mean_pre_nexp = 49.04,
+                   mean_pre_sd_nexp = 10.53)
+  f0 <- .n1_f(d0, "z")
+  expect_false(grepl("differ beyond chance", f0, fixed = TRUE))
+  expect_match(f0, "[UNUSUAL] 'mean_sd_exp' = 0.99 is about the other SDs of this row", fixed = TRUE)
+  # the route with no z is still named in E14's message where the md of the pair is apart: the exposed baseline 5
+  # points lower (43.78), a gap of 5.26 = the baseline difference
+  d <- transform(d0, mean_pre_exp = 43.78)
   ep <- .n1_q(es_from_means_sd(mean_exp = 59.04, mean_sd_exp = 0.99, mean_nexp = 48.81, mean_sd_nexp = 1.23,
                                n_exp = 116, n_nexp = 82))
   expect_true(is.na(ep$z))
   f <- .n1_f(d, "z")
-  expect_match(f, sprintf("[DISCORDANT] Endpoint and change estimates differ beyond chance: z = %s (means_sd_pre_post) and none (means_sd), d = ",
+  expect_match(f, sprintf("[DISCORDANT] Endpoint and change estimates differ beyond chance: z = %s (means_sd_pre_post) and none (means_sd), md = ",
                           signif(.n1_s(d, "z")$es_crude, 4)), fixed = TRUE)
-  expect_match(f, sprintf("and %s, a difference of", signif(ep$d, 4)), fixed = TRUE)
+  expect_match(f, "md = 15.49 and 10.23, a difference of 5.26", fixed = TRUE)
 })
 
 test_that("eD-09, eG-03: E1-E3 compare neither a binary route with a continuous one nor two standardizations of one change", {
@@ -450,7 +477,9 @@ test_that("eH-01: the page of summary() says the rule of a value of no kind hold
   # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the rule moved from
   # the table cell to a subsection, so it is read on the roxygen lines joined
   src <- gsub("\\s+", " ", paste(sub("^#'\\s?", "", readLines(f, warn = FALSE)), collapse = " "))
-  expect_match(src, "On a row with estimates of different kinds, an effect entered by the user that no method of the row reproduces is reported only when it disagrees with every kind of estimate of the row",
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zA-44): "kind" became
+  # "estimates that measure different things" and "each set of estimates"
+  expect_match(src, "On a row with estimates that measure different things, an effect entered by the user that no method of the row reproduces is flagged only when it disagrees with each set of estimates of the row",
                fixed = TRUE)
   expect_match(src, "Estimates computed at the default pre-post correlation are left out of that comparison",
                fixed = TRUE)

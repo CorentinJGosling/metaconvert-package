@@ -78,21 +78,26 @@ test_that("gw: the four correct studies follow the convention of their pool, 0.5
 test_that("gw: the three wrong studies are not attainable, with the range and the implied r", {
   f4 <- .ir_flags(.ir_summary(.ir_gw(.ir_fig4c), "gw"))
   f5 <- .ir_flags(.ir_summary(.ir_gw(.ir_fig5), "gw"))
-  msg <- function(u, lo, hi, r) paste0(
+  # Since lot 2 of 2.0.3 (uE-01) d_z is read in the band a sample of the row's size gives
+  # around a true correlation of 0 to 0.99 (r_row_range), and d_rm still in r_implied_range:
+  # the three rows stay not attainable, with a wider range (3.69 to 11.9, 2.59 to 11.3 and
+  # 1.37 to 4.93 in [0, 0.95] before)
+  msg <- function(u, lo, hi, band, n, r) paste0(
     "[DISCORDANT] Within-group SMD not attainable from the pre/post means and SDs: |gw| = ", u,
-    ", attainable range ", lo, " to ", hi, " for any pre-post correlation in [0, 0.95] and ",
-    "the usual standardizers (implied correlation ", r, ") - check the outcome, the time ",
-    "point, and whether an SE was entered as an SD")
+    ", attainable range ", lo, " to ", hi, " for d_z at any pre-post correlation from ", band,
+    " (what a sample of ", n, " gives around a true correlation of 0 to 0.99), d_rm at any ",
+    "correlation in [0, 0.95] and the usual standardizers (implied correlation ", r, ") - check ",
+    "the outcome, the time point, and whether an SE was entered as an SD")
   # Park 2017: the review took another outcome
-  expect_identical(f4[[5]], msg("1.24", "3.69", "11.9", "-8.25"))
-  expect_identical(f5[[5]], msg("1.57", "3.69", "11.9", "-4.75"))
+  expect_identical(f4[[5]], msg("1.24", "3.11", "16.1", "-0.431 to 0.996", "48", "-8.25"))
+  expect_identical(f5[[5]], msg("1.57", "3.11", "16.1", "-0.431 to 0.996", "48", "-4.75"))
   # Ulgen 2020: the means quoted by the review are not those of the primary study
-  expect_identical(f4[[6]], msg("1.87", "2.59", "11.3", "-0.91"))
-  expect_identical(f5[[6]], msg("1.98", "2.59", "11.3", "-0.71"))
+  expect_identical(f4[[6]], msg("1.87", "2.32", "28", "-0.24 to 0.994", "163", "-0.91"))
+  expect_identical(f5[[6]], msg("1.98", "2.32", "28", "-0.24 to 0.994", "163", "-0.71"))
   # Brouwer 2017: the follow-up SE taken for an SD. The row has an SD at baseline and an
   # SE at follow-up, which the pre/post route now reads (SE x sqrt(n))
-  expect_identical(f4[[7]], msg("8.64", "1.37", "4.93", "1.00"))
-  expect_identical(f5[[7]], msg("10.09", "1.37", "4.93", "1.01"))
+  expect_identical(f4[[7]], msg("8.64", "1.16", "7.59", "-0.404 to 0.996", "55", "1.00"))
+  expect_identical(f5[[7]], msg("10.09", "1.16", "7.59", "-0.404 to 0.996", "55", "1.01"))
   # one message each: the cross-method checks have handed the pair over
   for (i in 5:7) {
     expect_false(any(grepl("High dispersion|CI overlap|Large min-max", c(f4[[i]], f5[[i]]))))
@@ -173,7 +178,8 @@ test_that("dw: the same reading without Hedges' correction", {
     "[INFO] Pre-post correlation implied by this pool: 5 of 6 rows with pre/post means and SDs ",
     "agree on about 0.50 under the change-score standardizer")))
   for (i in c(2:4, 6)) expect_identical(f[[i]], character(0), info = d$study_id[i])
-  expect_match(f[[5]], "|dw| = 1.26, attainable range 3.75 to 12.1", fixed = TRUE)
+  # 3.75 to 12.1 before lot 2 of 2.0.3, when d_z was read in [0, 0.95] (see above)
+  expect_match(f[[5]], "|dw| = 1.26, attainable range 3.16 to 16.4 for d_z", fixed = TRUE)
 })
 
 test_that("an effect made with any usual standardizer, at r from 0.1 to 0.95, is never reported", {
@@ -345,10 +351,13 @@ test_that("mdw: an interval no correlation gives, an interval far from the pool'
   x$up[1] <- round(d$user_es_crude[1] + 1.96 * 0.85 / 40, 2)
   d$user_ci_lo_crude <- x$lo; d$user_ci_up_crude <- x$up
   f <- .ir_flags(.ir_summary(d, "mdw"))
+  # the interval is read in the band of the row since lot 2 of 2.0.3 (0.0648 to 0.222 in
+  # [0, 0.95] before)
   expect_true(paste0(
     "[DISCORDANT] Interval of the within-group mean change not attainable from the ",
-    "pre/post SDs: SE = 0.0204, attainable range 0.0648 to 0.222 for any pre-post ",
-    "correlation in [0, 0.95] (implied correlation 1.03) - check the sample size, and ",
+    "pre/post SDs: SE = 0.0204, attainable range 0.0447 to 0.268 for any pre-post ",
+    "correlation from -0.468 to 0.996 (what a sample of 40 gives around a true correlation ",
+    "of 0 to 0.99) (implied correlation 1.03) - check the sample size, and ",
     "whether an SE was entered as an SD or the interval belongs to another estimate") %in% f[[1]])
   # the cross-row SD check sees the same row from the other side
   expect_true(any(grepl("SD outlier", f[[1]], fixed = TRUE)))
@@ -408,11 +417,13 @@ test_that("pre and post treated as two independent groups are reported row by ro
   two$user_ci_up_crude[2] <- round(two$user_es_crude[2] + 1.96 * se7, 2)
   f2 <- .ir_flags(.ir_summary(two, "mdw"))
   expect_false(any(grepl(.ir_indep, unlist(f2))))
-  expect_true(any(grepl("pre-post correlation of 0.00$", f2[[1]])))
+  # the correlation a hair below 0 is printed as it is since lot 2 of 2.0.3, inside the band
+  # of the row (0.00 before, clamped to [0, 0.95])
+  expect_true(any(grepl("pre-post correlation of -0.02$", f2[[1]])))
   # it is a reading of the pool: without the cross-row checks each row keeps its note
   off <- .ir_flags(.ir_summary(d, "mdw", flag_options = list(enable_cross_row = FALSE)))
   expect_false(.ir_alarm(unlist(off)))
-  expect_true(all(vapply(off, function(z) any(grepl("pre-post correlation of 0.0[0-2]$", z)), logical(1))))
+  expect_true(all(vapply(off, function(z) any(grepl("pre-post correlation of -?0.0[0-2]$", z)), logical(1))))
   # the input check on this case has already named the row: the two time points entered
   # as two arms as well. One flag for one cause
   both <- d
@@ -597,10 +608,16 @@ test_that("the cross-method checks keep what is theirs: a third route, the direc
   f <- .ir_flags(.ir_summary(d, "gw"))
   expect_true(all(vapply(f, function(x) any(grepl("Direction disagreement", x)), logical(1))))
   expect_true(any(grepl("4 of 4 rows with pre/post means and SDs agree on about 0.70", f[[1]], fixed = TRUE)))
-  # a narrower admitted range makes 0.70 implausible
+  # a narrower admitted range makes 0.70 implausible. Since lot 2 of 2.0.3 a row's d_z is
+  # read in the band of r_row_range, and r_implied_range bounds d_rm and the pool's
+  # convention: narrowing r_implied_range alone leaves this d_z at 0.70 reproduced
   d <- .ir_gw(.ir_fig5, rows = 1)
   f <- .ir_flags(.ir_summary(d, "gw", flag_options = list(r_implied_range = c(0, 0.3))))[[1]]
-  expect_match(f, "not attainable .* in \\[0, 0\\.3\\] .* \\(implied correlation 0\\.70\\)")
+  expect_match(f, "reproduced .* correlation of 0\\.70 \\(change-score standardizer, d_z\\)")
+  f <- .ir_flags(.ir_summary(d, "gw", flag_options = list(r_implied_range = c(0, 0.3),
+                                                          r_row_range = c(0, 0.3))))[[1]]
+  expect_match(f, paste0("not attainable .* d_z at any pre-post correlation from -0\\.468 to 0\\.674 .* ",
+                         "d_rm at any correlation in \\[0, 0\\.3\\] .* \\(implied correlation 0\\.70\\)"))
   # the range is a pair of correlations: anything else is refused with a warning
   expect_warning(
     suppressMessages(summary(convert_df(d, measure = "gw", verbose = FALSE),

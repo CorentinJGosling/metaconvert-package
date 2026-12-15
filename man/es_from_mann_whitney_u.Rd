@@ -27,10 +27,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_mann_whitney_u}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -39,8 +40,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -63,24 +64,25 @@ test (Siegel, 1956), then computes the effect sizes as \code{\link[=es_from_mann
 A U and \eqn{n\_exp \times n\_nexp - U} give the same effect size, so either of the two U of a
 test can be entered.
 
-The z is not corrected for tied scores, so it is slightly smaller than the z of a test corrected
-for them
+The z is corrected neither for tied scores nor for continuity. Without the correction for ties,
+it is slightly smaller than the z of a test corrected for them.
 \subsection{U, not a sum of ranks}{
 
 The Wilcoxon W printed by SPSS is the sum of the ranks of one group, not the U. SPSS sums the
-ranks of the smaller group, or of the group named last when the two groups have the same size.
+ranks of the smaller group (or of the group named last when the two groups have the same size).
 
 The U of that group, with n its number of participants, is
 \deqn{U = W - \frac{n (n + 1)}{2}}
 
 The W printed by \code{wilcox.test()} in R is the U. A U above \eqn{n\_exp \times n\_nexp} cannot
-come from two groups of these sizes, and gives no effect size.
+come from two groups of these sizes, and gives no effect size (the input checks of
+\code{\link[=convert_df]{convert_df()}} flag it as a probable W).
 
-A W entered as U is named and gives no effect size when it is above
-\eqn{n\_exp \times n\_nexp}. Below it, a W passes as a U, and is named only when the z or the
-p-value of the same test is entered too and the two disagree.
+A W below \eqn{n\_exp \times n\_nexp} is taken as a U. The input checks of \code{\link[=convert_df]{convert_df()}} flag
+it only when the z or the p-value of the same test is entered too and the W gives the larger z.
 
-A W below \eqn{n\_exp \times n\_nexp} entered alone gives a wrong effect size, without a note
+A W entered alone gives a wrong effect size, without a note. A W that gives a smaller z than the
+z or the p-value entered beside it is not flagged either.
 }
 
 \subsection{Direction of the effect}{

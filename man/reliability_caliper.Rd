@@ -56,13 +56,13 @@ reliability generalization (Edelsbrunner, Simonsmeier and Schneider, 2025).
 \subsection{Expected share}{
 
 Without selection, the share of values in \eqn{[c, c + w)} among those in
-\eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off, as it does
-for reliabilities around 0.70, most of them above. It is read from two flanking windows,
-\eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}.
+\eqn{[c - w, c + w)} is not 1/2 when the density slopes through the cut-off (as it does
+around 0.70, where most reliabilities lie above the cut-off). This share is estimated from
+two flanking windows, \eqn{[c - 3w, c - w)} and \eqn{[c + w, c + 3w)}.
 
 Their counts \eqn{n_-} and \eqn{n_+} give a locally log-linear density, and the formula
 is exact for an exponential density. \code{excess} is the observed share minus \eqn{p_0}
-\deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}
+\deqn{p_0 = \frac{1}{1 + (n_- / n_+)^{1/4}}}{p_0 = 1 / (1 + (n_- / n_+)^(1/4))}
 }
 
 \subsection{Tests}{
@@ -78,14 +78,11 @@ replicates with no excess.
 \subsection{What the test cannot tell}{\tabular{ll}{
    Limit \tab Why \cr
    Why values bunch above a cut-off \tab Selective reporting, rounding up, a value copied from a manual and instruments revised until they pass all give the same count \cr
-   Anything with few values \tab The test needs tens of values in the windows, so it has little power in a review of one instrument. Fewer than \code{min_count} values in the two windows together are flagged in \code{note}, with a warning \cr
+   Anything with few values \tab The test needs tens of values in the windows, so it has little power in a review of one instrument. Fewer than \code{min_count} values in the two windows together are flagged in \code{note} and in a warning \cr
    A bias of the pooled estimate \tab The count is about the reported values, not their weights or the pooled mean \cr
    Anything when a flanking window is empty \tab The slope of the density cannot be estimated, and \eqn{p_0} is \code{NA} \cr
 }
 
-
-Values with two decimals are counted where they are printed. A spreadsheet that stores
-0.80 as 0.8 does not change the count, because 0.8 rounds to 0.80.
 }
 }
 \examples{

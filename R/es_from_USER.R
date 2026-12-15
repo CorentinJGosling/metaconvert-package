@@ -1267,6 +1267,20 @@
   rec
 }
 
+# The record of a value on a row whose group is larger than n_sample (tB-03, .arm_above_total()):
+# the route empties the row, and its line says why, whatever the branch the value went through
+# (a value without a standard error included, whose line comes from .user_no_se())
+.user_record_arm_above_total <- function(rec, big) {
+  k <- rec$row %in% which(big %in% TRUE)
+  if (!any(k)) return(rec)
+  rec$estimate[k] <- FALSE
+  rec$source[k] <- NA_character_
+  rec$reason[k] <- "arm_above_total"
+  rec$needs[k] <- NA_character_
+  if ("ci_crit" %in% names(rec)) rec$ci_crit[k] <- NA_real_
+  rec
+}
+
 # The standard error a value is probed with (.user_se_lifts()): a tenth of the value, at least 0.1
 .user_stand_in_se <- function(es) 0.1 * pmax(1, abs(es), na.rm = TRUE)
 
@@ -2304,18 +2318,22 @@
 
 #' Convert a crude effect size reported by a study
 #'
+#' @description
+#' Takes an effect size reported by a study, with its standard error or its 95% CI, and
+#' converts it into other measures where it can.
+#'
 #' @param user_es_original_measure_crude Type of the effect size entered (see Details)
 #' @param user_es_crude Value of the effect size. A risk difference is entered as the risk of
-#'   the control group minus that of the exposed group, so that a protective effect gives a
-#'   positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
+#'   the non-exposed group minus that of the exposed group, so that a protective effect gives
+#'   a positive number needed to treat (NNT = 1/RD). For an RD printed the other way (as in the
 #'   metafor package and most papers), set `reverse_user_es_crude = TRUE`
 #' @param user_se_crude Standard error of the effect size. For or, rr, irr and hr it is
 #'   on the log scale
 #' @param user_ci_lo_crude Lower bound of the 95% CI of the effect size
 #' @param user_ci_up_crude Upper bound of the 95% CI of the effect size
-#' @param user_es_target_measure_crude Effect size measure of the output, one of the
-#'   measures of [convert_df()], which sets it to its `measure` argument. A ratio named on
-#'   either scale (`"or"` or `"logor"`) gives its columns on the log scale
+#' @param user_es_target_measure_crude Effect size measure of the output (one of the
+#'   measures of [convert_df()]). [convert_df()] sets it to its `measure` argument, and a
+#'   ratio named on either scale (`"or"` or `"logor"`) gives its columns on the log scale
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param n_sample Total number of participants
@@ -2336,10 +2354,9 @@
 #'   difference (see [es_from_pearson_r()])
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio (see
 #'   [es_from_rr_se()])
-#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
-#'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
-#'   to `NA` (with a warning), because the analysis scale then differs from the scale of
-#'   the coefficient
+#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]). A value
+#'   entered for `measure = "alpha"` is set to `NA` (with a warning) under any setting other
+#'   than `"raw"` because the analysis scale then differs from the scale of the coefficient
 #' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
 #'   `alpha_to_es` applies for `measure = "icc"`
 #' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
@@ -2349,13 +2366,15 @@
 #' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
 #'   `"hedges_olkin"` (see [es_from_md_se()]). It is used when the standard error of a d or g
 #'   is computed from a mean difference or from the group sizes
-#' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
-#'   [es_from_pearson_r()]). A value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
-#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is
-#'   ignored (with a warning)
-#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
-#'   `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is ignored (with a warning)
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()]), and a value given under another formula is ignored (with a
+#'   warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param n_measurements Number of measurements (raters or occasions) behind an ICC
 #'   entered as the value. It serves only to find the lowest value this ICC can take
 #' @param icc_type Definition of an ICC entered as the value, `"agreement"` (the default
@@ -2364,22 +2383,17 @@
 #' @param measure Former name of `user_es_target_measure_crude` (still accepted)
 #' @param user_es_measure_crude Former name of `user_es_original_measure_crude` (still
 #'   accepted)
-#' @param reverse_user_es_crude TRUE for a value printed in the other direction. The value and its
-#'   interval are then reversed (1/x for a ratio on its natural scale, 1 - p for a proportion, a
-#'   sign change otherwise), but a reliability coefficient or a standard error of measurement is
-#'   left as entered
+#' @param reverse_user_es_crude `TRUE` for a value printed in the other direction. The value
+#'   and its interval are then reversed (see Details)
 #'
 #' @details
-#' The function takes an effect size reported by a study, with its standard error or its
-#' 95% CI, and converts it into other measures where it can
-#'
 #' ## Type of the value
 #'
 #' Case, spaces and punctuation are ignored in the type entered in
 #' `user_es_original_measure_crude`, and common names are recognised ("odds ratio",
 #' "Hedges' g", "risk ratio", ...).
 #'
-#' A type that names no measure gives `NA` with a warning. This includes "smd" because it
+#' A type that names no measure gives `NA` (with a warning). This includes "smd" because it
 #' does not say whether the value is a d or a g.
 #'
 #' For or, rr, irr and hr, enter the standard error on the log scale and the bounds of the
@@ -2388,7 +2402,7 @@
 #' ## Measures given by each type
 #'
 #' A measure the function cannot build from the type entered is returned as `NA`. With
-#' `guidance = TRUE`, `summary()` names the columns that would give an estimate.
+#' `guidance = TRUE`, `summary()` lists the columns that would give an estimate.
 #'
 #' | Type entered | Measures given |
 #' |---|---|
@@ -2405,7 +2419,7 @@
 #' | irr, logirr, hr, loghr | The value itself, without conversion |
 #' | rp, zp | rp and zp |
 #' | prop, alpha, omega, icc, logvr, logcvr | The value itself, under the same measure only. Under any other measure it is `NA` with a warning |
-#' | sem | The value itself in a direct call. [convert_df()] reads no `user_es_crude` under `measure = "sem"`, where the SEM of a study goes in `sem` |
+#' | sem | The value itself in a direct call. Under `measure = "sem"`, [convert_df()] does not use `user_es_crude` (the SEM of a study goes in `sem`) |
 #'
 #' A g entered without any sample size gives no d, because the correction of Hedges cannot
 #' be removed without them. For the same reason a dw gives no gw without `n_exp` or
@@ -2413,6 +2427,17 @@
 #'
 #' An mdw gives no standardized mean difference. To standardize it between groups, enter
 #' it as md with `n_exp` and `n_nexp`.
+#'
+#' ## Direction of the value
+#'
+#' `reverse_user_es_crude = TRUE` reverses the value and its interval.
+#'
+#' | Type entered | Reversed value |
+#' |---|---|
+#' | or, rr, irr, hr | 1/x |
+#' | prop | 1 - p |
+#' | alpha, omega, icc, sem | Left as entered (with a warning), because these measures have no direction |
+#' | Any other type | -x |
 #'
 #' ## Value without a standard error
 #'
@@ -2449,8 +2474,8 @@
 #'
 #' ## Values outside the range of their measure
 #'
-#' A value outside the range of the measure it is entered as is returned as `NA` with a
-#' warning
+#' A value outside the range of the measure it is entered as is returned as `NA` (with a
+#' warning)
 #'
 #' | Type | Values returned as `NA` |
 #' |---|---|
@@ -2474,8 +2499,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr
@@ -2599,6 +2624,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     reverse_user_es_crude = reverse_user_es_crude), n_row, "es_from_user_crude")
   list2env(.a, environment())
   len <- n_row
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_user_crude", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   # NA = raw units, as on the native correlation routes; an unreadable value stops
   unit_type <- .unit_type_or_raw(unit_type, len)
   # A standard error of 0 or below, or not finite, is no variance: it is read as missing,
@@ -3036,6 +3064,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # type without direction keeps its value, and the route says so
   res <- .user_reverse_output(res, reverse_user_es_crude %in% TRUE & !rev_in, prop_to_es)
   .user_reverse_warn(reverse_user_es_crude, ifelse(typ$blank, target, typ$type), target, "crude")
+  # no estimate on a row whose group is larger than n_sample (tB-03)
+  res <- .blank_route_rows(res, arm_big)
   # the quantile of each interval the route built (interface I-A6), read by the CI-width check
   handed[nse$rec$row] <- FALSE
   ci_crit <- .user_ci_crit(res, target, handed)
@@ -3051,12 +3081,13 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # under r and z, where the correlation assumes the split (maintainer, QH1 of the broad audit of
   # 59f8bb0, hB-06). A value without a usable standard error has the note of the record (Q6).
   attr(res, "arms_from_n_sample") <- has_known_type & orig_type %in% c("d", "g") & has_var &
-    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split
+    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split & !arm_big
   # what the route made of every value entered (interface I-1 of the audit of 2026-11-15)
   rec <- .user_record(
     res, target, "crude", typ, orig_type, has_known_type, entered, has_var,
     se_entered = !is.na(user_se_crude), refused = refused, dom = dom, why = why,
     fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered)
+  rec <- .user_record_arm_above_total(rec, arm_big)
   # a value without a standard error whose cause reads the sizes: this route, called again on it
   # with one, says whether the study's standard error gives the estimate (cB-01, .user_se_lifts())
   attr(res, "user_no_se") <- .user_se_lifts(rec, "crude", target, function(k) {
@@ -3081,18 +3112,22 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 
 #' Convert an adjusted effect size reported by a study
 #'
+#' @description
+#' Takes an adjusted effect size reported by a study, with its standard error or its 95% CI,
+#' and converts it into other measures where it can.
+#'
 #' @param user_es_original_measure_adj Type of the adjusted effect size entered (see
 #'   Details)
 #' @param user_es_adj Value of the adjusted effect size. A risk difference is entered in the
-#'   direction given in [es_from_user_crude()] (the risk of the control group minus that of
-#'   the exposed group). For an RD printed the other way, set `reverse_user_es_adj = TRUE`
+#'   direction given in [es_from_user_crude()] (the risk of the non-exposed group minus that
+#'   of the exposed group). For an RD printed the other way, set `reverse_user_es_adj = TRUE`
 #' @param user_se_adj Standard error of the adjusted effect size. For or, rr, irr and hr
 #'   it is on the log scale
 #' @param user_ci_lo_adj Lower bound of the 95% CI of the adjusted effect size
 #' @param user_ci_up_adj Upper bound of the 95% CI of the adjusted effect size
-#' @param user_es_target_measure_adj Effect size measure of the output, one of the measures
-#'   of [convert_df()], which sets it to its `measure` argument. A ratio named on either
-#'   scale (`"or"` or `"logor"`) gives its columns on the log scale
+#' @param user_es_target_measure_adj Effect size measure of the output (one of the measures
+#'   of [convert_df()]). [convert_df()] sets it to its `measure` argument, and a ratio named
+#'   on either scale (`"or"` or `"logor"`) gives its columns on the log scale
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param n_sample Total number of participants
@@ -3113,10 +3148,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   difference (see [es_from_pearson_r()])
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio (see
 #'   [es_from_rr_se()])
-#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]).
-#'   Under any setting other than `"raw"`, a value entered for `measure = "alpha"` is set
-#'   to `NA` (with a warning), because the analysis scale then differs from the scale of
-#'   the coefficient
+#' @param alpha_to_es Transformation applied to Cronbach's alpha (see [convert_df()]). A value
+#'   entered for `measure = "alpha"` is set to `NA` (with a warning) under any setting other
+#'   than `"raw"` because the analysis scale then differs from the scale of the coefficient
 #' @param icc_to_es Transformation applied to the ICC (see [convert_df()]). The rule of
 #'   `alpha_to_es` applies for `measure = "icc"`
 #' @param prop_to_es Transformation applied to a proportion (see [convert_df()]). A value
@@ -3126,17 +3160,19 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param smd_var Formula of the sampling variance, `"borenstein"` (the default) or
 #'   `"hedges_olkin"` (see [es_from_md_se()]). It is used when the standard error of a d or g
 #'   is computed from a mean difference or from the group sizes
-#' @param sd_iv SD of the independent variable, for `cor_to_smd = "mathur"` (see
-#'   [es_from_pearson_r()]). A value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Size of the increase in the independent variable that Cohen's
-#'   d describes, for `cor_to_smd = "mathur"`. A value given under another formula is
-#'   ignored (with a warning)
-#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default) or `"sd"`, for
-#'   `cor_to_smd = "mathur"`
+#' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
+#'   value given under another formula is ignored (with a warning)
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()]), and a value given under another formula is ignored (with a
+#'   warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param cov_outcome_r Correlation between the covariates and the outcome. It serves for the
 #'   standard error of a d or g entered without one (see [es_from_cohen_d_adj()]) and for the
 #'   d of a mean difference (see Details)
-#' @param n_cov_ancova Number of covariates in the adjusted model. A blank counts as 0. It
+#' @param n_cov_ancova Number of covariates in the adjusted model (a blank counts as 0). It
 #'   sets the degrees of freedom of a d, a g or the d of a mean difference, and the variance
 #'   of a partial correlation (see Details)
 #' @param n_measurements Number of measurements (raters or occasions) behind an ICC
@@ -3147,19 +3183,16 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' @param measure Former name of `user_es_target_measure_adj` (still accepted)
 #' @param user_es_measure_adj Former name of `user_es_original_measure_adj` (still
 #'   accepted)
-#' @param reverse_user_es_adj TRUE for an adjusted value printed in the other direction, read as
-#'   `reverse_user_es_crude` is in [es_from_user_crude()]
+#' @param reverse_user_es_adj `TRUE` for an adjusted value printed in the other direction
+#'   (see `reverse_user_es_crude` in [es_from_user_crude()])
 #'
 #' @details
-#' The function takes an adjusted effect size reported by a study, with its standard error
-#' or its 95% CI, and converts it into other measures where it can
-#'
-#' It reads the type of the value as [es_from_user_crude()] does. Each type gives the same
+#' The type of the value is handled as in [es_from_user_crude()]. Each type gives the same
 #' measures, and a value outside the range of its measure is returned as `NA` in the same
 #' way.
 #'
-#' [convert_df()] reads `user_es_adj` only under the measures with an adjusted effect size.
-#' It does not read it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem.
+#' [convert_df()] uses `user_es_adj` only under the measures with an adjusted effect size.
+#' It does not use it under dw, gw, mdw, rp, zp, prop, alpha, omega, icc and sem.
 #'
 #' ## Degrees of freedom of the adjusted model
 #'
@@ -3211,8 +3244,8 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab Any of the available measures\cr
@@ -3343,6 +3376,9 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     reverse_user_es_adj = reverse_user_es_adj), n_row, "es_from_user_adj")
   list2env(.a, environment())
   len <- n_row
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_user_adj", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   # NA = raw units, as on the native correlation routes; an unreadable value stops
   unit_type <- .unit_type_or_raw(unit_type, len)
   # See es_from_user_crude(): an SE of 0 or below is read as missing (audit mB-01).
@@ -3734,6 +3770,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # (.user_reverse_output()); a type without direction keeps its value, and the route says so
   res <- .user_reverse_output(res, reverse_user_es_adj %in% TRUE & !rev_in, prop_to_es)
   .user_reverse_warn(reverse_user_es_adj, ifelse(typ$blank, target, typ$type), target, "adj")
+  # no estimate on a row whose group is larger than n_sample (tB-03)
+  res <- .blank_route_rows(res, arm_big)
   # See es_from_user_crude(): the quantile of each interval the route built (I-A6)
   handed[nse$rec$row] <- FALSE
   ci_crit <- .user_ci_crit(res, target, handed)
@@ -3743,7 +3781,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   attr(res, "measure") <- typ$type
   # See es_from_user_crude(): the d or g with a standard error read with n_sample alone (QH1)
   attr(res, "arms_from_n_sample") <- has_known_type & orig_type %in% c("d", "g") & has_var &
-    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split
+    .smd_native_arms(es_val, n_exp, n_nexp, n_sample)$equal_split & !arm_big
   # See es_from_user_crude(): what the route made of every value entered (I-1), and whether the
   # study's standard error gives the estimate of a value without one whose cause reads the sizes
   # (cB-01, .user_se_lifts())
@@ -3751,6 +3789,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     res, target, "adj", typ, orig_type, has_known_type, entered, has_var,
     se_entered = !is.na(user_se_adj), refused = refused, dom = dom, why = why,
     fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered)
+  rec <- .user_record_arm_above_total(rec, arm_big)
   attr(res, "user_no_se") <- .user_se_lifts(rec, "adj", target, function(k) {
     at <- function(v) if (length(v) == len) v[k] else v
     na_k <- rep(NA_real_, length(k))

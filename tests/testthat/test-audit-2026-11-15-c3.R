@@ -256,8 +256,8 @@ test_that("jB-07: a tied SD is read at the precision of its row, so an SD printe
   rows <- rbind(
     .c3_mk("A", 12.34, 5.11, 10.21, 12.57, 4.31, 12.13, 4.31),
     .c3_mk("B", 12.34, 5.10, 10.21, 12.57, 4.30, 12.13, 4.30),
-    .c3_mk("C", 12.34, 12.31, 10.21, 12.57, 4.37, 12.13, 4.82),
-    .c3_mk("D", 12.34, 12.30, 10.21, 12.57, 4.37, 12.13, 4.82),
+    .c3_mk("C", 12.34, 12.31, 10.21, 12.57, 4.37, 12.13, 4.82, n = 10),
+    .c3_mk("D", 12.34, 12.30, 10.21, 12.57, 4.37, 12.13, 4.82, n = 10),
     # one arm tied at 0.85 and its mean repeated: 85 units of 0.01, under 100 (QJ12), a note
     .c3_mk("E", 5.11, 0.85, 5.11, 5.23, 0.91, 5.07, 0.88),
     .c3_mk("F", 5.10, 0.85, 5.10, 5.23, 0.91, 5.07, 0.88))
@@ -267,6 +267,9 @@ test_that("jB-07: a tied SD is read at the precision of its row, so an SD printe
   # 5.11 / 5.10 in the third correction round (fH-01): at three digits both readings gave a note, so
   # the block no longer told the row's precision from the value's own on one arm. Rows A and B, both
   # arms tied, keep reading 5.10 at the row's precision (three digits, the alarm; 5.1 alone a note).
+  # Rows C and D at 10 per arm since lot 2 of 2.0.3 (uE-03, the maintainer's G = b of 2026-12-08): at 30 per arm a tie
+  # of one arm's SD of 12.31 printed to two decimals happens by chance on more than 0.5% of correct rows at a pre-post
+  # correlation of 0.95, and is a note whatever its digits.
   expect_identical(unname(.c3_v30(rows)), c("UNUSUAL", "UNUSUAL", "UNUSUAL", "UNUSUAL", "INFO", "INFO"))
 })
 

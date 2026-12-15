@@ -10,8 +10,10 @@ skip_on_cran()
 }
 
 test_that("aD-01: one correlation printed gives the printed value back", {
-  a <- data.frame(n_exp = 120, n_nexp = 120, mean_pre_exp = 55.47, mean_pre_sd_exp = 6.845, mean_exp = 57.67,
-                  mean_sd_exp = 8.02, mean_pre_nexp = 50, mean_pre_sd_nexp = 12.707, mean_nexp = 52.76,
+  # (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair and no correlation, so the endpoint
+  # enters as its Cohen's d, (57.67 - 52.76) / 10.02 = 0.49)
+  a <- data.frame(n_exp = 120, n_nexp = 120, mean_pre_sd_exp = 6.845, cohen_d = 0.49,
+                  mean_sd_exp = 8.02, mean_pre_sd_nexp = 12.707,
                   mean_sd_nexp = 11.675, mean_change_exp = 2.2, mean_change_sd_exp = 4.044, mean_change_nexp = 2.76,
                   mean_change_sd_nexp = 6.444, r_pre_post_exp = 0.86362, r_pre_post_nexp = 0.86362)
   f <- .l2_f(a, "d", pre_post_to_smd = "morris_dz")
@@ -24,8 +26,10 @@ test_that("aD-01: one correlation printed gives the printed value back", {
 })
 
 test_that("aD-02: a correlation above the band read on a paired t names the paired t, not an absent SD", {
-  h <- data.frame(n_exp = 120, n_nexp = 120, mean_pre_exp = 50, mean_pre_sd_exp = 9.8, mean_exp = 56, mean_sd_exp = 11,
-                  mean_pre_nexp = 50, mean_pre_sd_nexp = 9.9, mean_nexp = 50.5, mean_sd_nexp = 10.2, paired_t_exp = 51,
+  # (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair and no correlation, so the changes 6
+  # and 0.5 are entered and the endpoint enters as its Cohen's d, 5.5 / 10.61 = 0.52)
+  h <- data.frame(n_exp = 120, n_nexp = 120, mean_pre_sd_exp = 9.8, mean_sd_exp = 11, mean_pre_sd_nexp = 9.9,
+                  mean_sd_nexp = 10.2, cohen_d = 0.52, mean_change_exp = 6, mean_change_nexp = 0.5, paired_t_exp = 51,
                   paired_t_nexp = 0.9)
   f <- .l2_f(h, "d", pre_post_to_smd = "morris_dz")
   expect_match(f, "0.999 (exposed group, from the paired t), is above", fixed = TRUE)
@@ -42,9 +46,20 @@ test_that("aG-01: the r note of an E14 pair reads a verdict that changes inside 
   s939 <- data.frame(study_id = "s939", n_exp = 30, n_nexp = 30, mean_pre_exp = 29.2, mean_pre_sd_exp = 5.3, mean_exp = 38.2,
                      mean_sd_exp = 5.5, mean_pre_nexp = 29.5, mean_pre_sd_nexp = 5.5, mean_nexp = 29.2, mean_sd_nexp = 5.1,
                      mean_change_exp = 9, mean_change_sd_exp = 1.8, mean_change_nexp = -0.2, mean_change_sd_nexp = 2.1)
+  # (re-pinned by eB3 of 2.0.3: E14 reads the md of the pair, 9 against 9.2, a gap of 0.2 within the rounding of the
+  # baseline means 29.2 and 29.5: s939, a correct row, is no longer named)
   e <- grep("Endpoint and change estimates differ", strsplit(.l2_f(s939), "; ", fixed = TRUE)[[1]], value = TRUE)
-  expect_length(e, 1L)
-  expect_match(e, "r-sensitive", fixed = TRUE)
+  expect_length(e, 0L)
+  # the change of sign is read where the endpoint gives no md: a Cohen's d of 3.27 beside changes 8 and 0 (SD of the
+  # change 2) under the default standardizer, the d_rm of the changes 4 sqrt(2 (1 - r)): 5.2 times at the default 0.8,
+  # -5.2 at 0.5 and 19.1 at 0.99, reported at both ends but of the other sign at 0.5: the note
+  z <- (3.27 - 4 * sqrt(2 * (1 - c(0.5, 0.8, 0.99)))) / sqrt(2 / 100)
+  expect_true(all(abs(z) > 3.29)); expect_lt(z[1], 0); expect_gt(z[2], 0)
+  sg <- data.frame(study_id = "sg", n_exp = 100, n_nexp = 100, cohen_d = 3.27, mean_change_exp = 8, mean_change_sd_exp = 2,
+                   mean_change_nexp = 0, mean_change_sd_nexp = 2)
+  eg <- grep("Endpoint and change estimates differ", strsplit(.l2_f(sg), "; ", fixed = TRUE)[[1]], value = TRUE)
+  expect_length(eg, 1L)
+  expect_match(eg, "r-sensitive", fixed = TRUE)
 })
 
 test_that("aG-02: F2's ceiling on two groups reads each group's own baseline SD under pool_sd = FALSE", {
@@ -154,19 +169,30 @@ test_that("yF-01: the t or F of the changes at an imputed correlation is not com
   for (pp in c("bonett", "cooper", "morris_dz")) {
     expect_false(grepl("CI overlap", .l2_f(f1, "d", pre_post_to_smd = pp), fixed = TRUE), info = pp)
   }
-  # the baseline SD of the exposed group entered as its SE: the ends of the row are read without the F, so E14 reads the
-  # endpoint against the pre/post means as on the row without the F
+  # the baseline SD of the exposed group entered as its SE moves the d of the pre/post means and not their md: E14 reads
+  # the md (re-pinned by eB3 of 2.0.3) and says nothing, and the check of the SDs of a row names it (eS of 2.0.3)
   bl <- transform(f1, mean_pre_sd_exp = 1.79)
-  expect_match(.l2_f(bl, "d"), "Endpoint and change estimates differ beyond chance: d = 0.4545 (means_sd) and 3.172 (means_sd_pre_post)", fixed = TRUE)
+  fb <- .l2_f(bl, "d")
+  expect_match(fb, "[UNUSUAL] 'mean_pre_sd_exp' = 1.79 is about the other SDs of this row", fixed = TRUE)
+  expect_false(grepl("differ beyond chance", fb, fixed = TRUE))
+  # the ends of the row are read without the F: with the exposed scores 10 points lower at both times (a baseline
+  # difference of 10.6), E14 reads the endpoint against the pre/post means as on the row without the F
+  im <- transform(f1, mean_pre_exp = 9.4, mean_exp = 15.2)
+  e14 <- function(f) grep("Endpoint and change estimates differ", strsplit(f, "; ", fixed = TRUE)[[1]], value = TRUE)
+  ei <- e14(.l2_f(im, "d"))
+  expect_length(ei, 1L)
+  expect_match(ei, "d = -0.5554 (means_sd) and 0.5239 (means_sd_pre_post), md = -5.5 and 5.1", fixed = TRUE)
+  expect_identical(ei, e14(.l2_f(im[, setdiff(names(im), "anova_f_change")], "d")))
   # the sign does not depend on the correlation: a t entered with the wrong sign is still opposed to the pre/post means
   ft <- transform(f1[, setdiff(names(f1), "anova_f_change")], student_t_change = -2.21)
   expect_match(.l2_f(ft, "d"), "Direction disagreement: min ES = -0.361, max ES = 0.524 - check group labeling - min: student_t_change, max: means_sd_pre_post", fixed = TRUE)
-  # with the mean changes pooled beside the t, the pair read is the mean changes against the pre/post means, not the t
+  # with the mean changes pooled beside the t, the t is in no pair (re-pinned by eR of 2.0.3: at an imputed correlation
+  # the mean changes and the pre/post means read it in different ways, so they are not compared either)
   mc <- transform(ft, student_t_change = 2.21, mean_change_exp = 5.8, mean_change_sd_exp = 8.9, mean_change_nexp = 0.7,
                   mean_change_sd_nexp = 8.96)
   f <- .l2_f(mc, "d", pool_sd = TRUE)
-  expect_match(f, "- min: mean_change_sd, max: means_sd_pre_post", fixed = TRUE)
-  expect_false(grepl("min: student_t_change", f, fixed = TRUE))
+  expect_false(grepl("min: mean_change_sd, max: means_sd_pre_post", f, fixed = TRUE))
+  expect_false(grepl("student_t_change", f, fixed = TRUE))
 })
 
 test_that("yF-03: E5 reads an endpoint and a change estimate beyond chance only, as E14 does", {
@@ -217,15 +243,24 @@ test_that("Q-R1-1: under r and z two estimates converted from an SMD are read at
 })
 
 test_that("aH-03: the r note of an E14 pair reads the correlation up to 0.99", {
-  # z by hand at r 0.5, 0.8, 0.95, 0.99: the verdict moves at 0.99 only (the default 0.8 + 0.3, clamped at 0.99)
-  drm <- function(r) 5.5 * sqrt(2 * (1 - r)) / sqrt(221 - 220 * r)
-  z <- vapply(c(0.5, 0.8, 0.95, 0.99), function(r) drm(r) / sqrt(2 / 100), numeric(1))
-  expect_equal(z, c(3.691, 3.667, 3.550, 3.075), tolerance = 1e-3)
+  # (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair, 0 against 5.5, which reads no
+  # correlation, so the row p1 has no note under either standardizer)
   p1 <- data.frame(study_id = "p1", n_exp = 100, n_nexp = 100, mean_pre_exp = 50, mean_pre_sd_exp = 10, mean_exp = 55.5,
                    mean_sd_exp = 11, mean_pre_nexp = 55.5, mean_pre_sd_nexp = 10, mean_nexp = 55.5, mean_sd_nexp = 11)
   for (pp in c("cooper", "morris_dz")) {
-    expect_match(.l2_f(p1, "d", pre_post_to_smd = pp), "differ beyond chance[^;]*r-sensitive", info = pp)
+    f <- .l2_f(p1, "d", pre_post_to_smd = pp)
+    expect_match(f, "md = 0 and 5.5, a difference of 5.5 (4.95 beyond the rounding of the printed values), 3.5 times",
+                 fixed = TRUE, info = pp)
+    expect_false(grepl("r-sensitive", f, fixed = TRUE), info = pp)
   }
+  # the rule is read where the endpoint gives no md: a Cohen's d of 0 beside changes 5.5 and 0 with an SD of the change
+  # of 3.5, under cooper at the default 0.8. z by hand at r 0.5, 0.8, 0.95, 0.99: the verdict moves at 0.99 only (the
+  # default 0.8 + 0.3, clamped at 0.99)
+  z <- 5.5 / 3.5 * sqrt(2 * (1 - c(0.5, 0.8, 0.95, 0.99))) / sqrt(2 / 100)
+  expect_equal(z, c(11.11, 7.028, 3.514, 1.571), tolerance = 1e-3)
+  c1 <- data.frame(study_id = "c1", n_exp = 100, n_nexp = 100, cohen_d = 0, mean_change_exp = 5.5, mean_change_sd_exp = 3.5,
+                   mean_change_nexp = 0, mean_change_sd_nexp = 3.5)
+  expect_match(.l2_f(c1, "d", pre_post_to_smd = "cooper"), "differ beyond chance[^;]*r-sensitive")
 })
 
 test_that("aH-04: the band of a represented value reads the group sizes its twin read", {
@@ -265,8 +300,10 @@ test_that("aH-06: four forms of messages that no block read", {
   iv <- attr(suppressWarnings(suppressMessages(convert_df(p8, measure = "g", verbose = FALSE))), "input_validation")
   expect_true(any(grepl("with 'n_sample' = 32 and 'n_exp' = 30 (a non-exposed group of 2)", unlist(iv), fixed = TRUE)))
   # (4) two groups whose statistics of the change no correlation gives, of two kinds, each named by its own
-  p7 <- data.frame(study_id = "p7", n_exp = 120, n_nexp = 120, mean_pre_exp = 50, mean_pre_sd_exp = 9.8, mean_exp = 56,
-                   mean_sd_exp = 12.1, mean_pre_nexp = 50, mean_pre_sd_nexp = 9.9, mean_nexp = 50.5, mean_sd_nexp = 12.2,
+  # (re-pinned by eB3 of 2.0.3: beside endpoint means E14 reads the md of the pair and no correlation, so the endpoint
+  # enters as its Cohen's d, 5.5 / 12.15 = 0.45)
+  p7 <- data.frame(study_id = "p7", n_exp = 120, n_nexp = 120, mean_pre_sd_exp = 9.8, mean_sd_exp = 12.1,
+                   mean_pre_sd_nexp = 9.9, mean_sd_nexp = 12.2, cohen_d = 0.45,
                    mean_change_exp = 6, mean_change_sd_exp = 0.63, mean_change_nexp = 0.5, mean_change_se_nexp = 0.05)
   expect_match(.l2_f(p7, "d", pre_post_to_smd = "morris_dz"),
                "nor the standard error of the change of the non-exposed group (an SD of the change of 0.548", fixed = TRUE)

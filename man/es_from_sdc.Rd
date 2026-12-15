@@ -20,10 +20,11 @@ es_from_sdc(
 \arguments{
 \item{sdc}{Smallest detectable change, in the units of the instrument}
 
-\item{sdc_level}{Confidence level of the SDC, 95, 90 or 67 (or 0.95, 0.90, 0.67). The
-MDC67 is \eqn{\sqrt{2} \times SEM}, so 67 and 68 are read as z = 1. A missing level is
-read as 95\%, and \code{summary(flags = TRUE)} says so. A level below 50\%, such as 1.96 typed
-in place of 95, gives no SEM}
+\item{sdc_level}{Confidence level of the SDC, 95, 90 or 67 (or 0.95, 0.90 and 0.67), and
+95 when missing (noted by \code{summary(flags = TRUE)}). The MDC67 is
+\eqn{\sqrt{2} \times SEM}{sqrt(2) x SEM}, so 67 and 68 give z = 1
+
+A level below 50\% gives no SEM (for example 1.96 typed in place of 95)}
 
 \item{sdc_ci_lo, sdc_ci_up}{Bounds of the 95\% confidence interval of the SDC (optional),
 rescaled with it}
@@ -37,15 +38,16 @@ inter-rater SEM, 2 when missing. It is used only under \code{sem_df = "nk"}}
 that the SEM comes from internal consistency}
 
 \item{sem_basis}{How the study obtained its SEM, \code{"test_retest"} (across occasions or
-raters) or \code{"internal_consistency"} (from alpha or omega). Common labels such as
-\code{"ICC"}, \code{"retest"} or \code{"Cronbach alpha"} are read as one of the two, and a blank or an
-unreadable value is \code{"unspecified"}. It changes no number under the default
-\code{sem_df = "n"}, and under \code{"nk"} it decides which k enters the degrees of freedom}
+raters) or \code{"internal_consistency"} (from alpha or omega). It changes no number under
+the default \code{sem_df = "n"}. Under \code{"nk"} it decides which k enters the degrees of
+freedom. \code{summary(flags = TRUE)} notes an internal-consistency SEM, and a pool that
+mixes the two}
 
 \item{sem_to_es}{Analysis scale, \code{"log"} (the default) or \code{"raw"}. \code{"log"} is
-\eqn{\ln(SEM) + 1/(2\,df)} with variance \eqn{1/(2\,df)}, as \code{"SDLN"} in metafor at
-\eqn{df = n - 1}. \code{"raw"} is the SEM itself with the standard error
-\eqn{SEM/\sqrt{2\,df}}, kept to reproduce pools computed on the raw scale}
+\eqn{\ln(SEM) + 1/(2\,df)}{ln(SEM) + 1/(2 df)} with variance
+\eqn{1/(2\,df)}{1/(2 df)}, as \code{"SDLN"} in metafor at \eqn{df = n - 1}. \code{"raw"} is the
+SEM itself with the standard error \eqn{SEM/\sqrt{2\,df}}{SEM/sqrt(2 df)}, kept to
+reproduce pools computed on the raw scale}
 
 \item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
 for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
@@ -55,9 +57,9 @@ of \code{\link[=es_from_sem]{es_from_sem()}})}
 As \code{\link[=es_from_sem]{es_from_sem()}}, with \code{info_used = "sdc"}
 }
 \description{
-Converts a reported SDC, also called MDC or minimal detectable change, back to the SEM it
-was computed from, then puts it on the analysis scale of \code{\link[=es_from_sem]{es_from_sem()}}
-\deqn{SEM = \frac{SDC}{z \sqrt{2}}}
+Converts a reported SDC (also called MDC or minimal detectable change) back to the SEM it
+was computed from, and puts this SEM on the analysis scale of \code{\link[=es_from_sem]{es_from_sem()}}
+\deqn{SEM = \frac{SDC}{z \sqrt{2}}}{SEM = SDC / (z sqrt(2))}
 }
 \examples{
 es_from_sdc(sdc = 5.7, sdc_level = 95, n_sample = 400)

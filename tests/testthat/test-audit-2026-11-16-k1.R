@@ -324,7 +324,9 @@ test_that("hI-02: the imputed standard error is not computed above 100 million c
 test_that("hI-06: ?es_from_or no longer says that baseline_risk needs n_cases and n_controls", {
   b <- .k1_block("es_from_stand_OR.R", "es_from_or")
   expect_false(grepl("so `n_cases` and `n_controls` are needed beside it", b, fixed = TRUE))
-  expect_match(b, "which also need the margins that give the standard error (see Standard error)",
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zB-41): "the last two" names
+  # the risk difference and the NNT; re-pinned by the round of the audit of 2.0.3 (sF-02): all three
+  expect_match(b, "and all three also need the margins that give the standard error (see Standard error)",
                fixed = TRUE)
   # what it says: n_cases with n_sample gives the standard error, the RD and the NNT
   r <- .k1_q(es_from_or(or = 2.43, baseline_risk = 0.15, or_to_rr = "grant", n_cases = 45,

@@ -41,12 +41,14 @@ test_that("I-J1: .n_sample_fill_routes() names exactly the routes whose body com
   paste(readLines(p, warn = FALSE, encoding = "UTF-8"), collapse = " ")
 }
 
-test_that("bH-01: a mean change off its pre/post means is flagged under morris_dz, the only standardizer it is", {
+test_that("bH-01: a mean change off its pre/post means is flagged under every standardizer", {
   news <- .i7_news()
   # re-pinned on 2026-12-03 (the maintainer: NEWS in the style of 2.0.0, a few short lines per version): the
   # detailed sentence pinned here left NEWS, the false wording stays absent
   expect_false(grepl("A change estimate standardized by the SD of the change is brought", news, fixed = TRUE))
-  # the code: a change of 16 for a difference of means of 58 - 50 = 8 is named under morris_dz only, under d, g, r, or
+  # the code: a change of 16 for a difference of means of 58 - 50 = 8 is named under d, g, r, or. Re-pinned on 2026-12-07
+  # (2.0.3, lot 1 of the false alarms of pre/post rows): it was named under morris_dz only, and under the other
+  # standardizers a change of the completers was seen on a third of the rows of two groups; it is named under all
   d <- data.frame(study_id = "c", n_exp = 120, n_nexp = 120, mean_pre_exp = 50, mean_pre_sd_exp = 10.2, mean_exp = 58,
                   mean_sd_exp = 10.6, mean_pre_nexp = 50.3, mean_pre_sd_nexp = 10.1, mean_nexp = 52.1,
                   mean_sd_nexp = 10.4, mean_change_exp = 16, mean_change_sd_exp = 12.8, mean_change_nexp = 1.8,
@@ -55,7 +57,8 @@ test_that("bH-01: a mean change off its pre/post means is flagged under morris_d
     expect_match(.i7_f(d, m, pre_post_to_smd = "morris_dz"),
                  "Mean change differs from the pre/post means: 16 against 8 (exposed group)", fixed = TRUE)
     for (st in c("bonett", "cooper", "morris_dav", "morris_drm")) {
-      expect_false(grepl("Mean change differs", .i7_f(d, m, pre_post_to_smd = st), fixed = TRUE))
+      expect_match(.i7_f(d, m, pre_post_to_smd = st),
+                   "Mean change differs from the pre/post means: 16 against 8 (exposed group)", fixed = TRUE)
     }
   }
 })

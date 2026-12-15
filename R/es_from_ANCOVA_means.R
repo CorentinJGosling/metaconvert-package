@@ -5,10 +5,9 @@
 #' @param ancova_mean_sd_exp Adjusted (residual) SD of the exposed group
 #' @param ancova_mean_sd_nexp Adjusted (residual) SD of the non-exposed group
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
-#'   groups, or the multiple correlation when the model has several covariates. It is the R
-#'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
-#'   sample or the square root of the R-squared of the model. Both bias the effect size and
-#'   its standard error without changing the p-value, so no check can detect the error
+#'   groups (the multiple correlation when the model has several covariates). A correlation
+#'   in the whole sample, or the square root of the R-squared of the model, biases the effect
+#'   size and its standard error without changing the p-value, so no check can detect it
 #' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -16,10 +15,11 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -51,8 +51,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -165,10 +165,9 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #' @param ancova_mean_se_exp Standard error of the adjusted mean of the exposed group
 #' @param ancova_mean_se_nexp Standard error of the adjusted mean of the non-exposed group
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
-#'   groups, or the multiple correlation when the model has several covariates. It is the R
-#'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
-#'   sample or the square root of the R-squared of the model. Both bias the effect size and
-#'   its standard error without changing the p-value, so no check can detect the error
+#'   groups (the multiple correlation when the model has several covariates). A correlation
+#'   in the whole sample, or the square root of the R-squared of the model, biases the effect
+#'   size and its standard error without changing the p-value, so no check can detect it
 #' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -176,10 +175,11 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
@@ -201,8 +201,8 @@ es_from_ancova_means_sd <- function(n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -305,10 +305,9 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #' @param ancova_mean_ci_up_nexp Upper bound of the 95% CI of the adjusted mean of the
 #'   non-exposed group
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
-#'   groups, or the multiple correlation when the model has several covariates. It is the R
-#'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
-#'   sample or the square root of the R-squared of the model. Both bias the effect size and
-#'   its standard error without changing the p-value, so no check can detect the error
+#'   groups (the multiple correlation when the model has several covariates). A correlation
+#'   in the whole sample, or the square root of the R-squared of the model, biases the effect
+#'   size and its standard error without changing the p-value, so no check can detect it
 #' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -316,10 +315,11 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -340,8 +340,8 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -421,10 +421,9 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #' @param ancova_mean_nexp Adjusted mean of the non-exposed group
 #' @param ancova_mean_sd_pooled Adjusted (residual) SD pooled across the two groups
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
-#'   groups, or the multiple correlation when the model has several covariates. It is the R
-#'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
-#'   sample or the square root of the R-squared of the model. Both bias the effect size and
-#'   its standard error without changing the p-value, so no check can detect the error
+#'   groups (the multiple correlation when the model has several covariates). A correlation
+#'   in the whole sample, or the square root of the R-squared of the model, biases the effect
+#'   size and its standard error without changing the p-value, so no check can detect it
 #' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -432,10 +431,11 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -452,8 +452,8 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr
@@ -555,10 +555,8 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #' @param ancova_mean_nexp Adjusted mean of the non-exposed group
 #' @param mean_sd_pooled Unadjusted SD pooled across the two groups
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
-#'   groups, or the multiple correlation when the model has several covariates. It is the R
-#'   of \eqn{MSE_{ANCOVA} = MSW (1 - R^2)}. Do not enter the correlation in the whole
-#'   sample or the square root of the R-squared of the model. Here it changes only the
-#'   standard error (see Details)
+#'   groups (the multiple correlation when the model has several covariates). Here it
+#'   changes only the standard error (see Details)
 #' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -566,10 +564,11 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -592,8 +591,8 @@ es_from_ancova_means_sd_pooled_adj <- function(ancova_mean_exp, ancova_mean_nexp
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab MD + D + G\cr

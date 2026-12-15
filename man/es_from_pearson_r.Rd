@@ -31,13 +31,13 @@ difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur
 \item{sd_iv}{SD of the independent variable, used only by \code{cor_to_smd = "mathur"}. A
 value given under another formula is ignored (with a warning)}
 
-\item{unit_increase_iv}{Increase in the independent variable that the Cohen's d
-describes, in the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"}
-(see Details), and a value given under another formula is ignored (with a warning)}
+\item{unit_increase_iv}{Increase in the independent variable that Cohen's d describes, in
+the unit set by \code{unit_type}. It is used only by \code{cor_to_smd = "mathur"} (see Details),
+and a value given under another formula is ignored (with a warning)}
 
-\item{unit_type}{Unit of \code{unit_increase_iv}. \code{"raw_scale"} (the default, also \code{"value"}
-or \code{"raw_data"}) reads it in the raw units of the independent variable, and \code{"sd"} in
-its SDs. It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
+\item{unit_type}{Unit of \code{unit_increase_iv}, \code{"raw_scale"} (the default, also \code{"value"}
+or \code{"raw_data"}) for the raw units of the independent variable or \code{"sd"} for its SDs.
+It is used only by \code{cor_to_smd = "mathur"}, and any other value is an error}
 
 \item{reverse_pearson_r}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
@@ -46,8 +46,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab R + Z\cr
@@ -60,7 +60,8 @@ input used.
 }
 }
 \description{
-Convert a Pearson correlation coefficient
+Computes the standard error of a Pearson correlation and its Fisher's z, then converts
+the correlation into a Cohen's d, a Hedges' g and an odds ratio
 }
 \details{
 The function computes the standard error of the Pearson correlation (R) and its Fisher's
@@ -70,9 +71,9 @@ the odds ratio (OR) from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_fr
 
 The standard error of r is that of Borenstein (2009, formula 12.27), and Fisher's z
 follows his formulas 12.28 and 12.29
-\deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
-\deqn{Z = atanh(r)}
-\deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
+\deqn{r\_se = \sqrt{\frac{(1 - r^2)^2}{n\_sample - 1}}}
+\deqn{z = atanh(r)}
+\deqn{z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
 
 The interval of r is the back-transformed interval of Fisher's z, as in \code{cor.test()} and
 metafor, so it always lies between -1 and 1.
@@ -80,23 +81,23 @@ metafor, so it always lies between -1 and 1.
 
 \subsection{\code{cor_to_smd = "viechtbauer"} (the default)}{
 
-The correlation is read as a biserial correlation, and the delta method gives the Cohen's
+The correlation is taken as a biserial correlation, and the delta method gives the Cohen's
 d (Viechtbauer, 2023). This d is the standardized difference between the two groups
 formed by splitting the independent variable at the proportion \code{n_exp / (n_exp + n_nexp)},
 or at its median when only \code{n_sample} is known.
 
 A point-biserial correlation, computed with a variable that is itself binary, goes in
-\code{pt_bis_r} instead. Read as a biserial correlation it gives a d that is too small, the
+\code{pt_bis_r} instead. Taken as a biserial correlation, it gives a d that is too small, the
 more so as the two groups differ in size.
 }
 
 \subsection{\code{cor_to_smd = "cooper"}}{
 
-Formulas 12.38 and 12.39 of Borenstein (2009) read the correlation as a point-biserial
+Formulas 12.38 and 12.39 of Borenstein (2009) take the correlation as a point-biserial
 one. The d returned is the standardized difference between two groups that lie two SDs
 of the independent variable apart
 \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
-\deqn{d\_se = \sqrt{\frac{4 * R\_se^2}{(1 - r^2)^3}}}
+\deqn{d\_se = \sqrt{\frac{4 * r\_se^2}{(1 - r^2)^3}}}
 
 This formula does not use \code{unit_increase_iv}, \code{unit_type} or \code{sd_iv}. Its d equals that
 of \code{"mathur"} only with \code{unit_type = "sd"} and \code{unit_increase_iv = 2}.

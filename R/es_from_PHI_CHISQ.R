@@ -154,10 +154,14 @@
 
 #' Convert a phi coefficient
 #'
+#' Rebuilds the 2x2 table from a phi coefficient and the margins of the table, then computes
+#' the effect sizes as [es_from_2x2()] does
+#'
 #' @param phi Value of the phi coefficient
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param reverse_phi If `TRUE`, the direction of the effect sizes is reversed
@@ -172,29 +176,29 @@
 #'
 #' The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come from the rebuilt
 #' table too, so R and Z are tetrachoric correlations, not the phi coefficient. The
-#' tetrachoric correlation needs the suggested package mvtnorm, and without it R and Z are
-#' `NA` with a message.
+#' tetrachoric correlation needs the suggested package mvtnorm. Without it, R and Z are `NA`
+#' (with a message).
 #'
 #' ## Without the margins
 #' The table cannot be rebuilt without one group size, one of `n_cases` and `n_controls`, and
-#' the total of the table. The phi coefficient is then read as a Pearson correlation and
+#' the total of the table. The phi coefficient is then taken as a Pearson correlation and
 #' passed to [es_from_pearson_r()]
 #' \deqn{r = phi \qquad r\_se = \frac{1 - r^2}{\sqrt{n\_sample - 1}} \qquad z\_se = \frac{1}{\sqrt{n\_sample - 3}}}
 #'
-#' D and G then come from R as in [es_from_pearson_r()], with the groups read as balanced.
+#' D and G then come from R as in [es_from_pearson_r()], with the groups taken as balanced.
 #' The OR, RR, RD and NNT are `NA`.
 #'
 #' With the margins, a phi coefficient outside the range they allow describes no table and
 #' gives no effect size. A margin of 0 (no cases, no controls or an empty group) leaves no
-#' association to measure, so the row gives no effect size and a warning names it.
+#' association to measure, so the row gives no effect size (with a warning).
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -316,28 +320,31 @@ es_from_phi <- function(phi, n_cases, n_exp,
 
 #' Convert a chi-square statistic
 #'
+#' Converts a chi-square statistic into a phi coefficient, then computes the effect sizes as
+#' [es_from_phi()] does
+#'
 #' @param chisq Chi-square statistic, with one degree of freedom
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
 #' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
-#'   logical value or one per row. Missing values are read as `FALSE`
+#'   logical value or one per row. Missing values count as `FALSE`
 #' @param reverse_chisq If `TRUE`, the association is negative, with fewer events among the
 #'   exposed than their share of the sample. A chi-square has no sign, so this flag gives
 #'   the direction (see Details)
-#' @param .caller,.info For internal use. Leave them at their defaults
 #'
 #' @details
 #' The function converts the chi-square into a phi coefficient (Lipsey and Wilson, 2001),
 #' then computes the effect sizes as [es_from_phi()]
 #' \deqn{phi = \sqrt{\frac{chisq}{n\_sample}}}
 #'
-#' With `yates_chisq = TRUE`, the chi-square is read as Yates-corrected when the 2x2 table
+#' With `yates_chisq = TRUE`, the chi-square is taken as Yates-corrected when the 2x2 table
 #' is rebuilt.
 #'
 #' ## Direction
@@ -351,10 +358,11 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' With balanced margins the two tables mirror each other, and this equals flipping the
 #' effect sizes. With unequal margins it does not.
 #'
-#' For example, with `n_exp = 50` and `n_cases = 80`, `chisq = 40.1` with
-#' `reverse_chisq = TRUE` rebuilds the table (1, 49, 79, 71), with an OR of 0.018. Flipping
-#' the positive table (39, 11, 41, 109) would give 0.106, as if the group of 50 had 78%
-#' events rather than 2%.
+#' For example, with `n_sample = 200`, `n_exp = 50` and `n_cases = 80`, `chisq = 40.1` with
+#' `reverse_chisq = TRUE` rebuilds the table with 1 case and 49 controls among the exposed
+#' (79 and 71 among the non-exposed), an OR of 0.018. Flipping the positive table (39 and 11
+#' among the exposed, 41 and 109 among the non-exposed) would give 0.106, as if the group of
+#' 50 had 78% events rather than 2%.
 #'
 #' A signed phi, `phi = -sqrt(chisq / n_sample)`, entered with the same margins in
 #' [es_from_phi()], gives the same table.
@@ -367,8 +375,8 @@ es_from_phi <- function(phi, n_cases, n_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -389,7 +397,6 @@ es_from_phi <- function(phi, n_cases, n_exp,
 es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                           yates_chisq = FALSE,
                           reverse_chisq,
-                          .caller = "es_from_chisq", .info = "chisq",
                           n_nexp, n_controls) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
@@ -397,6 +404,19 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                         "n_controls"), environment(), "es_from_chisq")) {
     return(.route_empty(sys.function(), environment()))
   }
+  .es_from_chisq_core(chisq = chisq, n_sample = n_sample, n_cases = n_cases, n_exp = n_exp,
+                      yates_chisq = yates_chisq, reverse_chisq = reverse_chisq,
+                      n_nexp = n_nexp, n_controls = n_controls,
+                      caller = "es_from_chisq", info = "chisq")
+}
+
+# The computation of es_from_chisq(), which es_from_chisq_pval() calls too. `caller` and `info`
+# name the exported route in the messages and the fallback row (the function and the info_used
+# its row came from). They were two arguments of es_from_chisq() itself, `.caller` and `.info`,
+# which an exported function should not carry (tM-05 of the submission audit of 2.0.2). An
+# argument left out of the route reaches this function as missing.
+.es_from_chisq_core <- function(chisq, n_sample, n_cases, n_exp, yates_chisq, reverse_chisq,
+                                n_nexp, n_controls, caller, info) {
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
   if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
@@ -419,7 +439,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
                            n_nexp = n_nexp, n_controls = n_controls),
                       .n_rows(chisq, n_sample, n_exp, n_cases, reverse_chisq, n_nexp,
                               n_controls),
-                      .caller)
+                      caller)
   list2env(.a, environment())
   reverse_chisq <- .read_flag_argument(reverse_chisq, "reverse_chisq", "es_from_chisq")
 
@@ -449,7 +469,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
   # the margins of the table by the rule of the package, and the total of the table
   # (.phi_margins(), I-1 of the broad audit of 59f8bb0, hF-01, hC-08)
   mg <- .phi_margins(n_exp, n_nexp, n_cases, n_controls, n_sample,
-                     has_stat = !is.na(chisq), fn = .caller)
+                     has_stat = !is.na(chisq), fn = caller)
   n_sample <- mg$n_sample
   cont_table <- .conv_2x2_guarded(
     x2i = ifelse(reverse_chisq, -chisq, chisq), ni = n_sample,
@@ -482,7 +502,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
     # Labels come from the caller: es_from_chisq_pval() delegates here, and a message
     # naming es_from_chisq()/"chisq" would send the reader to a function and an
     # info_used its row never used.
-    fn = .caller, quantity = "phi = sqrt(chisq/n) itself", info = .info
+    fn = caller, quantity = "phi = sqrt(chisq/n) itself", info = info
   )
 
   es$info_used <- "chisq"
@@ -494,17 +514,21 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 
 #' Convert the p-value of a chi-square test
 #'
+#' Converts the p-value of a chi-square test into the chi-square it implies, then computes
+#' the effect sizes as [es_from_chisq()] does
+#'
 #' @param chisq_pval P-value of a chi-square test with one degree of freedom
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
 #' @param yates_chisq Whether the chi-square used the Yates continuity correction, one
-#'   logical value or one per row. Missing values are read as `FALSE`
+#'   logical value or one per row. Missing values count as `FALSE`
 #' @param reverse_chisq_pval If `TRUE`, the association is negative, with fewer events among
 #'   the exposed than their share of the sample (see [es_from_chisq()])
 #'
@@ -513,7 +537,7 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' 2001, section 3.12), then computes the effect sizes as [es_from_chisq()]
 #' \deqn{chisq = qchisq(chisq\_pval, df = 1, lower.tail = FALSE)}
 #'
-#' With `yates_chisq = TRUE`, the chi-square is read as Yates-corrected when the 2x2 table
+#' With `yates_chisq = TRUE`, the chi-square is taken as Yates-corrected when the 2x2 table
 #' is rebuilt. `reverse_chisq_pval = TRUE` gives the chi-square a negative sign before the
 #' table is rebuilt, as `reverse_chisq` does in [es_from_chisq()].
 #'
@@ -525,8 +549,8 @@ es_from_chisq <- function(chisq, n_sample, n_cases, n_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + RD + NNT\cr
@@ -573,16 +597,16 @@ es_from_chisq_pval <- function(chisq_pval, n_sample, n_cases, n_exp,
   chisq_pval <- .pval_or_na(chisq_pval, se_from_ratio = FALSE)  # p <= 0 -> chisq = Inf -> NA
   chisq <- stats::qchisq(p = chisq_pval, df = 1, lower.tail = FALSE)
 
-  es <- es_from_chisq(
+  es <- .es_from_chisq_core(
     chisq = chisq, n_sample = n_sample,
     yates_chisq = yates_chisq,
     n_cases = n_cases,
     n_exp = n_exp,
     reverse_chisq = reverse_chisq_pval,
+    n_nexp = n_nexp, n_controls = n_controls,
     # so the phi-family fallback message names THIS entry point and this row's
     # info_used, not the function it happens to delegate through
-    .caller = "es_from_chisq_pval", .info = "chisq_pval",
-    n_nexp = n_nexp, n_controls = n_controls
+    caller = "es_from_chisq_pval", info = "chisq_pval"
   )
 
   es$info_used <- "chisq_pval"

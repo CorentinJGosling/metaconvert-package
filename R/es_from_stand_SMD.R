@@ -7,15 +7,16 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see Details)
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
-#' @param n_sample Total number of participants, used when a group size is missing. With
-#'   one group size, the other is `n_sample` minus it. With `n_sample` alone, the sample is
-#'   read as two groups of `n_sample / 2`. This split gives the smallest standard error
-#'   that the total allows
+#' @param n_sample Total number of participants, used when a group size is missing (the
+#'   other group is then `n_sample` minus the one given). With `n_sample` alone, the sample
+#'   is taken as two groups of `n_sample / 2` (the split with the smallest standard error for
+#'   this total)
 #'
 #' @details
 #' The function computes the standard error of the Cohen's d (D) and the Hedges' g (G).
@@ -92,7 +93,7 @@
 #' \deqn{R\_ci\_up = tanh(Z\_ci\_up)}
 #'
 #' These are large-sample formulas. A point-biserial correlation entered in `pt_bis_r`
-#' therefore comes back a little closer to 0, the more so the smaller the sample.
+#' is therefore returned a little closer to 0, more so in a small sample.
 #'
 #' @references
 #' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
@@ -108,8 +109,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -183,9 +184,9 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' Convert an adjusted Cohen's d
 #'
 #' @param cohen_d_adj Adjusted Cohen's d, standardized by the unadjusted SD within the
-#'   groups as in the `es_from_ancova_*` functions, so adjusted and unadjusted studies stay
-#'   poolable. A d standardized by the residual SD, as ANCOVA software usually reports it,
-#'   must first be multiplied by `sqrt(1 - cov_outcome_r^2)`, or entered through
+#'   groups (as in the `es_from_ancova_*` functions) so that it can be pooled with
+#'   unadjusted studies. A d standardized by the residual SD (the usual output of ANCOVA
+#'   software) must first be multiplied by `sqrt(1 - cov_outcome_r^2)`, or entered through
 #'   [es_from_ancova_md_sd()]
 #' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
 #' @param cov_outcome_r Correlation between the outcome and the covariates within the
@@ -197,15 +198,16 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_d If `TRUE`, the direction of the effect sizes is reversed
-#' @param n_sample Total number of participants, used when a group size is missing, as in
-#'   [es_from_cohen_d()]. With one group size, the other is `n_sample` minus it. With
-#'   `n_sample` alone, the sample is read as two groups of `n_sample / 2`. This split gives
-#'   the smallest standard error that the total allows
+#' @param n_sample Total number of participants, used as in [es_from_cohen_d()] when a group
+#'   size is missing (the other group is then `n_sample` minus the one given). With `n_sample`
+#'   alone, the sample is taken as two groups of `n_sample / 2` (the split with the smallest
+#'   standard error for this total)
 #'
 #' @details
 #' The function computes the standard error of the adjusted Cohen's d (D) and the Hedges' g
@@ -240,8 +242,8 @@ es_from_cohen_d <- function(cohen_d, n_exp, n_nexp, smd_to_cor = "viechtbauer", 
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr
@@ -309,15 +311,16 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_g If `TRUE`, the direction of the effect sizes is reversed
-#' @param n_sample Total number of participants, used when a group size is missing, as in
-#'   [es_from_cohen_d()]. With one group size, the other is `n_sample` minus it. With
-#'   `n_sample` alone, the sample is read as two groups of `n_sample / 2`. This split gives
-#'   the smallest standard error that the total allows
+#' @param n_sample Total number of participants, used as in [es_from_cohen_d()] when a group
+#'   size is missing (the other group is then `n_sample` minus the one given). With `n_sample`
+#'   alone, the sample is taken as two groups of `n_sample / 2` (the split with the smallest
+#'   standard error for this total)
 #'
 #' @details
 #' The function recovers the Cohen's d (D) from the Hedges' g (G) and computes their
@@ -338,8 +341,8 @@ es_from_cohen_d_adj <- function(cohen_d_adj, n_cov_ancova, cov_outcome_r, n_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab D + G\cr

@@ -54,8 +54,10 @@ conversion formula, with one row per comparison and formula. \code{\link[=conver
 
 For example, it evaluates the five formulas that convert an odds ratio into a risk
 ratio (\code{or_to_rr}). These formulas rest on different assumptions, so a discrepancy
-between them is not a sign of an extraction error, and \code{summary(formulas = TRUE)}
-labels it \verb{[FORMULA]} instead of \verb{[DISCORDANT]}.
+between them is not a sign of an extraction error.
+
+\code{summary(formulas = TRUE)} labels such a discrepancy \verb{[FORMULA]} instead of
+\verb{[DISCORDANT]}
 }
 \details{
 \subsection{Parameters}{
@@ -88,9 +90,9 @@ An option with two names is evaluated once, under the name listed above
 
 Each alternative estimate comes from a new run of \code{\link[=convert_df]{convert_df()}} with one parameter
 changed, under the \code{split_adjusted} setting of the original call. With
-\code{split_adjusted = TRUE}, the default, the crude and adjusted estimates of a comparison
-are evaluated separately and reported on separate rows, and the \code{scope} column tells
-them apart.
+\code{split_adjusted = TRUE} (the default), the crude and adjusted estimates of a comparison
+are evaluated separately and reported on separate rows (told apart by the \code{scope}
+column).
 
 When the original call gave a parameter as a column of the data, the \code{deviation} of
 each comparison is measured against the formula that this comparison received
@@ -99,7 +101,7 @@ each comparison is measured against the formula that this comparison received
 \subsection{Which comparisons are reported}{
 
 \code{\link[=convert_df]{convert_df()}} gives each comparison one effect size, from the input data that the
-hierarchy selects and that \code{info_used} names. A parameter can change the result only
+hierarchy selects (recorded in \code{info_used}). A parameter can change the result only
 when these input data are converted through it.
 
 A comparison is reported when at least one formula gave an estimate and the formulas
@@ -141,7 +143,7 @@ under different assumptions, so they are not independent estimates.
 dat <- data.frame(or = 2.5, or_ci_lo = 1.6, or_ci_up = 3.9,
                   n_exp = 100, n_nexp = 100,
                   n_cases = 60, n_controls = 140, baseline_risk = 0.2)
-es_formulas(convert_df(dat, measure = "rr", verbose = FALSE))
+es_formulas(convert_df(dat, measure = "rr", verbose = FALSE), parameters = "or_to_rr")
 }
 }
 \seealso{

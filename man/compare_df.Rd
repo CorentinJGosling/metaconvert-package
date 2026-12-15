@@ -11,7 +11,8 @@ compare_df(
   tolerance = 0,
   tolerance_type = "ratio",
   output = "html",
-  file_name = "comparison.xlsx"
+  file_name = "comparison.xlsx",
+  overwrite = FALSE
 )
 }
 \arguments{
@@ -19,24 +20,29 @@ compare_df(
 
 \item{df_extractor_2}{Second dataset. Its differences with the first are shown in red}
 
-\item{ordering_columns}{Names of the columns used to reorder the two datasets before the
-comparison}
+\item{ordering_columns}{Names of the columns that identify each row (for example the
+author and the year), with no missing value. The rows of the two datasets are matched
+on them, and without them (the default) the rows are compared in their order}
 
 \item{tolerance}{Numeric differences within this tolerance are not flagged (default 0,
 every difference is flagged). It does not apply to categorical columns}
 
-\item{tolerance_type}{How \code{tolerance} is read. \code{"ratio"} (the default) reads it relative
-to the value, and \code{"difference"} as an absolute difference}
+\item{tolerance_type}{How \code{tolerance} is applied. With \code{"ratio"} (the default) it is
+relative to the value, and with \code{"difference"} it is an absolute difference}
 
 \item{output}{Type of object returned (see the Value section), \code{"html"} (the default),
 \code{"html2"}, \code{"wide"}, \code{"long"} or \code{"xlsx"}}
 
 \item{file_name}{Name of the Excel file created when \code{output = "xlsx"} (default
 \code{"comparison.xlsx"})}
+
+\item{overwrite}{If \code{TRUE}, an Excel file of the same name that already exists is replaced
+when \code{output = "xlsx"}. By default it is not, and the function stops with an error that
+names the file}
 }
 \value{
-The rows that include a difference, identical rows being removed, in one of several
-forms.\tabular{ll}{
+The rows that differ between the two datasets (identical rows are removed), in the form
+set by \code{output}\tabular{ll}{
    \code{output} \tab Returns \cr
    \code{"html"} (the default) \tab An \code{htmlTable} object, a character string of html shown in the viewer pane. No file is written \cr
    \code{"html2"} \tab The same table through the RStudio viewer, useful only when \code{"html"} did not open the pane \cr
@@ -46,19 +52,18 @@ forms.\tabular{ll}{
 }
 
 
-When the two sheets agree, exactly or within \code{tolerance}, a message says so and an empty
-\code{data.frame()} is returned invisibly.
+When the two datasets agree, exactly or within \code{tolerance}, a message says so and an
+empty \code{data.frame()} is returned invisibly.
 
-The row key created for the comparison is named \code{rowname}, and a key of several
-\code{ordering_columns} is stored as \code{ID_metaConvert}. Sheets with a column of either name are
-refused, and \code{ordering_columns} must have no missing value and identify each row.
+A dataset with a column named \code{rowname} or \code{ID_metaConvert} is refused because the
+function creates columns of these names
 }
 \description{
 Compares two datasets extracted independently by two reviewers during a
 systematic review and returns the rows that differ.
 }
 \details{
-\code{compare_df()} wraps several functions of the compareDF package.
+\code{compare_df()} wraps several functions of the compareDF package
 }
 \examples{
 df.compare1 = df.compare1[order(df.compare1$author), ]

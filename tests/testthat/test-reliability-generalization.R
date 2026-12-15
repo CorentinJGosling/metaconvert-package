@@ -1510,8 +1510,10 @@ test_that('the vignette documents the retest interval and the aggregation contra
   v <- readLines(f, warn = FALSE)
   expect_true(any(grepl('## Record the retest interval', v, fixed = TRUE)))
   expect_true(any(grepl('## Several ICCs from one study', v, fixed = TRUE)))
-  expect_true(any(grepl('returns four columns and drops everything else', v,
-                        fixed = TRUE)))
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zD-59): the same contract,
+  # with the list of the four columns before "drops the others"
+  expect_true(any(grepl('It returns four columns (a row index', v, fixed = TRUE)))
+  expect_true(any(grepl('and drops the others', v, fixed = TRUE)))
 })
 
 

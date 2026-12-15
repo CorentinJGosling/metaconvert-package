@@ -11,15 +11,16 @@
 #'
 #' @param x A data frame with one row per comparison and the columns of
 #'   [data_extraction_sheet()]
-#' @param measure Effect size measure to estimate, one of the 23 listed in Details. Under the
-#'   name of a ratio (`"or"`, `"rr"`, `"irr"`, `"hr"`), the effect size and its CI are on the
-#'   natural scale, and under the name of its log (`"logor"`, `"logrr"`, `"logirr"`,
-#'   `"loghr"`) they are on the log scale. The standard error is that of the log under both
-#'   names
+#' @param measure Effect size measure to estimate (one of the 23 listed in Details)
+#'
+#'   Under `"or"`, `"rr"`, `"irr"` and `"hr"`, the effect size and its CI are on the
+#'   natural scale, and under `"logor"`, `"logrr"`, `"logirr"` and `"loghr"` they are on
+#'   the log scale. The standard error is that of the log under both names
 #' @param main_es If `TRUE` (the default), the function keeps one main effect size per
 #'   row. If `FALSE`, every method that applies gives its own row
 #' @param split_adjusted If `TRUE` (the default), crude and adjusted effect sizes are
-#'   computed separately. If `FALSE`, the two kinds of input data are treated alike
+#'   computed separately. If `FALSE`, crude and adjusted input data are ranked in one
+#'   hierarchy and each row gets one effect size
 #' @param format_adjusted Layout of crude and adjusted effect sizes when
 #'   `split_adjusted = TRUE`. `"wide"` (the default) puts them in separate columns and
 #'   `"long"` in separate rows
@@ -30,10 +31,12 @@
 #' @param selection_auto Built-in hierarchy that `es_selected = "auto"` uses for d, g
 #'   and md, `"crude"` (the default), `"paired"` or `"adjusted"` (see Details)
 #' @param es_selected Rule that chooses the main effect size of a row when several
-#'   methods give one. `"auto"` (the default) and `"hierarchy"` take the first method
-#'   of a hierarchy (see Details). `"minimum"` and `"maximum"` take the smallest or the
-#'   largest effect size. As in the hierarchy, a Mann-Whitney test is used only on a row
-#'   where no other method gives the effect size
+#'   methods give one. `"auto"` (the default) and `"hierarchy"` take the first method of
+#'   a hierarchy (see Details)
+#'
+#'   `"minimum"` and `"maximum"` take the smallest or the largest effect size. As in the
+#'   hierarchy, a Mann-Whitney test is used only on a row where no other method gives the
+#'   effect size
 #' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
 #'   `"tetrachoric"` is available (see Details)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio,
@@ -41,88 +44,109 @@
 #'   [es_from_rr_se()])
 #' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
 #'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"transpose"`, `"grant"`
-#'   or `"dipietrantonj"` (see [es_from_or_se()]). The default rebuilds the 2x2 table
-#'   from the numbers of cases and controls, but in a case-control study the design
-#'   sets these numbers. Use `"transpose"` for a rare outcome there, or `"grant"` with
-#'   the risk among the non-exposed in `baseline_risk`
+#'   or `"dipietrantonj"` (see [es_from_or_se()])
+#'
+#'   The default rebuilds the 2x2 table from the numbers of cases and controls, but
+#'   in a case-control study the design sets these numbers. Use `"transpose"` for a rare
+#'   outcome there, or `"grant"` with the risk among the non-exposed in `baseline_risk`
 #' @param or_to_cor Formula that converts an odds ratio into a correlation, `"bonett"`
 #'   (the default), `"pearson"`, `"digby"` or `"lipsey_cooper"` (see [es_from_or_se()])
 #' @param pre_post_to_smd Formula that standardizes a pre-post change, `"bonett"` (the
 #'   default), `"morris_drm"` (also `"cooper"`), `"morris_dz"` or `"morris_dav"` (see
-#'   [es_from_means_sd_pre_post()]). Mean changes, paired statistics, within-group d or g
-#'   values and the statistics that compare the changes of two groups carry no separate
-#'   pre and post SDs. For these rows, `"bonett"` and `"morris_dav"` are replaced by
-#'   `"cooper"` (with a message)
+#'   [es_from_means_sd_pre_post()])
+#'
+#'   Mean changes, paired statistics, within-group d or g values and the statistics that
+#'   compare the changes of two groups carry no separate pre and post SDs. For these rows,
+#'   `"bonett"` and `"morris_dav"` are replaced by `"cooper"` (with a message)
 #' @param pool_sd Standardization of the pre/post means and the mean changes of two
-#'   groups. With `FALSE` (the default), the change of each arm is divided by the SD of
-#'   that arm before the difference. With `TRUE`, the difference is divided by one SD
-#'   pooled across the arms (see Details)
+#'   groups (see Details)
+#'
+#'   With `FALSE` (the default), the change of each group is divided by the SD of that
+#'   group before the difference. With `TRUE`, the difference is divided by one SD pooled
+#'   across the groups
 #' @param r_pre_post Pre-post correlation used for rows without `r_pre_post_exp` or
-#'   `r_pre_post_nexp` (default 0.8). The standard errors of pre/post effect sizes depend
-#'   on it (if the true correlation is 0.3, the default makes the variance about 68% too
-#'   small). Enter the correlations of the groups when they are known, or run a
-#'   sensitivity analysis
+#'   `r_pre_post_nexp` (default 0.8)
+#'
+#'   The standard errors of pre/post effect sizes depend on it, and so do the effect
+#'   sizes of mean changes and paired statistics under the default `pre_post_to_smd`.
+#'   With a true correlation of 0.3, the default makes the variance about 68% too small
+#'
+#'   Enter the correlations of the groups when they are known, or run a sensitivity
+#'   analysis
 #' @param smd_to_cor Formula that converts a standardized mean difference into a
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
-#'   `"lipsey_cooper"` a point-biserial one. Under `measure = "z"`, each gives the
-#'   Fisher's z of its own correlation (see [es_from_cohen_d()])
+#'   `"lipsey_cooper"` a point-biserial one
+#'
+#'   Under `measure = "z"`, each gives Fisher's z of its own correlation (see
+#'   [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations.
-#'   It has no effect under `smd_denom = "glass_robust"`
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param smd_denom SD that standardizes a mean difference between two groups.
-#'   `"pooled"` (the default) gives Cohen's d or Hedges' g, `"glass"` (also `"control"`)
-#'   the Glass's delta of the control group, and `"glass_robust"` (also
-#'   `"control_robust"`) the same delta with a variance robust to unequal SDs. Only
-#'   [es_from_means_sd()], [es_from_means_se()] and [es_from_means_ci()] use it, and the
-#'   other methods keep the pooled SD (with a message)
+#'   `"pooled"` (the default) gives Cohen's d or Hedges' g, and `"glass"` (also
+#'   `"control"`) gives Glass's delta (the SD of the control group)
+#'
+#'   `"glass_robust"` (also `"control_robust"`) gives the same delta with a variance
+#'   robust to unequal SDs, and `smd_var` has no effect then. Only [es_from_means_sd()],
+#'   [es_from_means_se()] and [es_from_means_ci()] use this option, and the other methods
+#'   keep the pooled SD (with a message)
 #' @param cor_to_smd Formula that converts a correlation into a standardized mean
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
 #'   [es_from_pearson_r()])
 #' @param prop_to_es Scale of the analysis of a proportion, `"raw"` (the default),
 #'   `"logit"` or `"freeman_tukey"` (see [es_from_prop_single_group()])
-#' @param alpha_to_es Scale of the analysis of Cronbach's alpha. `"bonett"` (the
-#'   default) analyses ln(1 - alpha) (Bonett, 2002), `"raw"` alpha itself, and
-#'   `"hakstian_whalen"` the cube-root transform of most published reliability
+#' @param alpha_to_es Scale of the analysis of Cronbach's alpha. `"bonett"` (the default)
+#'   analyses ln(1 - alpha) (Bonett, 2002), `"raw"` alpha itself, and
+#'   `"hakstian_whalen"` the cube-root transform used by most published reliability
 #'   generalizations (see [es_from_cronbach_alpha()])
 #' @param omega_to_es Scale of the analysis of McDonald's omega, `"bonett"` (the
 #'   default), `"raw"` or `"hakstian_whalen"` (see [es_from_omega()])
 #' @param alpha_se_source Source of the standard error of an alpha reported without an
 #'   SE or a CI. `"closed_form"` (the default) computes it from the sample size and the
-#'   number of items, and `"reported"` leaves it `NA`, so the row is not pooled. The
-#'   formula assumes normal items and gives too small an SE under a floor effect or on
-#'   dichotomous items (see [es_from_cronbach_alpha()])
+#'   number of items, and `"reported"` leaves it `NA`, so the row is not pooled
+#'
+#'   The formula assumes normal items and gives too small an SE under a floor effect or
+#'   on dichotomous items (see [es_from_cronbach_alpha()])
 #' @param omega_se_source Source of the standard error of an omega reported without an
-#'   SE or a CI. `"reported"` (the default) leaves it `NA`, so the row is not pooled.
+#'   SE or a CI. `"reported"` (the default) leaves it `NA`, so the row is not pooled
+#'
 #'   `"closed_form"` uses the formula of alpha, as published omega reliability
 #'   generalizations do (see [es_from_omega()])
-#' @param icc_to_es Scale of the analysis of an ICC, `"bonett"` (the default), `"raw"` or
-#'   `"fisher_tf"` (see [es_from_icc()]). Bhat and Beretvas (2026) found that the
-#'   normalising transformation of Fisher (`"fisher_tf"`) gives the most accurate
-#'   weights. It needs `n_measurements`
+#' @param icc_to_es Scale of the analysis of an ICC, `"bonett"` (the default), `"raw"`
+#'   or `"fisher_tf"` (see [es_from_icc()])
+#'
+#'   Bhat and Beretvas (2026) found that the normalizing transformation of Fisher
+#'   (`"fisher_tf"`) gives the most accurate weights. It needs `n_measurements`
 #' @param sem_to_es Scale of the analysis under `measure = "sem"`. `"log"` (the default)
-#'   analyses \eqn{\ln SEM + 1/(2 df)} with variance \eqn{1/(2 df)}, and `"raw"` the SEM
-#'   itself, to reproduce pools computed on that scale (see [es_from_sem()])
+#'   analyses \eqn{\ln SEM + 1/(2 df)}{ln(SEM) + 1/(2 df)} with variance 1/(2 df), and
+#'   `"raw"` the SEM itself, to reproduce pools computed on that scale (see
+#'   [es_from_sem()])
 #' @param sem_df Degrees of freedom of the sampling variance of an SEM. `"n"` (the
-#'   default) uses n - 1 and `"nk"` uses (n - 1)(k - 1). `"n"` gives a conservative SE on Likert
-#'   items, but too small an SE on binary items that few respondents endorse. `"nk"` is
-#'   exact only under the strict model of parallel normal items and gives too small an
-#'   SE under a floor effect (see [es_from_sem()])
+#'   default) uses n - 1 and `"nk"` uses (n - 1)(k - 1)
+#'
+#'   `"n"` gives a conservative SE on Likert items, but too small an SE on
+#'   binary items that few respondents endorse. `"nk"` is exact only under the strict
+#'   model of parallel normal items and gives too small an SE under a floor effect (see
+#'   [es_from_sem()])
 #' @param med_to_mean Estimator of the mean of a group reported as a median with
-#'   quartiles or a range. `"luo"` (the default) uses Luo et al. (2018). `"wan"` uses
-#'   Wan et al. (2014), and Hozo et al. (2005) for a range. Under `"wan"` the mean from the
-#'   five numbers keeps a fixed weight on the minimum and the maximum, so in large groups
-#'   it is less precise than the mean from the quartiles (see
-#'   [es_from_med_min_max_quarts()]). The SD is that of Wan et al. (2014) either way (see
-#'   [es_from_med_quarts()])
+#'   quartiles or a range. `"luo"` (the default) uses Luo et al. (2018)
+#'
+#'   `"wan"` uses Wan et al. (2014), and Hozo et al. (2005) for a range. Under `"wan"` the
+#'   mean from the five numbers keeps a fixed weight on the minimum and the maximum, so in
+#'   large groups it is less precise than the mean from the quartiles (see
+#'   [es_from_med_min_max_quarts()])
+#'
+#'   The SD is that of Wan et al. (2014) either way (see [es_from_med_quarts()])
 #' @param icc_agreement_se Standard error of an absolute-agreement ICC computed from the
-#'   sample size and the number of measurements. `"compute"` (the default) returns it,
-#'   and `"drop"` returns `NA`, so the row is excluded from the pool in a sensitivity
-#'   analysis. This SE is too small when the raters differ systematically (more so as n
-#'   grows, see [es_from_icc()]). A reported SE or CI is kept either way, and consistency
-#'   ICCs are not affected
+#'   sample size and the number of measurements. `"compute"` (the default) returns it, and
+#'   `"drop"` returns `NA`, so the row is excluded from the pool in a sensitivity analysis
+#'
+#'   This SE is too small when the raters differ systematically, and more so as n grows
+#'   (see [es_from_icc()]). A reported SE or CI is kept either way, and consistency ICCs
+#'   are not affected
 #' @param yates_chisq If `TRUE`, the chi-square statistics were computed with the
 #'   continuity correction of Yates (default `FALSE`). A column `yates_chisq` can give it
 #'   study by study, and rows left `NA` take this argument
@@ -130,20 +154,23 @@
 #'   `"raw_scale"` (the default) is the raw unit of the independent variable and `"sd"`
 #'   its SD
 #' @param max_asymmetry Largest asymmetry of a reported 95% CI, in percent (default 50).
-#'   The asymmetry of an interval is the difference between its two half-widths in percent
-#'   of their mean (on the log scale for a ratio). An interval is flagged when it is more
-#'   asymmetric than this tolerance and than the rounding of its printed values allows, but
-#'   it is never modified. The intervals of a Cronbach's alpha, a McDonald's omega, an ICC,
-#'   an SEM and an SDC are not checked, because their usual forms are asymmetric
+#'   The asymmetry of an interval is the difference between its two half-widths in
+#'   percent of their mean (on the log scale for a ratio)
+#'
+#'   An interval is flagged when it is more asymmetric than this tolerance and than the
+#'   rounding of its printed values allows, but it is never modified. The intervals of a
+#'   Cronbach's alpha, a McDonald's omega, an ICC, an SEM and an SDC are not checked,
+#'   because their usual forms are asymmetric
 #' @param verbose If `TRUE` (the default), the function prints messages. Set it to
 #'   `FALSE` only after reading them once
 #' @param correct_inputs If `TRUE` (the default), invalid input values (a negative SD,
 #'   inverted CI bounds...) are set to `NA` before the calculations. With `FALSE`, they
-#'   are kept and flagged. An infinite value is never used in a calculation, whatever this
-#'   setting
+#'   are kept and flagged
+#'
+#'   An infinite value is never used in a calculation, whatever this setting
 #' @param flag_options Named list of thresholds of the quality flags (see
-#'   [summary.metaConvert()]). The options of the checks of the input data have an
-#'   effect only here
+#'   [summary.metaConvert()]). The options of its table "Checks of the input data" have
+#'   an effect only here
 #'
 #' @details
 #' ## Calculation methods
@@ -153,34 +180,34 @@
 #' several types of data can therefore give several estimates of one effect size.
 #'
 #' The hierarchy decides which estimate becomes the main effect size of the row (see
-#' "Hierarchy" below). The `info_used` column of [summary.metaConvert()] names the
+#' "Hierarchy" below). The `info_used` column of [summary.metaConvert()] gives the
 #' method behind each effect size.
 #'
 #' ## Effect size measures
 #'
 #' 1. Cohen's d ("d")
 #' 2. Hedges' g ("g")
-#' 3. mean difference ("md")
-#' 4. within-group Cohen's d ("dw")
-#' 5. within-group Hedges' g ("gw")
-#' 6. within-group mean difference ("mdw")
-#' 7. (log) odds ratio ("or" and "logor")
-#' 8. (log) risk ratio ("rr" and "logrr")
-#' 9. (log) incidence rate ratio ("irr" and "logirr")
-#' 10. (log) hazard ratio ("hr" and "loghr")
-#' 11. correlation coefficient ("r")
+#' 3. Mean difference ("md")
+#' 4. Within-group Cohen's d ("dw")
+#' 5. Within-group Hedges' g ("gw")
+#' 6. Within-group mean difference ("mdw")
+#' 7. Odds ratio, or its logarithm ("or" and "logor")
+#' 8. Risk ratio, or its logarithm ("rr" and "logrr")
+#' 9. Incidence rate ratio, or its logarithm ("irr" and "logirr")
+#' 10. Hazard ratio, or its logarithm ("hr" and "loghr")
+#' 11. Correlation coefficient ("r")
 #' 12. Fisher's z of a correlation ("z")
-#' 13. partial correlation coefficient ("rp")
+#' 13. Partial correlation coefficient ("rp")
 #' 14. Fisher's z of a partial correlation ("zp")
-#' 15. log variability ratio ("logvr")
-#' 16. log coefficient of variation ratio ("logcvr")
-#' 17. number needed to treat ("nnt")
-#' 18. risk difference ("rd")
-#' 19. proportion ("prop")
+#' 15. Log variability ratio ("logvr")
+#' 16. Log coefficient of variation ratio ("logcvr")
+#' 17. Number needed to treat ("nnt")
+#' 18. Risk difference ("rd")
+#' 19. Proportion of one group ("prop")
 #' 20. Cronbach's alpha ("alpha")
 #' 21. McDonald's omega ("omega")
-#' 22. intraclass correlation coefficient ("icc")
-#' 23. standard error of measurement ("sem"), pooled on the log scale (see
+#' 22. Intraclass correlation coefficient ("icc")
+#' 23. Standard error of measurement ("sem"), pooled on the log scale (see
 #'     [es_from_sem()] and [sem_backtransform()])
 #'
 #' The hazard ratio comes only from an effect size entered by the user (`user_es_crude`,
@@ -194,9 +221,10 @@
 #' values are set to `NA`, and the `flags` column of [summary.metaConvert()] reports
 #' every issue.
 #'
-#' A 2x2 table in which a group size is not the sum of its two cells is invalid. When the
-#' four cells are reported, a difference of at most 2 participants or 2% of the group is
-#' accepted (the effect size is then computed from the cells and the row is flagged).
+#' A 2x2 table in which a group size is not the sum of its two cells is invalid, except
+#' for a difference of at most 2 participants (or 2% of the group when that is larger)
+#' when the four cells are reported. Such a row is flagged and its effect size is
+#' computed from the cells.
 #'
 #' A row marked in the `discard` column (`TRUE`, 1 or "yes") is removed before the
 #' calculations (with a warning)
@@ -206,19 +234,20 @@
 #' A 2x2 table gives a tetrachoric correlation. It is the correlation between two
 #' continuous variables assumed to underlie the binary ones.
 #'
-#' Unlike phi, it does not depend on the margins of the table (Jacobs & Viechtbauer,
-#' 2017). For variables that are truly binary (allocation, genotype, sex), use
-#' `measure = "logor"`, `"rr"` or `"rd"` instead.
+#' Phi depends on the margins of the table, and the tetrachoric correlation does not
+#' (Jacobs & Viechtbauer, 2017). For variables that are binary by nature (allocation,
+#' genotype, sex), use `measure = "or"`, `"rr"` or `"rd"` instead.
 #'
 #' ## Formulas chosen study by study
 #'
 #' The options `rr_to_or`, `or_to_rr`, `or_to_cor`, `smd_to_cor`, `smd_var`,
 #' `smd_denom`, `pre_post_to_smd`, `cor_to_smd` and `unit_type` can also be columns of
 #' the dataset. A row left `NA` takes the argument, and a row with a value the function
-#' does not recognise gives no effect size (with a warning).
+#' does not recognize gives no effect size (with a warning).
 #'
 #' The other arguments apply to every row, except `yates_chisq`. A column named after
-#' one of them is ignored (with a warning).
+#' one of them is not used (a pre-post correlation that differs between studies goes in
+#' `r_pre_post_exp` and `r_pre_post_nexp`).
 #'
 #' ## Hierarchy
 #'
@@ -236,22 +265,22 @@
 #'
 #' #### Crude SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="crude"})
 #' 1. Effect size entered in `user_es_crude`
-#' 2. SMD value
+#' 2. Cohen's d or Hedges' g
 #' 3. Means at post-test
-#' 4. ANOVA/Student's t-test/point biserial correlation statistics
+#' 4. Student's t, F of an ANOVA, point-biserial correlation or eta-squared
 #' 5. Linear regression estimates
-#' 6. Mean difference values
-#' 7. Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
-#'    range
+#' 6. Mean difference (with its SD, SE, CI or p-value)
+#' 7. Median with quartiles or range (the five numbers first, then the quartiles, then the
+#'    range)
 #' 8. Post-test means extracted from a plot
-#' 9. Pre-test+post-test means
-#' 10. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-#' 11. Mean change values, then the t or F, the difference of the mean changes, and the d or
-#'     g comparing the changes of the two groups
-#' 12. Odds ratio value
-#' 13. Contingency table
-#' 14. Correlation coefficients
-#' 15. Phi/chi-square value
+#' 9. Means at pre-test and post-test
+#' 10. Paired t or F, and within-group d or g reported by the study
+#' 11. Mean changes, then the t or F, the difference of the mean changes, and the d or g
+#'     that compare the changes of the two groups
+#' 12. Odds ratio
+#' 13. 2x2 table
+#' 14. Pearson or Spearman correlation coefficient, or its Fisher's z
+#' 15. Phi or chi-square
 #' 16. Adjusted (ANCOVA) estimates
 #' 17. Adjusted effect size entered in `user_es_adj`
 #' 18. Mann-Whitney test statistics, then those of such a test on the changes (no mean
@@ -259,36 +288,36 @@
 #'
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. Effect size entered in `user_es_crude`
-#' 2. Pre-test+post-test means
-#' 3. Paired ANOVA/t-test statistics, and within-group d or g values reported by the study
-#' 4. Mean change values, then the t or F, the difference of the mean changes, and the d or
-#'    g comparing the changes of the two groups
-#' 5. SMD value
+#' 2. Means at pre-test and post-test
+#' 3. Paired t or F, and within-group d or g reported by the study
+#' 4. Mean changes, then the t or F, the difference of the mean changes, and the d or g
+#'    that compare the changes of the two groups
+#' 5. Cohen's d or Hedges' g
 #' 6. Means at post-test
-#' 7. ANOVA/Student's t-test/point biserial correlation
+#' 7. Student's t, F of an ANOVA, point-biserial correlation or eta-squared
 #' 8. Linear regression estimates
-#' 9. Mean difference values
-#' 10. Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
-#'     range
+#' 9. Mean difference (with its SD, SE, CI or p-value)
+#' 10. Median with quartiles or range (the five numbers first, then the quartiles, then the
+#'     range)
 #' 11. Post-test means extracted from a plot
 #' 12. Adjusted (ANCOVA) estimates and the adjusted effect size entered in `user_es_adj`
-#' 13. Odds ratio value
-#' 14. Contingency table
-#' 15. Correlation coefficients
-#' 16. Phi/chi-square value
+#' 13. Odds ratio
+#' 14. 2x2 table
+#' 15. Pearson or Spearman correlation coefficient, or its Fisher's z
+#' 16. Phi or chi-square
 #' 17. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
 #' 1. Adjusted effect size entered in `user_es_adj`
-#' 2. Adjusted SMD value
+#' 2. Adjusted Cohen's d
 #' 3. Estimated marginal means from ANCOVA, with a standard deviation
 #' 4. Adjusted mean difference from ANCOVA, with the residual standard deviation
 #' 5. Estimated marginal means from ANCOVA, with a standard error or a confidence interval
 #' 6. F- or t-test value (or partial eta-squared) from ANCOVA
 #' 7. Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 #' 8. Estimated marginal means from ANCOVA extracted from a plot
-#' 9. Then the crude inputs, in the order of the crude hierarchy (its items 1 to 15)
+#' 9. The crude inputs, in the order of the crude hierarchy (its items 1 to 15)
 #' 10. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
 #'
@@ -297,18 +326,18 @@
 #' is unbalanced between the groups, this recovery shrinks the effect size and its
 #' standard error (Lai & Kelley, 2012).
 #'
-#' #### Odds Ratio (\code{measure=c("or")})
+#' #### Odds ratio (\code{measure=c("or")})
 #' 1.	Effect size entered in `user_es_crude`
-#' 2.	Odds ratio value
-#' 3.	Contingency table
-#' 4.	Risk ratio values
-#' 5.	Risk difference values (with the baseline risk)
-#' 6.	Phi/chi-square value
-#' 7.	Correlation coefficients
+#' 2.	Odds ratio
+#' 3.	2x2 table
+#' 4.	Risk ratio
+#' 5.	Risk difference (with the baseline risk)
+#' 6.	Phi or chi-square
+#' 7.	Pearson or Spearman correlation coefficient, or its Fisher's z
 #' 8.	Post-test inputs of the crude SMD hierarchy (its items 2 to 8)
 #' 9.	Adjusted effect size entered in `user_es_adj`
-#' 10.	Pre-test+post-test means, paired statistics and within-group d or g values
-#'     reported by the study, and mean changes (items 9 to 11 of the crude SMD
+#' 10.	Means at pre-test and post-test, paired statistics and within-group d or g reported
+#'     by the study, and mean changes (items 9 to 11 of the crude SMD
 #'     hierarchy)
 #' 11.	Adjusted (ANCOVA) estimates
 #' 12.	Mann-Whitney test statistics, then those of such a test on the changes
@@ -316,13 +345,13 @@
 #' The inputs of items 8, 10, 11 and 12 give an odds ratio through their standardized
 #' mean difference.
 #'
-#' #### Risk Ratio (\code{measure=c("rr")})
+#' #### Risk ratio (\code{measure=c("rr")})
 #' 1.	Effect size entered in `user_es_crude`
-#' 2.	Risk ratio values
-#' 3.	Contingency table
-#' 4.	Odds ratio values
-#' 5.	Risk difference values (with the baseline risk)
-#' 6.	Phi/chi-square value
+#' 2.	Risk ratio
+#' 3.	2x2 table
+#' 4.	Odds ratio
+#' 5.	Risk difference (with the baseline risk)
+#' 6.	Phi or chi-square
 #' 7.	Adjusted effect size entered in `user_es_adj`
 #'
 #' #### Incidence rate ratio (\code{measure=c("irr")})
@@ -332,54 +361,49 @@
 #'
 #' #### Correlation (\code{measure=c("r", "z")})
 #' 1. Effect size entered in `user_es_crude`
-#' 2. Correlation coefficients
-#' 3. Contingency table
-#' 4. Odds ratio value
-#' 5. Phi/chi-square value
-#' 6. SMD value
+#' 2. Pearson or Spearman correlation coefficient, or its Fisher's z
+#' 3. 2x2 table
+#' 4. Odds ratio
+#' 5. Phi or chi-square
+#' 6. Cohen's d or Hedges' g
 #' 7. Means at post-test
-#' 8. ANOVA/Student's t-test/point biserial correlation
+#' 8. Student's t, F of an ANOVA, point-biserial correlation or eta-squared
 #' 9. Linear regression estimates
-#' 10. Mean difference values
-#' 11. Quartiles/median/maximum values, the five numbers first, then the quartiles, then the
-#'     range
+#' 10. Mean difference (with its SD, SE, CI or p-value)
+#' 11. Median with quartiles or range (the five numbers first, then the quartiles, then the
+#'     range)
 #' 12. Post-test means extracted from a plot
-#' 13. Pre-test+post-test means
-#' 14. Paired ANOVA/t-test, and within-group d or g values reported by the study
-#' 15. Mean change values, then the t or F, the difference of the mean changes, and the d or
-#'     g comparing the changes of the two groups
+#' 13. Means at pre-test and post-test
+#' 14. Paired t or F, and within-group d or g reported by the study
+#' 15. Mean changes, then the t or F, the difference of the mean changes, and the d or g
+#'     that compare the changes of the two groups
 #' 16. Adjusted effect size entered in `user_es_adj`
 #' 17. Adjusted (ANCOVA) estimates
 #' 18. Mann-Whitney test statistics, then those of such a test on the changes
 #'
 #' #### Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})
 #' 1. Effect size entered in `user_es_crude`
-#' 2. Pre-test+post-test means of the group
-#' 3. Mean change values of the group
+#' 2. Means at pre-test and post-test of the group
+#' 3. Mean changes of the group
 #' 4. Paired t-test statistic of the group (no mean difference)
 #' 5. Within-group d or g value reported by the study (no mean difference)
 #'
-#' When a row gives both the pre-test and post-test means and the mean changes, the mean
-#' changes come first under md and mdw, and under d, g, dw and gw when the standardizer is
-#' `"morris_dz"`, because their standard error needs no pre-post correlation. These orders
-#' also rank the methods a user hierarchy does not name.
-#'
 #' #### Variability ratios (\code{measure=c("logvr", "logcvr")})
 #' 1.	Effect size entered in `user_es_crude`
-#' 2. means/variability indices (SD, SE or 95% CI of the mean of each arm) at post-test
+#' 2. Means at post-test with the SD, SE or 95% CI of each group
 #' 3. Adjusted effect size entered in `user_es_adj`
 #'
 #' No other input (a pooled SD, figure error bars, medians) is used by these methods.
 #'
 #' #### Number needed to treat (\code{measure=c("nnt")})
 #' 1.	Effect size entered in `user_es_crude`
-#' 2.	Risk difference values
-#' 3.	Contingency table
-#' 4.	Odds ratio values
-#' 5.	Risk ratio values
-#' 6.	Incidence rate ratio, giving a person-time NNT (the control rate is taken from the
+#' 2.	Risk difference
+#' 3.	2x2 table
+#' 4.	Odds ratio
+#' 5.	Risk ratio
+#' 6.	Number of cases and disease-free observation time, giving a person-time NNT (the control rate is taken from the
 #'     sample when `baseline_rate` is not given)
-#' 7.	Phi/chi-square value
+#' 7.	Phi or chi-square
 #' 8.	Adjusted effect size entered in `user_es_adj`
 #'
 #' Do not pool NNTs, because the CI of an NNT is disjoint when the risk difference
@@ -388,14 +412,14 @@
 #'
 #' #### Risk difference (\code{measure=c("rd")})
 #' 1.	Effect size entered in `user_es_crude`
-#' 2.	Risk difference values
-#' 3.	Contingency table
-#' 4.	Odds ratio values
-#' 5.	Risk ratio values
-#' 6.	Incidence rate ratio, giving an incidence rate difference in events per
+#' 2.	Risk difference
+#' 3.	2x2 table
+#' 4.	Odds ratio
+#' 5.	Risk ratio
+#' 6.	Number of cases and disease-free observation time, giving an incidence rate difference in events per
 #'     person-time (the control rate is taken from the sample when `baseline_rate` is not
 #'     given)
-#' 7.	Phi/chi-square value
+#' 7.	Phi or chi-square
 #' 8.	Adjusted effect size entered in `user_es_adj`
 #'
 #' #### Standard error of measurement (\code{measure=c("sem")})
@@ -423,6 +447,12 @@
 #' Under alpha, omega and icc, the value entered in `user_es_crude` comes before the
 #' coefficient of the study. Under hr, `user_es_crude` comes before `user_es_adj`.
 #'
+#' #### Mean changes before pre/post means
+#'
+#' When a row gives both the pre-test and post-test means and the mean changes, the mean
+#' changes come first under md and mdw, and under d, g, dw and gw when the standardizer
+#' is `"morris_dz"`. Their standard error then needs no pre-post correlation.
+#'
 #' ### Hierarchy given by the user
 #'
 #' With `es_selected = "hierarchy"`, list the methods in `hierarchy` in your order of
@@ -430,17 +460,20 @@
 #' first, then the odds ratio and its SE, then phi.
 #'
 #' When no listed method can estimate the measure for a row, the function tries the
-#' other methods
+#' other methods in the order of the built-in hierarchy (the crude one for d, g and md)
 #'
 #' ## Standardizing SD of two groups (`pool_sd`)
 #'
-#' `pool_sd = FALSE` standardizes each arm by its own SD, with no assumption on the two
-#' SDs. Under `pre_post_to_smd = "bonett"` it is the \eqn{d_{ppc1}} of Morris (2008), from
-#' Becker (1988).
+#' With `pool_sd = FALSE`, each group is standardized by its own SD, and nothing is
+#' assumed about the two SDs. Under `pre_post_to_smd = "bonett"`, this is the
+#' \eqn{d_{ppc1}}{d_ppc1} of Morris (2008), from Becker (1988).
 #'
-#' `pool_sd = TRUE` uses one SD pooled across the arms and assumes equal true SDs in the
-#' two arms, as randomization implies at baseline. Under `"bonett"` it is his
-#' \eqn{d_{ppc2}}, and Morris recommends it because it is more efficient.
+#' With `pool_sd = TRUE`, one SD pooled across the groups standardizes the difference.
+#' This assumes that the two groups have equal true SDs, because randomization makes them
+#' equal at baseline.
+#'
+#' Under `"bonett"`, this is the \eqn{d_{ppc2}}{d_ppc2} of Morris (2008), who recommends
+#' it because it is more efficient.
 #'
 #' A statistic that compares the changes of the two groups (a t or F, a difference of the
 #' mean changes, a d or g, or a Mann-Whitney test) does not carry the SD of each group. Its
@@ -453,8 +486,8 @@
 #' mean is taken from what it reports. The SD comes first, then the SE times the square
 #' root of the group size, then the CI.
 #'
-#' The `info_used` column then names the method of the least direct kind used, such as
-#' `means_se_pre_post` when an SE was converted
+#' The `info_used` column then gives the method of the least direct dispersion used (for
+#' example `means_se_pre_post` when an SE was converted)
 #'
 #' The group sizes are those this method uses. For two groups, a method from SEs takes a
 #' missing group size from `n_sample` minus the other group (when at least two
@@ -462,22 +495,23 @@
 #'
 #' ## Within-group d or g reported by a study
 #'
-#' Enter such a value in `paired_d_exp` or `paired_g_exp`, with `paired_d_type`. Its
-#' value is `"change_score"` for a value standardized by the SD of the change and
+#' Enter such a value in `paired_d_exp` or `paired_g_exp`, with `paired_d_type`. This
+#' column takes `"change_score"` for a value standardized by the SD of the change and
 #' `"raw_score"` for one standardized by an SD of the raw scores.
 #'
-#' The two readings differ by 37% at a pre-post correlation of 0.8, so the type has no
-#' default. See [es_from_paired_d_single_group()] and [es_from_paired_d()].
+#' The two types give values that differ by 37% at a pre-post correlation of 0.8, so
+#' `paired_d_type` has no default. See [es_from_paired_d_single_group()] and
+#' [es_from_paired_d()].
 #'
-#' The `cohen_d` and `hedges_g` columns hold effect sizes between two groups and are
+#' The `cohen_d` and `hedges_g` columns contain effect sizes between two groups and are
 #' not used under dw, gw and mdw
 #'
 #' @return
 #' The function returns an object of class `metaConvert`. It is a list with one data
-#' frame per calculation method of the requested measure.
+#' frame per calculation method.
 #'
-#' The list holds 93 data frames for the SMD, MD, correlation, OR and RR families, and
-#' down to two for hr, alpha, omega and icc.
+#' Under most measures the list has the 93 methods. Under dw, gw, mdw, sem, rp, zp,
+#' prop, hr, alpha, omega and icc it has only the methods of that measure (from 2 to 11).
 #'
 #' The columns of these data frames are described in [metaConvert-package]. Pass the
 #' object to [summary.metaConvert()] to obtain one data frame ready for meta-analysis.
@@ -510,7 +544,7 @@
 #' @export convert_df
 #'
 #' @examples
-#' # df.haza holds unsigned statistics, hence the reminder about the reverse_* columns,
+#' # df.haza contains unsigned statistics, hence the reminder about the reverse_* columns,
 #' # and three rows that the input checks flag as invalid (see ?df.haza)
 #' res <- convert_df(df.haza,
 #'   measure = "g",
@@ -2583,6 +2617,64 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   if (length(.shadowed)) {
     names(x)[match(paste0(".mcv_set_aside_", .shadowed), names(x))] <- .shadowed
   }
+  # A paired t, or a within-group d or g, whose sign contradicts the mean change of the same group
+  # (2.0.3, lot 3, uC-01, decided by the maintainer on 2026-12-07): t = change / SE with SE > 0, so
+  # one of the two is wrong, and the routes of the statistic give nothing on the row. The data are
+  # kept. The row is named below, where the route gave the measure requested before.
+  # The round of the audit of 2.0.3 (decided by the maintainer on 2026-12-10): the routes give nothing
+  # only beyond the gate 2 |t| > 4 (sC-01: a mean change estimated by a model, or on other
+  # participants, beside the t of the raw change, takes the other sign on correct rows when the change
+  # is small), and the signs are not compared where the two reverse flags differ and the mean change
+  # gives no effect size (sC-09). "Gives no effect size" is read on the frames of the routes of the
+  # mean change (the two-group routes read both groups, the single-group routes the exposed one), and
+  # likewise for the pre/post means, the reference of the check below (.paired_sign_vs_means(), sC-10)
+  # The round r of 2.0.3 (rA-01, rA-02, decided by the maintainer on 2026-12-11): a frame is read only
+  # where the hierarchy of the measure holds its route. The frames of the single-group routes carry d,
+  # g, r, z and logor columns, and those of the two-group routes d and g, which dw and gw read, so a
+  # frame of a route the hierarchy does not hold "gave" the measure: under g a paired t lost its
+  # estimate beside a mean change only the single-group route read, and under d or g a row of one
+  # group got a note saying an estimate it did not have was kept. .within_hier is the one test of the
+  # hierarchy below: the single-group routes under dw, gw and mdw, the two-group routes otherwise.
+  .within_hier <- measure %in% c("dw", "gw", "mdw")
+  .gives_any <- function(frs, read) {
+    if (!read) return(rep(FALSE, nrow(x)))
+    Reduce(`|`, lapply(frs, function(fr) .frame_gives(fr, measure) %in% TRUE))
+  }
+  .mc_2g <- .gives_any(list(es_means_change_sd, es_mean_change_se, es_mean_change_ci, es_mean_change_pval),
+                       !.within_hier)
+  .mc_1g <- .gives_any(list(es_mean_change_sg, es_mean_change_se_sg, es_mean_change_ci_sg, es_mean_change_pval_sg),
+                       .within_hier)
+  .pp_2g <- .gives_any(list(es_means_sd_pre_post, es_means_se_pre_post, es_means_ci_pre_post), !.within_hier)
+  .pp_1g <- .gives_any(list(es_means_pp_sg, es_means_se_pp_sg, es_means_ci_pp_sg), .within_hier)
+  .psc <- .paired_sign_conflicts(x, mc_gives = list(exp = .mc_2g | .mc_1g, nexp = .mc_2g))
+  .pp_gives <- list(exp = .pp_2g | .pp_1g, nexp = .pp_2g)
+  if (nrow(.psc)) {
+    .psc_blank <- function(fr, stem, groups, read) {
+      sel <- .psc[.psc$col %in% paste0(stem, "_", groups), , drop = FALSE]
+      if (!nrow(sel)) return(fr)
+      gave <- .frame_gives(fr, measure) & read
+      # beyond the gate: no estimate from the statistic (named below, and the cause recorded)
+      blk <- sel[sel$kind == "conflict" & sel$gate, , drop = FALSE]
+      # within the gate, or the flags differ beside a mean change without an effect size: the estimate
+      # is kept, and the row carries a note
+      nte <- sel[!(sel$kind == "conflict" & sel$gate), , drop = FALSE]
+      cols <- rep("", nrow(fr)); ncols <- rep("", nrow(fr))
+      rows <- unique(blk$row)
+      for (i in rows) cols[i] <- paste(blk$col[blk$row == i], collapse = " + ")
+      for (i in unique(nte$row)) ncols[i] <- paste(nte$col[nte$row == i], collapse = " + ")
+      if (length(rows)) for (nm in setdiff(names(fr), "info_used")) fr[[nm]][rows] <- NA
+      attr(fr, "paired_sign_conflict") <- cols
+      attr(fr, "paired_sign_note") <- ncols
+      attr(fr, "paired_sign_gave") <- gave
+      fr
+    }
+    es_paired_t <- .psc_blank(es_paired_t, "paired_t", c("exp", "nexp"), !.within_hier)
+    es_paired_t_sg <- .psc_blank(es_paired_t_sg, "paired_t", "exp", .within_hier)
+    es_paired_d <- .psc_blank(es_paired_d, "paired_d", c("exp", "nexp"), !.within_hier)
+    es_paired_d_sg <- .psc_blank(es_paired_d_sg, "paired_d", "exp", .within_hier)
+    es_paired_g <- .psc_blank(es_paired_g, "paired_g", c("exp", "nexp"), !.within_hier)
+    es_paired_g_sg <- .psc_blank(es_paired_g_sg, "paired_g", "exp", .within_hier)
+  }
   # ========================================= STEP 2. SYNTHESIS OF CALCULATIONS =========================================== #
 
   smd_list_L1 = list(es_cohen_d = es_cohen_d,
@@ -2908,7 +3000,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
               RR, IRR, RANK)
 
-    } else if (measure %in% c("dw", "gw", "mdw")) {
+    } else if (.within_hier) {
       res = c(USER_crude, within_group_list_L25)
 
     } else if (measure == "prop") {
@@ -2930,7 +3022,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
     }
   } else {
-    if (measure %in% c("dw", "gw", "mdw")) {
+    if (.within_hier) {
       res = c(USER_crude, within_group_list_L25)
     } else if (measure == "prop") {
       res = c(USER_crude, prop_list_L26)
@@ -3048,7 +3140,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   if (.rank_dir && verbose && measure %in% .mann_whitney_measures()) {
     warning("The sign of a Mann-Whitney z, U or p-value is not read: do not forget to properly set up the direction of the generated effect size using the corresponding reverse_* column.")
   }
-  expected_length <- if (measure %in% c("dw", "gw", "mdw")) {
+  expected_length <- if (.within_hier) {
     11
   } else if (measure == "prop") {
     3
@@ -3062,7 +3154,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     93
   }
   if (length(res) != expected_length) {
-    stop ("failure to estimate all effect sizes (not expected, you trigerred a bug, please contact cgosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
+    stop ("failure to estimate all effect sizes (not expected, you triggered a bug, please contact corentin.gosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
   }
   # A row whose formula-option cell could not be read gives no effect size from any
   # method (see the reading of the nine columns above): its cell was replaced by the
@@ -3161,6 +3253,51 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
         .add_issue(i, .change_sign_conflict_msg(x, i, .col))
       }
     }
+  }
+  # The rows whose paired t, or within-group d or g, contradicts the mean change of its group (see
+  # .paired_sign_conflicts() above): one message per statistic, where its route gave the measure
+  # requested, and one warning
+  .psc_rows <- integer(0)
+  .psc_done <- vector("list", nrow(x))
+  for (.fr in list(es_paired_t, es_paired_t_sg, es_paired_d, es_paired_d_sg, es_paired_g, es_paired_g_sg)) {
+    .pc <- attr(.fr, "paired_sign_conflict")
+    .pn <- attr(.fr, "paired_sign_note")
+    .pg <- attr(.fr, "paired_sign_gave")
+    if (length(.pc) != nrow(x)) next
+    for (i in which(nzchar(.pc) & .pg %in% TRUE)) {
+      for (.col in strsplit(.pc[i], " + ", fixed = TRUE)[[1]]) {
+        if (.col %in% .psc_done[[i]]) next
+        .psc_done[[i]] <- c(.psc_done[[i]], .col)
+        .add_issue(i, .paired_sign_conflict_msg(x, i, .col))
+        .psc_rows <- c(.psc_rows, i)
+      }
+    }
+    # the notes of the round of the audit of 2.0.3 (sC-01 within the gate, sC-09 the flags), where the
+    # route still gives the measure (a row whose route a statistic beyond the gate emptied has its
+    # [INVALID] above)
+    if (length(.pn) != nrow(x)) next
+    for (i in which(nzchar(.pn) & .pg %in% TRUE & !nzchar(.pc))) {
+      for (.col in strsplit(.pn[i], " + ", fixed = TRUE)[[1]]) {
+        if (.col %in% .psc_done[[i]]) next
+        .psc_done[[i]] <- c(.psc_done[[i]], .col)
+        .k <- which(.psc$row == i & .psc$col == .col)[1]
+        .add_issue(i, if (.psc$kind[.k] == "flags") {
+          .paired_sign_flags_msg(x, i, .col, .paired_sign_stats()$flag[
+            match(sub("_(exp|nexp)$", "", .col), .paired_sign_stats()$stem)], "change")
+        } else .paired_sign_small_msg(x, i, .col, .psc$t[.k]))
+      }
+    }
+  }
+  # The sign of a change statistic of one group against the change of its pre/post means (2.0.3,
+  # lot 3, uC-01): .paired_sign_vs_means(), [UNUSUAL], data kept, under the measures its routes give.
+  # Written here, after the routes, since the round of the audit of 2.0.3 (sC-10): where the reverse
+  # flags differ, whether the pre/post means give an effect size is read on the frames of their routes
+  .ps_msgs <- .paired_sign_vs_means(x, measure, pp_gives = .pp_gives, conf = .psc)
+  for (i in which(lengths(.ps_msgs) > 0)) for (.m in .ps_msgs[[i]]) .add_issue(i, .m)
+  if (length(.psc_rows)) {
+    warning("On row(s) ", paste(sort(unique(.psc_rows)), collapse = ", "), ", the sign of a paired t, ",
+            "or of a within-group d or g, disagrees with the mean change of the same group. One of ",
+            "them is wrong, so these rows give no effect size from that statistic.", call. = FALSE)
   }
   # A significant rank test whose medians go the other way (the means are not read: yG-05, 2026-12-01)
   # (decision 3 of the maintainer, 2026-11-25): read on what the routes returned, under the
@@ -3344,11 +3481,15 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     x, measure,
     # (the t and F that compare the changes of the two groups are statistics of the change, and
     # read no correlation under morris_dz)
-    change = c(md_paired_list_L14, change_t_list_L33, md_change_list_L36, change_d_list_L35,
-               within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
-                                       "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
-    prepost = c(means_paired_list_L15, within_group_list_L25[c("es_means_pp_sg", "es_means_se_pp_sg",
-                                                               "es_means_ci_pp_sg")]))
+    # Only the routes the hierarchy holds (.within_hier; the round r of 2.0.3, the sister of rA-01):
+    # under d or g a row whose only pre/post means were those of the exposed group was marked by the
+    # single-group route, and its mean change p-value took the place of the paired t (fE-02)
+    change = c(if (!.within_hier) c(md_paired_list_L14, change_t_list_L33, md_change_list_L36, change_d_list_L35),
+               if (.within_hier) within_group_list_L25[c("es_mean_change_sg", "es_mean_change_se_sg",
+                                                         "es_mean_change_ci_sg", "es_mean_change_pval_sg")]),
+    prepost = c(if (!.within_hier) means_paired_list_L15,
+                if (.within_hier) within_group_list_L25[c("es_means_pp_sg", "es_means_se_pp_sg",
+                                                          "es_means_ci_pp_sg")]))
   # Which transform each route put in the `z` column. Since C-10 (audit 2026-11-02) every
   # route gives Fisher's atanh(r) of its own correlation, the SMD family included (metafor
   # ZBIS under smd_to_cor = "viechtbauer"), so the E8 mixing flag that reads this attribute

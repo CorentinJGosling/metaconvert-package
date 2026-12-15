@@ -61,8 +61,13 @@ test_that("QH3 (hC-06): an SD repeated on one arm needs four significant digits 
   expect_match(f, "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_exp' = 'mean_pre_sd_exp' = 1.23). An SD printed with fewer than 4 significant digits",
                fixed = TRUE)
   expect_false(grepl("[UNUSUAL] Baseline SD copied", f, fixed = TRUE))
-  # four significant digits on the row's precision: the alarm
+  # four significant digits on the row's precision: the alarm, at 20 per arm. At 100 per arm (lot 2 of 2.0.3, uE-03,
+  # the maintainer's G = b of 2026-12-08) such a tie happens by chance on more than 0.5% of correct rows at a pre-post
+  # correlation of 0.95, and is a note
   four <- transform(base, mean_pre_sd_exp = 1.234, mean_sd_exp = 1.234, mean_exp = 3.381)
+  expect_match(.qh_flags(.qh_cv(four, measure = "g")), "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_exp' = 'mean_pre_sd_exp' = 1.234). In a group of 100",
+               fixed = TRUE)
+  four <- transform(four, n_exp = 20, n_nexp = 20)
   expect_match(.qh_flags(.qh_cv(four, measure = "g")), "[UNUSUAL] Baseline SD copied", fixed = TRUE)
   # both arms tied at three significant digits keep the alarm (the rule of both arms is unchanged)
   both <- transform(base, mean_pre_sd_nexp = 1.21)
@@ -246,16 +251,19 @@ test_that("QH13 (hH-02): under md the near-null guard of the direction check is 
 
 test_that("QH14 and QH16 (hH-04, hH-08): an endpoint against a change estimate, or a mean against a median one, is one message beyond chance", {
   four <- c("High dispersion", "Large min-max difference", "Low CI overlap", "Zero CI overlap")
-  # endpoint d 1.0, change d -0.3 (baseline 12.6 against 10, SD 2), 20 / 20: 1.3 / sqrt(1/20 + 1/20) SEs
-  d <- data.frame(study_id = "a", n_exp = 20, n_nexp = 20, mean_exp = 12, mean_nexp = 10, mean_sd_exp = 2,
-                  mean_sd_nexp = 2, mean_pre_exp = 12.6, mean_pre_nexp = 10, mean_pre_sd_exp = 2,
+  # endpoint d 1.0, change d -0.3 (baseline 12.61 against 10.01, SD 2), 20 / 20. Since 2.0.3 E14 reads the pair on its
+  # mean differences (eB3, decided by the maintainer on 2026-12-07): 2 and -0.6, the baseline difference 2.6, 2.59
+  # beyond the rounding of the two printed baseline means (1a), 2.59 / sqrt(4/20 + 4/20) = 4.1 SEs (a Welch t,
+  # normal equivalent 3.7). Re-pinned: the row had the integer means 12 and 10, whose rounding now takes 0.5 off each
+  d <- data.frame(study_id = "a", n_exp = 20, n_nexp = 20, mean_exp = 12.01, mean_nexp = 10.01, mean_sd_exp = 2,
+                  mean_sd_nexp = 2, mean_pre_exp = 12.61, mean_pre_nexp = 10.01, mean_pre_sd_exp = 2,
                   mean_pre_sd_nexp = 2, r_pre_post_exp = 0.7, r_pre_post_nexp = 0.7)
   f <- .qh_flags(.qh_cv(d, measure = "d"))
-  expect_match(f, sprintf("[DISCORDANT] Endpoint and change estimates differ beyond chance: d = -0.3 (means_sd_pre_post) and 1 (means_sd), a difference of 1.3, %s times",
-                          round(1.3 / sqrt(0.1), 1)), fixed = TRUE)
+  expect_match(f, sprintf("[DISCORDANT] Endpoint and change estimates differ beyond chance: d = -0.3 (means_sd_pre_post) and 1 (means_sd), md = -0.6 and 2, a difference of 2.6 (2.59 beyond the rounding of the printed values), %s times",
+                          round(2.59 / sqrt(0.4), 1)), fixed = TRUE)
   for (w in four) expect_false(grepl(w, f, fixed = TRUE), info = w)
-  # within chance (baseline 11 against 10: 0.5 / 0.316 = 1.6 SEs): no message of the five
-  f2 <- .qh_flags(.qh_cv(transform(d, mean_pre_exp = 11), measure = "d"))
+  # within chance (baseline 11.01 against 10.01: 0.99 / 0.632 = 1.6 SEs): no message of the five
+  f2 <- .qh_flags(.qh_cv(transform(d, mean_pre_exp = 11.01), measure = "d"))
   for (w in c(four, "differ beyond chance")) expect_false(grepl(w, f2, fixed = TRUE), info = w)
   # means against medians, 30 / 30: md 2 against 0. The chance SD of the gap is that of the Luo mean
   # of the quartiles, 0.375 per sigma / sqrt(n) at n = 30, times the SE of the means route
@@ -274,15 +282,21 @@ test_that("QH14 and QH16 (hH-04, hH-08): an endpoint against a change estimate, 
   for (w in c(four, "differ beyond chance")) expect_false(grepl(w, f4, fixed = TRUE), info = w)
   # the threshold measured with the maintainer (3.29): a gap of 3 chance SEs is not reported
   expect_equal(.default_flag_options()$estimand_gap_z, 3.29)
-  f5 <- .qh_flags(.qh_cv(transform(d, mean_pre_exp = 12.0), measure = "d"))
-  expect_false(grepl("differ beyond chance", f5, fixed = TRUE))   # gap 1.0 / 0.316 = 3.16 SEs
+  # (baseline 11.92: the gap beyond the rounding, 11.92 - 10.01 - 0.01 = 1.9, is 1.9 / 0.632 = 3.0 SEs of a baseline
+  # difference, a Welch t whose normal equivalent 2.8 is below 3.29; re-pinned from the baseline 12.0 beside the
+  # integer 10)
+  f5 <- .qh_flags(.qh_cv(transform(d, mean_pre_exp = 11.92), measure = "d"))
+  expect_lt(qnorm(pt(1.9 / sqrt(0.4), 38, lower.tail = FALSE), lower.tail = FALSE), 3.29)
+  expect_false(grepl("differ beyond chance", f5, fixed = TRUE))
   # a value the user entered is of no known design: a pair with it keeps the four checks
   u <- data.frame(study_id = "u", n_exp = 20, n_nexp = 20, mean_change_exp = 0.5, mean_change_sd_exp = 2,
                   mean_change_nexp = 0, mean_change_sd_nexp = 2, user_es_crude = 2.5, user_se_crude = 0.4,
                   user_es_original_measure_crude = "d", r_pre_post_exp = 0.5, r_pre_post_nexp = 0.5)
   fu <- .qh_flags(.qh_cv(u, measure = "d"))
   expect_false(grepl("differ beyond chance", fu, fixed = TRUE))
-  expect_match(fu, "Large min-max difference", fixed = TRUE)
+  # since 2.0.3 a value of no plan on a row whose routes are read by group (eA2) is read against each route and
+  # named with its nearest pair (Q-M1-7); re-pinned from "Large min-max difference"
+  expect_match(fu, "Large difference between the entered value and a change estimate", fixed = TRUE)
   # A pair of both kinds (fH-02 of the verification of 2026-11-22, third correction round): an endpoint
   # from medians (quartiles 13 / 15 / 17 against 8 / 10 / 12) against changes of 2 (SD 4) in both
   # groups, 30 / 30, under d. The chance SD adds in quadrature the baseline difference,

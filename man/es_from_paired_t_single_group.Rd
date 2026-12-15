@@ -15,7 +15,8 @@ es_from_paired_t_single_group(
 )
 }
 \arguments{
-\item{paired_t_exp}{Paired t statistic of the group, comparing baseline and follow-up}
+\item{paired_t_exp}{Paired t statistic of the group, of the follow-up minus the baseline
+(see Details)}
 
 \item{n_exp}{Number of participants in the group}
 
@@ -27,10 +28,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
@@ -43,8 +45,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 The within-group SMDs (Dw, Gw) are in the \code{d} and \code{g} columns, and the within-group
 mean difference, when it can be computed, in the \code{mdw} columns
@@ -66,19 +68,30 @@ Convert the paired t statistic of a single group
 The function converts the paired t statistic of one group into a within-group Cohen's d
 (Dw) and Hedges' g (Gw). The odds ratio (OR) and the correlations (R, Z) are converted
 from the Cohen's d as in \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Sign of the t}{
+
+The t is that of the follow-up minus the baseline. SPSS prints the t of the baseline minus
+the follow-up when the baseline is entered first in the pair, so change its sign before
+entering it.
+
+In \code{\link[=convert_df]{convert_df()}}, a t of the opposite sign to the mean change of its group gives no effect
+size when it is above 2 in absolute value. Below, it keeps its effect size and the row carries a note.
+}
+
 \subsection{Standardizers}{
 
 With \code{"cooper"} (the default, also \code{"morris_drm"}), the change is standardized on the
 raw-score metric (Morris and DeShon, 2002). The estimate depends on the pre-post
-correlation, 0.8 when missing
+correlation (0.8 when missing)
 \deqn{d\_rm = paired\_t\_exp \times \sqrt{\frac{2(1 - r)}{n\_exp}} \qquad var(d\_rm) = \frac{2(1 - r)}{n\_exp} + \frac{d\_rm^2}{2 n\_exp}}
 
 With \code{"morris_dz"}, the change is divided by the SD of the change, and the pre-post
 correlation is not used
 \deqn{d\_z = \frac{paired\_t\_exp}{\sqrt{n\_exp}} \qquad var(d\_z) = \frac{1}{n\_exp} + \frac{d\_z^2}{2 n\_exp}}
 
-The Hedges' g is the Cohen's d times the small-sample correction J. These variances are
-those of the default \code{smd_var}, and \code{"hedges_olkin"} builds them on the g instead.
+The Hedges' g is the Cohen's d times the small-sample correction J, and these variances
+are those of the default \code{smd_var}. With \code{smd_var = "hedges_olkin"}, the variance of g
+takes g in place of d in these formulas.
 }
 
 \subsection{Mean difference}{

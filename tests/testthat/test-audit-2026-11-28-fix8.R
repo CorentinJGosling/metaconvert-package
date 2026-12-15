@@ -213,7 +213,8 @@ test_that("aD-03: the completers' sentence says 'all participants assessed at ba
   expect_gt(abs(4.1 - 1.8), 2 * 10 / sqrt(100))
   f <- .f8_f(e, "mdw")
   expect_match(f, paste0("[UNUSUAL] Mean change differs from the pre/post means: 3.6 against 1.8 - a change of the ",
-                         "completers beside the baseline mean of all participants assessed at baseline gives such a gap, ",
+                         "completers beside the baseline mean of all participants assessed at baseline, or a change estimated by a ",
+                         "model (least-squares mean), gives such a gap, ",
                          "check which participants each value describes"), fixed = TRUE)
   expect_false(grepl("randomised", f, fixed = TRUE))
   f2 <- .f8_f(transform(e, user_es_crude = 4.1, user_ci_lo_crude = 2.7, user_ci_up_crude = 5.5), "mdw")

@@ -127,9 +127,9 @@ compare_df(
     output = "html")
 ```
 
-In grey, values that are consistent between the two data extractors. In green/red, the values that differ.  
+Values that are the same in the two datasets are shown in grey, and values that differ in green or red.
 
-Only rows with differences between the two datasets are identified, and you can easily retrieve the row number by looking at the ID in the rowname column. If your datasets have rows in a different order (as in the example above), you can reorder them automatically by indicating to the function the columns that store this information.
+Only the rows with differences are shown, and their row number is in the `rowname` column. If the two datasets list the rows in a different order (as in the example above), give the columns that identify a row in `ordering_columns` and the function matches the rows on them.
 
 ```{r, message=FALSE, fig.width= 11}
 compare_df(
@@ -169,19 +169,23 @@ show_table(summary(res), options = list(
                                      targets = "_all"))))
 ```
 
-When a row reports several types of input data (for example, means and SDs and a t statistic), `convert_df()` computes an effect size from each, and by default `summary()` keeps the one from the method ranked highest in the hierarchy described in `?convert_df`. The `info_used_crude` column names that method. All columns are described in `?summary.metaConvert`.
+When a row reports several types of input data (for example means and SDs and a t statistic), `convert_df()` computes an effect size from each. By default, `summary()` keeps the effect size of the method ranked highest in the hierarchy described in `?convert_df`.
+
+The `info_used_crude` column gives that method, and `?summary.metaConvert` describes every column.
 
 ## More advanced usage
 
-A tutorial on a more advanced usage is given in the companion paper of this tool: Gosling CJ, Cortese S, Solmi M, et al. metaConvert: an automatic suite for estimation of 11 different effect size measures and flexible conversion across them. *Research Synthesis Methods*. 2025;16(3):575-586. <a href="https://doi.org/10.1017/rsm.2025.11" target="_blank">doi:10.1017/rsm.2025.11</a>
+A tutorial on a more advanced usage is given in the companion paper of this tool (Gosling et al., 2025).
 
 All the options of `convert_df()` are described in `?convert_df`.
 
 ## Risk difference and NNT
 
-The risk difference (`measure = "rd"`) and the number needed to treat (`measure = "nnt"`) are computed with a standard error and a confidence interval. When the confidence interval of the risk difference crosses zero, the NNT interval is disjoint (Altman, 1998), so it is set to NA; the point estimate and its SE remain available. To pool NNTs, pool the RD, OR or RR and convert the pooled estimate to an NNT (see `?convert_df`).
+The risk difference (`measure = "rd"`) and the number needed to treat (`measure = "nnt"`) are computed with a standard error and a confidence interval. When the confidence interval of the risk difference crosses zero, the interval of the NNT is disjoint (Altman, 1998) and is set to NA, while the NNT and its SE are kept.
 
-Only the rows of `df.haza` that hold a complete 2x2 table can yield a risk difference, so the estimable rows are selected before printing.
+Do not pool NNTs. Pool the risk differences, odds ratios or risk ratios, then convert the pooled estimate into an NNT (see `?convert_df`).
+
+Only the rows of `df.haza` that contain a complete 2x2 table can yield a risk difference, so the estimable rows are selected before printing.
 
 ```{r, message=FALSE}
 res_rd <- convert_df(df.haza, measure = "rd")
@@ -193,7 +197,13 @@ head(s_rd[!is.na(s_rd$es_crude),
 
 ## Quality flags and missing-data guidance
 
-`summary()` adds two diagnostic columns by default. The flags column (`flags_crude` and `flags_adjusted` when crude and adjusted estimates are split) reports problems in the input data, such as negative SDs or inverted CIs, and implausible results, such as a very large SMD, a risk difference outside `[-1, 1]`, or an effect size or SE far from those of the other rows. Each message starts with its severity: `[INVALID]`, `[UNUSUAL]`, `[DISCORDANT]` or `[INFO]`. The guidance column (`es_guidance_crude` / `es_guidance_adjusted`) lists, for rows without an effect size, the input columns that would allow one to be computed. Set `flags = FALSE` or `guidance = FALSE` in `summary()` to omit either column.
+`summary()` adds two diagnostic columns by default (the quality flags and the guidance).
+
+The flags (`flags_crude` and `flags_adjusted` when crude and adjusted estimates are split) report problems in the input data, such as negative SDs or inverted CIs. They also report implausible results, such as a very large SMD, a risk difference outside -1 to 1, or an effect size or SE far from those of the other rows.
+
+Each message starts with its severity (`[INVALID]`, `[UNUSUAL]`, `[DISCORDANT]` or `[INFO]`). The guidance (`es_guidance_crude` and `es_guidance_adjusted`) lists the input columns that would give an effect size to a row without one.
+
+Set `flags = FALSE` or `guidance = FALSE` in `summary()` to omit either column.
 
 ```{r, message=FALSE}
 res_flags <- convert_df(df.short, measure = "g")
@@ -202,7 +212,7 @@ head(s_flags[nzchar(s_flags$flags_crude),
              c("row_id", "es_crude", "info_used_crude", "flags_crude")], 3)
 ```
 
-The guidance column is only filled for rows without an effect size. In `df.short` such rows carry no usable input at all, so the example below builds a small dataset in which the second comparison reports means and sample sizes but no measure of variability:
+The guidance column is only filled for rows without an effect size. In `df.short` such rows carry no usable input at all, so the example below builds a small dataset in which the second comparison reports means and sample sizes but no measure of variability.
 
 ```{r, message=FALSE}
 df_gap <- data.frame(
@@ -218,7 +228,9 @@ summary(convert_df(df_gap, measure = "g"))[, c("row_id", "es_crude",
 
 ## Correction for attenuation due to measurement error
 
-`es_disattenuate()` corrects an observed correlation for unreliability in one or both measures (Spearman, 1904; Hunter & Schmidt, 2004) and propagates the uncertainty into the corrected SE and Fisher's z SE via the delta method. Apply it after `summary(convert_df(..., measure = "r"))`:
+`es_disattenuate()` corrects an observed correlation for unreliability in one or both measures (Spearman, 1904, and Hunter & Schmidt, 2004). Its standard error and that of its Fisher's z treat the reliabilities as known, so they are a lower bound when the reliabilities are estimated.
+
+Apply it after `summary(convert_df(..., measure = "r"))`.
 
 ```{r, message=FALSE}
 # Observed correlation with known scale reliabilities
@@ -230,7 +242,7 @@ Set `reliability_y = 1.0` if only one side of the correlation needs correcting (
 
 ## Psychometric utilities: SEM and SDC
 
-Standalone functions compute the standard error of measurement and the smallest detectable change for meta-analyses of measurement properties. The result of `compute_sem()` can be passed to `compute_sdc()`:
+Standalone functions compute the standard error of measurement and the smallest detectable change for meta-analyses of measurement properties. The result of `compute_sem()` can be passed to `compute_sdc()`.
 
 ```{r}
 sem_res <- compute_sem(sd = 10, icc = 0.85, n_sample = 100)
@@ -245,7 +257,7 @@ sdc_res
 
 If you prefer a graphical interface, the web app at
 <a href="https://metaconvert.org/" target="_blank">https://metaconvert.org/</a>
-performs all the calculations of this package.
+offers the core features of this package.
 
 # References
 

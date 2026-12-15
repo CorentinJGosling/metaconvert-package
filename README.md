@@ -24,14 +24,16 @@ available in your web browser at
 
 metaConvert computes effect sizes from the summary statistics reported
 in primary studies. It estimates 23 effect size measures from a dataset
-in the package's wide format. It is also the official implementation of
-metaDETECT, a framework of automated checks that aims to limit errors in
-data extraction and effect size computation for meta-analyses. Other
-functions remove the dependency between several effect sizes or identify
-the differences between two datasets.
+in the wide format of the package.
 
-The package is designed for systematic reviews with meta-analysis, but
-it can be useful to any researcher who needs an effect size.
+It is also the official implementation of metaDETECT. This framework of
+automated checks aims to limit errors in data extraction and effect size
+computation for meta-analyses.
+
+Other functions combine dependent effect sizes and identify the
+differences between two datasets. The package is designed for systematic
+reviews with meta-analysis, but it can be useful to any researcher who
+needs an effect size.
 
 ## Installation
 
@@ -57,14 +59,15 @@ summary(res)
 
 The metaConvert package was written by Corentin J Gosling, Samuele
 Cortese, Marco Solmi, Belen Haza, Eduard Vieta, Richard Delorme, Paolo
-Fusar-Poli and Joaquim Radua. It is licensed under the GNU General
-Public License. <br>metaConvert is free to use. If you use it, please
-cite our work. <br><br> Citation: <em>Gosling CJ, Cortese S, Solmi
-M, et al. metaConvert: an automatic suite for estimation of 11 different
+Fusar-Poli and Joaquim Radua. It is free to use and licensed under the
+GNU General Public License.
+
+If you use it, please cite Gosling CJ, Cortese S, Solmi M, et
+al. metaConvert: an automatic suite for estimation of 11 different
 effect size measures and flexible conversion across them. Research
-Synthesis Methods. 2025;16(3):575-586.
-<doi:10.1017/rsm.2025.11></em><br><br> To obtain a bibtex version of
-this citation in R, type
+Synthesis Methods. 2025;16(3):575-586. <doi:10.1017/rsm.2025.11>
+
+To obtain a BibTeX version of this citation in R, type
 
 ``` r
 citation(package = "metaConvert")

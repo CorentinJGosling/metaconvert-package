@@ -14,10 +14,11 @@
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -57,8 +58,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns
@@ -292,10 +293,11 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -315,8 +317,8 @@ es_from_means_sd_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns
@@ -427,13 +429,14 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
-#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
-#'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
-#'   raises a warning and does not change the computation
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param max_asymmetry Largest asymmetry of a reported 95% CI, in percent (default 10). A
+#'   larger asymmetry raises a warning and does not change the computation (the asymmetry is
+#'   the difference between the two half-widths, in percent of their mean)
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -455,8 +458,8 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns
@@ -550,10 +553,11 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -578,10 +582,6 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' several plausible values, such as 0.3, 0.5 and 0.7. The two formulas are not on the same
 #' scale and should not be combined in one meta-analysis (Morris and DeShon, 2002).
 #'
-#' ## Computation
-#' The mean change and its SD are passed to [es_from_means_sd_pre_post_single_group()] as a
-#' follow-up mean and SD, with a baseline mean and SD of 0.
-#'
 #' @references
 #' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
 #'
@@ -590,8 +590,8 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns
@@ -676,10 +676,11 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -701,8 +702,8 @@ es_from_mean_change_sd_single_group <- function(mean_change_exp, mean_change_sd_
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns
@@ -787,16 +788,17 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
-#' @param max_asymmetry Tolerance for the asymmetry of a reported 95% CI, the difference
-#'   between its two half-widths in percent of their mean (default 10). A larger asymmetry
-#'   raises a warning and does not change the computation
+#' @param max_asymmetry Largest asymmetry of a reported 95% CI, in percent (default 10). A
+#'   larger asymmetry raises a warning and does not change the computation (the asymmetry is
+#'   the difference between the two half-widths, in percent of their mean)
 #' @param reverse_mean_change If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -817,8 +819,8 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns
@@ -912,10 +914,11 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -939,8 +942,8 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns
@@ -1018,7 +1021,8 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 
 #' Convert the paired t statistic of a single group
 #'
-#' @param paired_t_exp Paired t statistic of the group, comparing baseline and follow-up
+#' @param paired_t_exp Paired t statistic of the group, of the follow-up minus the baseline
+#'   (see Details)
 #' @param n_exp Number of participants in the group
 #' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
 #'   group, 0.8 when missing
@@ -1026,10 +1030,11 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
 #'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
 #' @param smd_var Formula of the sampling variance of a standardized mean difference,
-#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`). It changes the
-#'   standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-#'   10% when the SD that standardizes the difference comes from 10 participants, less than 2%
-#'   from 50), but not that of the correlations
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
@@ -1040,18 +1045,27 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #' (Dw) and Hedges' g (Gw). The odds ratio (OR) and the correlations (R, Z) are converted
 #' from the Cohen's d as in [es_from_cohen_d()].
 #'
+#' ## Sign of the t
+#' The t is that of the follow-up minus the baseline. SPSS prints the t of the baseline minus
+#' the follow-up when the baseline is entered first in the pair, so change its sign before
+#' entering it.
+#'
+#' In [convert_df()], a t of the opposite sign to the mean change of its group gives no effect
+#' size when it is above 2 in absolute value. Below, it keeps its effect size and the row carries a note.
+#'
 #' ## Standardizers
 #' With `"cooper"` (the default, also `"morris_drm"`), the change is standardized on the
 #' raw-score metric (Morris and DeShon, 2002). The estimate depends on the pre-post
-#' correlation, 0.8 when missing
+#' correlation (0.8 when missing)
 #' \deqn{d\_rm = paired\_t\_exp \times \sqrt{\frac{2(1 - r)}{n\_exp}} \qquad var(d\_rm) = \frac{2(1 - r)}{n\_exp} + \frac{d\_rm^2}{2 n\_exp}}
 #'
 #' With `"morris_dz"`, the change is divided by the SD of the change, and the pre-post
 #' correlation is not used
 #' \deqn{d\_z = \frac{paired\_t\_exp}{\sqrt{n\_exp}} \qquad var(d\_z) = \frac{1}{n\_exp} + \frac{d\_z^2}{2 n\_exp}}
 #'
-#' The Hedges' g is the Cohen's d times the small-sample correction J. These variances are
-#' those of the default `smd_var`, and `"hedges_olkin"` builds them on the g instead.
+#' The Hedges' g is the Cohen's d times the small-sample correction J, and these variances
+#' are those of the default `smd_var`. With `smd_var = "hedges_olkin"`, the variance of g
+#' takes g in place of d in these formulas.
 #'
 #' ## Mean difference
 #' The t statistic alone does not give the mean change, so `mdw` is `NA`. Use
@@ -1065,8 +1079,8 @@ es_from_mean_change_pval_single_group <- function(mean_change_exp, mean_change_p
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' The within-group SMDs (Dw, Gw) are in the `d` and `g` columns, and the within-group
 #' mean difference, when it can be computed, in the `mdw` columns

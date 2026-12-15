@@ -36,17 +36,20 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations.
-It has no effect under \code{smd_denom = "glass_robust"}}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
 
-\item{smd_denom}{SD that standardizes the mean difference. \code{"pooled"} (the default) uses
-the pooled SD and gives the Cohen's d and Hedges' g. \code{"glass"} (also \code{"control"}) uses
-the SD of the non-exposed group and gives Glass's delta, and \code{"glass_robust"} (also
-\code{"control_robust"}) gives Glass's delta with a heteroscedasticity-consistent sampling
-variance}
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
+
+\item{smd_denom}{SD that standardizes the mean difference
+\itemize{
+\item \code{"pooled"} (the default) uses the pooled SD and gives Cohen's d and Hedges' g
+\item \code{"glass"} (also \code{"control"}) uses the SD of the non-exposed group and gives Glass's
+delta
+\item \code{"glass_robust"} (also \code{"control_robust"}) gives Glass's delta with a sampling
+variance that allows unequal SDs in the two groups. \code{smd_var} has no effect then
+}}
 
 \item{reverse_means}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
@@ -58,8 +61,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab MD + D + G\cr

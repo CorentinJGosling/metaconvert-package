@@ -18,9 +18,11 @@ es_from_paired_t(
 )
 }
 \arguments{
-\item{paired_t_exp}{Paired t statistic of the exposed group}
+\item{paired_t_exp}{Paired t statistic of the exposed group, of the follow-up minus the
+baseline (see Details)}
 
-\item{paired_t_nexp}{Paired t statistic of the non-exposed group}
+\item{paired_t_nexp}{Paired t statistic of the non-exposed group, of the follow-up minus the
+baseline}
 
 \item{n_exp}{Number of participants in the exposed group}
 
@@ -37,10 +39,11 @@ correlation. \code{"viechtbauer"} (the default) gives a biserial correlation and
 \code{"lipsey_cooper"} a point-biserial correlation (see \code{\link[=es_from_cohen_d]{es_from_cohen_d()}})}
 
 \item{smd_var}{Formula of the sampling variance of a standardized mean difference,
-\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"}). It changes the
-standard error of Cohen's d, Hedges' g and the odds ratio converted from them (by about
-10\% when the SD that standardizes the difference comes from 10 participants, less than 2\%
-from 50), but not that of the correlations}
+\code{"borenstein"} (the default) or \code{"hedges_olkin"} (also \code{"viechtbauer"})
+
+It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+them, but not that of the correlations. The change is about 10\% when the SD that
+standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{pre_post_to_smd}{Formula that standardizes the change, \code{"cooper"} (the default) or
 \code{"morris_dz"}. \code{"cooper"}, also called \code{"morris_drm"}, uses the pre-post correlation,
@@ -53,8 +56,8 @@ A data frame with one row per input value. Each measure listed below has four co
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab D + G\cr
@@ -74,6 +77,16 @@ The function converts the paired t statistic of each group into a within-group C
 d, and returns their difference as a Cohen's d (D) and a Hedges' g (G). The odds ratio
 (OR) and the correlations (R, Z) are converted from the Cohen's d as in
 \code{\link[=es_from_cohen_d]{es_from_cohen_d()}}.
+\subsection{Sign of the t}{
+
+The t of each group is that of the follow-up minus the baseline. SPSS prints the t of the
+baseline minus the follow-up when the baseline is entered first in the pair, so change its
+sign before entering it.
+
+In \code{\link[=convert_df]{convert_df()}}, a t of the opposite sign to the mean change of its group gives no effect
+size when it is above 2 in absolute value. Below, it keeps its effect size and the row carries a note.
+}
+
 \subsection{Standardizers}{
 
 The estimates follow Borenstein (2009, table 12.2). The variances follow Morris and
@@ -83,21 +96,21 @@ of 0.5
 \deqn{cohen\_d = d\_exp - d\_nexp \qquad var(cohen\_d) = var(d\_exp) + var(d\_nexp)}
 
 Under the default \code{"cooper"}, the effect size depends strongly on the pre-post
-correlation, 0.8 when missing. Run sensitivity analyses with other plausible values.
+correlation (0.8 when missing). Run sensitivity analyses with other plausible values.
 
 With \code{pre_post_to_smd = "morris_dz"}, each change is divided by the SD of the change, and
 the pre-post correlation is not used (Morris and DeShon, 2002)
 \deqn{d\_exp = \frac{paired\_t\_exp}{\sqrt{n\_exp}}}
 }
 
-\subsection{One SD per arm}{
+\subsection{One SD per group}{
 
 The function has no \code{pool_sd} argument, because a paired t statistic gives the ratio of
-the mean change to the SD of the change in each arm, not the ratio of the two SDs. Each
-arm is standardized by its own SD, and the result equals the pooled version only when
-the SDs of the arms are equal.
+the mean change to the SD of the change in each group, not the ratio of the two SDs. Each
+group is standardized by its own SD, and the result equals the pooled version only when
+the SDs of the groups are equal.
 
-When the SDs of the arms are reported, prefer \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or
+When the SDs of the groups are reported, prefer \code{\link[=es_from_means_sd_pre_post]{es_from_means_sd_pre_post()}} or
 \code{\link[=es_from_mean_change_sd]{es_from_mean_change_sd()}}.
 }
 }

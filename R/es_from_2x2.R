@@ -1,5 +1,9 @@
 #' Convert a 2x2 table
 #'
+#' Computes the odds ratio, the risk ratio, the risk difference, the number needed to treat
+#' and the tetrachoric correlation of a 2x2 table, with a Cohen's d and a Hedges' g
+#' converted from the odds ratio
+#'
 #' @param n_cases_exp Number of cases or events in the exposed group
 #' @param n_cases_nexp Number of cases or events in the non-exposed group
 #' @param n_controls_exp Number of controls or participants without the event in the
@@ -43,14 +47,14 @@
 #' protective exposure gives a positive RD. The same table gives an OR and an RR below 1,
 #' because they divide the exposed group by the non-exposed one.
 #'
-#' Keep this in mind when the RD is pooled beside ORs or RRs. `reverse_2x2` aligns the
-#' directions when needed.
+#' `reverse_2x2` reverses every effect size of the row together (the OR, the RR, the RD and
+#' the NNT).
 #'
 #' ## Tetrachoric correlation
 #' The correlation is the tetrachoric correlation of metafor (`escalc(measure = "RTET")`),
 #' computed on the raw counts. It matches metafor on every table.
 #'
-#' It needs the suggested package mvtnorm, and without it R and Z are `NA` with a message.
+#' It needs the suggested package mvtnorm. Without it, R and Z are `NA` (with a message).
 #'
 #' On a table with a zero cell, r lies at -1 or 1 with a very large standard error, because
 #' such counts cannot determine the correlation. For example,
@@ -62,17 +66,17 @@
 #'
 #' On some such tables metafor gives no variance, and r is then `NA` too.
 #'
-#' A table with both off-diagonal cells at 0 gives r = 1, with a variance of exactly 0 in
-#' metafor. metaConvert keeps r = 1 with `r_se`, the bounds of R and the Z columns set to
-#' `NA`, and the OR, RR and RD come from the corrected cells.
+#' A table with both off-diagonal cells at 0 gives r = 1 with a variance of exactly 0 in
+#' metafor. metaConvert keeps r = 1 and sets `r_se`, the bounds of R and the Z columns to
+#' `NA`, while the OR, RR and RD come from the corrected cells.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -332,6 +336,9 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 
 #' Convert the numbers of cases and the sizes of two groups
 #'
+#' Rebuilds the 2x2 table from the numbers of cases and the sizes of two groups, then
+#' computes the effect sizes as [es_from_2x2()] does
+#'
 #' @param n_cases_exp Number of cases or events in the exposed group
 #' @param n_cases_nexp Number of cases or events in the non-exposed group
 #' @param n_exp Number of participants in the exposed group
@@ -351,8 +358,8 @@ es_from_2x2 <- function(n_cases_exp, n_cases_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr
@@ -404,6 +411,9 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 
 #' Convert the proportions of events in two groups
 #'
+#' Rebuilds the 2x2 table from the proportions of events and the sizes of two groups, then
+#' computes the effect sizes as [es_from_2x2()] does
+#'
 #' @param prop_cases_exp Proportion of cases or events in the exposed group, between 0 and
 #'   1
 #' @param prop_cases_nexp Proportion of cases or events in the non-exposed group, between 0
@@ -430,8 +440,8 @@ es_from_2x2_sum <- function(n_cases_exp, n_exp, n_cases_nexp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR + NNT + RD\cr

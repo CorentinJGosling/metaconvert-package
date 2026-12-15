@@ -324,7 +324,9 @@ test_that("jE-10: the four CI routes measure the asymmetry as convert_df() does,
                  c("es_from_PAIRED_SINGLE_GROUP.R", "es_from_means_ci_pre_post_single_group"),
                  c("es_from_PAIRED_SINGLE_GROUP.R", "es_from_mean_change_ci_single_group"),
                  c("es_from_PAIRED_MC.R", "es_from_mean_change_ci"))) {
-    expect_true(grepl("the difference between its two half-widths in percent of their mean (default 10)",
+    # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zC-31): same definition, reworded
+    expect_true(grepl("in percent (default 10)", .c6_fun(f[1], f[2]), fixed = TRUE), info = f[2])
+    expect_true(grepl("the difference between the two half-widths, in percent of their mean",
                       .c6_fun(f[1], f[2]), fixed = TRUE), info = f[2])
   }
 })
@@ -346,7 +348,10 @@ test_that("jD-08: the package page describes what data_extraction_sheet() return
   skip_if(is.null(rox), "no R sources in an installed package")
   expect_false(grepl("file with every available column", rox, fixed = TRUE))
   expect_false(grepl("lists every column the package recognises", rox, fixed = TRUE))
-  expect_true(grepl("measure = \"all\"} it gives every column", rox, fixed = TRUE))
+  # re-pinned on 2026-12-09 (documentation audit of 2026-12-06, zA-07): the package page is written
+  # in markdown, so the code is in backticks and the sentence is read on the joined lines
+  expect_true(grepl("With `measure = \"all\"` it gives every column",
+                    gsub("\\s+", " ", gsub("\n#'\\s?", " ", rox)), fixed = TRUE))
   # what the page says: the default is a data frame of the columns of one measure, and
   # measure = "all" gives more columns
   d <- data_extraction_sheet()

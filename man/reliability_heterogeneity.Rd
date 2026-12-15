@@ -15,7 +15,7 @@ reliability_heterogeneity(
 \arguments{
 \item{x}{Intercept-only \code{metafor::rma()} or \code{rma.mv()} fit of reliability estimates from
 \code{\link[=convert_df]{convert_df()}} (\code{measure = "alpha"}, \code{"omega"} or \code{"icc"}). The variances of nested
-random effects of an \code{rma.mv()} fit are added (see Details)}
+random effects of an \code{rma.mv()} fit are added into one between-study variance}
 
 \item{threshold}{Value to reach, on the scale of the coefficient (default 0.70, the
 COSMIN criterion for internal consistency and reliability)}
@@ -47,7 +47,7 @@ prediction intervals.
 \details{
 \subsection{Three shares above the threshold}{
 
-They answer different questions and can disagree.\tabular{lll}{
+The three shares answer different questions and can disagree\tabular{lll}{
    Column \tab Share \tab Notes \cr
    \code{p_above} \tab Populations in which the true coefficient reaches the threshold \tab True values normal on the analysis scale (Mathur and VanderWeele, 2019). One extreme study inflates tau and lowers this share \cr
    \code{p_above_new} \tab Probability that a new population reaches it, with the uncertainty of the pooled mean \tab The distribution of the prediction interval returned on the same row (see \code{pi_type}) \cr
@@ -56,7 +56,7 @@ They answer different questions and can disagree.\tabular{lll}{
 
 
 The calibrated estimates are shrunk towards the pooled mean by
-\eqn{\sqrt{\tau^2/(\tau^2 + v_i)}}, with the tau^2 of the fit. \code{MetaUtility::prop_stronger()}
+\eqn{\sqrt{\tau^2/(\tau^2 + v_i)}}{sqrt(tau^2 / (tau^2 + v_i))}, with the tau^2 of the fit. \code{MetaUtility::prop_stronger()}
 re-estimates tau^2 (DerSimonian-Laird by default), so fit with \code{method = "DL"} to
 reproduce its point estimate.
 
@@ -72,10 +72,10 @@ the uncertainty of the pooled mean.
 \code{tau} is the between-study SD on the analysis scale. \code{tau_reliability} carries it to the
 coefficient scale by the delta method at the pooled value.\tabular{ll}{
    Scale \tab \code{tau_reliability} \cr
-   \code{"bonett"} \tab \eqn{(1 - \rho)\tau} \cr
-   \code{"hakstian_whalen"} \tab \eqn{3(1 - T)^2\tau}, with T the pooled value on that scale \cr
-   \code{"raw"} \tab \eqn{\tau} \cr
-   \code{"fisher_tf"} \tab \eqn{(1 - \rho)(1 + (k - 1)\rho)\tau \times 2/k} \cr
+   \code{"bonett"} \tab \eqn{(1 - \rho)\tau}{(1 - rho) tau} \cr
+   \code{"hakstian_whalen"} \tab \eqn{3(1 - T)^2\tau}{3 (1 - T)^2 tau}, with T the pooled value on that scale \cr
+   \code{"raw"} \tab \eqn{\tau}{tau} \cr
+   \code{"fisher_tf"} \tab \eqn{(1 - \rho)(1 + (k - 1)\rho)\tau \times 2/k}{(1 - rho) (1 + (k - 1) rho) tau x 2/k} \cr
 }
 
 
@@ -93,12 +93,10 @@ its own between-study variance.
 }
 }
 \examples{
-\donttest{
 es <- es_from_cronbach_alpha(cronbach_alpha = c(0.62, 0.71, 0.78, 0.85, 0.74, 0.69),
                              n_sample = c(150, 220, 400, 310, 180, 260), n_items = 7)
 m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML", test = "knha")
 reliability_heterogeneity(m, threshold = 0.70)
-}
 }
 \references{
 Mathur, M. B., & VanderWeele, T. J. (2019). New metrics for meta-analyses of

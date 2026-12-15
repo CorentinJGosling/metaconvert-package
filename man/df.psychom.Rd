@@ -14,8 +14,8 @@ df.psychom
 Simulated dataset of a systematic review evaluating measurement properties
 of a fictional patient-reported outcome measure (the Mental Health Wellbeing
 Scale, MHWS), following the COSMIN guidance for systematic reviews of
-measurement instruments. Designed to demonstrate the psychometric functions of
-the metaConvert package.
+measurement instruments. It was designed to demonstrate the psychometric functions of
+metaConvert.
 }
 \details{
 The dataset contains studies that report
@@ -24,7 +24,7 @@ The dataset contains studies that report
   \item Test-retest reliability (ICC)
   \item Criterion and construct validity (Pearson and Spearman correlations)
   \item Responsiveness (change-score correlations)
-  \item Floor/ceiling effects (proportions)
+  \item Floor and ceiling effects (proportions)
 }
 
 Additional columns support the standalone psychometric functions (standard

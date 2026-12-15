@@ -25,13 +25,12 @@ es_from_rr_se(
 
 \item{logrr_se}{Standard error of the log risk ratio}
 
-\item{baseline_risk}{Proportion of cases in the non-exposed group. It is needed by
-\code{rr_to_or = "grant"}, the risk difference and the NNT. It is never derived from
-other columns}
+\item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
+columns). It is needed by \code{rr_to_or = "grant"}, the risk difference and the NNT}
 
-\item{n_exp}{Number of participants in the exposed group. With \code{n_nexp} and
-\code{n_cases} or \code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve
-the 2x2 table exactly}
+\item{n_exp}{Number of participants in the exposed group. With \code{n_nexp} and \code{n_cases} or
+\code{n_controls}, it lets \code{rr_to_or = "metaumbrella"} solve the 2x2 table exactly, and
+\code{rr_to_or = "dipietrantonj"} needs it}
 
 \item{n_nexp}{Number of participants in the non-exposed group (see \code{n_exp})}
 
@@ -46,16 +45,17 @@ together}
 \item{reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab RR\cr
@@ -68,16 +68,17 @@ input used.
 }
 }
 \description{
-Convert a risk ratio and its standard error
+Converts a risk ratio and its standard error into an odds ratio, a risk difference and a
+number needed to treat
 }
 \details{
-The function converts the risk ratio (RR) and its standard error into an odds ratio (OR)
-and a number needed to treat (NNT).
+The function converts the risk ratio (RR) and its standard error into an odds ratio (OR),
+a risk difference (RD) and a number needed to treat (NNT).
 \subsection{Odds ratio}{\tabular{lll}{
    \code{rr_to_or} \tab Method \tab Needs \cr
    \code{"metaumbrella"} (the default) \tab Rebuilds the 2x2 table from the numbers of cases and controls (see below) \tab \code{n_cases} and \code{n_controls}, or \code{n_exp}, \code{n_nexp} and one of the two \cr
    \code{"grant"} \tab Inverse of the OR-to-RR formula of Zhang and Yu (1998), restated by Grant (2014) \tab \code{baseline_risk} \cr
-   \code{"transpose"} \tab Takes the RR and its standard error as the OR, a good approximation for a rare outcome \tab Nothing more \cr
+   \code{"transpose"} \tab Takes the RR and its standard error as the OR (a good approximation for a rare outcome) \tab Nothing more \cr
    \code{"dipietrantonj"} \tab Rebuilds the 2x2 table with the formulas of Di Pietrantonj (2006), discussed by Veroniki et al. (2013) \tab \code{n_exp} and \code{n_nexp} \cr
 }
 
@@ -94,8 +95,9 @@ The standard error and the interval are taken as those of the Katz method. A sta
 error computed from a confidence interval is not a printed value, so enter the interval
 itself (\code{rr_ci_lo}, \code{rr_ci_up}).
 
-When no table reproduces the values, when the tables give odds ratios more than 10\% apart,
-or when the margins are too large for the search, the OR is \code{NA} and a warning says why.
+When no table reproduces the values, or when the tables give odds ratios more than 10\%
+apart, the OR is \code{NA} (with a warning that gives the reason). The OR is also \code{NA} when the
+margins are too large to complete the search (with a warning).
 An adjusted RR, or one converted from another measure, is often reproduced by no table,
 because the search assumes a crude RR.
 
@@ -103,16 +105,19 @@ Otherwise the OR is taken from the table with the standard error closest to the 
 one (or from the first table found, when only Fisher's test reproduces the values). Its
 standard error is the reported one times the ratio of the Woolf to the Katz standard
 error of the table, so it stays proportional to the reported precision.
+\subsection{Formula of Zhang and Yu (\code{"grant"})}{
 
-Zhang and Yu (1998) and Grant (2014) give no variance, so \code{"grant"} converts the bounds
-of the 95\% CI of the RR, and the standard error comes from the converted bounds
-(br = \code{baseline_risk})
+Zhang and Yu (1998) and Grant (2014) give no variance. The function therefore converts the
+bounds of the 95\% CI of the RR and takes the standard error from the converted bounds (br
+is \code{baseline_risk})
 \deqn{or = \frac{rr \times (1 - br)}{1 - rr \times br}}
 }
 
-\subsection{Number needed to treat}{
+}
 
-The NNT needs \code{baseline_risk} (br)
+\subsection{Risk difference and NNT}{
+
+The risk difference and the NNT need \code{baseline_risk} (br)
 \deqn{nnt = \frac{1}{br \times (1 - rr)}}
 }
 }

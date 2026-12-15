@@ -37,16 +37,17 @@ es_from_logreg_t(
 regression}
 
 \item{baseline_risk}{Proportion of cases in the non-exposed group (never derived from other
-columns). The function needs it for \code{or_to_rr = "grant"}, the risk difference and the NNT.
-With \code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2
-table}
+columns). It is needed by \code{or_to_rr = "grant"}, the risk difference and the NNT. With
+\code{or_to_rr = "metaumbrella_exp"}, it gives the number of cases that solves the 2x2 table}
 
 \item{small_margin_prop}{Smallest of the four proportions given by the margins of the
 2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins}
 
-\item{n_exp}{Number of participants in the exposed group}
+\item{n_exp}{Number of participants in the exposed group (see \code{\link[=es_from_or_se]{es_from_or_se()}} for the
+formulas that need it)}
 
-\item{n_nexp}{Number of participants in the non-exposed group}
+\item{n_nexp}{Number of participants in the non-exposed group (see \code{\link[=es_from_or_se]{es_from_or_se()}} for
+the formulas that need it)}
 
 \item{n_cases}{Number of cases (participants with the event) in the two groups together}
 
@@ -54,9 +55,10 @@ table}
 together}
 
 \item{n_sample}{Total number of participants. The total of the 2x2 table is the sum of the
-two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}, and it gives
-the missing group size and the missing number of cases or controls. With
-\code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
+two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
+
+This total gives the missing group size and the missing number of cases or controls.
+With \code{or_to_cor = "lipsey_cooper"}, \code{n_sample} alone is taken as two groups of equal size}
 
 \item{or_to_rr}{Formula that converts an odds ratio into a risk ratio,
 \code{"metaumbrella_cases"} (the default), \code{"metaumbrella_exp"}, \code{"grant"}, \code{"transpose"}
@@ -68,16 +70,16 @@ default), \code{"pearson"}, \code{"digby"} or \code{"lipsey_cooper"} (see \code{
 \item{rr_to_or}{Formula that converts a risk ratio into an odds ratio, \code{"metaumbrella"}
 (the default), \code{"grant"}, \code{"transpose"} or \code{"dipietrantonj"} (see \code{\link[=es_from_rr_se]{es_from_rr_se()}})}
 
-\item{reverse_or, reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed,
-\code{reverse_or} for an odds ratio and \code{reverse_rr} for a risk ratio}
+\item{reverse_or, reverse_rr}{If \code{TRUE}, the direction of the effect sizes is reversed
+(\code{reverse_or} for an odds ratio and \code{reverse_rr} for a risk ratio)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
 for the estimate, its standard error (\verb{_se}) and the bounds of its 95\% confidence
 interval (\verb{_ci_lo}, \verb{_ci_up}).
 
-Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} names the
-input used.
+Ratio measures are on the log scale, such as \code{logor}. The column \code{info_used} says which
+input was used.
 
 \tabular{ll}{
 \code{natural effect size measure} \tab OR + RR \cr
@@ -87,23 +89,22 @@ input used.
 }
 }
 \description{
-Convert an odds ratio or risk ratio and its Wald t statistic
+Computes the standard error of a log odds ratio or a log risk ratio from the Wald
+statistic of a regression, then the effect sizes as \code{\link[=es_from_or_se]{es_from_or_se()}} or
+\code{\link[=es_from_rr_se]{es_from_rr_se()}} does
 }
 \details{
 The function computes the standard error of the log odds ratio, or of the log risk
-ratio, from the Wald statistic of the regression, with \eqn{\beta} the log OR or the
-log RR
+ratio, from the Wald statistic of the regression (\eqn{\beta}{beta} is the log OR or the
+log RR)
 \deqn{SE(\beta) = \frac{|\beta|}{|t|}}
 
 An odds ratio then goes through \code{\link[=es_from_or_se]{es_from_or_se()}}, and a risk ratio through
 \code{\link[=es_from_rr_se]{es_from_rr_se()}}.
 
-The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come only from an odds
-ratio, because from a risk ratio they would need the OR and the baseline risk (see
-\code{\link[=es_from_rr_se]{es_from_rr_se()}}).
-
-To obtain them from a risk ratio, convert it to an odds ratio first, with the baseline
-risk, and enter the odds ratio.
+A risk ratio gives no Cohen's d, Hedges' g or correlation (see \code{\link[=es_from_rr_se]{es_from_rr_se()}}), so
+these come only from an odds ratio. To obtain them from a risk ratio, convert it to an
+odds ratio first (with the baseline risk) and enter the odds ratio.
 }
 \examples{
 # 30 of 100 against 15 of 100: with 45 cases and 155 controls, the odds ratio of a

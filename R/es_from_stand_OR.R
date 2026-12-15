@@ -23,22 +23,27 @@
 
 #' Convert an odds ratio and its standard error
 #'
+#' Converts an odds ratio and its standard error into a risk ratio, a risk difference, a
+#' number needed to treat, a Cohen's d, a Hedges' g and a correlation
+#'
 #' @param or Odds ratio
 #' @param logor Log odds ratio
 #' @param logor_se Standard error of the log odds ratio
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_controls Number of controls (participants without the event) in the two
 #'   groups together
-#' @param n_exp Number of participants in the exposed group
-#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_exp Number of participants in the exposed group (see Details for the formulas that
+#'   need it)
+#' @param n_nexp Number of participants in the non-exposed group (see Details for the formulas
+#'   that need it)
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls. With
-#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls.
+#'   With `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
 #' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
-#'   columns). The function needs it for `or_to_rr = "grant"`, the risk difference and the NNT.
-#'   With `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2
-#'   table
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT. With
+#'   `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2 table
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
@@ -80,7 +85,8 @@
 #' the interval itself (`or_ci_lo`, `or_ci_up`).
 #'
 #' When no table reproduces the values, or when the tables give risk ratios more than 10%
-#' apart, the risk ratio is `NA` and a warning says why. An adjusted odds ratio, or one
+#' apart, the risk ratio is `NA` (with a warning that gives the reason). An adjusted odds
+#' ratio, or one
 #' converted from another measure, is often reproduced by no table, because the search
 #' assumes a crude odds ratio.
 #'
@@ -93,9 +99,10 @@
 #' study reports.
 #' \deqn{logrr\_se = logrr\_se_{table} \times \frac{logor\_se_{reported}}{logor\_se_{table}}}
 #'
-#' Enter a margin of the other pair whenever the study reports it (`n_cases`, `n_controls` or
-#' `baseline_risk` beside `n_exp` and `n_nexp`, for example). The function then solves the
-#' table exactly.
+#' The margins come in two pairs (the two group sizes, and the numbers of cases and
+#' controls). When the study reports a margin of each pair (`n_cases`, `n_controls` or
+#' `baseline_risk` beside `n_exp` and `n_nexp`, for example), enter both, and the function
+#' solves the table exactly.
 #'
 #' This margin is required when the two margins entered are equal, because two tables
 #' then give the same odds ratio and different risk ratios. Without it, the risk ratio is
@@ -212,8 +219,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR\cr
@@ -337,6 +344,11 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or_se", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_se")
   if (length(reverse_or) == 1) reverse_or = c(rep(reverse_or, length(or)))
   if (length(reverse_or) != length(or)) stop("The length of the 'reverse_or' argument is incorrectly specified.")
@@ -688,25 +700,32 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
                           ifelse(reverse_or, -1 / rd_ci_up_raw, 1 / rd_ci_lo_raw))
 
   es$info_used <- "or_se"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }
 
 #' Convert an odds ratio
+#'
+#' Computes the standard error of the log odds ratio from the odds ratio and the margins of
+#' the 2x2 table, then the effect sizes as [es_from_or_se()] does
 #'
 #' @param or Odds ratio
 #' @param logor Log odds ratio
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
-#' @param n_exp Number of participants in the exposed group
-#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_exp Number of participants in the exposed group (see [es_from_or_se()] for the
+#'   formulas that need it)
+#' @param n_nexp Number of participants in the non-exposed group (see [es_from_or_se()] for
+#'   the formulas that need it)
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls. With
-#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls.
+#'   With `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
 #' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
-#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, which also
-#'   need the margins that give the standard error (see Standard error)
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT, and all
+#'   three also need the margins that give the standard error (see Standard error)
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
@@ -727,7 +746,7 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #'
 #' Otherwise the function averages the variance of the log odds ratio over every 2x2 table
 #' compatible with the odds ratio and the numbers of cases and controls (Gosling et al.,
-#' 2023). Near-empty tables, with a very large variance, count as much as plausible ones,
+#' 2023). Near-empty tables have a very large variance and count as much as plausible ones,
 #' so this standard error is too wide and the study gets too little weight.
 #'
 #' Prefer [es_from_or_se()], [es_from_or_ci()] or [es_from_or_pval()] whenever the study
@@ -756,8 +775,8 @@ es_from_or_se <- function(or, logor, logor_se, baseline_risk,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab N/A\cr
@@ -840,6 +859,12 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R):
+  # the route hands its sizes to es_from_or_se(), which refuses such a row, so it is refused here,
+  # under the name of this route
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or")
 
   or_printed <- ifelse(!is.na(or), or, logor)
@@ -911,10 +936,14 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 
   es <- .blank_nnt(es, is.na(es$logor_se))
   es$info_used <- "or"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }
 
 #' Convert an odds ratio and its 95% CI
+#'
+#' Computes the standard error of the log odds ratio from its 95% CI, then the effect sizes
+#' as [es_from_or_se()] does
 #'
 #' @param or Odds ratio
 #' @param logor Log odds ratio
@@ -925,21 +954,18 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
-#' @param n_exp Number of participants in the exposed group. It is needed by \code{or_to_rr
-#'   = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets \code{or_to_rr =
-#'   "metaumbrella_cases"} solve the 2x2 table exactly, as needed when \code{n_cases ==
-#'   n_controls}
-#' @param n_nexp Number of participants in the non-exposed group. It is needed by
-#'   \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets
-#'   \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, as needed when
-#'   \code{n_cases == n_controls}
+#' @param n_exp Number of participants in the exposed group (see [es_from_or_se()] for the
+#'   formulas that need it)
+#' @param n_nexp Number of participants in the non-exposed group (see [es_from_or_se()] for
+#'   the formulas that need it)
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls. With
-#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
-#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
-#'   \code{or_to_rr = "grant"}, and with \code{or_to_rr = "metaumbrella_exp"} it lets the
-#'   2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls.
+#'   With `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT. With
+#'   `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2 table
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
@@ -954,11 +980,11 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 #' @details
 #' The function computes the standard error of the log odds ratio from its 95% CI
 #' (Cochrane Handbook, section 6.3.2), then the effect sizes as [es_from_or_se()]
-#' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or\_ci\_lo)}{2 \times qnorm(0.975)}}
+#' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or\_ci\_lo)}{2 \times qnorm(0.975)}}{logor_se = (log(or_ci_up) - log(or_ci_lo)) / (2 * qnorm(0.975))}
 #'
 #' A lower bound of exactly 0 is taken as a small bound printed as 0.00. The standard error
 #' then comes from the upper half of the interval and needs the odds ratio itself
-#' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or)}{qnorm(0.975)}}
+#' \deqn{logor\_se = \frac{\log(or\_ci\_up) - \log(or)}{qnorm(0.975)}}{logor_se = (log(or_ci_up) - log(or)) / qnorm(0.975)}
 #'
 #' @references
 #' Higgins JPT, Li T, Deeks JJ (editors). Chapter 6: Choosing effect size measures and computing estimates of effect. In: Higgins JPT, Thomas J, Chandler J, Cumpston M, Li T, Page MJ, Welch VA (editors). Cochrane Handbook for Systematic Reviews of Interventions version 6.3 (updated February 2022). Cochrane, 2022. Available from www.training.cochrane.org/handbook.
@@ -970,8 +996,8 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR\cr
@@ -1069,6 +1095,11 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or_ci", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_ci")
 
   # the odds ratio and its interval as printed, for the table reconstruction of or_to_rr =
@@ -1108,11 +1139,15 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   # leaves no NNT, as on the RD routes (audit of 2026-11-15, H-C7-1, sisters of jC-03)
   es <- .blank_nnt(es, is.na(.positive_or_na(logor_se)))
   es$info_used <- "or_ci"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }
 
 #' Convert an odds ratio and its p-value
+#'
+#' Computes the standard error of the log odds ratio from its p-value, then the effect sizes
+#' as [es_from_or_se()] does
 #'
 #' @param or Odds ratio
 #' @param logor Log odds ratio
@@ -1120,21 +1155,18 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
-#' @param n_exp Number of participants in the exposed group. It is needed by \code{or_to_rr
-#'   = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets \code{or_to_rr =
-#'   "metaumbrella_cases"} solve the 2x2 table exactly, as needed when \code{n_cases ==
-#'   n_controls}
-#' @param n_nexp Number of participants in the non-exposed group. It is needed by
-#'   \code{or_to_rr = "metaumbrella_exp"} and \code{"dipietrantonj"}, and it lets
-#'   \code{or_to_rr = "metaumbrella_cases"} solve the 2x2 table exactly, as needed when
-#'   \code{n_cases == n_controls}
+#' @param n_exp Number of participants in the exposed group (see [es_from_or_se()] for the
+#'   formulas that need it)
+#' @param n_nexp Number of participants in the non-exposed group (see [es_from_or_se()] for
+#'   the formulas that need it)
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls. With
-#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
-#' @param baseline_risk Proportion of cases in the non-exposed group. It is needed by
-#'   \code{or_to_rr = "grant"}, and with \code{or_to_rr = "metaumbrella_exp"} it lets the
-#'   2x2 table be solved exactly, as needed when \code{n_exp == n_nexp}
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls.
+#'   With `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT. With
+#'   `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2 table
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
 #' @param reverse_or If `TRUE`, the direction of the effect sizes is reversed
@@ -1154,8 +1186,8 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR\cr
@@ -1246,6 +1278,11 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
   if (missing(n_sample)) {
     n_sample <- rep(NA_real_, length(or))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_or_pval", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_or_pval")
 
   # the odds ratio and its p-value as printed, for the table reconstruction of or_to_rr =
@@ -1274,11 +1311,16 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 
   es <- .blank_nnt(es, is.na(.positive_or_na(logor_se)))
   es$info_used <- "or_pval"
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }
 
 #' Convert an odds ratio or risk ratio and its Wald t statistic
+#'
+#' Computes the standard error of a log odds ratio or a log risk ratio from the Wald
+#' statistic of a regression, then the effect sizes as [es_from_or_se()] or
+#' [es_from_rr_se()] does
 #'
 #' @param or Odds ratio, from a logistic regression
 #' @param logor Log odds ratio
@@ -1289,20 +1331,22 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #' @param n_cases Number of cases (participants with the event) in the two groups together
 #' @param n_controls Number of controls (participants without the event) in the two groups
 #'   together
-#' @param n_exp Number of participants in the exposed group
-#' @param n_nexp Number of participants in the non-exposed group
+#' @param n_exp Number of participants in the exposed group (see [es_from_or_se()] for the
+#'   formulas that need it)
+#' @param n_nexp Number of participants in the non-exposed group (see [es_from_or_se()] for
+#'   the formulas that need it)
 #' @param n_sample Total number of participants. The total of the 2x2 table is the sum of the
-#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`, and it gives
-#'   the missing group size and the missing number of cases or controls. With
-#'   `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
+#'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
+#'
+#'   This total gives the missing group size and the missing number of cases or controls.
+#'   With `or_to_cor = "lipsey_cooper"`, `n_sample` alone is taken as two groups of equal size
 #' @param baseline_risk Proportion of cases in the non-exposed group (never derived from other
-#'   columns). The function needs it for `or_to_rr = "grant"`, the risk difference and the NNT.
-#'   With `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2
-#'   table
+#'   columns). It is needed by `or_to_rr = "grant"`, the risk difference and the NNT. With
+#'   `or_to_rr = "metaumbrella_exp"`, it gives the number of cases that solves the 2x2 table
 #' @param small_margin_prop Smallest of the four proportions given by the margins of the
 #'   2x2 table (above 0 and at most 0.5). Left blank, it is derived from the margins
-#' @param reverse_or,reverse_rr If `TRUE`, the direction of the effect sizes is reversed,
-#'   `reverse_or` for an odds ratio and `reverse_rr` for a risk ratio
+#' @param reverse_or,reverse_rr If `TRUE`, the direction of the effect sizes is reversed
+#'   (`reverse_or` for an odds ratio and `reverse_rr` for a risk ratio)
 #' @param or_to_rr Formula that converts an odds ratio into a risk ratio,
 #'   `"metaumbrella_cases"` (the default), `"metaumbrella_exp"`, `"grant"`, `"transpose"`
 #'   or `"dipietrantonj"` (see [es_from_or_se()])
@@ -1313,27 +1357,24 @@ es_from_or_pval <- function(or, logor, or_pval, baseline_risk, small_margin_prop
 #'
 #' @details
 #' The function computes the standard error of the log odds ratio, or of the log risk
-#' ratio, from the Wald statistic of the regression, with \eqn{\beta} the log OR or the
-#' log RR
+#' ratio, from the Wald statistic of the regression (\eqn{\beta}{beta} is the log OR or the
+#' log RR)
 #' \deqn{SE(\beta) = \frac{|\beta|}{|t|}}
 #'
 #' An odds ratio then goes through [es_from_or_se()], and a risk ratio through
 #' [es_from_rr_se()].
 #'
-#' The Cohen's d (D), the Hedges' g (G) and the correlations (R, Z) come only from an odds
-#' ratio, because from a risk ratio they would need the OR and the baseline risk (see
-#' [es_from_rr_se()]).
-#'
-#' To obtain them from a risk ratio, convert it to an odds ratio first, with the baseline
-#' risk, and enter the odds ratio.
+#' A risk ratio gives no Cohen's d, Hedges' g or correlation (see [es_from_rr_se()]), so
+#' these come only from an odds ratio. To obtain them from a risk ratio, convert it to an
+#' odds ratio first (with the baseline risk) and enter the odds ratio.
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab OR + RR \cr
@@ -1408,6 +1449,12 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   if (missing(n_cases)) n_cases <- rep(NA_real_, len)
   if (missing(n_controls)) n_controls <- rep(NA_real_, len)
   if (missing(n_sample)) n_sample <- rep(NA_real_, len)
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_logreg_t", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
+  # (and the ratio, so that the route it calls says nothing of these rows either)
+  or[arm_big] <- NA_real_; logor[arm_big] <- NA_real_
+  rr[arm_big] <- NA_real_; logrr[arm_big] <- NA_real_
   if (missing(logreg_t)) logreg_t <- rep(NA_real_, len)
   if (missing(reverse_or)) reverse_or <- rep(FALSE, len)
   reverse_or <- .read_flag_argument(reverse_or, "reverse_or", "es_from_logreg_t")
@@ -1474,11 +1521,11 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   if (!any(use_rr)) {
     es_or$info_used <- "logreg_t"
     attr(es_or, "ratio_read") <- ratio_read
-    return(es_or)
+    return(.blank_route_rows(es_or, arm_big))
   } else if (all(use_rr)) {
     es_rr$info_used <- "logreg_t"
     attr(es_rr, "ratio_read") <- ratio_read
-    return(es_rr)
+    return(.blank_route_rows(es_rr, arm_big))
   }
 
   all_cols <- union(names(es_or), names(es_rr))
@@ -1496,6 +1543,7 @@ es_from_logreg_t <- function(or, logor, rr, logrr, logreg_t,
   es <- .ci_crit_copy(es, es_or, which(!use_rr))
   es <- .ci_crit_copy(es, es_rr, which(use_rr))
   attr(es, "ratio_read") <- ratio_read
+  es <- .blank_route_rows(es, arm_big)
 
   return(es)
 }

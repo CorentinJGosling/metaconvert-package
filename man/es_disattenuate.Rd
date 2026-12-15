@@ -21,7 +21,7 @@ derived from \code{n_sample} (see Details)}
 }
 \value{
 A data frame with the corrected correlation and its Fisher's z, with their standard
-errors and 95\% CIs, and the attenuation factor.
+errors and 95\% confidence intervals, and the attenuation factor
 }
 \description{
 Corrects an observed correlation for the measurement error of one or both measures, and
@@ -31,21 +31,21 @@ its Fisher's z. To correct for one measure only, set the other reliability to 1.
 \details{
 The corrected correlation is the classical disattenuation formula (Spearman, 1904, and
 Hunter and Schmidt, 2004)
-\deqn{r_c = \frac{r_{obs}}{\sqrt{rel_x \times rel_y}} \qquad r_c\_se = \frac{r\_se}{\sqrt{rel_x \times rel_y}}}
+\deqn{r_c = \frac{r_{obs}}{\sqrt{rel_x \times rel_y}} \qquad r_c\_se = \frac{r\_se}{\sqrt{rel_x \times rel_y}}}{r_c = r_obs / sqrt(rel_x x rel_y),   r_c_se = r_se / sqrt(rel_x x rel_y)}
 
-The standard error treats the reliabilities as known constants. It and the interval are
-therefore a lower bound when the reliabilities are themselves estimated (Hunter and
-Schmidt, 2004, chapter 3).
+The standard error treats the reliabilities as known constants. The standard error and
+the interval are therefore too small when the reliabilities are themselves estimated
+(Hunter and Schmidt, 2004, chapter 3).
 
 Without \code{r_se}, the standard error of r comes from the sample size as for a Pearson
-correlation, \eqn{\sqrt{(1 - r^2)^2 / (n - 1)}} (Cooper et al., 2019).
+correlation, \eqn{\sqrt{(1 - r^2)^2 / (n - 1)}}{sqrt((1 - r^2)^2 / (n - 1))} (Cooper et al., 2019).
 \subsection{Fisher's z}{
 
 The Fisher's z of the corrected correlation has the standard error
 \eqn{SE(r_c) / (1 - r_c^2)} of the delta method. The interval of the corrected
 correlation is the back-transformed interval of z, so it lies between -1 and 1.
 
-When \eqn{|r_c| > 0.999}, including the impossible \eqn{|r_c| \ge 1} that inconsistent
+When \eqn{|r_c| > 0.999}, including the impossible \eqn{|r_c| \ge 1}{|r_c| >= 1} that inconsistent
 inputs give, there is no meaningful z or interval. The interval of r and every z column
 are then \code{NA} with a warning, and the estimate and its standard error are kept so the
 inputs can be inspected.

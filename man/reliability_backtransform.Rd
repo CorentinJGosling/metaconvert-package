@@ -32,10 +32,11 @@ location-scale model is refused, because it has no single prediction interval}
 \item{pi_type}{How the prediction interval of a fit is built, passed to
 \code{predict(x, pi.type = )}. \code{"riley"} (the default) uses a t distribution, with k - 2
 degrees of freedom for an \code{rma} fit of k studies (Higgins, Thompson & Spiegelhalter,
-2009, and Riley et al., 2011). \code{"default"} gives the interval of metafor, and the
-\code{"simple"} and \code{"t"} types of metafor are accepted too. The argument is ignored when
-\code{x} is numeric or the output of \code{predict()}, and \code{\link[=reliability_backtransform]{reliability_backtransform()}} gives
-the degrees of freedom of an \code{rma.mv} fit}
+2009, and Riley et al., 2011)
+
+\code{"default"} gives the interval of metafor, and its \code{"simple"} and \code{"t"} types are
+accepted too. The argument has no effect when \code{x} is numeric or the output of
+\code{predict()}}
 
 \item{n_measurements}{Number k of measurements behind the ICCs, needed by
 \code{method = "fisher_tf"} only. One number for the pool (2 for a test-retest ICC), or
@@ -58,24 +59,24 @@ Use it rather than \code{metafor::transf.iabt}. On the default scale of this pac
 \details{
 \subsection{The Bonett scale}{
 
-Under the default \code{"bonett"} scale, \code{\link[=convert_df]{convert_df()}} returns \eqn{T = \ln(1 - \rho)}, so
-the coefficient is recovered with
-\deqn{\rho = 1 - \exp(T)}
+Under the default \code{"bonett"} scale, \code{\link[=convert_df]{convert_df()}} returns
+\eqn{T = \ln(1 - \rho)}{T = ln(1 - rho)}, so the coefficient is recovered with
+\deqn{\rho = 1 - \exp(T)}{rho = 1 - exp(T)}
 
-This map is decreasing, so the upper bound on the \eqn{T} scale is the lower bound of
-the reliability. A wrong swap goes unnoticed, because the interval still looks like an
-interval, so this function makes it.
+This map is decreasing, so the upper bound on the T scale is the lower bound of the
+reliability. This function swaps the bounds. A missed swap goes unnoticed, because the
+interval still looks like an interval.
 }
 
 \subsection{Why not transf.iabt}{
 
-\code{metafor::transf.iabt} computes \eqn{1 - \exp(-x)} and sets negative inputs to 0,
-because the \code{measure = "ABT"} of metafor stores \eqn{-\ln(1 - \rho)}. This package
-follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}, with the same standard errors
-and every sign opposite.
+\code{metafor::transf.iabt} computes \eqn{1 - \exp(-x)}{1 - exp(-x)} and sets negative inputs
+to 0, because the \code{measure = "ABT"} of metafor stores \eqn{-\ln(1 - \rho)}{-ln(1 - rho)}.
+This package follows Bonett (2002) and stores \eqn{+\ln(1 - \rho)}{+ln(1 - rho)}, with
+the same standard errors and every sign opposite.
 
 For any coefficient between 0 and 1, the values of this package are negative, so
-\code{transf.iabt} maps the whole pool to exactly 0, with no error, warning or \code{NA}
+\code{transf.iabt} maps the whole pool to exactly 0 (with no error and no warning)
 }
 
 \subsection{Other scales}{
@@ -85,7 +86,7 @@ pass through and the bounds keep their order. The Hakstian-Whalen scale is store
 increasing orientation of metafor, so its bounds keep their order too.
 
 Under \code{"fisher_tf"}, for an ICC pooled on the Fisher scale, the inverse is
-\eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}. It is increasing, it needs the one k of the
+\eqn{\rho = (e^{2z} - 1)/(e^{2z} + k - 1)}{rho = (exp(2z) - 1)/(exp(2z) + k - 1)}. It is increasing, it needs the one k of the
 pool, and at k = 2 it is \code{tanh()}.
 
 On this scale a prediction interval never falls below \eqn{-1/(k - 1)}. On the Bonett
@@ -94,13 +95,13 @@ scale it can, although no single-measurement ICC lies below that value.
 
 \subsection{Negative values and small pools}{
 
-A negative reliability is returned as computed, not set to 0. A negative Cronbach's
-alpha is unusual but possible, with a negative average covariance between items, and a
-floor at 0 would hide an extraction problem.
+A negative reliability is returned as computed, because a floor at 0 would hide an
+extraction problem. A negative Cronbach's alpha is unusual but possible (with a negative
+average covariance between items).
 
 For an \code{rma} fit, the prediction interval follows \code{pi_type}, a t distribution with
 k - 2 degrees of freedom by default. With the 3 to 10 studies of a typical reliability
-pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}).
+pool it is wide, and often uninformative below 5 studies (\eqn{t_1 = 12.7, t_2 = 4.3}{t_1 = 12.7, t_2 = 4.3}).
 
 Under \code{"riley"} metafor gives the t distribution the number of estimates minus 1 and
 minus 1 per variance component, so k - 2 for an \code{rma} fit. An \code{rma.mv} fit with two
@@ -117,14 +118,12 @@ coefficients instead.
 reliability_backtransform(c(-2.12, -1.90, -1.61))
 
 # A pooled metafor model: CI and prediction interval, bounds swapped for you
-\donttest{
 es <- es_from_cronbach_alpha(
   cronbach_alpha = c(0.78, 0.85, 0.91, 0.88),
   n_sample = 200, n_items = 10
 )
 m <- metafor::rma(yi = es$alpha, sei = es$alpha_se, method = "REML")
 reliability_backtransform(m)
-}
 }
 \references{
 Bonett, D. G. (2002). Sample size requirements for testing and estimating

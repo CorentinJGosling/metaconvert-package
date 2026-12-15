@@ -11,11 +11,12 @@ data_extraction_sheet(
   type_of_measure = c("natural", "natural+converted"),
   name = "mcv_data_extraction",
   extension = c("data.frame", ".txt", ".csv", ".xlsx"),
-  verbose = TRUE
+  verbose = TRUE,
+  overwrite = FALSE
 )
 }
 \arguments{
-\item{measure}{Target effect size measure. One of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" to obtain every column. Default is "d".}
+\item{measure}{Effect size measure of the sheet, one of "d", "g", "md", "dw", "gw", "mdw", "r", "z", "rp", "zp", "or", "rr", "irr", "hr", "logor", "logrr", "logirr", "loghr", "logvr", "logcvr", "nnt", "rd", "prop", "alpha", "omega", "icc", "sem" (standard error of measurement), or "all" for every column (default "d")}
 
 \item{type_of_measure}{Input data to include. \code{"natural"} (the default) includes the input
 data from which \code{measure} is estimated directly, and \code{"natural+converted"} also those
@@ -25,11 +26,15 @@ that metaConvert converts into \code{measure}, such as a 2x2 table or an odds ra
 \item{name}{Name of the file to create, without its extension (default
 \code{"mcv_data_extraction"}). It is ignored when \code{extension = "data.frame"}}
 
-\item{extension}{\code{"data.frame"} (default) returns the sheet in R. A file
-extension, such as \code{".xlsx"}, \code{".csv"} or \code{".txt"}, writes the sheet to a file
-of that format in the working directory. See Details.}
+\item{extension}{\code{"data.frame"} (the default) returns the sheet in R. \code{".xlsx"},
+\code{".csv"} or \code{".txt"} writes it to a file of that format in the working directory
+(see Details)}
 
-\item{verbose}{Whether to print the location of the file created (default \code{TRUE})}
+\item{verbose}{If \code{TRUE} (the default), the function prints the location of the file
+it creates}
+
+\item{overwrite}{If \code{TRUE}, a file of the same name that already exists is replaced. By
+default it is not, and the function stops with an error that names the file}
 }
 \value{
 With \code{extension = "data.frame"}, a data frame with one column per input and
@@ -38,24 +43,26 @@ sheet is written to a file in the working directory.
 }
 \description{
 Creates an empty data extraction sheet with the column names that \code{\link[=convert_df]{convert_df()}}
-recognises, and a description of what to enter in each. Fill
+recognizes, and a description of what to enter in each. Fill
 in one row per comparison, then pass the sheet to \code{\link[=convert_df]{convert_df()}}.
 }
 \details{
-With a specific measure, such as \code{measure = "g"}, the sheet holds only the columns most
-often used to estimate it. A sheet for \code{measure = "d"}, for example, has no columns for a
+With a specific measure, such as \code{measure = "g"}, the sheet contains only the columns of
+the methods that estimate this measure directly. A sheet for \code{measure = "d"}, for example, has no columns for a
 2x2 table, because \code{\link[=convert_df]{convert_df()}} converts such a table into a d only through the odds
 ratio it estimates.
 
 Use \code{type_of_measure = "natural+converted"} to include such columns, and \code{measure = "all"}
-to obtain every column. The sheet is designed to be used with the tables of input data for
-each measure (\url{https://metaconvert.org/input.html}).
+to obtain every column. Use the sheet with the tables of input data of each measure at
+\url{https://metaconvert.org/input.html}.
 \subsection{Extension}{
 
 With the default \code{extension = "data.frame"}, the sheet is returned in R and no file is
 written. With a file extension, the sheet is written to the working directory as \code{name}
 followed by the extension, so \code{extension = ".xlsx"} writes \code{mcv_data_extraction.xlsx}
 unless you give another \code{name}.
+
+A file that already exists is replaced only with \code{overwrite = TRUE}.
 }
 }
 \examples{

@@ -55,6 +55,9 @@
 
 #' Convert a Pearson correlation coefficient
 #'
+#' Computes the standard error of a Pearson correlation and its Fisher's z, then converts
+#' the correlation into a Cohen's d, a Hedges' g and an odds ratio
+#'
 #' @param pearson_r Value of the Pearson correlation
 #' @param n_sample Total number of participants
 #' @param n_exp Number of participants in the exposed group
@@ -63,12 +66,12 @@
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see Details)
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
-#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see Details), and a value given under another formula is ignored (with a warning)
-#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
-#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
-#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see Details),
+#'   and a value given under another formula is ignored (with a warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param reverse_pearson_r If `TRUE`, the direction of the effect sizes is reversed
 #'
 #' @details
@@ -79,29 +82,29 @@
 #' ## Correlation and Fisher's z
 #' The standard error of r is that of Borenstein (2009, formula 12.27), and Fisher's z
 #' follows his formulas 12.28 and 12.29
-#' \deqn{R\_se = \sqrt{\frac{(1 - pearson\_r^2)^2}{n\_sample - 1}}}
-#' \deqn{Z = atanh(r)}
-#' \deqn{Z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
+#' \deqn{r\_se = \sqrt{\frac{(1 - r^2)^2}{n\_sample - 1}}}
+#' \deqn{z = atanh(r)}
+#' \deqn{z\_se = \sqrt{\frac{1}{n\_sample - 3}}}
 #'
 #' The interval of r is the back-transformed interval of Fisher's z, as in `cor.test()` and
 #' metafor, so it always lies between -1 and 1.
 #'
 #' ## `cor_to_smd = "viechtbauer"` (the default)
-#' The correlation is read as a biserial correlation, and the delta method gives the Cohen's
+#' The correlation is taken as a biserial correlation, and the delta method gives the Cohen's
 #' d (Viechtbauer, 2023). This d is the standardized difference between the two groups
 #' formed by splitting the independent variable at the proportion `n_exp / (n_exp + n_nexp)`,
 #' or at its median when only `n_sample` is known.
 #'
 #' A point-biserial correlation, computed with a variable that is itself binary, goes in
-#' `pt_bis_r` instead. Read as a biserial correlation it gives a d that is too small, the
+#' `pt_bis_r` instead. Taken as a biserial correlation, it gives a d that is too small, the
 #' more so as the two groups differ in size.
 #'
 #' ## `cor_to_smd = "cooper"`
-#' Formulas 12.38 and 12.39 of Borenstein (2009) read the correlation as a point-biserial
+#' Formulas 12.38 and 12.39 of Borenstein (2009) take the correlation as a point-biserial
 #' one. The d returned is the standardized difference between two groups that lie two SDs
 #' of the independent variable apart
 #' \deqn{d = \frac{2 * r}{\sqrt{1 - r^2}}}
-#' \deqn{d\_se = \sqrt{\frac{4 * R\_se^2}{(1 - r^2)^3}}}
+#' \deqn{d\_se = \sqrt{\frac{4 * r\_se^2}{(1 - r^2)^3}}}
 #'
 #' This formula does not use `unit_increase_iv`, `unit_type` or `sd_iv`. Its d equals that
 #' of `"mathur"` only with `unit_type = "sd"` and `unit_increase_iv = 2`.
@@ -140,8 +143,8 @@
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr
@@ -198,6 +201,9 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
   if (missing(n_sample)) {
     n_sample <- rep(NA, length(pearson_r))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_pearson_r", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) {
     sd_iv <- rep(NA, length(pearson_r))
   }
@@ -319,22 +325,26 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
   es$r_ci_up <- tanh(es$z_ci_up)
 
   es$info_used <- "pearson_r"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }
 
 #' Convert a Fisher's z
 #'
+#' Computes the standard error of a Fisher's z and the correlation it implies, then converts
+#' this correlation as [es_from_pearson_r()] does
+#'
 #' @param fisher_z Fisher's z of a correlation
 #' @param n_sample Total number of participants
 #' @param sd_iv SD of the independent variable, used only by `cor_to_smd = "mathur"`. A
 #'   value given under another formula is ignored (with a warning)
-#' @param unit_increase_iv Increase in the independent variable that the Cohen's d
-#'   describes, in the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"`
-#'   (see [es_from_pearson_r()]), and a value given under another formula is not used,
-#'   with a warning
-#' @param unit_type Unit of `unit_increase_iv`. `"raw_scale"` (the default, also `"value"`
-#'   or `"raw_data"`) reads it in the raw units of the independent variable, and `"sd"` in
-#'   its SDs. It is used only by `cor_to_smd = "mathur"`, and any other value is an error
+#' @param unit_increase_iv Increase in the independent variable that Cohen's d describes, in
+#'   the unit set by `unit_type`. It is used only by `cor_to_smd = "mathur"` (see
+#'   [es_from_pearson_r()]), and a value given under another formula is ignored (with a
+#'   warning)
+#' @param unit_type Unit of `unit_increase_iv`, `"raw_scale"` (the default, also `"value"`
+#'   or `"raw_data"`) for the raw units of the independent variable or `"sd"` for its SDs.
+#'   It is used only by `cor_to_smd = "mathur"`, and any other value is an error
 #' @param reverse_fisher_z If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_exp Number of participants in the exposed group
 #' @param n_nexp Number of participants in the non-exposed group
@@ -356,8 +366,8 @@ es_from_pearson_r <- function(pearson_r, n_sample, n_exp, n_nexp,
 #' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
 #' interval (`_ci_lo`, `_ci_up`).
 #'
-#' Ratio measures are on the log scale, such as `logor`. The column `info_used` names the
-#' input used.
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
 #'
 #' \tabular{ll}{
 #'  \code{natural effect size measure} \tab R + Z\cr
@@ -403,6 +413,9 @@ es_from_fisher_z <- function(fisher_z, n_sample, n_exp, n_nexp,
   if (missing(n_sample)) {
     n_sample <- rep(NA, length(fisher_z))
   }
+  # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
+  arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_fisher_z", names(formals(sys.function())))
+  n_sample[arm_big] <- NA_real_
   if (missing(sd_iv)) {
     sd_iv <- rep(NA, length(fisher_z))
   }
@@ -420,5 +433,6 @@ es_from_fisher_z <- function(fisher_z, n_sample, n_exp, n_nexp,
   )
 
   es$info_used <- "fisher_z"
+  es <- .blank_route_rows(es, arm_big)
   return(es)
 }
