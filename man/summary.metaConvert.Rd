@@ -475,6 +475,33 @@ Pass these options to \code{\link[=convert_df]{convert_df()}}\tabular{lll}{
    \code{omega_hs_suspect_max} \tab 0.40 \tab A total or subscale omega at or below this value is flagged as a possible omega_hierarchical_subscale (\code{0} switches the check off) \cr
    \code{overlap_tol} \tab 0.02 \tab With a \code{cohort_id} column, flags a cohort reported by two papers, and a row with an \code{n_sample} equal to the sum of other rows of the cohort within \verb{max(2, overlap_tol x n)} \cr
    \code{reliability_se_min_ratio} \tab 0.5 \tab A reported SE of alpha, omega or an ICC, or of an SEM or an SDC, below this multiple of the one computed from n and k is flagged \cr
+   \code{ancova_f_r_range} \tab -0.20 to 0.95 \tab Range of the correlation between the baseline score and the outcome read by the check of an ANCOVA against the means of its row (see below) \cr
+   \code{ancova_f_hi_mult}, \code{ancova_f_lo_mult} \tab 1.25, 0.5 \tab An F of the ANCOVA above this multiple of the largest F its row allows, or below this multiple of the smallest, is flagged \cr
+   \code{ancova_f_min}, \code{ancova_f_lo_min} \tab 0.5, 3.9 \tab No F below the first is flagged as too large, and none is flagged as too small when the smallest F its row allows is below the second \cr
+}
+
+\subsection{An ANCOVA and the means of its row}{
+
+With the baseline score as the only covariate, the F of an ANCOVA of two groups depends
+on the means and SDs at baseline and at the end point, the group sizes, and the
+within-group correlation between the baseline score and the outcome. A row with these
+means and SDs gives the range of F for the correlations in \code{ancova_f_r_range}, or for
+those near \code{cov_outcome_r} when the row has it. No adjusted effect size is needed.
+
+An F (or a t, or an exact p-value) above that range is flagged with the correlation it
+would need. It is unusual, not impossible, because a measure such as body weight can
+correlate above 0.95 with its baseline value. An F that no correlation gives, or that
+contradicts \code{cov_outcome_r}, is discordant. The usual innocent causes are another
+covariate, several covariates, and the F of the interaction or of time.
+
+The direction is read too. An adjusted result is flagged when it goes in one direction
+and the means of its row go in the other at every correlation in the range. An F and a
+p-value have no sign, and stand for a higher score in the exposed group unless their
+\verb{reverse_*} column is TRUE. This check runs with \code{split_adjusted = TRUE}, under which
+adjusted and unadjusted estimates are not compared.
+
+The check of the F is not run with more than one covariate in \code{n_cov_ancova}, or with
+fewer than 3 participants in a group.
 }
 
 \subsection{Identical results in two studies}{

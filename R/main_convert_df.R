@@ -1174,7 +1174,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       sem_df = sem_df,
                                       # V31's advice depends on it (FX4a, E-19)
                                       icc_agreement_se = icc_agreement_se,
-                                      correct_inputs = correct_inputs)
+                                      correct_inputs = correct_inputs,
+                                      ancova_opts = flag_options[grep("^ancova_f_", names(flag_options))])
   x <- validation$data
   # Under correct_inputs = FALSE an infinite input is kept in the data, for inspection, but no
   # route reads it: a mean of Inf gave es = Inf beside a finite SE, a Cronbach's alpha of -Inf

@@ -222,7 +222,16 @@
     # of the (n, k) closed form is narrower than the sample size allows. On the COLIVE
     # RCADS sheet the printed ICC intervals of one study sit at 0.31-0.41 of the closed
     # form (n = 55) and every other reported interval at 0.92-1.47.
-    reliability_se_min_ratio = 0.5 # V60
+    reliability_se_min_ratio = 0.5, # V60
+    # The F of an ANCOVA against the range the means and SDs of its row allow (.flag_ancova_f()). Limits
+    # found on 1,825 reports of autism trials (426 rows with the numbers, 33 outside, one correct F among
+    # them) and checked on simulated trials: 0 to 0.2% of correct rows flagged for a true correlation up to 0.80,
+    # 18% at 0.95 and 75% at 0.98 (body weight), hence the range as an option and [UNUSUAL] for a large F.
+    ancova_f_r_range = c(-0.20, 0.95),
+    ancova_f_hi_mult = 1.25,
+    ancova_f_lo_mult = 0.5,
+    ancova_f_min = 0.5,
+    ancova_f_lo_min = 3.9
   )
 }
 
@@ -289,7 +298,9 @@
                     "floor_position_severe", "floor_position_mild",
                     "range_sd_lo_mult", "range_sd_hi_mult",
                     "range_iqr_lo_mult", "range_iqr_hi_mult",
-                    "omega_hs_suspect_max", "overlap_tol", "reliability_se_min_ratio")
+                    "omega_hs_suspect_max", "overlap_tol", "reliability_se_min_ratio",
+                    "ancova_f_r_range", "ancova_f_hi_mult", "ancova_f_lo_mult",
+                    "ancova_f_min", "ancova_f_lo_min")
     # read by BOTH tiers -- passing them to summary() retunes only the second
     # flag_group joined this list when convert_df() began passing it to
     # .validate_input_data(): it now scopes the Tier-1 cross-row checks (V35-V43) as
@@ -337,8 +348,8 @@
       TRUE
     } else if (is.logical(dflt)) {
       is.logical(v) && length(v) == 1L && !is.na(v)
-    } else if (nm %in% c("r_implied_range", "r_row_range")) {
-      # the one option that is a pair: the lower and the upper correlation, both inside
+    } else if (nm %in% c("r_implied_range", "r_row_range", "ancova_f_r_range")) {
+      # the options that are a pair: the lower and the upper correlation, both inside
       # (-1, 1) since a change SD does not exist at +/-1
       is.numeric(v) && length(v) == 2L && !anyNA(v) && v[1] > -1 && v[2] < 1 && v[1] < v[2]
     } else if (is.numeric(dflt) || identical(nm, "outlier_min_deviation")) {
@@ -381,6 +392,8 @@
         " ('r_implied_range' takes two increasing correlations between -1 and 1)",
       if ("r_row_range" %in% bad)
         " ('r_row_range' takes two increasing correlations between -1 and 1)",
+      if ("ancova_f_r_range" %in% bad)
+        " ('ancova_f_r_range' takes two increasing correlations between -1 and 1)",
       ". The default is used instead."), call. = FALSE)
   }
   if (length(negative)) {
@@ -1194,7 +1207,8 @@
                                   sem_to_es = "log",
                                   sem_df = "n",
                                   icc_agreement_se = "compute",
-                                  correct_inputs = TRUE) {
+                                  correct_inputs = TRUE,
+                                  ancova_opts = list()) {
   n <- nrow(x)
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
@@ -6994,6 +7008,18 @@
         }
       }
       }
+    }
+  }
+
+  # The adjusted statistics against the means and SDs of their row (R/internal_flags_ancova.R),
+  # under the measures an ANCOVA gives
+  if (n > 0L && (is.na(.m_req) || .m_req %in% c(.change_t_measures(), "or"))) {
+    adj_cols <- intersect(.ancova_stat_cols(), colnames(x))
+    on_a <- if (length(adj_cols)) which(rowSums(!is.na(x[, adj_cols, drop = FALSE])) > 0) else integer(0)
+    if (length(on_a)) {
+      xa <- x[on_a, , drop = FALSE]
+      fa <- .flag_ancova_rows(xa, ancova_opts)
+      for (k in seq_along(on_a)) row_issues[[on_a[k]]] <- c(row_issues[[on_a[k]]], fa[[k]])
     }
   }
 

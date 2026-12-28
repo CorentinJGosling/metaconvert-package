@@ -1,5 +1,6 @@
 # metaConvert (development version)
 - Checked each group's change statistic against its own pre/post SDs under d, g and md
+- Checked the F and the direction of an ANCOVA against the means of its row
 
 # metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs

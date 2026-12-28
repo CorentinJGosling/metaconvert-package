@@ -506,6 +506,32 @@
 #' | `omega_hs_suspect_max` | 0.40 | A total or subscale omega at or below this value is flagged as a possible omega_hierarchical_subscale (`0` switches the check off) |
 #' | `overlap_tol` | 0.02 | With a `cohort_id` column, flags a cohort reported by two papers, and a row with an `n_sample` equal to the sum of other rows of the cohort within `max(2, overlap_tol x n)` |
 #' | `reliability_se_min_ratio` | 0.5 | A reported SE of alpha, omega or an ICC, or of an SEM or an SDC, below this multiple of the one computed from n and k is flagged |
+#' | `ancova_f_r_range` | -0.20 to 0.95 | Range of the correlation between the baseline score and the outcome read by the check of an ANCOVA against the means of its row (see below) |
+#' | `ancova_f_hi_mult`, `ancova_f_lo_mult` | 1.25, 0.5 | An F of the ANCOVA above this multiple of the largest F its row allows, or below this multiple of the smallest, is flagged |
+#' | `ancova_f_min`, `ancova_f_lo_min` | 0.5, 3.9 | No F below the first is flagged as too large, and none is flagged as too small when the smallest F its row allows is below the second |
+#'
+#' #### An ANCOVA and the means of its row
+#'
+#' With the baseline score as the only covariate, the F of an ANCOVA of two groups depends
+#' on the means and SDs at baseline and at the end point, the group sizes, and the
+#' within-group correlation between the baseline score and the outcome. A row with these
+#' means and SDs gives the range of F for the correlations in `ancova_f_r_range`, or for
+#' those near `cov_outcome_r` when the row has it. No adjusted effect size is needed.
+#'
+#' An F (or a t, or an exact p-value) above that range is flagged with the correlation it
+#' would need. It is unusual, not impossible, because a measure such as body weight can
+#' correlate above 0.95 with its baseline value. An F that no correlation gives, or that
+#' contradicts `cov_outcome_r`, is discordant. The usual innocent causes are another
+#' covariate, several covariates, and the F of the interaction or of time.
+#'
+#' The direction is read too. An adjusted result is flagged when it goes in one direction
+#' and the means of its row go in the other at every correlation in the range. An F and a
+#' p-value have no sign, and stand for a higher score in the exposed group unless their
+#' `reverse_*` column is TRUE. This check runs with `split_adjusted = TRUE`, under which
+#' adjusted and unadjusted estimates are not compared.
+#'
+#' The check of the F is not run with more than one covariate in `n_cov_ancova`, or with
+#' fewer than 3 participants in a group.
 #'
 #' #### Identical results in two studies
 #'

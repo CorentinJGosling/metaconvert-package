@@ -1,0 +1,190 @@
+# Long-running file: run locally and by checks.R, which set NOT_CRAN = "true", and skipped on CRAN.
+skip_on_cran()
+
+## An ANCOVA against the means and SDs of its own row (R/internal_flags_ancova.R). With the baseline score as the
+## only covariate, F depends on the four means, the four SDs, the sizes and one unknown, the within-group
+## correlation r between the baseline score and the outcome: the row gives a range of possible F, and the
+## direction of the adjusted difference. Read whether or not an adjusted effect size is computed.
+
+.am_flags <- function(d, measure = "g", scope = "adjusted", ...) {
+  s <- suppressWarnings(suppressMessages(summary(convert_df(d, measure = measure, verbose = FALSE, ...))))
+  f <- if (scope %in% names(s)) s[[scope]] else if ("flags" %in% names(s)) s$flags else s[[paste0("flags_", scope)]]
+  lapply(strsplit(f, "; ", fixed = TRUE), function(x) x[!is.na(x)])
+}
+.am_row <- function(f, n1, n2, m1, s1, m2, s2, p1, sp1, p2, sp2, ...) {
+  data.frame(study_id = "study 1", n_exp = n1, n_nexp = n2, ancova_f = f, mean_exp = m1, mean_sd_exp = s1,
+             mean_nexp = m2, mean_sd_nexp = s2, mean_pre_exp = p1, mean_pre_sd_exp = sp1, mean_pre_nexp = p2,
+             mean_pre_sd_nexp = sp2, reverse_ancova_f = m1 < m2, ...)
+}
+.am_f <- "^\\[(UNUSUAL|DISCORDANT)\\] F of the ANCOVA too (large|small)"
+.am_hit <- function(d, ...) grep(.am_f, .am_flags(d, ...)[[1]], value = TRUE)
+
+# the five rows of the request, under neutral labels
+.am_1 <- .am_row(121.32, 32, 30, 47.5, 8.56, 43.46, 9.8, 43.71, 9.33, 43.13, 10.26)
+.am_2 <- .am_row(195.71, 32, 30, 41.46, 6.43, 48.36, 5.75, 43.84, 6.74, 45.53, 6.24)
+.am_3 <- .am_row(8.47, 15, 15, 14.1, 2.4, 20.5, 3.1, 21.2, 3.1, 20.9, 3.2)
+.am_4 <- .am_row(18.557, 18, 18, 63.39, 8.76, 76.83, 10.38, 68.78, 12.14, 74.78, 12.48)
+.am_5 <- .am_row(24.391, 18, 16, 12.94, 7.26, 12.5, 9.34, 8.89, 6.82, 11.44, 7.97)
+
+test_that("the F computed from the means is that of lm() at the within-group correlation", {
+  set.seed(20261228)
+  worst <- 0
+  for (k in 1:200) {
+    n1 <- 12; n2 <- 17
+    g <- rep(1:0, c(n1, n2)); a <- g == 1
+    b <- 50 + 10 * stats::rnorm(n1 + n2) + 3 * g
+    y <- 20 + stats::runif(1, -1, 1) * b + 8 * stats::rnorm(n1 + n2) + 4 * g
+    f_lm <- summary(stats::lm(y ~ g + b))$coefficients["g", "t value"]^2
+    r <- stats::cor(stats::resid(stats::lm(y ~ g)), stats::resid(stats::lm(b ~ g)))
+    f <- metaConvert:::.ancova_f_at(r, n1, n2, mean(y[a]) - mean(y[!a]), mean(b[a]) - mean(b[!a]),
+                                    metaConvert:::.pool2(stats::sd(y[a]), stats::sd(y[!a]), n1, n2),
+                                    metaConvert:::.pool2(stats::sd(b[a]), stats::sd(b[!a]), n1, n2))
+    worst <- max(worst, abs(f / f_lm - 1))
+  }
+  expect_lt(worst, 1e-9)
+})
+
+test_that("an F too large for the means is unusual, with the range and the correlation it needs", {
+  h1 <- .am_hit(.am_1)
+  expect_length(h1, 1)
+  expect_match(h1, "^\\[UNUSUAL\\] F of the ANCOVA too large for the means and SDs of its row: 'ancova_f' = 121\\.32")
+  expect_match(h1, "give an F of 2\\.89 to 23 ")
+  expect_match(h1, "a correlation of 0\\.991")
+  expect_match(h1, "another covariate", fixed = TRUE)
+  expect_match(h1, "interaction", fixed = TRUE)
+  h2 <- .am_hit(.am_2)
+  expect_match(h2, "too large .* an F of 18\\.1 to 119 .*a correlation of 0\\.97")
+  # without cov_outcome_r the last row is flagged, and told the correlation of the article
+  expect_match(.am_hit(.am_5), "^\\[UNUSUAL\\] .* an F of 0 to 11\\.9 .*a correlation of 0\\.975")
+})
+
+test_that("an F below what any correlation gives is discordant", {
+  h <- .am_hit(.am_3)
+  expect_length(h, 1)
+  expect_match(h, "^\\[DISCORDANT\\] F of the ANCOVA too small .*'ancova_f' = 8\\.47.* an F of 38\\.4 to 426 .*no correlation gives it")
+})
+
+test_that("cov_outcome_r narrows the range", {
+  expect_match(.am_hit(transform(.am_1, cov_outcome_r = 0.7, n_cov_ancova = 1)),
+               "^\\[DISCORDANT\\] F of the ANCOVA too large .*at 'cov_outcome_r' = 0\\.7")
+  # the correlations of the article: silent
+  expect_length(.am_hit(transform(.am_4, cov_outcome_r = 0.714, n_cov_ancova = 1)), 0)
+  expect_length(.am_hit(transform(.am_5, cov_outcome_r = 0.975, n_cov_ancova = 1)), 0)
+  # an F the whole range allows and the entered correlation does not
+  expect_match(.am_hit(transform(.am_4, ancova_f = 60, cov_outcome_r = 0.3, n_cov_ancova = 1)),
+               "^\\[DISCORDANT\\] .*at 'cov_outcome_r' = 0\\.3.*a correlation of 0\\.9")
+})
+
+test_that("a correct F stays silent, with and without the correlation", {
+  expect_length(.am_hit(.am_4), 0)
+  set.seed(7)
+  rows <- do.call(rbind, lapply(1:120, function(k) {
+    n <- sample(c(8, 15, 40), 1); rho <- sample(c(0.2, 0.5, 0.8), 1); g <- rep(1:0, each = n); a <- g == 1
+    b <- 50 + 10 * stats::rnorm(2 * n)
+    y <- 50 + rho * (b - 50) + 10 * sqrt(1 - rho^2) * stats::rnorm(2 * n) + sample(c(0, 5), 1) * g
+    tt <- summary(stats::lm(y ~ g + b))$coefficients["g", "t value"]
+    v <- c(mean(y[a]), stats::sd(y[a]), mean(y[!a]), stats::sd(y[!a]), mean(b[a]), stats::sd(b[a]), mean(b[!a]), stats::sd(b[!a]))
+    d <- do.call(.am_row, as.list(c(round(tt^2, 2), n, n, round(v, sample(0:2, 1)))))
+    d$reverse_ancova_f <- tt < 0
+    d$study_id <- paste("study", k)
+    d
+  }))
+  f <- .am_flags(rows, flag_options = list(enable_cross_row = FALSE))
+  expect_lte(sum(vapply(f, function(x) any(grepl(.am_f, x)), logical(1))), 1)
+})
+
+test_that("ancova_t is read as its square, and an exact p-value as its F", {
+  d <- .am_1; d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
+  expect_match(.am_hit(transform(d, ancova_t = 11.01)), "'ancova_t' = 11\\.01 \\(F = 121\\)")
+  # study 3: the means allow no p-value of .007, and .001 is a bound
+  e <- .am_3; e$ancova_f <- NULL; e$reverse_ancova_f <- NULL
+  e$reverse_ancova_f_pval <- TRUE
+  expect_match(.am_hit(transform(e, ancova_f_pval = 0.007)), "too small .*'ancova_f_pval' = 0\\.007 \\(F = ")
+  expect_length(.am_hit(transform(e, ancova_f_pval = 0.001)), 0)
+  expect_length(.am_hit(transform(e, ancova_f_pval = 0.05)), 0)
+})
+
+test_that("the check is not run where the formula does not hold", {
+  expect_length(.am_hit(transform(.am_1, n_cov_ancova = 2)), 0)
+  expect_length(.am_hit(transform(.am_1, n_exp = 2)), 0)
+  expect_length(.am_hit(.am_1[, setdiff(names(.am_1), "mean_pre_sd_exp")]), 0)
+  expect_length(.am_hit(.am_1, measure = "gw", scope = "crude"), 0)
+})
+
+test_that("SEs and confidence intervals are read as the SDs they give", {
+  d <- .am_1
+  d$mean_se_exp <- 8.56 / sqrt(32); d$mean_sd_exp <- NULL
+  expect_match(.am_hit(d), "an F of 2\\.89 to 23 ")
+})
+
+test_that("the limits are options of convert_df()", {
+  o <- function(...) list(flag_options = list(...))
+  hit <- function(d, opt) do.call(.am_hit, c(list(d), opt))
+  expect_length(hit(.am_2, o(ancova_f_hi_mult = 2)), 0)
+  expect_length(hit(.am_3, o(ancova_f_lo_mult = 0.1)), 0)
+  expect_length(hit(.am_5, o(ancova_f_r_range = c(-0.2, 0.98))), 0)
+  expect_length(hit(.am_1, o(ancova_f_min = 200)), 0)
+  expect_length(hit(.am_3, o(ancova_f_lo_min = 50)), 0)
+  expect_warning(suppressMessages(summary(convert_df(.am_1, measure = "g", verbose = FALSE),
+                                          flag_options = list(ancova_f_hi_mult = 3))), "convert_df")
+  expect_warning(suppressMessages(convert_df(.am_1, measure = "g", verbose = FALSE,
+                                             flag_options = list(ancova_f_r_range = 0.9))), "ancova_f_r_range")
+})
+
+# ---- the direction ----
+.am_dir <- "^\\[DISCORDANT\\] Direction of the adjusted result"
+
+test_that("an F read in the direction the means exclude is named with its reverse column", {
+  # study 2: the exposed group is lower at any correlation, an F has no sign and is read as positive
+  d <- transform(.am_2, ancova_f = 40, reverse_ancova_f = FALSE)
+  f <- grep(.am_dir, .am_flags(d)[[1]], value = TRUE)
+  expect_length(f, 1)
+  expect_match(f, "'ancova_f' has no sign and is read as a higher score in the exposed group", fixed = TRUE)
+  expect_match(f, "set 'reverse_ancova_f' to TRUE", fixed = TRUE)
+  expect_length(grep(.am_dir, .am_flags(transform(d, reverse_ancova_f = TRUE))[[1]]), 0)
+  # a sheet that reverses the means as well reads both in one direction
+  expect_length(grep(.am_dir, .am_flags(transform(d, reverse_means = TRUE))[[1]]), 0)
+  expect_length(grep(.am_dir, .am_flags(transform(d, reverse_means = TRUE, reverse_ancova_f = TRUE))[[1]]), 1)
+})
+
+test_that("an adjusted difference and adjusted means are read with their sign", {
+  d <- .am_2; d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
+  expect_length(grep(.am_dir, .am_flags(transform(d, ancova_md = 5.6, ancova_md_se = 1.2))[[1]]), 1)
+  expect_length(grep(.am_dir, .am_flags(transform(d, ancova_md = -5.6, ancova_md_se = 1.2))[[1]]), 0)
+  up <- transform(d, ancova_mean_exp = 48, ancova_mean_nexp = 42, ancova_mean_se_exp = 0.9, ancova_mean_se_nexp = 0.9)
+  f <- grep(.am_dir, .am_flags(up)[[1]], value = TRUE)
+  expect_length(f, 1)
+  expect_match(f, "'ancova_mean_exp' - 'ancova_mean_nexp' = 6", fixed = TRUE)
+  expect_length(grep(.am_dir, .am_flags(transform(d, ancova_t = 4.1))[[1]]), 1)
+})
+
+test_that("without baseline scores, only a direction no chance difference at baseline explains is read", {
+  d <- .am_2[, !grepl("_pre_|ancova_f", names(.am_2))]
+  expect_length(grep(.am_dir, .am_flags(transform(d, ancova_md = 5.6, ancova_md_se = 1.2))[[1]]), 1)
+  expect_length(grep(.am_dir, .am_flags(transform(d, ancova_md = -5.6, ancova_md_se = 1.2))[[1]]), 0)
+  # 0.4 SD at the end point: a difference at baseline can turn it over
+  e <- transform(d, mean_nexp = 44)
+  expect_length(grep(.am_dir, .am_flags(transform(e, ancova_md = 3, ancova_md_se = 1.2))[[1]]), 0)
+})
+
+test_that("a direction the means do not settle raises nothing", {
+  # the baseline difference changes the sign of the adjusted difference with the correlation
+  d <- .am_row(3, 30, 30, 21, 5, 20.4, 5, 22, 5, 20, 5)
+  d$reverse_ancova_f <- TRUE
+  expect_length(grep(.am_dir, .am_flags(d)[[1]]), 0)
+  # a small adjusted difference
+  e <- .am_2; e$ancova_f <- NULL; e$reverse_ancova_f <- NULL
+  expect_length(grep(.am_dir, .am_flags(transform(e, ancova_md = 0.3, ancova_md_se = 1.2))[[1]]), 0)
+  # a small F says little of its direction
+  expect_length(grep(.am_dir, .am_flags(transform(.am_2, ancova_f = 0.4, reverse_ancova_f = FALSE))[[1]]), 0)
+})
+
+test_that("the messages go to the adjusted scope, and no estimate moves", {
+  d <- transform(.am_1, cov_outcome_r = 0.7, n_cov_ancova = 1)
+  s <- suppressWarnings(suppressMessages(summary(convert_df(d, measure = "g", verbose = FALSE))))
+  expect_false(grepl("F of the ANCOVA", s$flags_crude))
+  expect_true(grepl("F of the ANCOVA", s$flags_adjusted))
+  expect_equal(c(s$es_crude, s$es_adjusted), c(0.434546, 1.973457), tolerance = 1e-5)
+  u <- suppressWarnings(suppressMessages(summary(convert_df(d, measure = "g", verbose = FALSE, split_adjusted = FALSE))))
+  expect_true(grepl("F of the ANCOVA", u$flags))
+})
