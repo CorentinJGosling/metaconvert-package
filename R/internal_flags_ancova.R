@@ -250,11 +250,12 @@
 
 #' The adjusted statistics of each row that give a t whatever the correlation with the covariate
 #'
-#' An F, a t, an exact p-value, a partial eta-squared, an adjusted difference with its SE or CI, and two
-#' adjusted means with theirs. Each is the adjusted difference over its standard error, in which the factor
+#' An F, a t, an exact p-value, a partial eta-squared, an adjusted difference with its SE or CI, two
+#' adjusted means with theirs, and either with a residual SD. Each is the adjusted difference over its standard error, in which the factor
 #' sqrt(1 - r^2) of the residual SD cancels, so they are compared without cov_outcome_r. `lo` and `up`: what
-#' the printed decimals leave open. `means`: read from the SEs of the two adjusted means, which a model
-#' with more than two groups or several time points does not combine into the SE of the difference.
+#' the printed decimals leave open. `means`: read from the SEs of the two adjusted means or from a residual
+#' SD, which a model with more than two groups or several time points does not combine into the SE of the
+#' difference.
 #' @param x the rows of the input data
 #' @return a data.frame(row, col, t, lo, up, means, txt), several lines per row of x, in order of precision
 #' @noRd
@@ -302,6 +303,14 @@
   ratio("ancova_mean_exp", m, ifelse(by_se, sqrt(s1^2 + s2^2), sqrt(c1^2 + c2^2)), pm,
         ifelse(by_se, .print_pad_vec(s1) + .print_pad_vec(s2), 0),
         paste0("the adjusted means with their ", ifelse(by_se, "SEs", "CIs")), means = TRUE)
+  # a residual SD: the SE of the difference is SD * sqrt(1 / n1 + 1 / n2), as the routes of these columns take it
+  k <- ifelse(is.finite(n1) & is.finite(n2) & n1 >= 2 & n2 >= 2, sqrt(1 / n1 + 1 / n2), NA_real_)
+  g1 <- .positive_or_na(num("ancova_mean_sd_exp")); g2 <- .positive_or_na(num("ancova_mean_sd_nexp"))
+  sp <- .positive_or_na(num("ancova_mean_sd_pooled")); sd_md <- .positive_or_na(num("ancova_md_sd"))
+  ratio("ancova_mean_sd_exp", m, sqrt(((n1 - 1) * g1^2 + (n2 - 1) * g2^2) / (n1 + n2 - 2)) * k, pm,
+        pmax(.print_pad_vec(g1), .print_pad_vec(g2)) * k, "the adjusted means with their SDs", means = TRUE)
+  ratio("ancova_mean_sd_pooled", m, sp * k, pm, .print_pad_vec(sp) * k, "the adjusted means with their pooled SD", means = TRUE)
+  ratio("ancova_md_sd", md, sd_md * k, pmd, .print_pad_vec(sd_md) * k, show("ancova_md", md, " with its residual SD"), means = TRUE)
   all <- do.call(rbind, rows)
   all[is.finite(all$t), , drop = FALSE]
 }
@@ -321,17 +330,16 @@
 #' the rule of the estimates of a row (0.1 SD at least and an overlap of the intervals under
 #' 85%, and 10% at least), and an adjusted d, d = t sqrt(1 / n1 + 1 / n2) sqrt(1 - r^2), against them: at a correlation of 0 to
 #' 0.99 that makes them agree the note gives it, elsewhere the row is [DISCORDANT]. Beside two adjusted means
-#' only a ratio of two is reported (their SEs do not make that of the difference in every model).
+#' or a residual SD only a ratio of two is reported (they do not make the SE of the difference in every model).
 #'
 #' Written by convert_df() after the routes, which say whether the row has an adjusted effect size.
 #' @param x the input data, as the routes read them
 #' @param measure the measure requested
 #' @param has_adj per row, whether an adjusted route gives this measure
-#' @param issues the messages of the input checks so far
 #' @param opts the flag_options (overlap_min, overlap_min_diff_smd)
 #' @return list of character vectors, one per row
 #' @noRd
-.ancova_unused_notes <- function(x, measure, has_adj, issues, opts = list()) {
+.ancova_unused_notes <- function(x, measure, has_adj, opts = list()) {
   n <- nrow(x)
   out <- rep(list(character(0)), n)
   has <- function(nm) if (nm %in% colnames(x)) !is.na(x[[nm]]) else rep(FALSE, n)
@@ -342,11 +350,12 @@
   means2 <- has("ancova_mean_exp") & has("ancova_mean_nexp")
   mean_disp <- (has("ancova_mean_se_exp") & has("ancova_mean_se_nexp")) | (has("ancova_mean_ci_lo_exp") & has("ancova_mean_ci_lo_nexp"))
   raw_sd <- means2 & has("mean_sd_pooled")
+  resid_sd <- (has("ancova_mean_sd_exp") & has("ancova_mean_sd_nexp")) | has("ancova_mean_sd_pooled")
   opens <- if (measure == "md") list(ancova_mean_exp = raw_sd) else list(
     ancova_f = has("ancova_f"), ancova_t = has("ancova_t"), ancova_f_pval = has("ancova_f_pval"),
     ancova_t_pval = has("ancova_t_pval"), etasq_adj = has("etasq_adj"), cohen_d_adj = has("cohen_d_adj"),
-    ancova_md = has("ancova_md") & (has("ancova_md_se") | has("ancova_md_ci_lo") | has("ancova_md_pval")),
-    ancova_mean_exp = means2 & (mean_disp | raw_sd),
+    ancova_md = has("ancova_md") & (has("ancova_md_se") | has("ancova_md_ci_lo") | has("ancova_md_pval") | has("ancova_md_sd")),
+    ancova_mean_exp = means2 & (mean_disp | raw_sd | resid_sd),
     plot_ancova_mean_exp = has("plot_ancova_mean_exp") & has("plot_ancova_mean_nexp"))
   no_r <- !has("cov_outcome_r") & sizes
   on <- which(no_r & Reduce(`|`, opens))
@@ -403,7 +412,7 @@
                       " if the d is divided by the unadjusted SD, to check in the report")
       }
     }
-    if (has_adj[i] || grepl("ANCOVA residual SD provided", issues[i], fixed = TRUE)) next
+    if (has_adj[i]) next
     cols <- names(opens)[vapply(opens, function(z) z[i], logical(1))]
     # what the SE of the adjusted difference and the unadjusted SDs of the row say of the correlation
     if (is.finite(imp$r[j]) && !grepl("agree at", agree, fixed = TRUE)) {

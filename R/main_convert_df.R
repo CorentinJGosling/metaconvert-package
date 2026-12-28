@@ -3217,7 +3217,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # those that no correlation reconciles are named (R/internal_flags_ancova.R)
   .adj_any <- rep(FALSE, nrow(x))
   for (fr in res) if (.route_scope(.frame_method(fr)) == "adjusted") .adj_any <- .adj_any | .frame_gives(fr, measure)
-  .anc_notes <- .ancova_unused_notes(x, measure, .adj_any, validation$issues, flag_options)
+  .anc_notes <- .ancova_unused_notes(x, measure, .adj_any, flag_options)
   for (i in which(lengths(.anc_notes) > 0)) for (.m in .anc_notes[[i]]) .add_issue(i, .m)
   # n_covariates (QH7 of the broad audit of 59f8bb0, hE-06): a blank count beside a regression
   # input is 0 (a simple regression), filled and said by a note, as a blank n_cov_ancova is, under

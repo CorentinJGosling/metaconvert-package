@@ -51,11 +51,53 @@ test_that("the note names what the correlation would open, and only that", {
   expect_length(.au_info(cbind(.au_base, mean_exp = 12, mean_sd_exp = 5, mean_nexp = 10, mean_sd_nexp = 5)), 0)
 })
 
-test_that("a residual SD keeps its own message", {
+test_that("a residual SD keeps its own message, and the note comes with it", {
   d <- cbind(.au_base, ancova_mean_exp = 13, ancova_mean_nexp = 10, ancova_mean_sd_exp = 4, ancova_mean_sd_nexp = 4)
-  m <- .au_msg(d)[[1]]
-  expect_length(grep("ANCOVA residual SD provided", m), 1)
-  expect_length(.au_info(d), 0)
+  p <- cbind(.au_base, ancova_mean_exp = 13, ancova_mean_nexp = 10, ancova_mean_sd_pooled = 4)
+  e <- cbind(.au_base, ancova_md = 3, ancova_md_sd = 4)
+  for (x in list(d, p, e)) {
+    expect_length(grep("ANCOVA residual SD provided", .au_msg(x)[[1]]), 1)
+    expect_length(.au_info(x), 1)
+    # one adjusted statistic, nothing to compare it with; and a raw mean difference needs no correlation
+    expect_length(.au_disc(x), 0)
+    expect_length(.au_info(x, measure = "md"), 0)
+    expect_length(.au_info(transform(x, cov_outcome_r = 0.5)), 0)
+  }
+  expect_match(.au_info(d), "computed from 'ancova_mean_exp'", fixed = TRUE)
+  expect_match(.au_info(cbind(e, ancova_f = 5.1)), "computed from 'ancova_f', 'ancova_md'", fixed = TRUE)
+})
+
+test_that("two adjusted means with their residual SDs are compared with the other statistics of the row", {
+  # t = 3 / (4 * sqrt(1 / 18 + 1 / 16)) = 2.18, whatever the correlation
+  d <- cbind(.au_base, ancova_mean_exp = 13, ancova_mean_nexp = 10, ancova_mean_sd_exp = 4, ancova_mean_sd_nexp = 4)
+  h <- .au_disc(cbind(d, ancova_f = 24.391))
+  expect_length(h, 1)
+  expect_match(h, "'ancova_f' = 24.391 and the adjusted means with their SDs give a t of 4.94 and 2.18", fixed = TRUE)
+  # the pooled SD, and the difference with its residual SD
+  p <- cbind(.au_base, ancova_mean_exp = 13, ancova_mean_nexp = 10, ancova_mean_sd_pooled = 4, ancova_f = 24.391)
+  expect_match(.au_disc(p), "the adjusted means with their pooled SD give a t of 4.94 and 2.18", fixed = TRUE)
+  expect_match(.au_disc(cbind(.au_base, ancova_md = 3, ancova_md_sd = 4, ancova_f = 24.391)),
+               "'ancova_md' = 3 with its residual SD give a t of 4.94 and 2.18", fixed = TRUE)
+  # an SE entered as the SD of the adjusted means: 3 / (0.94 * k) = 9.29
+  expect_length(.au_disc(cbind(transform(d, ancova_mean_sd_exp = 0.94, ancova_mean_sd_nexp = 0.94), ancova_f = 4.75)), 1)
+  # silent: their own F, and a t less than twice as large, as for their SEs
+  expect_length(.au_disc(cbind(d, ancova_f = 4.77)), 0)
+  expect_length(.au_disc(cbind(d, ancova_f = 16)), 0)
+  # one row with the SDs and the SEs of the same adjusted means
+  expect_length(.au_disc(cbind(d, ancova_mean_se_exp = 0.94, ancova_mean_se_nexp = 1)), 0)
+})
+
+test_that("the t of the residual SDs is that of lm()", {
+  set.seed(4)
+  bad <- vapply(1:150, function(k) {
+    n <- sample(6:40, 2, replace = TRUE); g <- rep(1:0, n); b <- stats::rnorm(sum(n))
+    y <- sample(c(0, 1), 1) * g + 0.7 * b + stats::rnorm(sum(n))
+    m <- stats::lm(y ~ g + b); co <- summary(m)$coefficients["g", ]; s <- summary(m)$sigma
+    x <- data.frame(study_id = "study 1", n_exp = n[1], n_nexp = n[2], n_cov_ancova = 1, ancova_f = round(co[3]^2, 2),
+                    ancova_mean_exp = round(co[1], 2), ancova_mean_nexp = 0, ancova_mean_sd_exp = round(s, 2), ancova_mean_sd_nexp = round(s, 2))
+    any(grepl("DISCORDANT", metaConvert:::.ancova_unused_notes(x, "g", FALSE)[[1]]))
+  }, NA)
+  expect_identical(sum(bad), 0L)
 })
 
 test_that("two adjusted statistics give the correlation at which they agree", {

@@ -329,7 +329,9 @@ correlation is assumed.
 
 Two such statistics in one row are still compared. The correlation cancels between an
 F, a t, a p-value, a partial eta-squared and a difference with its SE or CI, and a gap
-between them is flagged. An adjusted d divided by the unadjusted SD depends on the
+between them is flagged. Two adjusted means with their SEs, CIs or residual SDs are
+compared too, but only a t twice as large as another is flagged, because their SEs do
+not always give that of their difference. An adjusted d divided by the unadjusted SD depends on the
 correlation. The note gives the correlation at which it agrees with the other
 statistic, for you to check in the report, and the row is flagged when no correlation
 from 0 to 0.99 reconciles them.
@@ -337,8 +339,9 @@ from 0 to 0.99 reconciles them.
 The note also gives the correlation that the SE of the adjusted difference implies, when
 the row has the unadjusted SDs at the end point. This SE can come from a CI, or from the
 SEs or CIs of the two adjusted means. All these CIs are read with the degrees of freedom
-of the ANCOVA, n_exp + n_nexp - 2 - \code{n_cov_ancova} (one covariate when it is blank). The SE of a mixed model or of a trial of
-more than two groups follows another formula, so this value is only shown.
+of the ANCOVA, n_exp + n_nexp - 2 - \code{n_cov_ancova} (one covariate when it is blank). The
+SE of a mixed model or of a trial of more than two groups follows another formula, so
+this value is only shown.
 
 With a single covariate (\code{n_cov_ancova} = 1), the F or the t of the covariate itself gives
 the correlation exactly, r = t / sqrt(t^2 + n_exp + n_nexp - 3). Enter it in
