@@ -103,6 +103,22 @@ test_that("numbers too short for that keep the note", {
   expect_match(.cl_bl(4.75, 1.23, n = 200, m2 = 4.41, s2 = 1.42), "^\\[INFO\\]")
 })
 
+test_that("the two levels of a repeated baseline are in the help and in NEWS.md, with rows that get them", {
+  root <- Find(function(d) file.exists(file.path(d, "man", "summary.metaConvert.Rd")), c(testthat::test_path("..", ".."), system.file(package = "metaConvert")))
+  skip_if(is.null(root), "no sources")
+  rd <- gsub("\\\\s+", " ", paste(readLines(file.path(root, "man", "summary.metaConvert.Rd"), warn = FALSE), collapse = " "))
+  expect_match(rd, "Baseline values repeated at the end point", fixed = TRUE)
+  expect_match(rd, "A mean of 47.51 with an SD of 8.56, repeated in a group of 20, is flagged. A mean of 36.82 with an SD of 0.41 is only noted", fixed = TRUE)
+  expect_identical(.cl_bl(47.51, 8.56), "[UNUSUAL]")
+  expect_match(.cl_bl(36.82, 0.41), "^\\[INFO\\]")
+  # a mean that repeats without its SD is silent
+  d <- data.frame(study_id = "study 1", n_exp = 20, n_nexp = 20, mean_exp = 47.51, mean_sd_exp = 8.91, mean_pre_exp = 47.51, mean_pre_sd_exp = 8.56,
+                  mean_nexp = 43.46, mean_sd_nexp = 9.82, mean_pre_nexp = 43.13, mean_pre_sd_nexp = 10.23)
+  expect_length(grep("Baseline SD", .cl_flags(d)[[1]]), 0)
+  news <- readLines(file.path(root, "NEWS.md"), warn = FALSE)
+  expect_match(news[seq_len(grep("^# metaConvert 2.0.3", news) - 1L)], "baseline mean and SD repeated", all = FALSE)
+})
+
 test_that("correct rows whose group does not change are not called copies", {
   set.seed(3)
   d <- do.call(rbind, lapply(1:250, function(k) {

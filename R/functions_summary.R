@@ -583,6 +583,19 @@
 #' The check of the F is not run with more than one covariate in `n_cov_ancova`, or with
 #' fewer than 3 participants in a group.
 #'
+#' #### Baseline values repeated at the end point
+#'
+#' An SD at the end point equal to the SD at baseline can be a baseline value entered twice.
+#' The row is flagged, or only noted when the SD can repeat by chance. This is the case of
+#' an SD of fewer than three significant digits when both groups repeat it, and of fewer
+#' than four, or in a large trial, when one group does.
+#'
+#' When the mean of a group is repeated with its SD, the two are read together. The row is
+#' then flagged, whatever the digits, when chance would give both in fewer than 0.5% of
+#' correct rows (at a pre-post correlation of 0.95, for the number of decimals and the group
+#' size of the row). A mean of 47.51 with an SD of 8.56, repeated in a group of 20, is
+#' flagged. A mean of 36.82 with an SD of 0.41 is only noted. No effect size changes.
+#'
 #' #### Identical results in two studies
 #'
 #' The search for statistics identical in two studies covers the whole dataset. Two
