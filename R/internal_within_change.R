@@ -720,9 +720,9 @@
 #' df-weighted mean of the correlations of the two groups, as the routes of the changes read it) is
 #' more than `tol` outside the row's interval. On a row whose estimate reads no correlation the note
 #' says so where another route of the row reads one (E12's fE-01 / eF-07), and is not written
-#' otherwise. A row with a statistic of
-#' each group's changes (an SD, SE, interval or p-value of a mean change, a paired t) has those read by
-#' its own route and is left to them. Nothing changes an estimate.
+#' otherwise. The note is left out of a row with a statistic of
+#' each group's changes (an SD, SE, interval or p-value of a mean change, a paired t), whose groups
+#' have their own correlations (.flag_group_row_r()). Nothing changes an estimate.
 #' @param raw_data,row_idx_map the input data and the row of it for each result row
 #' @param info_used the route each row ends with; `crude_row` the rows of the crude scope
 #' @param r_used the correlation the calculation reads, one per row (NA where none)
@@ -751,14 +751,17 @@
   s0n <- sd$pre_nexp[row_idx_map]; s1n <- sd$post_nexp[row_idx_map]
   pe <- .within_sd_pad(raw_data, row_idx_map, n_e, arm = "exp")
   pn <- .within_sd_pad(raw_data, row_idx_map, n_n, arm = "nexp")
-  # a row with a statistic of the changes of each group is read by its own route (left to it)
+  # a row with a statistic of the changes of each group states a correlation for each group
+  # (.flag_group_row_r()): the note on the correlation of the two groups is left to them, the two
+  # checks are not (until 2.0.3 such a row was not read at all, so a correct t in each group hid a
+  # wrong F of the changes)
   per_group <- c("mean_change_sd", "mean_change_se", "mean_change_ci_lo", "mean_change_pval", "paired_t")
   has_group <- Reduce(`|`, lapply(per_group, function(s) is.finite(num(paste0(s, "_exp"))) &
                                     is.finite(num(paste0(s, "_nexp")))))
   ok_sd <- is.finite(s0e) & is.finite(s1e) & is.finite(s0n) & is.finite(s1n) & s0e > 0 & s1e > 0 & s0n > 0 & s1n > 0
   sig3 <- function(v) format(signif(v, 3), trim = TRUE, scientific = FALSE)
   fmt_r <- function(v) format(round(v, 4), nsmall = 2, trim = TRUE, scientific = FALSE)
-  for (i in which(crude_row & ok_sd & !has_group & rowSums(cs$present) > 0)) {
+  for (i in which(crude_row & ok_sd & rowSums(cs$present) > 0)) {
     cand <- which(cs$present[i, ] & !(cs$chg_ok[i, ] %in% FALSE))
     if (!length(cand)) next
     rr <- lapply(cand, function(k) .two_group_row_r(cs$sdc[i, k], cs$sdc_lo[i, k], cs$sdc_hi[i, k],
@@ -815,7 +818,7 @@
     }
     # the note: the correlation the calculation reads is outside the row's own, on a row whose
     # estimate reads one
-    if (!is.finite(r_used[i])) next
+    if (has_group[i] || !is.finite(r_used[i])) next
     if (r_used[i] >= z$r_lo - tol && r_used[i] <= z$r_hi + tol) next
     r_adv <- .r_advice_txt(z$r, z$r_lo, z$r_hi)
     r_txt <- if (!is.na(r_adv)) r_adv else if (z$r > 0) "1 or more" else "-1 or less"
@@ -839,6 +842,129 @@
              ", reached only within the rounding of the printed values - no correlation to pass in ",
              "r_pre_post_exp and r_pre_post_nexp, the calculation uses ", fmt_r(r_used[i]), " here")
     })
+  }
+  out
+}
+
+#' The change statistics of one group on some rows, those already read taken as they are
+#'
+#' @param read list of list(rows, cs), what .within_change_stats() gave on some of the rows
+#' @param on the rows wanted
+#' @param raw_data,row_idx_map,n_g,pre,post,arm the arguments of .within_change_stats(), one value per result row
+#' @return the list of .within_change_stats() with one line per result row (nothing present on the
+#'   others), or NULL when no row is wanted
+#' @noRd
+.change_stats_rows <- function(read, on, raw_data, row_idx_map, n_g, pre, post, arm) {
+  rest <- setdiff(on, unlist(lapply(read, `[[`, "rows")))
+  if (length(rest)) {
+    read <- c(read, list(list(rows = rest, cs = .within_change_stats(raw_data, row_idx_map[rest], n_g[rest], pre[rest],
+                                                                     post[rest], arm = arm))))
+  }
+  if (!length(on) || !length(read)) return(NULL)
+  full <- read[[1]]$cs
+  for (nm in names(full)) {
+    v <- full[[nm]]
+    if (!is.matrix(v)) next
+    m <- matrix(if (is.logical(v) && nm != "chg_ok") FALSE else NA, nrow = length(row_idx_map), ncol = ncol(v), dimnames = dimnames(v))
+    for (p in read) m[p$rows, ] <- p$cs[[nm]]
+    full[[nm]] <- m
+  }
+  full
+}
+
+#' The pre-post correlation each group of a two-group row states with a statistic of its own change
+#'
+#' E12 group by group. A paired t or F, their p-values, the SD, SE, interval or p-value of a mean
+#' change, or a within-group d or g of the change-score type (.within_change_stats()), read against
+#' the pre and post SDs of the same group (.within_row_r()). `[DISCORDANT]` where no correlation from
+#' -1 to 1 gives the statistic, `[UNUSUAL]` where the correlation is outside what a sample of this
+#' size gives for a true one in `r_row_range` (Fisher z, as in E12), `[INFO]` where it is within that
+#' sample band but above the upper limit of `r_row_range` itself. A lower correlation is not
+#' noted: E14 already reads it.
+#'
+#' The mean change of a trial of two groups is often a model's (a least-squares mean, adjusted for the
+#' baseline). The SE, interval and p-value of such a change are those of a residual SD
+#' s1 sqrt(1 - rho^2), always below the SD of the change: as in .flag_two_group_row_r(), a too small SD
+#' of the change is named from these statistics only below the residual SD at the largest correlation
+#' the band admits.
+#' @param raw_data,row_idx_map the input data and the row of it for each result row
+#' @param crude_row the rows of the crude scope
+#' @param r_entered list(exp, nexp), TRUE where the user entered the correlation of the group
+#' @param r_row_range,tol the band, and the distance at which an entered correlation is the row's own
+#' @param cs_read list(exp, nexp) of list(rows, cs): the change statistics the caller already read
+#' @return list of character vectors, one per result row
+#' @noRd
+.flag_group_row_r <- function(raw_data, row_idx_map, crude_row, r_entered = NULL,
+                              r_row_range = c(0, 0.99), tol = 0.03, cs_read = NULL) {
+  n <- length(row_idx_map)
+  out <- rep(list(character(0)), n)
+  if (!n || is.null(raw_data)) return(out)
+  num <- function(nm) if (nm %in% colnames(raw_data)) suppressWarnings(as.numeric(as.character(raw_data[[nm]])))[row_idx_map] else rep(NA_real_, n)
+  sig3 <- function(v) format(signif(v, 3), trim = TRUE, scientific = FALSE)
+  sds <- NULL
+  for (g in c("exp", "nexp")) {
+    n_g <- num(paste0("n_", g))
+    has_stat <- Reduce(`|`, lapply(paste0(c("mean_change_sd_", "mean_change_se_", "mean_change_ci_lo_", "mean_change_pval_", "paired_t_",
+                                            "paired_f_", "paired_t_pval_", "paired_f_pval_", "paired_d_", "paired_g_"), g),
+                                   function(nm) is.finite(num(nm))))
+    cs <- .change_stats_rows(cs_read[[g]], which(has_stat & crude_row & !is.na(row_idx_map)), raw_data, row_idx_map, n_g,
+                             num(paste0("mean_pre_", g)), num(paste0("mean_", g)), g)
+    if (is.null(cs) || !any(cs$present)) next
+    if (is.null(sds)) sds <- .pre_post_mixed_dispersion(raw_data, arms = c("exp", "nexp"), all_rows = TRUE)$sd
+    s0 <- sds[[paste0("pre_", g)]][row_idx_map]; s1 <- sds[[paste0("post_", g)]][row_idx_map]
+    pad <- .within_sd_pad(raw_data, row_idx_map, n_g, arm = g)
+    rr <- .within_row_r(cs, s0, s1, pad$pre, pad$post)
+    r_in <- num(paste0("r_pre_post_", g))
+    ent <- if (is.null(r_entered[[g]])) rep(FALSE, n) else r_entered[[g]] %in% TRUE
+    who <- if (g == "exp") "exposed group" else "non-exposed group"
+    for (i in which(crude_row & rowSums(rr$judged) > 0)) {
+      zq <- if (isTRUE(n_g[i] > 3)) stats::qnorm(0.999) / sqrt(n_g[i] - 3) else Inf
+      b_lo <- tanh(atanh(r_row_range[1]) - zq); b_hi <- tanh(atanh(r_row_range[2]) + zq)
+      # an SE, an interval or a p-value a model of this group can give (see above)
+      model_ok <- function(k) cs$stat[k] %in% c("chg_se", "chg_ci", "chg_p") &&
+        !(cs$sdc_hi[i, k] < s1[i] * sqrt(1 - b_hi^2))
+      bad <- which(rr$too_large[i, ] | (rr$too_small[i, ] & !vapply(seq_along(cs$stat), model_ok, NA)))
+      if (length(bad)) {
+        k <- bad[1]; val <- cs$sdc[i, k]
+        sdc_txt <- if (rr$too_small[i, k]) {
+          if (cs$open[i, k] %in% TRUE || cs$sdc_hi[i, k] > 1.05 * val) paste0("at most ", sig3(cs$sdc_hi[i, k])) else sig3(val)
+        } else if (cs$sdc_lo[i, k] < 0.95 * val) paste0("at least ", sig3(cs$sdc_lo[i, k])) else sig3(val)
+        out[[i]] <- c(out[[i]], paste0(
+          "[DISCORDANT] Change statistic not compatible with the pre/post SDs of the ", who, ": ", cs$label[k],
+          if (identical(cs$stat[k], "chg_sd")) " is " else " gives an SD of the change of ", sdc_txt,
+          ", where pre and post SDs of ", sig3(s0[i]), " and ", sig3(s1[i]), " allow ", sig3(abs(s0[i] - s1[i])),
+          " to ", sig3(s0[i] + s1[i]), " for any pre-post correlation",
+          if (is.finite(rr$r[i, k])) paste0(" (implied correlation ", sprintf("%.2f", round(rr$r[i, k], 2) + 0), ")") else "",
+          " - check whether an SE was entered as an SD, whether the statistic or the SDs belong to another ",
+          "outcome or time point, and the size of the group"))
+        next
+      }
+      k <- rr$prim[i]
+      if (is.na(k)) next
+      below <- rr$r_row_hi[i] < b_lo
+      above <- rr$r_row_lo[i] > b_hi && !model_ok(k)
+      # the note: a correlation above the upper limit of the range itself, which no user entered
+      high <- !below && !above && rr$r_row[i] > r_row_range[2] && !model_ok(k) &&
+        !(ent[i] && is.finite(r_in[i]) && r_in[i] >= rr$r_row_lo[i] - tol)
+      if (!below && !above && !high) next
+      adv <- .r_advice_txt(rr$r_row[i], rr$r_row_lo[i], rr$r_row_hi[i])
+      r_txt <- if (!is.na(adv)) adv else paste0(if (rr$r_row[i] > 0) "1" else "-1",
+                                                " (reached only within the rounding of the printed values)")
+      head <- paste0("Pre-post correlation of ", r_txt, " in the ", who, ", from its own data (pre/post SDs and ",
+                     cs$label[k], ")")
+      out[[i]] <- c(out[[i]], if (high) paste0(
+        "[INFO] ", head, ": at the upper limit of 'r_row_range' (", format(r_row_range[2], trim = TRUE),
+        ") or above, which a sample of ", sig3(n_g[i]), " can give - usual for a measure such as body weight, rare for a ",
+        "questionnaire: check the statistic and the SDs",
+        if (!is.na(adv)) paste0(". r_pre_post_", g, " = ", adv, " passes this correlation to the calculation") else ""
+      ) else paste0(
+        "[UNUSUAL] ", head, ": possible, but ", if (below) "below" else "above", " what a sample of ", sig3(n_g[i]),
+        " gives for a true correlation of ",
+        if (below) paste0(format(r_row_range[1], trim = TRUE), " or more - check whether the statistic or the SDs belong ",
+                          "to another outcome or time point, and whether an SE was entered as an SD") else
+          paste0(format(r_row_range[2], trim = TRUE), " or less - check whether the SE of the change was entered as its ",
+                 "SD, and whether the statistic belongs to another outcome or time point")))
+    }
   }
   out
 }

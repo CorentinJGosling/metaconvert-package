@@ -14793,6 +14793,9 @@
   # a group's entered change that is not the difference of its pre/post means, under morris_dz (cD-02)
   f_chg14 <- vector("list", n)
   for (i in seq_len(n)) f_chg14[[i]] <- character(0)
+  # the change statistics E14 reads, per group: list(rows, cs) as .within_change_stats() gave them,
+  # taken again by .flag_group_row_r() so that no row is read twice for one group
+  cs_read14 <- list(exp = list(), nexp = list())
   if (measure %in% c("d", "g", "md", "r", "z", "logor") && !is.null(route_es) && n > 0L &&
       !is.null(e_min_info) && !is.null(e_max_info)) {
     sc_all <- if (is.null(es_order)) names(route_es) else
@@ -14938,6 +14941,7 @@
         if (!is.null(n_rc)) n_a <- ifelse(is.finite(n_rc), n_rc, n_a)
         cs_a <- .within_change_stats(raw_data, idx_w, n_a, rw(paste0("mean_pre_", arm)),
                                      rw(paste0("mean_", arm)), arm = arm)
+        cs_read14[[arm]] <<- c(cs_read14[[arm]], list(list(rows = w_dz, cs = cs_a)))
         pad_a <- .within_sd_pad(raw_data, idx_w, n_pp, arm = arm)
         rr_a <- .within_row_r(cs_a, sd_dz[[paste0("pre_", arm)]][idx_w],
                               sd_dz[[paste0("post_", arm)]][idx_w], pad_a$pre, pad_a$post)
@@ -15217,6 +15221,7 @@
         if (!is.null(n_rc)) n_a <- ifelse(is.finite(n_rc), n_rc, n_a)
         pre_a <- rw_cd(paste0("mean_pre_", arm)); post_a <- rw_cd(paste0("mean_", arm))
         cs_cd <- .within_change_stats(raw_data, idx_cd, n_a, pre_a, post_a, arm = arm)
+        cs_read14[[arm]] <- c(cs_read14[[arm]], list(list(rows = w_cd, cs = cs_cd)))
         m_cd <- .change_off_msgs(cs_cd, pre_a, post_a, rw_cd(paste0("mean_change_", arm)), arm,
                                  se0 = sd_cd[[paste0("pre_", arm)]][idx_cd] / sqrt(n_a))
         for (h in which(!is.na(m_cd))) f_chg14[[w_cd[h]]] <- c(f_chg14[[w_cd[h]]], m_cd[h])
@@ -15607,6 +15612,12 @@
     f_rowr2 <- .flag_two_group_row_r(raw_data, row_idx_map, crude2, r_used2, entered2, reads2,
                                      info_used = iu2, other_reads = other2,
                                      r_row_range = if (is.null(opts$r_row_range)) c(0, 0.99) else opts$r_row_range)
+    # and each group against its own pre/post SDs, with the statistic of its own change
+    f_grp2 <- .flag_group_row_r(raw_data, row_idx_map, crude2,
+                                r_entered = lapply(r_pre_post_entered[c("exp", "nexp")], function(v) v[row_idx_map]),
+                                r_row_range = if (is.null(opts$r_row_range)) c(0, 0.99) else opts$r_row_range,
+                                cs_read = cs_read14)
+    f_rowr2 <- Map(c, f_grp2, f_rowr2)
   }
 
   # E4: Cross-row NNT type mixing (risk-based vs rate-based), scoped WITHIN group_key

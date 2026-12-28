@@ -351,7 +351,12 @@ computed from that statistic, and is only noted
 For a row of two groups that reports the pre and post SDs of both groups and a
 statistic that compares their changes, one correlation is computed for the two
 groups. A statistic that no correlation can produce, and a correlation outside what
-\code{r_row_range} allows, are flagged in the same way
+\code{r_row_range} allows, are flagged in the same way.
+
+Each of the two groups is also checked on its own when the row gives a statistic of its
+change (a paired t or F, their p-values, a within-group d or g, or a mean change with
+its SD, SE, CI or p-value). The message names the group. A correlation at the upper
+limit of \code{r_row_range} or above, but possible at that sample size, is only noted
 }
 
 }

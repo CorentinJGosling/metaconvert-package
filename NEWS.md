@@ -1,3 +1,6 @@
+# metaConvert (development version)
+- Checked each group's change statistic against its own pre/post SDs under d, g and md
+
 # metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs
 - Flagged signs opposing most of a pool, sparing sign conventions and tables without events
