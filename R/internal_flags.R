@@ -9432,8 +9432,9 @@
 #' @param r_floor numeric vector (d / g), the pre-post correlation of a row whose route
 #'   builds its SE with it (two-group pre/post, mean-change and paired routes; NA
 #'   elsewhere): F1's floor is scaled by sqrt(2 (1 - r)) there, as for dw / gw
-#' @param two_group_user logical vector (d / g), TRUE where the row is a d or g the user
-#'   entered in the crude scope (F5 reads only those rows; NULL = none)
+#' @param two_group_user logical vector (d / g), TRUE where the value is a d or g the user
+#'   entered in the crude scope (F5 reads only those rows; NULL = none). An entered value that
+#'   is not the estimate of its row is read in a second call
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_se_sample_size <- function(es, se, measure, n_total, info_used = NULL,
@@ -14033,6 +14034,25 @@
                               within_lead = within_lead,
                               two_lead = two_lead, r_floor = r_floor,
                               two_group_user = f5_user)
+  # F5 on a d or g the user entered beside the method that gives the estimate of the row (es_selected =
+  # "hierarchy" with user_input_crude lower down): its interval is checked, and the estimate stays the one calculated
+  user_r5 <- route_es[["user_input_crude"]]
+  if (!is.null(f5_user) && !identical(suffix, "_adjusted") && !is.null(user_r5) && "user_es_crude" %in% colnames(raw_data)) {
+    rv5 <- function(nm) if (is.null(user_r5[[nm]])) rep(NA_real_, n) else suppressWarnings(as.numeric(as.character(user_r5[[nm]])))[row_idx_map]
+    ue5 <- rv5("value"); us5 <- rv5("se_value")
+    crude5 <- if ("adjusted_input" %in% colnames(res)) !(res$adjusted_input %in% TRUE) else rep(TRUE, n)
+    w5 <- which(crude5 & !(as.character(info_used) %in% "user_input_crude") & is.finite(ue5) & is.finite(us5) & us5 > 0)
+    if (length(w5) && "user_es_original_measure_crude" %in% colnames(raw_data)) {
+      t5 <- .user_normalise_type(raw_data$user_es_original_measure_crude[row_idx_map[w5]])
+      w5 <- w5[t5$blank | t5$type %in% c("d", "g")]
+    }
+    if (length(w5)) {
+      sz5 <- function(nm) if (nm %in% colnames(raw_data)) suppressWarnings(as.numeric(raw_data[[nm]]))[row_idx_map[w5]] else rep(NA_real_, length(w5))
+      m5 <- .flag_se_sample_size(ue5[w5], us5[w5], measure, n_total[w5], rep("user_input_crude", length(w5)),
+                                 n_exp = sz5("n_exp"), n_nexp = sz5("n_nexp"), opts = opts, two_group_user = rep(TRUE, length(w5)))
+      for (k in seq_along(w5)) f_f[[w5[k]]] <- c(f_f[[w5[k]]], grep("minimum for two independent groups", m5[[k]], value = TRUE, fixed = TRUE))
+    }
+  }
   # D: the large SE of a table without any event is that of its continuity correction, fixed by
   # the group sizes (the calibration of 2026-12-12, R/internal_flags_pools.R)
   for (i in which(zero_table_row)) {

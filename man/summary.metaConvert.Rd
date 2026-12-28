@@ -181,10 +181,15 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
    \code{alpha_max}, \code{icc_max}, \code{omega_max} \tab 0.99 \tab A larger coefficient is flagged as near-perfect \cr
    \code{se_event_floor} \tab \code{TRUE} \tab Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its number of events allows \cr
    \code{se_event_floor_margin}, \code{se_event_floor_min_events}, \code{se_event_floor_min_n} \tab 0.75, 10, 20 \tab Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check \cr
-   \code{se_two_group_floor} \tab \code{TRUE} \tab Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow \cr
+   \code{se_two_group_floor} \tab \code{TRUE} \tab Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow, also when another method gives the estimate of the row \cr
    \code{se_two_group_floor_margin}, \code{se_two_group_floor_info} \tab 0.6, 0.8 \tab Shares of that smallest SE below which the row is flagged and below which it gets a note \cr
 }
 
+
+To check the interval printed beside a d or g without using the value itself, enter
+both in the \verb{user_*_crude} columns and call \code{\link[=convert_df]{convert_df()}} with
+\code{es_selected = "hierarchy"} and \code{user_input_crude} at the end of \code{hierarchy}. The
+effect size is then calculated from the other data of the row.
 }
 
 \subsection{Agreement between the methods of one row}{\tabular{lll}{

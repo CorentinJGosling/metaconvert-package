@@ -4,6 +4,7 @@
 - Adjusted statistics left unused because cov_outcome_r is missing are now named in the flags
 - Added cov_ancova_f and cov_ancova_t, which give cov_outcome_r from a covariate's own F or t
 - Added flag_options outcome_id, which finds a line copied between two outcomes of one study
+- Checked the SE of an entered d or g when another method gives the estimate
 
 # metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs

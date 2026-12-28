@@ -229,8 +229,13 @@
 #' | `alpha_max`, `icc_max`, `omega_max` | 0.99 | A larger coefficient is flagged as near-perfect |
 #' | `se_event_floor` | `TRUE` | Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its number of events allows |
 #' | `se_event_floor_margin`, `se_event_floor_min_events`, `se_event_floor_min_n` | 0.75, 10, 20 | Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check |
-#' | `se_two_group_floor` | `TRUE` | Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow |
+#' | `se_two_group_floor` | `TRUE` | Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow, also when another method gives the estimate of the row |
 #' | `se_two_group_floor_margin`, `se_two_group_floor_info` | 0.6, 0.8 | Shares of that smallest SE below which the row is flagged and below which it gets a note |
+#'
+#' To check the interval printed beside a d or g without using the value itself, enter
+#' both in the `user_*_crude` columns and call [convert_df()] with
+#' `es_selected = "hierarchy"` and `user_input_crude` at the end of `hierarchy`. The
+#' effect size is then calculated from the other data of the row.
 #'
 #' ### Agreement between the methods of one row
 #'
