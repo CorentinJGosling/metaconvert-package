@@ -258,3 +258,160 @@
   Map(c, .flag_ancova_f(x, tm, o$ancova_f_r_range, o$ancova_f_hi_mult, o$ancova_f_lo_mult, o$ancova_f_min, o$ancova_f_lo_min),
       .flag_ancova_direction(x, tm, o$ancova_f_r_range))
 }
+
+#' The adjusted statistics of each row that give a t whatever the correlation with the covariate
+#'
+#' An F, a t, an exact p-value, a partial eta-squared, an adjusted difference with its SE or CI, and two
+#' adjusted means with theirs. Each is the adjusted difference over its standard error, in which the factor
+#' sqrt(1 - r^2) of the residual SD cancels, so they are compared without cov_outcome_r. `lo` and `up`: what
+#' the printed decimals leave open. `means`: read from the SEs of the two adjusted means, which a model
+#' with more than two groups or several time points does not combine into the SE of the difference.
+#' @param x the rows of the input data
+#' @return a list of data.frame(col, t, lo, up, means, txt), one per row, in order of precision
+#' @noRd
+.ancova_t_values <- function(x) {
+  n <- nrow(x)
+  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
+  n1 <- num("n_exp"); n2 <- num("n_nexp"); q <- num("n_cov_ancova")
+  df <- n1 + n2 - 2 - ifelse(is.finite(q) & q > 0, q, 1)
+  df <- ifelse(is.finite(df) & df >= 1, df, NA_real_)
+  rows <- list()
+  add <- function(col, t, lo, up, txt, means = FALSE) {
+    rows[[length(rows) + 1L]] <<- data.frame(row = seq_len(n), col = col, t = t, lo = lo, up = up, means = means, txt = txt)
+  }
+  show <- function(nm, v, tail = "") paste0("'", nm, "' = ", vapply(v, function(z) format(z, digits = 7), character(1)), tail)
+  ratio <- function(col, est, se, pe, ps, txt, means = FALSE) {
+    a <- abs(est); se <- .positive_or_na(se)
+    add(col, a / se, pmax(a - pe, 0) / (se + ps), ifelse(se > ps, (a + pe) / (se - ps), Inf), txt, means)
+  }
+  f <- num("ancova_f"); f[f %in% f[is.finite(f) & f < 0]] <- NA; pf <- .print_pad_vec(f)
+  add("ancova_f", sqrt(f), sqrt(pmax(f - pf, 0)), sqrt(f + pf), show("ancova_f", f))
+  tt <- num("ancova_t"); pt <- .print_pad_vec(tt)
+  add("ancova_t", abs(tt), pmax(abs(tt) - pt, 0), abs(tt) + pt, show("ancova_t", tt))
+  e <- num("etasq_adj"); e[!is.finite(e) | e < 0 | e >= 1] <- NA; pe <- .print_pad_vec(e)
+  te <- function(v) sqrt(pmax(v, 0) * df / (1 - pmin(v, 1)))
+  add("etasq_adj", te(e), te(e - pe), te(e + pe), show("etasq_adj", e))
+  # two SEs at most are read from an interval: that of its own degrees of freedom
+  half <- function(lo, up, d) (up - lo) / (2 * stats::qt(0.975, ifelse(is.finite(d) & d >= 1, d, NA_real_)))
+  pad2 <- function(lo, up) (.print_pad_vec(lo) + .print_pad_vec(up)) / (2 * 1.96)
+  md <- num("ancova_md"); pmd <- .print_pad_vec(md); se <- num("ancova_md_se")
+  ratio("ancova_md", md, se, pmd, .print_pad_vec(se), show("ancova_md", md, " with its SE"))
+  lo <- num("ancova_md_ci_lo"); up <- num("ancova_md_ci_up")
+  ratio("ancova_md", ifelse(is.finite(se), NA_real_, md), half(lo, up, df), pmd, pad2(lo, up), show("ancova_md", md, " with its CI"))
+  p_t <- function(v) { z <- rep(NA_real_, n); k <- which(is.finite(v) & is.finite(df))
+    z[k] <- stats::qt(pmin(pmax(v[k], 0), 1) / 2, df[k], lower.tail = FALSE); z }
+  for (cc in c("ancova_f_pval", "ancova_t_pval", "ancova_md_pval")) {
+    p <- num(cc); p[!is.finite(p) | p <= 0 | p >= 1 | .pval_is_bound(p)] <- NA; pp <- .print_pad_vec(p)
+    add(cc, p_t(p), p_t(p + pp), p_t(p - pp), show(cc, p))
+  }
+  a1 <- num("ancova_mean_exp"); a2 <- num("ancova_mean_nexp"); m <- a1 - a2
+  pm <- .print_pad_vec(a1) + .print_pad_vec(a2)
+  s1 <- num("ancova_mean_se_exp"); s2 <- num("ancova_mean_se_nexp")
+  c1 <- half(num("ancova_mean_ci_lo_exp"), num("ancova_mean_ci_up_exp"), n1 - 1)
+  c2 <- half(num("ancova_mean_ci_lo_nexp"), num("ancova_mean_ci_up_nexp"), n2 - 1)
+  by_se <- is.finite(s1) & is.finite(s2)
+  ratio("ancova_mean_exp", m, ifelse(by_se, sqrt(s1^2 + s2^2), sqrt(c1^2 + c2^2)), pm,
+        ifelse(by_se, .print_pad_vec(s1) + .print_pad_vec(s2), 0),
+        paste0("the adjusted means with their ", ifelse(by_se, "SEs", "CIs")), means = TRUE)
+  all <- do.call(rbind, rows)
+  all <- all[is.finite(all$t), , drop = FALSE]
+  split(all, factor(all$row, levels = seq_len(n)))
+}
+
+#' The adjusted statistics of a row without 'cov_outcome_r'
+#'
+#' Without the correlation between the covariate(s) and the outcome no adjusted effect size is computed, and
+#' nothing said so. An [INFO] names the statistics the correlation would open. Two statistics are compared
+#' without choosing a correlation: those of .ancova_t_values() between themselves, on their d at r = 0 with
+#' the rule of the estimates of a row (0.1 SD at least and an overlap of the intervals under
+#' 85%, and 10% at least), and an adjusted d, d = t sqrt(1 / n1 + 1 / n2) sqrt(1 - r^2), against them: at a correlation of 0 to
+#' 0.99 that makes them agree the note gives it, elsewhere the row is [DISCORDANT]. Beside two adjusted means
+#' only a ratio of two is reported (their SEs do not make that of the difference in every model).
+#'
+#' Written by convert_df() after the routes, which say whether the row has an adjusted effect size.
+#' @param x the input data, as the routes read them
+#' @param measure the measure requested
+#' @param has_adj per row, whether an adjusted route gives this measure
+#' @param issues the messages of the input checks so far
+#' @param opts the flag_options (overlap_min, overlap_min_diff_smd)
+#' @return list of character vectors, one per row
+#' @noRd
+.ancova_unused_notes <- function(x, measure, has_adj, issues, opts = list()) {
+  n <- nrow(x)
+  out <- rep(list(character(0)), n)
+  has <- function(nm) if (nm %in% colnames(x)) !is.na(x[[nm]]) else rep(FALSE, n)
+  if (!measure %in% c(.change_t_measures(), "or") || !n) return(out)
+  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
+  n1 <- num("n_exp"); n2 <- num("n_nexp")
+  sizes <- is.finite(n1) & is.finite(n2) & n1 >= 2 & n2 >= 2
+  means2 <- has("ancova_mean_exp") & has("ancova_mean_nexp")
+  mean_disp <- (has("ancova_mean_se_exp") & has("ancova_mean_se_nexp")) | (has("ancova_mean_ci_lo_exp") & has("ancova_mean_ci_lo_nexp"))
+  raw_sd <- means2 & has("mean_sd_pooled")
+  opens <- if (measure == "md") list(ancova_mean_exp = raw_sd) else list(
+    ancova_f = has("ancova_f"), ancova_t = has("ancova_t"), ancova_f_pval = has("ancova_f_pval"),
+    ancova_t_pval = has("ancova_t_pval"), etasq_adj = has("etasq_adj"), cohen_d_adj = has("cohen_d_adj"),
+    ancova_md = has("ancova_md") & (has("ancova_md_se") | has("ancova_md_ci_lo") | has("ancova_md_pval")),
+    ancova_mean_exp = means2 & (mean_disp | raw_sd),
+    plot_ancova_mean_exp = has("plot_ancova_mean_exp") & has("plot_ancova_mean_nexp"))
+  no_r <- !has("cov_outcome_r") & sizes
+  on <- which(no_r & Reduce(`|`, opens))
+  if (!length(on)) return(out)
+  o_min <- if (is.numeric(opts$overlap_min)) opts$overlap_min else .default_flag_options()$overlap_min
+  o_dif <- if (is.numeric(opts$overlap_min_diff_smd)) opts$overlap_min_diff_smd else .default_flag_options()$overlap_min_diff_smd
+  # two d of one row, `k` the SE of a d of 0: TRUE where the checks of the estimates would report them
+  apart <- function(gap, k) gap >= o_dif && (2 * 1.96 * k - gap) / (2 * 1.96 * k + gap) < o_min
+  tv <- if (measure == "md") NULL else .ancova_t_values(x[on, , drop = FALSE])
+  da <- abs(num("cohen_d_adj")); pd <- .print_pad_vec(da)
+  num2 <- function(v) format(signif(v, 2), trim = TRUE, scientific = FALSE)
+  for (j in seq_along(on)) {
+    i <- on[j]
+    agree <- ""
+    v <- tv[[j]]
+    k <- sqrt(1 / n1[i] + 1 / n2[i])
+    if (!is.null(v) && nrow(v) > 1L) {
+      # the pair furthest apart, among those the rounding does not explain
+      best <- 0; pair <- NULL
+      for (a in seq_len(nrow(v) - 1L)) for (b in (a + 1L):nrow(v)) {
+        gap <- max(v$lo[a] - v$up[b], v$lo[b] - v$up[a], 0)
+        # (a partial eta-squared or a p-value read with other degrees of freedom stays under 10%)
+        if (!apart(gap * k, k) || gap < 0.1 * max(v$t[a], v$t[b])) next
+        if ((v$means[a] || v$means[b]) && max(v$t[a], v$t[b]) < 2 * min(v$t[a], v$t[b])) next
+        if (gap > best) { best <- gap; pair <- c(a, b) }
+      }
+      if (length(pair)) out[[i]] <- c(out[[i]], paste0(
+        "[DISCORDANT] Adjusted statistics that do not go together ('", v$col[pair[1]], "'): ", v$txt[pair[1]], " and ", v$txt[pair[2]],
+        " give a t of ", sprintf("%.2f", v$t[pair[1]]), " and ", sprintf("%.2f", v$t[pair[2]]),
+        ", and no correlation with the covariate reconciles them, since it cancels between them - check that they are of the same ",
+        "comparison and time point, the group sizes, and whether an SD was entered as an SE"))
+      if (length(pair)) v <- v[0, , drop = FALSE]
+    }
+    if (!is.null(v) && nrow(v) && is.finite(da[i]) && da[i] > 0) {
+      w <- which(!v$means)[1]; if (is.na(w)) w <- 1L
+      top <- v$t[w] * k
+      if (apart(da[i] - pd[i] - v$up[w] * k, k)) {
+        out[[i]] <- c(out[[i]], paste0(
+          "[DISCORDANT] Adjusted statistics that do not go together ('cohen_d_adj'): no correlation with the covariate reconciles ",
+          "'cohen_d_adj' = ", format(num("cohen_d_adj")[i], digits = 7), " with ", v$txt[w], ", which gives a d of ", num2(top),
+          " at most - check both, and whether the d is that of the change or of the baseline-adjusted comparison"))
+      } else if (apart(v$lo[w] * k * sqrt(1 - 0.99^2) - da[i] - pd[i], k)) {
+        out[[i]] <- c(out[[i]], paste0(
+          "[DISCORDANT] Adjusted statistics that do not go together ('cohen_d_adj'): no correlation with the covariate up to 0.99 ",
+          "reconciles 'cohen_d_adj' = ", format(num("cohen_d_adj")[i], digits = 7), " with ", v$txt[w], ", which gives a d of ", num2(top),
+          " at a correlation of 0 and of ", num2(top * sqrt(1 - 0.99^2)), " at 0.99 - check both"))
+      } else {
+        r <- sqrt(max(0, 1 - (da[i] / top)^2))
+        agree <- if (!is.finite(r) || da[i] > 0.97 * top) {
+          paste0(" - 'cohen_d_adj' is what '", v$col[w], "' gives at a correlation of 0: it was probably divided by the residual SD ",
+                 "or computed from the test, and says nothing of the correlation")
+        } else paste0(" - 'cohen_d_adj' and '", v$col[w], "' agree at a correlation of ", format(round(r, 3), trim = TRUE),
+                      " if the d is divided by the unadjusted SD, to check in the report")
+      }
+    }
+    if (has_adj[i] || grepl("ANCOVA residual SD provided", issues[i], fixed = TRUE)) next
+    cols <- names(opens)[vapply(opens, function(z) z[i], logical(1))]
+    out[[i]] <- c(paste0(
+      "[INFO] 'cov_outcome_r' is missing: no adjusted effect size is computed from ", paste0("'", cols, "'", collapse = ", "),
+      ". Enter the within-group correlation between the covariate(s) and the outcome", agree), out[[i]])
+  }
+  out
+}

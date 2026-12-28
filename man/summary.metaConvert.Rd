@@ -315,6 +315,21 @@ when \code{cov_outcome_r} is known. Its standard error is first brought back to 
 of the crude one.
 }
 
+\subsection{Adjusted results without \code{cov_outcome_r}}{
+
+No adjusted effect size is computed from an F, a t, a p-value, a partial eta-squared, an
+adjusted difference or an adjusted d without \code{cov_outcome_r}, the within-group correlation
+between the covariates and the outcome. A note names the statistics left unused. No
+correlation is assumed.
+
+Two such statistics in one row are still compared. The correlation cancels between an
+F, a t, a p-value, a partial eta-squared and a difference with its SE or CI, and a gap
+between them is flagged. An adjusted d divided by the unadjusted SD depends on the
+correlation. The note gives the correlation at which it agrees with the other
+statistic, for you to check in the report, and the row is flagged when no correlation
+from 0 to 0.99 reconciles them.
+}
+
 \subsection{Within-group effects entered by the user}{
 
 A within-group effect (dw, gw, mdw) entered in \code{user_es_crude} beside the pre/post

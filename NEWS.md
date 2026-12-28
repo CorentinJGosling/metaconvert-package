@@ -1,6 +1,7 @@
 # metaConvert (development version)
 - Checked each group's change statistic against its own pre/post SDs under d, g and md
 - Checked the F and the direction of an ANCOVA against the means of its row
+- Adjusted statistics left unused because cov_outcome_r is missing are now named in the flags
 
 # metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs
