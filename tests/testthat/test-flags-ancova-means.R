@@ -183,7 +183,7 @@ test_that("the limits are options of convert_df()", {
 })
 
 # ---- the direction ----
-.am_dir <- "^\\[DISCORDANT\\] Direction of the adjusted result"
+.am_dir <- "^\\[(UNUSUAL|DISCORDANT)\\] Direction of the adjusted result"
 
 test_that("an F read in the direction the means exclude is named with its reverse column", {
   # study 2: the exposed group is lower at any correlation, an F has no sign and is read as positive
@@ -228,6 +228,55 @@ test_that("a direction the means do not settle raises nothing", {
   expect_length(grep(.am_dir, .am_flags(transform(e, ancova_md = 0.3, ancova_md_se = 1.2))[[1]]), 0)
   # a small F says little of its direction
   expect_length(grep(.am_dir, .am_flags(transform(.am_2, ancova_f = 0.4, reverse_ancova_f = FALSE))[[1]]), 0)
+})
+
+test_that("other covariates than the baseline score can turn the direction over: unusual, and named", {
+  d <- .am_2; d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
+  d <- transform(d, ancova_md = 5.6, ancova_md_se = 1.2)
+  dir <- function(x) grep(.am_dir, .am_flags(x)[[1]], value = TRUE)
+  h <- dir(transform(d, n_cov_ancova = 1))
+  expect_match(h, "^\\[DISCORDANT\\]")
+  expect_no_match(h, "other covariates")
+  expect_match(dir(d), "^\\[UNUSUAL\\] .*With no error, other covariates than the baseline score give this .*\\(then fill 'n_cov_ancova'\\)")
+  expect_match(dir(transform(d, n_cov_ancova = 3)), "^\\[UNUSUAL\\] .*the 3 covariates of 'n_cov_ancova' give this when the groups differ on them")
+  # an F has the same two levels
+  f <- transform(.am_2, ancova_f = 40, reverse_ancova_f = FALSE)
+  expect_match(dir(transform(f, n_cov_ancova = 1)), "^\\[DISCORDANT\\]")
+  expect_match(dir(transform(f, n_cov_ancova = 2)), "^\\[UNUSUAL\\] .*the 2 covariates")
+})
+
+test_that("a difference smaller than its SE says nothing of its direction", {
+  d <- .am_2; d$ancova_f <- NULL; d$reverse_ancova_f <- NULL; d$n_cov_ancova <- 1
+  dir <- function(...) length(grep(.am_dir, metaConvert:::.flag_ancova_rows(transform(d, ...))[[1]]))
+  # above, then below its SE: with the SE, the CI, the p-value and the residual SD of the difference
+  expect_identical(c(dir(ancova_md = 1.5, ancova_md_se = 1.2), dir(ancova_md = 1.15, ancova_md_se = 1.42)), 1:0)
+  expect_identical(c(dir(ancova_md = 1.5, ancova_md_ci_lo = -0.9, ancova_md_ci_up = 3.9),
+                     dir(ancova_md = 1.5, ancova_md_ci_lo = -2.5, ancova_md_ci_up = 5.5)), 1:0)
+  expect_identical(c(dir(ancova_md = 1.5, ancova_md_pval = 0.2), dir(ancova_md = 1.5, ancova_md_pval = 0.5)), 1:0)
+  expect_identical(c(dir(ancova_md = 1.5, ancova_md_sd = 5), dir(ancova_md = 1.5, ancova_md_sd = 7)), 1:0)
+  # two adjusted means with theirs
+  m <- function(...) dir(ancova_mean_exp = 45.5, ancova_mean_nexp = 44, ...)
+  expect_identical(c(m(ancova_mean_se_exp = 0.8, ancova_mean_se_nexp = 0.8), m(ancova_mean_se_exp = 1.2, ancova_mean_se_nexp = 1.2)), 1:0)
+  expect_identical(c(m(ancova_mean_sd_exp = 5, ancova_mean_sd_nexp = 5), m(ancova_mean_sd_exp = 7, ancova_mean_sd_nexp = 7)), 1:0)
+  # without its SE, the size of the difference decides, as before
+  expect_identical(c(dir(ancova_md = 1.5), dir(ancova_md = 0.3)), 1:0)
+})
+
+test_that("a correct model with several covariates is never discordant", {
+  set.seed(41)
+  rows <- do.call(rbind, lapply(1:300, function(k) {
+    n <- sample(8:40, 2, replace = TRUE); N <- sum(n); g <- rep(1:0, n); a <- g == 1
+    b <- 50 + 10 * stats::rnorm(N); X <- matrix(stats::rnorm(2 * N), N) + 0.8 * g
+    y <- 20 + 0.6 * b + 10 * c(X %*% stats::runif(2, -1, 1)) + 6 * stats::rnorm(N) + sample(c(-3, 0, 3), 1) * g
+    co <- summary(stats::lm(y ~ g + b + X))$coefficients["g", ]
+    d <- do.call(.am_row, as.list(c(NA, n, round(c(mean(y[a]), stats::sd(y[a]), mean(y[!a]), stats::sd(y[!a]), mean(b[a]), stats::sd(b[a]),
+                                                   mean(b[!a]), stats::sd(b[!a])), 2))))
+    cbind(d, ancova_md = round(co[1], 2), ancova_md_se = round(co[2], 2), n_cov_ancova = sample(c(3, NA), 1))
+  }))
+  rows$ancova_f <- NULL; rows$reverse_ancova_f <- NULL
+  h <- unlist(metaConvert:::.flag_ancova_rows(rows))
+  expect_gt(sum(grepl(.am_dir, h)), 5)
+  expect_identical(sum(grepl("^\\[DISCORDANT\\] Direction", h)), 0L)
 })
 
 test_that("the messages go to the adjusted scope, and no estimate moves", {

@@ -171,7 +171,10 @@
 #' adjusted statistics are read as their routes read them: an F and a p-value have no sign and stand for a
 #' higher score in the exposed group unless their reverse column is TRUE, a t, a difference and two adjusted means
 #' have their own, and the means have 'reverse_means'. A statistic within one standard error of 0, or an
-#' adjusted difference under `min_d` SDs, says nothing of the direction.
+#' adjusted difference under `min_d` SDs or under its own SE, says nothing of the direction.
+#'
+#' With the baseline score as the only covariate the row is [DISCORDANT]. With several covariates, or an
+#' unknown number, it is [UNUSUAL]: the groups can differ on a covariate the row does not give.
 #' @noRd
 .flag_ancova_direction <- function(x, tm = .ancova_row_terms(x), r_range = c(-0.20, 0.95), min_d = 0.1) {
   n <- nrow(x)
@@ -195,16 +198,28 @@
     z[k] <- stats::qt(p[k] / 2, df[k], lower.tail = FALSE); z }
   f <- num("ancova_f"); tt <- num("ancova_t"); md <- num("ancova_md")
   a1 <- num("ancova_mean_exp"); a2 <- num("ancova_mean_nexp")
+  # a difference below its SE has no direction to read; without its SE, its size decides
+  tv <- .ancova_t_table(x)
+  t_col <- function(cols) { v <- tv[tv$col %in% cols, , drop = FALSE]; v$t[match(seq_len(n), v$row)] }
+  t_md <- t_col(c("ancova_md", "ancova_md_sd")); t_md <- ifelse(is.finite(t_md), t_md, t_of_p(num("ancova_md_pval")))
+  t_am <- t_col(c("ancova_mean_exp", "ancova_mean_sd_exp", "ancova_mean_sd_pooled"))
+  above <- function(t) !is.finite(t) | t > 1
   unsigned <- list(ancova_f = f > 1, ancova_f_pval = t_of_p(num("ancova_f_pval")) > 1, ancova_t_pval = t_of_p(num("ancova_t_pval")) > 1)
   signed <- list(
     list(v = tt, ok = abs(tt) > 1, rv = "reverse_ancova_t", txt = function(i) paste0("'ancova_t' = ", format(tt[i], trim = TRUE))),
-    list(v = md, ok = abs(md) / tm$s1 > min_d, rv = "reverse_ancova_md", txt = function(i) paste0("'ancova_md' = ", format(md[i], trim = TRUE))),
-    list(v = a1 - a2, ok = abs(a1 - a2) / tm$s1 > min_d, rv = "reverse_ancova_means",
+    list(v = md, ok = abs(md) / tm$s1 > min_d & above(t_md), rv = "reverse_ancova_md", txt = function(i) paste0("'ancova_md' = ", format(md[i], trim = TRUE))),
+    list(v = a1 - a2, ok = abs(a1 - a2) / tm$s1 > min_d & above(t_am), rv = "reverse_ancova_means",
          txt = function(i) paste0("'ancova_mean_exp' - 'ancova_mean_nexp' = ", format(round(a1[i] - a2[i], 6), trim = TRUE))))
   for (i in which(is.finite(s_means))) {
     where <- paste0("the ", if (tm$pre_ok[i]) "baseline and endpoint means and SDs" else "endpoint means and SDs",
                     " of the row give a ", if (tm$d1[i] > 0) "higher" else "lower",
                     " score in the exposed group whatever the correlation with the covariate")
+    # covariates that differ between the groups can turn the direction over
+    q <- tm$n_cov[i]
+    sev <- if (is.finite(q) && q <= 1) "[DISCORDANT]" else "[UNUSUAL]"
+    others <- if (is.finite(q) && q <= 1) "" else if (is.finite(q)) {
+      paste0(". With no error, the ", format(q, trim = TRUE), " covariates of 'n_cov_ancova' give this when the groups differ on them")
+    } else ". With no error, other covariates than the baseline score give this when the groups differ on them (then fill 'n_cov_ancova')"
     no_sign <- names(unsigned)[vapply(names(unsigned), function(k) isTRUE(unsigned[[k]][i]) &&
                                         rev(paste0("reverse_", k))[i] != s_means[i], logical(1))]
     if (length(no_sign)) {
@@ -212,18 +227,18 @@
       cols <- function(pre) paste0("'", pre, no_sign, "'", collapse = " and ")
       up_read <- rev(paste0("reverse_", no_sign[1]))[i] > 0
       out[[i]] <- c(out[[i]], paste0(
-        "[DISCORDANT] Direction of the adjusted result: ", cols(""), if (many) " have" else " has", " no sign and ",
+        sev, " Direction of the adjusted result: ", cols(""), if (many) " have" else " has", " no sign and ",
         if (many) "are" else "is", " read as a ", if (up_read) "higher" else "lower", " score in the exposed group, where ", where,
         if (rev("reverse_means")[i] < 0) " (and 'reverse_means' reverses them)" else "",
-        " - set ", cols("reverse_"), " to ", if (up_read) "TRUE" else "FALSE", ", or check the means"))
+        " - set ", cols("reverse_"), " to ", if (up_read) "TRUE" else "FALSE", ", or check the means", others))
     }
     for (sg in signed) {
       if (!isTRUE(sg$ok[i]) || sign(sg$v[i]) * rev(sg$rv)[i] == s_means[i]) next
       out[[i]] <- c(out[[i]], paste0(
-        "[DISCORDANT] Direction of the adjusted result: ", sg$txt(i),
+        sev, " Direction of the adjusted result: ", sg$txt(i),
         if (rev(sg$rv)[i] < 0) paste0(" (reversed by '", sg$rv, "')") else "", ", where ", where,
         if (rev("reverse_means")[i] < 0) " (and 'reverse_means' reverses them)" else "",
-        " - check the sign, the labels of the two groups and '", sg$rv, "'"))
+        " - check the sign, the labels of the two groups and '", sg$rv, "'", others))
     }
   }
   out

@@ -539,10 +539,13 @@ contradicts \code{cov_outcome_r}, is discordant. The usual innocent causes are a
 covariate, several covariates, the F of the interaction or of time, and a mixed model.
 
 The direction is read too. An adjusted result is flagged when it goes in one direction
-and the means of its row go in the other at every correlation in the range. An F and a
-p-value have no sign, and stand for a higher score in the exposed group unless their
-\verb{reverse_*} column is TRUE. This check runs with \code{split_adjusted = TRUE}, under which
-adjusted and unadjusted estimates are not compared.
+and the means of its row go in the other at every correlation in the range. It is
+discordant with one covariate. With several, or a blank \code{n_cov_ancova}, it is unusual,
+because groups that differ on another covariate can give it without any error. A t below
+1, or a difference smaller than its SE, is not read. An F and a p-value have no sign, and
+stand for a higher score in the exposed group unless their \verb{reverse_*} column is TRUE.
+This check runs with \code{split_adjusted = TRUE}, under which adjusted and unadjusted
+estimates are not compared.
 
 The check of the F is not run with more than one covariate in \code{n_cov_ancova}, or with
 fewer than 3 participants in a group.
