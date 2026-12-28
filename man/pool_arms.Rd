@@ -99,6 +99,8 @@ size. They are set to \code{NA}
 rebuilds their uncertainty from the divided sample sizes
 \item A Hedges' g (\code{hedges_g}, \code{hedges_g_change}) is rescaled to keep the Cohen's d behind
 it, because its correction for small samples depends on the sample size
+\item The F or t of a covariate (\code{cov_ancova_f}, \code{cov_ancova_t}) is rescaled to keep the
+correlation it gives
 }
 }
 

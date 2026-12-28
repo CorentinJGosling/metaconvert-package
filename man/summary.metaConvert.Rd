@@ -328,6 +328,16 @@ between them is flagged. An adjusted d divided by the unadjusted SD depends on t
 correlation. The note gives the correlation at which it agrees with the other
 statistic, for you to check in the report, and the row is flagged when no correlation
 from 0 to 0.99 reconciles them.
+
+The note also gives the correlation that the SE of the adjusted difference implies, when
+the row has the unadjusted SDs at the end point. The SE of a mixed model or of a trial of
+more than two groups follows another formula, so this value is only shown.
+
+With a single covariate (\code{n_cov_ancova} = 1), the F or the t of the covariate itself gives
+the correlation exactly, r = t / sqrt(t^2 + n_exp + n_nexp - 3). Enter it in
+\code{cov_ancova_f} or \code{cov_ancova_t}. It fills a blank \code{cov_outcome_r}, and a note gives the
+value. An entered \code{cov_outcome_r} is always kept, and the row is flagged when the two
+differ enough to change the adjusted effect size by more than 10\%.
 }
 
 \subsection{Within-group effects entered by the user}{

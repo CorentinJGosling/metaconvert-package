@@ -947,7 +947,7 @@
     "time_exp", "time_nexp", "baseline_rate",
     # F statistics and counts that were missing here: a negative value reached sqrt()
     # or a df expression with no flag (AUDIT-2026-09-07)
-    "ancova_f", "paired_f_exp", "paired_f_nexp", "n_response_categories",
+    "ancova_f", "cov_ancova_f", "paired_f_exp", "paired_f_nexp", "n_response_categories",
     "n_covariates", "n_cov_ancova",
     # the F of the group by time interaction (its p-value is in .bounded_columns())
     "anova_f_change",
@@ -5395,6 +5395,19 @@
         }
       }
     }
+  }
+
+  # The within-group correlation of a single covariate from its own F or t, where cov_outcome_r is
+  # blank (R/internal_flags_ancova.R): filled in before the checks and the routes that read it,
+  # under the measures an ANCOVA gives
+  if (n > 0L && (is.na(.m_req) || .m_req %in% c(.change_t_measures(), "or")) &&
+      any(c("cov_ancova_f", "cov_ancova_t") %in% colnames(x))) {
+    cov_r <- .cov_r_from_statistic(x)
+    if (any(is.finite(cov_r$r))) {
+      if (!"cov_outcome_r" %in% colnames(x)) x$cov_outcome_r <- NA_real_
+      x$cov_outcome_r[is.finite(cov_r$r)] <- cov_r$r[is.finite(cov_r$r)]
+    }
+    for (i in which(lengths(cov_r$msg) > 0)) row_issues[[i]] <- c(row_issues[[i]], cov_r$msg[[i]])
   }
 
   # V22: ancova residual sd without cov_outcome_r; marginal back-transformation

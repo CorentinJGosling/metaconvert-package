@@ -73,6 +73,8 @@
 #'   rebuilds their uncertainty from the divided sample sizes
 #' - A Hedges' g (`hedges_g`, `hedges_g_change`) is rescaled to keep the Cohen's d behind
 #'   it, because its correction for small samples depends on the sample size
+#' - The F or t of a covariate (`cov_ancova_f`, `cov_ancova_t`) is rescaled to keep the
+#'   correlation it gives
 #'
 #' ## Arms reported as a median
 #'
@@ -617,7 +619,7 @@ pool_arms <- function(x,
     # ANCOVA
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md", "ancova_md_sd", "ancova_md_se", "ancova_md_ci_lo", "ancova_md_ci_up",
-    "ancova_md_pval",
+    "ancova_md_pval", "cov_ancova_f", "cov_ancova_t",
     # ratios and differences
     "or", "logor", "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up",
     "or_pval",
@@ -665,7 +667,7 @@ pool_arms <- function(x,
   unique(c(unlist(.pool_cols("exp"), use.names = FALSE),
            unlist(.pool_cols("nexp"), use.names = FALSE),
            "n_sample", "n_cases", "n_controls", "baseline_risk", "baseline_rate",
-           "n_cov_ancova", "hedges_g", "hedges_g_change"))
+           "n_cov_ancova", "cov_ancova_f", "cov_ancova_t", "hedges_g", "hedges_g_change"))
 }
 
 # These columns read as convert_df() reads them (.check_data()): a factor by its labels, the
@@ -2467,6 +2469,15 @@ pool_arms <- function(x,
       ok_g <- is.finite(jg_ratio)
       grp[["hedges_g_change"]][ok_g] <- grp[["hedges_g_change"]][ok_g] * jg_ratio[ok_g]
     }
+
+    # The F or the t of the covariate of an ANCOVA gives the correlation cov_outcome_r stands for through
+    # its degrees of freedom, r^2 = F / (F + df), df = n_exp + n_nexp - 3: rescaled to keep that correlation,
+    # which does not depend on n. NA on a row whose sizes do not give it
+    df_ratio <- (n_own + n_new - 3) / (n_own + n_shared - 3)
+    df_ratio[!is.na(n_old) & !(is.finite(df_ratio) & df_ratio > 0)] <- NA_real_
+    df_ratio[is.na(n_old)] <- 1
+    if ("cov_ancova_f" %in% colnames(grp)) grp[["cov_ancova_f"]] <- grp[["cov_ancova_f"]] * df_ratio
+    if ("cov_ancova_t" %in% colnames(grp)) grp[["cov_ancova_t"]] <- grp[["cov_ancova_t"]] * sqrt(df_ratio)
 
     # The shared arm's quantiles themselves cannot be carried past the split: the median
     # routes estimate its SD as IQR / eta(n) and range / xi(n), and (median + range) its

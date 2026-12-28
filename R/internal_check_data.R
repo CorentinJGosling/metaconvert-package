@@ -149,6 +149,7 @@
     "etasq_adj", "reverse_etasq_adj",
     # ANCOVA
     "reverse_ancova_means", "ancova_mean_sd_pooled", "cov_outcome_r", "n_cov_ancova",
+    "cov_ancova_f", "cov_ancova_t",
     "ancova_mean_exp", "ancova_mean_nexp",
     "ancova_mean_sd_exp", "ancova_mean_sd_nexp",
     "ancova_mean_se_exp", "ancova_mean_se_nexp",

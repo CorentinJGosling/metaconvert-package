@@ -484,6 +484,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   cols_ancova_mean = c(
     "reverse_ancova_means", "ancova_mean_sd_pooled", "cov_outcome_r", "n_cov_ancova",
+     "cov_ancova_f", "cov_ancova_t",
      "ancova_mean_exp", "ancova_mean_nexp",
      "ancova_mean_sd_exp", "ancova_mean_sd_nexp",
      "ancova_mean_se_exp", "ancova_mean_se_nexp",
@@ -506,6 +507,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "adjusted pooled standard deviation - numeric",
     "correlation between the outcome and covariate(s) (multiple correlation when multiple covariates are included in the ANCOVA model) - numeric",
     "number of covariates in the ANCOVA model, 0 when blank - numeric",
+    "F-statistic of the covariate itself in an ANCOVA with a single covariate (n_cov_ancova = 1), from which cov_outcome_r is computed when it is blank - numeric",
+    "t-statistic of the covariate itself in an ANCOVA with a single covariate (n_cov_ancova = 1), from which cov_outcome_r is computed when it is blank - numeric",
 
     # statistic-major, in the order of cols_ancova_mean above (positional match)
     "adjusted mean of participants in the experimental/exposed group - numeric",

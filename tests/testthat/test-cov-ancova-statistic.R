@@ -1,0 +1,158 @@
+# Long-running file: run locally and by checks.R, which set NOT_CRAN = "true", and skipped on CRAN.
+skip_on_cran()
+
+## The within-group correlation of a single covariate from its own F or t in the ANCOVA (cov_ancova_f,
+## cov_ancova_t): r = t / sqrt(t^2 + df), df = n_exp + n_nexp - 3. And the correlation that a row implies
+## (the SE of the adjusted difference against the unadjusted SDs), which is shown and never used.
+
+.cf_sum <- function(d, measure = "g", ...) {
+  as.data.frame(suppressWarnings(suppressMessages(summary(convert_df(d, measure = measure, verbose = FALSE, ...)))))
+}
+.cf_msg <- function(d, pattern, ...) {
+  f <- .cf_sum(d, ...)$flags_adjusted
+  grep(pattern, unlist(strsplit(f[!is.na(f)], "; ", fixed = TRUE)), value = TRUE)
+}
+.cf_a <- data.frame(study_id = "study 1", n_exp = 18, n_nexp = 16, n_cov_ancova = 1, ancova_f = 24.391, cov_ancova_f = 592.963)
+.cf_b <- data.frame(study_id = "study 2", n_exp = 18, n_nexp = 18, n_cov_ancova = 1, ancova_f = 18.557, cov_ancova_f = 34.379)
+
+test_that("r from the F or the t of one covariate is that of the data", {
+  set.seed(11)
+  for (k in 1:25) {
+    n1 <- 12; n2 <- 17; g <- rep(1:0, c(n1, n2)); b <- stats::rnorm(29) + g
+    y <- stats::runif(1, -1, 1) * b + stats::rnorm(29)
+    tt <- summary(stats::lm(y ~ g + b))$coefficients["b", "t value"]
+    r <- stats::cor(stats::resid(stats::lm(y ~ g)), stats::resid(stats::lm(b ~ g)))
+    x <- data.frame(n_exp = n1, n_nexp = n2, n_cov_ancova = 1, cov_outcome_r = NA_real_, ancova_f = 4,
+                    cov_ancova_f = c(tt^2, NA), cov_ancova_t = c(NA, tt))
+    v <- metaConvert:::.cov_r_from_statistic(x)$r
+    expect_equal(v, c(abs(r), r), tolerance = 1e-9)
+  }
+})
+
+test_that("the F of the covariate gives the adjusted effect size, and the row says so", {
+  s <- .cf_sum(.cf_a)
+  ref <- .cf_sum(transform(.cf_a, cov_ancova_f = NULL, cov_outcome_r = sqrt(592.963 / (592.963 + 31))))
+  expect_equal(c(s$es_adjusted, s$se_adjusted), c(ref$es_adjusted, ref$se_adjusted), tolerance = 1e-8)
+  h <- .cf_msg(.cf_a, "cov_ancova_f")
+  expect_length(h, 1)
+  expect_match(h, "^\\[INFO\\] 'cov_outcome_r' = 0\\.975 computed from 'cov_ancova_f' = 592\\.963")
+  expect_match(h, "31 degrees of freedom", fixed = TRUE)
+  expect_match(h, "positive", fixed = TRUE)
+  expect_match(.cf_msg(.cf_b, "cov_ancova_f"), "'cov_outcome_r' = 0\\.714 ")
+  # nothing in the crude scope, no note of a missing correlation
+  expect_true(is.na(s$flags_crude) || !grepl("cov_ancova", s$flags_crude))
+  expect_length(.cf_msg(.cf_a, "is missing: no adjusted"), 0)
+})
+
+test_that("the t of the covariate gives the same correlation with its sign", {
+  d <- transform(.cf_a, cov_ancova_f = NULL, cov_ancova_t = -sqrt(592.963))
+  expect_equal(.cf_sum(d)$es_adjusted, .cf_sum(.cf_a)$es_adjusted, tolerance = 1e-8)
+  h <- .cf_msg(d, "cov_ancova_t")
+  expect_match(h, "'cov_outcome_r' = -0\\.975 computed from 'cov_ancova_t'")
+  expect_no_match(h, "positive")
+})
+
+test_that("an entered correlation is kept and compared on what it does to the effect size", {
+  # 0.975 of the article beside its F: silent, and unchanged
+  d <- transform(.cf_a, cov_outcome_r = 0.975)
+  expect_length(.cf_msg(d, "cov_ancova_f"), 0)
+  expect_equal(.cf_sum(d)$es_adjusted, .cf_sum(transform(d, cov_ancova_f = NULL))$es_adjusted)
+  # 0.93 is 0.045 away, and gives an effect size 65% larger
+  h <- .cf_msg(transform(.cf_a, cov_outcome_r = 0.93), "cov_ancova_f")
+  expect_length(h, 1)
+  expect_match(h, "^\\[DISCORDANT\\] 'cov_outcome_r' = 0\\.93 .*'cov_ancova_f' = 592\\.963 gives 0\\.975")
+  # 0.30 for 0.20: 3% on the effect size, silent
+  e <- transform(.cf_b, cov_ancova_f = 33 * 0.04 / 0.96, cov_outcome_r = 0.3)
+  expect_length(.cf_msg(e, "cov_ancova_f"), 0)
+  # a negative correlation beside an F: the F has no sign
+  expect_length(.cf_msg(transform(.cf_a, cov_outcome_r = -0.975), "cov_ancova_f"), 0)
+})
+
+test_that("the statistic of one covariate among several is not used", {
+  for (q in c(2, NA, 0)) {
+    d <- transform(.cf_a, n_cov_ancova = q)
+    s <- .cf_sum(d)
+    expect_true(is.na(s$es_adjusted))
+    h <- .cf_msg(d, "^\\[INFO\\] 'cov_ancova_f' is not used")
+    expect_length(h, 1)
+    expect_match(h, if (q %in% 2) "multiple correlation" else "enter 1 in 'n_cov_ancova'")
+  }
+})
+
+test_that("an F and a t of the covariate that disagree are not used", {
+  d <- transform(.cf_a, cov_ancova_t = 5)
+  expect_true(is.na(.cf_sum(d)$es_adjusted))
+  expect_length(.cf_msg(d, "^\\[DISCORDANT\\] 'cov_ancova_f' = 592\\.963 and 'cov_ancova_t' = 5"), 1)
+  expect_length(.cf_msg(transform(.cf_a, cov_ancova_t = 24.35), "DISCORDANT"), 0)
+})
+
+test_that("wrong values and unread rows", {
+  # a negative F is set to missing as any other F
+  s <- .cf_sum(transform(.cf_a, cov_ancova_f = -3))
+  expect_match(s$flags_adjusted, "\\[INVALID\\].*cov_ancova_f")
+  expect_true(is.na(s$es_adjusted))
+  # no adjusted statistic: nothing to convert, nothing said
+  d <- data.frame(study_id = "study 1", n_exp = 18, n_nexp = 16, n_cov_ancova = 1, cov_ancova_f = 592.963,
+                  mean_exp = 12, mean_sd_exp = 5, mean_nexp = 10, mean_sd_nexp = 5)
+  expect_length(.cf_msg(d, "cov_"), 0)
+  # text in the column stops the call as in the others
+  expect_error(suppressWarnings(convert_df(transform(.cf_a, cov_ancova_f = "abc"), measure = "g", verbose = FALSE)), "cov_ancova_f")
+})
+
+test_that("the two columns are in the extraction sheet", {
+  x <- suppressMessages(data_extraction_sheet(measure = "g", extension = "data.frame"))
+  expect_true(all(c("cov_ancova_f", "cov_ancova_t") %in% names(x)))
+  expect_match(x$cov_ancova_f[1], "single covariate")
+})
+
+# ---- the correlation the row implies ----
+test_that("the SE of the adjusted difference and the unadjusted SDs give the correlation of the data", {
+  set.seed(5)
+  for (k in 1:20) {
+    n1 <- 15; n2 <- 22; g <- rep(1:0, c(n1, n2)); a <- g == 1; b <- 50 + 10 * stats::rnorm(37) + 2 * g
+    y <- 10 + stats::runif(1, 0.2, 0.9) * b + 6 * stats::rnorm(37)
+    co <- summary(stats::lm(y ~ g + b))$coefficients
+    r <- stats::cor(stats::resid(stats::lm(y ~ g)), stats::resid(stats::lm(b ~ g)))
+    d <- data.frame(n_exp = n1, n_nexp = n2, n_cov_ancova = 1, ancova_md = co["g", 1], ancova_md_se = co["g", 2],
+                    mean_exp = mean(y[a]), mean_sd_exp = stats::sd(y[a]), mean_nexp = mean(y[!a]), mean_sd_nexp = stats::sd(y[!a]),
+                    mean_pre_exp = mean(b[a]), mean_pre_sd_exp = stats::sd(b[a]), mean_pre_nexp = mean(b[!a]),
+                    mean_pre_sd_nexp = stats::sd(b[!a]))
+    expect_equal(metaConvert:::.ancova_r_implied(d)$r, abs(r), tolerance = 1e-6)
+  }
+})
+
+test_that("the implied correlation is shown in the note, and never used", {
+  d <- data.frame(study_id = "study 1", n_exp = 40, n_nexp = 40, n_cov_ancova = 1, ancova_md = 3, ancova_md_se = 1.36,
+                  mean_exp = 13, mean_sd_exp = 8.1, mean_nexp = 10, mean_sd_nexp = 7.9)
+  h <- .cf_msg(d, "^\\[INFO\\] 'cov_outcome_r' is missing")
+  expect_match(h, "correspond to a correlation of about 0\\.66")
+  expect_match(h, "'cov_ancova_f'", fixed = TRUE)
+  expect_true(is.na(.cf_sum(d)$es_adjusted))
+  # an SE above what the unadjusted SDs allow, or too coarse to say anything: nothing shown
+  expect_no_match(.cf_msg(transform(d, ancova_md_se = 2.4), "is missing"), "about")
+  # SDs of 3 printed as integers: 0 to 0.65
+  expect_no_match(.cf_msg(transform(d, ancova_md_se = 0.6, mean_sd_exp = 3, mean_sd_nexp = 3), "is missing"), "about")
+})
+
+# ---- pool_arms() ----
+.cf_arms <- data.frame(study_id = "study 1", n_exp = c(20, 24), n_nexp = 30, ancova_mean_exp = c(12.1, 13.4), ancova_mean_se_exp = c(0.9, 0.8),
+                       ancova_mean_nexp = 10.2, ancova_mean_se_nexp = 0.7, n_cov_ancova = 1, cov_ancova_f = c(25, 31), pool_side = "exp")
+
+test_that("splitting the shared arm keeps the correlation of the covariate, and pooling drops its statistic", {
+  arms <- function(m, d = .cf_arms) suppressWarnings(suppressMessages(pool_arms(d, study_id = "study_id", pool_side = "pool_side", method = m, verbose = FALSE)))
+  r <- function(f, d) sqrt(f / (f + d$n_exp + d$n_nexp - 3))
+  s <- arms("split")
+  expect_equal(s$n_nexp, c(15, 15))
+  expect_equal(r(s$cov_ancova_f, s), r(.cf_arms$cov_ancova_f, .cf_arms))
+  tt <- arms("split", transform(.cf_arms, cov_ancova_t = -sqrt(cov_ancova_f), cov_ancova_f = NULL))
+  expect_equal(tt$cov_ancova_t, -sqrt(s$cov_ancova_f))
+  # the estimates are those of the correlation entered as such
+  es <- function(d) suppressWarnings(suppressMessages(summary(convert_df(d, measure = "g", verbose = FALSE))))[, c("es_adjusted", "se_adjusted")]
+  e <- transform(.cf_arms, cov_outcome_r = r(cov_ancova_f, .cf_arms), cov_ancova_f = NULL)
+  expect_false(anyNA(es(s)$es_adjusted))
+  expect_equal(es(s), es(arms("split", e)))
+  # pooled: the statistic of one comparison says nothing of the pooled row
+  p <- arms("pool")
+  expect_identical(nrow(p), 1L)
+  expect_true(is.na(p$cov_ancova_f))
+})

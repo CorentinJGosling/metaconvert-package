@@ -362,6 +362,7 @@
   apart <- function(gap, k) gap >= o_dif && (2 * 1.96 * k - gap) / (2 * 1.96 * k + gap) < o_min
   tv <- if (measure == "md") NULL else .ancova_t_values(x[on, , drop = FALSE])
   da <- abs(num("cohen_d_adj")); pd <- .print_pad_vec(da)
+  imp <- .ancova_r_implied(x[on, , drop = FALSE])
   num2 <- function(v) format(signif(v, 2), trim = TRUE, scientific = FALSE)
   for (j in seq_along(on)) {
     i <- on[j]
@@ -409,9 +410,132 @@
     }
     if (has_adj[i] || grepl("ANCOVA residual SD provided", issues[i], fixed = TRUE)) next
     cols <- names(opens)[vapply(opens, function(z) z[i], logical(1))]
+    # what the SE of the adjusted difference and the unadjusted SDs of the row say of the correlation
+    if (is.finite(imp$r[j]) && !grepl("agree at", agree, fixed = TRUE)) {
+      agree <- paste0(agree, " - ", imp$txt[j], " and the endpoint SDs of the row correspond to a correlation of about ",
+                      sprintf("%.2f", imp$r[j]), ", to check in the report")
+    }
     out[[i]] <- c(paste0(
       "[INFO] 'cov_outcome_r' is missing: no adjusted effect size is computed from ", paste0("'", cols, "'", collapse = ", "),
-      ". Enter the within-group correlation between the covariate(s) and the outcome", agree), out[[i]])
+      ". Enter the within-group correlation between the covariate(s) and the outcome, or for a single covariate its F in 'cov_ancova_f' ",
+      "or its t in 'cov_ancova_t'", agree), out[[i]])
   }
   out
+}
+
+#' The within-group correlation of the covariate from its own F or t
+#'
+#' In an ANCOVA with one covariate, the t of its slope gives the within-group correlation between the
+#' covariate and the outcome exactly: r = t / sqrt(t^2 + df), df = n_exp + n_nexp - 3. An F gives |r|. Only with
+#' 'n_cov_ancova' = 1: among several covariates, the F of one gives a partial correlation, not the multiple
+#' correlation 'cov_outcome_r' stands for. An entered 'cov_outcome_r' is kept, and compared on sqrt(1 - r^2), the
+#' factor of the adjusted effect sizes (0.93 for 0.975 changes them by 65%, 0.30 for 0.20 by 3%).
+#' @param x the rows of the input data
+#' @param tol the relative difference of sqrt(1 - r^2) accepted
+#' @return list(r = the correlation to fill in, NA where there is none, msg = list of messages per row)
+#' @noRd
+.cov_r_from_statistic <- function(x, tol = 0.10) {
+  n <- nrow(x)
+  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
+  f <- num("cov_ancova_f"); tt <- num("cov_ancova_t")
+  f[!is.finite(f) | f < 0] <- NA; tt[!is.finite(tt)] <- NA
+  out <- list(r = rep(NA_real_, n), msg = rep(list(character(0)), n))
+  adj <- rep(FALSE, n)
+  for (cc in intersect(c(.ancova_stat_cols(), "etasq_adj", "cohen_d_adj", "plot_ancova_mean_exp"), colnames(x))) adj <- adj | !is.na(x[[cc]])
+  on <- which(adj & (!is.na(f) | !is.na(tt)))
+  if (!length(on)) return(out)
+  q <- num("n_cov_ancova"); r_in <- num("cov_outcome_r")
+  df <- num("n_exp") + num("n_nexp") - 3
+  r_of <- function(t, d) t / sqrt(t^2 + d)
+  show <- function(v) format(v, digits = 7, trim = TRUE)
+  k <- function(r) sqrt(1 - r^2)
+  for (i in on) {
+    col <- if (is.na(f[i])) "cov_ancova_t" else "cov_ancova_f"
+    val <- if (is.na(f[i])) tt[i] else f[i]
+    lead <- paste0("'", col, "' = ", show(val))
+    given <- is.finite(r_in[i])
+    if (is.na(q[i]) || q[i] != 1) {
+      if (!given) out$msg[[i]] <- paste0(
+        "[INFO] '", col, "' is not used: ",
+        if (is.na(q[i]) || q[i] < 1) "enter 1 in 'n_cov_ancova' if this covariate is the only one of the model" else
+          paste0("with ", show(q[i]), " covariates in 'n_cov_ancova', the statistic of one of them does not give the multiple correlation ",
+                 "'cov_outcome_r' stands for"))
+      next
+    }
+    if (!is.finite(df[i]) || df[i] < 1) next
+    if (!is.na(f[i]) && !is.na(tt[i])) {
+      a <- abs(tt[i]); pt <- .print_pad(tt[i]); pf <- .print_pad(f[i])
+      if (f[i] - pf > (a + pt)^2 * 1.02 || f[i] + pf < max(a - pt, 0)^2 * 0.98) {
+        out$msg[[i]] <- paste0(
+          "[DISCORDANT] 'cov_ancova_f' = ", show(f[i]), " and 'cov_ancova_t' = ", show(tt[i]), ": the square of the t is ",
+          show(signif(tt[i]^2, 4)), ", so neither is used for 'cov_outcome_r' - check that they are of the same covariate and model")
+        next
+      }
+    }
+    # the t has the sign of the correlation, the F has none
+    r <- if (!is.na(tt[i])) r_of(tt[i], df[i]) else r_of(sqrt(f[i]), df[i])
+    if (!given) {
+      out$r[i] <- r
+      out$msg[[i]] <- paste0(
+        "[INFO] 'cov_outcome_r' = ", show(round(r, 3)), " computed from ", lead, " (", show(df[i]), " degrees of freedom)",
+        if (is.na(tt[i])) ". An F has no sign and the correlation is taken as positive, which changes no adjusted effect size" else "")
+    } else if (abs(r_in[i]) < 1) {
+      # the correlations the printed decimals leave open on the two sides
+      s <- sqrt(if (is.na(f[i])) tt[i]^2 else f[i]); ps <- if (is.na(f[i])) .print_pad(tt[i]) else .print_pad(f[i]) / (2 * max(s, 0.1))
+      a <- k(r_of(c(max(s - ps, 0), s + ps), df[i]))
+      pr <- .print_pad(r_in[i]); if (pr >= 0.5) pr <- 0
+      b <- k(pmin(pmax(abs(r_in[i]) + c(-pr, pr), 0), 1 - 1e-9))
+      if (min(a) > max(b) * (1 + tol) || min(b) > max(a) * (1 + tol)) {
+        out$msg[[i]] <- paste0(
+          "[DISCORDANT] 'cov_outcome_r' = ", show(r_in[i]), " is used, where ", lead, " gives ", show(round(abs(r), 3)), " (",
+          show(df[i]), " degrees of freedom), with which the adjusted effect size would be ",
+          sprintf("%.0f%%", 100 * abs(k(r) / k(r_in[i]) - 1)), if (k(r) < k(r_in[i])) " smaller" else " larger",
+          " - check that 'cov_outcome_r' is the within-group correlation, and that the statistic is that of the covariate")
+      }
+    }
+  }
+  out
+}
+
+#' The correlation with the covariate(s) that a row implies
+#'
+#' The SE of the adjusted difference (entered, from its CI, or from the SEs of the two adjusted means) is
+#' that of the unadjusted SD reduced by the covariates:
+#'   SE^2 = s^2 (1 - r^2) (N - 2) / (N - 2 - q) (1 / n1 + 1 / n2 + d0^2 / ((N - 2) s0^2))
+#' with s the endpoint SD pooled over the groups and, for one covariate that is the baseline score, d0 and
+#' s0 the difference and the SD at baseline. Exact on the data of an ANCOVA. Shown in the note of a missing
+#' 'cov_outcome_r', for the user to check, never used: the SE of a mixed model or of a trial with more than
+#' two groups follows another formula. NA where the rounding leaves more than 0.2 between the limits, and
+#' where the SE is above that of an analysis without covariates.
+#' @param x the rows of the input data
+#' @return data.frame(r, lo, up, txt), one row per row of x
+#' @noRd
+.ancova_r_implied <- function(x) {
+  n <- nrow(x)
+  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
+  tm <- .ancova_row_terms(x)
+  q <- ifelse(is.finite(tm$n_cov) & tm$n_cov >= 1, tm$n_cov, 1)
+  N2 <- tm$n1 + tm$n2 - 2
+  df <- ifelse(is.finite(N2 - q) & N2 - q >= 1, N2 - q, NA_real_)
+  half <- function(lo, up, d) (num(up) - num(lo)) / (2 * stats::qt(0.975, ifelse(is.finite(d) & d >= 1, d, NA_real_)))
+  pads <- function(...) Reduce(`+`, lapply(c(...), function(nm) .print_pad_vec(num(nm))))
+  se <- num("ancova_md_se"); pd <- pads("ancova_md_se"); txt <- ifelse(is.finite(se), "the SE of 'ancova_md'", NA_character_)
+  put <- function(v, p, t) { i <- which(!is.finite(se) & is.finite(v)); se[i] <<- v[i]; pd[i] <<- p[i]; txt[i] <<- t }
+  put(half("ancova_md_ci_lo", "ancova_md_ci_up", df), pads("ancova_md_ci_lo", "ancova_md_ci_up") / 3.92, "the CI of 'ancova_md'")
+  put(sqrt(num("ancova_mean_se_exp")^2 + num("ancova_mean_se_nexp")^2), pads("ancova_mean_se_exp", "ancova_mean_se_nexp") / sqrt(2),
+      "the SEs of the adjusted means")
+  put(sqrt(half("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", tm$n1 - 1)^2 +
+             half("ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp", tm$n2 - 1)^2),
+      pads("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp") / (3.92 * sqrt(2)),
+      "the CIs of the adjusted means")
+  imb <- ifelse(tm$pre_ok & q == 1, tm$d0^2 / (N2 * tm$s0^2), 0)
+  r_at <- function(se, s) {
+    v <- 1 - se^2 * df / (N2 * s^2 * (1 / tm$n1 + 1 / tm$n2 + imb))
+    ifelse(is.finite(v) & v >= 0, sqrt(pmax(v, 0)), NA_real_)
+  }
+  r <- r_at(se, tm$s1)
+  lo <- r_at(se + pd, tm$s1_lo); up <- r_at(pmax(se - pd, 0), tm$s1_up)
+  lo[is.finite(r) & is.na(lo)] <- 0
+  ok <- tm$post_ok & is.finite(se) & se > 0 & is.finite(r) & is.finite(up) & up - lo <= 0.2 & r <= 0.99
+  data.frame(r = ifelse(ok, r, NA_real_), lo = lo, up = up, txt = txt)
 }
