@@ -345,6 +345,10 @@ the correlation exactly, r = t / sqrt(t^2 + n_exp + n_nexp - 3). Enter it in
 \code{cov_ancova_f} or \code{cov_ancova_t}. It fills a blank \code{cov_outcome_r}, and a note gives the
 value. An entered \code{cov_outcome_r} is always kept, and the row is flagged when the two
 differ enough to change the adjusted effect size by more than 10\%.
+
+With several covariates, or a blank \code{n_cov_ancova}, a note says that this F or t is not
+used. An entered \code{cov_outcome_r} that is too low is still flagged, because the correlation
+of all the covariates is at least the one that this F or t gives.
 }
 
 \subsection{Within-group effects entered by the user}{

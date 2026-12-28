@@ -386,6 +386,10 @@
 #' value. An entered `cov_outcome_r` is always kept, and the row is flagged when the two
 #' differ enough to change the adjusted effect size by more than 10%.
 #'
+#' With several covariates, or a blank `n_cov_ancova`, a note says that this F or t is not
+#' used. An entered `cov_outcome_r` that is too low is still flagged, because the correlation
+#' of all the covariates is at least the one that this F or t gives.
+#'
 #' #### Within-group effects entered by the user
 #'
 #' A within-group effect (dw, gw, mdw) entered in `user_es_crude` beside the pre/post

@@ -105,6 +105,42 @@ test_that("the two columns are in the extraction sheet", {
   expect_match(x$cov_ancova_f[1], "single covariate")
 })
 
+test_that("beside an entered correlation, a statistic that is not compared is said, and one that contradicts it whatever the covariates is discordant", {
+  # the statistic of the only covariate, 'n_cov_ancova' left blank
+  d <- transform(.cf_a, n_cov_ancova = NULL, cov_outcome_r = 0.3)
+  h <- .cf_msg(d, "cov_ancova_f")
+  expect_length(h, 1)
+  expect_match(h, "^\\[DISCORDANT\\] 'cov_outcome_r' = 0\\.3 is used, where 'cov_ancova_f' = 592\\.963 gives at least 0\\.975")
+  expect_match(h, "whatever the number of covariates", fixed = TRUE)
+  expect_match(h, "77% smaller", fixed = TRUE)
+  # a correlation above that of one covariate can be the one of several: not compared, and said
+  for (r in c(0.975, 0.99)) {
+    expect_match(.cf_msg(transform(d, cov_outcome_r = r), "cov_ancova_f"),
+                 "^\\[INFO\\] 'cov_ancova_f' is not compared with 'cov_outcome_r': enter 1 in 'n_cov_ancova'")
+  }
+  e <- transform(.cf_b, n_cov_ancova = 3, cov_outcome_r = 0.85)
+  expect_match(.cf_msg(e, "cov_ancova_f"), "^\\[INFO\\] 'cov_ancova_f' is not compared with 'cov_outcome_r': with 3 covariates")
+  expect_match(.cf_msg(transform(e, cov_outcome_r = 0.2), "cov_ancova_f"), "^\\[DISCORDANT\\]")
+  # silent: the only covariate, with its own correlation
+  expect_length(.cf_msg(transform(d, n_cov_ancova = 1, cov_outcome_r = 0.975), "cov_ancova_f"), 0)
+  # the entered value gives the effect size in every case
+  expect_equal(.cf_sum(d)$es_adjusted, .cf_sum(transform(d, cov_ancova_f = NULL))$es_adjusted)
+})
+
+test_that("the F of one covariate among several never contradicts their multiple correlation", {
+  set.seed(21)
+  bad <- vapply(1:200, function(k) {
+    n <- sample(6:30, 2, replace = TRUE); N <- sum(n); q <- sample(2:4, 1); g <- rep(1:0, n)
+    X <- matrix(stats::rnorm(N * q), N); X[, 2] <- 0.7 * X[, 1] + X[, 2]; colnames(X) <- paste0("c", 1:q)
+    y <- g + c(X %*% stats::runif(q, -1, 1)) + stats::rnorm(N)
+    f <- stats::drop1(stats::lm(y ~ g + X[, 1] + X[, -1]), test = "F")[["F value"]][3]
+    R <- sqrt(1 - stats::deviance(stats::lm(y ~ g + X)) / stats::deviance(stats::lm(y ~ g)))
+    x <- data.frame(n_exp = n[1], n_nexp = n[2], ancova_f = 4, cov_outcome_r = round(R, 2), cov_ancova_f = round(f, 2), n_cov_ancova = c(q, NA))
+    any(grepl("DISCORDANT", unlist(metaConvert:::.cov_r_from_statistic(x)$msg)))
+  }, NA)
+  expect_identical(sum(bad), 0L)
+})
+
 # ---- the correlation the row implies ----
 test_that("the SE of the adjusted difference and the unadjusted SDs give the correlation of the data", {
   set.seed(5)

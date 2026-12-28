@@ -429,7 +429,10 @@
 #' covariate and the outcome exactly: r = t / sqrt(t^2 + df), df = n_exp + n_nexp - 3. An F gives |r|. Only with
 #' 'n_cov_ancova' = 1: among several covariates, the F of one gives a partial correlation, not the multiple
 #' correlation 'cov_outcome_r' stands for. An entered 'cov_outcome_r' is kept, and compared on sqrt(1 - r^2), the
-#' factor of the adjusted effect sizes (0.93 for 0.975 changes them by 65%, 0.30 for 0.20 by 3%).
+#' factor of the adjusted effect sizes (0.93 for 0.975 changes them by 65%, 0.30 for 0.20 by 3%). With several
+#' covariates, or an unknown number, it is only read as too low: the multiple correlation is at least the partial
+#' correlation of each covariate (the residual sum of squares of the model without it is at most that of the
+#' groups alone), and with an unknown number the degrees of freedom of one covariate give the smallest one.
 #' @param x the rows of the input data
 #' @param tol the relative difference of sqrt(1 - r^2) accepted
 #' @return list(r = the correlation to fill in, NA where there is none, msg = list of messages per row)
@@ -454,15 +457,15 @@
     val <- if (is.na(f[i])) tt[i] else f[i]
     lead <- paste0("'", col, "' = ", show(val))
     given <- is.finite(r_in[i])
-    if (is.na(q[i]) || q[i] != 1) {
-      if (!given) out$msg[[i]] <- paste0(
-        "[INFO] '", col, "' is not used: ",
-        if (is.na(q[i]) || q[i] < 1) "enter 1 in 'n_cov_ancova' if this covariate is the only one of the model" else
-          paste0("with ", show(q[i]), " covariates in 'n_cov_ancova', the statistic of one of them does not give the multiple correlation ",
-                 "'cov_outcome_r' stands for"))
-      next
-    }
-    if (!is.finite(df[i]) || df[i] < 1) next
+    one <- q[i] %in% 1
+    if (!one) out$msg[[i]] <- paste0(
+      "[INFO] '", col, "' is not ", if (given) "compared with 'cov_outcome_r'" else "used", ": ",
+      if (is.na(q[i]) || q[i] < 1) "enter 1 in 'n_cov_ancova' if this covariate is the only one of the model" else
+        paste0("with ", show(q[i]), " covariates in 'n_cov_ancova', the statistic of one of them does not give the multiple correlation ",
+               "'cov_outcome_r' stands for"))
+    if (!one && !given) next
+    df_i <- if (!one && is.finite(q[i]) && q[i] > 1) df[i] - q[i] + 1 else df[i]
+    if (!is.finite(df_i) || df_i < 1) next
     if (!is.na(f[i]) && !is.na(tt[i])) {
       a <- abs(tt[i]); pt <- .print_pad(tt[i]); pf <- .print_pad(f[i])
       if (f[i] - pf > (a + pt)^2 * 1.02 || f[i] + pf < max(a - pt, 0)^2 * 0.98) {
@@ -473,7 +476,7 @@
       }
     }
     # the t has the sign of the correlation, the F has none
-    r <- if (!is.na(tt[i])) r_of(tt[i], df[i]) else r_of(sqrt(f[i]), df[i])
+    r <- if (!is.na(tt[i])) r_of(tt[i], df_i) else r_of(sqrt(f[i]), df_i)
     if (!given) {
       out$r[i] <- r
       out$msg[[i]] <- paste0(
@@ -482,13 +485,14 @@
     } else if (abs(r_in[i]) < 1) {
       # the correlations the printed decimals leave open on the two sides
       s <- sqrt(if (is.na(f[i])) tt[i]^2 else f[i]); ps <- if (is.na(f[i])) .print_pad(tt[i]) else .print_pad(f[i]) / (2 * max(s, 0.1))
-      a <- k(r_of(c(max(s - ps, 0), s + ps), df[i]))
+      a <- k(r_of(c(max(s - ps, 0), s + ps), df_i))
       pr <- .print_pad(r_in[i]); if (pr >= 0.5) pr <- 0
       b <- k(pmin(pmax(abs(r_in[i]) + c(-pr, pr), 0), 1 - 1e-9))
-      if (min(a) > max(b) * (1 + tol) || min(b) > max(a) * (1 + tol)) {
+      if ((one && min(a) > max(b) * (1 + tol)) || min(b) > max(a) * (1 + tol)) {
         out$msg[[i]] <- paste0(
-          "[DISCORDANT] 'cov_outcome_r' = ", show(r_in[i]), " is used, where ", lead, " gives ", show(round(abs(r), 3)), " (",
-          show(df[i]), " degrees of freedom), with which the adjusted effect size would be ",
+          "[DISCORDANT] 'cov_outcome_r' = ", show(r_in[i]), " is used, where ", lead, " gives ", if (one) "" else "at least ",
+          show(round(abs(r), 3)), " (", if (one) paste0(show(df_i), " degrees of freedom") else "whatever the number of covariates",
+          "), with which the adjusted effect size would be ", if (one) "" else "at least ",
           sprintf("%.0f%%", 100 * abs(k(r) / k(r_in[i]) - 1)), if (k(r) < k(r_in[i])) " smaller" else " larger",
           " - check that 'cov_outcome_r' is the within-group correlation, and that the statistic is that of the covariate")
       }
