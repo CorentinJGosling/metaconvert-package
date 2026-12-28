@@ -521,6 +521,7 @@
 #' | `sd_ratio_bl_ep_min` | 0.7 | Smallest ratio of the SD at baseline to the SD at the end point |
 #' | `baseline_imbalance_max` | 0.30 | Largest standardized difference between the arms at baseline |
 #' | `templated_min_match` | 3 | Number of values with decimals that a block of statistics identical in two studies must share to be flagged |
+#' | `outcome_id` | `NULL` | Columns that name the outcome of a row, such as `"outcome"` or `c("outcome", "time")`, to search for a line copied inside one study (see below) |
 #' | `identical_es_n_ratio` | 1.5 | Ratio between the sample sizes of two studies with the same effect size and CI above which they are flagged (see below) |
 #' | `paired_as_indep_tol` | 0.07 | Tolerance of the check that finds a within-subject CI built with the SE of two independent groups (flagged where three quarters of the rows of a pool match it, noted elsewhere) |
 #' | `range_sd_lo_mult`, `range_sd_hi_mult` | 0.5, 2.5 | Band, in multiples of the ratio of range to SD expected for normal data of that size, outside which a range and an SD are flagged. The upper limit widens up to twice above 100 participants, and the lower limit is never above a ratio of 3 |
@@ -562,6 +563,13 @@
 #' The search for statistics identical in two studies covers the whole dataset. Two
 #' studies of one pool that share them are flagged, and two studies of different pools
 #' are only noted, because one trial can appear in two pools under two labels.
+#'
+#' Inside one study, one result is often entered twice on purpose, so nothing is searched
+#' until `outcome_id` names the columns that hold the outcome. Two rows of one study with
+#' the same means and SDs, at the end point or for the changes, are then flagged when
+#' these columns differ and at least `templated_min_match` of the numbers are different
+#' values with decimals and two significant digits. A total score and its only subscale share their numbers, and
+#' stay silent when you give them one label. Rows without a label are not read.
 #'
 #' Two studies with the same effect size and CI are flagged when their sample sizes
 #' differ by `identical_es_n_ratio` or more, or when they belong to one pool and the

@@ -231,7 +231,11 @@
     ancova_f_hi_mult = 1.25,
     ancova_f_lo_mult = 0.5,
     ancova_f_min = 0.5,
-    ancova_f_lo_min = 3.9
+    ancova_f_lo_min = 3.9,
+    # The column or columns that name the outcome (and the time point) of a row, for the search of a line
+    # copied from one outcome to another inside a study (V23). NULL: nothing is searched inside a study, since
+    # one result is often entered twice on purpose and the package cannot tell the two cases apart.
+    outcome_id = NULL
   )
 }
 
@@ -300,7 +304,7 @@
                     "range_iqr_lo_mult", "range_iqr_hi_mult",
                     "omega_hs_suspect_max", "overlap_tol", "reliability_se_min_ratio",
                     "ancova_f_r_range", "ancova_f_hi_mult", "ancova_f_lo_mult",
-                    "ancova_f_min", "ancova_f_lo_min")
+                    "ancova_f_min", "ancova_f_lo_min", "outcome_id")
     # read by BOTH tiers -- passing them to summary() retunes only the second
     # flag_group joined this list when convert_df() began passing it to
     # .validate_input_data(): it now scopes the Tier-1 cross-row checks (V35-V43) as
@@ -375,7 +379,7 @@
       if (ok_num && identical(nm, "minority_sign_max_share")) ok_num <- v > 0 && v < 1
       if (ok_num && v < 0) negative <- c(negative, nm)
       ok_num
-    } else if (identical(nm, "flag_group")) {
+    } else if (nm %in% c("flag_group", "outcome_id")) {
       # flag_group names one OR MORE grouping columns: c("outcome", "subgroup") is a
       # documented, tested use. Only the element type and NA-freeness are constrained.
       is.null(v) || (is.character(v) && length(v) >= 1L && !anyNA(v))
@@ -1208,7 +1212,8 @@
                                   sem_df = "n",
                                   icc_agreement_se = "compute",
                                   correct_inputs = TRUE,
-                                  ancova_opts = list()) {
+                                  ancova_opts = list(),
+                                  outcome_id = NULL) {
   n <- nrow(x)
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
@@ -5084,6 +5089,25 @@
         }
       }
     }
+    # A weak tie whose mean repeats too is raised where chance does not explain the two together: the
+    # probability that every repeated mean and SD of the row comes back at a correlation of 0.95 with no change at
+    # all is under the same 0.5% (each as above, a mean of n moving by about SD sqrt(2 (1 - r) / n)). A temperature of 36.8
+    # (SD 0.4) stays a note (QJ12 above), 47.51 (SD 8.56) does not. Without a group size: the note.
+    if (weak30) {
+      p30 <- 1; mean30 <- FALSE
+      for (a in c(if (has_e) "exp", if (has_n) "nexp")) {
+        sd_a <- if (a == "exp") sd_e else sd_n
+        n_a <- if (paste0("n_", a) %in% colnames(x)) suppressWarnings(as.numeric(x[[paste0("n_", a)]][i])) else NA_real_
+        if (!is.finite(n_a) || n_a < 2) next
+        chance <- function(s) min(1, 10^(-dp_i) / (sqrt(2 * pi) * s))
+        p30 <- p30 * chance(sd_a * sqrt((1 - 0.95^2) / (n_a - 1)))
+        if (!is.na(if (a == "exp") v30_mn_e[i] else v30_mn_n[i])) {
+          mean30 <- TRUE
+          p30 <- p30 * chance(sd_a * sqrt(2 * (1 - 0.95) / n_a))
+        }
+      }
+      if (mean30 && p30 < 0.005) weak30 <- chance30 <- FALSE
+    }
     if (chance30) {
       row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
         "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_%s' = 'mean_pre_sd_%s' = %s). In a group ",
@@ -5112,6 +5136,8 @@
                                           format(sd_n, scientific = FALSE)))
     mean_note <- if (!is.na(v30_mn_e[i]) && !is.na(v30_mn_n[i])) {
       " (both group means are identical across timepoints too - almost certainly a copied baseline block)"
+    } else if ((has_e && !is.na(v30_mn_e[i])) || (has_n && !is.na(v30_mn_n[i]))) {
+      sprintf(" (the mean of the %s group is identical across timepoints too)", if (has_e && !is.na(v30_mn_e[i])) "exposed" else "non-exposed")
     } else {
       ""
     }
@@ -5524,6 +5550,54 @@
                      "cloned, or extracted from the same source"),
               bl_name, paste(.row_ref(other_pool, sid), collapse = ", "), vals_txt))
           }
+        }
+      }
+    }
+  }
+
+  # V23 inside one study: the same block under two outcomes, once the user names the column(s) that hold the
+  # outcome (flag_options$outcome_id). The end points and the changes only: two time points, or two scores of
+  # one test, share their baseline. A row without its label is not read
+  if (isTRUE(enable_cross_row) && n >= 2 && length(outcome_id) && "study_id" %in% colnames(x)) {
+    absent <- setdiff(as.character(outcome_id), colnames(x))
+    if (length(absent)) {
+      warning("flag_options$outcome_id names column(s) absent from the data: '", paste(absent, collapse = "', '"),
+              "' (column names are case-sensitive). ",
+              if (length(absent) == length(outcome_id)) "No line copied inside a study is searched." else
+                "The outcomes are read from the other column(s) only.", call. = FALSE)
+    }
+    oc <- setdiff(as.character(outcome_id), absent)
+    lab <- if (length(oc)) do.call(cbind, lapply(oc, function(cc) trimws(as.character(x[[cc]])))) else NULL
+    known <- if (is.null(lab)) rep(FALSE, n) else rowSums(is.na(lab) | !nzchar(lab)) == 0
+    key <- if (is.null(lab)) rep(NA_character_, n) else .group_label(apply(lab, 1, paste, collapse = "\r"))
+    st <- as.character(x[["study_id"]])
+    blocks <- list(endpoint = c("mean_exp", "mean_sd_exp", "mean_nexp", "mean_sd_nexp"),
+                   change = c("mean_change_exp", "mean_change_sd_exp", "mean_change_nexp", "mean_change_sd_nexp"))
+    for (bl_name in names(blocks)) {
+      cols <- intersect(blocks[[bl_name]], colnames(x))
+      if (length(cols) < 3) next
+      mat <- suppressWarnings(matrix(as.numeric(as.matrix(x[, cols, drop = FALSE])), nrow = n))
+      # the numbers that tell a copy from a coincidence: with decimals, two significant digits at least, each
+      # value once. 0.7 (0.1) in both groups comes back by chance from one outcome to another
+      n_tell <- apply(mat, 1, function(v) {
+        v <- unique(abs(v[is.finite(v) & v != round(v)]))
+        sum(nchar(sub("^0+", "", gsub("[^0-9]", "", vapply(v, format, "", digits = 15, scientific = FALSE)))) >= 2)
+      })
+      on_in <- which(rowSums(!is.finite(mat)) == 0 & known & !is.na(st) & nzchar(st) & n_tell >= templated_min_match)
+      if (length(on_in) < 2) next
+      fp <- paste(st[on_in], apply(mat[on_in, , drop = FALSE], 1, function(v) paste(format(v, digits = 15, scientific = FALSE, trim = TRUE),
+                                                                                  collapse = "|")), sep = "\r")
+      for (k in unique(fp[duplicated(fp)])) {
+        grp <- on_in[fp == k]
+        vals_txt <- paste(sprintf("'%s'=%s", cols, vapply(mat[grp[1], ], format, "", digits = 15, scientific = FALSE)), collapse = ", ")
+        for (i in grp) {
+          o <- grp[key[grp] != key[i]]
+          if (!length(o)) next
+          row_issues[[i]] <- c(row_issues[[i]], paste0(
+            "[UNUSUAL] Identical ", bl_name, " summary statistics (", vals_txt, ") inside study '", .group_label(st[i]), "': ",
+            paste0("row ", o, " ('", key[o], "' for '", key[i], "')", collapse = ", "),
+            ". Two outcomes of one study rarely share all their means and SDs - verify that a line was not copied from one to the ",
+            "other. A total score and its only subscale share them, and can take one label in 'outcome_id'"))
         }
       }
     }
