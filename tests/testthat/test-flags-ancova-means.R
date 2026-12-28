@@ -104,6 +104,57 @@ test_that("ancova_t is read as its square, and an exact p-value as its F", {
   expect_length(.am_hit(transform(e, ancova_f_pval = 0.05)), 0)
 })
 
+test_that("an adjusted difference with its SE or CI, and a partial eta-squared, are read as their F", {
+  # study 1: the impossible F of 121, as each of these forms, with the correlation and without
+  d <- .am_1; d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
+  for (r in c(0.7, NA)) {
+    e <- transform(d, n_cov_ancova = 1, cov_outcome_r = r)
+    sev <- if (is.na(r)) "^\\[UNUSUAL\\] " else "^\\[DISCORDANT\\] "
+    h <- .am_hit(transform(e, ancova_md = 3.65, ancova_md_se = 0.331))
+    expect_length(h, 1)
+    expect_match(h, paste0(sev, "F of the ANCOVA too large .*'ancova_md' = 3\\.65 with its SE \\(F = 122\\), .*a correlation of 0\\.991"))
+    expect_match(.am_hit(transform(e, ancova_md = 3.65, ancova_md_ci_lo = 2.99, ancova_md_ci_up = 4.31)),
+                 paste0(sev, ".*'ancova_md' = 3\\.65 with its CI \\(F = 122\\)"))
+    expect_match(.am_hit(transform(e, etasq_adj = 0.673)), paste0(sev, ".*'etasq_adj' = 0\\.673 \\(F = 121\\)"))
+  }
+  # study 3: an SD entered as the SE of the difference
+  e <- .am_3; e$ancova_f <- NULL; e$reverse_ancova_f <- NULL
+  expect_match(.am_hit(transform(e, ancova_md = -6.5, ancova_md_se = 2.8)), "too small .*'ancova_md' = -6\\.5 with its SE \\(F = 5\\.39\\)")
+  # an F, a t or their p-value is read first, and a row is named once
+  expect_length(.am_hit(transform(.am_4, ancova_md = -10.4, ancova_md_se = 0.4)), 0)
+  # study 4 as a difference, silent; a difference without dispersion; the SEs of two adjusted means, which
+  # are not always that of their difference
+  g <- .am_4; g$ancova_f <- NULL; g$reverse_ancova_f <- NULL
+  expect_length(.am_hit(transform(g, ancova_md = -10.4, ancova_md_se = 2.42)), 0)
+  expect_length(.am_hit(transform(d, ancova_md = 3.65)), 0)
+  expect_length(.am_hit(transform(d, ancova_mean_exp = 47.3, ancova_mean_nexp = 43.65, ancova_mean_se_exp = 0.23, ancova_mean_se_nexp = 0.23)), 0)
+  # several covariates
+  expect_length(.am_hit(transform(d, ancova_md = 3.65, ancova_md_se = 0.331, n_cov_ancova = 3)), 0)
+})
+
+test_that("correct rows of lm() stay silent in each form, rounded, with and without the correlation", {
+  set.seed(33)
+  rows <- do.call(rbind, lapply(1:300, function(k) {
+    n <- sample(6:50, 2, replace = TRUE); N <- sum(n); rho <- stats::runif(1, 0.2, 0.8); g <- rep(1:0, n); a <- g == 1
+    b <- 50 + 10 * stats::rnorm(N); y <- 50 + rho * (b - 50) + 10 * sqrt(1 - rho^2) * stats::rnorm(N) + sample(c(0, 5), 1) * g
+    m <- stats::lm(y ~ g + b); co <- summary(m)$coefficients["g", ]; ci <- stats::confint(m)["g", ]; dg <- sample(1:2, 1)
+    v <- round(c(mean(y[a]), stats::sd(y[a]), mean(y[!a]), stats::sd(y[!a]), mean(b[a]), stats::sd(b[a]), mean(b[!a]), stats::sd(b[!a])), dg)
+    d <- do.call(.am_row, as.list(c(NA, n, v)))
+    d$r <- round(stats::cor(stats::resid(stats::lm(y ~ g)), stats::resid(stats::lm(b ~ g))), 2)
+    cbind(d, round(data.frame(md = co[1], se = co[2], lo = ci[1], up = ci[2]), dg), eta = round(co[3]^2 / (co[3]^2 + N - 3), 2))
+  }))
+  base <- rows[, setdiff(names(.am_1), c("ancova_f", "reverse_ancova_f"))]
+  named <- function(form, r) {
+    x <- cbind(base, form); if (r) x$cov_outcome_r <- rows$r
+    sum(vapply(metaConvert:::.flag_ancova_rows(x), function(z) any(grepl(.am_f, z)), NA))
+  }
+  for (r in c(FALSE, TRUE)) {
+    expect_identical(named(data.frame(ancova_md = rows$md, ancova_md_se = rows$se), r), 0L)
+    expect_identical(named(data.frame(ancova_md = rows$md, ancova_md_ci_lo = rows$lo, ancova_md_ci_up = rows$up), r), 0L)
+    expect_identical(named(data.frame(etasq_adj = rows$eta), r), 0L)
+  }
+})
+
 test_that("the check is not run where the formula does not hold", {
   expect_length(.am_hit(transform(.am_1, n_cov_ancova = 2)), 0)
   expect_length(.am_hit(transform(.am_1, n_exp = 2)), 0)

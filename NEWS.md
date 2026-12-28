@@ -1,6 +1,6 @@
 # metaConvert (development version)
 - Checked each group's change statistic against its own pre/post SDs under d, g and md
-- Checked the F and the direction of an ANCOVA against the means of its row
+- Checked an ANCOVA's F, adjusted difference and direction against the means of its row
 - Adjusted statistics left unused because cov_outcome_r is missing are now named in the flags
 - Added cov_ancova_f and cov_ancova_t, which give cov_outcome_r from a covariate's own F or t
 - Added flag_options outcome_id, which finds a line copied between two outcomes of one study

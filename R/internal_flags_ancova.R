@@ -75,33 +75,19 @@
        n_cov = num("n_cov_ancova"), r = num("cov_outcome_r"))
 }
 
-#' The adjusted statistics of each row read as an F, with what their rounding leaves open
+#' The adjusted statistic of each row read as an F, with what its rounding leaves open
 #'
-#' The first one the row has among an F, a t (its square), and an exact p-value of either (a p-value that
-#' may be a bound, .pval_is_bound(), says nothing).
-#' @return a data.frame(col, val, f, lo, up)
+#' One per row, the first it has among an F, a t (its square), their exact p-value, an adjusted difference
+#' with its SE or CI and a partial eta-squared (.ancova_t_table(); a p-value that may be a bound says
+#' nothing). The SEs of two adjusted means are left out: they do not always give that of their difference.
+#' @return a data.frame(col, txt, f, lo, up), one row per row of x
 #' @noRd
-.ancova_as_f <- function(x, tm) {
-  n <- nrow(x)
-  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
-  out <- data.frame(col = rep(NA_character_, n), val = NA_real_, f = NA_real_, lo = NA_real_, up = NA_real_)
-  put <- function(ok, col, val, f, lo, up) {
-    i <- which(is.na(out$col) & ok %in% TRUE)
-    out$col[i] <<- col; out$val[i] <<- val[i]; out$f[i] <<- f[i]; out$lo[i] <<- lo[i]; out$up[i] <<- up[i]
-  }
-  f <- num("ancova_f"); pf <- .print_pad_vec(f)
-  put(is.finite(f) & f >= 0, "ancova_f", f, f, pmax(f - pf, 0), f + pf)
-  tt <- num("ancova_t"); a <- abs(tt); pt <- .print_pad_vec(tt)
-  put(is.finite(tt), "ancova_t", tt, tt^2, pmax(a - pt, 0)^2, (a + pt)^2)
-  df <- tm$n1 + tm$n2 - 3
-  for (col in c("ancova_f_pval", "ancova_t_pval")) {
-    p <- num(col)
-    ok <- is.finite(p) & p > 0 & p < 1 & !.pval_is_bound(p) & is.finite(df) & df >= 1
-    q <- function(v) { z <- rep(NA_real_, n); z[ok] <- stats::qf(pmin(pmax(v[ok], 0), 1), 1, df[ok], lower.tail = FALSE); z }
-    pp <- .print_pad_vec(p)
-    put(ok, col, p, q(p), q(p + pp), q(p - pp))
-  }
-  out
+.ancova_as_f <- function(x) {
+  tv <- .ancova_t_table(x)
+  rank <- match(tv$col, c("ancova_f", "ancova_t", "ancova_f_pval", "ancova_t_pval", "ancova_md", "etasq_adj"))
+  tv <- tv[order(rank, na.last = NA), , drop = FALSE]
+  tv <- tv[match(seq_len(nrow(x)), tv$row), , drop = FALSE]
+  data.frame(col = tv$col, txt = tv$txt, f = tv$t^2, lo = tv$lo^2, up = tv$up^2)
 }
 
 #' The correlation at which the means and SDs of a row give an F
@@ -121,7 +107,8 @@
 
 #' An F of the ANCOVA that the means and SDs of its row do not give
 #'
-#' F, t or exact p-value of an ANCOVA with one covariate (or an unknown number) against the range its row
+#' The F of an ANCOVA with one covariate (or an unknown number), or the F that its t, its exact p-value, its
+#' adjusted difference with an SE or a CI, or its partial eta-squared gives, against the range its row
 #' allows for a correlation in `r_range`, or around 'cov_outcome_r' when the row gives it (0.15 on Fisher's
 #' z on each side: 0.61 to 0.77 at 0.70, 0.966 to 0.981 at 0.975). Too large: beyond `hi_mult` times the
 #' largest F and above `f_min`. Too small: under `lo_mult` times the smallest F, itself above `lo_min`. The
@@ -138,7 +125,7 @@
                            lo_mult = 0.5, f_min = 0.5, lo_min = 3.9) {
   n <- nrow(x)
   out <- rep(list(character(0)), n)
-  st <- .ancova_as_f(x, tm)
+  st <- .ancova_as_f(x)
   one <- is.na(tm$n_cov) | tm$n_cov == 1
   sig3 <- function(v) if (is.finite(v) && v < 0.005) "0" else format(signif(v, 3), trim = TRUE, scientific = FALSE)
   for (i in which(!is.na(st$col) & tm$post_ok & tm$pre_ok & one)) {
@@ -158,18 +145,20 @@
       "it needs a correlation of ", if (abs(need) > 0.9995) paste0(if (need < 0) "below -" else "above ", "0.999") else
         format(round(need, 3), nsmall = 2, trim = TRUE))
     is_f <- identical(st$col[i], "ancova_f")
+    is_md <- identical(st$col[i], "ancova_md")
     out[[i]] <- paste0(
       if (is.na(need) || given) "[DISCORDANT]" else "[UNUSUAL]", " F of the ANCOVA too ", if (high) "large" else "small",
-      " for the means and SDs of its row: '", st$col[i], "' = ", format(st$val[i], trim = TRUE, digits = 7),
+      " for the means and SDs of its row: ", st$txt[i],
       if (is_f) "" else paste0(" (F = ", sig3(st$f[i]), ")"),
       ", where the baseline and endpoint means and SDs give an F of ", sig3(min(f_at)), " to ", sig3(max(f_at)), " ",
       if (given) paste0("at 'cov_outcome_r' = ", format(round(r_in, 4), trim = TRUE), " (read from ", sprintf("%.2f", rg[1]),
                         " to ", sprintf("%.2f", rg[2]), ")") else
         paste0("for a correlation between the baseline score and the outcome of ", format(rg[1], trim = TRUE), " to ",
                format(rg[2], trim = TRUE)),
-      " - ", need_txt, ". Check the F, the means, the SDs (an SE entered as an SD) and the group sizes. With no error, ",
-      "another covariate than the baseline score, several covariates (then fill 'n_cov_ancova'), or an F of the interaction or of time ",
-      "gives this")
+      " - ", need_txt, ". Check ", if (is_md) "the difference, its SE or CI" else "the F", ", the means, the SDs (an SE entered as an SD",
+      if (is_md) ", or the reverse" else "", ") and the group sizes. With no error, another covariate than the baseline score, several ",
+      "covariates (then fill 'n_cov_ancova'), or ", if (is_md) "a mixed model on several time points" else
+        "an F of the interaction or of time", " gives this")
   }
   out
 }
@@ -243,7 +232,7 @@
 #' The columns of the adjusted statistics these checks read
 #' @noRd
 .ancova_stat_cols <- function() {
-  c("ancova_f", "ancova_f_pval", "ancova_t", "ancova_t_pval", "ancova_md", "ancova_mean_exp")
+  c("ancova_f", "ancova_f_pval", "ancova_t", "ancova_t_pval", "ancova_md", "ancova_mean_exp", "etasq_adj")
 }
 
 #' The checks of the adjusted statistics of a set of rows
@@ -267,9 +256,9 @@
 #' the printed decimals leave open. `means`: read from the SEs of the two adjusted means, which a model
 #' with more than two groups or several time points does not combine into the SE of the difference.
 #' @param x the rows of the input data
-#' @return a list of data.frame(col, t, lo, up, means, txt), one per row, in order of precision
+#' @return a data.frame(row, col, t, lo, up, means, txt), several lines per row of x, in order of precision
 #' @noRd
-.ancova_t_values <- function(x) {
+.ancova_t_table <- function(x) {
   n <- nrow(x)
   num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
   n1 <- num("n_exp"); n2 <- num("n_nexp"); q <- num("n_cov_ancova")
@@ -314,8 +303,14 @@
         ifelse(by_se, .print_pad_vec(s1) + .print_pad_vec(s2), 0),
         paste0("the adjusted means with their ", ifelse(by_se, "SEs", "CIs")), means = TRUE)
   all <- do.call(rbind, rows)
-  all <- all[is.finite(all$t), , drop = FALSE]
-  split(all, factor(all$row, levels = seq_len(n)))
+  all[is.finite(all$t), , drop = FALSE]
+}
+
+#' .ancova_t_table() as a list, one data.frame per row of x
+#' @noRd
+.ancova_t_values <- function(x) {
+  all <- .ancova_t_table(x)
+  split(all, factor(all$row, levels = seq_len(nrow(x))))
 }
 
 #' The adjusted statistics of a row without 'cov_outcome_r'
@@ -444,7 +439,7 @@
   f[!is.finite(f) | f < 0] <- NA; tt[!is.finite(tt)] <- NA
   out <- list(r = rep(NA_real_, n), msg = rep(list(character(0)), n))
   adj <- rep(FALSE, n)
-  for (cc in intersect(c(.ancova_stat_cols(), "etasq_adj", "cohen_d_adj", "plot_ancova_mean_exp"), colnames(x))) adj <- adj | !is.na(x[[cc]])
+  for (cc in intersect(c(.ancova_stat_cols(), "cohen_d_adj", "plot_ancova_mean_exp"), colnames(x))) adj <- adj | !is.na(x[[cc]])
   on <- which(adj & (!is.na(f) | !is.na(tt)))
   if (!length(on)) return(out)
   q <- num("n_cov_ancova"); r_in <- num("cov_outcome_r")
