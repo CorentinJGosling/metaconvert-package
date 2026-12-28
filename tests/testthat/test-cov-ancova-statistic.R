@@ -105,6 +105,15 @@ test_that("the two columns are in the extraction sheet", {
   expect_match(x$cov_ancova_f[1], "single covariate")
 })
 
+test_that("an entered correlation is read with two decimals at least", {
+  # sqrt(96.53 / (96.53 + 31)) = 0.87: 0.80, stored as 0.8, is read as 0.795 to 0.805 and not as 0.75 to 0.85
+  d <- transform(.cf_a, ancova_f = 5, cov_ancova_f = 96.53)
+  for (r in c(0.80, 0.81)) expect_match(.cf_msg(transform(d, cov_outcome_r = r), "cov_ancova_f"), "^\\[DISCORDANT\\] 'cov_outcome_r' = 0\\.8")
+  # silent: 0.85, 0.87 and 0.9 for a correlation of 0.898, all within 10% on the effect size
+  for (r in c(0.85, 0.87)) expect_length(.cf_msg(transform(d, cov_outcome_r = r), "cov_ancova_f"), 0)
+  expect_length(.cf_msg(transform(d, cov_ancova_f = 129, cov_outcome_r = 0.9), "cov_ancova_f"), 0)
+})
+
 test_that("beside an entered correlation, a statistic that is not compared is said, and one that contradicts it whatever the covariates is discordant", {
   # the statistic of the only covariate, 'n_cov_ancova' left blank
   d <- transform(.cf_a, n_cov_ancova = NULL, cov_outcome_r = 0.3)

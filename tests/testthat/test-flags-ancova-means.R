@@ -93,6 +93,23 @@ test_that("a correct F stays silent, with and without the correlation", {
   expect_lte(sum(vapply(f, function(x) any(grepl(.am_f, x)), logical(1))), 1)
 })
 
+test_that("a mean that lost its trailing zeros has the decimals of the other means of its row", {
+  # 13.00 is stored as 13: read to the unit, it would leave 12.5 to 13.5 open and hide the F
+  d <- .am_row(5.032, 8, 8, 13, 11.98, 15.75, 10.29, 16.63, 12.49, 15.87, 12.52)
+  h <- .am_hit(d)
+  expect_length(h, 1)
+  expect_identical(sub(", where.*", "", h), sub(", where.*", "", .am_hit(transform(d, mean_exp = 13.01))))
+  # a baseline mean as well (the same difference of 0.76 at baseline)
+  expect_length(.am_hit(transform(d, mean_exp = 13.01, mean_pre_exp = 17, mean_pre_nexp = 16.24)), 1)
+  # four means in whole numbers are read to the unit: 13 and 16 leave a difference of 2 to 4 open
+  tm <- function(x) metaConvert:::.ancova_row_terms(x)
+  w <- transform(d, mean_nexp = 16, mean_pre_exp = 17, mean_pre_nexp = 16)
+  expect_equal(c(tm(w)$pad1, tm(w)$pad0), c(1, 1))
+  expect_equal(c(tm(d)$pad1, tm(d)$pad0), c(0.01, 0.01))
+  expect_equal(tm(transform(d, mean_nexp = 15.7, mean_pre_exp = 16.6, mean_pre_nexp = 15.9))$pad1, 0.1)
+  expect_length(.am_hit(w), 0)
+})
+
 test_that("ancova_t is read as its square, and an exact p-value as its F", {
   d <- .am_1; d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
   expect_match(.am_hit(transform(d, ancova_t = 11.01)), "'ancova_t' = 11\\.01 \\(F = 121\\)")

@@ -347,7 +347,8 @@ With a single covariate (\code{n_cov_ancova} = 1), the F or the t of the covaria
 the correlation exactly, r = t / sqrt(t^2 + n_exp + n_nexp - 3). Enter it in
 \code{cov_ancova_f} or \code{cov_ancova_t}. It fills a blank \code{cov_outcome_r}, and a note gives the
 value. An entered \code{cov_outcome_r} is always kept, and the row is flagged when the two
-differ enough to change the adjusted effect size by more than 10\%.
+differ enough to change the adjusted effect size by more than 10\%. It is read with two
+decimals at least, because 0.80 is stored as 0.8.
 
 With several covariates, or a blank \code{n_cov_ancova}, a note says that this F or t is not
 used. An entered \code{cov_outcome_r} that is too low is still flagged, because the correlation
@@ -531,6 +532,9 @@ those near \code{cov_outcome_r} when the row has it. No adjusted effect size is 
 A t, its exact p-value or that of the F, a partial eta-squared and an adjusted difference
 with its SE or CI are read as the F they give (one of them per row). Two adjusted means
 are not, because their SEs do not always give that of their difference.
+
+The rounding of the values is allowed for. The four means are read with the largest
+number of decimals among them, because 13.00 is stored as 13.
 
 An F above that range is flagged with the correlation it would need. It is unusual, not
 impossible, because a measure such as body weight can correlate above 0.95 with its

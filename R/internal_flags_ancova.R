@@ -65,9 +65,12 @@
   z0 <- function(v) ifelse(is.finite(v), v, 0)
   pool <- function(a, b) ifelse(ok_n, suppressWarnings(.pool2(a, b, n1, n2)), NA_real_)
   s1 <- pool(sd$post_exp, sd$post_nexp); s0 <- pool(sd$pre_exp, sd$pre_nexp)
+  # a number loses its trailing zeros (13.00 is stored as 13): the four means of a row share the largest
+  # number of decimals among them
+  pad <- 0.5 * 10^-.printed_dec_max(m1, m2, p1, p2)
+  of <- function(v) ifelse(is.finite(v), pad, 0)
   list(n1 = n1, n2 = n2, d1 = m1 - m2, d0 = p1 - p2, s1 = s1, s0 = s0,
-       pad1 = z0(.print_pad_vec(m1)) + z0(.print_pad_vec(m2)),
-       pad0 = z0(.print_pad_vec(p1)) + z0(.print_pad_vec(p2)),
+       pad1 = of(m1) + of(m2), pad0 = of(p1) + of(p2),
        s1_lo = pool(pmax(sd$post_exp - z0(w1$post), 0), pmax(sd$post_nexp - z0(w2$post), 0)),
        s1_up = pool(sd$post_exp + z0(w1$post), sd$post_nexp + z0(w2$post)),
        post_ok = ok_n & is.finite(m1 - m2) & pos(sd$post_exp) & pos(sd$post_nexp) & pos(s1),
@@ -505,7 +508,8 @@
       # the correlations the printed decimals leave open on the two sides
       s <- sqrt(if (is.na(f[i])) tt[i]^2 else f[i]); ps <- if (is.na(f[i])) .print_pad(tt[i]) else .print_pad(f[i]) / (2 * max(s, 0.1))
       a <- k(r_of(c(max(s - ps, 0), s + ps), df_i))
-      pr <- .print_pad(r_in[i]); if (pr >= 0.5) pr <- 0
+      # (two decimals at least: 0.80 is stored as 0.8)
+      pr <- min(.print_pad(r_in[i]), 0.005)
       b <- k(pmin(pmax(abs(r_in[i]) + c(-pr, pr), 0), 1 - 1e-9))
       if ((one && min(a) > max(b) * (1 + tol)) || min(b) > max(a) * (1 + tol)) {
         out$msg[[i]] <- paste0(
