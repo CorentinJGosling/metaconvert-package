@@ -335,7 +335,9 @@ statistic, for you to check in the report, and the row is flagged when no correl
 from 0 to 0.99 reconciles them.
 
 The note also gives the correlation that the SE of the adjusted difference implies, when
-the row has the unadjusted SDs at the end point. The SE of a mixed model or of a trial of
+the row has the unadjusted SDs at the end point. This SE can come from a CI, or from the
+SEs or CIs of the two adjusted means. All these CIs are read with the degrees of freedom
+of the ANCOVA, n_exp + n_nexp - 2 - \code{n_cov_ancova} (one covariate when it is blank). The SE of a mixed model or of a trial of
 more than two groups follows another formula, so this value is only shown.
 
 With a single covariate (\code{n_cov_ancova} = 1), the F or the t of the covariate itself gives

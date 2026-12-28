@@ -291,7 +291,6 @@
   e <- num("etasq_adj"); e[!is.finite(e) | e < 0 | e >= 1] <- NA; pe <- .print_pad_vec(e)
   te <- function(v) sqrt(pmax(v, 0) * df / (1 - pmin(v, 1)))
   add("etasq_adj", te(e), te(e - pe), te(e + pe), show("etasq_adj", e))
-  # two SEs at most are read from an interval: that of its own degrees of freedom
   half <- function(lo, up, d) (up - lo) / (2 * stats::qt(0.975, ifelse(is.finite(d) & d >= 1, d, NA_real_)))
   pad2 <- function(lo, up) (.print_pad_vec(lo) + .print_pad_vec(up)) / (2 * 1.96)
   md <- num("ancova_md"); pmd <- .print_pad_vec(md); se <- num("ancova_md_se")
@@ -307,8 +306,9 @@
   a1 <- num("ancova_mean_exp"); a2 <- num("ancova_mean_nexp"); m <- a1 - a2
   pm <- .print_pad_vec(a1) + .print_pad_vec(a2)
   s1 <- num("ancova_mean_se_exp"); s2 <- num("ancova_mean_se_nexp")
-  c1 <- half(num("ancova_mean_ci_lo_exp"), num("ancova_mean_ci_up_exp"), n1 - 1)
-  c2 <- half(num("ancova_mean_ci_lo_nexp"), num("ancova_mean_ci_up_nexp"), n2 - 1)
+  # the CIs of the adjusted means are on the df of the model, as es_from_ancova_means_ci() reads them
+  c1 <- half(num("ancova_mean_ci_lo_exp"), num("ancova_mean_ci_up_exp"), df)
+  c2 <- half(num("ancova_mean_ci_lo_nexp"), num("ancova_mean_ci_up_nexp"), df)
   by_se <- is.finite(s1) & is.finite(s2)
   ratio("ancova_mean_exp", m, ifelse(by_se, sqrt(s1^2 + s2^2), sqrt(c1^2 + c2^2)), pm,
         ifelse(by_se, .print_pad_vec(s1) + .print_pad_vec(s2), 0),
@@ -524,8 +524,9 @@
   put(half("ancova_md_ci_lo", "ancova_md_ci_up", df), pads("ancova_md_ci_lo", "ancova_md_ci_up") / 3.92, "the CI of 'ancova_md'")
   put(sqrt(num("ancova_mean_se_exp")^2 + num("ancova_mean_se_nexp")^2), pads("ancova_mean_se_exp", "ancova_mean_se_nexp") / sqrt(2),
       "the SEs of the adjusted means")
-  put(sqrt(half("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", tm$n1 - 1)^2 +
-             half("ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp", tm$n2 - 1)^2),
+  # (on the df of the model, as es_from_ancova_means_ci() reads them)
+  put(sqrt(half("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", df)^2 +
+             half("ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp", df)^2),
       pads("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp") / (3.92 * sqrt(2)),
       "the CIs of the adjusted means")
   imb <- ifelse(tm$pre_ok & q == 1, tm$d0^2 / (N2 * tm$s0^2), 0)

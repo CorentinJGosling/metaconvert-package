@@ -134,6 +134,40 @@ test_that("the implied correlation is shown in the note, and never used", {
   expect_no_match(.cf_msg(transform(d, ancova_md_se = 0.6, mean_sd_exp = 3, mean_sd_nexp = 3), "is missing"), "about")
 })
 
+test_that("the CIs of two adjusted means are read with the degrees of freedom of the model, as their route reads them", {
+  # 6.6 = 3.055 * qt(0.975, 13): one result, with its CIs and with its SEs
+  d <- data.frame(study_id = "study 1", n_exp = 8, n_nexp = 8, n_cov_ancova = 1, mean_exp = 60, mean_sd_exp = 10, mean_nexp = 50,
+                  mean_sd_nexp = 10, ancova_mean_exp = 60, ancova_mean_nexp = 50)
+  ci <- transform(d, ancova_mean_ci_lo_exp = 53.4, ancova_mean_ci_up_exp = 66.6, ancova_mean_ci_lo_nexp = 43.4, ancova_mean_ci_up_nexp = 56.6)
+  se <- transform(d, ancova_mean_se_exp = 3.055, ancova_mean_se_nexp = 3.055)
+  expect_match(.cf_msg(se, "is missing"), "the SEs of the adjusted means .* of about 0\\.55")
+  expect_match(.cf_msg(ci, "is missing"), "the CIs of the adjusted means .* of about 0\\.55")
+  # that correlation gives the two routes one adjusted effect
+  a <- .cf_sum(transform(ci, cov_outcome_r = 0.55)); b <- .cf_sum(transform(se, cov_outcome_r = 0.55))
+  expect_equal(a$es_adjusted, b$es_adjusted, tolerance = 1e-3)
+  # small trials, as lm() gives the adjusted means: no bias against the correlation of the data
+  set.seed(12)
+  v <- t(vapply(1:150, function(k) {
+    n <- sample(6:12, 2, replace = TRUE); g <- factor(rep(1:0, n), levels = 0:1); b <- stats::rnorm(sum(n))
+    y <- 0.55 * b + sqrt(1 - 0.55^2) * stats::rnorm(sum(n)) + (g == 1)
+    pr <- stats::predict(stats::lm(y ~ g + b), data.frame(g = factor(1:0, levels = 0:1), b = mean(b)), se.fit = TRUE)
+    h <- stats::qt(0.975, sum(n) - 3) * pr$se.fit; e <- g == 1
+    x <- data.frame(n_exp = n[1], n_nexp = n[2], n_cov_ancova = 1, mean_exp = mean(y[e]), mean_sd_exp = stats::sd(y[e]), mean_nexp = mean(y[!e]),
+                    mean_sd_nexp = stats::sd(y[!e]), ancova_mean_exp = pr$fit[1], ancova_mean_nexp = pr$fit[2])
+    ci <- data.frame(ancova_mean_ci_lo_exp = pr$fit[1] - h[1], ancova_mean_ci_up_exp = pr$fit[1] + h[1],
+                     ancova_mean_ci_lo_nexp = pr$fit[2] - h[2], ancova_mean_ci_up_nexp = pr$fit[2] + h[2])
+    se <- data.frame(ancova_mean_se_exp = pr$se.fit[1], ancova_mean_se_nexp = pr$se.fit[2])
+    tm <- function(z) { w <- metaConvert:::.ancova_t_values(cbind(x, z))[[1]]; w$t[w$means] }
+    c(metaConvert:::.ancova_r_implied(cbind(x, ci))$r, metaConvert:::.ancova_r_implied(cbind(x, se))$r, tm(ci), tm(se),
+      stats::cor(stats::resid(stats::lm(y ~ g)), stats::resid(stats::lm(b ~ g))))
+  }, numeric(5)))
+  expect_equal(v[, 1], v[, 2], tolerance = 1e-8)
+  expect_equal(v[, 3], v[, 4], tolerance = 1e-8)
+  ok <- is.finite(v[, 1])
+  expect_gt(sum(ok), 100)
+  expect_lt(abs(stats::median(v[ok, 1]) - stats::median(v[ok, 5])), 0.06)
+})
+
 # ---- pool_arms() ----
 .cf_arms <- data.frame(study_id = "study 1", n_exp = c(20, 24), n_nexp = 30, ancova_mean_exp = c(12.1, 13.4), ancova_mean_se_exp = c(0.9, 0.8),
                        ancova_mean_nexp = 10.2, ancova_mean_se_nexp = 0.7, n_cov_ancova = 1, cov_ancova_f = c(25, 31), pool_side = "exp")
