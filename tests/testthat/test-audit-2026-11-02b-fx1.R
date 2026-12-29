@@ -93,6 +93,7 @@ test_that("A-01: an ANCOVA without residual df (or with a negative covariate cou
   q <- 18   # N - 2 with N = 20
   suppressWarnings({
     chk(es_from_ancova_md_sd(2, 3, cov_outcome_r = .5, n_cov_ancova = q, n_exp = 10, n_nexp = 10), "md_sd")
+    chk(es_from_ancova_md_sd_pooled_crude(2, 3, cov_outcome_r = .5, n_cov_ancova = q, n_exp = 10, n_nexp = 10), "md_sd_pooled")
     chk(es_from_ancova_md_se(2, 1.3, cov_outcome_r = .5, n_cov_ancova = q, n_exp = 10, n_nexp = 10), "md_se")
     chk(es_from_ancova_means_sd(10, 10, 12, 10, 3, 3, cov_outcome_r = .5, n_cov_ancova = q), "means_sd")
     chk(es_from_ancova_means_se(10, 10, 12, 10, .9, .9, cov_outcome_r = .5, n_cov_ancova = q), "means_se")
@@ -262,6 +263,7 @@ test_that("MAIN-02: every continuous route recycles a length-1 argument (the rev
   r2 <- list(r_pre_post_exp = .5, r_pre_post_nexp = .5)
   cases <- list(
     list("es_from_ancova_md_sd", c(list(ancova_md = 2, ancova_md_sd = 4), anc, base), "reverse_ancova_md"),
+    list("es_from_ancova_md_sd_pooled_crude", c(list(ancova_md = 2, mean_sd_pooled = 4), anc, base), "reverse_ancova_md"),
     list("es_from_ancova_md_se", c(list(ancova_md = 2, ancova_md_se = 1), anc, base), "reverse_ancova_md"),
     list("es_from_ancova_md_ci", c(list(ancova_md = 2, ancova_md_ci_lo = 0, ancova_md_ci_up = 4), anc, base), "reverse_ancova_md"),
     list("es_from_ancova_md_pval", c(list(ancova_md = 2, ancova_md_pval = .05), anc, base), "reverse_ancova_md"),

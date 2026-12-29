@@ -1,10 +1,10 @@
 # metaConvert (development version)
-- Checked each group's change statistic against its own pre/post SDs under d, g and md
+- Checked each group's change statistic and the SE of an entered d or g
 - Checked an ANCOVA's F, adjusted difference and direction against the means of its row
 - Adjusted statistics left unused because cov_outcome_r is missing are now named in the flags
 - Added cov_ancova_f and cov_ancova_t, which give cov_outcome_r from a covariate's own F or t
+- Added es_from_ancova_md_sd_pooled_crude() for an adjusted difference with the unadjusted pooled SD
 - Added flag_options outcome_id, which finds a line copied between two outcomes of one study
-- Checked the SE of an entered d or g when another method gives the estimate
 - Flagged a baseline mean and SD repeated at the end point unless chance explains it
 
 # metaConvert 2.0.3

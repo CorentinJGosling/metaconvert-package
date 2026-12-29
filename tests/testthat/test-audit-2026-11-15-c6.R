@@ -79,6 +79,7 @@ test_that("jE-03: an omitted n_cov_ancova is 0 on the ANCOVA routes, and an omit
     es_from_ancova_means_sd_pooled_crude = list(ancova_mean_exp = 29, ancova_mean_nexp = 34, mean_sd_pooled = 7,
                                                 cov_outcome_r = r, n_exp = n1, n_nexp = n2),
     es_from_ancova_md_sd = list(ancova_md = 4, ancova_md_sd = 6, cov_outcome_r = r, n_exp = n1, n_nexp = n2),
+    es_from_ancova_md_sd_pooled_crude = list(ancova_md = 4, mean_sd_pooled = 7, cov_outcome_r = r, n_exp = n1, n_nexp = n2),
     es_from_ancova_md_se = list(ancova_md = 4, ancova_md_se = 2, cov_outcome_r = r, n_exp = n1, n_nexp = n2),
     es_from_ancova_md_ci = list(ancova_md = 4, ancova_md_ci_lo = 2, ancova_md_ci_up = 6, cov_outcome_r = r,
                                 n_exp = n1, n_nexp = n2),
@@ -109,7 +110,7 @@ test_that("jE-03: an omitted n_cov_ancova is 0 on the ANCOVA routes, and an omit
   expect_equal(res$md_ci_up, 11 + 17 * sqrt(0.1) * qt(0.975, 20 + 20 - 2 - 3), tolerance = 1e-12)
   # the pages say so
   pages <- list(es_from_ANCOVA_MD.R = c("es_from_ancova_md_sd", "es_from_ancova_md_se", "es_from_ancova_md_ci",
-                                        "es_from_ancova_md_pval"),
+                                        "es_from_ancova_md_pval", "es_from_ancova_md_sd_pooled_crude"),
                 es_from_ANCOVA_means.R = c("es_from_ancova_means_sd", "es_from_ancova_means_se",
                                            "es_from_ancova_means_ci", "es_from_ancova_means_sd_pooled_adj",
                                            "es_from_ancova_means_sd_pooled_crude"),

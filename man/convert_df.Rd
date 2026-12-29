@@ -62,8 +62,9 @@ methods give one. \code{"auto"} (the default) and \code{"hierarchy"} take the fi
 a hierarchy (see Details)
 
 \code{"minimum"} and \code{"maximum"} take the smallest or the largest effect size. As in the
-hierarchy, a Mann-Whitney test is used only on a row where no other method gives the
-effect size}
+hierarchy, a Mann-Whitney test, and an adjusted mean difference with the unadjusted
+standard deviation of the outcome, are used only on a row where no other method gives
+the effect size}
 
 \item{selection_auto}{Built-in hierarchy that \code{es_selected = "auto"} uses for d, g
 and md, \code{"crude"} (the default), \code{"paired"} or \code{"adjusted"} (see Details)}
@@ -346,7 +347,7 @@ one of them is not used (a pre-post correlation that differs between studies goe
 
 \subsection{Hierarchy}{
 
-Up to 93 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 94 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 
@@ -379,6 +380,8 @@ that compare the changes of the two groups
 \item Adjusted effect size entered in \code{user_es_adj}
 \item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
+\item Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
+outcome
 }
 }
 
@@ -404,6 +407,8 @@ range)
 \item Phi or chi-square
 \item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
+\item Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
+outcome
 }
 }
 
@@ -420,6 +425,8 @@ difference)
 \item The crude inputs, in the order of the crude hierarchy (its items 1 to 15)
 \item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)
+\item Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
+outcome
 }
 
 Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
@@ -444,9 +451,11 @@ by the study, and mean changes (items 9 to 11 of the crude SMD
 hierarchy)
 \item Adjusted (ANCOVA) estimates
 \item Mann-Whitney test statistics, then those of such a test on the changes
+\item Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
+outcome
 }
 
-The inputs of items 8, 10, 11 and 12 give an odds ratio through their standardized
+The inputs of items 8 and 10 to 13 give an odds ratio through their standardized
 mean difference.
 }
 
@@ -492,6 +501,8 @@ that compare the changes of the two groups
 \item Adjusted effect size entered in \code{user_es_adj}
 \item Adjusted (ANCOVA) estimates
 \item Mann-Whitney test statistics, then those of such a test on the changes
+\item Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
+outcome
 }
 }
 

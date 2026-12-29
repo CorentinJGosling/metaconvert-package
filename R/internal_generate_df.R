@@ -541,17 +541,24 @@
   # route, as the checks read them.
   sel_min <- col_min
   sel_max <- col_max
-  rank_col <- as.character(df_info_min_max[1, ]) %in% .mann_whitney_routes()
-  if (main_es && es_selected %in% c("minimum", "maximum") && any(rank_col) && !all(rank_col)) {
+  # The same rule for the adjusted estimates standardized by an unadjusted SD, which come after
+  # every other route, the ranks included (maintainer, 2026-12-29).
+  if (main_es && es_selected %in% c("minimum", "maximum")) {
     v_sel <- as.matrix(df_value_min_max)
     lo_sel <- as.matrix(df_ci_lo_min_max)
-    other <- rowSums(!is.na(v_sel[, !rank_col, drop = FALSE])) > 0
-    if (any(other)) {
-      v_sel[other, rank_col] <- NA
-      lo_sel[other, rank_col] <- NA
+    set_aside <- rep(FALSE, nrow(v_sel))
+    for (last in list(.ancova_crude_sd_routes(), .mann_whitney_routes())) {
+      last_col <- as.character(df_info_min_max[1, ]) %in% last
+      if (!any(last_col) || all(last_col)) next
+      other <- rowSums(!is.na(v_sel[, !last_col, drop = FALSE])) > 0
+      v_sel[other, last_col] <- NA
+      lo_sel[other, last_col] <- NA
+      set_aside <- set_aside | other
+    }
+    if (any(set_aside)) {
       sel_cols <- .minmax_cols(v_sel, lo_sel)
-      sel_min[other] <- sel_cols$min[other]
-      sel_max[other] <- sel_cols$max[other]
+      sel_min[set_aside] <- sel_cols$min[set_aside]
+      sel_max[set_aside] <- sel_cols$max[set_aside]
     }
   }
   .end_vals <- function(cols) {

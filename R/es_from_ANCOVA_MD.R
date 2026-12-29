@@ -508,3 +508,137 @@ es_from_ancova_md_pval <- function(ancova_md, ancova_md_pval,
 
   return(es)
 }
+
+# An adjusted difference, or two adjusted means, with the unadjusted SDs of the outcome (2026-12-29).
+# Added after every other route, so that no row that had an estimate changes: convert_df() puts them
+# behind all the routes that give the measure (list L37), and "minimum" / "maximum" select one only
+# where no other route gives it (.generate_df()).
+
+#' The routes of this kind, as their rows' info_used
+#' @noRd
+.ancova_crude_sd_routes <- function() "ancova_md_sd_pooled"
+
+#' Convert an ANCOVA mean difference and the crude pooled SD
+#'
+#' @param ancova_md Adjusted mean difference between the two groups
+#' @param mean_sd_pooled Unadjusted SD pooled across the two groups
+#' @param cov_outcome_r Correlation between the outcome and the covariates within the
+#'   groups (the multiple correlation when the model has several covariates). Here it
+#'   changes only the standard error (see Details)
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
+#'
+#' @details
+#' The function computes an adjusted mean difference (MD), Cohen's d (D) and Hedges' g (G)
+#' from the adjusted mean difference and an unadjusted pooled SD. The odds ratio (OR) and the
+#' correlations (R, Z) are converted from the Cohen's d as in [es_from_cohen_d_adj()]
+#' \deqn{d =  \frac{ancova\_md}{mean\_sd\_pooled}}
+#' \deqn{md\_se =  \sqrt{\frac{n\_exp + n\_nexp}{n\_exp * n\_nexp} * (1 - cov\_outcome\_r^2) * mean\_sd\_pooled^2}}
+#'
+#' The interval of the mean difference uses the t distribution with
+#' \eqn{n\_exp + n\_nexp - 2 - n\_cov\_ancova} degrees of freedom.
+#'
+#' ## The SD to enter
+#' `mean_sd_pooled` is the SD of the outcome itself, pooled within the groups. The SD of the
+#' residuals of the model goes in [es_from_ancova_md_sd()].
+#'
+#' ## The role of `cov_outcome_r`
+#' The SD is already unadjusted, so `cov_outcome_r` does not rescale it. It enters only the
+#' variance, through the factor \eqn{(1 - R^2)} of eq. 12.26 of Borenstein (2009).
+#'
+#' A wrong `cov_outcome_r` therefore leaves the effect size unchanged but changes its
+#' standard error, its p-value and its weight. In [convert_df()], a row without
+#' `cov_outcome_r` gives no effect size.
+#'
+#' ## Place in the hierarchy
+#' When a row gives another input that leads to the effect size, [convert_df()] uses that
+#' input first.
+#'
+#' @return
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab MD + D + G\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Adjusted: Mean difference and dispersion'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @references
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
+#'
+#' @export es_from_ancova_md_sd_pooled_crude
+#'
+#' @md
+#'
+#' @examples
+#' es_from_ancova_md_sd_pooled_crude(
+#'   ancova_md = 3, mean_sd_pooled = 10,
+#'   cov_outcome_r = 0.6, n_cov_ancova = 1,
+#'   n_exp = 20, n_nexp = 20
+#' )
+es_from_ancova_md_sd_pooled_crude <- function(ancova_md, mean_sd_pooled,
+                                              cov_outcome_r, n_cov_ancova,
+                                              n_exp, n_nexp,
+                                              smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                                              reverse_ancova_md) {
+  # (the readings of the arguments are those of es_from_ancova_md_sd())
+  if (.numeric_inputs(c("ancova_md", "mean_sd_pooled", "cov_outcome_r", "n_cov_ancova", "n_exp",
+                        "n_nexp"), environment(), "es_from_ancova_md_sd_pooled_crude")) {
+    return(.route_empty(sys.function(), environment()))
+  }
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0
+  n_cov_ancova[is.na(n_cov_ancova)] <- 0
+  if (missing(cov_outcome_r)) cov_outcome_r <- NA_real_
+  .recycle_present_args(c("ancova_md", "mean_sd_pooled", "cov_outcome_r", "n_cov_ancova", "n_exp", "n_nexp",
+                        "smd_to_cor", "smd_var", "reverse_ancova_md"),
+                        environment(), "es_from_ancova_md_sd_pooled_crude")
+  cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
+  if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
+  reverse_ancova_md <- .read_flag_argument(reverse_ancova_md, "reverse_ancova_md",
+                                           "es_from_ancova_md_sd_pooled_crude")
+  if (length(reverse_ancova_md) == 1) reverse_ancova_md = c(rep(reverse_ancova_md, length(ancova_md)))
+  if (length(reverse_ancova_md) != length(ancova_md)) stop("The length of the 'reverse_ancova_md' argument is incorrectly specified.")
+
+  mean_sd_pooled <- .positive_or_na(mean_sd_pooled)
+
+  es <- .es_from_d(
+    d = ancova_md / mean_sd_pooled, cov_outcome_r = cov_outcome_r,
+    adjusted = TRUE,
+    n_cov_ancova = n_cov_ancova, n_exp = n_exp, n_nexp = n_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse = reverse_ancova_md
+  )
+
+  es$info_used <- "ancova_md_sd_pooled"
+
+  es$md <- ifelse(reverse_ancova_md, -ancova_md, ancova_md)
+  es$md_se <- sqrt((n_exp + n_nexp) / (n_exp * n_nexp) * (1 - cov_outcome_r^2) * mean_sd_pooled^2)
+  df_md <- n_exp + n_nexp - 2 - .q_or_na(n_cov_ancova)
+  df_md <- ifelse(!is.na(df_md) & df_md > 0, df_md, NA_real_)
+  es$md_ci_lo <- es$md - qt(.975, df_md) * es$md_se
+  es$md_ci_up <- es$md + qt(.975, df_md) * es$md_se
+  es <- .ci_crit_set(es, "md", qt(.975, df_md))   # interface I-A6
+  # no residual df, or a negative covariate count: md as d (audit 2026-11-02b A-01)
+  .blank_ancova_md_no_df(es, n_exp, n_nexp, n_cov_ancova)
+}

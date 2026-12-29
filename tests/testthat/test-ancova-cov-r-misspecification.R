@@ -12,7 +12,8 @@
 #     same factor, so the t statistic -- and the p-value -- are unchanged. A wrong
 #     value is genuinely invisible. This is what the docs say.
 #
-#   MARGINAL-SD routes (2): es_from_ancova_means_sd_pooled_crude and
+#   MARGINAL-SD routes: es_from_ancova_means_sd_pooled_crude, the routes of an adjusted
+#     difference with unadjusted SDs (2026-12-29) and
 #     es_from_cohen_d_adj receive an ALREADY-marginal SD, so cov_outcome_r enters
 #     the sampling variance ONLY, via the (1 - R^2) factor of Cooper eq. 12.26.
 #     Nothing cancels: the estimate is untouched, the SE shrinks, the p-value
@@ -86,9 +87,12 @@
     pooled_adj = es_from_ancova_means_sd_pooled_adj(
       ancova_mean_exp = 12, ancova_mean_nexp = 10, ancova_mean_sd_pooled = a$s_res,
       cov_outcome_r = r, n_cov_ancova = 1, n_exp = a$n1, n_nexp = a$n2),
-    # --- the two marginal-SD routes ---
+    # --- the marginal-SD routes ---
     pooled_crude = es_from_ancova_means_sd_pooled_crude(
       ancova_mean_exp = 12, ancova_mean_nexp = 10, mean_sd_pooled = a$s_res,
+      cov_outcome_r = r, n_cov_ancova = 1, n_exp = a$n1, n_nexp = a$n2),
+    md_sd_pooled = es_from_ancova_md_sd_pooled_crude(
+      ancova_md = a$md, mean_sd_pooled = a$s_res,
       cov_outcome_r = r, n_cov_ancova = 1, n_exp = a$n1, n_nexp = a$n2),
     cohen_d_adj = es_from_cohen_d_adj(
       cohen_d_adj = a$md / a$s_res, cov_outcome_r = r, n_cov_ancova = 1,
@@ -96,7 +100,7 @@
   )
 }
 
-.MARGINAL_SD_ROUTES <- c("pooled_crude", "cohen_d_adj")
+.MARGINAL_SD_ROUTES <- c("pooled_crude", "md_sd_pooled", "cohen_d_adj")
 
 test_that("on residual-SD routes a wrong cov_outcome_r cancels: the t statistic is unchanged", {
   lo <- .anc_routes(0.0)
@@ -116,7 +120,7 @@ test_that("on residual-SD routes a wrong cov_outcome_r cancels: the t statistic 
   }
 })
 
-test_that("on the two marginal-SD routes the estimate is INVARIANT and only the SE moves", {
+test_that("on the marginal-SD routes the estimate is INVARIANT and only the SE moves", {
   # This is the fact the pooled_crude documentation used to deny.
   lo <- .anc_routes(0.0)
   hi <- .anc_routes(0.9)

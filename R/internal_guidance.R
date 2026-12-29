@@ -495,6 +495,13 @@
       specific = c("ancova_md", "ancova_md_pval"),
       shared   = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova")
     ),
+    # with the unadjusted SD of the outcome: offered on a row that gives an adjusted statistic, not
+    # on every row that gives the SD of its crude means (`opened_by`)
+    ancova_md_sd_pooled = list(
+      specific  = c("ancova_md", "mean_sd_pooled"),
+      shared    = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova"),
+      opened_by = "ancova_md"
+    ),
 
     # user input
     # a reported interval is as good as a reported SE (audit 2026-10-07)
@@ -805,6 +812,7 @@
     ancova_md_se           = "ANCOVA mean difference + SE",
     ancova_md_ci           = "ANCOVA mean difference + CI",
     ancova_md_pval         = "ANCOVA mean difference + p-value",
+    ancova_md_sd_pooled    = "ANCOVA mean difference + unadjusted pooled SD",
 
     user_input_crude       = "User-provided ES (crude) - set user_es_original_measure_crude for conversion",
     user_input_adj         = "User-provided ES (adjusted) - set user_es_original_measure_adj for conversion",
@@ -876,7 +884,8 @@
     "ancova_means_sd", "ancova_means_se", "ancova_means_ci",
     "ancova_means_sd_pooled", "ancova_means_sd_pooled_adj", "ancova_means_plot",
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
-    "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval"
+    "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval",
+    .ancova_crude_sd_routes()
   )
 
   # the routes of a rank test (R/es_from_MANN_WHITNEY.R): d, g, the correlations and the OR, no md
@@ -956,7 +965,8 @@
                 .change_t_routes(), .md_change_routes(), .change_d_routes())
   md_adj <- c("ancova_means_sd", "ancova_means_se", "ancova_means_ci",
               "ancova_means_sd_pooled", "ancova_means_sd_pooled_adj", "ancova_means_plot",
-              "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval")
+              "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval",
+              .ancova_crude_sd_routes())
 
   crude_cats <- switch(
     measure,
@@ -1220,6 +1230,7 @@
     all_specific <- character(0)
     has_any_specific <- FALSE
     row_spec <- if (is.null(real_row)) row_data else real_row
+    if (!is.null(mc$opened_by) && !.has_any_value(mc$opened_by, row_spec)) next
 
     if (is.list(spec)) {
       for (entry in spec) {

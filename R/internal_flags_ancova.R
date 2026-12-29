@@ -378,10 +378,12 @@
   mean_disp <- (has("ancova_mean_se_exp") & has("ancova_mean_se_nexp")) | (has("ancova_mean_ci_lo_exp") & has("ancova_mean_ci_lo_nexp"))
   raw_sd <- means2 & has("mean_sd_pooled")
   resid_sd <- (has("ancova_mean_sd_exp") & has("ancova_mean_sd_nexp")) | has("ancova_mean_sd_pooled")
-  opens <- if (measure == "md") list(ancova_mean_exp = raw_sd) else list(
+  # an adjusted difference with the unadjusted SD of the outcome (its md needs the correlation too)
+  md_raw <- has("ancova_md") & has("mean_sd_pooled")
+  opens <- if (measure == "md") list(ancova_md = md_raw, ancova_mean_exp = raw_sd) else list(
     ancova_f = has("ancova_f"), ancova_t = has("ancova_t"), ancova_f_pval = has("ancova_f_pval"),
     ancova_t_pval = has("ancova_t_pval"), etasq_adj = has("etasq_adj"), cohen_d_adj = has("cohen_d_adj"),
-    ancova_md = has("ancova_md") & (has("ancova_md_se") | has("ancova_md_ci_lo") | has("ancova_md_pval") | has("ancova_md_sd")),
+    ancova_md = has("ancova_md") & (has("ancova_md_se") | has("ancova_md_ci_lo") | has("ancova_md_pval") | has("ancova_md_sd") | md_raw),
     ancova_mean_exp = means2 & (mean_disp | raw_sd | resid_sd),
     plot_ancova_mean_exp = has("plot_ancova_mean_exp") & has("plot_ancova_mean_nexp"))
   no_r <- !has("cov_outcome_r") & sizes

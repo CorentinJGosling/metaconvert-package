@@ -66,6 +66,9 @@
     md_sd = es_from_ancova_md_sd(
       ancova_md = s$md, ancova_md_sd = s$s_resid, cov_outcome_r = s$r,
       n_cov_ancova = s$q, n_exp = s$n1, n_nexp = s$n2),
+    md_sd_pooled = es_from_ancova_md_sd_pooled_crude(
+      ancova_md = s$md, mean_sd_pooled = s$s_crude, cov_outcome_r = s$r,
+      n_cov_ancova = s$q, n_exp = s$n1, n_nexp = s$n2),
     md_se = es_from_ancova_md_se(
       ancova_md = s$md, ancova_md_se = s$se, cov_outcome_r = s$r,
       n_cov_ancova = s$q, n_exp = s$n1, n_nexp = s$n2),
@@ -125,7 +128,7 @@ test_that("all ANCOVA routes agree at exact covariate balance", {
     }
     # the MD-returning routes must also agree on the raw scale
     for (nm in c("means_sd", "means_se", "pooled_adj", "pooled_crude",
-                 "md_sd", "md_se", "md_ci", "md_pval")) {
+                 "md_sd", "md_sd_pooled", "md_se", "md_ci", "md_pval")) {
       expect_equal(routes[[nm]]$md,    ref$md,    tolerance = 1e-8, info = nm)
       expect_equal(routes[[nm]]$md_se, ref$md_se, tolerance = 1e-8, info = nm)
     }

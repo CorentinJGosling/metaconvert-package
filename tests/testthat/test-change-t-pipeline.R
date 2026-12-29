@@ -72,12 +72,13 @@ test_that("convert_df() reads the four statistics under d, g, md, or, r and z, a
   expect_equal(.cp_run(d, "d")$s$es_crude, c(d_z, d_rm, d_z, d_rm), tolerance = 1e-8)
 })
 
-test_that("the hierarchy has 93 methods, the four followed by the md and the d of the changes, and no selection moves", {
+test_that("the hierarchy has 94 methods, the four followed by the md and the d of the changes, and no selection moves", {
   d <- .cp_four()
   r <- .cp_q(convert_df(d, measure = "d", verbose = FALSE))
+  # 94 since an adjusted difference with the unadjusted pooled SD (2026-12-29);
   # 93 since the routes of the d, the md and the U and p of a Mann-Whitney test of the changes
   # (2026-12-01), 86 since the four routes of a Mann-Whitney test (2026-11-29)
-  expect_length(r, 93L)
+  expect_length(r, 94L)
   ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
   k <- match(.cp_routes, ord)
   expect_identical(k, k[1] + 0:3)
@@ -87,7 +88,7 @@ test_that("the hierarchy has 93 methods, the four followed by the md and the d o
                                               "cohen_d_change", "hedges_g_change"))
   expect_identical(unname(ord[k[4] + 6L]), "or_se")
   for (m in c("g", "md", "or", "r", "z", "rr", "rd", "nnt", "irr", "logvr")) {
-    expect_length(.cp_q(convert_df(d, measure = m, verbose = FALSE)), 93L)
+    expect_length(.cp_q(convert_df(d, measure = m, verbose = FALSE)), 94L)
   }
   for (m in c("dw", "gw", "mdw")) expect_length(.cp_q(convert_df(d, measure = m, verbose = FALSE)), 11L)
   # a row that had an estimate keeps it: the mean changes with their SDs come before the t
@@ -623,7 +624,7 @@ test_that("the sheets and the table of input data list the columns where a route
   expect_match(as.character(sh$anova_f_change[1]), "group by time interaction")
   # the table of input data: one row per route, under the card of the input page
   tab <- suppressMessages(see_input_data(measure = "all", extension = "data.frame"))
-  expect_identical(nrow(tab), 93L)
+  expect_identical(nrow(tab), 94L)
   rows <- tab[match(.cp_routes, tab$hierarch_name), ]
   expect_false(anyNA(rows$hierarch_name))
   expect_identical(as.character(rows$list_input_data),

@@ -1670,6 +1670,12 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "es_from_ancova_md_pval()",
                 "D+G+MD", "OR+R+Z",
                 "Adjusted")
+  dat[dat$hierarch_name == "ancova_md_sd_pooled",
+      2:7] <- c("Adjusted mean difference value between two independent groups (from an ANCOVA model) and crude pooled standard deviation",
+                "Adjusted: Mean difference and dispersion. https://metaconvert.org/input.html",
+                "es_from_ancova_md_sd_pooled_crude()",
+                "D+G+MD", "OR+R+Z",
+                "Adjusted")
 
   dat[dat$hierarch_name == "chisq",
       2:7] <- c("Chi-square value (obtained from a 2x2 table)",
