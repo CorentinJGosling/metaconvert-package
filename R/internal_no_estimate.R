@@ -166,6 +166,12 @@
 .no_est_inputs <- function(method, x, i, mc) {
   spec <- mc[[method]]$specific
   if (is.null(spec)) return(character(0))
+  # (of the ordered categories, those that count as improved in the two groups)
+  if (method %in% .ordinal_routes()) {
+    lim <- .ordinal_read(x[i, , drop = FALSE])$n_improved
+    if (is.na(lim)) return(character(0))
+    return(c(.ordinal_cols("exp")[seq_len(lim)], .ordinal_cols("nexp")[seq_len(lim)]))
+  }
   if (!is.list(spec)) spec <- as.list(spec)
   pres <- function(cc) cc %in% names(x) && !is.na(x[[cc]][i]) && nzchar(as.character(x[[cc]][i]))
   # the cell (the stem of its mean and its group) of a dispersion column of the route
@@ -337,13 +343,22 @@
     # a 2x2 table with an empty cell under r or z: its tetrachoric correlation is -1 or 1, which
     # has no Fisher's z, and whose standard error cannot always be estimated (the route gives r
     # = -1 with its standard error on some tables and nothing on others, as metafor's RTET)
-    if (m %in% c("2x2", "2x2_sum", "2x2_prop") && measure %in% c("r", "z")) {
+    if (m %in% .table_2x2_routes() && measure %in% c("r", "z")) {
       read <- .frame_gives(fr, "logor")
+      cats <- if (m %in% .ordinal_routes() && any(read & !gives)) .ordinal_read(x) else NULL
       for (i in which(read & !gives)) {
         desc <- character(0)
         if (m == "2x2") {
           for (cc in c("n_cases_exp", "n_controls_exp", "n_cases_nexp", "n_controls_nexp")) {
             if (num(cc)[i] %in% 0) desc <- c(desc, sprintf("'%s' = 0", cc))
+          }
+        } else if (!is.null(cats)) {
+          for (sd in c("exp", "nexp")) {
+            ev <- cats[[paste0("improved_", sd)]][i]
+            if (ev %in% 0) desc <- c(desc, .ordinal_sum_txt(sd, 1, cats$n_improved[i]))
+            if (ev %in% cats[[paste0("n_", sd)]][i]) {
+              desc <- c(desc, .ordinal_sum_txt(sd, cats$n_improved[i] + 1, cats$n_cat[i]))
+            }
           }
         } else {
           for (sd in c("exp", "nexp")) {
@@ -394,7 +409,7 @@
       rd_fr <- suppressWarnings(as.numeric(fr$rd))
       for (i in which(rd_fr %in% 0 & .frame_gives(fr, "rd") & !gives)) {
         ins <- .no_est_inputs(m, x, i, mc)
-        if (grepl("^(or|rr|logreg)", m) && "baseline_risk" %in% names(x) &&
+        if (grepl("^(or($|_)|rr|logreg)", m) && "baseline_risk" %in% names(x) &&
             is.finite(num("baseline_risk")[i])) ins <- c(ins, "baseline_risk")
         lead <- cite(i, ins)
         note <- if (m == "cases_time") {
@@ -542,7 +557,7 @@
     # only the notice of convert_df() on the biserial correlation named such a row, and the guidance
     # asked for a cov_outcome_r that, added, gave no z (Q-R2-1, lot 3 of 2.0.2, the maintainer's
     # answer of 2026-12-02).
-    if (measure == "z" && !m %in% c("2x2", "2x2_sum", "2x2_prop") && "r" %in% names(fr)) {
+    if (measure == "z" && !m %in% .table_2x2_routes() && "r" %in% names(fr)) {
       r_fr <- suppressWarnings(as.numeric(fr$r))
       d_fr <- .frame_gives(fr, "d")
       for (i in which(.user_cor_out(fr, "z") & is.finite(r_fr) & abs(r_fr) > 1 & d_fr & !gives)) {

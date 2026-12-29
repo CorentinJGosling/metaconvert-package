@@ -35,9 +35,9 @@
 #'   a hierarchy (see Details)
 #'
 #'   `"minimum"` and `"maximum"` take the smallest or the largest effect size. As in the
-#'   hierarchy, a Mann-Whitney test, and an adjusted mean difference or two adjusted means
-#'   with the unadjusted standard deviations of the outcome, are used only on a row where no
-#'   other method gives the effect size
+#'   hierarchy, a Mann-Whitney test, ordered categories, and an adjusted mean difference or
+#'   two adjusted means with the unadjusted standard deviations of the outcome, are used only
+#'   on a row where no other method gives the effect size
 #' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
 #'   `"tetrachoric"` is available (see Details)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio,
@@ -230,6 +230,24 @@
 #' A row marked in the `discard` column (`TRUE`, 1 or "yes") is removed before the
 #' calculations (with a warning)
 #'
+#' ## Ordered categories
+#'
+#' A global rating (better, the same, worse) or a clinical global impression is entered as
+#' the number of participants of each category, from the most improved to the least improved
+#' (`n_cat1_exp` to `n_cat7_exp` and `n_cat1_nexp` to `n_cat7_nexp`). `n_cat_improved` gives
+#' the number of categories, from the first one, that count as improved.
+#'
+#' - A category without participant is entered as 0. A row with an empty category before the
+#'   last one filled in either group gives no effect size from these columns, and the
+#'   `flags` column names the empty cell
+#' - When `n_cat_improved` is empty, it is 2 for seven categories (the "very much improved"
+#'   and "much improved" ratings of the CGI-I). With fewer categories, it must be given
+#' - The size of a group is the sum of its categories, so `n_exp` and `n_nexp` are not needed
+#' - `reverse_ordinal` reverses the direction of the effect size
+#'
+#' The improved participants are compared with all the others (see
+#' [es_from_ordinal_counts()]).
+#'
 #' ## Correlations from a 2x2 table
 #'
 #' A 2x2 table gives a tetrachoric correlation. It is the correlation between two
@@ -252,7 +270,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 96 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 97 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -288,6 +306,7 @@
 #'     difference)
 #' 19. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
+#' 20. Ordered categories (no mean difference)
 #'
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. Effect size entered in `user_es_crude`
@@ -312,6 +331,7 @@
 #'     difference)
 #' 18. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
+#' 19. Ordered categories (no mean difference)
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
 #' 1. Adjusted effect size entered in `user_es_adj`
@@ -327,6 +347,7 @@
 #'     difference)
 #' 11. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
+#' 12. Ordered categories (no mean difference)
 #'
 #' Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
 #' recover it from a standard error, an interval or a test statistic. When the covariate
@@ -350,6 +371,7 @@
 #' 12.	Mann-Whitney test statistics, then those of such a test on the changes
 #' 13. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
+#' 14. Ordered categories
 #'
 #' The inputs of items 8 and 10 to 13 give an odds ratio through their standardized
 #' mean difference.
@@ -362,6 +384,7 @@
 #' 5.	Risk difference (with the baseline risk)
 #' 6.	Phi or chi-square
 #' 7.	Adjusted effect size entered in `user_es_adj`
+#' 8.	Ordered categories
 #'
 #' #### Incidence rate ratio (\code{measure=c("irr")})
 #' 1.	Effect size entered in `user_es_crude`
@@ -391,6 +414,7 @@
 #' 18. Mann-Whitney test statistics, then those of such a test on the changes
 #' 19. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
+#' 20. Ordered categories
 #'
 #' #### Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})
 #' 1. Effect size entered in `user_es_crude`
@@ -416,6 +440,7 @@
 #'     sample when `baseline_rate` is not given)
 #' 7.	Phi or chi-square
 #' 8.	Adjusted effect size entered in `user_es_adj`
+#' 9.	Ordered categories
 #'
 #' Do not pool NNTs, because the CI of an NNT is disjoint when the risk difference
 #' crosses zero. Pool the risk differences, odds ratios or risk ratios and convert the
@@ -432,6 +457,7 @@
 #'     given)
 #' 7.	Phi or chi-square
 #' 8.	Adjusted effect size entered in `user_es_adj`
+#' 9.	Ordered categories
 #'
 #' #### Standard error of measurement (\code{measure=c("sem")})
 #' 1. SEM value
@@ -1145,6 +1171,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   .arms_from_cells <- if (is.data.frame(.dsz) && all(c("n_exp", "n_nexp") %in% names(.dsz))) {
     .dsz$n_exp %in% "cells" & .dsz$n_nexp %in% "cells"
   } else rep(FALSE, nrow(x))
+  # the ordered categories as entered: a cell the checks set to missing is named by them
+  .ord_entered <- x[c(.ordinal_cols("exp"), .ordinal_cols("nexp"), "n_cat_improved")]
   validation <- .validate_input_data(x, max_asymmetry = max_asymmetry, verbose = verbose,
                                       icc_type_unrecognised = .icc_unrec,
                                       icc_k_label = .icc_k_lab,
@@ -2461,6 +2489,17 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # table_2x2_to_cor = table_2x2_to_cor,
     reverse_prop = reverse_prop
   ))
+  # The ordered categories, grouped into improved and not improved. The group sizes are the sums of
+  # the categories; a size drawn from the four cells of a 2x2 table is not one the user entered.
+  .ordinal <- .ordinal_read(
+    x, entered = .ord_entered,
+    sizes = data.frame(n_exp = ifelse(.dsz$n_exp %in% "cells", NA_real_, x$n_exp),
+                       n_nexp = ifelse(.dsz$n_nexp %in% "cells", NA_real_, x$n_nexp)),
+    informational = enable_info)
+  es_ordinal_counts <- .ordinal_effects(
+    improved_exp = .ordinal$improved_exp, n_exp = .ordinal$n_exp,
+    improved_nexp = .ordinal$improved_nexp, n_nexp = .ordinal$n_nexp,
+    reverse_ordinal = x$reverse_ordinal)
 
   # RR --------------------------------------------------------
   # n_sample completes the margins of the table behind the risk ratio by the rule of the OR
@@ -2875,6 +2914,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   ancova_crude_sd_list_L37 = list(es_ancova_md_sd_pooled = es_ancova_md_sd_pooled,
                                   es_ancova_means_sd_crude = es_ancova_means_sd_crude,
                                   es_ancova_md_sd_crude = es_ancova_md_sd_crude)
+  # A table of ordered categories, last of all: it needs a limit between improved and not improved,
+  # and a row that had an estimate keeps it (maintainer, 2026-12-29)
+  ordinal_list_L38 = list(es_ordinal_counts = es_ordinal_counts)
 
   plot_raw_L21 = list(es_plot_means_raw)
   plot_adjusted_L22 = list(es_plot_ancova_means)
@@ -2942,6 +2984,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # after them, the adjusted estimates standardized by an unadjusted SD entered beside them
   ANCOVA_crude_sd = ancova_crude_sd_list_L37
 
+  # after them, the ordered categories
+  ORDINAL = ordinal_list_L38
+
 
   if (es_selected == "auto") {
     if (measure %in% c("d", "g", "md")) {
@@ -2958,6 +3003,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                 USER_adjusted,
                 RANK,
                 ANCOVA_crude_sd,
+                ORDINAL,
                 #not used
                 RR, RD_stand, IRR, VAR)
 
@@ -2968,6 +3014,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                 PHI,
                 RANK,
                 ANCOVA_crude_sd,
+                ORDINAL,
                 #not used
                 RR, RD_stand, IRR, VAR)
       } else if (selection_auto == "paired") {
@@ -2976,6 +3023,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                 PHI,
                 RANK,
                 ANCOVA_crude_sd,
+                ORDINAL,
                 #not used
                 RR, RD_stand, IRR, VAR)
       } else {
@@ -2991,11 +3039,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               SMD_paired, SMD_adjusted,
               RANK,
               ANCOVA_crude_sd,
+              ORDINAL,
               #not used
               IRR, VAR)
 
     } else if (measure %in% c("logrr", "rr")) {
-      res = c(USER_crude, RR, CONT, OR, RD_stand, PHI, USER_adjusted,
+      res = c(USER_crude, RR, CONT, OR, RD_stand, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired,
               COR, SMD_adjusted,
@@ -3006,20 +3055,20 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               #not used
               SMD_post, SMD_paired, OR,
               CONT, COR, PHI, SMD_adjusted,
-              RR, RD_stand, VAR, ANCOVA_crude_sd, RANK)
+              RR, RD_stand, VAR, ORDINAL, ANCOVA_crude_sd, RANK)
 
     } else if (measure %in% c("loghr", "hr")) {
       # HR: user input only
       res = c(USER_crude, USER_adjusted)
 
     } else if (measure %in% c("nnt")) {
-      res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted,
+      res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
               VAR, ANCOVA_crude_sd, RANK)
 
     } else if (measure %in% c("rd")) {
-      res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted,
+      res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
               VAR, ANCOVA_crude_sd, RANK)
@@ -3035,6 +3084,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               SMD_adjusted,
               RANK,
               ANCOVA_crude_sd,
+              ORDINAL,
               #not used
               RR, RD_stand, IRR, VAR)
 
@@ -3044,7 +3094,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, VAR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
-              RR, IRR, ANCOVA_crude_sd, RANK)
+              RR, IRR, ORDINAL, ANCOVA_crude_sd, RANK)
 
     } else if (.within_hier) {
       res = c(USER_crude, within_group_list_L25)
@@ -3093,11 +3143,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               SMD_paired, SMD_adjusted,
               RANK,
               ANCOVA_crude_sd,
+              ORDINAL,
               #not used
               IRR, VAR)
     } else if (measure %in% c("logrr", "rr")) {
       # Prefer the directly reported RR over a reconstructed 2x2/OR (mirrors auto).
-      res = c(USER_crude, RR, CONT, OR, RD_stand, PHI, USER_adjusted,
+      res = c(USER_crude, RR, CONT, OR, RD_stand, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired,
               COR, SMD_adjusted,
@@ -3107,10 +3158,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               #not used
               SMD_post, SMD_paired, OR,
               CONT, COR, PHI, SMD_adjusted,
-              RR, RD_stand, VAR, ANCOVA_crude_sd, RANK)
+              RR, RD_stand, VAR, ORDINAL, ANCOVA_crude_sd, RANK)
     } else if (measure %in% c("nnt", "rd")) {
       # Ratio-family targets: RD_stand is a legitimate source (RD -> OR/RR/NNT).
-      res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted,
+      res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
               VAR, ANCOVA_crude_sd, RANK)
@@ -3123,6 +3174,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               SMD_adjusted,
               RANK,
               ANCOVA_crude_sd,
+              ORDINAL,
               #not used
               RR, RD_stand, IRR, VAR)
     } else if (measure %in% c("logvr", "logcvr")) {
@@ -3131,7 +3183,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, VAR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
-              RR, IRR, ANCOVA_crude_sd, RANK)
+              RR, IRR, ORDINAL, ANCOVA_crude_sd, RANK)
     } else {
       # d/g/md targets. selection_auto (crude/adjusted/paired) does not apply
       # outside es_selected = "auto", so the crude ordering is used. OR and the
@@ -3143,6 +3195,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               USER_adjusted,
               RANK,
               ANCOVA_crude_sd,
+              ORDINAL,
               #not used
               RR, RD_stand, IRR, VAR)
     }
@@ -3200,7 +3253,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    96
+    97
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you triggered a bug, please contact corentin.gosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
@@ -3359,6 +3412,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # measures they give. The data are kept.
   .mw_sign <- .mann_whitney_sign_notes(res, x, measure)
   for (k in seq_len(nrow(.mw_sign))) .add_issue(.mw_sign$row[k], .mw_sign$note[k])
+  # The ordered categories that give no effect, or that hold more participants than the group size
+  # entered: written under the measures the entry gives, whatever the other inputs of the row give
+  if (measure %in% .ordinal_measures()) {
+    .ord_notes <- attr(.ordinal, "notes")
+    for (i in which(lengths(.ord_notes) > 0)) for (.m in .ord_notes[[i]]) .add_issue(i, .m)
+  }
   # The routes of a complete input that give the row no estimate of the measure requested, for a
   # cause the input names (a group of 2 under a g, a 2x2 table with an empty cell under r or z, a
   # partial correlation without degrees of freedom under zp, a null effect under nnt, a risk of
@@ -3461,7 +3520,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     mann_whitney_pval_change = .abs_z_read(es_mann_whitney_pval_change))
   attr(res, "table_empty_cell") <- data.frame(phi = .tec_read(es_phi),
                                               chisq = .tec_read(es_chisq),
-                                              chisq_pval = .tec_read(es_chisq_pval))
+                                              chisq_pval = .tec_read(es_chisq_pval),
+                                              ordinal_counts = .tec_read(es_ordinal_counts))
   # the rows of the SE and CI routes of means, pre/post means and mean changes that the SD route
   # computed on the dispersions read in each cell (.mixed_dispersion(), above), and those SDs: a
   # check that calls such a route again calls the route that computed the row, on these SDs, not the

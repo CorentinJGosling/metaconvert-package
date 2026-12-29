@@ -602,6 +602,18 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       "phi value - numeric"
     )
 
+    # ordered categories
+    cols_ordinal = c("reverse_ordinal", .ordinal_cols("exp"), .ordinal_cols("nexp"), "n_cat_improved")
+    inf_category = function(group) paste0(
+      "number of participants of the ", group, " group in category ", 1:7,
+      c(" (the most improved)", rep("", 5), " (the least improved)"),
+      " of an ordered rating; enter 0 for a category without participant - numeric")
+    inf_ordinal = c(
+      "whether the direction of the effect size generated from the ordered categories should be flipped - logical",
+      inf_category("exposed"), inf_category("non exposed"),
+      "number of ordered categories, from the first one, that count as improved (2 when left blank with seven categories) - numeric"
+    )
+
     cols_or = c(
     # or
     "reverse_or", "or", "logor", "logor_se", "or_ci_lo", "or_ci_up", "logor_ci_lo", "logor_ci_up",
@@ -814,7 +826,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_pre_means, inf_med,
                              inf_paired_statistics, inf_change_t, inf_change_d, inf_mann_whitney,
                              inf_ancova_mean, inf_ancova_stat,
-                             inf_or, inf_2x2, inf_cases,
+                             inf_or, inf_2x2, inf_ordinal, inf_cases,
                              inf_sample, inf_r,
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
@@ -822,7 +834,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            cols_pre_means, cols_med,
                            cols_paired_statistics, cols_change_t, cols_change_d, cols_mann_whitney,
                            cols_ancova_mean, cols_ancova_stat,
-                           cols_or ,cols_2x2, cols_cases,
+                           cols_or ,cols_2x2, cols_ordinal, cols_cases,
                            cols_sample, cols_r,
                            cols_input_crude, cols_input_adjusted)
 
@@ -870,14 +882,14 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                          cols_paired_statistics[wg_paired], cols_input_crude)
     } else if (measure %in% c("or")) {
       if (type_of_measure == "natural") {
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2, inf_ordinal,
                            inf_or, inf_rr, inf_rd,
                            inf_input_crude, inf_input_adjusted)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
+      colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2, cols_ordinal,
                          cols_or, cols_rr, cols_rd,
                          cols_input_crude, cols_input_adjusted)
       } else {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
+        dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2, inf_ordinal,
                              inf_or, inf_rr, inf_rd,
                              inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
@@ -885,7 +897,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_ancova_mean, inf_ancova_stat, inf_med,
                              inf_sample, inf_r,
                              inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
+        colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2, cols_ordinal,
                            cols_or, cols_rr, cols_rd,
                            cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
@@ -902,17 +914,17 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       irr_cols <- if (measure == "rr") character(0) else cols_irr
       irr_inf <- if (measure == "rr") character(0) else inf_irr
       if (type_of_measure == "natural") {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
+        dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2, inf_ordinal,
                              inf_rr, inf_logreg, inf_rd, irr_inf,
                              inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
+        colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2, cols_ordinal,
                            cols_rr, cols_logreg, cols_rd, irr_cols,
                            cols_input_crude, cols_input_adjusted)
       } else {
-        dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2,
+        dat = data.frame(t(c(inf_req, inf_exposed, inf_cases, inf_2x2, inf_ordinal,
                              inf_or, inf_rr, inf_rd, irr_inf,
                              inf_input_crude, inf_input_adjusted)))
-        colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2,
+        colnames(dat) <- c(cols_req, cols_exposed, cols_cases, cols_2x2, cols_ordinal,
                            cols_or, cols_rr, cols_rd, irr_cols,
                            cols_input_crude, cols_input_adjusted)
 
@@ -924,7 +936,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       colnames(dat) <- c(cols_req, cols_sample, cols_r, cols_input_crude, cols_input_adjusted)
       } else {
         dat = data.frame(t(c(inf_req, inf_sample, inf_r,
-                             inf_cases, inf_2x2,
+                             inf_cases, inf_2x2, inf_ordinal,
                              inf_or,
                              inf_means_post, inf_score[bounds_score],
                              inf_md, inf_anova, inf_regression,
@@ -932,7 +944,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                              inf_ancova_mean, inf_ancova_stat, inf_med,
                              inf_input_crude, inf_input_adjusted)))
         colnames(dat) <- c(cols_req, cols_sample, cols_r,
-                           cols_cases, cols_2x2,
+                           cols_cases, cols_2x2, cols_ordinal,
                            cols_or,
                            cols_means_post, cols_score[bounds_score],
                            cols_md, cols_anova, cols_regression,
@@ -1008,7 +1020,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            inf_med,
                            inf_pre_means, inf_paired_statistics, inf_change_t, inf_change_d, inf_mann_whitney,
                            inf_ancova_mean, inf_ancova_stat,
-                           inf_cases, inf_2x2,
+                           inf_cases, inf_2x2, inf_ordinal,
                            inf_or, inf_rr, inf_rd,
                            inf_sample, inf_r,
                            inf_irr,
@@ -1022,7 +1034,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                          cols_med,
                          cols_pre_means, cols_paired_statistics, cols_change_t, cols_change_d, cols_mann_whitney,
                          cols_ancova_mean, cols_ancova_stat,
-                         cols_cases, cols_2x2,
+                         cols_cases, cols_2x2, cols_ordinal,
                          cols_or, cols_rr, cols_rd,
                          cols_sample, cols_r,
                          cols_irr,
@@ -1725,6 +1737,12 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
       2:7] <- c("Proportion of participants 'developing the disease' and row marginal proportions",
                 "Contingency (2x2) table or proportions. https://metaconvert.org/input.html",
                 "es_from_2x2_prop()",
+                "OR+RR+NNT", "D+G+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "ordinal_counts",
+      2:7] <- c("Number of participants in each category of an ordered rating (improved categories against the others)",
+                "Contingency (2x2) table or proportions. https://metaconvert.org/input.html",
+                "es_from_ordinal_counts()",
                 "OR+RR+NNT", "D+G+R+Z",
                 "Non-adjusted")
 

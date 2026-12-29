@@ -927,6 +927,7 @@
     # Sample sizes
     "n_exp", "n_nexp", "n_sample", "n_cases", "n_controls",
     "n_cases_exp", "n_cases_nexp", "n_controls_exp", "n_controls_nexp",
+    .ordinal_cols("exp"), .ordinal_cols("nexp"),
     # SDs
     "mean_sd_exp", "mean_sd_nexp", "mean_sd_pooled",
     "mean_pre_sd_exp", "mean_pre_sd_nexp",
@@ -7307,7 +7308,8 @@
                "or_pval" = "reverse_or", "logreg_t" = "reverse_or",
                "rr_se" = "reverse_rr", "rr_ci" = "reverse_rr", "rr_pval" = "reverse_rr",
                "rd_se" = "reverse_rd", "rd_ci" = "reverse_rd", "rd_pval" = "reverse_rd",
-               "phi" = "reverse_phi", "cases_time" = "reverse_irr")
+               "phi" = "reverse_phi", "cases_time" = "reverse_irr",
+               "ordinal_counts" = "reverse_ordinal")
   # A value entered by the user with reverse_user_es_crude / _adj is not in this table: a binary
   # value is reversed before its conversion and the others have odd conversions, so the route
   # returns the value in the package's direction and B5, B6c and D2 read the output as it stands
@@ -11530,7 +11532,7 @@
       fixed_br10 <- function(rt) {
         um <- um10(rt)
         if (identical(measure, "rd")) {
-          if (!is.na(um)) um %in% c("or", "logor", "rr", "logrr") else grepl("^(or|logreg|rr)", rt)
+          if (!is.na(um)) um %in% c("or", "logor", "rr", "logrr") else grepl("^(or($|_)|logreg|rr)", rt)
         } else if (measure %in% c("logor", "logrr")) {
           # an RD converted at a fixed baseline risk, and (audit 2026-11-02b, B-07) an OR
           # and an RR converted into each other by Zhang & Yu's method (or_to_rr /
@@ -11547,7 +11549,7 @@
           from_other <- if (identical(measure, "logrr")) {
             identical(conv10("or_to_rr"), "grant") &&
               (if (!is.na(um)) um %in% c("or", "logor") else
-                (grepl("^or", rt) || (identical(rt, "logreg_t") && !lr_rr)))
+                (grepl("^or($|_)", rt) || (identical(rt, "logreg_t") && !lr_rr)))
           } else {
             identical(conv10("rr_to_or"), "grant") &&
               (if (!is.na(um)) um %in% c("rr", "logrr") else (grepl("^rr_", rt) || lr_rr))
@@ -13243,7 +13245,7 @@
   # data.frame with one logical column per route; NULL for an object of an earlier version, whose
   # checks keep their reading (B5 allows the correction gap on any phi / chi-square row, E10 and
   # F4 read the cells of the row only)
-  tec_routes <- c("phi", "chisq", "chisq_pval")
+  tec_routes <- c("phi", "chisq", "chisq_pval", .ordinal_routes())
   if (!is.null(table_empty_cell) &&
       (is.null(raw_data) || !is.data.frame(table_empty_cell) || nrow(table_empty_cell) != nrow(raw_data))) {
     table_empty_cell <- NULL
@@ -13413,6 +13415,15 @@
   info_used <- if (info_col %in% colnames(res)) as.character(res[[info_col]]) else NULL
   min_info_vec <- if (min_info_col %in% colnames(res)) as.character(res[[min_info_col]]) else NULL
   max_info_vec <- if (max_info_col %in% colnames(res)) as.character(res[[max_info_col]]) else NULL
+  # A row computed from the ordered categories has the sizes the entry read, the sums of the
+  # categories, whether or not the user entered the group sizes (2026-12-29)
+  ord_rows <- if (is.null(info_used)) integer(0) else which(info_used %in% .ordinal_routes())
+  if (length(ord_rows)) {
+    ord_sz <- .ordinal_read(raw_data[row_idx_map[ord_rows], , drop = FALSE])
+    n_exp_vec[ord_rows] <- ord_sz$n_exp
+    n_nexp_vec[ord_rows] <- ord_sz$n_nexp
+    n_total[ord_rows] <- ord_sz$n_exp + ord_sz$n_nexp
+  }
   # The group sizes the route each row ends with read (interface I-J1 of the seventh round of the
   # broad audit, .route_read_sizes()): a route of .n_sample_fill_routes() completes a group from
   # n_sample, and the row is then read with that size, as the same row entered with both sizes

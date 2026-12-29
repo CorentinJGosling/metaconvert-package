@@ -98,14 +98,18 @@ test_that("eF-05 (I-G1): convert_df() copies the record onto the rows of the dat
     n_sample = c(NA, NA, NA, NA, 100, NA),
     mean_exp = c(NA, NA, NA, NA, NA, 10), mean_sd_exp = c(NA, NA, NA, NA, NA, 2),
     mean_nexp = c(NA, NA, NA, NA, NA, 9), mean_sd_nexp = c(NA, NA, NA, NA, NA, 2),
+    # ordered categories (2026-12-29): nobody improved in one group of the last row
+    n_cat1_exp = c(NA, NA, 5, NA, NA, 5), n_cat2_exp = c(NA, NA, 15, NA, NA, 15),
+    n_cat1_nexp = c(NA, NA, 4, NA, NA, 0), n_cat2_nexp = c(NA, NA, 16, NA, NA, 20),
+    n_cat_improved = c(NA, NA, 1, NA, NA, 1),
     discard = c(TRUE, FALSE, FALSE, FALSE, FALSE, FALSE))
   want <- data.frame(phi = c(NA, FALSE, NA, NA, NA), chisq = c(TRUE, NA, NA, NA, NA),
-                     chisq_pval = c(NA, NA, FALSE, NA, NA))
+                     chisq_pval = c(NA, NA, FALSE, NA, NA), ordinal_counts = c(NA, FALSE, NA, NA, TRUE))
   for (m in c("or", "g", "r")) {
     res <- suppressWarnings(suppressMessages(convert_df(d, measure = m, verbose = FALSE)))
     tec <- attr(res, "table_empty_cell")
     expect_s3_class(tec, "data.frame")
-    expect_identical(names(tec), c("phi", "chisq", "chisq_pval"))
+    expect_identical(names(tec), c("phi", "chisq", "chisq_pval", "ordinal_counts"))
     expect_identical(nrow(tec), 5L)
     expect_identical(tec, want, info = m)
     # aligned with the rows of summary(): the route each row ends with is the column it fills

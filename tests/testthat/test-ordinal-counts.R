@@ -18,7 +18,7 @@ test_that("the improved categories are grouped against all the others", {
                          n_cases_nexp = c(0, 6, 10, 20), n_nexp = c(11, 13, 29, 36))
   k <- setdiff(names(ref), "info_used")
   expect_equal(s[k], ref[k], ignore_attr = TRUE)
-  expect_equal(es_from_ordinal_counts(c(9, 4, 2), c(6, 5, 2), 1, reverse_2x2 = TRUE)$logor, -s2$logor)
+  expect_equal(es_from_ordinal_counts(c(9, 4, 2), c(6, 5, 2), 1, reverse_ordinal = TRUE)$logor, -s2$logor)
 })
 
 test_that("several tables are entered with one row each", {
@@ -55,5 +55,7 @@ test_that("the call stops on what is not a table of counts", {
   expect_error(es_from_ordinal_counts(c(9, -4, 2), c(6, 5, 2), 1), "whole numbers")
   expect_error(es_from_ordinal_counts(c("9", "4", "2"), c(6, 5, 2), 1), "'counts_exp' argument must be numeric")
   expect_error(es_from_ordinal_counts(c(9, 4, 2), data.frame(a = "6", b = 5, c = 2), 1), "'counts_nexp' argument must be numeric")
+  expect_error(es_from_ordinal_counts(c(9, 4, 2), c(6, 5, 2), 1, reverse_ordinal = c(TRUE, FALSE)), "'reverse_ordinal'")
+  expect_warning(es_from_ordinal_counts(c(9, 4, 2), c(6, 5, 2), 1, reverse_ordinal = "maybe"), "'reverse_ordinal'")
   expect_identical(nrow(es_from_ordinal_counts(numeric(0), numeric(0), 1)), 0L)
 })

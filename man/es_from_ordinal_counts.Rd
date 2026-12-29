@@ -10,7 +10,7 @@ es_from_ordinal_counts(
   n_improved,
   missing_as_zero = FALSE,
   table_2x2_to_cor = "tetrachoric",
-  reverse_2x2
+  reverse_ordinal
 )
 }
 \arguments{
@@ -33,7 +33,7 @@ default such a category stops the function}
 \item{table_2x2_to_cor}{Formula that gives a correlation from a 2x2 table. Only
 \code{"tetrachoric"} is available (see \code{\link[=es_from_2x2]{es_from_2x2()}})}
 
-\item{reverse_2x2}{If \code{TRUE}, the direction of the effect sizes is reversed}
+\item{reverse_ordinal}{If \code{TRUE}, the direction of the effect sizes is reversed}
 }
 \value{
 A data frame with one row per table. Each measure listed below has four columns
@@ -71,7 +71,9 @@ A table gives one effect size, never one per category. The effect size depends o
 Participants without a rating are part of the group size only if their number is entered in
 one of the categories.
 
-\code{\link[=convert_df]{convert_df()}} has no input for these counts.
+In \code{\link[=convert_df]{convert_df()}}, enter the counts in the columns \code{n_cat1_exp} to \code{n_cat7_exp} and
+\code{n_cat1_nexp} to \code{n_cat7_nexp}, and the number of improved categories in \code{n_cat_improved}.
+A category without participant is entered as 0 there, never left empty
 }
 \examples{
 # better, the same, worse

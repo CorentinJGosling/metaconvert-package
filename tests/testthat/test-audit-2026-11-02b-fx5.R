@@ -437,8 +437,8 @@ test_that("G-01 / G-05 / H-15 / B-09 / B-10 / D-11 / H-09 / H-10 / H-11: help pa
   # re-pinned on 2026-12-02 (the help pages in the maintainer's style): the items name the column
   expect_match(cdf, "#' 17. Adjusted effect size entered in `user_es_adj`", fixed = TRUE)
   # (re-pinned on 2026-11-29: the routes of a Mann-Whitney test come after them, above the line,
-  # and on 2026-12-29: the adjusted results with unadjusted SDs after these)
-  expect_match(cdf, "SMD_paired, SMD_adjusted,\n              RANK,\n              ANCOVA_crude_sd,\n              #not used\n              IRR, VAR)", fixed = TRUE)
+  # and on 2026-12-29: the adjusted results with unadjusted SDs, then the ordered categories, after these)
+  expect_match(cdf, "SMD_paired, SMD_adjusted,\n              RANK,\n              ANCOVA_crude_sd,\n              ORDINAL,\n              #not used\n              IRR, VAR)", fixed = TRUE)
   agg <- .fx5_src("main_aggregate_df.R")
   expect_match(agg, "first-order autoregressive", fixed = TRUE)
   # re-pinned on 2026-11-14: the rewritten help page states it in a sentence of its own,

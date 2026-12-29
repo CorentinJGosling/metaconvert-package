@@ -77,15 +77,18 @@ correlation of the pooled arm is computed with an exact formula
 \code{NA} because each describes one arm against the shared arm
 \item Where a direction flag (\verb{reverse_*}) differs between the rows, the statistics it
 governs are set to \code{NA}
+\item The ordered categories (\code{n_cat1_exp}, ...) are added up. They are set to \code{NA} when an arm
+lacks one of them, when one is not a whole number, or when \code{n_cat_improved} differs between
+the rows
 \item Each value of the shared arm is taken from the first row that reports it
 }
 }
 
 \subsection{Splitting the shared arm (\code{method = "split"})}{
 
-The sample size, the 2x2 counts and the person-time of the shared arm are divided
-equally between the comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler
-than pooling but slightly conservative.
+The sample size, the 2x2 counts, the ordered categories and the person-time of the shared
+arm are divided equally between the comparisons (Cochrane Handbook, section 23.3.4).
+Splitting is simpler than pooling but slightly conservative.
 \itemize{
 \item When a value of the shared arm is left empty on a row, it is not filled in from another
 row of the study and is listed in a warning

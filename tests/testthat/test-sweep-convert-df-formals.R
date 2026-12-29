@@ -39,7 +39,8 @@ skip_on_cran()
 
 # The exported functions convert_df() does not call, on purpose
 .cf_direct_only <- c(
-  # its counts take one column per category, and convert_df() has no input for them (2026-12-29)
+  # its counts are two matrices: convert_df() reads them in one column per category and computes
+  # the effect with the calculation of this function, .ordinal_effects() (2026-12-29)
   "es_from_ordinal_counts")
 
 # every call of an exported route in the body of convert_df()

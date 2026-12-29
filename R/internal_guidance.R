@@ -381,6 +381,12 @@
       specific = c("prop_cases_exp", "prop_cases_nexp"),
       shared   = c("n_exp", "n_nexp")
     ),
+    # the categories a row needs depend on the last one it fills (.ordinal_required_columns())
+    ordinal_counts = list(
+      specific = c("n_cat1_exp", "n_cat2_exp", "n_cat1_nexp", "n_cat2_nexp"),
+      shared   = character(0),
+      optional = c(.ordinal_cols("exp")[3:7], .ordinal_cols("nexp")[3:7], "n_cat_improved")
+    ),
 
     # chi-square / phi
     chisq = list(
@@ -793,6 +799,7 @@
     "2x2"                  = "2x2 contingency table (full)",
     "2x2_sum"              = "2x2 table (cases + group totals)",
     "2x2_prop"             = "2x2 table (proportions)",
+    ordinal_counts         = "Ordered categories",
 
     chisq                  = "Chi-squared value",
     chisq_pval             = "Chi-squared p-value",
@@ -905,7 +912,7 @@
 
   or_cat  <- c("or", "or_se", "or_ci", "or_pval", "logreg_t")
   cor_cat <- c("pearson_r", "fisher_z", "spearman_r")
-  cont_cat <- c("2x2", "2x2_sum", "2x2_prop")
+  cont_cat <- .table_2x2_routes()
   phi_cat <- c("chisq", "chisq_pval", "phi")
   rr_cat  <- c("rr_se", "rr_ci", "rr_pval")
   rd_cat  <- c("rd_se", "rd_ci", "rd_pval")
@@ -1124,7 +1131,7 @@
   fm <- names(formals(get(fn, envir = asNamespace("metaConvert"))))
   (measure %in% c("g", "gw") && "pre_post_to_smd" %in% fm) ||
     (measure %in% .change_t_measures() && method %in% .change_pooled_routes()) ||
-    (identical(measure, "z") && "smd_to_cor" %in% fm && !method %in% c("2x2", "2x2_sum", "2x2_prop"))
+    (identical(measure, "z") && "smd_to_cor" %in% fm && !method %in% .table_2x2_routes())
 }
 
 #' The causes of the record of the routes (interface I-N) that the value of the row gives, not its
@@ -3160,6 +3167,9 @@
     or_routes <- c("or", "or_se", "or_ci", "or_pval", if (has_or && !has_rr) "logreg_t")
     for (m in or_routes) need_conv(m, conv, sets)
     for (m in c("rd_se", "rd_ci", "rd_pval")) add_shared(m, "baseline_risk")
+  }
+  for (m in intersect(.ordinal_routes(), names(method_cols))) {
+    method_cols[[m]] <- .ordinal_required_columns(method_cols[[m]], row_data)
   }
   mathur_user <- FALSE
   mathur_small_n <- NA_real_

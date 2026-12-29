@@ -62,9 +62,9 @@ methods give one. \code{"auto"} (the default) and \code{"hierarchy"} take the fi
 a hierarchy (see Details)
 
 \code{"minimum"} and \code{"maximum"} take the smallest or the largest effect size. As in the
-hierarchy, a Mann-Whitney test, and an adjusted mean difference or two adjusted means
-with the unadjusted standard deviations of the outcome, are used only on a row where no
-other method gives the effect size}
+hierarchy, a Mann-Whitney test, ordered categories, and an adjusted mean difference or
+two adjusted means with the unadjusted standard deviations of the outcome, are used only
+on a row where no other method gives the effect size}
 
 \item{selection_auto}{Built-in hierarchy that \code{es_selected = "auto"} uses for d, g
 and md, \code{"crude"} (the default), \code{"paired"} or \code{"adjusted"} (see Details)}
@@ -323,6 +323,26 @@ A row marked in the \code{discard} column (\code{TRUE}, 1 or "yes") is removed b
 calculations (with a warning)
 }
 
+\subsection{Ordered categories}{
+
+A global rating (better, the same, worse) or a clinical global impression is entered as
+the number of participants of each category, from the most improved to the least improved
+(\code{n_cat1_exp} to \code{n_cat7_exp} and \code{n_cat1_nexp} to \code{n_cat7_nexp}). \code{n_cat_improved} gives
+the number of categories, from the first one, that count as improved.
+\itemize{
+\item A category without participant is entered as 0. A row with an empty category before the
+last one filled in either group gives no effect size from these columns, and the
+\code{flags} column names the empty cell
+\item When \code{n_cat_improved} is empty, it is 2 for seven categories (the "very much improved"
+and "much improved" ratings of the CGI-I). With fewer categories, it must be given
+\item The size of a group is the sum of its categories, so \code{n_exp} and \code{n_nexp} are not needed
+\item \code{reverse_ordinal} reverses the direction of the effect size
+}
+
+The improved participants are compared with all the others (see
+\code{\link[=es_from_ordinal_counts]{es_from_ordinal_counts()}}).
+}
+
 \subsection{Correlations from a 2x2 table}{
 
 A 2x2 table gives a tetrachoric correlation. It is the correlation between two
@@ -347,7 +367,7 @@ one of them is not used (a pre-post correlation that differs between studies goe
 
 \subsection{Hierarchy}{
 
-Up to 96 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 97 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 
@@ -382,6 +402,7 @@ that compare the changes of the two groups
 difference)
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
+\item Ordered categories (no mean difference)
 }
 }
 
@@ -409,6 +430,7 @@ range)
 difference)
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
+\item Ordered categories (no mean difference)
 }
 }
 
@@ -427,6 +449,7 @@ standard deviations of the outcome (pooled, or one per group)
 difference)
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
+\item Ordered categories (no mean difference)
 }
 
 Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
@@ -453,6 +476,7 @@ hierarchy)
 \item Mann-Whitney test statistics, then those of such a test on the changes
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
+\item Ordered categories
 }
 
 The inputs of items 8 and 10 to 13 give an odds ratio through their standardized
@@ -468,6 +492,7 @@ mean difference.
 \item Risk difference (with the baseline risk)
 \item Phi or chi-square
 \item Adjusted effect size entered in \code{user_es_adj}
+\item Ordered categories
 }
 }
 
@@ -503,6 +528,7 @@ that compare the changes of the two groups
 \item Mann-Whitney test statistics, then those of such a test on the changes
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
+\item Ordered categories
 }
 }
 
@@ -537,6 +563,7 @@ No other input (a pooled SD, figure error bars, medians) is used by these method
 sample when \code{baseline_rate} is not given)
 \item Phi or chi-square
 \item Adjusted effect size entered in \code{user_es_adj}
+\item Ordered categories
 }
 
 Do not pool NNTs, because the CI of an NNT is disjoint when the risk difference
@@ -556,6 +583,7 @@ person-time (the control rate is taken from the sample when \code{baseline_rate}
 given)
 \item Phi or chi-square
 \item Adjusted effect size entered in \code{user_es_adj}
+\item Ordered categories
 }
 }
 

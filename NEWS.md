@@ -3,7 +3,7 @@
 - Checked an ANCOVA's F, adjusted difference and direction against the means of its row
 - Adjusted statistics left unused because cov_outcome_r is missing are now named in the flags
 - Added cov_ancova_f and cov_ancova_t, which give cov_outcome_r from a covariate's own F or t
-- Added adjusted effects from unadjusted SDs, and es_from_ordinal_counts() for tables of ordered categories
+- Added inputs for adjusted results with unadjusted SDs, and for ordered categories (see es_from_ordinal_counts())
 - Added flag_options outcome_id, which finds a line copied between two outcomes of one study
 - Flagged a baseline mean and SD repeated at the end point unless chance explains it
 

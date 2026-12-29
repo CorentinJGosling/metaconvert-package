@@ -180,6 +180,8 @@
     "n_cases_exp", "n_cases_nexp", "n_controls_exp", "n_controls_nexp",
     "reverse_prop", "prop_cases_exp", "prop_cases_nexp",
     "n_cases", "n_controls",
+    # ordered categories (2026-12-29)
+    "reverse_ordinal", .ordinal_cols("exp"), .ordinal_cols("nexp"), "n_cat_improved",
     # single-group proportion
     "prop",
     # or

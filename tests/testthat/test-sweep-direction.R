@@ -264,6 +264,8 @@ test_that("direction sweep: pool_arms() pools a statistic only when its directio
   # the changes of two groups, 2026-11-28, read the two mean changes beside their statistic).
   comp <- .pool_comparison_cols()
   reads <- lapply(stats::setNames(routes, routes), function(fn) names(formals(get(fn, envir = ns))))
+  # (the two matrices of the ordered categories are one column per category in convert_df())
+  reads$es_from_ordinal_counts <- c(reads$es_from_ordinal_counts, .ordinal_cols("exp"), .ordinal_cols("nexp"))
   governing <- unique(unlist(lapply(reads, function(fm) {
     if (length(intersect(fm, combined)) && !length(intersect(fm, comp))) intersect(grep("^reverse_", fm, value = TRUE), registered)
   })))

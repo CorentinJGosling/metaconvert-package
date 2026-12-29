@@ -53,13 +53,16 @@
 #'   `NA` because each describes one arm against the shared arm
 #' - Where a direction flag (`reverse_*`) differs between the rows, the statistics it
 #'   governs are set to `NA`
+#' - The ordered categories (`n_cat1_exp`, ...) are added up. They are set to `NA` when an arm
+#'   lacks one of them, when one is not a whole number, or when `n_cat_improved` differs between
+#'   the rows
 #' - Each value of the shared arm is taken from the first row that reports it
 #'
 #' ## Splitting the shared arm (`method = "split"`)
 #'
-#' The sample size, the 2x2 counts and the person-time of the shared arm are divided
-#' equally between the comparisons (Cochrane Handbook, section 23.3.4). Splitting is simpler
-#' than pooling but slightly conservative.
+#' The sample size, the 2x2 counts, the ordered categories and the person-time of the shared
+#' arm are divided equally between the comparisons (Cochrane Handbook, section 23.3.4).
+#' Splitting is simpler than pooling but slightly conservative.
 #'
 #' - When a value of the shared arm is left empty on a row, it is not filled in from another
 #'   row of the study and is listed in a warning
@@ -521,7 +524,8 @@ pool_arms <- function(x,
 
     counts = c(
       paste0("n_cases_", s),
-      paste0("n_controls_", s)
+      paste0("n_controls_", s),
+      .ordinal_cols(s)
     ),
 
     proportions = list(
@@ -655,6 +659,7 @@ pool_arms <- function(x,
     reverse_plot_means = fix(plot("plot_mean_")),
     reverse_plot_ancova_means = fix(plot("plot_ancova_mean_")),
     reverse_2x2 = paste0(c("n_cases_", "n_controls_"), s),
+    reverse_ordinal = .ordinal_cols(s),
     reverse_prop = paste0("prop_cases_", s),
     reverse_irr = paste0("time_", s)
   )
@@ -667,7 +672,8 @@ pool_arms <- function(x,
   unique(c(unlist(.pool_cols("exp"), use.names = FALSE),
            unlist(.pool_cols("nexp"), use.names = FALSE),
            "n_sample", "n_cases", "n_controls", "baseline_risk", "baseline_rate",
-           "n_cov_ancova", "cov_ancova_f", "cov_ancova_t", "hedges_g", "hedges_g_change"))
+           "n_cov_ancova", "cov_ancova_f", "cov_ancova_t", "hedges_g", "hedges_g_change",
+           "n_cat_improved"))
 }
 
 # These columns read as convert_df() reads them (.check_data()): a factor by its labels, the
@@ -1962,6 +1968,37 @@ pool_arms <- function(x,
     }
   }
 
+  # The ordered categories of the pooled arms are one table: with a category that one arm does not
+  # give, or arms that do not count the same categories as improved, no table is left.
+  ord_cols <- .ordinal_cols(side)[.ordinal_cols(side) %in% colnames(grp)]
+  ord_given <- ord_cols[vapply(ord_cols, function(cc) any(!is.na(grp[[cc]])), logical(1))]
+  if (length(ord_given)) {
+    limit <- if ("n_cat_improved" %in% colnames(grp)) grp[["n_cat_improved"]] else rep(NA_real_, nrow(grp))
+    # (an empty limit is 2 when the seven categories are filled, as convert_df() reads it)
+    if (length(ord_given) == 7L) limit[is.na(limit) & rowSums(is.na(grp[ord_cols])) == 0] <- 2
+    apart <- length(unique(limit)) > 1L
+    # percentages are no counts, and those of two arms can add up to a whole number, which
+    # convert_df() would read as participants
+    broken <- ord_given[vapply(ord_given, function(cc) any(grp[[cc]] != round(grp[[cc]]), na.rm = TRUE), logical(1))]
+    if (apart || length(broken) || any(ord_given %in% na_warned)) {
+      for (cc in ord_given) result[[cc]] <- NA_real_
+      if (!apart && !length(broken)) na_warned <- union(na_warned, ord_given)
+    } else if ("n_cat_improved" %in% colnames(grp)) {
+      result[["n_cat_improved"]] <- limit[1]
+    }
+    if (length(broken)) {
+      warning(paste0("Study '", grp[[study_id_col]][1], "': ", paste(broken, collapse = ", "),
+                     " of the rows pooled are not whole numbers of participants (percentages?), so their ",
+                     "ordered categories were set to NA: ", paste(ord_given, collapse = ", "), "."), call. = FALSE)
+    } else if (apart) {
+      warning(paste0("Study '", grp[[study_id_col]][1], "': the rows pooled do not count the same ",
+                     "categories as improved ('n_cat_improved' = ",
+                     paste(ifelse(is.na(limit), "empty", as.character(limit)), collapse = ", "),
+                     "), so their ordered categories were set to NA: ", paste(ord_given, collapse = ", "),
+                     ". Give the rows of one comparison the same 'n_cat_improved'."), call. = FALSE)
+    }
+  }
+
   for (p_info in cols_info$proportions) {
     pc <- p_info$prop
     cc <- p_info$cases
@@ -2293,7 +2330,7 @@ pool_arms <- function(x,
   # has no estimate for what needs it. Rows that give different values are named whatever
   # `verbose` (QJ21), with what the split does with them (hC-09).
   other_cols <- grep(paste0("_", other_side, "$"), colnames(grp), value = TRUE)
-  divided <- paste0(c("n_", "n_cases_", "n_controls_", "time_"), other_side)
+  divided <- c(paste0(c("n_", "n_cases_", "n_controls_", "time_"), other_side), .ordinal_cols(other_side))
   # the size of the shared arm a row marked in 'discard' reads from its n_sample, with nothing that gives
   # that arm, is compared with the sizes of the rows kept, as the same sheet without the mark compares it
   # (bE-01 of the verification of the sixth round, the maintainer's answer A of 2026-11-27), when a row
@@ -2564,6 +2601,18 @@ pool_arms <- function(x,
     coherent <- !is.na(cases_old) & !is.na(ctrl_old) & !is.na(n_old) & !is.na(n_alloc) &
       abs(cases_old + ctrl_old - n_old) < 1e-9
     grp[[ctrl_col]] <- ifelse(coherent, n_alloc - cases_new, .split_share(ctrl_old))
+  }
+
+  # The ordered categories of the shared arm, divided so that the categories of a row add up to its
+  # share of the group: the participants, taken in the order of the categories, go to the rows in
+  # turn. A row whose categories are not whole numbers is left as entered, for convert_df() to name.
+  ord_cols <- intersect(.ordinal_cols(other_side), colnames(grp))
+  for (i in seq_len(k)) {
+    v <- as.numeric(unlist(grp[i, ord_cols]))
+    given <- which(!is.na(v))
+    if (!length(given) || any(v[given] < 0 | v[given] != round(v[given]))) next
+    share <- ceiling((cumsum(v[given]) - i + 1) / k)
+    grp[i, ord_cols[given]] <- as.list(diff(c(0, share)))
   }
 
   # The shared arm's person-time is divided with its counts: dividing the events

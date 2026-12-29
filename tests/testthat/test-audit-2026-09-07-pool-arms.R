@@ -134,6 +134,8 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
                 # how the d or g of the changes of the two groups was standardized: it describes
                 # that statistic of the comparison, which pool_arms() sets to NA (2026-12-01)
                 "cohen_d_change_type",
+                # how many ordered categories count as improved, in both groups (2026-12-29)
+                "n_cat_improved",
                 # the instrument and the possible range of its score (2026-11-03): the
                 # same for both arms, read by the checks only
                 "instrument", "score_min_possible", "score_max_possible")

@@ -48,7 +48,7 @@ test_that("convert_df() reads the d and the g of the changes under d, g, r, z an
 
 test_that("the hierarchy: after the t and F of the changes and the md of the changes, no selection moves", {
   r <- .dp_q(convert_df(.dp_two(), measure = "g", verbose = FALSE))
-  expect_length(r, 96L)
+  expect_length(r, 97L)
   ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
   k <- match(c("student_t_change", "anova_f_change", "student_t_change_pval", "anova_f_change_pval",
                "md_change_se", "md_change_ci", "md_change_pval", "cohen_d_change", "hedges_g_change"), ord)
