@@ -539,7 +539,9 @@
 #' that of the unadjusted SD reduced by the covariates:
 #'   SE^2 = s^2 (1 - r^2) (N - 2) / (N - 2 - q) (1 / n1 + 1 / n2 + d0^2 / ((N - 2) s0^2))
 #' with s the endpoint SD pooled over the groups and, for one covariate that is the baseline score, d0 and
-#' s0 the difference and the SD at baseline. Exact on the data of an ANCOVA. Shown in the note of a missing
+#' s0 the difference and the SD at baseline. The squared SEs of the two adjusted means add up to less: each
+#' mean is moved to the overall baseline mean, and their covariance, left out of the sum, holds the rest of the
+#' last term, whose share is then (n1^2 + n2^2) / (n1 + n2)^2. Exact on the data of an ANCOVA. Shown in the note of a missing
 #' 'cov_outcome_r', for the user to check, never used: the SE of a mixed model or of a trial with more than
 #' two groups follows another formula. NA where the rounding leaves more than 0.2 between the limits, and
 #' where the SE is above that of an analysis without covariates.
@@ -565,7 +567,9 @@
              half("ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp", df)^2),
       pads("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp") / (3.92 * sqrt(2)),
       "the CIs of the adjusted means")
-  imb <- ifelse(tm$pre_ok & q == 1, tm$d0^2 / (N2 * tm$s0^2), 0)
+  share <- ifelse(txt %in% c("the SEs of the adjusted means", "the CIs of the adjusted means"),
+                  (tm$n1^2 + tm$n2^2) / (tm$n1 + tm$n2)^2, 1)
+  imb <- ifelse(tm$pre_ok & q == 1, share * tm$d0^2 / (N2 * tm$s0^2), 0)
   r_at <- function(se, s) {
     v <- 1 - se^2 * df / (N2 * s^2 * (1 / tm$n1 + 1 / tm$n2 + imb))
     ifelse(is.finite(v) & v >= 0, sqrt(pmax(v, 0)), NA_real_)

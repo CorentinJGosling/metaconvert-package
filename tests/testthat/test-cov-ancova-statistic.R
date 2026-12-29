@@ -213,6 +213,33 @@ test_that("the CIs of two adjusted means are read with the degrees of freedom of
   expect_lt(abs(stats::median(v[ok, 1]) - stats::median(v[ok, 5])), 0.06)
 })
 
+test_that("the SEs and CIs of two adjusted means give the correlation of the data when the groups differ at baseline", {
+  set.seed(14)
+  v <- t(vapply(1:60, function(k) {
+    n <- sample(6:20, 2, replace = TRUE); g <- factor(rep(1:0, n), levels = 0:1); e <- g == 1
+    b <- 50 + 10 * stats::rnorm(sum(n)) + 12 * e; y <- 20 + 0.6 * b + 7 * stats::rnorm(sum(n))
+    m <- stats::lm(y ~ g + b); co <- summary(m)$coefficients["g1", ]
+    pr <- stats::predict(m, data.frame(g = factor(1:0, levels = 0:1), b = mean(b)), se.fit = TRUE); h <- stats::qt(0.975, sum(n) - 3) * pr$se.fit
+    x <- data.frame(n_exp = n[1], n_nexp = n[2], n_cov_ancova = 1, mean_exp = mean(y[e]), mean_sd_exp = stats::sd(y[e]), mean_nexp = mean(y[!e]),
+                    mean_sd_nexp = stats::sd(y[!e]), mean_pre_exp = mean(b[e]), mean_pre_sd_exp = stats::sd(b[e]), mean_pre_nexp = mean(b[!e]),
+                    mean_pre_sd_nexp = stats::sd(b[!e]))
+    ad <- data.frame(ancova_mean_exp = pr$fit[1], ancova_mean_nexp = pr$fit[2])
+    r <- function(...) metaConvert:::.ancova_r_implied(cbind(x, ...))$r
+    c(r(ancova_md = co[1], ancova_md_se = co[2]), r(ad, ancova_mean_se_exp = pr$se.fit[1], ancova_mean_se_nexp = pr$se.fit[2]),
+      r(ad, ancova_mean_ci_lo_exp = pr$fit[1] - h[1], ancova_mean_ci_up_exp = pr$fit[1] + h[1], ancova_mean_ci_lo_nexp = pr$fit[2] - h[2],
+        ancova_mean_ci_up_nexp = pr$fit[2] + h[2]),
+      abs(stats::cor(stats::resid(stats::lm(y ~ g)), stats::resid(stats::lm(b ~ g)))))
+  }, numeric(4)))
+  expect_gt(sum(is.finite(v[, 1])), 50)
+  for (j in 1:3) { ok <- is.finite(v[, j]); expect_equal(v[ok, j], v[ok, 4], tolerance = 1e-6) }
+  # one trial of 10 and 6, rounded: its difference and its adjusted means propose one correlation
+  d <- data.frame(study_id = "study 1", n_exp = 10, n_nexp = 6, n_cov_ancova = 1, mean_exp = 59.49, mean_sd_exp = 10.67, mean_nexp = 41.25,
+                  mean_sd_nexp = 5.67, mean_pre_exp = 54.44, mean_pre_sd_exp = 6.49, mean_pre_nexp = 39.59, mean_pre_sd_nexp = 7.22)
+  expect_match(.cf_msg(transform(d, ancova_md = 7.52, ancova_md_se = 6.33), "is missing"), "the SE of 'ancova_md' .* of about 0\\.53")
+  expect_match(.cf_msg(transform(d, ancova_mean_exp = 55.47, ancova_mean_nexp = 47.95, ancova_mean_se_exp = 3.12, ancova_mean_se_nexp = 4.44),
+                       "is missing"), "the SEs of the adjusted means .* of about 0\\.53")
+})
+
 # ---- pool_arms() ----
 .cf_arms <- data.frame(study_id = "study 1", n_exp = c(20, 24), n_nexp = 30, ancova_mean_exp = c(12.1, 13.4), ancova_mean_se_exp = c(0.9, 0.8),
                        ancova_mean_nexp = 10.2, ancova_mean_se_nexp = 0.7, n_cov_ancova = 1, cov_ancova_f = c(25, 31), pool_side = "exp")
