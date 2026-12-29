@@ -163,6 +163,23 @@ test_that("an adjusted difference with its SE or CI, and a partial eta-squared, 
   expect_length(.am_hit(transform(d, ancova_md = 3.65, ancova_md_se = 0.331, n_cov_ancova = 3)), 0)
 })
 
+test_that("the exact p-value of an adjusted difference is read as its F", {
+  # study 6: 17 points apart at the end point and none at baseline, for a p-value of 0.62
+  d <- .am_row(NA, 32, 30, 60.5, 8.56, 43.46, 9.8, 43.2, 9.33, 43.13, 10.26, n_cov_ancova = 1, cov_outcome_r = 0.7)
+  d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
+  h <- .am_hit(transform(d, ancova_md = 17, ancova_md_pval = 0.62))
+  expect_length(h, 1)
+  expect_match(h, "^\\[DISCORDANT\\] F of the ANCOVA too small .*'ancova_md_pval' = 0\\.62 \\(F = 0\\.248\\)")
+  expect_match(h, "Check the p-value of the difference, the means", fixed = TRUE)
+  # the same F as the p-value of the F
+  expect_match(.am_hit(transform(d, ancova_f_pval = 0.62)), "'ancova_f_pval' = 0\\.62 \\(F = 0\\.248\\)")
+  # a p-value that may be a bound, and several covariates
+  for (p in c(0.0001, 0.001, 0.05)) expect_length(.am_hit(transform(d, ancova_md = 17, ancova_md_pval = p)), 0)
+  expect_length(.am_hit(transform(d, ancova_md = 17, ancova_md_pval = 0.62, n_cov_ancova = 3)), 0)
+  # the SE of the difference is read before its p-value
+  expect_length(.am_hit(transform(d, ancova_md = 17, ancova_md_se = 1.9, ancova_md_pval = 0.62)), 0)
+})
+
 test_that("correct rows of lm() stay silent in each form, rounded, with and without the correlation", {
   set.seed(33)
   rows <- do.call(rbind, lapply(1:300, function(k) {
@@ -172,7 +189,7 @@ test_that("correct rows of lm() stay silent in each form, rounded, with and with
     v <- round(c(mean(y[a]), stats::sd(y[a]), mean(y[!a]), stats::sd(y[!a]), mean(b[a]), stats::sd(b[a]), mean(b[!a]), stats::sd(b[!a])), dg)
     d <- do.call(.am_row, as.list(c(NA, n, v)))
     d$r <- round(stats::cor(stats::resid(stats::lm(y ~ g)), stats::resid(stats::lm(b ~ g))), 2)
-    cbind(d, round(data.frame(md = co[1], se = co[2], lo = ci[1], up = ci[2]), dg), eta = round(co[3]^2 / (co[3]^2 + N - 3), 2))
+    cbind(d, round(data.frame(md = co[1], se = co[2], lo = ci[1], up = ci[2]), dg), eta = round(co[3]^2 / (co[3]^2 + N - 3), 2), p = round(co[4], sample(2:3, 1)))
   }))
   base <- rows[, setdiff(names(.am_1), c("ancova_f", "reverse_ancova_f"))]
   named <- function(form, r) {
@@ -183,6 +200,7 @@ test_that("correct rows of lm() stay silent in each form, rounded, with and with
     expect_identical(named(data.frame(ancova_md = rows$md, ancova_md_se = rows$se), r), 0L)
     expect_identical(named(data.frame(ancova_md = rows$md, ancova_md_ci_lo = rows$lo, ancova_md_ci_up = rows$up), r), 0L)
     expect_identical(named(data.frame(etasq_adj = rows$eta), r), 0L)
+    expect_identical(named(data.frame(ancova_md = rows$md, ancova_md_pval = rows$p), r), 0L)
   }
 })
 

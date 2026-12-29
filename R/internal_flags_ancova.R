@@ -81,13 +81,14 @@
 #' The adjusted statistic of each row read as an F, with what its rounding leaves open
 #'
 #' One per row, the first it has among an F, a t (its square), their exact p-value, an adjusted difference
-#' with its SE or CI and a partial eta-squared (.ancova_t_table(); a p-value that may be a bound says
-#' nothing). The SEs of two adjusted means are left out: they do not always give that of their difference.
+#' with its SE or CI, a partial eta-squared and the exact p-value of the difference (.ancova_t_table(); a
+#' p-value that may be a bound says nothing). The SEs of two adjusted means are left out: they do not always give that of their difference.
 #' @return a data.frame(col, txt, f, lo, up), one row per row of x
 #' @noRd
 .ancova_as_f <- function(x) {
   tv <- .ancova_t_table(x)
-  rank <- match(tv$col, c("ancova_f", "ancova_t", "ancova_f_pval", "ancova_t_pval", "ancova_md", "etasq_adj"))
+  rank <- match(tv$col, c("ancova_f", "ancova_t", "ancova_f_pval", "ancova_t_pval", "ancova_md", "etasq_adj",
+                          "ancova_md_pval"))
   tv <- tv[order(rank, na.last = NA), , drop = FALSE]
   tv <- tv[match(seq_len(nrow(x)), tv$row), , drop = FALSE]
   data.frame(col = tv$col, txt = tv$txt, f = tv$t^2, lo = tv$lo^2, up = tv$up^2)
@@ -111,7 +112,7 @@
 #' An F of the ANCOVA that the means and SDs of its row do not give
 #'
 #' The F of an ANCOVA with one covariate (or an unknown number), or the F that its t, its exact p-value, its
-#' adjusted difference with an SE or a CI, or its partial eta-squared gives, against the range its row
+#' adjusted difference with an SE, a CI or an exact p-value, or its partial eta-squared gives, against the range its row
 #' allows for a correlation in `r_range`, or around 'cov_outcome_r' when the row gives it (0.15 on Fisher's
 #' z on each side: 0.61 to 0.77 at 0.70, 0.966 to 0.981 at 0.975). Too large: beyond `hi_mult` times the
 #' largest F and above `f_min`. Too small: under `lo_mult` times the smallest F, itself above `lo_min`. The
@@ -150,7 +151,8 @@
       "it needs a correlation of ", if (abs(need) > 0.9995) paste0(if (need < 0) "below -" else "above ", "0.999") else
         format(round(need, 3), nsmall = 2, trim = TRUE))
     is_f <- identical(st$col[i], "ancova_f")
-    is_md <- identical(st$col[i], "ancova_md")
+    is_md <- st$col[i] %in% c("ancova_md", "ancova_md_pval")
+    what <- switch(st$col[i], ancova_md = "the difference, its SE or CI", ancova_md_pval = "the p-value of the difference", "the F")
     out[[i]] <- paste0(
       if (known[i] && (is.na(need) || given)) "[DISCORDANT]" else "[UNUSUAL]", " F of the ANCOVA too ", if (high) "large" else "small",
       " for the means and SDs of its row: ", st$txt[i],
@@ -160,9 +162,9 @@
                         " to ", sprintf("%.2f", rg[2]), ")") else
         paste0("for a correlation between the baseline score and the outcome of ", format(rg[1], trim = TRUE), " to ",
                format(rg[2], trim = TRUE)),
-      " - ", need_txt, ". Check ", if (is_md) "the difference, its SE or CI" else "the F", ", the means, the SDs (an SE entered as an SD",
-      if (is_md) ", or the reverse" else "", ") and the group sizes. With no error, another covariate than the baseline score, several ",
-      "covariates (then fill 'n_cov_ancova'), or ", if (is_md) "a mixed model on several time points" else
+      " - ", need_txt, ". Check ", what, ", the means, the SDs (an SE entered as an SD",
+      if (identical(st$col[i], "ancova_md")) ", or the reverse" else "", ") and the group sizes. With no error, ",
+      "another covariate than the baseline score, several covariates (then fill 'n_cov_ancova'), or ", if (is_md) "a mixed model on several time points" else
         "an F of the interaction or of time", " gives this")
   }
   out

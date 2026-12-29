@@ -559,8 +559,8 @@
 #' those near `cov_outcome_r` when the row has it. No adjusted effect size is needed.
 #'
 #' A t, its exact p-value or that of the F, a partial eta-squared and an adjusted difference
-#' with its SE or CI are read as the F they give (one of them per row). Two adjusted means
-#' are not, because their SEs do not always give that of their difference.
+#' with its SE, CI or exact p-value are read as the F they give (one of them per row). Two
+#' adjusted means are not, because their SEs do not always give that of their difference.
 #'
 #' The rounding of the values is allowed for. The four means are read with the largest
 #' number of decimals among them, because 13.00 is stored as 13.
