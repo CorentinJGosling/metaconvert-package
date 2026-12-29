@@ -103,6 +103,22 @@ test_that("numbers too short for that keep the note", {
   expect_match(.cl_bl(4.75, 1.23, n = 200, m2 = 4.41, s2 = 1.42), "^\\[INFO\\]")
 })
 
+test_that("an SD is read with the decimals of the SDs, and a mean with those of the means", {
+  # a group that does not change, 2.60 (0.4), beside one that does: an SD of 0.4 often repeats, one of 0.41 seldom
+  row <- function(s1, s2, m = 2.48) data.frame(
+    study_id = "study 1", n_exp = 20, n_nexp = 20, mean_exp = m, mean_sd_exp = s1, mean_pre_exp = 2.5, mean_pre_sd_exp = s1,
+    mean_nexp = 2.6, mean_sd_nexp = s2, mean_pre_nexp = 2.6, mean_pre_sd_nexp = s2)
+  bl <- function(d) grep("Baseline SD", .cl_flags(d)[[1]], value = TRUE)
+  expect_match(bl(row(0.4, 0.4)), "^\\[INFO\\]")
+  expect_match(bl(row(0.41, 0.41)), "^\\[UNUSUAL\\]")
+  # 0.40 is stored as 0.4, and the other SDs of the row say how it was printed
+  expect_match(bl(row(0.4, 0.43)), "^\\[UNUSUAL\\]")
+  # one group, whose mean changes: 12.3 repeats by chance in a group of 20, 12.34 does not
+  one <- function(s) transform(row(s, 11.9), mean_exp = 45.13, mean_pre_exp = 47.51, mean_nexp = 43.46, mean_pre_nexp = 43.1, mean_pre_sd_nexp = 11.2)
+  expect_match(bl(one(12.3)), "^\\[INFO\\] .*In a group of 20, an SD printed to 1 decimal can repeat by chance")
+  expect_match(bl(one(12.34)), "^\\[UNUSUAL\\]")
+})
+
 test_that("the two levels of a repeated baseline are in the help and in NEWS.md, with rows that get them", {
   root <- Find(function(d) file.exists(file.path(d, "man", "summary.metaConvert.Rd")), c(testthat::test_path("..", ".."), system.file(package = "metaConvert")))
   skip_if(is.null(root), "no sources")
@@ -120,20 +136,23 @@ test_that("the two levels of a repeated baseline are in the help and in NEWS.md,
 })
 
 test_that("correct rows whose group does not change are not called copies", {
-  set.seed(3)
-  d <- do.call(rbind, lapply(1:250, function(k) {
-    n <- sample(c(10, 25, 60, 150), 1)
-    arm <- function() {
-      b <- stats::rnorm(n); y <- 0.95 * b + sqrt(1 - 0.95^2) * stats::rnorm(n)
-      round(c(mean(b), stats::sd(b), mean(y), stats::sd(y)) * 1.3 + c(10, 0, 10, 0), 1)
-    }
-    e <- arm(); u <- arm()
-    data.frame(study_id = paste("study", k), n_exp = n, n_nexp = n, mean_pre_exp = e[1], mean_pre_sd_exp = e[2], mean_exp = e[3],
-               mean_sd_exp = e[4], mean_pre_nexp = u[1], mean_pre_sd_nexp = u[2], mean_nexp = u[3], mean_sd_nexp = u[4])
-  }))
-  f <- .cl_flags(d, flag_options = list(enable_cross_row = FALSE))
-  note <- vapply(f, function(x) any(grepl("^\\[INFO\\] Baseline SD repeated", x)), NA)
-  high <- vapply(f, function(x) any(grepl("^\\[UNUSUAL\\] Baseline SD copied", x)), NA)
-  expect_gt(sum(note), 20)
-  expect_lte(sum(high), 2)
+  # everything printed to one decimal, then smaller SDs printed to one decimal beside means of two
+  for (dg in 1:2) {
+    set.seed(3)
+    d <- do.call(rbind, lapply(1:250, function(k) {
+      n <- sample(c(10, 25, 60, 150), 1)
+      arm <- function() {
+        b <- stats::rnorm(n); y <- 0.95 * b + sqrt(1 - 0.95^2) * stats::rnorm(n)
+        round(c(mean(b), stats::sd(b), mean(y), stats::sd(y)) * c(1.3, 0.6)[dg] + c(10, 0, 10, 0), c(dg, 1, dg, 1))
+      }
+      e <- arm(); u <- arm()
+      data.frame(study_id = paste("study", k), n_exp = n, n_nexp = n, mean_pre_exp = e[1], mean_pre_sd_exp = e[2], mean_exp = e[3],
+                 mean_sd_exp = e[4], mean_pre_nexp = u[1], mean_pre_sd_nexp = u[2], mean_nexp = u[3], mean_sd_nexp = u[4])
+    }))
+    f <- .cl_flags(d, flag_options = list(enable_cross_row = FALSE))
+    note <- vapply(f, function(x) any(grepl("^\\[INFO\\] Baseline SD repeated", x)), NA)
+    high <- vapply(f, function(x) any(grepl("^\\[UNUSUAL\\] Baseline SD copied", x)), NA)
+    expect_gt(sum(note), 20)
+    expect_lte(sum(high), 2)
+  }
 })

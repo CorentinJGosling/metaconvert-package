@@ -164,8 +164,8 @@
                format(rg[2], trim = TRUE)),
       " - ", need_txt, ". Check ", what, ", the means, the SDs (an SE entered as an SD",
       if (identical(st$col[i], "ancova_md")) ", or the reverse" else "", ") and the group sizes. With no error, ",
-      "another covariate than the baseline score, several covariates (then fill 'n_cov_ancova'), or ", if (is_md) "a mixed model on several time points" else
-        "an F of the interaction or of time", " gives this")
+      "another covariate than the baseline score, several covariates (then fill 'n_cov_ancova'), ",
+      if (is_md) "a mixed model on several time points" else "an F of the interaction or of time", ", a multilevel model or cluster-robust SEs give this")
   }
   out
 }

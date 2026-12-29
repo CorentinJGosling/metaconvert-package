@@ -5031,13 +5031,19 @@
                           "mean_pre_nexp", "mean_nexp", "mean_pre_sd_nexp", "mean_sd_nexp"),
                         colnames(x))
   v30_dec <- function(v) if (abs(v - round(v)) < 1e-9) 0L else .count_decimals(v)
+  v30_is_sd <- grepl("_sd_", v30_cols, fixed = TRUE)
   for (i in seq_len(n)) {
     sd_e <- v30_sd_e[i]; sd_n <- v30_sd_n[i]
     has_e <- !is.na(sd_e); has_n <- !is.na(sd_n)
     both_sd <- has_e && has_n
     if (!has_e && !has_n) next
     vals_i <-vapply(v30_cols, function(cc) suppressWarnings(as.numeric(x[[cc]][i])), numeric(1))
-    dp_i <- max(c(0L, vapply(vals_i[is.finite(vals_i)], v30_dec, integer(1))))
+    dec_i <- vapply(vals_i, function(v) if (is.finite(v)) v30_dec(v) else 0L, integer(1))
+    dp_i <- max(0L, dec_i)
+    # The chance of a tie depends on the unit each kind of number is printed at: the SDs of a row share
+    # their decimals and the means theirs (2.48 (SD 0.4): a tie of 0.4 is that of an SD printed to one decimal).
+    dp_sd <- max(0L, dec_i[v30_is_sd]); dp_mn <- max(0L, dec_i[!v30_is_sd])
+    chance <- function(s, dp) min(1, 10^(-dp) / (sqrt(2 * pi) * s))
     sig_at <- function(v) nchar(sub("^0+", "", gsub("[^0-9]", "", formatC(abs(v), format = "f",
                                                                          digits = dp_i))))
     # a lone-arm SD tie needs >= 2 decimals to be distinctive (integer SDs
@@ -5083,7 +5089,7 @@
       n30 <- if (paste0("n_", arm30) %in% colnames(x)) suppressWarnings(as.numeric(x[[paste0("n_", arm30)]][i])) else NA_real_
       if (!mn_rep30 && is.finite(n30) && n30 >= 2) {
         sdd30 <- lone_val * sqrt((1 - 0.95^2) / (n30 - 1))
-        if (10^(-dp_i) / (sqrt(2 * pi) * sdd30) > 0.005) {
+        if (chance(sdd30, dp_sd) > 0.005) {
           weak30 <- TRUE
           chance30 <- TRUE
         }
@@ -5099,11 +5105,10 @@
         sd_a <- if (a == "exp") sd_e else sd_n
         n_a <- if (paste0("n_", a) %in% colnames(x)) suppressWarnings(as.numeric(x[[paste0("n_", a)]][i])) else NA_real_
         if (!is.finite(n_a) || n_a < 2) next
-        chance <- function(s) min(1, 10^(-dp_i) / (sqrt(2 * pi) * s))
-        p30 <- p30 * chance(sd_a * sqrt((1 - 0.95^2) / (n_a - 1)))
+        p30 <- p30 * chance(sd_a * sqrt((1 - 0.95^2) / (n_a - 1)), dp_sd)
         if (!is.na(if (a == "exp") v30_mn_e[i] else v30_mn_n[i])) {
           mean30 <- TRUE
-          p30 <- p30 * chance(sd_a * sqrt(2 * (1 - 0.95) / n_a))
+          p30 <- p30 * chance(sd_a * sqrt(2 * (1 - 0.95) / n_a), dp_mn)
         }
       }
       if (mean30 && p30 < 0.005) weak30 <- chance30 <- FALSE
@@ -5111,9 +5116,9 @@
     if (chance30) {
       row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
         "[INFO] Baseline SD repeated in the endpoint slot ('mean_sd_%s' = 'mean_pre_sd_%s' = %s). In a group ",
-        "of %s, an SD printed to %d decimals can repeat by chance between two highly correlated timepoints, ",
+        "of %s, an SD printed to %d decimal%s can repeat by chance between two highly correlated timepoints, ",
         "but verify the endpoint (post-treatment) SD was not overwritten with the baseline SD"),
-        arm30, arm30, format(lone_val, scientific = FALSE), format(n30, scientific = FALSE), dp_i))
+        arm30, arm30, format(lone_val, scientific = FALSE), format(n30, scientific = FALSE), dp_sd, if (dp_sd == 1L) "" else "s"))
       next
     }
     if (weak30) {

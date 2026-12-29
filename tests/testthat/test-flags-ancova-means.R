@@ -51,7 +51,7 @@ test_that("an F too large for the means is unusual, with the range and the corre
   expect_match(h1, "give an F of 2\\.89 to 23 ")
   expect_match(h1, "a correlation of 0\\.991")
   expect_match(h1, "another covariate", fixed = TRUE)
-  expect_match(h1, "interaction", fixed = TRUE)
+  expect_match(h1, "an F of the interaction or of time, a multilevel model or cluster-robust SEs give this", fixed = TRUE)
   h2 <- .am_hit(.am_2)
   expect_match(h2, "too large .* an F of 18\\.1 to 119 .*a correlation of 0\\.97")
   # without cov_outcome_r the last row is flagged, and told the correlation of the article
@@ -144,6 +144,7 @@ test_that("an adjusted difference with its SE or CI, and a partial eta-squared, 
     h <- .am_hit(transform(e, ancova_md = 3.65, ancova_md_se = 0.331))
     expect_length(h, 1)
     expect_match(h, paste0(sev, "F of the ANCOVA too large .*'ancova_md' = 3\\.65 with its SE \\(F = 122\\), .*a correlation of 0\\.991"))
+    expect_match(h, "a mixed model on several time points, a multilevel model or cluster-robust SEs give this", fixed = TRUE)
     expect_match(.am_hit(transform(e, ancova_md = 3.65, ancova_md_ci_lo = 2.99, ancova_md_ci_up = 4.31)),
                  paste0(sev, ".*'ancova_md' = 3\\.65 with its CI \\(F = 122\\)"))
     expect_match(.am_hit(transform(e, etasq_adj = 0.673)), paste0(sev, ".*'etasq_adj' = 0\\.673 \\(F = 121\\)"))
