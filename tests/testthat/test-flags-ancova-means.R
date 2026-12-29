@@ -58,8 +58,8 @@ test_that("an F too large for the means is unusual, with the range and the corre
   expect_match(.am_hit(.am_5), "^\\[UNUSUAL\\] .* an F of 0 to 11\\.9 .*a correlation of 0\\.975")
 })
 
-test_that("an F below what any correlation gives is discordant", {
-  h <- .am_hit(.am_3)
+test_that("an F below what any correlation gives is discordant with one covariate", {
+  h <- .am_hit(transform(.am_3, n_cov_ancova = 1))
   expect_length(h, 1)
   expect_match(h, "^\\[DISCORDANT\\] F of the ANCOVA too small .*'ancova_f' = 8\\.47.* an F of 38\\.4 to 426 .*no correlation gives it")
 })
@@ -73,6 +73,20 @@ test_that("cov_outcome_r narrows the range", {
   # an F the whole range allows and the entered correlation does not
   expect_match(.am_hit(transform(.am_4, ancova_f = 60, cov_outcome_r = 0.3, n_cov_ancova = 1)),
                "^\\[DISCORDANT\\] .*at 'cov_outcome_r' = 0\\.3.*a correlation of 0\\.9")
+})
+
+test_that("with a blank n_cov_ancova, an F out of the range is unusual and names the other covariates", {
+  other <- "With no error, another covariate than the baseline score, several covariates \\(then fill 'n_cov_ancova'\\)"
+  # too small, too large, and against an entered correlation
+  expect_match(.am_hit(.am_3), paste0("^\\[UNUSUAL\\] F of the ANCOVA too small .*no correlation gives it.*", other))
+  expect_match(.am_hit(.am_1), paste0("^\\[UNUSUAL\\] F of the ANCOVA too large .*", other))
+  expect_match(.am_hit(transform(.am_1, cov_outcome_r = 0.7)), paste0("^\\[UNUSUAL\\] .*at 'cov_outcome_r' = 0\\.7.*", other))
+  # a correct row of lm() with the baseline score and two other covariates, and what each count gives
+  d <- .am_row(NA, 24, 22, 52.83, 12.28, 45.44, 11.55, 53.29, 10.75, 47.95, 9.34, ancova_md = 7.3, ancova_md_se = 1.72, cov_outcome_r = 0.89)
+  d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
+  expect_match(.am_hit(d), "^\\[UNUSUAL\\]")
+  expect_match(.am_hit(transform(d, n_cov_ancova = 1)), "^\\[DISCORDANT\\]")
+  expect_length(.am_hit(transform(d, n_cov_ancova = 3)), 0)
 })
 
 test_that("a correct F stays silent, with and without the correlation", {
@@ -285,15 +299,21 @@ test_that("a correct model with several covariates is never discordant", {
     n <- sample(8:40, 2, replace = TRUE); N <- sum(n); g <- rep(1:0, n); a <- g == 1
     b <- 50 + 10 * stats::rnorm(N); X <- matrix(stats::rnorm(2 * N), N) + 0.8 * g
     y <- 20 + 0.6 * b + 10 * c(X %*% stats::runif(2, -1, 1)) + 6 * stats::rnorm(N) + sample(c(-3, 0, 3), 1) * g
-    co <- summary(stats::lm(y ~ g + b + X))$coefficients["g", ]
+    m <- stats::lm(y ~ g + b + X); co <- summary(m)$coefficients["g", ]
     d <- do.call(.am_row, as.list(c(NA, n, round(c(mean(y[a]), stats::sd(y[a]), mean(y[!a]), stats::sd(y[!a]), mean(b[a]), stats::sd(b[a]),
                                                    mean(b[!a]), stats::sd(b[!a])), 2))))
-    cbind(d, ancova_md = round(co[1], 2), ancova_md_se = round(co[2], 2), n_cov_ancova = sample(c(3, NA), 1))
+    cbind(d, ancova_md = round(co[1], 2), ancova_md_se = round(co[2], 2), n_cov_ancova = sample(c(3, NA), 1),
+          r = round(sqrt(1 - stats::deviance(m) / stats::deviance(stats::lm(y ~ g))), 2))
   }))
   rows$ancova_f <- NULL; rows$reverse_ancova_f <- NULL
   h <- unlist(metaConvert:::.flag_ancova_rows(rows))
   expect_gt(sum(grepl(.am_dir, h)), 5)
   expect_identical(sum(grepl("^\\[DISCORDANT\\] Direction", h)), 0L)
+  # nor on the size of its F, with the multiple correlation of the model entered or not
+  for (f in list(h, unlist(metaConvert:::.flag_ancova_rows(transform(rows, cov_outcome_r = r))))) {
+    expect_gt(sum(grepl(.am_f, f)), 5)
+    expect_identical(sum(grepl("^\\[DISCORDANT\\] F of the ANCOVA", f)), 0L)
+  }
 })
 
 test_that("the messages go to the adjusted scope, and no estimate moves", {

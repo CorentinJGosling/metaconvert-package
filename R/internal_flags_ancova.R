@@ -119,7 +119,8 @@
 #'
 #' Severity: an F grows without limit as r nears 1, so a too large F is never impossible and is
 #' [UNUSUAL], with the correlation it needs. [DISCORDANT] where no correlation gives the F, and where the
-#' row's own 'cov_outcome_r' contradicts it.
+#' row's own 'cov_outcome_r' contradicts it, with the baseline score as the only covariate ('n_cov_ancova' = 1).
+#' With a blank 'n_cov_ancova' the row is [UNUSUAL] at most: the other covariates of a correct model change its F.
 #' @param x the input data
 #' @param r_range,hi_mult,lo_mult,f_min,lo_min the limits (flag_options `ancova_f_*`)
 #' @return list of character vectors, one per row
@@ -129,7 +130,8 @@
   n <- nrow(x)
   out <- rep(list(character(0)), n)
   st <- .ancova_as_f(x)
-  one <- is.na(tm$n_cov) | tm$n_cov == 1
+  known <- tm$n_cov %in% 1
+  one <- is.na(tm$n_cov) | known
   sig3 <- function(v) if (is.finite(v) && v < 0.005) "0" else format(signif(v, 3), trim = TRUE, scientific = FALSE)
   for (i in which(!is.na(st$col) & tm$post_ok & tm$pre_ok & one)) {
     r_in <- tm$r[i]
@@ -150,7 +152,7 @@
     is_f <- identical(st$col[i], "ancova_f")
     is_md <- identical(st$col[i], "ancova_md")
     out[[i]] <- paste0(
-      if (is.na(need) || given) "[DISCORDANT]" else "[UNUSUAL]", " F of the ANCOVA too ", if (high) "large" else "small",
+      if (known[i] && (is.na(need) || given)) "[DISCORDANT]" else "[UNUSUAL]", " F of the ANCOVA too ", if (high) "large" else "small",
       " for the means and SDs of its row: ", st$txt[i],
       if (is_f) "" else paste0(" (F = ", sig3(st$f[i]), ")"),
       ", where the baseline and endpoint means and SDs give an F of ", sig3(min(f_at)), " to ", sig3(max(f_at)), " ",

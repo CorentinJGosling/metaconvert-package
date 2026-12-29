@@ -538,9 +538,10 @@ number of decimals among them, because 13.00 is stored as 13.
 
 An F above that range is flagged with the correlation it would need. It is unusual, not
 impossible, because a measure such as body weight can correlate above 0.95 with its
-baseline value. An F that no correlation gives, or that
-contradicts \code{cov_outcome_r}, is discordant. The usual innocent causes are another
-covariate, several covariates, the F of the interaction or of time, and a mixed model.
+baseline value. An F that no correlation gives, or that contradicts \code{cov_outcome_r}, is
+discordant when \code{n_cov_ancova} is 1. When it is blank the F is only unusual, because
+several covariates can give it without any error. The other usual innocent causes are
+another covariate, the F of the interaction or of time, and a mixed model.
 
 The direction is read too. An adjusted result is flagged when it goes in one direction
 and the means of its row go in the other at every correlation in the range. It is
