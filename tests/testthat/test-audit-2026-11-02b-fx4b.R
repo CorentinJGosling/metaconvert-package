@@ -305,10 +305,17 @@ test_that("F-12: in the long layout an input message is printed on the row of it
   expect_true(grepl("Baseline SD repeated", l$flags[!l$adjusted_input], fixed = TRUE))
   expect_false(grepl("Baseline SD repeated", l$flags[l$adjusted_input], fixed = TRUE))
   # a comparison without an adjusted row keeps its adjusted-scope message on its crude row
+  # (the crude means come with their SEs: with the unadjusted SDs of the two groups the adjusted
+  # means give an effect size since 2026-12-29, and the message is then on the adjusted row)
   d2 <- dat; d2$ancova_mean_sd_exp <- -3; d2$ancova_mean_sd_nexp <- NA
-  l2 <- .run4(d2, measure = "g", format_adjusted = "long")
+  d3 <- d2; d3$mean_sd_exp <- d3$mean_sd_nexp <- NA; d3$mean_se_exp <- d3$mean_se_nexp <- 4 / sqrt(40)
+  l2 <- .run4(d3, measure = "g", format_adjusted = "long")
   expect_identical(nrow(l2), 1L)
   expect_true(grepl("'ancova_mean_sd_exp'", l2$flags, fixed = TRUE))
+  l3 <- .run4(d2, measure = "g", format_adjusted = "long")
+  expect_identical(as.character(l3$info_used[l3$adjusted_input]), "ancova_means_sd_crude")
+  expect_true(grepl("'ancova_mean_sd_exp'", l3$flags[l3$adjusted_input], fixed = TRUE))
+  expect_false(grepl("'ancova_mean_sd_exp'", l3$flags[!l3$adjusted_input], fixed = TRUE))
 })
 
 test_that("F-13: the help page lists the pairs of methods whose standard errors are not compared", {

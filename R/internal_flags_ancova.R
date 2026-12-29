@@ -376,10 +376,11 @@
   sizes <- is.finite(n1) & is.finite(n2) & n1 >= 2 & n2 >= 2
   means2 <- has("ancova_mean_exp") & has("ancova_mean_nexp")
   mean_disp <- (has("ancova_mean_se_exp") & has("ancova_mean_se_nexp")) | (has("ancova_mean_ci_lo_exp") & has("ancova_mean_ci_lo_nexp"))
-  raw_sd <- means2 & has("mean_sd_pooled")
+  # the unadjusted SD of the outcome, pooled or one per group (the md it gives needs the correlation too)
+  raw_any <- has("mean_sd_pooled") | (has("mean_sd_exp") & has("mean_sd_nexp"))
+  raw_sd <- means2 & raw_any
   resid_sd <- (has("ancova_mean_sd_exp") & has("ancova_mean_sd_nexp")) | has("ancova_mean_sd_pooled")
-  # an adjusted difference with the unadjusted SD of the outcome (its md needs the correlation too)
-  md_raw <- has("ancova_md") & has("mean_sd_pooled")
+  md_raw <- has("ancova_md") & raw_any
   opens <- if (measure == "md") list(ancova_md = md_raw, ancova_mean_exp = raw_sd) else list(
     ancova_f = has("ancova_f"), ancova_t = has("ancova_t"), ancova_f_pval = has("ancova_f_pval"),
     ancova_t_pval = has("ancova_t_pval"), etasq_adj = has("etasq_adj"), cohen_d_adj = has("cohen_d_adj"),

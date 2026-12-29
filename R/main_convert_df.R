@@ -35,9 +35,9 @@
 #'   a hierarchy (see Details)
 #'
 #'   `"minimum"` and `"maximum"` take the smallest or the largest effect size. As in the
-#'   hierarchy, a Mann-Whitney test, and an adjusted mean difference with the unadjusted
-#'   standard deviation of the outcome, are used only on a row where no other method gives
-#'   the effect size
+#'   hierarchy, a Mann-Whitney test, and an adjusted mean difference or two adjusted means
+#'   with the unadjusted standard deviations of the outcome, are used only on a row where no
+#'   other method gives the effect size
 #' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
 #'   `"tetrachoric"` is available (see Details)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio,
@@ -252,7 +252,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 94 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 96 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -286,8 +286,8 @@
 #' 17. Adjusted effect size entered in `user_es_adj`
 #' 18. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
-#' 19. Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
-#'     outcome
+#' 19. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
+#'     standard deviations of the outcome (pooled, or one per group)
 #'
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. Effect size entered in `user_es_crude`
@@ -310,8 +310,8 @@
 #' 16. Phi or chi-square
 #' 17. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
-#' 18. Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
-#'     outcome
+#' 18. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
+#'     standard deviations of the outcome (pooled, or one per group)
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
 #' 1. Adjusted effect size entered in `user_es_adj`
@@ -325,8 +325,8 @@
 #' 9. The crude inputs, in the order of the crude hierarchy (its items 1 to 15)
 #' 10. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
-#' 11. Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
-#'     outcome
+#' 11. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
+#'     standard deviations of the outcome (pooled, or one per group)
 #'
 #' Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
 #' recover it from a standard error, an interval or a test statistic. When the covariate
@@ -348,8 +348,8 @@
 #'     hierarchy)
 #' 11.	Adjusted (ANCOVA) estimates
 #' 12.	Mann-Whitney test statistics, then those of such a test on the changes
-#' 13. Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
-#'     outcome
+#' 13. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
+#'     standard deviations of the outcome (pooled, or one per group)
 #'
 #' The inputs of items 8 and 10 to 13 give an odds ratio through their standardized
 #' mean difference.
@@ -389,8 +389,8 @@
 #' 16. Adjusted effect size entered in `user_es_adj`
 #' 17. Adjusted (ANCOVA) estimates
 #' 18. Mann-Whitney test statistics, then those of such a test on the changes
-#' 19. Adjusted mean difference from ANCOVA, with the unadjusted standard deviation of the
-#'     outcome
+#' 19. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
+#'     standard deviations of the outcome (pooled, or one per group)
 #'
 #' #### Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})
 #' 1. Effect size entered in `user_es_crude`
@@ -2348,9 +2348,22 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
         n_exp = n_exp, n_nexp = n_nexp,
         smd_var = smd_var, smd_to_cor = smd_to_cor,
         reverse_ancova_md = reverse_ancova_md))
-  # ANCOVA MD, UNADJUSTED SD OF THE OUTCOME ---------------------------------------
+  # ANCOVA MD OR MEANS, UNADJUSTED SD(S) OF THE OUTCOME ---------------------------
   es_ancova_md_sd_pooled <- with(x, es_from_ancova_md_sd_pooled_crude(
         ancova_md = ancova_md, mean_sd_pooled = mean_sd_pooled,
+        cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
+        n_exp = n_exp, n_nexp = n_nexp,
+        smd_var = smd_var, smd_to_cor = smd_to_cor,
+        reverse_ancova_md = reverse_ancova_md))
+  es_ancova_means_sd_crude <- with(x, es_from_ancova_means_sd_crude(
+        ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
+        mean_sd_exp = mean_sd_exp, mean_sd_nexp = mean_sd_nexp,
+        cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
+        n_exp = n_exp, n_nexp = n_nexp,
+        smd_var = smd_var, smd_to_cor = smd_to_cor,
+        reverse_ancova_means = reverse_ancova_means))
+  es_ancova_md_sd_crude <- with(x, es_from_ancova_md_sd_crude(
+        ancova_md = ancova_md, mean_sd_exp = mean_sd_exp, mean_sd_nexp = mean_sd_nexp,
         cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
         n_exp = n_exp, n_nexp = n_nexp,
         smd_var = smd_var, smd_to_cor = smd_to_cor,
@@ -2856,10 +2869,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   md_adjusted_list_L20b = list(es_ancova_md_se = es_ancova_md_se,
                                es_ancova_md_ci = es_ancova_md_ci,
                                es_ancova_md_pval = es_ancova_md_pval)
-  # An adjusted difference with the unadjusted SD of the outcome: not in SMD_adjusted but behind
-  # every route that gives the measure, so that a row that had an estimate keeps it
-  # (maintainer, 2026-12-29)
-  ancova_crude_sd_list_L37 = list(es_ancova_md_sd_pooled = es_ancova_md_sd_pooled)
+  # An adjusted difference, or two adjusted means, with the unadjusted SDs of the outcome: not in
+  # SMD_adjusted but behind every route that gives the measure, so that a row that had an estimate
+  # keeps it (maintainer, 2026-12-29)
+  ancova_crude_sd_list_L37 = list(es_ancova_md_sd_pooled = es_ancova_md_sd_pooled,
+                                  es_ancova_means_sd_crude = es_ancova_means_sd_crude,
+                                  es_ancova_md_sd_crude = es_ancova_md_sd_crude)
 
   plot_raw_L21 = list(es_plot_means_raw)
   plot_adjusted_L22 = list(es_plot_ancova_means)
@@ -3185,7 +3200,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    94
+    96
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you triggered a bug, please contact corentin.gosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))

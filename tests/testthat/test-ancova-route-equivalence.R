@@ -30,7 +30,7 @@
   b <- coef(fit); xbar <- mean(x)
 
   list(
-    n1 = n1, n2 = n2, q = 1,
+    n1 = n1, n2 = n2, q = 1, s_1 = sd(y[grp == 1]), s_0 = sd(y[grp == 0]),
     md = unname(sm[1]), se = unname(sm[2]),
     t = unname(sm[3]), p = unname(sm[4]), f = unname(sm[3])^2,
     ci = confint(fit)["grp", ],
@@ -69,6 +69,12 @@
     md_sd_pooled = es_from_ancova_md_sd_pooled_crude(
       ancova_md = s$md, mean_sd_pooled = s$s_crude, cov_outcome_r = s$r,
       n_cov_ancova = s$q, n_exp = s$n1, n_nexp = s$n2),
+    md_sd_crude = es_from_ancova_md_sd_crude(
+      ancova_md = s$md, mean_sd_exp = s$s_1, mean_sd_nexp = s$s_0, cov_outcome_r = s$r,
+      n_cov_ancova = s$q, n_exp = s$n1, n_nexp = s$n2),
+    means_sd_crude = es_from_ancova_means_sd_crude(
+      n_exp = s$n1, n_nexp = s$n2, ancova_mean_exp = s$adj_exp, ancova_mean_nexp = s$adj_nexp,
+      mean_sd_exp = s$s_1, mean_sd_nexp = s$s_0, cov_outcome_r = s$r, n_cov_ancova = s$q),
     md_se = es_from_ancova_md_se(
       ancova_md = s$md, ancova_md_se = s$se, cov_outcome_r = s$r,
       n_cov_ancova = s$q, n_exp = s$n1, n_nexp = s$n2),
@@ -128,7 +134,7 @@ test_that("all ANCOVA routes agree at exact covariate balance", {
     }
     # the MD-returning routes must also agree on the raw scale
     for (nm in c("means_sd", "means_se", "pooled_adj", "pooled_crude",
-                 "md_sd", "md_sd_pooled", "md_se", "md_ci", "md_pval")) {
+                 "md_sd", "md_sd_pooled", "md_sd_crude", "means_sd_crude", "md_se", "md_ci", "md_pval")) {
       expect_equal(routes[[nm]]$md,    ref$md,    tolerance = 1e-8, info = nm)
       expect_equal(routes[[nm]]$md_se, ref$md_se, tolerance = 1e-8, info = nm)
     }

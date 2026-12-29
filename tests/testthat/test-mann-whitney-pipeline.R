@@ -56,14 +56,14 @@ test_that("convert_df() reads the four statistics under d, g, or, r and z, as th
   expect_equal(rec$mann_whitney_z_change, c(NA, NA, NA, 2.2))
 })
 
-test_that("the hierarchy has 94 methods, the routes of ranks at the very end, and no selection moves", {
+test_that("the hierarchy has 96 methods, the routes of ranks at the very end, and no selection moves", {
   d <- .mp_four()
   for (m in c("d", "g", "md", "or", "r", "z")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    # 94 since an adjusted difference with the unadjusted pooled SD (2026-12-29), after the ranks;
+    # 96 since the adjusted results with unadjusted SDs (2026-12-29), after the ranks;
     # 93 since the routes of the d, the md and the U and p of a Mann-Whitney test of the changes
     # (2026-12-01), 86 before
-    expect_length(r, 94L)
+    expect_length(r, 96L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
     k <- match(.mp_routes, ord)
     expect_identical(k, k[1] + 0:3, info = m)
@@ -74,7 +74,7 @@ test_that("the hierarchy has 94 methods, the routes of ranks at the very end, an
   # below the line under the measures they do not give, and the within-group lists keep their 11
   for (m in c("rr", "rd", "nnt", "irr", "logvr")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    expect_length(r, 94L)
+    expect_length(r, 96L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
     expect_identical(unname(tail(ord, 6)), c(.mp_routes, "mann_whitney_u_change", "mann_whitney_pval_change"), info = m)
   }
@@ -391,7 +391,7 @@ test_that("the sheets and the table of input data list the columns where a route
   }
   expect_match(as.character(sh$mann_whitney_u[1]), "Wilcoxon W of SPSS is a sum of ranks", fixed = TRUE)
   tab <- suppressMessages(see_input_data(measure = "all", extension = "data.frame"))
-  expect_identical(nrow(tab), 94L)
+  expect_identical(nrow(tab), 96L)
   rows <- tab[match(.mp_routes, tab$hierarch_name), ]
   expect_false(anyNA(rows$hierarch_name))
   expect_identical(as.character(rows$list_input_data),

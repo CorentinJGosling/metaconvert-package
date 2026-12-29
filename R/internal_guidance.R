@@ -502,6 +502,16 @@
       shared    = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova"),
       opened_by = "ancova_md"
     ),
+    ancova_md_sd_crude = list(
+      specific  = c("ancova_md", "mean_sd_exp", "mean_sd_nexp"),
+      shared    = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova"),
+      opened_by = "ancova_md"
+    ),
+    ancova_means_sd_crude = list(
+      specific  = c("ancova_mean_exp", "ancova_mean_nexp", "mean_sd_exp", "mean_sd_nexp"),
+      shared    = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova"),
+      opened_by = c("ancova_mean_exp", "ancova_mean_nexp")
+    ),
 
     # user input
     # a reported interval is as good as a reported SE (audit 2026-10-07)
@@ -813,6 +823,8 @@
     ancova_md_ci           = "ANCOVA mean difference + CI",
     ancova_md_pval         = "ANCOVA mean difference + p-value",
     ancova_md_sd_pooled    = "ANCOVA mean difference + unadjusted pooled SD",
+    ancova_md_sd_crude     = "ANCOVA mean difference + unadjusted SDs",
+    ancova_means_sd_crude  = "ANCOVA adjusted means + unadjusted SDs",
 
     user_input_crude       = "User-provided ES (crude) - set user_es_original_measure_crude for conversion",
     user_input_adj         = "User-provided ES (adjusted) - set user_es_original_measure_adj for conversion",

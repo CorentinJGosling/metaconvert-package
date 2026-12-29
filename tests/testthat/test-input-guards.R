@@ -98,6 +98,8 @@ test_that("no exported route can be made to emit a flipped ES, a negative SE or 
     es_from_md_ci = list(md=4, md_ci_lo=3, md_ci_up=5, n_exp=N1, n_nexp=N2),
     es_from_ancova_md_sd = list(ancova_md=4, ancova_md_sd=2, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
     es_from_ancova_md_sd_pooled_crude = list(ancova_md=4, mean_sd_pooled=2, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
+    es_from_ancova_md_sd_crude = list(ancova_md=4, mean_sd_exp=2, mean_sd_nexp=2.2, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
+    es_from_ancova_means_sd_crude = list(ancova_mean_exp=10, ancova_mean_nexp=6, mean_sd_exp=2, mean_sd_nexp=2.2, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
     es_from_ancova_md_se = list(ancova_md=4, ancova_md_se=0.4, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
     es_from_ancova_md_ci = list(ancova_md=4, ancova_md_ci_lo=3, ancova_md_ci_up=5, cov_outcome_r=.3, n_cov_ancova=1, n_exp=N1, n_nexp=N2),
     es_from_means_sd = list(mean_exp=10, mean_nexp=6, mean_sd_exp=2, mean_sd_nexp=2.2, n_exp=N1, n_nexp=N2),

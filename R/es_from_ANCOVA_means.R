@@ -680,3 +680,111 @@ es_from_ancova_means_sd_pooled_crude <- function(ancova_mean_exp, ancova_mean_ne
 
   return(es)
 }
+
+#' Convert the ANCOVA means and the crude SDs of two groups
+#'
+#' @param ancova_mean_exp Adjusted mean of the exposed group
+#' @param ancova_mean_nexp Adjusted mean of the non-exposed group
+#' @param mean_sd_exp Unadjusted SD of the exposed group
+#' @param mean_sd_nexp Unadjusted SD of the non-exposed group
+#' @param cov_outcome_r Correlation between the outcome and the covariates within the
+#'   groups (the multiple correlation when the model has several covariates). Here it
+#'   changes only the standard error (see Details)
+#' @param n_cov_ancova Number of covariates in the ANCOVA model, 0 when missing
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
+#'
+#' @details
+#' The function pools the two unadjusted SDs, then computes the effect sizes as
+#' [es_from_ancova_means_sd_pooled_crude()]
+#' \deqn{mean\_sd\_pooled = \sqrt{\frac{(n\_exp - 1) * mean\_sd\_exp^2 + (n\_nexp - 1) * mean\_sd\_nexp^2}{n\_exp+n\_nexp-2}}}
+#' \deqn{d =  \frac{ancova\_mean\_exp - ancova\_mean\_nexp}{mean\_sd\_pooled}}
+#'
+#' ## The SDs to enter
+#' `mean_sd_exp` and `mean_sd_nexp` are the SDs of the outcome itself in each group. The
+#' adjusted SDs of the model go in [es_from_ancova_means_sd()].
+#'
+#' ## The role of `cov_outcome_r`
+#' The SDs are already unadjusted, so `cov_outcome_r` does not rescale them. It enters only the
+#' variance, through the factor \eqn{(1 - R^2)} of eq. 12.26 of Borenstein (2009).
+#'
+#' A wrong `cov_outcome_r` therefore leaves the effect size unchanged but changes its
+#' standard error, its p-value and its weight. In [convert_df()], a row without
+#' `cov_outcome_r` gives no effect size.
+#'
+#' ## Place in the hierarchy
+#' When a row gives another input that leads to the effect size, [convert_df()] uses that
+#' input first.
+#'
+#' @return
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab MD + D + G\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Adjusted: Means and dispersion'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @references
+#' Borenstein, M. (2009). Effect sizes for continuous data. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), The handbook of research synthesis and meta-analysis (2nd ed., pp. 221-235). Russell Sage Foundation.
+#'
+#' @export es_from_ancova_means_sd_crude
+#'
+#' @md
+#'
+#' @examples
+#' es_from_ancova_means_sd_crude(
+#'   n_exp = 20, n_nexp = 20,
+#'   ancova_mean_exp = 29, ancova_mean_nexp = 34,
+#'   mean_sd_exp = 6.5, mean_sd_nexp = 7.5,
+#'   cov_outcome_r = 0.2, n_cov_ancova = 3
+#' )
+es_from_ancova_means_sd_crude <- function(n_exp, n_nexp,
+                                          ancova_mean_exp, ancova_mean_nexp,
+                                          mean_sd_exp, mean_sd_nexp,
+                                          cov_outcome_r, n_cov_ancova,
+                                          smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+  if (.numeric_inputs(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp", "mean_sd_exp", "mean_sd_nexp",
+                        "cov_outcome_r", "n_cov_ancova"), environment(), "es_from_ancova_means_sd_crude")) {
+    return(.route_empty(sys.function(), environment()))
+  }
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  if (missing(n_cov_ancova)) n_cov_ancova <- 0
+  if (missing(cov_outcome_r)) cov_outcome_r <- NA_real_
+  if (missing(reverse_ancova_means)) reverse_ancova_means <- FALSE
+  reverse_ancova_means <- .read_flag_argument(reverse_ancova_means, "reverse_ancova_means",
+                                              "es_from_ancova_means_sd_crude")
+  .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_nexp", "mean_sd_exp",
+                        "mean_sd_nexp", "cov_outcome_r", "n_cov_ancova", "smd_to_cor", "smd_var",
+                        "reverse_ancova_means"),
+                        environment(), "es_from_ancova_means_sd_crude")
+
+  es <- es_from_ancova_means_sd_pooled_crude(
+    ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
+    mean_sd_pooled = .crude_sd_pooled(n_exp, n_nexp, mean_sd_exp, mean_sd_nexp),
+    cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova, n_exp = n_exp, n_nexp = n_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_ancova_means = reverse_ancova_means
+  )
+  es$info_used <- "ancova_means_sd_crude"
+  es
+}

@@ -24,6 +24,30 @@ test_that("an adjusted difference with the unadjusted pooled SD gives d, g and m
   expect_equal(.cs_num(e), .cs_num(s), tolerance = 1e-12)
 })
 
+test_that("the unadjusted SD of each group gives what their pooled SD gives", {
+  # with 10 and 10, the results with mean_sd_pooled = 10
+  p <- es_from_ancova_md_sd_pooled_crude(ancova_md = 3, mean_sd_pooled = 10, cov_outcome_r = 0.6,
+                                         n_cov_ancova = 1, n_exp = 20, n_nexp = 20)
+  e <- es_from_ancova_md_sd_crude(ancova_md = 3, mean_sd_exp = 10, mean_sd_nexp = 10, cov_outcome_r = 0.6,
+                                  n_cov_ancova = 1, n_exp = 20, n_nexp = 20)
+  m <- es_from_ancova_means_sd_crude(n_exp = 20, n_nexp = 20, ancova_mean_exp = 15, ancova_mean_nexp = 12,
+                                     mean_sd_exp = 10, mean_sd_nexp = 10, cov_outcome_r = 0.6, n_cov_ancova = 1)
+  expect_equal(.cs_num(e), .cs_num(p))
+  expect_equal(.cs_num(m), .cs_num(p))
+  expect_identical(c(e$info_used, m$info_used), c("ancova_md_sd_crude", "ancova_means_sd_crude"))
+  # two SDs and two sizes: the pooled SD weights each by its degrees of freedom
+  sp <- sqrt((14 * 8^2 + 29 * 12^2) / 43)
+  p <- es_from_ancova_md_sd_pooled_crude(3, sp, 0.6, 2, 15, 30)
+  expect_equal(.cs_num(es_from_ancova_md_sd_crude(3, 8, 12, 0.6, 2, 15, 30)), .cs_num(p))
+  expect_equal(.cs_num(es_from_ancova_means_sd_crude(15, 30, 15, 12, 8, 12, 0.6, 2)), .cs_num(p))
+  expect_equal(es_from_ancova_means_sd_crude(15, 30, 15, 12, 8, 12, 0.6, 2, reverse_ancova_means = TRUE)$d, -p$d)
+  # one SD missing, negative, or both of 0: no estimate
+  for (s in list(c(8, NA), c(-8, 12), c(0, 0))) {
+    expect_true(is.na(es_from_ancova_md_sd_crude(3, s[1], s[2], 0.6, 2, 15, 30)$d), info = paste(s, collapse = " "))
+    expect_true(is.na(es_from_ancova_means_sd_crude(15, 30, 15, 12, s[1], s[2], 0.6, 2)$md_se), info = paste(s, collapse = " "))
+  }
+})
+
 test_that("the function reads its arguments as the other ANCOVA functions do", {
   f <- function(...) es_from_ancova_md_sd_pooled_crude(...)
   a <- f(ancova_md = 3, mean_sd_pooled = 10, cov_outcome_r = 0.6, n_cov_ancova = 1, n_exp = 20, n_nexp = 20)
@@ -60,6 +84,20 @@ test_that("convert_df() computes an adjusted difference with the unadjusted pool
     expect_true(is.finite(s$es_ci_lo_adjusted), info = info)
     expect_true(is.na(s$es_crude), info = info)
   }
+  # the SD of each group in place of the pooled one, with the difference and with the two means
+  d2 <- cbind(d[names(d) != "mean_sd_pooled"], mean_sd_exp = 10, mean_sd_nexp = 10)
+  m2 <- cbind(d2[names(d2) != "ancova_md"], ancova_mean_exp = 15, ancova_mean_nexp = 12)
+  for (m in names(col)) {
+    ref <- .cs_run(d, m)
+    for (x in list(ancova_md_sd_crude = d2, ancova_means_sd_crude = m2)) {
+      s <- .cs_run(x, m)
+      expect_identical(as.character(s$info_used_adjusted), if (is.null(x$ancova_md)) "ancova_means_sd_crude" else "ancova_md_sd_crude")
+      k <- c("es_adjusted", "se_adjusted", "es_ci_lo_adjusted", "es_ci_up_adjusted")
+      expect_equal(s[k], ref[k], info = m)
+      expect_true(is.na(s$es_crude), info = m)
+    }
+  }
+  expect_equal(.cs_run(cbind(m2, reverse_ancova_means = TRUE), "md")$es_adjusted, -3)
   # the direction is that of the other adjusted differences
   expect_equal(.cs_run(cbind(d, reverse_ancova_md = TRUE), "md")$es_adjusted, -3)
   # nothing under the measures the statistics do not give
@@ -114,19 +152,26 @@ test_that("convert_df() computes an adjusted difference with the unadjusted pool
 test_that("no estimate already computed changes, whatever the selection", {
   # an adjusted difference in every row, which gives the md of the rows with its SE, CI, p or SD only
   rows <- lapply(.cs_rows, function(r) c(r, ancova_md = 3))
-  old <- .cs_table(rows); new <- .cs_table(rows, list(mean_sd_pooled = 10))
+  # the pooled SD and the SD of each group: the three entries at once
+  old <- .cs_table(rows); new <- .cs_table(rows, list(mean_sd_pooled = 10, mean_sd_exp = 9, mean_sd_nexp = 11))
   two_means <- startsWith(names(rows), "means_") & names(rows) != "means_plot"
   .cs_unchanged(old[!two_means, ], new[!two_means, ], c("g", "or", "r"))
   md <- startsWith(names(rows), "md_") | names(rows) == "means_plot"
   .cs_unchanged(old[md, ], new[md, ], "md")
   # two adjusted means with the pooled SD already had their entry: the difference is added to them
-  old <- .cs_table(.cs_rows[two_means], list(mean_sd_pooled = 10))
+  old <- .cs_table(.cs_rows[two_means], list(mean_sd_pooled = 10, mean_sd_exp = 9, mean_sd_nexp = 11))
   .cs_unchanged(old, cbind(old, ancova_md = 3), c("g", "md"))
 })
 
 test_that("without the correlation the row gives no effect, and the note names the input under d and md", {
   d <- data.frame(study_id = "study 1", n_exp = 20, n_nexp = 20, ancova_md = 3, mean_sd_pooled = 10, n_cov_ancova = 1)
+  # two adjusted means with the SD of each group, and with one of them only
+  d2 <- data.frame(study_id = "study 1", n_exp = 20, n_nexp = 20, ancova_mean_exp = 15, ancova_mean_nexp = 12,
+                   mean_sd_exp = 10, mean_sd_nexp = c(10, NA), n_cov_ancova = 1)
   for (m in c("g", "md")) {
+    s <- .cs_run(d2, m, flags = TRUE)
+    expect_true(all(is.na(s$es_adjusted)), info = m)
+    expect_identical(grepl("no adjusted effect size is computed from 'ancova_mean_exp'", s$flags_adjusted), c(TRUE, FALSE), info = m)
     s <- .cs_run(d, m, flags = TRUE)
     expect_true(is.na(s$es_adjusted), info = m)
     expect_match(s$flags_adjusted, "'cov_outcome_r' is missing: no adjusted effect size is computed from 'ancova_md'",
@@ -144,9 +189,14 @@ test_that("the guidance, the hierarchy and the tables of inputs know the entry",
     g <- .cs_run(d, m, guidance = TRUE)$es_guidance_adjusted
     expect_match(g, "ANCOVA mean difference + unadjusted pooled SD [complete input]: only add 'cov_outcome_r'", fixed = TRUE, info = m)
   }
-  # a pooled SD beside two crude means is not a partial ANCOVA difference
-  cr <- data.frame(study_id = "study 1", n_exp = 20, n_nexp = 20, mean_exp = 12, mean_nexp = 10, mean_sd_pooled = 4)
-  expect_false(grepl("ANCOVA mean difference + unadjusted", .cs_run(cr, "g", guidance = TRUE)$es_guidance_adjusted, fixed = TRUE))
+  d2 <- data.frame(study_id = "study 1", n_exp = 20, n_nexp = 20, ancova_mean_exp = 15, ancova_mean_nexp = 12,
+                   mean_sd_exp = 10, mean_sd_nexp = 10, n_cov_ancova = 1)
+  expect_match(.cs_run(d2, "g", guidance = TRUE)$es_guidance_adjusted,
+               "ANCOVA adjusted means + unadjusted SDs [complete input]: only add 'cov_outcome_r'", fixed = TRUE)
+  # the SDs beside two crude means are not a partial ANCOVA result
+  cr <- data.frame(study_id = "study 1", n_exp = 20, n_nexp = 20, mean_exp = 12, mean_nexp = 10, mean_sd_pooled = 4,
+                   mean_sd_exp = 4, mean_sd_nexp = 4)
+  expect_false(grepl("+ unadjusted", .cs_run(cr, "g", guidance = TRUE)$es_guidance_adjusted, fixed = TRUE))
   for (m in c("d", "or", "r")) {
     r <- .cs_q(convert_df(d, measure = m, verbose = FALSE))
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
