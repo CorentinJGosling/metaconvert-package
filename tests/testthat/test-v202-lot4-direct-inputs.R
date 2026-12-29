@@ -21,7 +21,7 @@ not_numeric4 <- c(
   "pool_sd", "pre_post_to_smd", "prop_to_es", "reliability_type", "rr_to_or", "sem_df", "sem_to_es", "smd_denom",
   "smd_to_cor", "smd_var", "table_2x2_to_cor", "unit_type", "user_es_target_measure_crude",
   "user_es_target_measure_adj", "yates_chisq", "mann_whitney_pval_exact", "mann_whitney_pval_change_exact",
-  "measure", "max_asymmetry", "level",
+  "measure", "max_asymmetry", "level", "missing_as_zero",
   "alpha_type", "icc_type", "cohen_d_change_type", "paired_d_type", "sem_basis", "sdc_level",
   "user_es_measure_crude", "user_es_measure_adj", "user_es_original_measure_crude", "user_es_original_measure_adj")
 

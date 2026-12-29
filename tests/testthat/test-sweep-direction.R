@@ -32,6 +32,8 @@ V <- list(
   student_t = 2.5, student_t_pval = .014, anova_f = 6.25, anova_f_pval = .014, etasq = .06, etasq_adj = .07,
   student_t_change = 2.5, student_t_change_pval = .014, anova_f_change = 6.25, anova_f_change_pval = .014,
   # the statistics of a Mann-Whitney test of two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
+  # one table of ordered categories (better, the same, worse), as a matrix: a row is a table
+  counts_exp = matrix(c(16, 15, 9), 1), counts_nexp = matrix(c(15, 25, 20), 1), n_improved = 1,
   mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
   mann_whitney_u_change = 1541, mann_whitney_pval_change = .0164,
   # the difference of the mean changes of the same two groups (2 - 0.5) and the d of their changes
@@ -177,7 +179,7 @@ test_that("direction sweep: a vector flag c(TRUE, FALSE) gives each row its own 
     a <- V[intersect(names(V), fm)]
     for (r in rev) a[[r]] <- FALSE
     one_F <- call1(fn, a)
-    a2 <- lapply(a, function(v) rep(v, 2))
+    a2 <- lapply(a, function(v) if (is.matrix(v)) v[c(1, 1), , drop = FALSE] else rep(v, 2))
     for (r in rev) {
       a1 <- a; a1[[r]] <- TRUE
       one_T <- call1(fn, a1)

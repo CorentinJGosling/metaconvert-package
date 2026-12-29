@@ -37,6 +37,11 @@ skip_on_cran()
   list(route = "es_from_user_adj", when = NULL, formals = "measure",
        reason = "former name of user_es_target_measure_adj, which convert_df() passes"))
 
+# The exported functions convert_df() does not call, on purpose
+.cf_direct_only <- c(
+  # its counts take one column per category, and convert_df() has no input for them (2026-12-29)
+  "es_from_ordinal_counts")
+
 # every call of an exported route in the body of convert_df()
 .cf_calls <- function() {
   calls <- list()
@@ -64,9 +69,9 @@ test_that("convert_df() formals sweep: every column or argument a route reads is
   cdf <- names(formals(convert_df))
   calls <- .cf_calls()
   expect_gt(length(calls), 90L)
-  # every exported route is called by convert_df()
+  # every exported route is called by convert_df(), or declared
   called <- unique(vapply(calls, function(e) as.character(e[[1]]), ""))
-  expect_identical(setdiff(.cf_routes, called), character(0))
+  expect_identical(setdiff(.cf_routes, called), .cf_direct_only)
   bad <- character(0)
   used <- rep(FALSE, length(.cf_exceptions))
   for (e in calls) {
