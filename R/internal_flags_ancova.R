@@ -175,10 +175,11 @@
 #' The adjusted difference d1 - r (s1 / s0) d0, in endpoint SDs, over the same range of r. Its direction
 #' is settled when it keeps one sign, `min_d` SDs from 0 at least, at every r of the range. Without the
 #' baseline scores the difference at baseline is unknown: it is taken within three standard errors of 0. The
-#' adjusted statistics are read as their routes read them: an F and a p-value have no sign and stand for a
-#' higher score in the exposed group unless their reverse column is TRUE, a t, a difference and two adjusted means
-#' have their own, and the means have 'reverse_means'. A statistic within one standard error of 0, or an
-#' adjusted difference under `min_d` SDs or under its own SE, says nothing of the direction.
+#' adjusted statistics are read as their routes read them: an F, a p-value and a partial eta-squared have no sign
+#' and stand for a higher score in the exposed group unless their reverse column is TRUE, a t, a difference, two
+#' adjusted means and an adjusted d (with 'reverse_d') have their own, and the means have 'reverse_means'. A
+#' statistic within one standard error of 0, or an adjusted difference or d under `min_d` SDs or under its own
+#' SE, says nothing of the direction.
 #'
 #' With the baseline score as the only covariate the row is [DISCORDANT]. With several covariates, or an
 #' unknown number, it is [UNUSUAL]: the groups can differ on a covariate the row does not give.
@@ -211,12 +212,16 @@
   t_md <- t_col(c("ancova_md", "ancova_md_sd")); t_md <- ifelse(is.finite(t_md), t_md, t_of_p(num("ancova_md_pval")))
   t_am <- t_col(c("ancova_mean_exp", "ancova_mean_sd_exp", "ancova_mean_sd_pooled"))
   above <- function(t) !is.finite(t) | t > 1
-  unsigned <- list(ancova_f = f > 1, ancova_f_pval = t_of_p(num("ancova_f_pval")) > 1, ancova_t_pval = t_of_p(num("ancova_t_pval")) > 1)
+  unsigned <- list(ancova_f = f > 1, ancova_f_pval = t_of_p(num("ancova_f_pval")) > 1, ancova_t_pval = t_of_p(num("ancova_t_pval")) > 1,
+                   etasq_adj = t_col("etasq_adj") > 1)
+  # the SE of an adjusted d near 0, the largest one (r = 0) without the correlation
+  d <- num("cohen_d_adj"); se_d <- se_u * sqrt(1 - ifelse(is.finite(tm$r) & abs(tm$r) < 1, tm$r, 0)^2)
   signed <- list(
     list(v = tt, ok = abs(tt) > 1, rv = "reverse_ancova_t", txt = function(i) paste0("'ancova_t' = ", format(tt[i], trim = TRUE))),
     list(v = md, ok = abs(md) / tm$s1 > min_d & above(t_md), rv = "reverse_ancova_md", txt = function(i) paste0("'ancova_md' = ", format(md[i], trim = TRUE))),
     list(v = a1 - a2, ok = abs(a1 - a2) / tm$s1 > min_d & above(t_am), rv = "reverse_ancova_means",
-         txt = function(i) paste0("'ancova_mean_exp' - 'ancova_mean_nexp' = ", format(round(a1[i] - a2[i], 6), trim = TRUE))))
+         txt = function(i) paste0("'ancova_mean_exp' - 'ancova_mean_nexp' = ", format(round(a1[i] - a2[i], 6), trim = TRUE))),
+    list(v = d, ok = abs(d) > pmax(min_d, se_d), rv = "reverse_d", txt = function(i) paste0("'cohen_d_adj' = ", format(d[i], trim = TRUE))))
   for (i in which(is.finite(s_means))) {
     where <- paste0("the ", if (tm$pre_ok[i]) "baseline and endpoint means and SDs" else "endpoint means and SDs",
                     " of the row give a ", if (tm$d1[i] > 0) "higher" else "lower",
@@ -254,7 +259,7 @@
 #' The columns of the adjusted statistics these checks read
 #' @noRd
 .ancova_stat_cols <- function() {
-  c("ancova_f", "ancova_f_pval", "ancova_t", "ancova_t_pval", "ancova_md", "ancova_mean_exp", "etasq_adj")
+  c("ancova_f", "ancova_f_pval", "ancova_t", "ancova_t_pval", "ancova_md", "ancova_mean_exp", "etasq_adj", "cohen_d_adj")
 }
 
 #' The checks of the adjusted statistics of a set of rows
@@ -470,7 +475,7 @@
   f[!is.finite(f) | f < 0] <- NA; tt[!is.finite(tt)] <- NA
   out <- list(r = rep(NA_real_, n), msg = rep(list(character(0)), n))
   adj <- rep(FALSE, n)
-  for (cc in intersect(c(.ancova_stat_cols(), "cohen_d_adj", "plot_ancova_mean_exp"), colnames(x))) adj <- adj | !is.na(x[[cc]])
+  for (cc in intersect(c(.ancova_stat_cols(), "plot_ancova_mean_exp"), colnames(x))) adj <- adj | !is.na(x[[cc]])
   on <- which(adj & (!is.na(f) | !is.na(tt)))
   if (!length(on)) return(out)
   q <- num("n_cov_ancova"); r_in <- num("cov_outcome_r")

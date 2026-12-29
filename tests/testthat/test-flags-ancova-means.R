@@ -258,6 +258,52 @@ test_that("an adjusted difference and adjusted means are read with their sign", 
   expect_length(grep(.am_dir, .am_flags(transform(d, ancova_t = 4.1))[[1]]), 1)
 })
 
+test_that("the direction of a partial eta-squared and of an adjusted d is read", {
+  d <- transform(.am_2[, !grepl("ancova_f", names(.am_2))], n_cov_ancova = 1)
+  dir <- function(...) grep(.am_dir, .am_flags(transform(d, ...))[[1]], value = TRUE)
+  # a partial eta-squared has no sign, as an F
+  h <- dir(etasq_adj = 0.40)
+  expect_length(h, 1)
+  expect_match(h, "^\\[DISCORDANT\\] .*'etasq_adj' has no sign and is read as a higher score in the exposed group.*set 'reverse_etasq_adj' to TRUE")
+  expect_length(dir(etasq_adj = 0.40, reverse_etasq_adj = TRUE), 0)
+  # an adjusted d has its own, and follows 'reverse_d'
+  h <- dir(cohen_d_adj = 0.9)
+  expect_length(h, 1)
+  expect_match(h, "^\\[DISCORDANT\\] .*'cohen_d_adj' = 0\\.9, where .*check the sign, the labels of the two groups and 'reverse_d'")
+  expect_length(dir(cohen_d_adj = -0.9), 0)
+  expect_length(dir(cohen_d_adj = 0.9, reverse_d = TRUE), 0)
+  expect_match(dir(cohen_d_adj = -0.9, reverse_d = TRUE), "(reversed by 'reverse_d')", fixed = TRUE)
+  # an F below 1 (0.016 is F = 0.96), and a d below its SE (0.25, and 0.18 at a correlation of 0.7), say nothing
+  expect_identical(c(length(dir(etasq_adj = 0.018)), length(dir(etasq_adj = 0.016))), 1:0)
+  expect_identical(c(length(dir(cohen_d_adj = 0.27)), length(dir(cohen_d_adj = 0.23))), 1:0)
+  expect_identical(c(length(dir(cohen_d_adj = 0.23, cov_outcome_r = 0.7)), length(dir(cohen_d_adj = 0.17, cov_outcome_r = 0.7))), 1:0)
+  # other covariates can turn it over
+  for (q in c(NA, 3)) {
+    expect_match(dir(etasq_adj = 0.40, n_cov_ancova = q), "^\\[UNUSUAL\\] .*covariates")
+    expect_match(dir(cohen_d_adj = 0.9, n_cov_ancova = q), "^\\[UNUSUAL\\] .*covariates")
+  }
+})
+
+test_that("the direction of a partial eta-squared and of an adjusted d of lm() is never against its row", {
+  set.seed(52)
+  rows <- do.call(rbind, lapply(1:300, function(k) {
+    n <- sample(6:40, 2, replace = TRUE); N <- sum(n); rho <- stats::runif(1, 0.2, 0.9); g <- rep(1:0, n); a <- g == 1
+    b <- 50 + 10 * stats::rnorm(N) + sample(c(-6, 0, 6), 1) * g
+    y <- 50 + rho * (b - 50) + 10 * sqrt(1 - rho^2) * stats::rnorm(N) + sample(c(-7, 0, 7), 1) * g
+    tt <- summary(stats::lm(y ~ g + b))$coefficients["g", ]
+    d <- do.call(.am_row, as.list(c(NA, n, round(c(mean(y[a]), stats::sd(y[a]), mean(y[!a]), stats::sd(y[!a]), mean(b[a]), stats::sd(b[a]),
+                                                   mean(b[!a]), stats::sd(b[!a])), 1))))
+    data.frame(d[, !grepl("ancova_f", names(d))], n_cov_ancova = 1, up = tt[1] > 0, eta = round(tt[3]^2 / (tt[3]^2 + N - 3), 2),
+               d = round(tt[1] / metaConvert:::.pool2(stats::sd(y[a]), stats::sd(y[!a]), n[1], n[2]), 2))
+  }))
+  hits <- function(...) sum(grepl(.am_dir, unlist(metaConvert:::.flag_ancova_rows(transform(rows, ...)))))
+  expect_identical(hits(etasq_adj = eta, reverse_etasq_adj = !up), 0L)
+  expect_identical(hits(cohen_d_adj = d), 0L)
+  # the same rows with the direction turned over
+  expect_gt(hits(etasq_adj = eta, reverse_etasq_adj = up), 80)
+  expect_gt(hits(cohen_d_adj = -d), 80)
+})
+
 test_that("without baseline scores, only a direction no chance difference at baseline explains is read", {
   d <- .am_2[, !grepl("_pre_|ancova_f", names(.am_2))]
   expect_length(grep(.am_dir, .am_flags(transform(d, ancova_md = 5.6, ancova_md_se = 1.2))[[1]]), 1)

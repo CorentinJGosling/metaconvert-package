@@ -576,8 +576,9 @@
 #' and the means of its row go in the other at every correlation in the range. It is
 #' discordant with one covariate. With several, or a blank `n_cov_ancova`, it is unusual,
 #' because groups that differ on another covariate can give it without any error. A t below
-#' 1, or a difference smaller than its SE, is not read. An F and a p-value have no sign, and
-#' stand for a higher score in the exposed group unless their `reverse_*` column is TRUE.
+#' 1, or a difference or a d smaller than its SE, is not read. An F, a p-value and a partial
+#' eta-squared have no sign, and stand for a higher score in the exposed group unless their
+#' `reverse_*` column is TRUE. An adjusted d follows `reverse_d`.
 #' This check runs with `split_adjusted = TRUE`, under which adjusted and unadjusted
 #' estimates are not compared.
 #'
