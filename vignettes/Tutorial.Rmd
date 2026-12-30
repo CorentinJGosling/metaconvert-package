@@ -218,8 +218,6 @@ head(s_flags[nzchar(s_flags$flags_crude),
 head(review_flags(res_flags)[, c("order", "rows", "study_id", "n_kinds", "checks")], 3)
 ```
 
-Three optional columns make the checks more exact: `instrument` (the name of the scale), `higher_is` (`"better"` or `"worse"`) and `trial_id` (the same value for all the reports of one trial).
-
 The guidance column is only filled for rows without an effect size. In `df.short` such rows carry no usable input at all, so the example below builds a small dataset in which the second comparison reports means and sample sizes but no measure of variability.
 
 ```{r, message=FALSE}

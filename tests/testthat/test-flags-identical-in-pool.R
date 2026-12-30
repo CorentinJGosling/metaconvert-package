@@ -25,7 +25,7 @@ test_that("a block of means and SDs shared inside one pool is unusual", {
     "('mean_exp'=-11.92, 'mean_sd_exp'= 17.11, 'mean_nexp'= -2.16, 'mean_sd_nexp'= 12.30). ",
     "Independent studies of one pool are unlikely to report the same multi-decimal means and ",
     "SDs - verify this row was not copied from another study, or that both rows do not ",
-    "describe the same trial (rows that share a 'trial_id' are not compared)"))
+    "describe the same trial"))
   expect_match(iv[1], "[UNUSUAL] Identical endpoint summary statistics shared with ZhaoYH2020 (row 2)",
                fixed = TRUE)
   expect_false(grepl("Identical", iv[3]))

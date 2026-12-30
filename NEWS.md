@@ -4,7 +4,7 @@
 - Added inputs for adjusted results with unadjusted SDs, and for ordered categories (see es_from_ordinal_counts())
 - Flagged a baseline mean and SD repeated at the end point, and copied lines (outcome_id)
 - Added review_flags(), the rows to check in order, and compare_sources(), one trial across meta-analyses
-- Added columns trial_id and higher_is, and alerts on asymmetric intervals and unusually narrow SEs
+- Added alerts on asymmetric intervals and unusually narrow SEs, and one alert for two reports of one trial
 - Fewer alerts on correct rows with rare events, isolated percentages, zero SDs or small gaps
 
 # metaConvert 2.0.3

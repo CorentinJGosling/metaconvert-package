@@ -1094,9 +1094,6 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # so a blank becomes "unspecified" and V54 does not count it as a level.
   if ("omega_matrix" %in% colnames(x))
     x$omega_matrix <- .normalise_omega_matrix(x$omega_matrix, warn = FALSE)
-  # higher_is: "better" or "worse", NA for a blank or a label that cannot be read (named below)
-  if ("higher_is" %in% colnames(x))
-    x$higher_is <- .label_resolve(x$higher_is, .higher_is_map)$out
   # sem_basis the same way (idempotent, so the two SEM routes that read it again stay
   # silent). An unreadable label warns once, and only when the SEM is what is analysed.
   if ("sem_basis" %in% colnames(x))

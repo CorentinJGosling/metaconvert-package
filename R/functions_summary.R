@@ -457,7 +457,6 @@
 #' | `minority_sign_flip_min`, `minority_sign_flip_clear` | 2, 6 | How much better the reversed row must agree with the other rows for a note, and for an alert whatever the conclusion of the pool (see below) |
 #' | `se_convention` | `TRUE` | Flags the SE of a d or g entered by the user that is below the convention the other rows of its pool share (see below) |
 #' | `se_convention_min_rows`, `se_convention_share`, `se_convention_gap` | 4, 0.7, 0.1 | Smallest pool, smallest share of the other rows that follow one convention, and smallest gap below it (a proportion) for that check |
-#' | `declared_direction` | `TRUE` | Compares the sign of each effect with the direction of its scale, given in the column `higher_is` (see below) |
 #' | `sign_convention` | `TRUE` | Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) |
 #'
 #' Set `flag_group` when the sheet contains several outcomes or several meta-analyses.
@@ -500,19 +499,6 @@
 #' by more than `minority_sign_flip_clear` (6 makes the reversed sign 20 times as likely as the
 #' printed one). It is noted otherwise. A row that the check of significant studies in opposite
 #' directions already flags gets no second message.
-#'
-#' #### Direction of the scale
-#'
-#' The optional column `higher_is` says whether a higher score of the scale of the row is
-#' `"better"` or `"worse"` for the participants. In a pool, a positive effect must favour the
-#' same group in every row. The group that a row favours is read from its two means at the
-#' end point, or from the two changes, and compared with the sign of its effect. The rows
-#' that go the other way than most of the pool are flagged, and all of them when the pool is
-#' split evenly. An SMD below 0.05 is not read, nor an entered effect whose end point and
-#' change favour two different groups.
-#'
-#' This check finds an effect entered with the wrong sign and a scale of the other
-#' direction that was not reversed, whatever the size of the effect.
 #'
 #' #### Standard errors of the pool
 #'
@@ -660,8 +646,10 @@
 #'
 #' In the other cases they are only noted.
 #'
-#' Two reports of one trial share their numbers for a good reason. Give them the same value in
-#' the optional column `trial_id`, and they are not compared with each other.
+#' Two reports of one trial share their numbers for a good reason. Two studies that share at
+#' least two different sets of numbers of one kind (such as two end points) are therefore named
+#' once, as probable reports of one trial, and their other identical rows are not flagged. In a
+#' meta-analysis the trial must be counted once.
 #'
 #' #### Asymmetric intervals
 #'

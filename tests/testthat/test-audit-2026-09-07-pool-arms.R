@@ -138,10 +138,7 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
                 "n_cat_improved",
                 # the instrument and the possible range of its score (2026-11-03): the
                 # same for both arms, read by the checks only
-                "instrument", "score_min_possible", "score_max_possible",
-                # the direction of the score and the trial of the report (2026-12-30): the same
-                # for both arms, read by the checks only
-                "higher_is", "trial_id")
+                "instrument", "score_min_possible", "score_max_possible")
   # single-sample quantities no arm pooling touches
   single_sample <- c("prop", "cronbach_alpha", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
                      "cronbach_alpha_ci_up", "n_items", "n_response_categories",

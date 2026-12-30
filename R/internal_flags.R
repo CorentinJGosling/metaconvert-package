@@ -145,8 +145,6 @@
     se_convention_min_rows = 4, # PC
     se_convention_share = 0.7, # PC
     se_convention_gap = 0.1, # PC
-    # O, the direction of the scale declared in 'higher_is' (R/internal_flags_pools.R)
-    declared_direction = TRUE, # O
     # A, the sign convention of a pool (same calibration): a value entered by the user that a means
     # route of its row gives back with the opposite sign, or under the SD of the changes only, as
     # most such rows of its pool, has its methods not compared
@@ -1098,15 +1096,98 @@
   k * (k - 1) / 2 * p_unit(u, s_es) * (if (k >= 4L) p_unit(2 * u, sd0(w)) else 1)
 }
 
-#' The trial of each row, from the optional column 'trial_id'
+#' The studies that look like two reports of one trial (V23, V65)
 #'
-#' Several reports of one trial have one study_id each and repeat its numbers. NA where the
-#' column is absent or blank: such a row is compared with every other study.
+#' A row copied by mistake from another study gives one set of identical numbers. Two reports of one
+#' trial give several. Two studies are twins when they share at least two different sets of one kind: the
+#' means and SDs at baseline, those at the end point, those of the changes, a 2x2 table, or an entered
+#' effect with its interval. On 56,865 comparisons extracted from trials, 60 of the 63 such pairs were
+#' known to be one trial.
+#' @param sets a list of lists: for each kind, `rows` (row numbers) and `fp` (their fingerprints)
+#' @param sid the study of each row
+#' @param pool the pool of each row
+#' @return a list: `is(i, j)`, TRUE when the studies of row i and of rows j are twins; `pairs`, a data
+#'   frame with one line per pair of twins: the two rows of a set they share (`i` before `j`, in one pool
+#'   when there is such a set, `same`), the number of sets `n` and their `kind`
 #' @noRd
-.trial_of <- function(x) {
-  if (!"trial_id" %in% colnames(x)) return(rep(NA_character_, nrow(x)))
-  out <- trimws(as.character(x[["trial_id"]]))
-  out[!is.na(out) & !nzchar(out)] <- NA_character_
+.twin_studies <- function(sets, sid, pool) {
+  none <- list(is = function(i, j) rep(FALSE, length(j)), pairs = NULL)
+  code <- match(sid, unique(sid[!is.na(sid) & nzchar(sid)]))
+  found <- list()
+  for (kind in names(sets)) {
+    ok <- !is.na(code[sets[[kind]]$rows])
+    rows <- sets[[kind]]$rows[ok]
+    fp <- sets[[kind]]$fp[ok]
+    for (k in unique(fp[duplicated(fp)])) {
+      g <- rows[fp == k]
+      s <- sort(unique(code[g]))
+      if (length(s) < 2L) next
+      for (a in seq_len(length(s) - 1L)) for (b in (a + 1L):length(s)) {
+        cross <- expand.grid(ra = g[code[g] == s[a]], rb = g[code[g] == s[b]])
+        same <- pool[cross$ra] == pool[cross$rb]
+        w <- if (any(same)) which(same)[1] else 1L
+        found[[length(found) + 1L]] <- data.frame(
+          kind = kind, id = paste(s[a], s[b]), i = min(cross$ra[w], cross$rb[w]),
+          j = max(cross$ra[w], cross$rb[w]), same = same[w])
+      }
+    }
+  }
+  if (!length(found)) return(none)
+  f <- do.call(rbind, found)
+  pairs <- do.call(rbind, lapply(split(f, f$id), function(q) {
+    n <- sort(table(q$kind), decreasing = TRUE)
+    if (n[[1]] < 2L) return(NULL)
+    q <- q[q$kind == names(n)[1], , drop = FALSE]
+    q <- q[order(!q$same, q$j, q$i), , drop = FALSE][1, ]
+    q$n <- n[[1]]
+    q
+  }))
+  if (is.null(pairs)) return(none)
+  list(is = function(i, j) {
+    paste(pmin(code[i], code[j]), pmax(code[i], code[j])) %in% pairs$id
+  }, pairs = pairs)
+}
+
+#' The results that two studies can share (V65): the 2x2 tables, and the entered effects with their CI
+#'
+#' @return a list of `table`, `crude` and `adj`: the rows read, their fingerprints and values, and
+#'   whether a repetition tells something (`tells`)
+#' @noRd
+.v65_sets <- function(x) {
+  n <- nrow(x)
+  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+  fmt <- function(v) format(v, digits = 15, scientific = FALSE, trim = TRUE)
+  # the 2x2 table, its controls derived from the arm sizes when not entered
+  ce <- num("n_cases_exp"); cn <- num("n_cases_nexp")
+  ke <- num("n_controls_exp"); kn <- num("n_controls_nexp")
+  ke[is.na(ke)] <- (num("n_exp") - ce)[is.na(ke)]
+  kn[is.na(kn)] <- (num("n_nexp") - cn)[is.na(kn)]
+  tab <- cbind(ce, ke, cn, kn)
+  ok_t <- which(rowSums(!is.finite(tab)) == 0)
+  ok_t <- ok_t[vapply(ok_t, function(i)
+    sum(tab[i, ]) >= 30 && length(unique(tab[i, tab[i, ] != 0])) >= 2, logical(1))]
+  # `tells`: FALSE for what repeats by chance, a table with a cell of 0 or 1, an effect of 0 and the
+  # interval of a measure that follows from counts
+  out <- list(table = list(rows = ok_t, tab = tab,
+                           tells = !vapply(ok_t, function(i) any(tab[i, ] %in% c(0, 1)), logical(1)),
+                           fp = vapply(ok_t, function(i) paste(fmt(tab[i, ]), collapse = "|"), character(1))))
+  for (sfx in c("crude", "adj")) {
+    val <- cbind(num(paste0("user_es_", sfx)), num(paste0("user_ci_lo_", sfx)), num(paste0("user_ci_up_", sfx)))
+    # the entered measure as the user route reads it ('OR ', 'odds ratio' are 'or'), an
+    # unread label kept as typed so that two different ones do not match
+    mcol <- paste0("user_es_original_measure_", sfx)
+    mv <- rep(NA_character_, n)
+    if (mcol %in% colnames(x)) {
+      mv <- .user_normalise_type(x[[mcol]])$type
+      mraw <- tolower(trimws(as.character(x[[mcol]])))
+      fill <- is.na(mv) & !is.na(mraw) & nzchar(mraw)
+      mv[fill] <- mraw[fill]
+    }
+    ok_u <- which(rowSums(!is.finite(val)) == 0)
+    out[[sfx]] <- list(rows = ok_u, val = val, type = mv,
+                       tells = val[ok_u, 1] != 0 & !mv[ok_u] %in% c("prop", "or", "logor", "rr", "logrr", "rd", "nnt"),
+                       fp = vapply(ok_u, function(i) paste(c(mv[i], fmt(val[i, ])), collapse = "|"), character(1)))
+  }
   out
 }
 
@@ -2881,11 +2962,6 @@
         why = paste0("so the floor-effect check cannot place 'scale_mean' on the item ",
                      "scale and skips this row"),
         use = "'sum' (the default), 'item_mean' or '0-100'"),
-      # the direction of the scale, read by the check of the signs of a pool
-      higher_is = list(ok = in61(c("d", "g", "md", "r", "z", "logor", "or")), rows = rep(TRUE, n),
-        reads = "it is read as a blank, ",
-        why = "so the sign of this row is not compared with the direction of its scale",
-        use = "'better' or 'worse'"),
       # The standardizer of a within-group d or g reported by the study. It has no
       # "unspecified" level and no default: an unreadable label leaves the row without an
       # estimate from those columns, like a blank (`reads` replaces the "it is read as"
@@ -5715,9 +5791,7 @@
       change   = c("mean_change_exp", "mean_change_sd_exp", "mean_change_nexp", "mean_change_sd_nexp")
     )
     sid <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
-    # two reports of one trial have two study_ids and the same numbers: the optional column
-    # 'trial_id' names the trial, and its rows are not compared with each other
-    tid <- .trial_of(x)
+    blocks23 <- list()
     for (bl_name in names(stat_blocks)) {
       cols <- stat_blocks[[bl_name]]
       cols <- cols[cols %in% colnames(x)]
@@ -5729,15 +5803,24 @@
       fp <- vapply(complete, function(i)
         paste(format(mat[i, ], digits = 15, scientific = FALSE), collapse = "|"),
         character(1))
+      # require >= templated_min_match non-integer values
+      tells <- rowSums(mat[complete, , drop = FALSE] != round(mat[complete, , drop = FALSE])) >= templated_min_match
+      blocks23[[bl_name]] <- list(rows = complete[tells], fp = fp[tells], mat = mat, cols = cols)
+    }
+    # two reports of one trial (two study_ids, several sets of the same numbers) are named once, by
+    # V65 below, and not at every row
+    twins <- .twin_studies(c(blocks23, lapply(.v65_sets(x), function(v)
+      list(rows = v$rows[v$tells], fp = v$fp[v$tells]))), sid, v_group_key)
+    for (bl_name in names(blocks23)) {
+      fp <- blocks23[[bl_name]]$fp
+      cols <- blocks23[[bl_name]]$cols
       for (key in unique(fp[duplicated(fp)])) {
-        grp  <- complete[fp == key]
-        vals <- mat[grp[1], ]
-        # require >= templated_min_match non-integer values
-        if (sum(vals != round(vals)) < templated_min_match) next
+        grp  <- blocks23[[bl_name]]$rows[fp == key]
+        vals <- blocks23[[bl_name]]$mat[grp[1], ]
         for (i in grp) {
           others <- setdiff(grp, i)
           others <- others[is.na(sid[i]) | is.na(sid[others]) | sid[others] != sid[i]]
-          others <- others[!(tid[others] %in% stats::na.omit(tid[i]))]
+          others <- others[!twins$is(i, others)]
           if (length(others) == 0) next
           vals_txt <- paste(sprintf("'%s'=%s", cols, format(vals, scientific = FALSE)),
                             collapse = ", ")
@@ -5754,8 +5837,7 @@
               paste0("[UNUSUAL] Identical %s summary statistics shared with %s (%s). ",
                      "Independent studies of one pool are unlikely to report the same ",
                      "multi-decimal means and SDs - verify this row was not copied from another ",
-                     "study, or that both rows do not describe the same trial (rows that share a ",
-                     "'trial_id' are not compared)"),
+                     "study, or that both rows do not describe the same trial"),
               bl_name, paste(.row_ref(same_pool, sid), collapse = ", "), vals_txt))
           }
           if (length(other_pool)) {
@@ -5768,6 +5850,17 @@
           }
         }
       }
+    }
+    # one message for a pair of twins, on the later of the two rows
+    for (p in seq_len(NROW(twins$pairs))) {
+      q <- twins$pairs[p, ]
+      row_issues[[q$j]] <- c(row_issues[[q$j]], sprintf(paste0(
+        "%s Identical numbers in studies '%s' and '%s': %d different sets of %s, such as rows %d and %d. ",
+        "They are probably two reports of one trial%s. Their other identical rows are not flagged"),
+        if (q$same) "[UNUSUAL]" else "[INFO]", .group_label(sid[q$i]), .group_label(sid[q$j]), q$n,
+        c(baseline = "baseline statistics", endpoint = "endpoint statistics", change = "change statistics",
+          table = "2x2 counts", crude = "effect sizes and CIs", adj = "adjusted effect sizes and CIs")[[q$kind]],
+        q$i, q$j, if (q$same) ", to count once in a meta-analysis" else ""))
     }
   }
 
@@ -5840,7 +5933,7 @@
     sid65 <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
     num65 <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
     fmt65 <- function(v) format(v, digits = 15, scientific = FALSE, trim = TRUE)
-    tid65 <- .trial_of(x)
+    sets65 <- .v65_sets(x)
     ref65 <- function(idx) paste(vapply(idx, function(j) {
       if (!is.na(sid65[j]) && nzchar(sid65[j])) sprintf("'%s' (row %d)", .group_label(sid65[j]), j)
       else sprintf("row %d", j)
@@ -5848,7 +5941,7 @@
     other65 <- function(i, grp) {
       o <- setdiff(grp, i)
       o <- o[is.na(sid65[i]) | is.na(sid65[o]) | sid65[o] != sid65[i]]
-      o[!(tid65[o] %in% stats::na.omit(tid65[i]))]
+      o[!twins$is(i, o)]
     }
     # the sample size of a row: n_sample, else both arms
     n65 <- num65("n_sample")
@@ -5856,16 +5949,10 @@
     n65[is.na(n65)] <- arms65[is.na(n65)]
 
     # (a) the 2x2 table, its controls derived from the arm sizes when not entered
-    ce <- num65("n_cases_exp"); cn <- num65("n_cases_nexp")
-    ke <- num65("n_controls_exp"); kn <- num65("n_controls_nexp")
-    ke[is.na(ke)] <- (num65("n_exp") - ce)[is.na(ke)]
-    kn[is.na(kn)] <- (num65("n_nexp") - cn)[is.na(kn)]
-    tab <- cbind(ce, ke, cn, kn)
-    ok_t <- which(rowSums(!is.finite(tab)) == 0)
-    ok_t <- ok_t[vapply(ok_t, function(i)
-      sum(tab[i, ]) >= 30 && length(unique(tab[i, tab[i, ] != 0])) >= 2, logical(1))]
+    tab <- sets65$table$tab
+    ok_t <- sets65$table$rows
     if (length(ok_t) >= 2) {
-      fp <- vapply(ok_t, function(i) paste(fmt65(tab[i, ]), collapse = "|"), character(1))
+      fp <- sets65$table$fp
       # The quoted token that routes (a) to the crude scope is the other study's id; with
       # no study_id the message quoted nothing and was copied into flags_adjusted too
       # (audit 2026-11-02b, E-03), so it names the missing column instead.
@@ -5898,20 +5985,12 @@
     for (sfx in c("crude", "adj")) {
       ucols <- paste0(c("user_es_", "user_ci_lo_", "user_ci_up_"), sfx)
       if (!all(ucols %in% colnames(x))) next
-      ev <- num65(ucols[1]); lv <- num65(ucols[2]); uv <- num65(ucols[3])
-      mcol <- paste0("user_es_original_measure_", sfx)
-      # the entered measure as the user route reads it ('OR ', 'odds ratio' are 'or'), an
-      # unread label kept as typed so that two different ones do not match
-      mv <- .utype(mcol)
-      if (mcol %in% colnames(x)) {
-        mraw <- tolower(trimws(as.character(x[[mcol]])))
-        fill <- is.na(mv) & !is.na(mraw) & nzchar(mraw)
-        mv[fill] <- mraw[fill]
-      }
-      ok_u <- which(is.finite(ev) & is.finite(lv) & is.finite(uv))
+      us <- sets65[[sfx]]
+      ev <- us$val[, 1]; lv <- us$val[, 2]; uv <- us$val[, 3]
+      mv <- us$type
+      ok_u <- us$rows
       if (length(ok_u) < 2) next
-      fp <- vapply(ok_u, function(i) paste(c(mv[i], fmt65(c(ev[i], lv[i], uv[i]))), collapse = "|"),
-                   character(1))
+      fp <- us$fp
       for (key in unique(fp[duplicated(fp)])) {
         grp <- ok_u[fp == key]
         for (i in grp) {
@@ -14331,7 +14410,7 @@
   }
 
   # The value the user entered in the crude scope, whichever method gives the estimate of the row:
-  # PC reads its SE and O its sign (R/internal_flags_pools.R)
+  # PC reads its SE (R/internal_flags_pools.R)
   ent <- list(es = rep(NA_real_, n), se = rep(NA_real_, n))
   if (!is.null(user_r5) && !identical(suffix, "_adjusted")) {
     crude_e <- if ("adjusted_input" %in% colnames(res)) !(res$adjusted_input %in% TRUE) else rep(TRUE, n)
@@ -14344,7 +14423,6 @@
     suppressWarnings(as.numeric(as.character(raw_data[[nm]])))[row_idx_map]
   } else rep(NA_real_, n)
   f_pc <- vector("list", n); for (i in seq_len(n)) f_pc[[i]] <- character(0)
-  f_dd <- f_pc
   if (measure %in% c("d", "g") && any(is.finite(ent$se))) {
     read_pc <- is.finite(ent$es) & is.finite(ent$se)
     if ("user_es_original_measure_crude" %in% colnames(raw_data)) {
@@ -14364,31 +14442,6 @@
       .flag_se_convention(ent$es[r], ent$se[r], n_exp_rd[r], n_nexp_rd[r], read_pc[r], unit_pc[r],
                           opts, measure, quiet = quiet_pc[r],
                           info_used = rep("user_input_crude", length(r)))
-    }))
-  }
-  if ("higher_is" %in% colnames(raw_data)) {
-    hi_dd <- tolower(trimws(as.character(raw_data$higher_is)))[row_idx_map]
-    d_end <- raw_v("mean_exp") - raw_v("mean_nexp")
-    d_chg <- raw_v("mean_change_exp") - raw_v("mean_change_nexp")
-    d_pp <- (raw_v("mean_exp") - raw_v("mean_pre_exp")) - (raw_v("mean_nexp") - raw_v("mean_pre_nexp"))
-    d_chg <- ifelse(is.finite(d_chg), d_chg, d_pp)
-    d_anc <- raw_v("ancova_mean_exp") - raw_v("ancova_mean_nexp")
-    # the difference the method of the row reads; for a value the user entered, the end point, else
-    # the change, and nothing where the two have opposite signs
-    entered_dd <- is.finite(ent$es)
-    change_dd <- !entered_dd & !is.null(info_used) & grepl("pre_post|mean_change", as.character(info_used))
-    dif_dd <- ifelse(change_dd, d_chg, ifelse(is.finite(d_end), d_end, d_chg))
-    dif_dd[entered_dd & is.finite(d_end) & is.finite(d_chg) & d_end * d_chg < 0] <- NA_real_
-    adj_dd <- rep(identical(suffix, "_adjusted"), n)
-    if ("adjusted_input" %in% colnames(res)) adj_dd <- adj_dd | res$adjusted_input %in% TRUE
-    dif_dd <- ifelse(adj_dd, ifelse(is.finite(d_anc), d_anc, dif_dd), dif_dd)
-    # an entered ratio is held on its log scale, `es` on the scale summary() shows
-    es_dd <- ifelse(entered_dd, if (isTRUE(exp) && identical(measure, "logor")) base::exp(ent$es) else ent$es, es)
-    f_dd <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx) {
-      r <- cmp_rep_i[idx]
-      .flag_declared_direction(es_dd[r], dif_dd[r], hi_dd[r], opts, measure, exp,
-                               info_used = if (is.null(info_used)) NULL else
-                                 ifelse(entered_dd[r], "user_input_crude", as.character(info_used)[r]))
     }))
   }
   min_es_col <- paste0("min_es_value", suffix)
@@ -16871,7 +16924,7 @@
     # repeated where cD-02 or E11 already names that change against those means (L, decided by
     # the maintainer on 2026-12-08); it stays in attr(, "input_validation").
     v_flags <- .drop_named_change_sign(v_flags, c(f_e[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]]))
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_pc[[i]], f_g[[i]], f_m[[i]], f_dd[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_pc[[i]], f_g[[i]], f_m[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     # A: a row whose entered value follows the sign convention of its pool loses the [DISCORDANT]
     # messages that compare its methods (.sign_convention_dropped(); the prototype, 42_convention.R,
     # removed them all, the maintainer kept the checks of the row's own values on 2026-12-13) and
