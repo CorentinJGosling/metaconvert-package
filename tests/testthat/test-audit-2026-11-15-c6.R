@@ -315,10 +315,12 @@ test_that("jE-10: the four CI routes measure the asymmetry as convert_df() does,
   # 1% for values printed to two decimals, is far below these)
   dat <- data.frame(study_id = 1, mean_pre_exp = 22, mean_pre_ci_lo_exp = 20, mean_pre_ci_up_exp = 24,
                     mean_exp = 25.13, mean_ci_lo_exp = 23.11, mean_ci_up_exp = 27.95, n_exp = 55)
+  # the alert of V4 on a mean (above 20%, whatever max_asymmetry) is switched off to read the note alone
   for (tol in c(floor(pct), ceiling(pct))) {
     s <- NULL
     utils::capture.output(s <- suppressWarnings(suppressMessages(summary(
-      convert_df(dat, measure = "dw", max_asymmetry = tol, verbose = FALSE), flags = TRUE))))
+      convert_df(dat, measure = "dw", max_asymmetry = tol, verbose = FALSE,
+                 flag_options = list(ci_asymmetry_max = 100)), flags = TRUE))))
     flagged <- grepl("Asymmetric CI for 'mean_exp'", paste(unlist(s[grepl("^flags", names(s))]), collapse = " "),
                      fixed = TRUE)
     expect_identical(flagged, tol < pct, info = paste("tolerance", tol))

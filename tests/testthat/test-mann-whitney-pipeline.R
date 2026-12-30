@@ -439,7 +439,7 @@ test_that("a group of one participant: the SD sentence only where the row report
   # reports a mean, an SD, an SE, an interval, an error bar, a quantile or a paired statistic of
   # that group; elsewhere the message says only that the group has one participant.
   sd_txt <- "[INVALID] n_exp = 1: the SD of a single participant is undefined (df = 0) - verify the group size"
-  one_txt <- "[UNUSUAL] n_exp = 1: a group of a single participant - verify the group size"
+  one_txt <- "[INFO] n_exp = 1: a group of a single participant - verify the group size"
   stat_rows <- list(
     mw = data.frame(study_id = "mw", n_exp = 1, n_nexp = 5, mann_whitney_z = 1.2),
     u = data.frame(study_id = "u", n_exp = 1, n_nexp = 5, mann_whitney_u = 1),
@@ -492,7 +492,7 @@ test_that("a group of one participant: the SD sentence only where the row report
   x <- .mp_run(data.frame(study_id = "one", n_exp = 1, n_nexp = 34, student_t_change = -2.6), "g")
   expect_true(is.na(x$s$es_crude))
   expect_identical(x$s$es_guidance_crude,
-                   paste0("Two-group t of the mean changes [complete input] gives no effect size. ", sub("[UNUSUAL] ", "", one_txt, fixed = TRUE)))
+                   paste0("Two-group t of the mean changes [complete input] gives no effect size. ", sub("[INFO] ", "", one_txt, fixed = TRUE)))
   # the columns read as a value whose calculation reads the SD of the group (lot 3 of 2.0.2, answer A:
   # a mean or a median alone is no longer one)
   cn <- c("mean_exp", "mean_sd_nexp", "mean_change_sd_exp", "plot_mean_sd_lo_exp", "q1_exp", "paired_t_exp",

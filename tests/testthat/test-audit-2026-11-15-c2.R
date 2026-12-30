@@ -224,10 +224,15 @@ test_that("jE-10: ?convert_df says how the asymmetry of an interval is measured"
   # 25.13 [23.11, 27.95]: half-widths 2.02 and 2.82, |2.82 - 2.02| / 2.42 = 33.1%: flagged at 30
   d <- data.frame(study_id = "a", mean_exp = 25.13, mean_ci_lo_exp = 23.11, mean_ci_up_exp = 27.95,
                   mean_nexp = 20, mean_ci_lo_nexp = 18, mean_ci_up_nexp = 22, n_exp = 55, n_nexp = 55)
-  expect_match(attr(.c2_conv(d, "d", max_asymmetry = 30), "input_validation"),
-               "Asymmetric CI for 'mean_exp'", fixed = TRUE)
-  expect_false(grepl("Asymmetric CI for 'mean_exp'",
-                     attr(.c2_conv(d, "d", max_asymmetry = 34), "input_validation"), fixed = TRUE))
+  # (the note alone: the alert of a mean has its own limit, 'ci_asymmetry_max')
+  note <- function(m, a = Inf) attr(.c2_conv(d, "d", max_asymmetry = m, flag_options = list(ci_asymmetry_max = a)),
+                                    "input_validation")
+  expect_match(note(30), "[INFO] Asymmetric CI for 'mean_exp'", fixed = TRUE)
+  expect_false(grepl("Asymmetric CI for 'mean_exp'", note(34), fixed = TRUE))
+  # the alert is measured the same way, and a higher 'max_asymmetry' does not raise its limit
+  expect_match(note(50, 33), "[UNUSUAL] Asymmetric CI for 'mean_exp'", fixed = TRUE)
+  expect_false(grepl("Asymmetric CI for 'mean_exp'", note(50, 34), fixed = TRUE))
+  expect_false(grepl("Asymmetric CI for 'mean_exp'", note(Inf, 20), fixed = TRUE))
 })
 
 test_that("I-1 (Q-F4b-2): the record says what the route made of every value, with its SE or without", {

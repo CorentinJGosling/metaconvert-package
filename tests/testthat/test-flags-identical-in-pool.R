@@ -2,7 +2,8 @@
 ## means and SDs shared by two studies of one pool (flag_group, the whole dataset without
 ## it) is [UNUSUAL], and [INFO] between two pools, where one trial can be entered under two
 ## labels. An entered effect size and CI shared by two studies of one pool is [UNUSUAL]
-## when the three values are printed to 3 decimals or more (2 decimals: [INFO]), except for
+## when chance would give such a pair in fewer than 1 pool of its size in 100 (it was "3 decimals or
+## more" before the calibration of 2026-12-30: .chance_matches()), except for
 ## the count-based measures (prop, or, rr, rd, nnt), whose interval follows from the counts.
 ## The rows are the bench's: Gao 2025 fig. S3B, Mano-Sousa 2021 fig. 8C, Anchieta 2025 fig. 2.
 
@@ -24,7 +25,7 @@ test_that("a block of means and SDs shared inside one pool is unusual", {
     "('mean_exp'=-11.92, 'mean_sd_exp'= 17.11, 'mean_nexp'= -2.16, 'mean_sd_nexp'= 12.30). ",
     "Independent studies of one pool are unlikely to report the same multi-decimal means and ",
     "SDs - verify this row was not copied from another study, or that both rows do not ",
-    "describe the same trial"))
+    "describe the same trial (rows that share a 'trial_id' are not compared)"))
   expect_match(iv[1], "[UNUSUAL] Identical endpoint summary statistics shared with ZhaoYH2020 (row 2)",
                fixed = TRUE)
   expect_false(grepl("Identical", iv[3]))
@@ -66,8 +67,8 @@ test_that("an effect and its interval printed to 3 decimals are unusual inside o
   expect_identical(iv[1], paste0(
     "[UNUSUAL] Identical effect size and CI in 'user_es_crude' shared with 'McCracken2002' ",
     "(row 2): d = 0.741 [0.338, 1.145], with no sample size to compare, printed to 3 decimals. ",
-    "Independent studies of one pool are unlikely to share an estimate and both bounds at this ",
-    "precision - verify this row was not copied from another study, or that both reports do not ",
+    "Independent studies of a pool of this size (2 rows) are unlikely to share an estimate and both ",
+    "bounds - verify this row was not copied from another study, or that both reports do not ",
     "describe the same sample"))
   expect_match(iv[2], "shared with 'Anderson2007' (row 1): d = 0.741 [0.338, 1.145]", fixed = TRUE)
   # the most precise member sets the precision: a 2-decimal estimate with 4-decimal bounds
@@ -82,16 +83,21 @@ test_that("an effect and its interval printed to 3 decimals are unusual inside o
   expect_true(all(startsWith(iv2, "[INFO] Identical effect size and CI")))
 })
 
-test_that("at 2 decimals, and for a count-based measure, it stays a note", {
-  # Anchieta 2025: two correct pairs of a 20-row forest
-  d <- data.frame(study_id = c("Yoo2014", "McVey2016", "Rabin2020", "Chien2021"),
-                  n_exp = c(47, 47, 76, 77), n_nexp = c(47, 47, 76, 76),
-                  user_es_crude = c(0.65, 0.65, 0.46, 0.46),
-                  user_ci_lo_crude = c(0.06, 0.06, 0.01, 0.01),
-                  user_ci_up_crude = c(1.24, 1.24, 0.92, 0.92),
+test_that("in a large pool at 2 decimals, and for a count-based measure, it stays a note", {
+  # two correct pairs of a 24-row forest, re-pinned on 2026-12-30 with the other rows of the forest (invented),
+  # since the size of the pool decides
+  set.seed(24)
+  es <- round(rnorm(20, 0.4, 0.35), 2); hw <- runif(20, 0.4, 0.9)
+  d <- data.frame(study_id = c("Yoo2014", "McVey2016", "Rabin2020", "Chien2021", paste0("Other", 1:20)),
+                  n_exp = c(47, 47, 76, 77, rep(50, 20)), n_nexp = c(47, 47, 76, 76, rep(50, 20)),
+                  user_es_crude = c(0.65, 0.65, 0.46, 0.46, es),
+                  user_ci_lo_crude = c(0.06, 0.06, 0.01, 0.01, round(es - hw, 2)),
+                  user_ci_up_crude = c(1.24, 1.24, 0.92, 0.92, round(es + hw, 2)),
                   user_es_original_measure_crude = "g")
   iv <- .ip_issues(d)
-  expect_true(all(startsWith(iv, "[INFO] Identical effect size and CI")))
+  expect_true(all(startsWith(iv[1:4], "[INFO] Identical effect size and CI")))
+  # one of the pairs alone is unusual
+  expect_true(all(startsWith(.ip_issues(d[1:2, ]), "[UNUSUAL] Identical effect size and CI")))
   # a proportion of the same 14/18, an odds ratio of the same table
   p <- data.frame(study_id = c("Xue 2021", "Xu 2021"), user_es_crude = 0.778,
                   user_ci_lo_crude = 0.535, user_ci_up_crude = 0.914, n_sample = 18,

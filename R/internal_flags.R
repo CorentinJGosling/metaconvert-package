@@ -128,6 +128,25 @@
     minority_sign_max_share = 0.25, # M
     minority_sign_size_ratio = 1, # M
     minority_sign_flip_min = 2, # M
+    # M: above this, the reversed row agrees so much better with the others that the row is flagged
+    # even where reversing it leaves the conclusion of the pool unchanged. 6 is a likelihood ratio
+    # of 20 in favour of the reversed sign, exp(6 / 2). On 234 reviews it adds 6 wrong values and 5
+    # correct ones that no other check names (at 4, 10 and 12), and 23 rows on 56,865 corrected
+    # comparisons of trials (at 4, 85)
+    minority_sign_flip_clear = 6, # M
+    # PC, the SE of a value entered by the user below the convention of its pool
+    # (R/internal_flags_pools.R): in a pool of se_convention_min_rows rows or more whose SEs keep one
+    # ratio to the SE of two independent groups (a share se_convention_share of the other rows
+    # within 5% of their median), an SE more than se_convention_gap (a proportion) below it.
+    # 234 reviews: 8 wrong values and 18 correct ones that no other check names. Of these 18, two have
+    # a group size that the other reviews of the trial contradict, the interval being right, and
+    # four an interval of twice the participants (a crossover trial read as two groups?)
+    se_convention = TRUE, # PC
+    se_convention_min_rows = 4, # PC
+    se_convention_share = 0.7, # PC
+    se_convention_gap = 0.1, # PC
+    # O, the direction of the scale declared in 'higher_is' (R/internal_flags_pools.R)
+    declared_direction = TRUE, # O
     # A, the sign convention of a pool (same calibration): a value entered by the user that a means
     # route of its row gives back with the opposite sign, or under the SD of the changes only, as
     # most such rows of its pool, has its methods not compared
@@ -163,8 +182,11 @@
     # error below 0.6 (SE 0.34 of the floor), two errors and one unannotated row
     # between 0.6 and 0.8; on simulations 07b / 08b no correct ANCOVA (R <= 0.7) or
     # pre/post g (r <= 0.8) below 0.6, 77% of the ANCOVA rows at R = 0.7 below 0.75.
+    # 0.7 in the version after 2.0.3: on 234 reviews, it adds 8 wrong values and 5 correct ones that
+    # no other check names, as good a yield as below 0.6. An ANCOVA whose covariate correlates 0.71
+    # or more with the outcome goes below it, and the message says so first
     se_two_group_floor = TRUE, # F5
-    se_two_group_floor_margin = 0.6, # F5
+    se_two_group_floor_margin = 0.7, # F5
     se_two_group_floor_info = 0.8, # F5
     sd_ratio_max = 10, # V12
     sd_ratio_bl_ep_min = 0.7, # V18
@@ -175,11 +197,14 @@
     # precisions), [INFO] otherwise.
     identical_es_n_ratio = 1.5, # V65
     paired_as_indep_tol = 0.07, # V26
-    sd_outlier_ratio = 5, # V27/D3
+    sd_outlier_ratio = 4, # V27/D3
+    # V27/D3 by instrument: the ratio from which an SD is flagged when multiplying it by the root of
+    # the group size gives back the SD of the other rows, what an SE entered as an SD does
+    sd_instrument_se_ratio = 3, # V27/D3
     sd_outlier_smd = FALSE, # V27/D3, off: smd pools mix instrument scales
     # V27/D3 for d / g: the SD and its ratio to the mean both this many times below the
     # pool medians (metaDETECT bench, 2026-11-03); rows naming one instrument compare
-    # their raw SDs instead, at sd_outlier_ratio
+    # their raw SDs instead, at sd_outlier_ratio (or sd_instrument_se_ratio)
     sd_cv_outlier = TRUE, # V27/D3
     sd_cv_outlier_ratio = 3, # V27/D3
     # E13: a two-group pre/post SMD whose per-arm standardization (pool_sd = FALSE)
@@ -199,6 +224,11 @@
     # (.range_iqr_band()). A floor of 0 means no floor, Inf for the ceiling no ceiling.
     range_iqr_lo_mult = 0, # V68
     range_iqr_hi_mult = 8, # V68
+    # V4: the asymmetry (percent) above which an estimate off the middle of its interval is an
+    # alert, on the scales whose usual interval is symmetric (a mean, a mean difference, an SMD).
+    # Read on 6,193 printed intervals of 234 reviews: 11 wrong values and 1 correct one above it,
+    # beyond the rounding. max_asymmetry (convert_df()) keeps the note of the other scales
+    ci_asymmetry_max = 20, # V4
     margin_range_min = 0.30, # V35
     # V44: floor_position bands. Measured in simulations/studies/11_reliability_se.R
     # (11e, 20 response distributions x C in {2,3,5,7}): the variance error c is
@@ -304,7 +334,7 @@
                     "range_iqr_lo_mult", "range_iqr_hi_mult",
                     "omega_hs_suspect_max", "overlap_tol", "reliability_se_min_ratio",
                     "ancova_f_r_range", "ancova_f_hi_mult", "ancova_f_lo_mult",
-                    "ancova_f_min", "ancova_f_lo_min", "outcome_id")
+                    "ancova_f_min", "ancova_f_lo_min", "outcome_id", "ci_asymmetry_max")
     # read by BOTH tiers -- passing them to summary() retunes only the second
     # flag_group joined this list when convert_df() began passing it to
     # .validate_input_data(): it now scopes the Tier-1 cross-row checks (V35-V43) as
@@ -377,6 +407,9 @@
       # and 1 (a minority is below one half in any case)
       if (ok_num && identical(nm, "minority_sign_min_rows")) ok_num <- v >= 2
       if (ok_num && identical(nm, "minority_sign_max_share")) ok_num <- v > 0 && v < 1
+      if (ok_num && identical(nm, "se_convention_min_rows")) ok_num <- v >= 3
+      if (ok_num && identical(nm, "se_convention_share")) ok_num <- v > 0.5 && v <= 1
+      if (ok_num && identical(nm, "se_convention_gap")) ok_num <- v >= 0 && v < 1
       if (ok_num && v < 0) negative <- c(negative, nm)
       ok_num
     } else if (nm %in% c("flag_group", "outcome_id")) {
@@ -974,6 +1007,109 @@
   )
 }
 
+#' Whether no whole number of events gives a proportion printed with these decimals (V33b)
+#' @param p,n the proportions and the sizes of their groups
+#' @return logical vector, NA where the pair is not read (a proportion outside 0 to 1, a size that
+#'   is not a whole number of 2 or more)
+#' @noRd
+.prop_off_counts <- function(p, n) {
+  ok <- is.finite(p) & p >= 0 & p <= 1 & is.finite(n) & n >= 2 & n == round(n)
+  out <- rep(NA, length(p))
+  if (!any(ok)) return(out)
+  tol <- 0.5 * 10^(-vapply(p[ok], .count_decimals, numeric(1))) + 1e-12
+  k <- pmax(0, pmin(n[ok], round(p[ok] * n[ok])))
+  out[ok] <- abs(p[ok] - k / n[ok]) > tol
+  out
+}
+
+#' The rows of a study most of whose proportions its sample size cannot give (V33b)
+#'
+#' One proportion that no count gives is usually a percentage of the participants with data,
+#' printed beside the number randomised. When at least three different proportions that share one
+#' study and one size cannot be reached, and they are at least half of the proportions of that
+#' size, the size itself is in doubt.
+#' @param p,n lists of vectors (one per group), one element per row of `x`
+#' @return a list like `p`: "" or the share, as "4 of the 5" on the rows of such a study
+#' @noRd
+.v33_repeated <- function(x, p, n) {
+  out <- lapply(p, function(v) rep("", length(v)))
+  if (!"study_id" %in% colnames(x)) return(out)
+  st <- as.character(x[["study_id"]])
+  d <- data.frame(g = rep(seq_along(p), lengths(p)), i = sequence(lengths(p)),
+                  p = unlist(p, use.names = FALSE), n = unlist(n, use.names = FALSE))
+  d$st <- st[d$i]
+  d$off <- .prop_off_counts(d$p, d$n)
+  d <- d[!is.na(d$off) & !is.na(d$st) & nzchar(d$st), , drop = FALSE]
+  if (!nrow(d)) return(out)
+  for (r in split(seq_len(nrow(d)), paste(d$st, d$n, sep = "\r"))) {
+    n_off <- length(unique(d$p[r][d$off[r]]))
+    n_all <- length(unique(d$p[r]))
+    if (n_off < 3L || n_off < n_all / 2) next
+    for (j in r) out[[d$g[j]]][d$i[j]] <- paste(n_off, "of the", n_all)
+  }
+  out
+}
+
+#' The message of V33b
+#' @param col,p,ncol,n the names and values of the proportion and of its size
+#' @param what "sample size" or "group size"
+#' @param rep_txt "" or the share of the proportions of the study (.v33_repeated())
+#' @noRd
+.v33_msg <- function(col, p, ncol, n, what, rep_txt = "") {
+  k <- max(0, min(n, round(p * n)))
+  paste0(if (nzchar(rep_txt)) "[UNUSUAL]" else "[INFO]",
+         sprintf(" Proportion not achievable for any integer count: '%s' = %g with %s = %d (nearest achievable: %d/%d = %.4g). ",
+                 col, p, ncol, as.integer(n), as.integer(k), as.integer(n), k / n),
+         if (nzchar(rep_txt)) {
+           sprintf("So are %s proportions of this study at this %s, which may be wrong - verify it against the primary report",
+                   rep_txt, what)
+         } else {
+           sprintf("The percentage may be that of the participants with data, or the proportion or the %s may be wrong", what)
+         })
+}
+
+#' The number of pairs of rows of a pool that share an estimate and its interval by chance
+#'
+#' Two independent draws of a normal distribution of SD s fall within one printed unit u of each
+#' other with probability u / (2 sqrt(pi) s). It is taken on the estimates and on the widths of the
+#' intervals (twice the unit), and multiplied by the number of pairs of the pool. The SD of the
+#' estimates is at least the median standard error of the rows, so that a small pool, or one of
+#' close estimates, is read too; the widths count from four rows on.
+#' @param es,lo,up the estimates and bounds of the rows of the pool, as entered
+#' @param at the estimate shared, `prec` its decimals
+#' @param ratio TRUE for a ratio on its natural scale, read on its log
+#' @return the expected number, NA when it cannot be computed
+#' @noRd
+.chance_matches <- function(es, lo, up, at, prec, ratio = FALSE) {
+  u <- 10^(-prec)
+  if (ratio) {
+    ok <- es > 0 & lo > 0 & up > 0
+    es <- log(es[ok]); lo <- log(lo[ok]); up <- log(up[ok])
+    u <- u / at
+  }
+  k <- length(es)
+  if (k < 2L || !is.finite(u)) return(NA_real_)
+  keep <- !duplicated(cbind(es, lo, up))
+  w <- up[keep] - lo[keep]
+  sd0 <- function(v) if (length(v) > 1L) stats::sd(v) else 0
+  s_es <- max(sd0(es[keep]), stats::median(w) / (2 * stats::qnorm(0.975)))
+  if (!is.finite(s_es) || s_es <= 0) return(NA_real_)
+  p_unit <- function(unit, s) if (s > 0) min(1, unit / (2 * sqrt(pi) * s)) else 1
+  k * (k - 1) / 2 * p_unit(u, s_es) * (if (k >= 4L) p_unit(2 * u, sd0(w)) else 1)
+}
+
+#' The trial of each row, from the optional column 'trial_id'
+#'
+#' Several reports of one trial have one study_id each and repeat its numbers. NA where the
+#' column is absent or blank: such a row is compared with every other study.
+#' @noRd
+.trial_of <- function(x) {
+  if (!"trial_id" %in% colnames(x)) return(rep(NA_character_, nrow(x)))
+  out <- trimws(as.character(x[["trial_id"]]))
+  out[!is.na(out) & !nzchar(out)] <- NA_character_
+  out
+}
+
 #' CI triplets to check for consistency in the input data
 #'
 #' Each triplet has val/lo/up column names and a scale indicator: "additive"
@@ -1175,6 +1311,8 @@
 #'
 #' @param x data.frame, the input data after .check_data()
 #' @param max_asymmetry numeric, percentage threshold for CI asymmetry detection (default 10)
+#' @param ci_asymmetry_max numeric, the percentage from which the asymmetry is an alert on a scale whose
+#'   usual interval is symmetric (V4)
 #' @param verbose logical, if TRUE emit console messages for detected issues (default TRUE)
 #' @param correct_inputs logical, if TRUE (default) invalid values are set to missing;
 #'   if FALSE, values are flagged but preserved in the returned data.
@@ -1214,7 +1352,8 @@
                                   icc_agreement_se = "compute",
                                   correct_inputs = TRUE,
                                   ancova_opts = list(),
-                                  outcome_id = NULL) {
+                                  outcome_id = NULL,
+                                  ci_asymmetry_max = 20) {
   n <- nrow(x)
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
@@ -1602,6 +1741,29 @@
           col, fl10$txt[i]))
       }
       zeros <- setdiff(zeros, kept)
+    }
+    # An SD of 0 beside a mean that is a possible score (a whole or a half number) is what a group
+    # at the floor or the ceiling of its score gives: a note. Beside another mean, or none, the
+    # zero contradicts the mean or cannot be read, and so it does beside a sign of spread
+    if (length(zeros) > 0 && grepl("^mean_(pre_|change_)?sd_(exp|nexp)$", col)) {
+      m10 <- .v10_num(sub("sd_", "", col, fixed = TRUE))
+      # an SE or an interval that is not 0, or a quantile other than the mean, says the group has spread
+      spread10 <- (.v10_num(sub("sd", "se", col, fixed = TRUE)) > 0) %in% TRUE |
+        (.v10_num(sub("sd", "ci_up", col, fixed = TRUE)) > .v10_num(sub("sd", "ci_lo", col, fixed = TRUE))) %in% TRUE
+      if (col %in% c("mean_sd_exp", "mean_sd_nexp")) {
+        for (q10 in paste0(c("min", "q1", "med", "q3", "max"), sub("^mean_sd", "", col))) {
+          spread10 <- spread10 | (.v10_num(q10) != m10) %in% TRUE
+        }
+      }
+      same <- zeros[is.finite(m10[zeros]) & abs(2 * m10[zeros] - round(2 * m10[zeros])) < 1e-9 & !spread10[zeros]]
+      for (i in same) {
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+          "[INFO] Zero SD: '%s' = 0 beside '%s' = %g, possible when every participant has the same score. ",
+          "No effect size can be computed from it%s"),
+          col, sub("sd_", "", col, fixed = TRUE), m10[i], if (correct_inputs) ", set to missing" else ""))
+      }
+      if (correct_inputs) x[[col]][same] <- NA_real_
+      zeros <- setdiff(zeros, same)
     }
     if (length(zeros) > 0) {
       type_label <- if (col %in% .sd_columns) "SD" else "SE"
@@ -2719,6 +2881,11 @@
         why = paste0("so the floor-effect check cannot place 'scale_mean' on the item ",
                      "scale and skips this row"),
         use = "'sum' (the default), 'item_mean' or '0-100'"),
+      # the direction of the scale, read by the check of the signs of a pool
+      higher_is = list(ok = in61(c("d", "g", "md", "r", "z", "logor", "or")), rows = rep(TRUE, n),
+        reads = "it is read as a blank, ",
+        why = "so the sign of this row is not compared with the direction of its scale",
+        use = "'better' or 'worse'"),
       # The standardizer of a within-group d or g reported by the study. It has no
       # "unspecified" level and no default: an unreadable label leaves the row without an
       # estimate from those columns, like a blank (`reads` replaces the "it is read as"
@@ -3401,6 +3568,29 @@
     is_log <- log_transformed[pos]
     is_inv <- inv_transformed[pos]
     asym_pct <- (abs(upper_dist[pos] - lower_dist[pos]) / avg_dist[pos]) * 100
+    # the usual interval of a correlation is symmetric on the Fisher z scale and that of a
+    # proportion on the logit scale: the smaller of the two asymmetries is read
+    kind4 <- if (identical(tri$scale, "user")) ut_eff[checkable] else rep(NA_character_, length(checkable))
+    for (j in which(kind4 %in% c("r", "rp", "prop"))) {
+      v3 <- c(val[checkable[j]], lo[checkable[j]], up[checkable[j]])
+      t3 <- if (kind4[j] %in% "prop") {
+        if (any(v3 <= 0 | v3 >= 1)) next else stats::qlogis(v3)
+      } else {
+        if (any(abs(v3) >= 1)) next else atanh(v3)
+      }
+      asym_pct[j] <- min(asym_pct[j], abs(t3[3] + t3[2] - 2 * t3[1]) / ((t3[3] - t3[2]) / 2) * 100)
+    }
+    # Where the usual interval is symmetric, an estimate off the middle of its interval beyond
+    # what rounding gives is a value typed or copied wrong. A risk difference, a proportion, an
+    # NNT and a correlation have usual intervals that are not, and a ratio can have an exact or a
+    # profile-likelihood one
+    symmetric4 <- if (identical(tri$scale, "user")) {
+      kind4 %in% c("d", "g", "dw", "gw", "md", "mdw", "z", "zp")
+    } else {
+      rep(identical(tri$scale, "additive") && !tri$val %in% c("rd", "logor", "logrr", "logirr", "loghr"),
+          length(checkable))
+    }
+    own_threshold <- rep(Inf, length(checkable))
 
     # per-row threshold: max asymmetry explainable by rounding at the reported precision
     # max rounding asymmetry = sum of the three rounding errors / avg half-width
@@ -3425,6 +3615,19 @@
       int3 <- all(abs(c(orig_val[j], orig_lo[j], orig_up[j]) -
                         round(c(orig_val[j], orig_lo[j], orig_up[j]))) < 1e-9)
       if (int3) re_val <- re_lo <- re_up <- 0.5
+      # an alert allows for the precision shown, which can differ between the interval and the
+      # estimate (1.28 [1.2, 2]): the bounds have the decimals of the more precise of the two, the
+      # estimate those of the triplet, or its own when it is a whole number or has two fewer (a stored
+      # 0.5 is often a printed 0.50). Half as much again as the largest asymmetry the rounding can give
+      if (symmetric4[j] && is.finite(max_asymmetry)) {
+        # a whole number has no decimal (.count_decimals() gives it one)
+        dps <- vapply(c(orig_val[j], orig_lo[j], orig_up[j]),
+                      function(v) if (abs(v - round(v)) < 1e-9) 0L else .count_decimals(v), integer(1))
+        dp_bounds <- max(dps[2:3])
+        dp_val <- if (dps[1] == 0L || dps[1] <= max(dps) - 2L) dps[1] else max(dps)
+        pads <- 2 * 0.5 * 10^(-dp_bounds) + 2 * 0.5 * 10^(-dp_val)
+        own_threshold[j] <- max(ci_asymmetry_max, 1.5 * pads / avg_dist[pos][j] * 100)
+      }
       if (identical(tri$scale, "exp") || is_log[j]) {
         # On log scale, rounding error ~ re / value (first-order)
         if (orig_val[j] > 0 && orig_lo[j] > 0 && orig_up[j] > 0) {
@@ -3447,13 +3650,16 @@
       rounding_threshold[j] <- max(max_asymmetry, max_rounding_asym * 2)
     }
 
-    asymmetric <- checkable[asym_pct > rounding_threshold]
-    if (length(asymmetric) > 0) {
-      for (i in asymmetric) {
-        row_issues[[i]] <- c(row_issues[[i]],
-          sprintf("[INFO] Asymmetric CI for '%s' (>%g%% asymmetry)",
-                  tri$val, max_asymmetry))
-      }
+    for (j in seq_along(checkable)) {
+      i <- checkable[j]
+      row_issues[[i]] <- c(row_issues[[i]], if (asym_pct[j] > own_threshold[j]) {
+        sprintf(paste0("[UNUSUAL] Asymmetric CI for '%s' (>%g%% asymmetry): %s is not in the middle of [%s, %s], ",
+                       "as it usually is on this scale - one of the three values may be wrong"),
+                tri$val, ci_asymmetry_max, format(val[i], digits = 7), format(lo[i], digits = 7),
+                format(up[i], digits = 7))
+      } else if (asym_pct[j] > rounding_threshold[j]) {
+        sprintf("[INFO] Asymmetric CI for '%s' (>%g%% asymmetry)", tri$val, max_asymmetry)
+      })
     }
   }
 
@@ -3851,6 +4057,7 @@
     } else {
       rep(NA_real_, n)
     }
+    v33_study <- .v33_repeated(x, list(ifelse(is.na(nc_v), p_v, NA_real_)), list(ns_v))
     for (i in seq_len(n)) {
       # a value that is not finite is the non-finite check's (kept under correct_inputs =
       # FALSE): n_sample = Inf stopped the whole run in the if () below (broad audit of
@@ -3870,14 +4077,9 @@
         }
       } else {
         # V33b: achievable-fraction (GRIM-style) check, integer N only
-        if (ns_v[i] < 2 || ns_v[i] != round(ns_v[i])) next
-        k <- max(0, min(ns_v[i], round(p_v[i] * ns_v[i])))
-        nearest <- k / ns_v[i]
-        if (abs(p_v[i] - nearest) > tol) {
+        if (.prop_off_counts(p_v[i], ns_v[i]) %in% TRUE) {
           row_issues[[i]] <- c(row_issues[[i]],
-            sprintf("[UNUSUAL] Proportion not achievable for any integer count: 'prop' = %g with n_sample = %d (nearest achievable: %d/%d = %.4g). The proportion, the sample size, or both may be wrong - verify against the primary report",
-                    p_v[i], as.integer(ns_v[i]), as.integer(k),
-                    as.integer(ns_v[i]), nearest))
+                               .v33_msg("prop", p_v[i], "n_sample", ns_v[i], "sample size", v33_study[[1]][i]))
         }
       }
     }
@@ -3889,20 +4091,18 @@
   # group of 2) rebuilds the 2x2 table on a rounded count: under measure = "r" or "z" the row
   # gave no estimate and was told nothing, under "or" an odds ratio on that count. Same rule,
   # severity and wording as V33b, data preserved.
+  v33_num <- function(cc) if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
+  v33_n <- list(exp = v33_num("n_exp"), nexp = v33_num("n_nexp"))
+  # a group whose count of events is entered is not read on its proportion
+  v33_p <- lapply(c(exp = "exp", nexp = "nexp"), function(sd) {
+    ifelse(is.na(v33_num(paste0("n_cases_", sd))), v33_num(paste0("prop_cases_", sd)), NA_real_)
+  })
+  v33_study <- .v33_repeated(x, v33_p, v33_n)
   for (sd in c("exp", "nexp")) {
-    pc <- paste0("prop_cases_", sd); nc <- paste0("n_", sd); cc <- paste0("n_cases_", sd)
-    if (!all(c(pc, nc) %in% colnames(x))) next
-    p_g <- suppressWarnings(as.numeric(x[[pc]])); n_g <- suppressWarnings(as.numeric(x[[nc]]))
-    c_g <- if (cc %in% colnames(x)) suppressWarnings(as.numeric(x[[cc]])) else rep(NA_real_, n)
-    for (i in which(is.finite(p_g) & p_g >= 0 & p_g <= 1 & is.finite(n_g) & n_g >= 2 &
-                    n_g == round(n_g) & is.na(c_g))) {
-      tol <- 0.5 * 10^(-.count_decimals(p_g[i])) + 1e-12
-      k <- max(0, min(n_g[i], round(p_g[i] * n_g[i])))
-      if (abs(p_g[i] - k / n_g[i]) > tol) {
-        row_issues[[i]] <- c(row_issues[[i]], sprintf(
-          "[UNUSUAL] Proportion not achievable for any integer count: '%s' = %g with %s = %d (nearest achievable: %d/%d = %.4g). The proportion, the group size, or both may be wrong - verify against the primary report",
-          pc, p_g[i], nc, as.integer(n_g[i]), as.integer(k), as.integer(n_g[i]), k / n_g[i]))
-      }
+    for (i in which(.prop_off_counts(v33_p[[sd]], v33_n[[sd]]) %in% TRUE)) {
+      row_issues[[i]] <- c(row_issues[[i]], .v33_msg(paste0("prop_cases_", sd), v33_p[[sd]][i],
+                                                     paste0("n_", sd), v33_n[[sd]][i], "group size",
+                                                     v33_study[[sd]][i]))
     }
   }
 
@@ -3976,7 +4176,7 @@
   # reads none, yG-04, lot 3 of 2.0.2). A row that gives only statistics comparing
   # the groups (a t, an F, a rank test, a point-biserial r, a 2x2 table) reads no SD of that group,
   # and a group of one is legal for most of them: the message says only that the group has one
-  # participant, as [UNUSUAL] (question 5 of the Mann-Whitney batch, the maintainer's answer of
+  # participant, as a note (question 5 of the Mann-Whitney batch, the maintainer's answer of
   # 2026-11-29: a Mann-Whitney z beside groups of 1 and 5 keeps its estimate, and the row carried
   # an [INVALID] about an SD it does not have).
   for (ncol in c("n_exp", "n_nexp")) {
@@ -3992,7 +4192,7 @@
           sprintf("[INVALID] %s = 1: the SD of a single participant is undefined (df = 0) - verify the group size",
                   ncol)
         } else {
-          sprintf("[UNUSUAL] %s = 1: a group of a single participant - verify the group size", ncol)
+          sprintf("[INFO] %s = 1: a group of a single participant - verify the group size", ncol)
         })
       }
     }
@@ -4799,7 +4999,12 @@
     has_exp <- m_exp_col %in% colnames(x) && sd_exp_col %in% colnames(x)
     has_nexp <- m_nexp_col %in% colnames(x) && sd_nexp_col %in% colnames(x)
 
-    for (i in seq_len(n)) {
+    # a row that gives its baseline means says which of its means are end points
+    v9_base <- rep(FALSE, n)
+    for (cc in intersect(c("mean_pre_exp", "mean_pre_nexp"), colnames(x))) {
+      v9_base <- v9_base | is.finite(suppressWarnings(as.numeric(x[[cc]])))
+    }
+    for (i in which(!v9_base)) {
       m_e <- if (has_exp) x[[m_exp_col]][i] else NA_real_
       s_e <- if (has_exp) x[[sd_exp_col]][i] else NA_real_
       m_n <- if (has_nexp) x[[m_nexp_col]][i] else NA_real_
@@ -5491,7 +5696,7 @@
       }
     }
     row_issues[[i]] <- c(row_issues[[i]], paste0(
-      "[UNUSUAL] '", which_sd, "': ANCOVA residual SD provided but ", why,
+      "[INFO] '", which_sd, "': ANCOVA residual SD provided but ", why,
       ". Residual SD is conditional on the covariate(s) - without a usable cov_outcome_r the",
       " marginal-scale back-transformation 1/sqrt(1 - R^2) cannot be applied and the",
       " standardized effect size is returned as NA. Supply the pooled within-group",
@@ -5510,6 +5715,9 @@
       change   = c("mean_change_exp", "mean_change_sd_exp", "mean_change_nexp", "mean_change_sd_nexp")
     )
     sid <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
+    # two reports of one trial have two study_ids and the same numbers: the optional column
+    # 'trial_id' names the trial, and its rows are not compared with each other
+    tid <- .trial_of(x)
     for (bl_name in names(stat_blocks)) {
       cols <- stat_blocks[[bl_name]]
       cols <- cols[cols %in% colnames(x)]
@@ -5529,6 +5737,7 @@
         for (i in grp) {
           others <- setdiff(grp, i)
           others <- others[is.na(sid[i]) | is.na(sid[others]) | sid[others] != sid[i]]
+          others <- others[!(tid[others] %in% stats::na.omit(tid[i]))]
           if (length(others) == 0) next
           vals_txt <- paste(sprintf("'%s'=%s", cols, format(vals, scientific = FALSE)),
                             collapse = ", ")
@@ -5545,7 +5754,8 @@
               paste0("[UNUSUAL] Identical %s summary statistics shared with %s (%s). ",
                      "Independent studies of one pool are unlikely to report the same ",
                      "multi-decimal means and SDs - verify this row was not copied from another ",
-                     "study, or that both rows do not describe the same trial"),
+                     "study, or that both rows do not describe the same trial (rows that share a ",
+                     "'trial_id' are not compared)"),
               bl_name, paste(.row_ref(same_pool, sid), collapse = ", "), vals_txt))
           }
           if (length(other_pool)) {
@@ -5630,13 +5840,15 @@
     sid65 <- if ("study_id" %in% colnames(x)) as.character(x[["study_id"]]) else rep(NA_character_, n)
     num65 <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
     fmt65 <- function(v) format(v, digits = 15, scientific = FALSE, trim = TRUE)
+    tid65 <- .trial_of(x)
     ref65 <- function(idx) paste(vapply(idx, function(j) {
       if (!is.na(sid65[j]) && nzchar(sid65[j])) sprintf("'%s' (row %d)", .group_label(sid65[j]), j)
       else sprintf("row %d", j)
     }, character(1)), collapse = ", ")
     other65 <- function(i, grp) {
       o <- setdiff(grp, i)
-      o[is.na(sid65[i]) | is.na(sid65[o]) | sid65[o] != sid65[i]]
+      o <- o[is.na(sid65[i]) | is.na(sid65[o]) | sid65[o] != sid65[i]]
+      o[!(tid65[o] %in% stats::na.omit(tid65[i]))]
     }
     # the sample size of a row: n_sample, else both arms
     n65 <- num65("n_sample")
@@ -5725,28 +5937,32 @@
                         paste(fmt65(n65[o]), collapse = ", "))
               } else "with no sample size to compare"
             }
-            # [UNUSUAL] within one pool when the shared triplet is printed to 3 decimals or
-            # more (metaDETECT bench, 2026-11-03, point 2): at 2 decimals with close sample
-            # sizes the interval adds little to the estimate and two studies of a 20-row
-            # forest share one by chance (Anchieta 2025: 0.65 [0.06, 1.24] at 47 vs 47, 0.46
-            # [0.01, 0.92] at 76 vs 77), at 3 they do not (Mano-Sousa 2021, 0.741 [0.338,
-            # 1.145], a copy). The precision is the triplet's common one, its most precise
-            # member (a stored 0.740 arrives as 0.74). Not for a proportion or a ratio or
-            # difference of risks: their interval follows from the counts, which repeat
-            # (14/18 in two diagnostic studies), and (a) reads the tables themselves.
+            # [UNUSUAL] within one pool when the pool is expected to hold less than 0.01 pair of
+            # rows sharing an estimate and an interval by chance (.chance_matches(): the number of
+            # rows, the spread of their estimates and widths, and the decimals printed), [INFO]
+            # otherwise. The rule was "3 decimals or more": on 45 such groups of printed forest
+            # plots, the expected number separates the copied rows of small pools printed to 2
+            # decimals from the coincidences of pools of 25 rows and more. An estimate of exactly
+            # 0 repeats by chance (its interval follows from the sample size), and so does a
+            # proportion or a ratio or difference of risks, whose interval follows from the counts
+            # (14/18 in two diagnostic studies): (a) reads the tables themselves.
             prec65 <- .triplet_precision(ev[i], lv[i], uv[i])
             # a blank type is read as the measure requested (the passthrough)
             type65 <- if (!is.na(mv[i]) && nzchar(mv[i])) mv[i] else if (length(measure)) measure[1] else NA
             count_based <- isTRUE(type65 %in% c("prop", "or", "logor", "rr", "logrr", "rd", "nnt"))
-            hi <- if (prec65 >= 3 && !count_based) others[v_group_key[others] == v_group_key[i]] else integer(0)
+            pool65 <- ok_u[v_group_key[ok_u] == v_group_key[i] & (mv[ok_u] %in% mv[i])]
+            rare65 <- !count_based && ev[i] != 0 && prec65 >= 2L &&
+              isTRUE(.chance_matches(ev[pool65], lv[pool65], uv[pool65], ev[i], prec65,
+                                     ratio = isTRUE(type65 %in% c("hr", "irr"))) < 0.01)
+            hi <- if (rare65) others[v_group_key[others] == v_group_key[i]] else integer(0)
             lo <- setdiff(others, hi)
             if (length(hi)) {
               row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
                 "[UNUSUAL] Identical effect size and CI in '%s' shared with %s: %s, %s, printed ",
-                "to %d decimals. Independent studies of one pool are unlikely to share an ",
-                "estimate and both bounds at this precision - verify this row was not copied ",
+                "to %d decimals. Independent studies of a pool of this size (%d rows) are unlikely to ",
+                "share an estimate and both bounds - verify this row was not copied ",
                 "from another study, or that both reports do not describe the same sample"),
-                ucols[1], ref65(hi), val, why65(hi), prec65))
+                ucols[1], ref65(hi), val, why65(hi), prec65, length(pool65)))
             }
             if (length(lo)) {
               row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
@@ -8457,7 +8673,7 @@
       grp_ratio <- max(n_exp[i], n_nexp[i]) / min(n_exp[i], n_nexp[i])
       if (grp_ratio > opts$group_ratio_max) {
         flags[[i]] <- c(flags[[i]],
-          sprintf("[UNUSUAL] Extreme group size imbalance: %d vs %d (ratio: %.1f, threshold: %g)",
+          sprintf("[INFO] Extreme group size imbalance: %d vs %d (ratio: %.1f, threshold: %g)",
                   as.integer(n_exp[i]), as.integer(n_nexp[i]),
                   grp_ratio, opts$group_ratio_max))
       }
@@ -8484,6 +8700,8 @@
 #'   endpoint means the SDs belong to: D3's SD-and-CV rule reads them
 #' @param instrument character vector (optional), the instrument of each row: D3 compares
 #'   the SDs of rows of one instrument
+#' @param sd_chg_exp,sd_chg_nexp numeric vectors (optional, d / g in the crude scope), the SDs of
+#'   the mean changes, which D3 compares between the rows of one instrument too
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_cross_row_outliers <- function(es, se, opts, info_used = NULL,
@@ -8497,7 +8715,8 @@
                                       reversed = NULL,
                                       mean_exp = NULL, mean_nexp = NULL,
                                       instrument = NULL,
-                                      adjusted_row = NULL) {
+                                      adjusted_row = NULL,
+                                      sd_chg_exp = NULL, sd_chg_nexp = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -8526,6 +8745,10 @@
   # Label for the ES value (e.g. "d" or "ES"; natural-scale name when exp=TRUE)
   es_label <- if (!is.null(measure) && nzchar(measure)) measure else "ES"
   if (on_exp_scale) es_label <- sub("^log", "", es_label)
+
+  # The SE of a row computed from its 2x2 table follows from its counts: a rare event or a small
+  # group gives an extreme estimate and a wide SE with nothing wrong in the row
+  from_table <- if (is.null(info_used)) rep(FALSE, n) else grepl("^2x2", as.character(info_used))
 
   # minimum deviation from median, avoids flagging homogeneous pools
   if (!is.null(opts$outlier_min_deviation)) {
@@ -8576,6 +8799,8 @@
         if (!is.na(es_work[i]) && is.finite(es_work[i]) &&
             abs(es_work[i] - es_med) > opts$iqr_mult * es_iqr &&
             abs(es_work[i] - es_med) > min_dev) {
+          # a table is an outlier only beyond 3 of its own standard errors
+          if (from_table[i] && is.finite(se[i]) && abs(es_work[i] - es_med) < 3 * se[i]) next
           msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
           flags[[i]] <- c(flags[[i]],
             paste0("[UNUSUAL] ES outlier, IQR method: ", es_label, " = ",
@@ -8839,9 +9064,13 @@
           # require at least se_outlier_min_ratio x from the median
           ratio <- se_for_iqr[i] / se_med
           if (ratio > 1 / se_ratio_min && ratio < se_ratio_min) next
+          if (from_table[i]) next
           msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
+          # a mean difference is in the units of its outcome, so a wide SE can be another unit; a
+          # tight one is also what an SE entered as an SD gives
+          wide_unit <- ratio > 1 && !is.null(measure) && measure %in% c("md", "mdw")
           flags[[i]] <- c(flags[[i]],
-            paste0("[UNUSUAL] SE outlier, IQR method: SE = ",
+            paste0(if (wide_unit) "[INFO]" else "[UNUSUAL]", " SE outlier, IQR method: SE = ",
                    round(se[i], 3), msuf))
         }
       }
@@ -8857,7 +9086,7 @@
       if (any(grepl("SE outlier", flags[[i]]))) next
       if (!is.na(se_for_iqr[i]) && is.finite(se_for_iqr[i])) {
         ratio <- se_for_iqr[i] / se_med
-        if (ratio < 1 / se_ratio_extreme || ratio > se_ratio_extreme) {
+        if (!from_table[i] && (ratio < 1 / se_ratio_extreme || ratio > se_ratio_extreme)) {
           msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
           # Worded from the SAME quantity the decision used (the sample-size-normalised
           # ratio); the raw SEs disagree with it whenever the row's N differs from the
@@ -8870,7 +9099,8 @@
                         if (!is.na(se_raw_med) && se_raw_med > 0)
                           paste0(" (raw SE median ", round(se_raw_med, 3), ")") else "")
           flags[[i]] <- c(flags[[i]],
-            paste0("[UNUSUAL] SE outlier, ratio method: SE = ",
+            # the wide side is a note: another unit, or a pool whose other intervals are narrow
+            paste0(if (ratio > 1) "[INFO]" else "[UNUSUAL]", " SE outlier, ratio method: SE = ",
                    round(se[i], 3), " (", cmp, ")", msuf))
         }
       }
@@ -9041,11 +9271,13 @@
                      pooled_sd, implied_sd)
     sp_ok <- !is.na(spread) & is.finite(spread) & spread > 0
     if (sum(sp_ok) >= 4) {
-      sp_med <- stats::median(spread[sp_ok])
-      if (sp_med > 0) {
-        for (i in seq_len(n)) {
-          if (any(grepl("SE outlier", flags[[i]]))) next  # D2 already named this row
-          if (sp_ok[i] && spread[i] < sp_med / K_sd) {
+      for (i in which(sp_ok)) {
+        # the median of the other rows: with the row itself in it, an SD far below the two or
+        # three others of a small pool pulls their median towards it
+        sp_med <- stats::median(spread[setdiff(which(sp_ok), i)])
+        if (sp_med > 0) {
+          if (any(grepl("^\\[UNUSUAL\\] SE outlier", flags[[i]]))) next  # D2 already named this row
+          if (spread[i] < sp_med / K_sd) {
             msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
             flags[[i]] <- c(flags[[i]],
               paste0("[UNUSUAL] SD outlier: spread = ", round(spread[i], 3),
@@ -9078,27 +9310,43 @@
       !is.null(sd_exp) && !is.null(sd_nexp)) {
     psd <- sqrt((sd_exp^2 + sd_nexp^2) / 2)
     ok3 <- !is.na(psd) & is.finite(psd) & psd > 0 & crude_row3
-    named3 <- function(i) any(grepl("SE outlier|SD outlier", flags[[i]]))
+    named3 <- function(i) any(grepl("^\\[UNUSUAL\\] SE outlier|SD outlier", flags[[i]]))
     msuf3 <- function(i) if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
     done3 <- rep(FALSE, n)
-    K_sd3 <- if (!is.null(opts$sd_outlier_ratio)) opts$sd_outlier_ratio else 5
     if (!is.null(instrument)) {
       ins_raw <- trimws(as.character(instrument))
       ins_key <- tolower(gsub("[[:space:]]+", " ", ins_raw))
       ins_key[is.na(ins_key) | !nzchar(ins_key)] <- NA_character_
-      for (k in unique(ins_key[!is.na(ins_key) & ok3])) {
-        g <- which(ins_key %in% k & ok3)
-        if (length(g) < 3) next
-        done3[g] <- TRUE
-        med3 <- stats::median(psd[g])
-        if (!(med3 > 0)) next
-        for (i in g) {
-          if (named3(i) || !(psd[i] < med3 / K_sd3)) next
-          flags[[i]] <- c(flags[[i]], paste0(
-            "[UNUSUAL] SD outlier among the rows of instrument '", ins_raw[i], "': spread = ",
-            round(psd[i], 3), " is ", round(med3 / psd[i], 1), "x below their median (",
-            round(med3, 3), ") - an SD this small for the scale can mean a standard error ",
-            "was entered as a standard deviation", msuf3(i)))
+      # the SDs at the end point, then those of the mean changes (never compared with each other)
+      spreads3 <- list(psd)
+      if (!is.null(sd_chg_exp) && !is.null(sd_chg_nexp)) {
+        spreads3[[2]] <- sqrt((sd_chg_exp^2 + sd_chg_nexp^2) / 2)
+      }
+      nh3 <- if (!is.null(n_exp) && !is.null(n_nexp)) 2 / (1 / n_exp + 1 / n_nexp) else rep(NA_real_, n)
+      for (h in seq_along(spreads3)) {
+        sp3 <- spreads3[[h]]
+        ok_h <- !is.na(sp3) & is.finite(sp3) & sp3 > 0 & crude_row3
+        for (k in unique(ins_key[!is.na(ins_key) & ok_h])) {
+          g <- which(ins_key %in% k & ok_h)
+          if (length(g) < 3) next
+          if (h == 1L) done3[g] <- TRUE
+          for (i in g) {
+            if (named3(i)) next
+            med3 <- stats::median(sp3[setdiff(g, i)])
+            r3 <- med3 / sp3[i]
+            # an SE entered as an SD: the SD of the other rows comes back, within a factor of 2, once
+            # the value is multiplied by the root of the group size
+            as_se <- is.finite(nh3[i]) && nh3[i] > 1 && abs(log(r3 / sqrt(nh3[i]))) <= log(2)
+            if (!(r3 >= opts$sd_outlier_ratio || (as_se && r3 >= opts$sd_instrument_se_ratio))) next
+            flags[[i]] <- c(flags[[i]], paste0(
+              "[UNUSUAL] SD outlier among the rows of instrument '", ins_raw[i], "': ",
+              if (h == 1L) "spread" else "spread of the changes", " = ",
+              round(sp3[i], 3), " is ", round(r3, 1), "x below their median (",
+              round(med3, 3), ") - an SD this small for the scale can mean a standard error ",
+              "was entered as a standard deviation",
+              if (as_se) paste0(" (times the square root of the group size, it is ",
+                                round(sp3[i] * sqrt(nh3[i]), 2), ")") else "", msuf3(i)))
+          }
         }
       }
     }
@@ -12595,7 +12843,8 @@
       v_pad <- if (!is.null(u_val_pad) && length(u_val_pad) >= i && is.finite(u_val_pad[i])) u_val_pad[i] else u_pad[i]
       if (.change_off_means(a, b, v_pad, mean_pad[i])) {
         discordant[i] <- TRUE
-        flags[[i]] <- .change_off_means_msg(u[i], pp_val[i], se0 = s0 / sqrt(nn), gap = abs(a - b))
+        flags[[i]] <- .change_off_means_msg(u[i], pp_val[i], se0 = s0 / sqrt(nn), gap = abs(a - b),
+                                             sd0 = s0)
         next
       }
       se <- u_se[i]
@@ -13771,6 +14020,11 @@
   mean_expR <- if (is.null(mean_exp_vec)) NULL else mean_exp_vec[cmp_rep_i]
   mean_nexpR <- if (is.null(mean_nexp_vec)) NULL else mean_nexp_vec[cmp_rep_i]
   instrumentR <- if (is.null(instrument_vec)) NULL else instrument_vec[cmp_rep_i]
+  .chg_sdR <- function(arm) {
+    v <- if (measure %in% c("d", "g")) .d3_sd_col(paste0("mean_change_sd_", arm)) else NULL
+    if (is.null(v)) NULL else v[cmp_rep_i]
+  }
+  sd_chg_expR <- .chg_sdR("exp"); sd_chg_nexpR <- .chg_sdR("nexp")
   # D2's logOR reconstruction needs a margin the reported SE did not supply; see the
   # circularity note in .flag_cross_row_outliers(). n_cases/n_controls are taken from
   # the raw input when present, and derived from the 2x2 cells when they are not.
@@ -13822,7 +14076,8 @@
                              reversed = reversedR[idx],
                              mean_exp = mean_expR[idx], mean_nexp = mean_nexpR[idx],
                              instrument = instrumentR[idx],
-                             adjusted_row = adjusted_rowR[idx])))
+                             adjusted_row = adjusted_rowR[idx],
+                             sd_chg_exp = sd_chg_expR[idx], sd_chg_nexp = sd_chg_nexpR[idx])))
   f_g <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
     .flag_cross_row_direction_conflict(esR[idx], ci_loR[idx], ci_upR[idx], opts,
                                        info_usedR[idx], measure, exp)))
@@ -13842,7 +14097,7 @@
   d2_quiet_row <- .se_above_full_table(se, n_exp_rd, n_nexp_rd, measure,
                                        has_counts = is.finite(.b5_ce) | is.finite(.b5_cn))
   for (i in which(d2_quiet_row)) {
-    f_d[[i]] <- f_d[[i]][!grepl("^\\[UNUSUAL\\] SE outlier, (IQR|ratio) method", f_d[[i]])]
+    f_d[[i]] <- f_d[[i]][!grepl("^\\[(UNUSUAL|INFO)\\] SE outlier, (IQR|ratio) method", f_d[[i]])]
   }
   # M, the minority sign of a pool, on the comparison representatives pool by pool, beside G: a
   # row G already names for its direction (a direction outlier, or a pool evenly split) gets no
@@ -14073,6 +14328,68 @@
   # the group sizes (the calibration of 2026-12-12, R/internal_flags_pools.R)
   for (i in which(zero_table_row)) {
     f_f[[i]] <- f_f[[i]][!grepl("^\\[UNUSUAL\\] Implausibly large SE", f_f[[i]])]
+  }
+
+  # The value the user entered in the crude scope, whichever method gives the estimate of the row:
+  # PC reads its SE and O its sign (R/internal_flags_pools.R)
+  ent <- list(es = rep(NA_real_, n), se = rep(NA_real_, n))
+  if (!is.null(user_r5) && !identical(suffix, "_adjusted")) {
+    crude_e <- if ("adjusted_input" %in% colnames(res)) !(res$adjusted_input %in% TRUE) else rep(TRUE, n)
+    ent <- lapply(list(es = user_r5$value, se = user_r5$se_value), function(v) {
+      if (is.null(v)) return(rep(NA_real_, n))
+      ifelse(crude_e, suppressWarnings(as.numeric(as.character(v)))[row_idx_map], NA_real_)
+    })
+  }
+  raw_v <- function(nm) if (nm %in% colnames(raw_data)) {
+    suppressWarnings(as.numeric(as.character(raw_data[[nm]])))[row_idx_map]
+  } else rep(NA_real_, n)
+  f_pc <- vector("list", n); for (i in seq_len(n)) f_pc[[i]] <- character(0)
+  f_dd <- f_pc
+  if (measure %in% c("d", "g") && any(is.finite(ent$se))) {
+    read_pc <- is.finite(ent$es) & is.finite(ent$se)
+    if ("user_es_original_measure_crude" %in% colnames(raw_data)) {
+      t_pc <- .user_normalise_type(raw_data$user_es_original_measure_crude[row_idx_map])
+      read_pc <- read_pc & (t_pc$blank | t_pc$type %in% c("d", "g"))
+    }
+    # the unit of the printed interval on the scale of the SE (the width moves by one unit at most),
+    # or half the unit of an SE entered as such
+    dec_pc <- function(v) vapply(v, function(z) if (is.finite(z)) .count_decimals(z) else 0L, integer(1))
+    lo_pc <- raw_v("user_ci_lo_crude"); up_pc <- raw_v("user_ci_up_crude"); se_pc <- raw_v("user_se_crude")
+    unit_pc <- ifelse(is.finite(se_pc), 0.5 * 10^(-dec_pc(se_pc)),
+                      10^(-pmax(1L, dec_pc(lo_pc), dec_pc(up_pc))) / (2 * stats::qnorm(0.975)))
+    quiet_pc <- vapply(seq_len(n), function(i)
+      any(grepl("^\\[UNUSUAL\\] (SE below the minimum|Implausibly small SE|SE outlier)", c(f_f[[i]], f_d[[i]]))), logical(1))
+    f_pc <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx) {
+      r <- cmp_rep_i[idx]
+      .flag_se_convention(ent$es[r], ent$se[r], n_exp_rd[r], n_nexp_rd[r], read_pc[r], unit_pc[r],
+                          opts, measure, quiet = quiet_pc[r],
+                          info_used = rep("user_input_crude", length(r)))
+    }))
+  }
+  if ("higher_is" %in% colnames(raw_data)) {
+    hi_dd <- tolower(trimws(as.character(raw_data$higher_is)))[row_idx_map]
+    d_end <- raw_v("mean_exp") - raw_v("mean_nexp")
+    d_chg <- raw_v("mean_change_exp") - raw_v("mean_change_nexp")
+    d_pp <- (raw_v("mean_exp") - raw_v("mean_pre_exp")) - (raw_v("mean_nexp") - raw_v("mean_pre_nexp"))
+    d_chg <- ifelse(is.finite(d_chg), d_chg, d_pp)
+    d_anc <- raw_v("ancova_mean_exp") - raw_v("ancova_mean_nexp")
+    # the difference the method of the row reads; for a value the user entered, the end point, else
+    # the change, and nothing where the two have opposite signs
+    entered_dd <- is.finite(ent$es)
+    change_dd <- !entered_dd & !is.null(info_used) & grepl("pre_post|mean_change", as.character(info_used))
+    dif_dd <- ifelse(change_dd, d_chg, ifelse(is.finite(d_end), d_end, d_chg))
+    dif_dd[entered_dd & is.finite(d_end) & is.finite(d_chg) & d_end * d_chg < 0] <- NA_real_
+    adj_dd <- rep(identical(suffix, "_adjusted"), n)
+    if ("adjusted_input" %in% colnames(res)) adj_dd <- adj_dd | res$adjusted_input %in% TRUE
+    dif_dd <- ifelse(adj_dd, ifelse(is.finite(d_anc), d_anc, dif_dd), dif_dd)
+    # an entered ratio is held on its log scale, `es` on the scale summary() shows
+    es_dd <- ifelse(entered_dd, if (isTRUE(exp) && identical(measure, "logor")) base::exp(ent$es) else ent$es, es)
+    f_dd <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx) {
+      r <- cmp_rep_i[idx]
+      .flag_declared_direction(es_dd[r], dif_dd[r], hi_dd[r], opts, measure, exp,
+                               info_used = if (is.null(info_used)) NULL else
+                                 ifelse(entered_dd[r], "user_input_crude", as.character(info_used)[r]))
+    }))
   }
   min_es_col <- paste0("min_es_value", suffix)
   max_es_col <- paste0("max_es_value", suffix)
@@ -15152,7 +15469,8 @@
         # and the text of E11 under mdw, .change_off_means())
         # (the SE of the group's baseline mean with its SD and size as the routes read them, bD-05)
         chg_off_out[w_dz] <- .change_off_msgs(cs_a, rw(paste0("mean_pre_", arm)), rw(paste0("mean_", arm)),
-                                              rw(paste0("mean_change_", arm)), arm, se0 = s0a / sqrt(n_a))
+                                              rw(paste0("mean_change_", arm)), arm, se0 = s0a / sqrt(n_a),
+                                              sd0 = s0a)
         list(r = r_out, bad = bad_out, high = high_out, incoh = incoh_out, small = small_out,
              chg_off = chg_off_out, incoh_lab = incoh_lab_out, incoh_sd = incoh_sd_out,
              high_lab = high_lab_out, high_sd = high_sd_out)
@@ -15372,7 +15690,8 @@
         cs_cd <- .within_change_stats(raw_data, idx_cd, n_a, pre_a, post_a, arm = arm)
         cs_read14[[arm]] <- c(cs_read14[[arm]], list(list(rows = w_cd, cs = cs_cd)))
         m_cd <- .change_off_msgs(cs_cd, pre_a, post_a, rw_cd(paste0("mean_change_", arm)), arm,
-                                 se0 = sd_cd[[paste0("pre_", arm)]][idx_cd] / sqrt(n_a))
+                                 se0 = sd_cd[[paste0("pre_", arm)]][idx_cd] / sqrt(n_a),
+                                 sd0 = sd_cd[[paste0("pre_", arm)]][idx_cd])
         for (h in which(!is.na(m_cd))) f_chg14[[w_cd[h]]] <- c(f_chg14[[w_cd[h]]], m_cd[h])
       }
     }
@@ -16552,7 +16871,7 @@
     # repeated where cD-02 or E11 already names that change against those means (L, decided by
     # the maintainer on 2026-12-08); it stays in attr(, "input_validation").
     v_flags <- .drop_named_change_sign(v_flags, c(f_e[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]]))
-    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_g[[i]], f_m[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
+    combined <- c(v_flags, f_a[[i]], f_b[[i]], f_c[[i]], f_d[[i]], f_e[[i]], f_pbound[[i]], f_within[[i]], f_rowr[[i]], f_rowr2[[i]], f_f[[i]], f_pc[[i]], f_g[[i]], f_m[[i]], f_dd[[i]], f_dup[[i]], f_nnt_mix[[i]], f_std_mix[[i]], f_paired_t_mix[[i]], f_change_t_pool[[i]], f_rank[[i]], f_pool_div[[i]], f_ztrans_mix[[i]], f_sem_ic[[i]], f_sem_agree[[i]], f_sem_mix[[i]], f_sem_src[[i]], f_direction[[i]])
     # A: a row whose entered value follows the sign convention of its pool loses the [DISCORDANT]
     # messages that compare its methods (.sign_convention_dropped(); the prototype, 42_convention.R,
     # removed them all, the maintainer kept the checks of the row's own values on 2026-12-13) and

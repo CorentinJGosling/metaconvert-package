@@ -182,16 +182,23 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   # The instrument and the possible range of the score the means are on (metaDETECT
   # bench, 2026-11-03): read by the checks only, never by a method. The range bounds
   # the means and their SDs; the instrument lets the SDs of one instrument be compared.
-  cols_score = c("instrument", "score_min_possible", "score_max_possible")
+  cols_score = c("instrument", "score_min_possible", "score_max_possible", "higher_is")
   inf_score = c(
     "name of the instrument the outcome was measured with (e.g. 'CGI-I', 'ABC irritability'): the SDs of rows with the same instrument are compared with each other - character",
     "lowest score the reported score can take, on the metric of the means entered (mean_exp, mean_pre_exp, ..., or scale_mean): 0 for the PHQ-9 total (0-27), 1 for the CGI-I (1-7). Not the lowest score observed in the sample, which is min_exp - numeric",
-    "highest score the reported score can take, on the same metric: 27 for the PHQ-9 total, 7 for the CGI-I. Not the highest score observed in the sample, which is max_exp - numeric")
-  # The range bounds alone, for the converted sheets of the binary and correlation
+    "highest score the reported score can take, on the same metric: 27 for the PHQ-9 total, 7 for the CGI-I. Not the highest score observed in the sample, which is max_exp - numeric",
+    "whether a higher score is 'better' or 'worse' for the participants: the sign of each effect is compared with that of the other rows of its meta-analysis - character")
+  # The range bounds and the direction, for the converted sheets of the binary and correlation
   # measures, which offer the means and SDs the range check reads under every measure
   # (audit 2026-11-06, nA-14). The instrument is left out there: only the SD comparison
   # of an SMD pool reads it.
-  bounds_score <- cols_score %in% c("score_min_possible", "score_max_possible")
+  bounds_score <- cols_score %in% c("score_min_possible", "score_max_possible", "higher_is")
+  # a within-group effect has no other group to compare the direction with
+  within_score <- cols_score != "higher_is"
+
+  # the trial of the report (read by the checks that compare the rows of different studies)
+  cols_trial = "trial_id"
+  inf_trial = "ID of the trial, when the data hold several reports of one trial: their rows are not compared as those of independent studies - character"
 
   # rows to leave out of the analysis (read by convert_df(), not by a method)
   cols_discard = "discard"
@@ -876,9 +883,9 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
       wg_paired <- cols_paired_statistics %in% c(
         "reverse_paired_t", "paired_t_exp", "reverse_paired_d", "paired_d_exp",
         "reverse_paired_g", "paired_g_exp", "paired_d_type")
-      dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means[wg_pre], inf_means_post[wg_post], inf_score,
+      dat = data.frame(t(c(inf_req, inf_exposed, inf_pre_means[wg_pre], inf_means_post[wg_post], inf_score[within_score],
                            inf_paired_statistics[wg_paired], inf_input_crude)))
-      colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means[wg_pre], cols_means_post[wg_post], cols_score,
+      colnames(dat) <- c(cols_req, cols_exposed, cols_pre_means[wg_pre], cols_means_post[wg_post], cols_score[within_score],
                          cols_paired_statistics[wg_paired], cols_input_crude)
     } else if (measure %in% c("or")) {
       if (type_of_measure == "natural") {
@@ -1027,7 +1034,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                            inf_prop_single,
                            inf_alpha, inf_omega, inf_icc, inf_sem,
                            inf_input_crude, inf_input_adjusted,
-                           inf_variability, inf_discard)))
+                           inf_variability, inf_trial, inf_discard)))
       colnames(dat) <- c(cols_req, cols_exposed, cols_means_post, cols_score,
                          cols_md, cols_anova, cols_regression,
                          cols_linreg, cols_linreg_b,
@@ -1041,7 +1048,7 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
                          cols_prop_single,
                          cols_alpha, cols_omega, cols_icc, cols_sem,
                          cols_input_crude, cols_input_adjusted,
-                         cols_variability, cols_discard)
+                         cols_variability, cols_trial, cols_discard)
 
     } else {
       # The chain had no terminal `else`, so an unmatched value left `dat` unassigned

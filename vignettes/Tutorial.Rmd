@@ -212,6 +212,14 @@ head(s_flags[nzchar(s_flags$flags_crude),
              c("row_id", "es_crude", "info_used_crude", "flags_crude")], 3)
 ```
 
+`[INVALID]`, `[UNUSUAL]` and `[DISCORDANT]` are alerts, for which the row should be checked in the report. `[INFO]` is a note. `review_flags()` turns the alerts into a list to work through. The rows with the most independent alerts come first, and a finding shared by a large part of a meta-analysis is given once.
+
+```{r, message=FALSE}
+head(review_flags(res_flags)[, c("order", "rows", "study_id", "n_kinds", "checks")], 3)
+```
+
+Three optional columns make the checks more exact: `instrument` (the name of the scale), `higher_is` (`"better"` or `"worse"`) and `trial_id` (the same value for all the reports of one trial).
+
 The guidance column is only filled for rows without an effect size. In `df.short` such rows carry no usable input at all, so the example below builds a small dataset in which the second comparison reports means and sample sizes but no measure of variability.
 
 ```{r, message=FALSE}

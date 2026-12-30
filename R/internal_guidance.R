@@ -1077,7 +1077,7 @@
 #' method and gets no estimate was told "No partial input data found". The cause is read in
 #' the messages of the input checks on the row: one that cites a column of the method and
 #' says what happens to it (it gives no effect size, no standard error, a quantity that does
-#' not exist), else an [INVALID] one that cites a column of the method. An [UNUSUAL] one serves
+#' not exist), else an [INVALID] one that cites a column of the method. Another one serves
 #' only where it says what happens, or where it states the property of the input that the routes
 #' cannot read (a group of one participant, V16; a proportion no count of its group gives): an
 #' [UNUSUAL] keeps the data, and the range against the interquartile range (V68) was given as the
@@ -1093,9 +1093,9 @@
   cites <- vapply(msgs, function(m) any(.guidance_msg_cols(m) %in% cols), logical(1))
   says <- grepl(paste0("no effect size|gives? no |no estimate|does not exist|no standard error|",
                        "not defined|no degree of freedom|has no |cannot be "), msgs)
-  fact <- grepl(paste0("^\\[UNUSUAL\\] (n_(exp|nexp) = 1: a group of a single participant|",
+  fact <- grepl(paste0("^\\[(UNUSUAL|INFO)\\] (n_(exp|nexp) = 1: a group of a single participant|",
                        "Proportion not achievable for any integer count)"), msgs)
-  ok <- cites & (says | tag %in% "INVALID" | (tag %in% "UNUSUAL" & fact))
+  ok <- cites & (says | tag %in% "INVALID" | fact)
   if (!any(ok)) return(NA_character_)
   ord <- order(!(ok & says), match(tag, c("INVALID", "UNUSUAL", "DISCORDANT", "INFO"), nomatch = 5L))
   msgs[ord[ok[ord]][1]]
@@ -1169,11 +1169,11 @@
 
 # The groups of one participant that the input checks name (V16), "exp" / "nexp", under both of
 # the texts of the check: "[INVALID] n_exp = 1: the SD of a single participant ..." on a row that
-# reports a summary of that group, "[UNUSUAL] n_exp = 1: a group of a single participant ..." on
+# reports a summary of that group, "[INFO] n_exp = 1: a group of a single participant ..." on
 # a row that does not (question 5 of the Mann-Whitney batch, 2026-11-29). The three readers of the
 # guidance read the [INVALID] text only, so on the second the guidance asked for the SD of a
 # single participant (yG-03 of the verification of the change-t and Mann-Whitney batches).
-.v16_one_arm_re <- paste0("^\\[(INVALID|UNUSUAL)\\] n_(exp|nexp) = 1: ",
+.v16_one_arm_re <- paste0("^\\[(INVALID|INFO)\\] n_(exp|nexp) = 1: ",
                           "(the SD of a single participant|a group of a single participant)")
 .v16_one_arms <- function(msgs) {
   msgs <- as.character(unlist(msgs))

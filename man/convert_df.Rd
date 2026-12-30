@@ -85,7 +85,10 @@ The asymmetry of an interval is the difference between its two half-widths in
 percent of their mean (on the log scale for a ratio)
 
 An interval is flagged when it is more asymmetric than this tolerance and than the
-rounding of its printed values allows, but it is never modified. The intervals of a
+rounding of its printed values allows, but it is never modified. The interval of a mean, a
+mean difference, an SMD or a Fisher z has its own limit, \code{ci_asymmetry_max} in
+\code{flag_options} (20 by default, see \code{\link[=summary.metaConvert]{summary.metaConvert()}}): a higher \code{max_asymmetry}
+does not raise it, but \code{max_asymmetry = Inf} switches both off. The intervals of a
 Cronbach's alpha, a McDonald's omega, an ICC, an SEM and an SDC are not checked,
 because their usual forms are asymmetric}
 

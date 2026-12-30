@@ -33,7 +33,7 @@ test_that("V33a is rounding-aware and silent on consistent data", {
 test_that("V33b fires when prop is unachievable for any integer count", {
   # 0.33 on N = 8: nearest achievable 3/8 = 0.375 (or 2/8 = 0.25), gap >> 0.005
   res <- v33(data.frame(prop = 0.33, n_sample = 8))
-  expect_match(res$issues[1], "\\[UNUSUAL\\] Proportion not achievable")
+  expect_match(res$issues[1], "\\[INFO\\] Proportion not achievable")
   expect_match(res$issues[1], "3/8", fixed = TRUE)
   expect_equal(res$data$prop, 0.33)  # preserved
 })

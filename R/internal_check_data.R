@@ -216,7 +216,10 @@
     "cronbach_alpha_ci_up", "n_items",
     "n_response_categories", "scale_mean", "item_min", "item_max", "scale_metric",
     # the possible range of the score the means are on, and the instrument they come from
-    "score_min_possible", "score_max_possible", "instrument",
+    # (and whether a higher score is better or worse)
+    "score_min_possible", "score_max_possible", "instrument", "higher_is",
+    # the trial a report belongs to, when several reports of one trial are in the data
+    "trial_id",
     "omega", "omega_se", "omega_ci_lo", "omega_ci_up", "omega_type", "omega_estimator",
     "omega_matrix",
     "icc", "icc_se", "icc_ci_lo", "icc_ci_up", "n_measurements", "icc_type",
@@ -264,6 +267,8 @@
   expected_cols_type[which(expected_cols == "score_max_possible")] <- "numeric"
   # the name of the instrument (V27 compares the SDs of one instrument): text
   expected_cols_type[which(expected_cols == "instrument")] <- "char"
+  expected_cols_type[which(expected_cols == "higher_is")] <- "char"
+  expected_cols_type[which(expected_cols == "trial_id")] <- "char"
   # Character estimand/provenance labels. The automatic grepl() detection above types
   # anything it does not recognise as numeric, so without an override here the column
   # RAISES on first use -- "Non-numeric characters in column ..." out of the type check

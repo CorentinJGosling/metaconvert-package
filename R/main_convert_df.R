@@ -159,7 +159,10 @@
 #'   percent of their mean (on the log scale for a ratio)
 #'
 #'   An interval is flagged when it is more asymmetric than this tolerance and than the
-#'   rounding of its printed values allows, but it is never modified. The intervals of a
+#'   rounding of its printed values allows, but it is never modified. The interval of a mean, a
+#'   mean difference, an SMD or a Fisher z has its own limit, `ci_asymmetry_max` in
+#'   `flag_options` (20 by default, see [summary.metaConvert()]): a higher `max_asymmetry`
+#'   does not raise it, but `max_asymmetry = Inf` switches both off. The intervals of a
 #'   Cronbach's alpha, a McDonald's omega, an ICC, an SEM and an SDC are not checked,
 #'   because their usual forms are asymmetric
 #' @param verbose If `TRUE` (the default), the function prints messages. Set it to
@@ -1091,6 +1094,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # so a blank becomes "unspecified" and V54 does not count it as a level.
   if ("omega_matrix" %in% colnames(x))
     x$omega_matrix <- .normalise_omega_matrix(x$omega_matrix, warn = FALSE)
+  # higher_is: "better" or "worse", NA for a blank or a label that cannot be read (named below)
+  if ("higher_is" %in% colnames(x))
+    x$higher_is <- .label_resolve(x$higher_is, .higher_is_map)$out
   # sem_basis the same way (idempotent, so the two SEM routes that read it again stay
   # silent). An unreadable label warns once, and only when the SEM is what is analysed.
   if ("sem_basis" %in% colnames(x))
@@ -1215,7 +1221,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       icc_agreement_se = icc_agreement_se,
                                       correct_inputs = correct_inputs,
                                       ancova_opts = flag_options[grep("^ancova_f_", names(flag_options))],
-                                      outcome_id = flag_options$outcome_id)
+                                      outcome_id = flag_options$outcome_id,
+                                      ci_asymmetry_max = if (is.null(flag_options$ci_asymmetry_max)) {
+                                        .default_flag_options()$ci_asymmetry_max
+                                      } else flag_options$ci_asymmetry_max)
   x <- validation$data
   # Under correct_inputs = FALSE an infinite input is kept in the data, for inspection, but no
   # route reads it: a mean of Inf gave es = Inf beside a finite SE, a Cronbach's alpha of -Inf

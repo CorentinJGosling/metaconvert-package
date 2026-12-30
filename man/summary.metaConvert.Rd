@@ -182,7 +182,7 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
    \code{se_event_floor} \tab \code{TRUE} \tab Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its number of events allows \cr
    \code{se_event_floor_margin}, \code{se_event_floor_min_events}, \code{se_event_floor_min_n} \tab 0.75, 10, 20 \tab Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check \cr
    \code{se_two_group_floor} \tab \code{TRUE} \tab Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow, also when another method gives the estimate of the row \cr
-   \code{se_two_group_floor_margin}, \code{se_two_group_floor_info} \tab 0.6, 0.8 \tab Shares of that smallest SE below which the row is flagged and below which it gets a note \cr
+   \code{se_two_group_floor_margin}, \code{se_two_group_floor_info} \tab 0.7, 0.8 \tab Shares of that smallest SE below which the row is flagged and below which it gets a note \cr
 }
 
 
@@ -409,7 +409,8 @@ limit of \code{r_row_range} or above, but possible at that sample size, is only 
    \code{outlier_min_deviation} \tab \code{NULL} \tab Smallest deviation from the median of the pool for an outlier (by default 1.0 for the SMDs and the log ratios, 0.3 for r, rp and rd, 0.5 for z, zp, and alpha, omega, icc and sem on their default scale, and none for the mean differences, nnt, prop, logvr and logcvr) \cr
    \code{se_outlier_min_ratio}, \code{se_ratio_extreme} \tab 3, 10 \tab Ratios to the median of the pool above which a standard error, relative to its sample size, is an outlier or an extreme one \cr
    \code{se_outlier_missing_n}, \code{se_missing_n_ratio} \tab \code{FALSE}, 5 \tab With \code{TRUE}, a row without a sample size is flagged when its standard error is more than \code{se_missing_n_ratio} times below the median (it is otherwise left out of the outlier checks) \cr
-   \code{sd_outlier_ratio}, \code{sd_outlier_smd} \tab 5, \code{FALSE} \tab Flags an SD at least \code{sd_outlier_ratio} times below the median of the pool, for md and mdw (and for the SMDs with \code{sd_outlier_smd = TRUE}) \cr
+   \code{sd_outlier_ratio}, \code{sd_outlier_smd} \tab 4, \code{FALSE} \tab Flags an SD at least \code{sd_outlier_ratio} times below the median of the other rows of the pool, for md and mdw (and for the SMDs with \code{sd_outlier_smd = TRUE}) \cr
+   \code{sd_instrument_se_ratio} \tab 3 \tab Same limit between the rows of one \code{instrument}, for an SD that the square root of its group size brings back to the others (see below) \cr
    \code{sd_cv_outlier}, \code{sd_cv_outlier_ratio} \tab \code{TRUE}, 3 \tab In a d or g pool, flags an SD at least \code{sd_cv_outlier_ratio} times below the median, both as it is and divided by its mean (see below) \cr
    \code{direction_conflict_min}, \code{direction_conflict_pct}, \code{direction_conflict_lone_pct} \tab 2, 10, 20 \tab Number of studies and shares of the pool for a pool with studies significant in both directions (see below) \cr
    \code{direction_conflict_info} \tab \code{TRUE} \tab With \code{FALSE}, only the minority side of such a pool is flagged (the majority side otherwise gets a note) \cr
@@ -417,7 +418,10 @@ limit of \code{r_row_range} or above, but possible at that sample size, is only 
    \code{minority_sign_min_rows} \tab 4 \tab Smallest number of rows with an estimate in the pool for that check \cr
    \code{minority_sign_max_share} \tab 0.25 \tab Largest share of the rows that the sign of the row can have \cr
    \code{minority_sign_size_ratio} \tab 1 \tab Smallest absolute effect of the row, as a multiple of the median absolute effect of the other sign \cr
-   \code{minority_sign_flip_min} \tab 2 \tab How much better the reversed row must agree with the other rows (see below) \cr
+   \code{minority_sign_flip_min}, \code{minority_sign_flip_clear} \tab 2, 6 \tab How much better the reversed row must agree with the other rows for a note, and for an alert whatever the conclusion of the pool (see below) \cr
+   \code{se_convention} \tab \code{TRUE} \tab Flags the SE of a d or g entered by the user that is below the convention the other rows of its pool share (see below) \cr
+   \code{se_convention_min_rows}, \code{se_convention_share}, \code{se_convention_gap} \tab 4, 0.7, 0.1 \tab Smallest pool, smallest share of the other rows that follow one convention, and smallest gap below it (a proportion) for that check \cr
+   \code{declared_direction} \tab \code{TRUE} \tab Compares the sign of each effect with the direction of its scale, given in the column \code{higher_is} (see below) \cr
    \code{sign_convention} \tab \code{TRUE} \tab Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) \cr
 }
 
@@ -426,8 +430,13 @@ Set \code{flag_group} when the sheet contains several outcomes or several meta-a
 \subsection{Standard deviations of the pool}{
 
 In an SMD pool, the SDs of three rows or more that share one \code{instrument} are
-compared with each other, whatever \code{sd_outlier_smd} says (\code{sd_outlier_ratio = Inf}
-switches this off).
+compared with each other, whatever \code{sd_outlier_smd} says. The SDs at the end point are
+compared together, and those of the mean changes together. Each one is read against the
+median of the others. It is flagged when it is \code{sd_outlier_ratio} times below it, or
+\code{sd_instrument_se_ratio} times when multiplying it by the square root of its group size
+gives back that median within a factor of 2, as for a standard error entered as an SD.
+Set both to \code{Inf} to switch this off. Name the score and not only the questionnaire, because
+a subscale and the total, or raw and T scores, have different SDs.
 
 \code{sd_cv_outlier} compares an SD both as it is and divided by its mean, because a
 standard error entered as an SD is too small both ways. An SD on another instrument
@@ -454,9 +463,40 @@ to them by more than \code{minority_sign_flip_min}, in squared standard deviatio
 prediction.
 
 The row is flagged when reversing it changes the conclusion of the pool of all the rows
-(its significance at 5\%, or the sign of a significant result), and it is noted
-otherwise. A row that the check of significant studies in opposite directions already
-flags gets no second message.
+(its significance at 5\%, or the sign of a significant result), or when it agrees better
+by more than \code{minority_sign_flip_clear} (6 makes the reversed sign 20 times as likely as the
+printed one). It is noted otherwise. A row that the check of significant studies in opposite
+directions already flags gets no second message.
+}
+
+\subsection{Direction of the scale}{
+
+The optional column \code{higher_is} says whether a higher score of the scale of the row is
+\code{"better"} or \code{"worse"} for the participants. In a pool, a positive effect must favour the
+same group in every row. The group that a row favours is read from its two means at the
+end point, or from the two changes, and compared with the sign of its effect. The rows
+that go the other way than most of the pool are flagged, and all of them when the pool is
+split evenly. An SMD below 0.05 is not read, nor an entered effect whose end point and
+change favour two different groups.
+
+This check finds an effect entered with the wrong sign and a scale of the other
+direction that was not reversed, whatever the size of the effect.
+}
+
+\subsection{Standard errors of the pool}{
+
+The SE of a row computed from its 2x2 table follows from its counts. A table with few
+events is therefore not an SE outlier, and it is an outlier for its effect only beyond
+three of its own SEs. An SE far above the others is only noted for a mean difference,
+which can be in another unit, and for every measure when it is more than
+\code{se_ratio_extreme} times the median of the pool but not an outlier of its quartiles.
+
+A review usually computes all its intervals with one formula, so the ratio of the SE of an
+entered d or g to the SE of two independent groups is nearly the same in all its rows. When
+a share \code{se_convention_share} of the other rows of the pool agree on it within 5\%, a row more
+than \code{se_convention_gap} below them is flagged, beyond the rounding of its interval. Its
+interval or its group sizes are not those of the analysis. A wider SE is not flagged,
+because clusters, dropouts and shared control groups give one.
 }
 
 \subsection{Sign conventions}{
@@ -503,6 +543,7 @@ the check of a row of the other sign.
 Pass these options to \code{\link[=convert_df]{convert_df()}}\tabular{lll}{
    Option \tab Default \tab Effect \cr
    \code{sd_ratio_max} \tab 10 \tab Largest ratio between the SDs of two arms \cr
+   \code{ci_asymmetry_max} \tab 20 \tab Largest asymmetry, in percent, of the interval of a mean, a mean difference, an SMD or a Fisher z (see below) \cr
    \code{sd_ratio_bl_ep_min} \tab 0.7 \tab Smallest ratio of the SD at baseline to the SD at the end point \cr
    \code{baseline_imbalance_max} \tab 0.30 \tab Largest standardized difference between the arms at baseline \cr
    \code{templated_min_match} \tab 3 \tab Number of values with decimals that a block of statistics identical in two studies must share to be flagged \cr
@@ -586,12 +627,35 @@ values with decimals and two significant digits. A total score and its only subs
 stay silent when you give them one label. Rows without a label are not read.
 
 Two studies with the same effect size and CI are flagged when their sample sizes
-differ by \code{identical_es_n_ratio} or more, or when they belong to one pool and the
-values have three decimals or more. In the second case a proportion, an odds ratio, a
-risk ratio, a risk difference or an NNT is only noted, because its interval follows
-from counts that can repeat.
+differ by \code{identical_es_n_ratio} or more, or when they belong to one pool where chance
+would give fewer than 0.01 such pair. This number follows from the rows of the pool, the
+spread of their estimates and intervals, and the decimals printed. In the second case a
+proportion, an odds ratio, a risk ratio, a risk difference or an NNT is only noted,
+because its interval follows from counts that can repeat, and so is an effect of 0.
 
 In the other cases they are only noted.
+
+Two reports of one trial share their numbers for a good reason. Give them the same value in
+the optional column \code{trial_id}, and they are not compared with each other.
+}
+
+\subsection{Asymmetric intervals}{
+
+A mean, a mean difference, an SMD and a Fisher z are usually in the middle of their
+interval. One that is not, by more than \code{ci_asymmetry_max} percent of the mean half-width
+and more than the rounding of the printed values allows, is flagged, because one of the
+three values may have been typed wrong. An interval cut at the lowest possible score, or computed
+on a log scale, is flagged too: its width does not give the right SE. On the other scales, the
+asymmetry is only noted, from the \code{max_asymmetry} of \code{\link[=convert_df]{convert_df()}}.
+}
+
+\subsection{Notes that are not errors}{
+
+These findings are only noted: one percentage that no count of its group size gives
+(several in one study are flagged), an SD of 0 beside a whole or half mean when nothing else
+on the row says that the group has a spread, a group of one
+participant without an SD, groups of very different sizes, and a mean change that differs
+from the pre/post means by less than twice the SE of the baseline mean and a tenth of its SD.
 }
 
 \subsection{Position of the scale mean}{

@@ -53,7 +53,8 @@ test_that("rows naming one instrument compare their raw SDs with each other", {
   d$instrument <- c("ABC irritability", "abc  Irritability", "Y", "ABC irritability", "Y", "Y")
   fl <- .sc_flags(d)
   psd <- sqrt((d$mean_sd_exp^2 + d$mean_sd_nexp^2) / 2)
-  med <- median(psd[c(1, 2, 4)])
+  # the median of the other rows of the instrument
+  med <- median(psd[c(2, 4)])
   expect_match(fl[1], paste0(
     "[UNUSUAL] SD outlier among the rows of instrument 'ABC irritability': spread = ",
     round(psd[1], 3), " is ", round(med / psd[1], 1), "x below their median (", round(med, 3),
@@ -61,7 +62,7 @@ test_that("rows naming one instrument compare their raw SDs with each other", {
     "deviation (from means_sd)"), fixed = TRUE)
   # read by the instrument rule only, not by the pool rule as well
   expect_equal(lengths(regmatches(fl[1], gregexpr("SD outlier", fl[1]))), 1)
-  # within one instrument a raw SD 5 times below is enough, whatever its CV
+  # within one instrument a raw SD 4 times below is enough, whatever its CV
   e <- data.frame(study_id = paste0("t", 1:3), n_exp = 40, n_nexp = 40, instrument = "CGI-I",
                   mean_exp = c(2.5, 3.1, 2.8), mean_sd_exp = c(0.2, 1.2, 1.1),
                   mean_nexp = c(3.3, 3.6, 3.4), mean_sd_nexp = c(0.2, 1.3, 1.0))

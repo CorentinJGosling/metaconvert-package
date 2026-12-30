@@ -129,7 +129,8 @@
                omega_matrix = list(map = .omega_matrix_map, digits = FALSE),
                omega_estimator = list(map = .omega_estimator_map, digits = FALSE),
                sem_basis = list(map = .sem_basis_map, digits = FALSE),
-               scale_metric = list(map = .scale_metric_map, digits = TRUE))
+               scale_metric = list(map = .scale_metric_map, digits = TRUE),
+               higher_is = list(map = .higher_is_map, digits = FALSE))
   out <- list()
   for (nm in names(tabs)) {
     if (!nm %in% colnames(x)) next
@@ -138,6 +139,16 @@
   }
   out
 }
+
+#' Whether a higher score is "better" or "worse" for the participants ('higher_is')
+#'
+#' Read by .flag_declared_direction() only: no estimate changes with it.
+#' @noRd
+.higher_is_map <- c(
+  better = "better", good = "better", best = "better", improvement = "better", improved = "better",
+  higherisbetter = "better", higherbetter = "better", mieux = "better", meilleur = "better",
+  worse = "worse", bad = "worse", worst = "worse", worsening = "worse", deterioration = "worse",
+  higherisworse = "worse", higherworse = "worse", pire = "worse")
 
 #' Synonyms of the metric the reported scale mean is on (V44's floor position)
 #'

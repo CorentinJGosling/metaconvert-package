@@ -230,7 +230,7 @@
 #' | `se_event_floor` | `TRUE` | Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its number of events allows |
 #' | `se_event_floor_margin`, `se_event_floor_min_events`, `se_event_floor_min_n` | 0.75, 10, 20 | Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check |
 #' | `se_two_group_floor` | `TRUE` | Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow, also when another method gives the estimate of the row |
-#' | `se_two_group_floor_margin`, `se_two_group_floor_info` | 0.6, 0.8 | Shares of that smallest SE below which the row is flagged and below which it gets a note |
+#' | `se_two_group_floor_margin`, `se_two_group_floor_info` | 0.7, 0.8 | Shares of that smallest SE below which the row is flagged and below which it gets a note |
 #'
 #' To check the interval printed beside a d or g without using the value itself, enter
 #' both in the `user_*_crude` columns and call [convert_df()] with
@@ -445,7 +445,8 @@
 #' | `outlier_min_deviation` | `NULL` | Smallest deviation from the median of the pool for an outlier (by default 1.0 for the SMDs and the log ratios, 0.3 for r, rp and rd, 0.5 for z, zp, and alpha, omega, icc and sem on their default scale, and none for the mean differences, nnt, prop, logvr and logcvr) |
 #' | `se_outlier_min_ratio`, `se_ratio_extreme` | 3, 10 | Ratios to the median of the pool above which a standard error, relative to its sample size, is an outlier or an extreme one |
 #' | `se_outlier_missing_n`, `se_missing_n_ratio` | `FALSE`, 5 | With `TRUE`, a row without a sample size is flagged when its standard error is more than `se_missing_n_ratio` times below the median (it is otherwise left out of the outlier checks) |
-#' | `sd_outlier_ratio`, `sd_outlier_smd` | 5, `FALSE` | Flags an SD at least `sd_outlier_ratio` times below the median of the pool, for md and mdw (and for the SMDs with `sd_outlier_smd = TRUE`) |
+#' | `sd_outlier_ratio`, `sd_outlier_smd` | 4, `FALSE` | Flags an SD at least `sd_outlier_ratio` times below the median of the other rows of the pool, for md and mdw (and for the SMDs with `sd_outlier_smd = TRUE`) |
+#' | `sd_instrument_se_ratio` | 3 | Same limit between the rows of one `instrument`, for an SD that the square root of its group size brings back to the others (see below) |
 #' | `sd_cv_outlier`, `sd_cv_outlier_ratio` | `TRUE`, 3 | In a d or g pool, flags an SD at least `sd_cv_outlier_ratio` times below the median, both as it is and divided by its mean (see below) |
 #' | `direction_conflict_min`, `direction_conflict_pct`, `direction_conflict_lone_pct` | 2, 10, 20 | Number of studies and shares of the pool for a pool with studies significant in both directions (see below) |
 #' | `direction_conflict_info` | `TRUE` | With `FALSE`, only the minority side of such a pool is flagged (the majority side otherwise gets a note) |
@@ -453,7 +454,10 @@
 #' | `minority_sign_min_rows` | 4 | Smallest number of rows with an estimate in the pool for that check |
 #' | `minority_sign_max_share` | 0.25 | Largest share of the rows that the sign of the row can have |
 #' | `minority_sign_size_ratio` | 1 | Smallest absolute effect of the row, as a multiple of the median absolute effect of the other sign |
-#' | `minority_sign_flip_min` | 2 | How much better the reversed row must agree with the other rows (see below) |
+#' | `minority_sign_flip_min`, `minority_sign_flip_clear` | 2, 6 | How much better the reversed row must agree with the other rows for a note, and for an alert whatever the conclusion of the pool (see below) |
+#' | `se_convention` | `TRUE` | Flags the SE of a d or g entered by the user that is below the convention the other rows of its pool share (see below) |
+#' | `se_convention_min_rows`, `se_convention_share`, `se_convention_gap` | 4, 0.7, 0.1 | Smallest pool, smallest share of the other rows that follow one convention, and smallest gap below it (a proportion) for that check |
+#' | `declared_direction` | `TRUE` | Compares the sign of each effect with the direction of its scale, given in the column `higher_is` (see below) |
 #' | `sign_convention` | `TRUE` | Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) |
 #'
 #' Set `flag_group` when the sheet contains several outcomes or several meta-analyses.
@@ -461,8 +465,13 @@
 #' #### Standard deviations of the pool
 #'
 #' In an SMD pool, the SDs of three rows or more that share one `instrument` are
-#' compared with each other, whatever `sd_outlier_smd` says (`sd_outlier_ratio = Inf`
-#' switches this off).
+#' compared with each other, whatever `sd_outlier_smd` says. The SDs at the end point are
+#' compared together, and those of the mean changes together. Each one is read against the
+#' median of the others. It is flagged when it is `sd_outlier_ratio` times below it, or
+#' `sd_instrument_se_ratio` times when multiplying it by the square root of its group size
+#' gives back that median within a factor of 2, as for a standard error entered as an SD.
+#' Set both to `Inf` to switch this off. Name the score and not only the questionnaire, because
+#' a subscale and the total, or raw and T scores, have different SDs.
 #'
 #' `sd_cv_outlier` compares an SD both as it is and divided by its mean, because a
 #' standard error entered as an SD is too small both ways. An SD on another instrument
@@ -487,9 +496,38 @@
 #' prediction.
 #'
 #' The row is flagged when reversing it changes the conclusion of the pool of all the rows
-#' (its significance at 5%, or the sign of a significant result), and it is noted
-#' otherwise. A row that the check of significant studies in opposite directions already
-#' flags gets no second message.
+#' (its significance at 5%, or the sign of a significant result), or when it agrees better
+#' by more than `minority_sign_flip_clear` (6 makes the reversed sign 20 times as likely as the
+#' printed one). It is noted otherwise. A row that the check of significant studies in opposite
+#' directions already flags gets no second message.
+#'
+#' #### Direction of the scale
+#'
+#' The optional column `higher_is` says whether a higher score of the scale of the row is
+#' `"better"` or `"worse"` for the participants. In a pool, a positive effect must favour the
+#' same group in every row. The group that a row favours is read from its two means at the
+#' end point, or from the two changes, and compared with the sign of its effect. The rows
+#' that go the other way than most of the pool are flagged, and all of them when the pool is
+#' split evenly. An SMD below 0.05 is not read, nor an entered effect whose end point and
+#' change favour two different groups.
+#'
+#' This check finds an effect entered with the wrong sign and a scale of the other
+#' direction that was not reversed, whatever the size of the effect.
+#'
+#' #### Standard errors of the pool
+#'
+#' The SE of a row computed from its 2x2 table follows from its counts. A table with few
+#' events is therefore not an SE outlier, and it is an outlier for its effect only beyond
+#' three of its own SEs. An SE far above the others is only noted for a mean difference,
+#' which can be in another unit, and for every measure when it is more than
+#' `se_ratio_extreme` times the median of the pool but not an outlier of its quartiles.
+#'
+#' A review usually computes all its intervals with one formula, so the ratio of the SE of an
+#' entered d or g to the SE of two independent groups is nearly the same in all its rows. When
+#' a share `se_convention_share` of the other rows of the pool agree on it within 5%, a row more
+#' than `se_convention_gap` below them is flagged, beyond the rounding of its interval. Its
+#' interval or its group sizes are not those of the analysis. A wider SE is not flagged,
+#' because clusters, dropouts and shared control groups give one.
 #'
 #' #### Sign conventions
 #'
@@ -533,6 +571,7 @@
 #' | Option | Default | Effect |
 #' |---|---|---|
 #' | `sd_ratio_max` | 10 | Largest ratio between the SDs of two arms |
+#' | `ci_asymmetry_max` | 20 | Largest asymmetry, in percent, of the interval of a mean, a mean difference, an SMD or a Fisher z (see below) |
 #' | `sd_ratio_bl_ep_min` | 0.7 | Smallest ratio of the SD at baseline to the SD at the end point |
 #' | `baseline_imbalance_max` | 0.30 | Largest standardized difference between the arms at baseline |
 #' | `templated_min_match` | 3 | Number of values with decimals that a block of statistics identical in two studies must share to be flagged |
@@ -613,12 +652,33 @@
 #' stay silent when you give them one label. Rows without a label are not read.
 #'
 #' Two studies with the same effect size and CI are flagged when their sample sizes
-#' differ by `identical_es_n_ratio` or more, or when they belong to one pool and the
-#' values have three decimals or more. In the second case a proportion, an odds ratio, a
-#' risk ratio, a risk difference or an NNT is only noted, because its interval follows
-#' from counts that can repeat.
+#' differ by `identical_es_n_ratio` or more, or when they belong to one pool where chance
+#' would give fewer than 0.01 such pair. This number follows from the rows of the pool, the
+#' spread of their estimates and intervals, and the decimals printed. In the second case a
+#' proportion, an odds ratio, a risk ratio, a risk difference or an NNT is only noted,
+#' because its interval follows from counts that can repeat, and so is an effect of 0.
 #'
 #' In the other cases they are only noted.
+#'
+#' Two reports of one trial share their numbers for a good reason. Give them the same value in
+#' the optional column `trial_id`, and they are not compared with each other.
+#'
+#' #### Asymmetric intervals
+#'
+#' A mean, a mean difference, an SMD and a Fisher z are usually in the middle of their
+#' interval. One that is not, by more than `ci_asymmetry_max` percent of the mean half-width
+#' and more than the rounding of the printed values allows, is flagged, because one of the
+#' three values may have been typed wrong. An interval cut at the lowest possible score, or computed
+#' on a log scale, is flagged too: its width does not give the right SE. On the other scales, the
+#' asymmetry is only noted, from the `max_asymmetry` of [convert_df()].
+#'
+#' #### Notes that are not errors
+#'
+#' These findings are only noted: one percentage that no count of its group size gives
+#' (several in one study are flagged), an SD of 0 beside a whole or half mean when nothing else
+#' on the row says that the group has a spread, a group of one
+#' participant without an SD, groups of very different sizes, and a mean change that differs
+#' from the pre/post means by less than twice the SE of the baseline mean and a tenth of its SD.
 #'
 #' #### Position of the scale mean
 #'
@@ -1305,10 +1365,13 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
     info_vals <- info_vals[!is.na(info_vals) & info_vals != ""]
     method_freq <- sort(table(info_vals), decreasing = TRUE)
 
-    n_flags <- 0
+    n_flags <- c(alerts = 0L, notes = 0L)
     if (flags_col %in% colnames(res)) {
       flag_vals <- res[[flags_col]]
-      n_flags <- sum(!is.na(flag_vals) & nchar(flag_vals) > 0)
+      flag_vals[is.na(flag_vals)] <- ""
+      # an alert asks for a check of the row, a note ([INFO]) does not
+      n_alerts <- sum(grepl("\\[(INVALID|DISCORDANT|UNUSUAL)\\]", flag_vals))
+      n_flags <- c(alerts = n_alerts, notes = sum(nzchar(flag_vals)) - n_alerts)
     }
 
     # the input row (row_id), not the position in res: the route view and the
@@ -1321,6 +1384,12 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
          missing_rows = missing_rows)
   }
 
+  .say_flags <- function(k) {
+    if (sum(k) > 0) {
+      message(k[["alerts"]], " row(s) with an alert, ", k[["notes"]], " with notes only",
+              if (k[["alerts"]] > 0) " (review_flags() lists the rows to check)" else "")
+    }
+  }
   is_wide_split <- split_adjusted == TRUE & format == "wide" & main_es == TRUE
 
   if (is_wide_split) {
@@ -1339,7 +1408,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
         message("  ", format(names(top)[i], width = 25), " ", top[i])
       }
     }
-    if (info_crude$n_flags > 0) message(info_crude$n_flags, " row(s) with quality flags")
+    .say_flags(info_crude$n_flags)
     if (length(info_crude$missing_rows) > 0 && length(info_crude$missing_rows) <= 10) {
       message("Missing ES in input rows: ", paste(info_crude$missing_rows, collapse = ", "))
     } else if (length(info_crude$missing_rows) > 10) {
@@ -1356,7 +1425,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
           message("  ", format(names(top)[i], width = 25), " ", top[i])
         }
       }
-      if (info_adj$n_flags > 0) message(info_adj$n_flags, " row(s) with quality flags")
+      .say_flags(info_adj$n_flags)
     }
   } else {
     info <- .summary_for_suffix(res, "")
@@ -1384,7 +1453,7 @@ summary.metaConvert <- function(object, digits = 3, flags = TRUE, flag_options =
           message("  ", format(names(top)[i], width = 25), " ", top[i])
         }
       }
-      if (info$n_flags > 0) message(info$n_flags, " row(s) with quality flags")
+      .say_flags(info$n_flags)
       if (length(info$missing_rows) > 0 && length(info$missing_rows) <= 10) {
         message("Missing ES in input rows: ", paste(info$missing_rows, collapse = ", "))
       } else if (length(info$missing_rows) > 10) {

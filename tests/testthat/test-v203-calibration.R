@@ -413,10 +413,12 @@ test_that("M: a row of the minority sign that agrees better with the pool revers
                               "\\[-0\\.149, -0\\.109\\] \\(p < 0\\.001\\) to 0\\.130 \\[0\\.110, 0\\.149\\] \\(p < 0\\.001\\)")))
 })
 
-test_that("M: a note where reversing the row leaves the conclusion of the pool as it is", {
+test_that("M: a note where reversing the row leaves the conclusion of the pool as it is, an alert beyond 'minority_sign_flip_clear'", {
   d <- data.frame(study_id = paste0("s", 1:13), cohen_d = c(rep(c(0.5, 0.45, 0.55, 0.6), 3), -0.6),
                   n_exp = 200, n_nexp = 200)
-  r <- .cal_run(d, "g")
+  # reversed, the row agrees far better (10.57 against 0.71): an alert since 2026-12-30, a note with a higher limit
+  expect_true(.cal_has(.cal_run(d, "g")$fl[[13]], "^\\[UNUSUAL\\] Sign opposite to most of the pool: g = -0\\.599"))
+  r <- .cal_run(d, "g", flag_options = list(minority_sign_flip_clear = Inf))
   expect_true(.cal_has(r$fl[[13]], paste0("^\\[INFO\\] Sign opposite to most of the pool: g = -0\\.599, while 12 of the 13 ",
                                           "rows with an estimate are positive.*Reversing it does not change the conclusion ",
                                           "of the pool, 0\\.438 \\[0\\.266, 0\\.609\\] \\(p < 0\\.001\\): an opposite effect is ",

@@ -85,6 +85,8 @@
 #' completers beside the baseline mean of all participants assessed at baseline gives (under
 #' missingness completely at random their baseline means differ by an SD of
 #' s0 sqrt(1 / n_c - 1 / N)), and is [UNUSUAL] with that sentence; a larger gap is [DISCORDANT].
+#' A small gap that is also under a tenth of the baseline SD is a note ([INFO]): it moves an SMD by
+#' less than 0.1, and is what a few dropouts or a least-squares mean give.
 #' Without the SE (`se0` NA) [DISCORDANT]. "Assessed at baseline" and not "randomised" (aD-03 of
 #' the verification of the seventh round, the maintainer's answer of 2026-11-28): the sentence is
 #' also given under mdw, where most studies have one group and no randomisation.
@@ -92,14 +94,16 @@
 #' @param group NULL, "exp" or "nexp"
 #' @param se0 the SE of the group's baseline mean, s0 / sqrt(n) with the SD and the size the route
 #'   reads (NA when unknown)
+#' @param sd0 the group's baseline SD, s0 (NA when unknown)
 #' @param gap the gap the rule read (.change_off_means(): magnitudes or signed values); |chg - D|
 #'   by default
 #' @noRd
-.change_off_means_msg <- function(chg, D, group = NULL, se0 = NA_real_, gap = NULL) {
+.change_off_means_msg <- function(chg, D, group = NULL, se0 = NA_real_, gap = NULL, sd0 = NA_real_) {
   num <- function(v) format(round(v, 3), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
   if (is.null(gap)) gap <- abs(chg - D)
   small <- length(se0) == 1L && is.finite(se0) && se0 > 0 && is.finite(gap) && gap < 2 * se0
-  paste0(if (small) "[UNUSUAL] " else "[DISCORDANT] ",
+  slight <- small && length(sd0) == 1L && is.finite(sd0) && gap < 0.1 * sd0
+  paste0(if (slight) "[INFO] " else if (small) "[UNUSUAL] " else "[DISCORDANT] ",
          "Mean change differs from the pre/post means: ", num(chg), " against ", num(D),
          if (is.null(group)) "" else if (identical(group, "exp")) " (exposed group)" else " (non-exposed group)",
          # (or a change estimated by a model, a least-squares mean, beside the observed means: the
@@ -119,10 +123,12 @@
 #' @param cs the result of `.within_change_stats()` for these rows and this group
 #' @param mean_pre,mean_post,mean_change the group's pre/post means and entered change, as printed
 #' @param arm "exp" or "nexp"
-#' @param se0 the SE of the group's baseline mean, s0 / sqrt(n), with the SD and the size the routes read
+#' @param se0,sd0 the SE of the group's baseline mean, s0 / sqrt(n), with the SD and the size the routes
+#'   read, and that SD
 #' @return a character vector, one element per row
 #' @noRd
-.change_off_msgs <- function(cs, mean_pre, mean_post, mean_change, arm, se0) {
+.change_off_msgs <- function(cs, mean_pre, mean_post, mean_change, arm, se0,
+                             sd0 = rep(NA_real_, length(mean_pre))) {
   out <- rep(NA_character_, length(mean_pre))
   if (is.null(cs$same_chg)) return(out)
   d_pp <- mean_post - mean_pre
@@ -130,7 +136,7 @@
     # the severity reads the gap the rule read (the magnitudes) against twice the SE of the
     # group's baseline mean (bD-05)
     out[h] <- .change_off_means_msg(mean_change[h], d_pp[h], arm, se0 = se0[h],
-                                    gap = abs(abs(mean_change[h]) - abs(d_pp[h])))
+                                    gap = abs(abs(mean_change[h]) - abs(d_pp[h])), sd0 = sd0[h])
   }
   out
 }
@@ -1269,6 +1275,8 @@
 #' @return v_flags without the repeated messages
 #' @noRd
 .drop_named_change_sign <- function(v_flags, others) {
+  # a note does not replace the message on the sign, which is an alert
+  others <- others[!startsWith(others, "[INFO]")]
   if (!length(v_flags) || !length(others)) return(v_flags)
   named <- regmatches(others, regexec("Mean change differs from the pre/post means: (-?[0-9.]+) against ",
                                       others))

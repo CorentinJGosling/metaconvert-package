@@ -161,10 +161,10 @@ test_that("yG-03: the guidance reads a group of one participant under both texts
   m1 <- iv_of(q(convert_df(x1, measure = "d", verbose = FALSE)))
   m2 <- iv_of(q(convert_df(x2, measure = "d", verbose = FALSE)))
   expect_true(any(grepl("^\\[INVALID\\] n_exp = 1: the SD of a single participant", m1)))
-  expect_true(any(grepl("^\\[UNUSUAL\\] n_exp = 1: a group of a single participant", m2)))
+  expect_true(any(grepl("^\\[INFO\\] n_exp = 1: a group of a single participant", m2)))
   expect_identical(.v16_one_arms(m1), "exp")
   expect_identical(.v16_one_arms(m2), "exp")
-  expect_identical(.v16_one_arms(c("[UNUSUAL] n_nexp = 1: a group of a single participant - verify")), "nexp")
+  expect_identical(.v16_one_arms(c("[INFO] n_nexp = 1: a group of a single participant - verify")), "nexp")
   expect_identical(.v16_one_arms(c("[INVALID] n_exp = 0", NA)), character(0))
 })
 

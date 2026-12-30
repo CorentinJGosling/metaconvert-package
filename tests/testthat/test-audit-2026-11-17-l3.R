@@ -301,7 +301,7 @@ test_that("gC-03: the message on a group of one names the input only, true on ev
   expect_equal(sm$se_crude, 2 * sqrt(1 + 1 / 25), tolerance = 1e-6)
   # (lot 3 of 2.0.2, answer A: the pooled SD is no dispersion of the group of one, and the route reads
   # it whole, so the note on the size of the group)
-  expect_match(sm$flags_crude, "[UNUSUAL] n_exp = 1: a group of a single participant - verify the group size", fixed = TRUE)
+  expect_match(sm$flags_crude, "[INFO] n_exp = 1: a group of a single participant - verify the group size", fixed = TRUE)
   expect_false(grepl("has no standard error", sm$flags_crude, fixed = TRUE))
   expect_false(grepl("standardized by the SD of the other group", .l3_sum(.l3_cv(d1, "d"))$flags_crude, fixed = TRUE))
   # 1 / 1 beside a pooled SD: d = 2 / 2, no "no SMD" claimed
@@ -363,11 +363,11 @@ test_that("Q-L2-1 (gE-07): an SD of 0 beside equal quartiles or an equal range o
   expect_false(any(grepl("Zero SD", s$flags_crude[1:2], fixed = TRUE)))
   # without them, or beside quartiles that differ, the SD of 0 stays refused
   expect_true(all(is.na(s$es_crude[3:4])))
-  expect_true(all(grepl("[INVALID] Zero SD: 'mean_sd_exp' = 0", s$flags_crude[3:4], fixed = TRUE)))
+  expect_true(all(grepl("Zero SD: 'mean_sd_exp' = 0", s$flags_crude[3:4], fixed = TRUE)))
   # another SD column of 0 stays refused too, quartiles or not
   ch <- data.frame(study_id = "c", n_exp = 20, n_nexp = 30, mean_change_exp = 2, mean_change_sd_exp = 0,
                    mean_change_nexp = 1, mean_change_sd_nexp = 1.5, q1_exp = 0, q3_exp = 0)
-  expect_match(.l3_sum(.l3_cv(ch, "g"))$flags_crude, "[INVALID] Zero SD: 'mean_change_sd_exp' = 0", fixed = TRUE)
+  expect_match(.l3_sum(.l3_cv(ch, "g"))$flags_crude, "[INFO] Zero SD: 'mean_change_sd_exp' = 0", fixed = TRUE)
   # (the row of gE-07 itself, the group converted by pool_arms(split), is pinned by L2's file)
 })
 

@@ -142,7 +142,7 @@ test_that("hE-09: the message on a group of one says what the endpoint row becom
   # depends on the route and was false on the pooled-SD and Glass routes; lot 3 of 2.0.2, yG-04 and
   # the maintainer's answer A of 2026-12-02: the SD sentence only beside a dispersion or a paired
   # statistic of the group, so a mean alone gives the note on a group of one participant)
-  expect_match(iv, "[UNUSUAL] n_exp = 1: a group of a single participant - verify the group size", fixed = TRUE)
+  expect_match(iv, "[INFO] n_exp = 1: a group of a single participant - verify the group size", fixed = TRUE)
   expect_false(grepl("has no standard error", iv, fixed = TRUE))
   # the SMD of such a row (an SD typed for the single participant has weight n - 1 = 0): (10 - 8) / 2.5
   d$mean_sd_exp <- 7
@@ -170,7 +170,7 @@ test_that("hE-09 (K6 handoff 3): with two groups of one participant the message 
   s1 <- .k3_sum(d1, "d")
   expect_equal(s1$es_crude, 0.8, tolerance = 1e-10)
   # (lot 3 of 2.0.2, answer A: no dispersion of the group of one on the row, so the note on its size)
-  expect_match(s1$flags_crude, "[UNUSUAL] n_exp = 1: a group of a single participant", fixed = TRUE)
+  expect_match(s1$flags_crude, "[INFO] n_exp = 1: a group of a single participant", fixed = TRUE)
 })
 
 test_that("hG-05: a reliability coefficient of 1 entered with its standard error has only the message on the value 1", {

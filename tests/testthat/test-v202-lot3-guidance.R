@@ -141,9 +141,9 @@ test_that("yE-01: an [UNUSUAL] that keeps the data is no cause, and V24 cites th
   v68 <- "[UNUSUAL] Range/IQR ratio implausible: ('max_exp' - 'min_exp') / ('q3_exp' - 'q1_exp') = 44.20 (expected ~2.4 for n = 12, accepted up to 25.04). Possible misplaced decimal in the minimum or the maximum, or a very skewed score"
   expect_true(is.na(cc(cols, v68)))
   # the two facts of the input written for this, kept
-  v16 <- "[UNUSUAL] n_exp = 1: a group of a single participant - verify the group size"
+  v16 <- "[INFO] n_exp = 1: a group of a single participant - verify the group size"
   expect_identical(cc(cols, v16), v16)
-  pr <- "[UNUSUAL] Proportion not achievable for any integer count: 'prop_cases_nexp' = 0.25 with n_nexp = 2 (nearest achievable: 1/2 = 0.5). x"
+  pr <- "[INFO] Proportion not achievable for any integer count: 'prop_cases_nexp' = 0.25 with n_nexp = 2 (nearest achievable: 1/2 = 0.5). x"
   expect_identical(cc("prop_cases_nexp", pr), pr)
   v24 <- "[INVALID] Non-monotonic quantile summary for 'exp' (need min<=Q1<=median<=Q3<=max): Q3 (50) < median (70)"
   expect_identical(cc(cols, c(v68, v24)), v24)
@@ -191,7 +191,7 @@ test_that("yD-01: the record reads why the route gives the mean difference no st
 test_that("yG-04: V16 writes the SD sentence only beside a value whose calculation reads the SD of the group", {
   iv <- function(d) attr(suppressWarnings(suppressMessages(convert_df(d, measure = "d"))), "input_validation")[1]
   base <- list(study_id = "a", n_exp = 1, n_nexp = 30)
-  unusual <- "[UNUSUAL] n_exp = 1: a group of a single participant"
+  unusual <- "[INFO] n_exp = 1: a group of a single participant"
   invalid <- "[INVALID] n_exp = 1: the SD of a single participant"
   rows <- list(
     "z + medians" = c(base, mann_whitney_z = 1.2, med_exp = 10, med_nexp = 8),

@@ -1,4 +1,4 @@
-# Three checks between the rows of a pool, from the calibration of metaDETECT on the
+# Five checks between the rows of a pool, from the calibration of metaDETECT on the
 # EBIACT umbrella review (decided by the maintainer for 2.0.3 on 2026-12-12; prototypes in
 # audit/2026-12-10-calibration-ebiact/scripts/etape6/, 42_convention.R, 43_cases_vides.R and
 # 50_m_signe_retourne.R; the lot in audit/2026-12-08-v203-cran/lot_cal/):
@@ -16,8 +16,10 @@
 #      sizes;
 #   M  the minority sign of a pool, at two levels: a row whose sign is that of at most a quarter
 #      of its pool, as large as the majority, and which agrees clearly better with the other
-#      rows once reversed is flagged when reversing it changes the conclusion of the pool
-#      ([UNUSUAL]), noted otherwise ([INFO]).
+#      rows once reversed is flagged when reversing it changes the conclusion of the pool, or when
+#      it agrees much better ([UNUSUAL]), noted otherwise ([INFO]);
+#   PC the SE of an entered d or g below the convention that the other rows of its pool share;
+#   O  the direction of the scale declared in 'higher_is', against the sign of each effect.
 #
 # Each is read by .flag_es_quality(), on the comparison representatives, pool by pool
 # (flag_group, and the estimation scope under format_adjusted = "long"), under enable_cross_row.
@@ -128,7 +130,8 @@
 #' and se(mu) the DerSimonian-Laird pool of the other rows, zf the same for -y, and the row is kept
 #' when z^2 - zf^2 > `minority_sign_flip_min` (its reversed sign agrees clearly better with the other
 #' rows). [UNUSUAL] when reversing it changes the conclusion of the pool, sign(mu) x (p < 0.05) of
-#' the DerSimonian-Laird pool of all these rows; [INFO] otherwise (50_m_signe_retourne.R, the
+#' the DerSimonian-Laird pool of all these rows, or when z^2 - zf^2 > `minority_sign_flip_clear`;
+#' [INFO] otherwise (50_m_signe_retourne.R, the
 #' definition of the coordination, question 9 of the maintainer).
 #' @param es,se effect (natural scale under `exp` for a ratio) and SE of the rows of the pool
 #' @param skip TRUE for a row neither read nor designated (an effect and SE of a table without any
@@ -198,6 +201,7 @@
     y2[match(r, p_rows)] <- -y[r]
     flip <- .dl_pool(y2, v[p_rows])
     changed <- !identical(conc(full), conc(flip))
+    clear <- dd > opts$minority_sign_flip_clear
     msuf <- if (!is.null(info_used) && length(info_used) >= r) .method_suffix(info_used[r]) else ""
     head <- paste0("Sign opposite to most of the pool: ", lab, " = ", f3(shown(y[r])), ", while ",
                    n_maj, " of the ", k, " rows with an estimate are ", side_maj,
@@ -208,7 +212,7 @@
              pool_txt(full), " to ", pool_txt(flip),
              ": check the direction of this row (the groups, the scale or the sign of the value)", msuf)
     } else {
-      paste0("[INFO] ", head, ". Reversing it does not change the conclusion of the pool, ",
+      paste0(if (clear) "[UNUSUAL] " else "[INFO] ", head, ". Reversing it does not change the conclusion of the pool, ",
              pool_txt(full), ": an opposite effect is possible, but check the direction of this row", msuf)
     }
   }
@@ -387,4 +391,103 @@
     }
   }
   out
+}
+
+#' PC: an SE below the convention of its pool
+#'
+#' The SE of a d or g of two independent groups follows from the group sizes and the effect,
+#' sqrt(1 / n1 + 1 / n2 + es^2 / (2 (n1 + n2))). A review applies one formula to all its rows, so the
+#' ratio of the entered SE to this value is nearly constant in its forest plot (1 for a pooled SD, a
+#' little less with Hedges' correction, 0.6 or so for changes at an assumed correlation). A row whose
+#' ratio is clearly below that of the others has an interval, or group sizes, that are not those of
+#' the analysis: typically group sizes smaller than those the interval was computed on, or the
+#' sizes of another comparison. The side above is not read: clustered trials,
+#' shared control groups and dropouts widen an interval for good reasons (5 wrong values for 35
+#' correct ones on the bench).
+#'
+#' The median and the share are those of the other rows of the pool. A row is close to the median
+#' within 5%, or within what the rounding of its interval gives.
+#' @param es,se the effects and SEs of the rows of the pool (comparison representatives)
+#' @param n1,n2 the group sizes
+#' @param read TRUE for the rows whose d or g the user entered in the crude scope
+#' @param unit the unit of the printed interval on the SE scale (NA: the rounding is not known)
+#' @param quiet TRUE for a row another check of the SE already flags
+#' @return list of character vectors, one per row
+#' @noRd
+.flag_se_convention <- function(es, se, n1, n2, read, unit, opts, measure, quiet = NULL,
+                                info_used = NULL) {
+  n <- length(es)
+  flags <- vector("list", n)
+  for (i in seq_len(n)) flags[[i]] <- character(0)
+  if (!isTRUE(opts$enable_cross_row) || !isTRUE(opts$se_convention) || !n) return(flags)
+  if (!length(measure) || !measure %in% c("d", "g") || is.null(read)) return(flags)
+  ok <- which(read %in% TRUE & is.finite(es) & is.finite(se) & se > 0 &
+                is.finite(n1) & is.finite(n2) & n1 > 1 & n2 > 1)
+  if (length(ok) < opts$se_convention_min_rows) return(flags)
+  th <- sqrt(1 / n1 + 1 / n2 + es^2 / (2 * (n1 + n2)))
+  lr <- log(se / th)
+  tol <- ifelse(is.finite(unit), unit / se, 0)
+  for (i in ok) {
+    if (length(quiet) >= i && isTRUE(quiet[i])) next
+    o <- setdiff(ok, i)
+    med <- stats::median(lr[o])
+    close <- abs(lr[o] - med) < pmax(0.05, 2 * tol[o])
+    if (mean(close) < opts$se_convention_share) next
+    if (!(lr[i] - med < log(1 - opts$se_convention_gap) - 2 * tol[i])) next
+    msuf <- if (!is.null(info_used) && length(info_used) >= i) .method_suffix(info_used[i]) else ""
+    flags[[i]] <- paste0(
+      "[UNUSUAL] SE below that of the other rows of the pool: SE = ", signif(se[i], 3), " is ",
+      sprintf("%.2f", exp(lr[i])), " times the SE of two independent groups of ", format(n1[i], trim = TRUE),
+      " and ", format(n2[i], trim = TRUE), ", while ", sum(close), " of the ", length(o),
+      " other rows are near ", sprintf("%.2f", exp(med)), " times theirs. One formula usually gives ",
+      "all the intervals of a pool: check the interval and the group sizes of this row", msuf)
+  }
+  flags
+}
+
+#' O: the direction of the scale declared in 'higher_is' against the sign of each effect
+#'
+#' 'higher_is' says whether a higher score of the row's scale is "better" or "worse" for the
+#' participants. In a pool, every effect has to point the same way: either a positive one always
+#' favours the exposed group, or it never does. The way a row points is the sign of its effect
+#' times the sign of the difference it comes from (the means at the end point, or the changes),
+#' times 1 for "better" and -1 for "worse". The rows of the minority way are flagged, and all the
+#' rows when the pool is split evenly.
+#' @param es the effects of the rows of the pool (analysis scale)
+#' @param dif the difference of the two groups each effect comes from, exposed minus non-exposed (NA
+#'   when unknown, or when the end point and the change disagree)
+#' @param higher "better", "worse" or NA
+#' @return list of character vectors, one per row
+#' @noRd
+.flag_declared_direction <- function(es, dif, higher, opts, measure, exp = FALSE, info_used = NULL) {
+  n <- length(es)
+  flags <- vector("list", n)
+  for (i in seq_len(n)) flags[[i]] <- character(0)
+  if (!isTRUE(opts$enable_cross_row) || !isTRUE(opts$declared_direction) || !n || is.null(higher)) return(flags)
+  if (!length(measure) || !measure %in% c("d", "g", "md", "r", "z", "logor")) return(flags)
+  y <- if (isTRUE(exp) && identical(measure, "logor")) suppressWarnings(log(es)) else es
+  # an effect close to 0 can have the sign of its rounding or of its adjustment (not known for a
+  # mean difference, in the units of its outcome)
+  small <- switch(measure, "d" = , "g" = 0.05, "logor" = 0.09, "r" = , "z" = 0.025, 0)
+  way <- sign(y) * sign(dif) * ifelse(higher %in% "better", 1, ifelse(higher %in% "worse", -1, NA))
+  ok <- which(is.finite(way) & way != 0 & abs(y) >= small)
+  up <- ok[way[ok] > 0]; dn <- ok[way[ok] < 0]
+  if (!length(up) || !length(dn)) return(flags)
+  tie <- length(up) == length(dn)
+  bad <- if (tie) ok else if (length(up) < length(dn)) up else dn
+  means <- function(i) {
+    paste0("a higher score is ", higher[i], ", the exposed group has the ", if (dif[i] > 0) "higher" else "lower",
+           " one and the effect is ", if (y[i] > 0) "positive" else "negative")
+  }
+  for (i in bad) {
+    msuf <- if (!is.null(info_used) && length(info_used) >= i) .method_suffix(info_used[i]) else ""
+    flags[[i]] <- paste0(
+      "[UNUSUAL] Sign against the declared direction of the scale: ", means(i),
+      ". A positive effect favours ", if (way[i] > 0) "the exposed group here and the other group" else
+        "the non-exposed group here and the exposed group",
+      if (tie) paste0(" in as many rows of the pool (", length(up), ")") else
+        paste0(" in ", length(ok) - length(bad), " of the ", length(ok), " rows of the pool that can be read"),
+      ". Reverse the effects that go the other way, or check 'higher_is'", msuf)
+  }
+  flags
 }

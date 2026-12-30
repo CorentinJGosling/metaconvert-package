@@ -1,11 +1,11 @@
 # metaConvert (development version)
-- Checked each group's change statistic and the SE of an entered d or g
-- Checked an ANCOVA's F, adjusted difference and direction against the means of its row
-- Adjusted statistics left unused because cov_outcome_r is missing are now named in the flags
-- Added cov_ancova_f and cov_ancova_t, which give cov_outcome_r from a covariate's own F or t
+- Checked change statistics, entered SEs of d or g, and ANCOVA results against their means
+- Named the adjusted statistics left unused without cov_outcome_r, and added cov_ancova_f and cov_ancova_t
 - Added inputs for adjusted results with unadjusted SDs, and for ordered categories (see es_from_ordinal_counts())
-- Added flag_options outcome_id, which finds a line copied between two outcomes of one study
-- Flagged a baseline mean and SD repeated at the end point unless chance explains it
+- Flagged a baseline mean and SD repeated at the end point, and copied lines (outcome_id)
+- Added review_flags(), the rows to check in order, and compare_sources(), one trial across meta-analyses
+- Added columns trial_id and higher_is, and alerts on asymmetric intervals and unusually narrow SEs
+- Fewer alerts on correct rows with rare events, isolated percentages, zero SDs or small gaps
 
 # metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs

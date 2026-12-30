@@ -333,7 +333,26 @@ test_that("sweep G3: a user mean difference or OR with a rounded interval raises
     .rnd_expect_none(.rnd_run(.rnd_g3(p, kind), kind), sprintf("G3 %s, %d decimals", kind, p),
                      asym = p != 1)
   }
-  for (p in 0:2) .rnd_expect_none(.rnd_run(.rnd_g3b(p), "md"), sprintf("G3b, interval at %d decimals", p))
+  # G3b draws its two half-widths apart to reach the crossing of V3, so its intervals are asymmetric, which V4 says since
+  # 2026-12-30: that alert is set aside here
+  for (p in 0:2) {
+    m <- lapply(.rnd_run(.rnd_g3b(p), "md"), function(v) gsub("\\[UNUSUAL\\] Asymmetric CI[^;]*", "[INFO] asymmetric", v))
+    .rnd_expect_none(m, sprintf("G3b, interval at %d decimals", p))
+  }
+})
+
+# G3c: a symmetric interval of a mean difference or an SMD, the estimate and the interval printed with
+# 0 to 3 decimals each, the estimate a whole number, or with at least as many as the interval or two fewer: rounding alone never
+# gives the asymmetry alert
+test_that("sweep G3c: a symmetric interval whose estimate has another number of decimals raises no asymmetry alert", {
+  set.seed(20261230)
+  for (pi in 0:3) for (pe in unique(c(pi:3, max(0, pi - 2)))) for (kind in c("md", "g")) {
+    k <- 60; es <- stats::runif(k, -2, 2); hw <- stats::runif(k, 0.06, 1.5)
+    d <- data.frame(study_id = paste0("g3c_", 1:k), user_es_crude = round(es, pe), user_ci_lo_crude = round(es - hw, pi),
+                    user_ci_up_crude = round(es + hw, pi), user_es_original_measure_crude = kind, n_exp = 50, n_nexp = 50)
+    m <- .rnd_run(d[d$user_ci_lo_crude < d$user_ci_up_crude, ], kind)
+    expect_false(any(grepl("[UNUSUAL] Asymmetric CI", unlist(m), fixed = TRUE)), info = paste(kind, pi, pe))
+  }
 })
 
 test_that("sweep G6: a correct SEM, SDC, SD of the differences or limits of agreement beside the scale SD raise no V56 alarm (kM-10)", {
