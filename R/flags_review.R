@@ -28,6 +28,7 @@
   s <- gsub("\\s+", " ", trimws(sub("\\s+(for|in|of|with|N=[0-9]+)( .*)?$", "", s)))
   whole <- c(
     "Sign of an entered value" = "^Sign of '",
+    "Difference that the means do not give" = "^'md_change' = .* differs from |^'ancova_md' = .* is not an adjusted",
     "Group of a single participant" = "^'?(n_exp|n_nexp)'? = 1:",
     "Duplicate study_id" = "^Duplicate study_id ",
     "Baseline imbalance" = "standardi[sz]ed baseline imbalance",
@@ -46,9 +47,9 @@
     "direction" = "^Sign |^Direction (outlier|conflict)|opposite|declared direction",
     "methods" = paste0("^Direction disagreement|CI overlap|^High dispersion|difference between two|min-max difference|",
                        "^Precision disagreement|differ beyond chance|^Mean change differs|^Change statistic|",
-                       "^Pre-post correlation|not attainable|^Within-group"),
+                       "^Pre-post correlation|not attainable|^Within-group|^Difference that the means"),
     "interval" = "\\bSE\\b|\\bCI\\b|^Interval|standard error",
-    "dispersion" = "\\bSDs?\\b|^Range|quantile|^Mean outside",
+    "dispersion" = "\\bSDs?\\b|^Range|quantile|^Mean outside|^Baseline imbalance",
     "size" = "sample size|group size|single participant|^n_|[Pp]roportion|count|^Zero cell|2x2",
     "effect" = "^ES outlier|^Large |^Out-of-range")
   out <- rep("other", length(name))

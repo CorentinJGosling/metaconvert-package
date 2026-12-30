@@ -5,13 +5,15 @@
 # computed by hand, without the function corrected.
 skip_on_cran()
 
+# (these blocks pin how the gap is read, at the thresholds of 2.0.3: the defaults rose after it, test-flags-gap-thresholds.R)
+.qh_gap <- list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58)
 .qh_sm <- function(res, ...) {
   out <- NULL
   invisible(utils::capture.output(out <- suppressWarnings(summary(res, ...))))
   out
 }
 .qh_cv <- function(...) suppressWarnings(suppressMessages(convert_df(..., verbose = FALSE)))
-.qh_flags <- function(res, scope = "crude") .qh_sm(res, flags = TRUE)[[paste0("flags_", scope)]]
+.qh_flags <- function(res, scope = "crude") .qh_sm(res, flags = TRUE, flag_options = .qh_gap)[[paste0("flags_", scope)]]
 
 test_that("QH1 (hB-06): a user d with its SE read with n_sample alone carries the note of the cohen_d column under r and z", {
   d1 <- data.frame(user_es_crude = 0.5, user_se_crude = 0.2, user_es_original_measure_crude = "d",
@@ -281,7 +283,7 @@ test_that("QH14 and QH16 (hH-04, hH-08): an endpoint against a change estimate, 
   f4 <- .qh_flags(.qh_cv(mm2, measure = "g"))
   for (w in c(four, "differ beyond chance")) expect_false(grepl(w, f4, fixed = TRUE), info = w)
   # the threshold measured with the maintainer (3.29): a gap of 3 chance SEs is not reported
-  expect_equal(.default_flag_options()$estimand_gap_z, 3.29)
+  expect_equal(.default_flag_options()$estimand_gap_z, 3.89)
   # (baseline 11.92: the gap beyond the rounding, 11.92 - 10.01 - 0.01 = 1.9, is 1.9 / 0.632 = 3.0 SEs of a baseline
   # difference, a Welch t whose normal equivalent 2.8 is below 3.29; re-pinned from the baseline 12.0 beside the
   # integer 10)

@@ -198,12 +198,14 @@ effect size is then calculated from the other data of the row.
    \code{diff_max_smd}, \code{diff_max_r}, \code{diff_max_logor} \tab 1.0, 0.3, 2.0 \tab Largest difference between the smallest and the largest estimate, for the same measures \cr
    \code{overlap_min} \tab 0.85 \tab Smallest overlap of their confidence intervals, between 0 and 1 \cr
    \code{overlap_min_diff_smd}, \code{overlap_min_diff_r}, \code{overlap_min_diff_logor}, \code{overlap_min_diff_prop}, \code{overlap_min_diff_rel} \tab 0.1, 0.03, 0.05, 0.01, 0.05 \tab Smallest difference between two estimates for their intervals to be compared, for the SMDs, r, the log ratios, proportions and risk differences, and mean differences (as a share of the larger value) \cr
-   \code{estimand_gap_z}, \code{estimand_gap_z_small}, \code{estimand_gap_small_n}, \code{estimand_gap_med_n_max} \tab 3.29, 2.58, 40, 100 \tab Comparison of two estimates that measure different things (see below) \cr
+   \code{overlap_alert_diff_smd} \tab 0.2 \tab For the SMDs, a low overlap is an alert from this difference between the two estimates, or below an overlap of 0.5, and a note otherwise \cr
+   \code{estimand_gap_z}, \code{estimand_gap_z_small}, \code{estimand_gap_small_n}, \code{estimand_gap_med_n_max} \tab 3.89, 3.29, 40, 100 \tab Comparison of two estimates that measure different things (see below) \cr
    \code{se_route_ratio_max}, \code{se_route_ratio_max_empty_cell} \tab 2, 3 \tab Largest ratio between the SEs of two methods of a row (see below) \cr
    \code{pool_sd_diff_max} \tab 0.2 \tab With \code{pool_sd = FALSE}, a note gives both values of a two-group pre/post d or g when the two settings of \code{pool_sd} differ in sign or by more than this value (\code{Inf} switches the note off) \cr
    \code{r_implied_range}, \code{r_implied_tolerance}, \code{r_implied_share}, \code{r_implied_rel_tolerance} \tab \code{c(0, 0.95)}, 0.2, 0.75, 0.10 \tab Checks of a within-group effect entered by the user (see below) \cr
    \code{r_row_range}, \code{r_row_rel_tolerance} \tab \code{c(0, 0.99)}, 0.05 \tab Range of the pre-post correlation computed from the data of a row, and tolerance of an effect entered beside it (see below) \cr
    \code{direction_disagreement_min} \tab 0.1 \tab Smallest distance from the null for two estimates to be reported in opposite directions (in SDs for a mean difference) \cr
+   \code{direction_gap_z} \tab 2.58 \tab Direction of an endpoint against a change estimate (see below) \cr
    \code{ignore_sign_reversal} \tab \code{FALSE} \tab With \code{TRUE}, when the two estimates of every row are exact reversals of each other, the reversal is taken as a coding of direction and not reported \cr
 }
 
@@ -219,6 +221,10 @@ risk difference nears 0.
 A low overlap is reported only for two estimates from the same type of data that
 differ by at least a quarter of the SE of their difference. Two intervals that do not
 overlap at all are reported without these two conditions.
+
+Under d, g, dw and gw, a low overlap is a note when the two estimates differ by less
+than \code{overlap_alert_diff_smd} and share at least half of their interval, because the
+two then lead to the same reading of the study.
 
 Under or, the smallest difference between two estimates from continuous data is
 \code{overlap_min_diff_smd} converted to the log odds ratio (0.18 by default). Under r and
@@ -276,7 +282,7 @@ An estimate from a Mann-Whitney test is compared with another for its direction 
 when the test is significant at 5\%.
 
 An endpoint and a change estimate are flagged in opposite directions only when their
-difference is more than \code{estimand_gap_z_small} times the standard error that chance
+difference is more than \code{direction_gap_z} times the standard error that chance
 alone gives to it (\code{estimand_gap_z} when one of them is rebuilt from medians).
 
 When both estimates give a mean difference, the direction is that of the mean
@@ -405,14 +411,15 @@ limit of \code{r_row_range} or above, but possible at that sample size, is only 
    Option \tab Default \tab Effect \cr
    \code{enable_cross_row} \tab \code{TRUE} \tab Runs the checks that compare rows \cr
    \code{flag_group} \tab \code{NULL} \tab Columns that define the pools within which rows are compared, such as \code{"outcome"} or \code{c("outcome", "subgroup")} (the whole dataset by default) \cr
-   \code{iqr_mult} \tab 3 \tab Multiplier of the interquartile range in the outlier checks (not run for nnt) \cr
+   \code{iqr_mult} \tab 3 \tab Multiplier of the interquartile range in the outlier checks (not run for nnt). An outlier among mean differences is a note \cr
    \code{outlier_min_deviation} \tab \code{NULL} \tab Smallest deviation from the median of the pool for an outlier (by default 1.0 for the SMDs and the log ratios, 0.3 for r, rp and rd, 0.5 for z, zp, and alpha, omega, icc and sem on their default scale, and none for the mean differences, nnt, prop, logvr and logcvr) \cr
    \code{se_outlier_min_ratio}, \code{se_ratio_extreme} \tab 3, 10 \tab Ratios to the median of the pool above which a standard error, relative to its sample size, is an outlier or an extreme one \cr
    \code{se_outlier_missing_n}, \code{se_missing_n_ratio} \tab \code{FALSE}, 5 \tab With \code{TRUE}, a row without a sample size is flagged when its standard error is more than \code{se_missing_n_ratio} times below the median (it is otherwise left out of the outlier checks) \cr
    \code{sd_outlier_ratio}, \code{sd_outlier_smd} \tab 4, \code{FALSE} \tab Flags an SD at least \code{sd_outlier_ratio} times below the median of the other rows of the pool, for md and mdw (and for the SMDs with \code{sd_outlier_smd = TRUE}) \cr
    \code{sd_instrument_se_ratio} \tab 3 \tab Same limit between the rows of one \code{instrument}, for an SD that the square root of its group size brings back to the others (see below) \cr
    \code{sd_cv_outlier}, \code{sd_cv_outlier_ratio} \tab \code{TRUE}, 3 \tab In a d or g pool, flags an SD at least \code{sd_cv_outlier_ratio} times below the median, both as it is and divided by its mean (see below) \cr
-   \code{direction_conflict_min}, \code{direction_conflict_pct}, \code{direction_conflict_lone_pct} \tab 2, 10, 20 \tab Number of studies and shares of the pool for a pool with studies significant in both directions (see below) \cr
+   \code{direction_conflict_z} \tab 2.58 \tab In a pool with studies significant in both directions, distance from the null, in standard errors, from which a study of the smaller side is flagged (see below) \cr
+   \code{direction_conflict_min}, \code{direction_conflict_pct}, \code{direction_conflict_lone_pct} \tab 2, 0, 0 \tab Number of studies and shares of the pool each side needs (see below) \cr
    \code{direction_conflict_info} \tab \code{TRUE} \tab With \code{FALSE}, only the minority side of such a pool is flagged (the majority side otherwise gets a note) \cr
    \code{minority_sign} \tab \code{TRUE} \tab Flags or notes a row whose sign opposes most of its pool, for d, g, md, or and rr (see below) \cr
    \code{minority_sign_min_rows} \tab 4 \tab Smallest number of rows with an estimate in the pool for that check \cr
@@ -421,7 +428,6 @@ limit of \code{r_row_range} or above, but possible at that sample size, is only 
    \code{minority_sign_flip_min}, \code{minority_sign_flip_clear} \tab 2, 6 \tab How much better the reversed row must agree with the other rows for a note, and for an alert whatever the conclusion of the pool (see below) \cr
    \code{se_convention} \tab \code{TRUE} \tab Flags the SE of a d or g entered by the user that is below the convention the other rows of its pool share (see below) \cr
    \code{se_convention_min_rows}, \code{se_convention_share}, \code{se_convention_gap} \tab 4, 0.7, 0.1 \tab Smallest pool, smallest share of the other rows that follow one convention, and smallest gap below it (a proportion) for that check \cr
-   \code{declared_direction} \tab \code{TRUE} \tab Compares the sign of each effect with the direction of its scale, given in the column \code{higher_is} (see below) \cr
    \code{sign_convention} \tab \code{TRUE} \tab Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) \cr
 }
 
@@ -445,10 +451,14 @@ can be small as it is, but not once divided by its mean.
 
 \subsection{Studies in opposite directions}{
 
-A pool with significantly positive and significantly negative studies is flagged when
-each side has \code{direction_conflict_min} studies and \code{direction_conflict_pct} percent of
-the pool. One study making up \code{direction_conflict_lone_pct} percent of the pool is
-also enough (\code{Inf} switches this case off).
+In a pool with significantly positive and significantly negative studies, the studies of
+the smaller side are flagged when their effect is \code{direction_conflict_z} standard errors
+or more from the null. Closer to the null they get a note, because chance gives such a
+result among many studies. When the two sides are even, both are read this way.
+
+Each side can also be asked for \code{direction_conflict_min} studies making up
+\code{direction_conflict_pct} percent of the pool, or for one study making up
+\code{direction_conflict_lone_pct} percent of it (\code{Inf} switches this second case off).
 }
 
 \subsection{A row of the other sign}{
@@ -467,20 +477,6 @@ The row is flagged when reversing it changes the conclusion of the pool of all t
 by more than \code{minority_sign_flip_clear} (6 makes the reversed sign 20 times as likely as the
 printed one). It is noted otherwise. A row that the check of significant studies in opposite
 directions already flags gets no second message.
-}
-
-\subsection{Direction of the scale}{
-
-The optional column \code{higher_is} says whether a higher score of the scale of the row is
-\code{"better"} or \code{"worse"} for the participants. In a pool, a positive effect must favour the
-same group in every row. The group that a row favours is read from its two means at the
-end point, or from the two changes, and compared with the sign of its effect. The rows
-that go the other way than most of the pool are flagged, and all of them when the pool is
-split evenly. An SMD below 0.05 is not read, nor an entered effect whose end point and
-change favour two different groups.
-
-This check finds an effect entered with the wrong sign and a scale of the other
-direction that was not reversed, whatever the size of the effect.
 }
 
 \subsection{Standard errors of the pool}{
@@ -542,10 +538,11 @@ the check of a row of the other sign.
 
 Pass these options to \code{\link[=convert_df]{convert_df()}}\tabular{lll}{
    Option \tab Default \tab Effect \cr
-   \code{sd_ratio_max} \tab 10 \tab Largest ratio between the SDs of two arms \cr
+   \code{sd_ratio_max}, \code{sd_ratio_cv} \tab 7, 4 \tab Largest ratio between the SDs of two arms. At baseline and at the end point, it is not flagged when the SDs follow their means, that is when the ratio is below \code{sd_ratio_cv} once each SD is divided by its mean, nor in groups so small that chance gives it \cr
    \code{ci_asymmetry_max} \tab 20 \tab Largest asymmetry, in percent, of the interval of a mean, a mean difference, an SMD or a Fisher z (see below) \cr
    \code{sd_ratio_bl_ep_min} \tab 0.7 \tab Smallest ratio of the SD at baseline to the SD at the end point \cr
-   \code{baseline_imbalance_max} \tab 0.30 \tab Largest standardized difference between the arms at baseline \cr
+   \code{baseline_imbalance_max} \tab 0.30 \tab Largest standardized difference between the arms at baseline without a note \cr
+   \code{baseline_chance_p} \tab 0.0001 \tab The note becomes an alert when the p-value of this difference is below this: chance does not explain it between randomised groups, and the usual cause is an SE entered as an SD. \code{0} keeps the note only, for groups that were not randomised \cr
    \code{templated_min_match} \tab 3 \tab Number of values with decimals that a block of statistics identical in two studies must share to be flagged \cr
    \code{outcome_id} \tab \code{NULL} \tab Columns that name the outcome of a row, such as \code{"outcome"} or \code{c("outcome", "time")}, to search for a line copied inside one study (see below) \cr
    \code{identical_es_n_ratio} \tab 1.5 \tab Ratio between the sample sizes of two studies with the same effect size and CI above which they are flagged (see below) \cr
@@ -635,8 +632,10 @@ because its interval follows from counts that can repeat, and so is an effect of
 
 In the other cases they are only noted.
 
-Two reports of one trial share their numbers for a good reason. Give them the same value in
-the optional column \code{trial_id}, and they are not compared with each other.
+Two reports of one trial share their numbers for a good reason. Two studies that share at
+least two different sets of numbers of one kind (such as two end points) are therefore named
+once, as probable reports of one trial, and their other identical rows are not flagged. In a
+meta-analysis the trial must be counted once.
 }
 
 \subsection{Asymmetric intervals}{

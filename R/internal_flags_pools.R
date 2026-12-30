@@ -135,10 +135,9 @@
 #' @param es,se effect (natural scale under `exp` for a ratio) and SE of the rows of the pool
 #' @param skip TRUE for a row neither read nor designated (an effect and SE of a table without any
 #'   event, .zero_event_table())
-#' @param quiet TRUE for a row the direction check G already names (no second message)
 #' @return list of character vectors, one per row
 #' @noRd
-.flag_minority_sign <- function(es, se, opts, measure, exp = FALSE, skip = NULL, quiet = NULL,
+.flag_minority_sign <- function(es, se, opts, measure, exp = FALSE, skip = NULL,
                                 info_used = NULL) {
   n <- length(es)
   flags <- vector("list", n)
@@ -188,7 +187,6 @@
 
   for (r in des) {
     if (!r %in% p_rows) next
-    if (!is.null(quiet) && length(quiet) >= r && isTRUE(quiet[r])) next
     o <- setdiff(p_rows, r)
     a <- .dl_pool(y[o], v[o])
     d <- sqrt(v[r] + a$t2 + a$se^2)

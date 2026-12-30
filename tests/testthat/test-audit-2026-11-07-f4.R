@@ -209,8 +209,9 @@ test_that("mD-05: the range/SD ratio and the SD ratio between arms are printed a
   expect_match(iv, sprintf("(max - min)/SD = 2.02 (expected ~4.1 for n = 30, accepted band %.2f to %.2f)",
                            0.5 * xi, 2.5 * xi), fixed = TRUE)
   expect_false(grepl("accepted band 2.0 to", iv, fixed = TRUE))
-  iv2 <- .f4_vid(data.frame(mean_sd_exp = 0.5, mean_sd_nexp = 5.02), "md")
-  expect_match(iv2, "(ratio: 10.04, threshold: 10.00)", fixed = TRUE)
+  # (3.51 against 0.5 since the threshold is 7, after 2.0.3)
+  iv2 <- .f4_vid(data.frame(mean_sd_exp = 0.5, mean_sd_nexp = 3.51), "md")
+  expect_match(iv2, "(ratio: 7.02, threshold: 7.00)", fixed = TRUE)
 })
 
 test_that("mD-07: under correct_inputs = FALSE a row whose ICC label disagrees with n_measurements keeps its estimate, and its missing standard error is named", {

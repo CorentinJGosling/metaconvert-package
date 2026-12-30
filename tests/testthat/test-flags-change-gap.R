@@ -12,7 +12,7 @@
 
 test_that("the severity of the gap follows its size", {
   expect_match(.cg_fl(.cg_row(-4.6)), "[INFO] Mean change differs from the pre/post means: -4.6 against -5.1 (exposed group)", fixed = TRUE)
-  expect_match(.cg_fl(.cg_row(-3)), "[UNUSUAL] Mean change differs from the pre/post means: -3 against -5.1 (exposed group)", fixed = TRUE)
+  expect_match(.cg_fl(.cg_row(-3)), "[INFO] Mean change differs from the pre/post means: -3 against -5.1 (exposed group)", fixed = TRUE)
   expect_match(.cg_fl(.cg_row(-13)), "[DISCORDANT] Mean change differs from the pre/post means: -13 against -5.1 (exposed group)", fixed = TRUE)
   expect_false(grepl("Mean change differs", .cg_fl(.cg_row(-5.1))))
 })
@@ -22,8 +22,8 @@ test_that("a small gap does not hide a sign entered the other way", {
   expect_match(f, "[UNUSUAL] Sign of 'mean_change_exp' (4.6) disagrees with", fixed = TRUE)
 })
 
-test_that("without the baseline SD the message keeps its severity", {
-  expect_match(.change_off_means_msg(4.5, 5, se0 = 1.6), "^\\[UNUSUAL\\]")
-  expect_match(.change_off_means_msg(4.5, 5, se0 = 1.6, sd0 = 10), "^\\[INFO\\]")
+test_that("the severity is read against twice the SE of the baseline mean", {
+  expect_match(.change_off_means_msg(4.5, 5, se0 = 1.6), "^\\[INFO\\]")
+  expect_match(.change_off_means_msg(1.5, 5, se0 = 1.6), "^\\[DISCORDANT\\]")
   expect_match(.change_off_means_msg(4.5, 5), "^\\[DISCORDANT\\]")
 })

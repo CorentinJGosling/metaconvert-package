@@ -6,8 +6,10 @@
 skip_on_cran()
 
 .p1_q <- function(e) suppressWarnings(suppressMessages(e))
+# (these blocks pin how the gap is read, at the thresholds of 2.0.3: the defaults rose after it, test-flags-gap-thresholds.R)
+.p1_gap <- list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58)
 .p1_o <- function(df, measure, ...) .p1_q(convert_df(df, measure = measure, verbose = FALSE, ...))
-.p1_s <- function(df, measure, ..., fo = list()) .p1_q(summary(.p1_o(df, measure, ...), flags = TRUE, flag_options = fo))
+.p1_s <- function(df, measure, ..., fo = .p1_gap) .p1_q(summary(.p1_o(df, measure, ...), flags = TRUE, flag_options = fo))
 .p1_f <- function(df, measure, scope = "crude", ...) {
   s <- .p1_s(df, measure, ...)
   f <- s[[paste0("flags_", scope)]]
@@ -143,7 +145,7 @@ test_that("dD-02: a group whose correlation is unknown does not borrow the other
   expect_lt(abs(10 / 4.899 * sqrt(0.24) - 5 / 11.75 * sqrt(1.38) - 0.5), 0.01)
   o <- .p1_o(d, "d")
   expect_identical(unlist(attr(o, "r_pre_post_entered")), c(exp = TRUE, nexp = FALSE))
-  expect_false(grepl("differ beyond chance", .p1_q(summary(o, flags = TRUE))$flags_crude, fixed = TRUE))
+  expect_false(grepl("differ beyond chance", .p1_q(summary(o, flags = TRUE, flag_options = .p1_gap))$flags_crude, fixed = TRUE))
   # with both correlations entered the pair is compared: the SE of the second change entered as its SD
   # (11.75 / sqrt(400) = 0.5875) gives 1 - 5 / 0.5875 x sqrt(1.38) = -9
   e <- transform(d, r_pre_post_nexp = 0.31, mean_change_sd_nexp = 0.5875)
@@ -303,7 +305,7 @@ test_that("dH-08: convert_df() writes the record of the correlations entered, an
   expect_true(is.data.frame(rec))
   expect_identical(unlist(rec), c(exp = TRUE, nexp = TRUE))
   z <- (6 / 3.79 * sqrt(0.4) - 1 / 6) / sqrt(2 / 40)
-  expect_match(.p1_q(summary(o, flags = TRUE))$flags_crude,
+  expect_match(.p1_q(summary(o, flags = TRUE, flag_options = .p1_gap))$flags_crude,
                sprintf("(0.80): 0.1667 and 1.001, a difference of 0.835, %s times", round(z, 1)), fixed = TRUE)
 })
 
@@ -328,7 +330,7 @@ test_that("dH-05: the record of the correlations entered when only the exposed g
                   mean_change_sd_nexp = 10, r_pre_post_exp = 0.5, r_pre_post_nexp = NA)
   o <- .p1_o(d, "d")
   expect_identical(unlist(attr(o, "r_pre_post_entered")), c(exp = TRUE, nexp = FALSE))
-  expect_false(grepl("differ beyond chance", .p1_q(summary(o, flags = TRUE))$flags_crude, fixed = TRUE))
+  expect_false(grepl("differ beyond chance", .p1_q(summary(o, flags = TRUE, flag_options = .p1_gap))$flags_crude, fixed = TRUE))
 })
 
 test_that("dH-06: the cap of the group sizes the chance gap of a median route reads, on both groups", {

@@ -979,6 +979,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else {
     .default_flag_options()$enable_informational
   }
+  sd_ratio_cv_val <- if (!is.null(flag_options$sd_ratio_cv)) {
+    flag_options$sd_ratio_cv
+  } else {
+    .default_flag_options()$sd_ratio_cv
+  }
   sd_ratio_max_val <- if (!is.null(flag_options$sd_ratio_max)) {
     flag_options$sd_ratio_max
   } else {
@@ -993,6 +998,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     flag_options$baseline_imbalance_max
   } else {
     .default_flag_options()$baseline_imbalance_max
+  }
+  baseline_chance_val <- if (!is.null(flag_options$baseline_chance_p)) {
+    flag_options$baseline_chance_p
+  } else {
+    .default_flag_options()$baseline_chance_p
   }
   enable_cross_row_val <- if (!is.null(flag_options$enable_cross_row)) {
     flag_options$enable_cross_row
@@ -1182,8 +1192,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       label_unrecognised = .label_unrec,
                                       enable_informational = enable_info,
                                       sd_ratio_max = sd_ratio_max_val,
+                                      sd_ratio_cv = sd_ratio_cv_val,
                                       sd_ratio_bl_ep_min = sd_ratio_bl_ep_min_val,
                                       baseline_imbalance_max = baseline_imb_max_val,
+                                      baseline_chance_p = baseline_chance_val,
                                       enable_cross_row = enable_cross_row_val,
                                       templated_min_match = templated_min_match_val,
                                       identical_es_n_ratio = identical_es_n_ratio_val,

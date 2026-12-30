@@ -224,7 +224,8 @@ test_that("two change statistics are one pair when they give the same SD of the 
   # with it; each is a possible correlation, so neither is refused for itself
   d$paired_t_exp <- round(-4.1 / (6.5 / sqrt(40)), 2)
   f <- .rc_flags(.rc_summary(d, "dw", pre_post_to_smd = "morris_dz"))[[1]]
-  expect_true(any(grepl("^\\[DISCORDANT\\] Low CI overlap between min/max estimates: .* - min: mean_change_sd_single_group, max: paired_t_single_group", f)))
+  # (a note since the version after 2.0.3: the difference is below overlap_alert_diff_smd)
+  expect_true(any(grepl("^\\[INFO\\] Low CI overlap between min/max estimates: .* - min: mean_change_sd_single_group, max: paired_t_single_group", f)))
   expect_true(.rc_expect(d, "dw", "the SD of the change", pre_post_to_smd = "morris_dz")$want %in% f)
 })
 

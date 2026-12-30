@@ -185,13 +185,14 @@ test_that("2.5 sA-06, sG-06: E5 reads the pair of a route group by group and an 
 test_that("2.6 sA-08: under md the message of E14 does not repeat the two mean differences", {
   a8 <- data.frame(study_id = "A8", n_exp = 30, n_nexp = 30, mean_pre_exp = 50.0, mean_pre_sd_exp = 10.0, mean_pre_nexp = 40.0,
                    mean_pre_sd_nexp = 10.0, mean_exp = 55.0, mean_sd_exp = 11.0, mean_nexp = 50.2, mean_sd_nexp = 10.5)
-  f <- unlist(.rs_run(a8, "md")$flags)
+  # (at the thresholds of 2.0.3: they rose after it)
+  f <- unlist(.rs_run(a8, "md", flag_options = list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58))$flags)
   e14 <- f[startsWith(f, "[DISCORDANT] Endpoint and change estimates differ beyond chance")]
   expect_length(e14, 1L)
   expect_true(startsWith(e14, paste0("[DISCORDANT] Endpoint and change estimates differ beyond chance: md = -5.2 ",
                                      "(means_sd_pre_post) and 4.8 (means_sd), a difference of 10")))
   # under g the clause gives the mean differences beside the g
-  f <- unlist(.rs_run(a8, "g")$flags)
+  f <- unlist(.rs_run(a8, "g", flag_options = list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58))$flags)
   expect_true(any(grepl("(means_sd), md = -5.2 and 4.8, a difference of 10", f, fixed = TRUE)))
 })
 

@@ -16,7 +16,7 @@ skip_on_cran()
              mean_nexp = m2, mean_sd_nexp = s2, mean_pre_exp = p1, mean_pre_sd_exp = sp1, mean_pre_nexp = p2,
              mean_pre_sd_nexp = sp2, reverse_ancova_f = m1 < m2, ...)
 }
-.am_f <- "^\\[(UNUSUAL|DISCORDANT)\\] F of the ANCOVA too (large|small)"
+.am_f <- "^\\[(INFO|UNUSUAL|DISCORDANT)\\] F of the ANCOVA too (large|small)"
 .am_hit <- function(d, ...) grep(.am_f, .am_flags(d, ...)[[1]], value = TRUE)
 
 # the five rows of the request, under neutral labels
@@ -44,10 +44,10 @@ test_that("the F computed from the means is that of lm() at the within-group cor
   expect_lt(worst, 1e-9)
 })
 
-test_that("an F too large for the means is unusual, with the range and the correlation it needs", {
+test_that("an F too large for the means is a note, with the range and the correlation it needs", {
   h1 <- .am_hit(.am_1)
   expect_length(h1, 1)
-  expect_match(h1, "^\\[UNUSUAL\\] F of the ANCOVA too large for the means and SDs of its row: 'ancova_f' = 121\\.32")
+  expect_match(h1, "^\\[INFO\\] F of the ANCOVA too large for the means and SDs of its row: 'ancova_f' = 121\\.32")
   expect_match(h1, "give an F of 2\\.89 to 23 ")
   expect_match(h1, "a correlation of 0\\.991")
   expect_match(h1, "another covariate", fixed = TRUE)
@@ -55,7 +55,7 @@ test_that("an F too large for the means is unusual, with the range and the corre
   h2 <- .am_hit(.am_2)
   expect_match(h2, "too large .* an F of 18\\.1 to 119 .*a correlation of 0\\.97")
   # without cov_outcome_r the last row is flagged, and told the correlation of the article
-  expect_match(.am_hit(.am_5), "^\\[UNUSUAL\\] .* an F of 0 to 11\\.9 .*a correlation of 0\\.975")
+  expect_match(.am_hit(.am_5), "^\\[INFO\\] .* an F of 0 to 11\\.9 .*a correlation of 0\\.975")
 })
 
 test_that("an F below what any correlation gives is discordant with one covariate", {
@@ -75,16 +75,16 @@ test_that("cov_outcome_r narrows the range", {
                "^\\[DISCORDANT\\] .*at 'cov_outcome_r' = 0\\.3.*a correlation of 0\\.9")
 })
 
-test_that("with a blank n_cov_ancova, an F out of the range is unusual and names the other covariates", {
+test_that("with a blank n_cov_ancova, an F out of the range is never discordant and names the other covariates", {
   other <- "With no error, another covariate than the baseline score, several covariates \\(then fill 'n_cov_ancova'\\)"
   # too small, too large, and against an entered correlation
   expect_match(.am_hit(.am_3), paste0("^\\[UNUSUAL\\] F of the ANCOVA too small .*no correlation gives it.*", other))
-  expect_match(.am_hit(.am_1), paste0("^\\[UNUSUAL\\] F of the ANCOVA too large .*", other))
-  expect_match(.am_hit(transform(.am_1, cov_outcome_r = 0.7)), paste0("^\\[UNUSUAL\\] .*at 'cov_outcome_r' = 0\\.7.*", other))
+  expect_match(.am_hit(.am_1), paste0("^\\[INFO\\] F of the ANCOVA too large .*", other))
+  expect_match(.am_hit(transform(.am_1, cov_outcome_r = 0.7)), paste0("^\\[INFO\\] .*at 'cov_outcome_r' = 0\\.7.*", other))
   # a correct row of lm() with the baseline score and two other covariates, and what each count gives
   d <- .am_row(NA, 24, 22, 52.83, 12.28, 45.44, 11.55, 53.29, 10.75, 47.95, 9.34, ancova_md = 7.3, ancova_md_se = 1.72, cov_outcome_r = 0.89)
   d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
-  expect_match(.am_hit(d), "^\\[UNUSUAL\\]")
+  expect_match(.am_hit(d), "^\\[INFO\\]")
   expect_match(.am_hit(transform(d, n_cov_ancova = 1)), "^\\[DISCORDANT\\]")
   expect_length(.am_hit(transform(d, n_cov_ancova = 3)), 0)
 })
@@ -140,7 +140,7 @@ test_that("an adjusted difference with its SE or CI, and a partial eta-squared, 
   d <- .am_1; d$ancova_f <- NULL; d$reverse_ancova_f <- NULL
   for (r in c(0.7, NA)) {
     e <- transform(d, n_cov_ancova = 1, cov_outcome_r = r)
-    sev <- if (is.na(r)) "^\\[UNUSUAL\\] " else "^\\[DISCORDANT\\] "
+    sev <- if (is.na(r)) "^\\[INFO\\] " else "^\\[DISCORDANT\\] "
     h <- .am_hit(transform(e, ancova_md = 3.65, ancova_md_se = 0.331))
     expect_length(h, 1)
     expect_match(h, paste0(sev, "F of the ANCOVA too large .*'ancova_md' = 3\\.65 with its SE \\(F = 122\\), .*a correlation of 0\\.991"))

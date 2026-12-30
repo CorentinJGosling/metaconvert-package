@@ -5,8 +5,10 @@
 skip_on_cran()
 
 .m1_q <- function(e) suppressWarnings(suppressMessages(e))
+# (these blocks pin how the gap is read, at the thresholds of 2.0.3: the defaults rose after it, test-flags-gap-thresholds.R)
+.m1_gap <- list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58)
 .m1_s <- function(df, measure, ...) .m1_q(summary(.m1_q(convert_df(df, measure = measure, verbose = FALSE, ...)),
-                                                 flags = TRUE))
+                                                 flags = TRUE, flag_options = .m1_gap))
 .m1_f <- function(df, measure, scope = "crude", ...) {
   s <- .m1_s(df, measure, ...)
   as.character(s[[paste0("flags_", scope)]])
@@ -115,7 +117,7 @@ test_that("fD-01: a mean against a median route is read with the chance gap of t
 })
 
 test_that("fD-07: E14 reads the gap at 2.58 below 40 participants in all, at 3.29 beyond", {
-  expect_equal(.default_flag_options()$estimand_gap_z_small, 2.58)
+  expect_equal(.default_flag_options()$estimand_gap_z_small, 3.29)
   expect_equal(.default_flag_options()$estimand_gap_small_n, 40)
   # 15 / 15, endpoint d 1 (12.01 against 10.01, SD 2), change d -0.07 (baseline 12.15 against 10.01). Since 2.0.3 E14
   # reads the pair on the mean difference (eB3, decided by the maintainer on 2026-12-07): the endpoint md 2 and the
@@ -211,8 +213,9 @@ test_that("Q-M1-7: a printed value no route gives back is reported only when it 
   expect_lt(abs(0.76 - ep$g), abs(0.76 - pp$g))
   fb <- .m1_f(u(0.76, 0.38, 1.14), "g")
   # named as the entered value and the kind of estimate of its pair (eA-04 of the verification of
-  # 2026-11-23; re-pinned from "between min/max estimates: ... - min: means_sd, max: user_input_crude")
-  expect_match(fb, sprintf("[DISCORDANT] Low CI overlap between the entered value and an endpoint estimate: %s%% (threshold: 85%%) - means_sd and user_input_crude",
+  # 2026-11-23; re-pinned from "between min/max estimates: ... - min: means_sd, max: user_input_crude"),
+  # a note since the version after 2.0.3: 0.168 is below overlap_alert_diff_smd
+  expect_match(fb, sprintf("[INFO] Low CI overlap between the entered value and an endpoint estimate: %s%% (threshold: 85%%) - means_sd and user_input_crude",
                            round(100 * ov(0.38, 1.14, ep$g_ci_lo, ep$g_ci_up), 2)), fixed = TRUE)
   expect_false(grepl("user_input_crude and means_sd_pre_post", fb, fixed = TRUE))
   # 0.65 [0.13, 1.17]: 0.058 from the endpoint estimate, it agrees with it: nothing

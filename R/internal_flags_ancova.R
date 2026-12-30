@@ -154,7 +154,9 @@
     is_md <- st$col[i] %in% c("ancova_md", "ancova_md_pval")
     what <- switch(st$col[i], ancova_md = "the difference, its SE or CI", ancova_md_pval = "the p-value of the difference", "the F")
     out[[i]] <- paste0(
-      if (known[i] && (is.na(need) || given)) "[DISCORDANT]" else "[UNUSUAL]", " F of the ANCOVA too ", if (high) "large" else "small",
+      # too large is a note where a correlation explains it: other covariates and mixed models give such an F, and
+      # on the comparisons of autism trials 2 rows of 39 were errors (too small: 15 of 20)
+      if (known[i] && (is.na(need) || given)) "[DISCORDANT]" else if (high && !is.na(need)) "[INFO]" else "[UNUSUAL]", " F of the ANCOVA too ", if (high) "large" else "small",
       " for the means and SDs of its row: ", st$txt[i],
       if (is_f) "" else paste0(" (F = ", sig3(st$f[i]), ")"),
       ", where the baseline and endpoint means and SDs give an F of ", sig3(min(f_at)), " to ", sig3(max(f_at)), " ",

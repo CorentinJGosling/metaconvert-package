@@ -3,9 +3,12 @@
 # tree of v2.0.1 (audit/2026-11-30-v202/pre_tree).
 skip_on_cran()
 
+# (after 2.0.3 an endpoint against a change is an alert from 3.89 standard errors, 3.29 in small studies: these blocks
+# test which routes E14 reads and what its message says, at the thresholds they were written for)
+.l2_gap <- list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58)
 .l2_f <- function(d, m = "d", ...) {
   utils::capture.output(s <- suppressMessages(suppressWarnings(
-    summary(convert_df(d, measure = m, verbose = FALSE, ...), flags = TRUE))))
+    summary(convert_df(d, measure = m, verbose = FALSE, flag_options = .l2_gap, ...), flags = TRUE))))
   paste(c(s$flags_crude, s$flags_adjusted, s$flags), collapse = "; ")
 }
 

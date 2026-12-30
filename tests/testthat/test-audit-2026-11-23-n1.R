@@ -6,7 +6,9 @@
 skip_on_cran()
 
 .n1_q <- function(e) suppressWarnings(suppressMessages(e))
-.n1_s <- function(df, measure, ..., fo = list()) {
+# (these blocks pin how the gap is read, at the thresholds of 2.0.3: the defaults rose after it, test-flags-gap-thresholds.R)
+.n1_gap <- list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58)
+.n1_s <- function(df, measure, ..., fo = .n1_gap) {
   .n1_q(summary(.n1_q(convert_df(df, measure = measure, verbose = FALSE, ...)), flags = TRUE, flag_options = fo))
 }
 .n1_f <- function(df, measure, scope = "crude", ...) {
@@ -38,7 +40,7 @@ test_that("eG-04, eA-06: the statistics of the change are read once per group of
     seen <<- c(seen, length(idx))
     orig(x, idx, ...)
   }, .package = "metaConvert")
-  .n1_q(summary(o, flags = TRUE))
+  .n1_q(summary(o, flags = TRUE, flag_options = .n1_gap))
   expect_true(length(seen) > 0)
   # read twice (one per group), on the two rows under morris_dz (it was every row of the data). Re-pinned on 2026-12-07
   # (2.0.3, lot 1 of the false alarms of pre/post rows): the ten rows under bonett are read too, once per group, by the
@@ -72,7 +74,7 @@ test_that("eA-06: the chance of the mean a median route rebuilds is read once pe
     calls <<- calls + 1L
     orig(route, method, n)
   }, .package = "metaConvert")
-  .n1_q(summary(o, flags = TRUE))
+  .n1_q(summary(o, flags = TRUE, flag_options = .n1_gap))
   expect_gt(calls, 0L)
   expect_lte(calls, 6L)
 })
@@ -183,7 +185,8 @@ test_that("eA-04: on a row of two plans, the checks of one plan name the plan an
                    r_pre_post_exp = 0.8, r_pre_post_nexp = 0.8, user_es_crude = 0.76, user_ci_lo_crude = 0.38,
                    user_ci_up_crude = 1.14, user_es_original_measure_crude = "g")
   fu <- .n1_f(d0, "g")
-  expect_match(fu, "[DISCORDANT] Low CI overlap between the entered value and an endpoint estimate: ", fixed = TRUE)
+  # (a note since the version after 2.0.3: the difference is below overlap_alert_diff_smd)
+  expect_match(fu, "[INFO] Low CI overlap between the entered value and an endpoint estimate: ", fixed = TRUE)
   expect_match(fu, "(threshold: 85%) - means_sd and user_input_crude", fixed = TRUE)
 })
 
@@ -284,7 +287,7 @@ test_that("eD-04: a correlation entered equal to the default is read as entered"
   expect_false(is.null(rec))
   expect_identical(as.logical(rec$exp), TRUE)
   expect_identical(as.logical(rec$nexp), TRUE)
-  f <- .n1_q(summary(o, flags = TRUE))$flags_crude
+  f <- .n1_q(summary(o, flags = TRUE, flag_options = .n1_gap))$flags_crude
   z <- (6 / 3.79 * sqrt(0.4) - 1 / 6) / sqrt(2 / 40)
   expect_match(f, sprintf("with the pre-post correlation of the row (0.80): 0.1667 and 1.001, a difference of 0.835, %s times",
                           round(z, 1)), fixed = TRUE)
@@ -505,7 +508,7 @@ test_that("the checks after the computation call routes again without changing t
     rm(list = ls(e, all.names = TRUE), envir = e)
     o <- .n1_q(convert_df(d, measure = m, verbose = FALSE))
     s0 <- st()
-    .n1_q(summary(o, flags = TRUE))
+    .n1_q(summary(o, flags = TRUE, flag_options = .n1_gap))
     expect_identical(st(), s0, info = m)
   }
 })

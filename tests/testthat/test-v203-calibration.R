@@ -418,7 +418,8 @@ test_that("M: a note where reversing the row leaves the conclusion of the pool a
                   n_exp = 200, n_nexp = 200)
   # reversed, the row agrees far better (10.57 against 0.71): an alert since 2026-12-30, a note with a higher limit
   expect_true(.cal_has(.cal_run(d, "g")$fl[[13]], "^\\[UNUSUAL\\] Sign opposite to most of the pool: g = -0\\.599"))
-  r <- .cal_run(d, "g", flag_options = list(minority_sign_flip_clear = Inf))
+  # (without the direction conflict, which is an alert on this row)
+  r <- .cal_run(d, "g", flag_options = list(minority_sign_flip_clear = Inf, direction_conflict_lone_pct = Inf))
   expect_true(.cal_has(r$fl[[13]], paste0("^\\[INFO\\] Sign opposite to most of the pool: g = -0\\.599, while 12 of the 13 ",
                                           "rows with an estimate are positive.*Reversing it does not change the conclusion ",
                                           "of the pool, 0\\.438 \\[0\\.266, 0\\.609\\] \\(p < 0\\.001\\): an opposite effect is ",
@@ -492,11 +493,16 @@ test_that("guard M: no minority, a minority below the size of the majority, D at
   expect_false(any(vapply(r$fl, function(f) .cal_has(f, .cal_m_pat), logical(1))))
 })
 
-test_that("guard M: no second message on a row G names, and no reading of a table without any event", {
+test_that("guard M: one message on a row G reads too, and no reading of a table without any event", {
   d <- data.frame(study_id = paste0("s", 1:4), cohen_d = c(0.6, 0.7, 0.65, -0.7), n_exp = 100, n_nexp = 100)
   r <- .cal_run(d, "g")
-  expect_true(.cal_has(r$fl[[4]], "^\\[UNUSUAL\\] Direction outlier"))
-  expect_false(.cal_has(r$fl[[4]], .cal_m_pat))
+  # (the message of M, which gives the pooled estimate with the row reversed; that of G up to 2.0.3)
+  expect_true(.cal_has(r$fl[[4]], "^\\[UNUSUAL\\] Sign opposite to most of the pool"))
+  expect_false(.cal_has(r$fl[[4]], "Direction (conflict|outlier)"))
+  # a third of the pool is no minority: that of G
+  r <- .cal_run(d[-1, ], "g")
+  expect_true(.cal_has(r$fl[[3]], "^\\[UNUSUAL\\] Direction outlier"))
+  expect_false(.cal_has(r$fl[[3]], .cal_m_pat))
   # the table without any event of 200 and 30, as a g: of the minority sign, as large as the majority, and its reversed
   # sign would agree with the other rows, but it is neither read nor designated
   z <- .cal_zero(200, 30)

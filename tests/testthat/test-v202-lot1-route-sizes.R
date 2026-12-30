@@ -117,7 +117,8 @@ test_that("aD-04: the own correlation of a group is read with the sizes of the c
                   mean_nexp = 49, mean_pre_sd_exp = 10, mean_sd_exp = 11, mean_pre_sd_nexp = 10, mean_sd_nexp = 11,
                   mean_change_exp = -6, mean_change_nexp = -9, mean_change_sd_exp = 6.3, mean_change_sd_nexp = 6.3,
                   mean_change_se_exp = 0.9961, mean_change_se_nexp = 0.9961, md = -5, md_se = 2.2361)
-  f <- .l1_f(d, "d", pre_post_to_smd = "morris_dz")
+  # (at the threshold of 2.0.3, 3.29 standard errors: 3.89 after it)
+  f <- .l1_f(d, "d", pre_post_to_smd = "morris_dz", flag_options = list(estimand_gap_z = 3.29))
   expect_match(f, paste0("Endpoint and change estimates differ beyond chance: d = -0.5 (md_se) and 0.4762 (mean_change_se), ",
                          "the change estimate brought to the SD of the scores with the pre-post correlation of the row (0.8241)"),
                fixed = TRUE)

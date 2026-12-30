@@ -59,7 +59,7 @@ test_that("cD-02: a mean change that is not the difference of its pre/post means
                   mean_sd_exp = 10.17, mean_pre_nexp = 48.13, mean_nexp = 52.36, mean_pre_sd_nexp = 10.08,
                   mean_sd_nexp = 6.56, mean_change_exp = 3.5, mean_change_sd_exp = 5.17, mean_change_nexp = 4.23,
                   mean_change_sd_nexp = 4.2)
-  msg <- paste0("[UNUSUAL] Mean change differs from the pre/post means: 3.5 against 1.97 (exposed group) - a change of ",
+  msg <- paste0("[INFO] Mean change differs from the pre/post means: 3.5 against 1.97 (exposed group) - a change of ",
                 "the completers beside the baseline mean of all participants assessed at baseline, or a change ",
                 "estimated by a model (least-squares mean), gives such a gap")
   for (st in c("bonett", "cooper", "morris_dav")) expect_match(.v3_flags(d, "g", pre_post_to_smd = st), msg, fixed = TRUE)
@@ -171,7 +171,9 @@ test_that("eA2: a row with an endpoint and a change route is read in two plans, 
   # the exposed group 8 points higher at baseline and after: its minimum and maximum are two change estimates (the
   # endpoint g falls between them), and the row is still read in two plans, so E14 names the baseline difference
   e <- .v3_t1(50, 55.44, 67.76, 8.45, 16.58, 47.81, 50.34, 12.25, 16.64, 12.32, 2.52, 14.23, 12.67, 6.12, 1.41)
-  expect_match(.v3_flags(e, "g"), "[DISCORDANT] Endpoint and change estimates differ beyond chance", fixed = TRUE)
+  # (3.6 standard errors: read at the threshold of 2.0.3, the default rose to 3.89 after it)
+  expect_match(.v3_flags(e, "g", flag_options = list(estimand_gap_z = 3.29)),
+               "[DISCORDANT] Endpoint and change estimates differ beyond chance", fixed = TRUE)
   # a row of the change alone: a d of the changes standardized by the baseline SD (no correlation read) beside the mean
   # changes, read at the default correlation of 0.8. The two are of different groups of routes and not compared
   f <- data.frame(n_exp = 10, n_nexp = 10, mean_change_exp = 1.74, mean_change_nexp = 6.15, mean_change_sd_exp = 13.95,

@@ -245,12 +245,14 @@
 #' | `diff_max_smd`, `diff_max_r`, `diff_max_logor` | 1.0, 0.3, 2.0 | Largest difference between the smallest and the largest estimate, for the same measures |
 #' | `overlap_min` | 0.85 | Smallest overlap of their confidence intervals, between 0 and 1 |
 #' | `overlap_min_diff_smd`, `overlap_min_diff_r`, `overlap_min_diff_logor`, `overlap_min_diff_prop`, `overlap_min_diff_rel` | 0.1, 0.03, 0.05, 0.01, 0.05 | Smallest difference between two estimates for their intervals to be compared, for the SMDs, r, the log ratios, proportions and risk differences, and mean differences (as a share of the larger value) |
-#' | `estimand_gap_z`, `estimand_gap_z_small`, `estimand_gap_small_n`, `estimand_gap_med_n_max` | 3.29, 2.58, 40, 100 | Comparison of two estimates that measure different things (see below) |
+#' | `overlap_alert_diff_smd` | 0.2 | For the SMDs, a low overlap is an alert from this difference between the two estimates, or below an overlap of 0.5, and a note otherwise |
+#' | `estimand_gap_z`, `estimand_gap_z_small`, `estimand_gap_small_n`, `estimand_gap_med_n_max` | 3.89, 3.29, 40, 100 | Comparison of two estimates that measure different things (see below) |
 #' | `se_route_ratio_max`, `se_route_ratio_max_empty_cell` | 2, 3 | Largest ratio between the SEs of two methods of a row (see below) |
 #' | `pool_sd_diff_max` | 0.2 | With `pool_sd = FALSE`, a note gives both values of a two-group pre/post d or g when the two settings of `pool_sd` differ in sign or by more than this value (`Inf` switches the note off) |
 #' | `r_implied_range`, `r_implied_tolerance`, `r_implied_share`, `r_implied_rel_tolerance` | `c(0, 0.95)`, 0.2, 0.75, 0.10 | Checks of a within-group effect entered by the user (see below) |
 #' | `r_row_range`, `r_row_rel_tolerance` | `c(0, 0.99)`, 0.05 | Range of the pre-post correlation computed from the data of a row, and tolerance of an effect entered beside it (see below) |
 #' | `direction_disagreement_min` | 0.1 | Smallest distance from the null for two estimates to be reported in opposite directions (in SDs for a mean difference) |
+#' | `direction_gap_z` | 2.58 | Direction of an endpoint against a change estimate (see below) |
 #' | `ignore_sign_reversal` | `FALSE` | With `TRUE`, when the two estimates of every row are exact reversals of each other, the reversal is taken as a coding of direction and not reported |
 #'
 #' #### Dispersion, range and overlap
@@ -265,6 +267,10 @@
 #' A low overlap is reported only for two estimates from the same type of data that
 #' differ by at least a quarter of the SE of their difference. Two intervals that do not
 #' overlap at all are reported without these two conditions.
+#'
+#' Under d, g, dw and gw, a low overlap is a note when the two estimates differ by less
+#' than `overlap_alert_diff_smd` and share at least half of their interval, because the
+#' two then lead to the same reading of the study.
 #'
 #' Under or, the smallest difference between two estimates from continuous data is
 #' `overlap_min_diff_smd` converted to the log odds ratio (0.18 by default). Under r and
@@ -319,7 +325,7 @@
 #' when the test is significant at 5%.
 #'
 #' An endpoint and a change estimate are flagged in opposite directions only when their
-#' difference is more than `estimand_gap_z_small` times the standard error that chance
+#' difference is more than `direction_gap_z` times the standard error that chance
 #' alone gives to it (`estimand_gap_z` when one of them is rebuilt from medians).
 #'
 #' When both estimates give a mean difference, the direction is that of the mean
@@ -441,14 +447,15 @@
 #' |---|---|---|
 #' | `enable_cross_row` | `TRUE` | Runs the checks that compare rows |
 #' | `flag_group` | `NULL` | Columns that define the pools within which rows are compared, such as `"outcome"` or `c("outcome", "subgroup")` (the whole dataset by default) |
-#' | `iqr_mult` | 3 | Multiplier of the interquartile range in the outlier checks (not run for nnt) |
+#' | `iqr_mult` | 3 | Multiplier of the interquartile range in the outlier checks (not run for nnt). An outlier among mean differences is a note |
 #' | `outlier_min_deviation` | `NULL` | Smallest deviation from the median of the pool for an outlier (by default 1.0 for the SMDs and the log ratios, 0.3 for r, rp and rd, 0.5 for z, zp, and alpha, omega, icc and sem on their default scale, and none for the mean differences, nnt, prop, logvr and logcvr) |
 #' | `se_outlier_min_ratio`, `se_ratio_extreme` | 3, 10 | Ratios to the median of the pool above which a standard error, relative to its sample size, is an outlier or an extreme one |
 #' | `se_outlier_missing_n`, `se_missing_n_ratio` | `FALSE`, 5 | With `TRUE`, a row without a sample size is flagged when its standard error is more than `se_missing_n_ratio` times below the median (it is otherwise left out of the outlier checks) |
 #' | `sd_outlier_ratio`, `sd_outlier_smd` | 4, `FALSE` | Flags an SD at least `sd_outlier_ratio` times below the median of the other rows of the pool, for md and mdw (and for the SMDs with `sd_outlier_smd = TRUE`) |
 #' | `sd_instrument_se_ratio` | 3 | Same limit between the rows of one `instrument`, for an SD that the square root of its group size brings back to the others (see below) |
 #' | `sd_cv_outlier`, `sd_cv_outlier_ratio` | `TRUE`, 3 | In a d or g pool, flags an SD at least `sd_cv_outlier_ratio` times below the median, both as it is and divided by its mean (see below) |
-#' | `direction_conflict_min`, `direction_conflict_pct`, `direction_conflict_lone_pct` | 2, 10, 20 | Number of studies and shares of the pool for a pool with studies significant in both directions (see below) |
+#' | `direction_conflict_z` | 2.58 | In a pool with studies significant in both directions, distance from the null, in standard errors, from which a study of the smaller side is flagged (see below) |
+#' | `direction_conflict_min`, `direction_conflict_pct`, `direction_conflict_lone_pct` | 2, 0, 0 | Number of studies and shares of the pool each side needs (see below) |
 #' | `direction_conflict_info` | `TRUE` | With `FALSE`, only the minority side of such a pool is flagged (the majority side otherwise gets a note) |
 #' | `minority_sign` | `TRUE` | Flags or notes a row whose sign opposes most of its pool, for d, g, md, or and rr (see below) |
 #' | `minority_sign_min_rows` | 4 | Smallest number of rows with an estimate in the pool for that check |
@@ -478,10 +485,14 @@
 #'
 #' #### Studies in opposite directions
 #'
-#' A pool with significantly positive and significantly negative studies is flagged when
-#' each side has `direction_conflict_min` studies and `direction_conflict_pct` percent of
-#' the pool. One study making up `direction_conflict_lone_pct` percent of the pool is
-#' also enough (`Inf` switches this case off).
+#' In a pool with significantly positive and significantly negative studies, the studies of
+#' the smaller side are flagged when their effect is `direction_conflict_z` standard errors
+#' or more from the null. Closer to the null they get a note, because chance gives such a
+#' result among many studies. When the two sides are even, both are read this way.
+#'
+#' Each side can also be asked for `direction_conflict_min` studies making up
+#' `direction_conflict_pct` percent of the pool, or for one study making up
+#' `direction_conflict_lone_pct` percent of it (`Inf` switches this second case off).
 #'
 #' #### A row of the other sign
 #'
@@ -556,10 +567,11 @@
 #'
 #' | Option | Default | Effect |
 #' |---|---|---|
-#' | `sd_ratio_max` | 10 | Largest ratio between the SDs of two arms |
+#' | `sd_ratio_max`, `sd_ratio_cv` | 7, 4 | Largest ratio between the SDs of two arms. At baseline and at the end point, it is not flagged when the SDs follow their means, that is when the ratio is below `sd_ratio_cv` once each SD is divided by its mean, nor in groups so small that chance gives it |
 #' | `ci_asymmetry_max` | 20 | Largest asymmetry, in percent, of the interval of a mean, a mean difference, an SMD or a Fisher z (see below) |
 #' | `sd_ratio_bl_ep_min` | 0.7 | Smallest ratio of the SD at baseline to the SD at the end point |
-#' | `baseline_imbalance_max` | 0.30 | Largest standardized difference between the arms at baseline |
+#' | `baseline_imbalance_max` | 0.30 | Largest standardized difference between the arms at baseline without a note |
+#' | `baseline_chance_p` | 0.0001 | The note becomes an alert when the p-value of this difference is below this: chance does not explain it between randomised groups, and the usual cause is an SE entered as an SD. `0` keeps the note only, for groups that were not randomised |
 #' | `templated_min_match` | 3 | Number of values with decimals that a block of statistics identical in two studies must share to be flagged |
 #' | `outcome_id` | `NULL` | Columns that name the outcome of a row, such as `"outcome"` or `c("outcome", "time")`, to search for a line copied inside one study (see below) |
 #' | `identical_es_n_ratio` | 1.5 | Ratio between the sample sizes of two studies with the same effect size and CI above which they are flagged (see below) |

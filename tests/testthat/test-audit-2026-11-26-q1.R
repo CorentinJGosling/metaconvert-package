@@ -6,8 +6,10 @@
 skip_on_cran()
 
 .q1_q <- function(e) suppressWarnings(suppressMessages(e))
+# (these blocks pin how the gap is read, at the thresholds of 2.0.3: the defaults rose after it, test-flags-gap-thresholds.R)
+.q1_gap <- list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58)
 .q1_o <- function(df, measure, ...) .q1_q(convert_df(df, measure = measure, verbose = FALSE, ...))
-.q1_s <- function(df, measure, ..., fo = list()) .q1_q(summary(.q1_o(df, measure, ...), flags = TRUE, flag_options = fo))
+.q1_s <- function(df, measure, ..., fo = .q1_gap) .q1_q(summary(.q1_o(df, measure, ...), flags = TRUE, flag_options = fo))
 .q1_f <- function(df, measure, scope = "crude", ...) {
   s <- .q1_s(df, measure, ...)
   f <- s[[paste0("flags_", scope)]]
@@ -337,7 +339,7 @@ test_that("cD-02: under morris_dz a change that is not the difference of its pre
   # its baseline mean, 2 x 10.1 / sqrt(120) = 1.844, is [UNUSUAL] since bD-05 (re-pinned in the seventh round)
   expect_lt(1.8, 2 * 10.1 / sqrt(120))
   expect_match(.q1_f(transform(d, mean_change_exp = 8, mean_change_nexp = 3.6), "d"),
-               "[UNUSUAL] Mean change differs from the pre/post means: 3.6 against 1.8 (non-exposed group)", fixed = TRUE)
+               "[INFO] Mean change differs from the pre/post means: 3.6 against 1.8 (non-exposed group)", fixed = TRUE)
   # the correct row (8 = 58 - 50, 1.8 = 52.1 - 50.3): nothing
   expect_false(grepl("Mean change differs", .q1_f(transform(d, mean_change_exp = 8), "d"), fixed = TRUE))
   # within 5%: 8.3 against 8

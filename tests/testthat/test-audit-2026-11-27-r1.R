@@ -6,8 +6,10 @@
 skip_on_cran()
 
 .r1_q <- function(e) suppressWarnings(suppressMessages(e))
+# (these blocks pin how the gap is read, at the thresholds of 2.0.3: the defaults rose after it, test-flags-gap-thresholds.R)
+.r1_gap <- list(estimand_gap_z = 3.29, estimand_gap_z_small = 2.58)
 .r1_o <- function(df, measure, ...) .r1_q(convert_df(df, measure = measure, verbose = FALSE, ...))
-.r1_s <- function(df, measure, ..., fo = list()) .r1_q(summary(.r1_o(df, measure, ...), flags = TRUE, flag_options = fo))
+.r1_s <- function(df, measure, ..., fo = .r1_gap) .r1_q(summary(.r1_o(df, measure, ...), flags = TRUE, flag_options = fo))
 .r1_f <- function(df, measure, scope = "crude", ...) {
   s <- .r1_s(df, measure, ...)
   f <- s[[paste0("flags_", scope)]]
@@ -305,10 +307,9 @@ test_that("bD-04: a mean change is read at the rounding of its own last decimal"
                fixed = TRUE)
 })
 
-test_that("bD-05: a mean change off its means within twice the SE of the baseline mean is [UNUSUAL], [INFO] within a tenth of its SD", {
+test_that("bD-05: a mean change off its means within twice the SE of the baseline mean is [INFO], [DISCORDANT] beyond", {
   # the control 50.3 -> 52.1 (1.8) beside a change of 1.5 of its 80 completers: |1.5 - 1.8| = 0.3 under
-  # 2 x 10.1 / sqrt(80) = 2.258, and under a tenth of the SD 10.1 (a note since 2026-12-30). With a change of 3.4, 1.6 is
-  # under 2.258 but not under 1.01
+  # 2 x 10.1 / sqrt(80) = 2.258, and the 1.6 of a change of 3.4 is too (a note since the version after 2.0.3)
   d <- data.frame(n_exp = 80, n_nexp = 80, pre_post_to_smd = "morris_dz", mean_pre_exp = 50, mean_pre_sd_exp = 10.2,
                   mean_exp = 58, mean_sd_exp = 10.6, mean_pre_nexp = 50.3, mean_pre_sd_nexp = 10.1, mean_nexp = 52.1,
                   mean_sd_nexp = 10.4, mean_change_exp = 8, mean_change_sd_exp = 6.4, mean_change_nexp = 1.5,
@@ -318,7 +319,7 @@ test_that("bD-05: a mean change off its means within twice the SE of the baselin
     f <- .r1_f(d, m)
     expect_match(f, "[INFO] Mean change differs from the pre/post means: 1.5 against 1.8 (non-exposed group)", fixed = TRUE, info = m)
     f <- .r1_f(transform(d, mean_change_nexp = 3.4), m)
-    expect_match(f, "[UNUSUAL] Mean change differs from the pre/post means: 3.4 against 1.8 (non-exposed group) - a change of the completers beside the baseline mean of all participants assessed at baseline, or a change estimated by a model (least-squares mean), gives such a gap",
+    expect_match(f, "[INFO] Mean change differs from the pre/post means: 3.4 against 1.8 (non-exposed group) - a change of the completers beside the baseline mean of all participants assessed at baseline, or a change estimated by a model (least-squares mean), gives such a gap",
                  fixed = TRUE, info = m)
     expect_false(grepl("[DISCORDANT] Mean change differs", f, fixed = TRUE), info = m)
   }
@@ -330,14 +331,14 @@ test_that("bD-05: a mean change off its means within twice the SE of the baselin
   fe <- .r1_f(e, "d")
   expect_match(fe, "[DISCORDANT] Mean change differs from the pre/post means: 16 against 8 (exposed group)", fixed = TRUE)
   expect_false(grepl("completers", fe, fixed = TRUE))
-  # one rule with E11 under mdw: the within-group change 3.4 [1.97, 4.83] of 80 beside 50.3 -> 52.1 is [UNUSUAL], 1.5 is
-  # [INFO] and 16 is [DISCORDANT]
+  # one rule with E11 under mdw: the within-group change 3.4 [1.97, 4.83] of 80 beside 50.3 -> 52.1 is
+  # [INFO], as 1.5 is, and 16 is [DISCORDANT]
   w <- data.frame(study_id = "w", n_exp = 80, mean_pre_exp = 50.3, mean_pre_sd_exp = 10.1, mean_exp = 52.1, mean_sd_exp = 10.4,
                   user_es_crude = 1.5, user_ci_lo_crude = 0.07, user_ci_up_crude = 2.93, user_es_original_measure_crude = "mdw")
   expect_match(.r1_f(w, "mdw"), "[INFO] Mean change differs from the pre/post means: 1.5 against 1.8 - a change of the completers",
                fixed = TRUE)
   expect_match(.r1_f(transform(w, user_es_crude = 3.4, user_ci_lo_crude = 1.97, user_ci_up_crude = 4.83), "mdw"),
-               "[UNUSUAL] Mean change differs from the pre/post means: 3.4 against 1.8 - a change of the completers", fixed = TRUE)
+               "[INFO] Mean change differs from the pre/post means: 3.4 against 1.8 - a change of the completers", fixed = TRUE)
   expect_match(.r1_f(transform(w, user_es_crude = 16, user_ci_lo_crude = 14.57, user_ci_up_crude = 17.43), "mdw"),
                "[DISCORDANT] Mean change differs from the pre/post means: 16 against 1.8", fixed = TRUE)
   # the direct text keeps [DISCORDANT] without the SE of the baseline mean

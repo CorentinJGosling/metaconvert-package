@@ -53,7 +53,7 @@ test_that("M2: V70 beside entered mean changes reads the gap in standard errors 
   # 4.5 standard errors: named, with the gap in standard errors
   f <- flags_of(cbind(base, md_change = -7.5, md_change_se = 1))
   expect_match(f, paste0("[UNUSUAL] 'md_change' = -7.5 differs from 'mean_change_exp' - 'mean_change_nexp' = -3 ",
-                         "by 4.5 standard errors of 'md_change'. The effect size is computed from 'md_change': ",
+                         "by 4.5 standard errors of 'md_change'. The estimate of the change is computed from 'md_change': ",
                          "check which of the two the study prints"), fixed = TRUE)
   # 2 standard errors (67% beyond the 5% rule): silent, the gap a model's estimate gives
   expect_false(grepl("differs from 'mean_change_exp'", flags_of(cbind(base, md_change = -5, md_change_se = 1)),

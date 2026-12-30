@@ -28,6 +28,11 @@
     # and risk differences, and a share of the larger absolute value for a mean difference,
     # whose units are the study's own.
     overlap_min_diff_smd = 0.1, # E2/E2b
+    # E2b under d, g, dw and gw: the difference between the two estimates from which a low overlap is
+    # an alert, a note below it. On 56,865 corrected comparisons of autism trials, 0.2 leaves about
+    # 450 rows with this alert where 0.1 leaves 792, and names as many of the errors that moved an effect by
+    # 0.2 or more (81 and 78). Intervals that share less than half of their width are an alert anyway
+    overlap_alert_diff_smd = 0.2, # E2b
     overlap_min_diff_r = 0.03, # E2/E2b
     overlap_min_diff_logor = 0.05, # E2/E2b
     overlap_min_diff_prop = 0.01, # E2/E2b
@@ -39,13 +44,22 @@
     # correct trials of 15 to 150 per group under g, 3.4-5.9% of rows at 2.58 (the pre/post routes that read
     # an imposed r, and the extremes of several routes, widen the gap beyond a baseline difference), 1.2-1.7%
     # at 3.29, 0.2% at 4; under md below 0.7% at 2.58. No detection of the bench of metaDETECT lost at 3.29.
-    estimand_gap_z = 3.29, # E14
+    # 3.89 (a chance of 1 in 10,000, that of baseline_chance_p) since the version after 2.0.3: on the
+    # corrected comparisons of autism trials, an endpoint against a change between 3.29 and 3.89 was an
+    # error on 10 rows of 50, all named by another check
+    estimand_gap_z = 3.89, # E14
     # E14 on small trials (fD-07 of the verification of 2026-11-22, decided by the maintainer the
     # same evening): below estimand_gap_small_n participants in all (n_exp + n_nexp, else
     # n_sample) the gap is read at estimand_gap_z_small. At 3.29 an endpoint SE entered as an SD
     # was seen on 56% of trials of 5 to 20 per group (68% before QH14), at 2.58 on 64%, for 8.5%
-    # of correct rows flagged against 7.2%.
-    estimand_gap_z_small = 2.58, # E14
+    # of correct rows flagged against 7.2%. 3.29 since the version after 2.0.3: on the same trials, the
+    # rows between 2.58 and 3.29 were errors no more often than any other row (3 of 29), and an SE entered
+    # as an SD at baseline is now seen by baseline_chance_p
+    estimand_gap_z_small = 3.29, # E14
+    # the direction check reads an endpoint against a change at this one, at any size (it was read at
+    # estimand_gap_z_small, 2.58): exchanged endpoint means beside the t of the changes were seen on 49% of
+    # rows of 20 to 100 per group, 33% at 3.29
+    direction_gap_z = 2.58, # E5
     estimand_gap_small_n = 40, # E14
     # E14, a mean against a median route (eD-06 and eD-07 of the verification of 2026-11-23,
     # decided by the maintainer on 2026-11-24): the group sizes the chance gap of the mean rebuilt
@@ -113,8 +127,13 @@
     omega_max = 0.99, # C9
     group_ratio_max = 10, # C10
     direction_conflict_min = 2, # G1
-    direction_conflict_pct = 10, # G1
-    direction_conflict_lone_pct = 20, # G1, Inf to disable the lone tier
+    # G1: no share of the pool is asked for (10 and 20 up to 2.0.3), but the row must be significant at
+    # the 1% level. On 713 published figures, the rows of the smaller significant side were errors on 40
+    # of 68 from 2.58 standard errors of the null, whatever the size of the pool, and on 17 of 62 between
+    # 1.96 and 2.5, which chance gives among many studies; the shares kept 29 errors of 64
+    direction_conflict_pct = 0, # G1
+    direction_conflict_lone_pct = 0, # G1, Inf to disable the lone tier
+    direction_conflict_z = 2.58, # G1
     direction_conflict_info = TRUE, # G1
     # M, the minority sign of a pool at two levels (the calibration of metaDETECT on EBIACT,
     # decided by the maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R): in a pool of
@@ -186,9 +205,20 @@
     se_two_group_floor = TRUE, # F5
     se_two_group_floor_margin = 0.7, # F5
     se_two_group_floor_info = 0.8, # F5
-    sd_ratio_max = 10, # V12
+    # V12: 7 since the version after 2.0.3 (10 before, which the SD of one arm with its decimal point moved
+    # crosses one time in two), where the SDs do not follow their means: a skewed score gives a small SD to the
+    # arm of the small mean, and dividing each SD by its mean brings such a ratio back under sd_ratio_cv. On 713
+    # published figures 10 errors of 15 rows instead of 5 of 9, on corrected comparisons of autism trials 18
+    # errors for 49 rows left instead of 13 for 68
+    sd_ratio_max = 7, # V12
+    sd_ratio_cv = 4, # V12
     sd_ratio_bl_ep_min = 0.7, # V18
     baseline_imbalance_max = 0.30, # V21
+    # V21, as an alert: the p-value of the t test of the two baseline means below which chance no
+    # longer explains the difference between two randomised groups. On 56,865 corrected comparisons
+    # of autism trials it leaves 36 rows, and it names 37 rows corrected since, nearly all of them
+    # an SE entered as an SD. The same yield from 0.0001 to 0.00001; at 0.001, twice as many rows left
+    baseline_chance_p = 1e-4, # V21
     templated_min_match = 3, # V23
     # V65: two studies sharing an entered effect size and both CI bounds are [UNUSUAL]
     # when their sample sizes differ by at least this ratio (one interval cannot fit two
@@ -322,8 +352,8 @@
 
   if (identical(context, "summary")) {
     # read by convert_df() only -- passing them to summary() does nothing
-    tier1_only <- c("sd_ratio_max", "sd_ratio_bl_ep_min", "baseline_imbalance_max",
-                    "templated_min_match", "identical_es_n_ratio",
+    tier1_only <- c("sd_ratio_max", "sd_ratio_cv", "sd_ratio_bl_ep_min", "baseline_imbalance_max",
+                    "baseline_chance_p", "templated_min_match", "identical_es_n_ratio",
                     "paired_as_indep_tol", "margin_range_min",
                     # V44 and V29 are input-data checks too, and were missing here, so
                     # passing their thresholds to summary() failed silently.
@@ -408,6 +438,7 @@
       if (ok_num && identical(nm, "se_convention_min_rows")) ok_num <- v >= 3
       if (ok_num && identical(nm, "se_convention_share")) ok_num <- v > 0.5 && v <= 1
       if (ok_num && identical(nm, "se_convention_gap")) ok_num <- v >= 0 && v < 1
+      if (ok_num && identical(nm, "baseline_chance_p")) ok_num <- v >= 0 && v < 1
       if (ok_num && v < 0) negative <- c(negative, nm)
       ok_num
     } else if (nm %in% c("flag_group", "outcome_id")) {
@@ -638,6 +669,21 @@
 }
 
 
+#' What a difference much smaller than that of the means can be (V70, M2, M3)
+#'
+#' The usual error behind it is the coefficient of a time by group interaction, a difference per week,
+#' month or visit, entered as the difference over the whole trial. A difference about 100 times smaller
+#' can also be one of proportions beside means in percent.
+#' @param md the entered difference, @param d the closest difference that the means give
+#' @return a text to append to the message, "" when the entered one is not the smaller by a factor of 2
+#' @noRd
+.slope_hint <- function(md, d) {
+  if (!is.finite(md) || !is.finite(d) || md * d < 0 || abs(d) < 2 * abs(md)) return("")
+  paste0(", possibly a slope of the model, the difference per week, month or visit instead of that over the whole trial",
+         if (abs(d) >= 50 * abs(md)) ", or a proportion beside means in percent" else "")
+}
+
+
 #' The SD and SE columns whose value of 0 the input checks name (V10)
 #'
 #' A function rather than a list local to .validate_input_data() (proposed by K5 in the
@@ -747,6 +793,76 @@
     (val[i] < lo[i] - pad - 1e-12) || (val[i] > up[i] + pad + 1e-12)
   }, logical(1))
   out
+}
+
+
+#' The half-unit of rounding of the printed values of one row, from the most precise of them
+#' (a stored 5.10 arrives as 5.1, so one value alone does not say how the study prints)
+#' @noRd
+.row_pad <- function(...) {
+  v <- c(...); v <- v[is.finite(v)]
+  if (!length(v)) return(0)
+  min(.print_pad(v))
+}
+
+
+#' The p-value of the t test of two baseline means (V21)
+#'
+#' @param imb the absolute standardized difference (pooled SD)
+#' @param n1,n2 the sizes of the two groups
+#' @noRd
+.baseline_chance <- function(imb, n1, n2) {
+  if (!is.finite(imb) || n1 < 1 || n2 < 1 || n1 + n2 <= 2) return(NA_real_)
+  2 * stats::pt(-imb / sqrt(1 / n1 + 1 / n2), df = n1 + n2 - 2)
+}
+
+
+#' The same for the row i of the data, with the difference and the SDs that the rounding makes the least
+#' unlikely: with 300 participants a group, 8 against 7 printed as integers can be 7.5 against 7.4
+#' @noRd
+.baseline_chance_row <- function(x, i) {
+  m <- c(x$mean_pre_exp[i], x$mean_pre_nexp[i]); s <- c(x$mean_pre_sd_exp[i], x$mean_pre_sd_nexp[i])
+  n1 <- x$n_exp[i]; n2 <- x$n_nexp[i]
+  s <- s + .row_pad(s)
+  sp <- sqrt(((n1 - 1) * s[1]^2 + (n2 - 1) * s[2]^2) / (n1 + n2 - 2))
+  .baseline_chance(max(0, abs(m[1] - m[2]) - 2 * .row_pad(m)) / sp, n1, n2)
+}
+
+
+#' Can chance give the ratio of the SDs of two small groups (V12)?
+#'
+#' The two-sided p-value of the F test of the two variances, beyond the rounding of the printed SDs. On 56,865
+#' corrected comparisons of autism trials, the ratios above the limit had a p-value below 0.0001, or above 0.001 in
+#' groups of 2 to 6 participants, where none was an error.
+#' @return TRUE from 0.0001 on; FALSE below, or without the group sizes
+#' @noRd
+.sd_ratio_by_chance <- function(s1, s2, n1, n2) {
+  if (!all(is.finite(c(s1, s2, n1, n2))) || min(n1, n2) < 2) return(FALSE)
+  if (s1 < s2) { u <- s1; s1 <- s2; s2 <- u; u <- n1; n1 <- n2; n2 <- u }
+  pad <- .row_pad(s1, s2)
+  2 * stats::pf((max(0, s1 - pad) / (s2 + pad))^2, n1 - 1, n2 - 1, lower.tail = FALSE) >= 1e-4
+}
+
+
+#' The alert of V21: two groups that chance does not make so different before the treatment
+#'
+#' The usual cause is a standard error entered as a standard deviation. The message says so where the
+#' two SDs, multiplied by the root of the size of their group, make the difference an ordinary one.
+#' @noRd
+.baseline_chance_message <- function(x, i, thr, p, p_max) {
+  n1 <- x$n_exp[i]; n2 <- x$n_nexp[i]
+  s1 <- x$mean_pre_sd_exp[i] * sqrt(n1); s2 <- x$mean_pre_sd_nexp[i] * sqrt(n2)
+  sp <- sqrt(((n1 - 1) * s1^2 + (n2 - 1) * s2^2) / (n1 + n2 - 2))
+  d_se <- abs(x$mean_pre_exp[i] - x$mean_pre_nexp[i]) / sp
+  p_se <- .baseline_chance(d_se, n1, n2)
+  sprintf(paste0("[UNUSUAL] 'mean_pre_exp' vs 'mean_pre_nexp': |standardised baseline imbalance| = %s (above %s), ",
+                 "more than chance gives between randomised groups (p = %s, below %s). Check %s",
+                 "the baseline means and SDs of the two groups. Expected if the groups were not randomised"),
+          thr[1], thr[2], format(signif(p, 2), trim = TRUE), format(p_max, trim = TRUE),
+          if (is.finite(p_se) && p_se > 0.01) {
+            sprintf(paste0("whether 'mean_pre_sd_exp' and 'mean_pre_sd_nexp' are standard errors (read as such, ",
+                           "the difference is an ordinary one, %s SD), and "), format(round(d_se, 2), trim = TRUE))
+          } else "")
 }
 
 
@@ -1404,9 +1520,11 @@
                                   icc_k_label = NULL,
                                   label_unrecognised = NULL,
                                   enable_informational = FALSE,
-                                  sd_ratio_max = 10,
+                                  sd_ratio_max = 7,
+                                  sd_ratio_cv = 4,
                                   sd_ratio_bl_ep_min = 0.7,
                                   baseline_imbalance_max = 0.30,
+                                  baseline_chance_p = 1e-4,
                                   enable_cross_row = TRUE,
                                   alpha_to_es = "bonett",
                                   icc_to_es = "bonett",
@@ -4901,14 +5019,14 @@
       row_issues[[i]] <- c(row_issues[[i]], if (gate70[i]) {
         sprintf(paste0(
           "[UNUSUAL] 'md_change' = %s differs from 'mean_change_exp' - 'mean_change_nexp' = %s ",
-          "by %s standard errors of 'md_change'. The effect size is computed from 'md_change': ",
-          "check which of the two the study prints"), fmt2(md70[i]), fmt2(d70[i]),
-          format(round(abs(md70[i] - d70[i]) / se2[i], 1), nsmall = 1))
+          "by %s standard errors of 'md_change'. The estimate of the change is computed from 'md_change': ",
+          "check which of the two the study prints%s"), fmt2(md70[i]), fmt2(d70[i]),
+          format(round(abs(md70[i] - d70[i]) / se2[i], 1), nsmall = 1), .slope_hint(md70[i], d70[i]))
       } else {
         sprintf(paste0(
           "[UNUSUAL] 'md_change' = %s differs from 'mean_change_exp' - 'mean_change_nexp' = %s ",
-          "beyond the rounding of the printed values. The effect size is computed from 'md_change': ",
-          "check which of the two the study prints"), fmt2(md70[i]), fmt2(d70[i]))
+          "beyond the rounding of the printed values. The estimate of the change is computed from 'md_change': ",
+          "check which of the two the study prints%s"), fmt2(md70[i]), fmt2(d70[i]), .slope_hint(md70[i], d70[i]))
       })
     }
   }
@@ -4936,9 +5054,9 @@
                 fmt2(md2[i]), pp_txt, fmt2(pp2[i]))
       } else {
         sprintf(paste0("[UNUSUAL] 'md_change' = %s differs from %s = %s, by %s standard errors of ",
-                       "'md_change'. The effect size is computed from 'md_change': check which of the two ",
-                       "the study prints"), fmt2(md2[i]), pp_txt, fmt2(pp2[i]),
-                format(round(gap2[i] / se2[i], 1), nsmall = 1))
+                       "'md_change'. The estimate of the change is computed from 'md_change': check which of the two ",
+                       "the study prints%s"), fmt2(md2[i]), pp_txt, fmt2(pp2[i]),
+                format(round(gap2[i] / se2[i], 1), nsmall = 1), .slope_hint(md2[i], pp2[i]))
       })
     }
     # (b) a t, a d or a g of the changes, signed: of the sign opposite to the difference of the changes
@@ -4958,6 +5076,50 @@
           "[UNUSUAL] Sign of '%s' (%s) disagrees with %s = %s: one of them is wrong",
           cc, fmt2(v2[i]), pp_txt, fmt2(pp2[i])))
       }
+    }
+  }
+
+  # M3 (after 2.0.3): an adjusted difference that the means of its row exclude. An ANCOVA gives
+  # d1 - b d0, d1 the difference of the endpoint means, d0 that of the baseline means and b the slope of
+  # the outcome on its baseline, so that it lies between the difference at the end point (b = 0) and that
+  # of the changes (b = 1), read here up to b = 1.2. Outside it by more than `m2_z` of its own standard
+  # errors and beyond the rounding, the two are not in one unit, or the difference is a slope of the model.
+  # Without the baseline means, the standard error of the difference of the endpoint means is read where it
+  # is the larger, because the unknown d0 moves the adjusted difference by as much. On 859 adjusted differences
+  # of autism trials it names 12, nearly all proportions beside percentages, and three that were corrected since. A value
+  # that agrees once its sign is reversed is left to the check of its direction. Data kept
+  if (cd_measure_ok && all(c("ancova_md", "mean_exp", "mean_nexp") %in% colnames(x))) {
+    md3 <- m2_num("ancova_md"); se3 <- m2_num("ancova_md_se")
+    qt3 <- ifelse(is.finite(df2) & df2 > 1, suppressWarnings(stats::qt(0.975, df2 - 1)), stats::qnorm(0.975))
+    w3 <- abs(m2_num("ancova_md_ci_up") - m2_num("ancova_md_ci_lo"))
+    se3 <- ifelse(is.finite(se3) & se3 > 0, se3, ifelse(is.finite(w3) & w3 > 0, w3 / (2 * qt3), NA_real_))
+    # (a p-value printed as a bound gives the largest standard error it allows: the cautious one here)
+    p3 <- m2_num("ancova_md_pval")
+    t3 <- ifelse(is.finite(p3) & p3 > 0 & p3 < 1,
+                 suppressWarnings(stats::qt(p3 / 2, ifelse(is.finite(df2) & df2 > 1, df2 - 1, Inf), lower.tail = FALSE)), NA_real_)
+    se3 <- ifelse(is.finite(se3), se3, ifelse(is.finite(t3) & t3 > 0, abs(md3) / t3, NA_real_))
+    m1e3 <- m2_num("mean_exp"); m1n3 <- m2_num("mean_nexp"); m0e3 <- m2_num("mean_pre_exp"); m0n3 <- m2_num("mean_pre_nexp")
+    d13 <- m1e3 - m1n3; d03 <- m0e3 - m0n3; base3 <- is.finite(d03)
+    crude3 <- sqrt(m2_num("mean_sd_exp")^2 / ne2 + m2_num("mean_sd_nexp")^2 / nn2)
+    se3 <- ifelse(base3, se3, pmax(se3, crude3))
+    lo3 <- ifelse(base3, pmin(d13, d13 - 1.2 * d03), d13)
+    up3 <- ifelse(base3, pmax(d13, d13 - 1.2 * d03), d13)
+    pad3 <- .print_pad(md3) + .print_pad(m1e3) + .print_pad(m1n3) + ifelse(base3, .print_pad(m0e3) + .print_pad(m0n3), 0)
+    out3 <- function(v) pmax(lo3 - v, v - up3, 0)
+    # the two columns can be entered in opposite directions, which their reverse flags say
+    rev3 <- function(nm) if (nm %in% colnames(x)) x[[nm]] %in% TRUE else rep(FALSE, n)
+    md3s <- ifelse(rev3("reverse_ancova_md") == rev3("reverse_means"), md3, -md3)
+    lim3 <- pmax(m2_z * se3, pad3)
+    on3 <- which(is.finite(md3) & is.finite(d13) & is.finite(se3) & se3 > 0 & out3(md3s) > lim3 & out3(-md3s) > lim3)
+    for (i in on3) {
+      near3 <- if (md3s[i] < lo3[i]) lo3[i] else up3[i]
+      row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+        "[UNUSUAL] 'ancova_md' = %s is not an adjusted difference of the means of its row, which give %s, ",
+        "%s standard errors of 'ancova_md' away: check that it is in the unit of the means%s"),
+        fmt2(md3[i]),
+        if (base3[i]) sprintf("%s at the end point and %s for the changes", fmt2(d13[i]), fmt2(d13[i] - d03[i])) else
+          sprintf("%s at the end point", fmt2(d13[i])),
+        format(round(out3(md3s)[i] / se3[i], 1), nsmall = 1), .slope_hint(md3s[i], near3)))
     }
   }
 
@@ -5125,7 +5287,18 @@
     checkable <- which(!is.na(sd1) & !is.na(sd2) & sd1 > 0 & sd2 > 0)
     if (length(checkable) == 0) next
     ratio <- pmax(sd1[checkable], sd2[checkable]) / pmin(sd1[checkable], sd2[checkable])
-    flagged <- checkable[ratio > sd_ratio_max]
+    # the SDs of two levels of one score that follow their means: a skewed score, no error of an SD
+    follow <- rep(FALSE, length(checkable))
+    mns <- sub("_sd_", "_", pair, fixed = TRUE)
+    if (pair[1] %in% c("mean_sd_exp", "mean_pre_sd_exp") && all(mns %in% colnames(x))) {
+      m1 <- suppressWarnings(as.numeric(x[[mns[1]]][checkable])); m2 <- suppressWarnings(as.numeric(x[[mns[2]]][checkable]))
+      cv <- (sd1[checkable] / abs(m1)) / (sd2[checkable] / abs(m2))
+      follow <- is.finite(cv) & cv > 0 & m1 * m2 > 0 & pmax(cv, 1 / cv) < sd_ratio_cv
+      follow[is.na(follow)] <- FALSE
+    }
+    n12 <- lapply(c("n_exp", "n_nexp"), function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]][checkable])) else rep(NA_real_, length(checkable)))
+    chance <- mapply(.sd_ratio_by_chance, sd1[checkable], sd2[checkable], n12[[1]], n12[[2]])
+    flagged <- checkable[ratio > sd_ratio_max & !follow & !chance]
     if (length(flagged) > 0) {
       for (i in flagged) {
         r <- max(sd1[i], sd2[i]) / min(sd1[i], sd2[i])
@@ -5697,14 +5870,19 @@
         # 0.30000000000000071 and 10.6 against 10.3 is 0.29999999999999893, the same
         # imbalance on either side of the threshold by one bit
         if (is.finite(imb) && imb > baseline_imbalance_max + 1e-12) {
+          # Leading quoted column for the reason given at V18: this is computed
+          # from the baseline arm means, a crude-scope property, and its own advice
+          # is to prefer the ANCOVA statistics -- so duplicating it into
+          # flags_adjusted told the reader to switch to the estimate in front of them.
+          thr21 <- .fmt_thr_pair(imb, baseline_imbalance_max, below = FALSE)
+          p21 <- .baseline_chance_row(x, i)
           row_issues[[i]] <- c(row_issues[[i]],
-            # Leading quoted column for the reason given at V18: this is computed
-            # from the baseline arm means, a crude-scope property, and its own advice
-            # is to prefer the ANCOVA statistics -- so duplicating it into
-            # flags_adjusted told the reader to switch to the estimate in front of them.
-            sprintf("[INFO] 'mean_pre_exp' vs 'mean_pre_nexp': |standardised baseline imbalance| = %s (above %s). Endpoint-only SMD formulas inherit ANCOVA omitted-variable bias of magnitude r * imb_std - ANCOVA-adjusted statistics recommended at this imbalance level",
-                    .fmt_thr_pair(imb, baseline_imbalance_max, below = FALSE)[1],
-                    .fmt_thr_pair(imb, baseline_imbalance_max, below = FALSE)[2]))
+            if (is.finite(p21) && p21 < baseline_chance_p) {
+              .baseline_chance_message(x, i, thr21, p21, baseline_chance_p)
+            } else {
+              sprintf("[INFO] 'mean_pre_exp' vs 'mean_pre_nexp': |standardised baseline imbalance| = %s (above %s). Endpoint-only SMD formulas inherit ANCOVA omitted-variable bias of magnitude r * imb_std - ANCOVA-adjusted statistics recommended at this imbalance level",
+                      thr21[1], thr21[2])
+            })
         }
       }
     }
@@ -8868,7 +9046,11 @@
     )
   }
 
-  # D1: ES outlier (decision on es_work - log scale for exp-displayed ratios)
+  # D1: ES outlier (decision on es_work - log scale for exp-displayed ratios). A note for a mean
+  # difference: its units are those of the study, no floor applies, and of the 11 rows of the
+  # published figures it named alone 1 was an error; one that is large for its SDs is an alert of the
+  # magnitude checks
+  d1_tag <- if (!is.null(measure) && measure %in% c("md", "mdw")) "[INFO]" else "[UNUSUAL]"
   es_valid <- es_work[!is.na(es_work) & is.finite(es_work)]
   if (length(es_valid) >= 4) {
     es_med <- stats::median(es_valid)
@@ -8882,7 +9064,7 @@
           if (from_table[i] && is.finite(se[i]) && abs(es_work[i] - es_med) < 3 * se[i]) next
           msuf <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
           flags[[i]] <- c(flags[[i]],
-            paste0("[UNUSUAL] ES outlier, IQR method: ", es_label, " = ",
+            paste0(d1_tag, " ES outlier, IQR method: ", es_label, " = ",
                    round(es[i], 3), msuf))
         }
       }
@@ -9461,8 +9643,10 @@
 
 #' Flag rows when studies in the pool have conflicting significant directions
 #'
-#' Often a group labeling error rather than genuine heterogeneity; all rows on
-#' both sides are flagged. A side qualifies by the count floor
+#' Often a group labeling error rather than genuine heterogeneity. The smaller of the two
+#' significant sides (both when they are even) is an alert where the row is at least
+#' direction_conflict_z standard errors from the null, a note otherwise; the larger side gets a
+#' note. A side qualifies by the count floor
 #' (>= direction_conflict_min rows and >= direction_conflict_pct % of the pool)
 #' or by a lone significant row that is >= direction_conflict_lone_pct % of the
 #' pool.
@@ -9471,7 +9655,7 @@
 #' @param ci_lo numeric vector of CI lower bounds (length n)
 #' @param ci_up numeric vector of CI upper bounds (length n)
 #' @param opts flag options list (uses enable_cross_row, direction_conflict_min,
-#'   direction_conflict_pct, and direction_conflict_lone_pct)
+#'   direction_conflict_pct, direction_conflict_lone_pct and direction_conflict_z)
 #' @param info_used character vector of method names for traceability (optional)
 #' @param measure character, effect size measure type (optional)
 #' @param exp logical, whether values are on exponentiated scale
@@ -9514,14 +9698,15 @@
   pct_threshold <- if (!is.null(opts$direction_conflict_pct)) {
     opts$direction_conflict_pct
   } else {
-    10
+    0
   }
 
   lone_pct_threshold <- if (!is.null(opts$direction_conflict_lone_pct)) {
     opts$direction_conflict_lone_pct
   } else {
-    20
+    0
   }
+  z_min <- if (is.null(opts$direction_conflict_z)) 2.58 else opts$direction_conflict_z
 
   n_valid <- sum(!is.na(es) & is.finite(es))
   if (n_valid == 0) return(flags)
@@ -9541,6 +9726,15 @@
   emit_info <- !isFALSE(opts$direction_conflict_info)
   majority <- if (n_pos > n_neg) "pos" else if (n_neg > n_pos) "neg" else "tie"
 
+  # the distance of each row from the null, in standard errors read on its interval
+  on_log <- isTRUE(exp) && measure %in% log_measures
+  sc <- function(v) if (on_log) suppressWarnings(log(v)) else v
+  z <- abs(sc(es)) / ((sc(ci_up) - sc(ci_lo)) / (2 * stats::qnorm(0.975)))
+  # a bound at the edge of its scale (an odds ratio of 0) gives no width: the row is read as it is
+  z[!is.finite(z)] <- Inf
+  strong <- z >= z_min
+  small_side <- c(if (majority != "pos") sig_pos, if (majority != "neg") sig_neg)
+
   build_msg <- function(i, dir) {
     msuf     <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
     dir_word <- if (dir == "pos") "positive" else "negative"
@@ -9548,7 +9742,11 @@
     core <- paste0("this row is significantly ", dir_word, " (",
                    es_label, " = ", round(es[i], 3),
                    ", CI [", round(ci_lo[i], 3), ", ", round(ci_up[i], 3), "]", msuf, ")")
-    if (majority == "tie") {
+    if (majority != dir && !strong[i]) {
+      paste0("[INFO] Direction conflict in pool: ", core, ", while ", n_opp,
+             " significant row(s) point the opposite way, but at ", round(z[i], 2),
+             " standard errors from the null chance can give it")
+    } else if (majority == "tie") {
       # No majority exists, so neither side can be described as opposing one.
       # Calling both rows of a 1-vs-1 split the outlier would put two contradictory
       # flags on the same pool. Both rows still warrant [UNUSUAL], since an evenly
@@ -9571,7 +9769,9 @@
   for (dir in c("pos", "neg")) {
     rows <- if (dir == "pos") sig_pos else sig_neg
     is_minority_side <- (majority == "tie") || (majority != dir)
-    if (!is_minority_side && !emit_info) next  # majority side suppressed
+    # majority side suppressed, by the option or where no row of the other side is an alert
+    if (!is_minority_side && (!emit_info || !any(strong[small_side]))) next
+    if (is_minority_side && !emit_info) rows <- rows[strong[rows]]
     for (i in rows) flags[[i]] <- c(flags[[i]], build_msg(i, dir))
   }
 
@@ -10781,8 +10981,9 @@
   is_md <- identical(measure, "md")
   chg_routes <- .e14_change_routes()
   opt <- function(nm, dflt) if (is.null(opts[[nm]])) dflt else opts[[nm]]
-  z_big <- opt("estimand_gap_z", 3.29)
-  z_small <- opt("estimand_gap_z_small", 2.58)
+  z_big <- opt("estimand_gap_z", 3.89)
+  z_small <- opt("estimand_gap_z_small", 3.29)
+  z_dir <- opt("direction_gap_z", 2.58)
   n_small <- opt("estimand_gap_small_n", 40)
   # the group sizes the chance gap of a median route reads are capped (eD-06): the gap between the
   # mean rebuilt from the quantiles and the sample mean has a part that does not shrink with n
@@ -11451,11 +11652,11 @@
       # trials were reported at 2.58), estimand_gap_z_small below estimand_gap_small_n for an
       # endpoint against a change (fD-07). The pair kept is the one furthest past its own threshold
       thr_p <- if (sm) z_big else out$thr[i]
-      # the direction check reads an endpoint against a change at estimand_gap_z_small at any size (yF-03,
+      # the direction check reads an endpoint against a change at direction_gap_z at any size (yF-03,
       # decided by the maintainer on 2026-12-01: on endpoint means beside the t of the changes, exchanged
       # endpoint means were seen on 49% of rows of 20 to 100 per group against 33% at 3.29, no correct row
       # more under bonett, 0.5% under morris_dz); a pair with a median route keeps estimand_gap_z (eD-07)
-      if (cq > 0L) { cz_z[cq] <- z; cz_thr[cq] <- thr_p; cz_thr5[cq] <- if (sm) z_big else z_small }
+      if (cq > 0L) { cz_z[cq] <- z; cz_thr[cq] <- thr_p; cz_thr5[cq] <- if (sm) z_big else z_dir }
       # on a row where an endpoint and a change route both give a mean difference, E14 reads those
       # pairs only: a pair of designs one of whose routes gives no mean difference (a paired t) is not
       # read by E14 on that row (E5 still reads its z on the d, as before)
@@ -12008,8 +12209,12 @@
           "the difference between a Welch and a pooled-SD standard error is set aside")
       how10 <- if (length(how10)) paste0(" once ", paste(how10, collapse = " and ")) else ""
       if (!(r_imputed && uses_r) && !pval_bound && !not_same_kind && se_ratio_eff >= thr10) {
+        # a chi-square, or its p-value, beside the 2x2 table: a statistic printed with a continuity correction,
+        # for another test or as a bound gives its own SE, and none of the 39 rows of autism trials this
+        # named was an error
+        chisq10 <- any(grepl("chisq", c(mi, ma), fixed = TRUE)) && any(grepl("2x2", c(mi, ma), fixed = TRUE))
         flags[[i]] <- c(flags[[i]], paste0(sprintf(paste0(
-          "[DISCORDANT] Precision disagreement between estimates: SE = %s (%s) vs %s (%s)%s, ",
+          if (chisq10) "[INFO]" else "[DISCORDANT]", " Precision disagreement between estimates: SE = %s (%s) vs %s (%s)%s, ",
           "ratio %.1f%s (threshold: %s) - one interval is far too narrow or too wide for the ",
           "other: an SE entered as an SD, a CI read as a range, a wrong sample size, an ",
           "interval that does not belong to this estimate, or an interval adjusted for a ",
@@ -12316,12 +12521,19 @@
     if (!no_overlap_check && !is.na(ov_i) && is.finite(ov_i) &&
         !z_small && !other_design && !other_estimator &&
         ov_i > 0 && ov_i < opts$overlap_min) {
+      # under a standardized mean difference, two estimates this close lead to the same reading of the
+      # trial: a note (overlap_alert_diff_smd), unless the intervals share less than half of their
+      # width, which a small difference does only in a large trial, where it is an error of its data
+      close_e2b <- measure %in% c("d", "g", "dw", "gw") && !is.null(opts$overlap_alert_diff_smd) &&
+        ov_i >= 0.5 && !is.na(diff_work) && is.finite(diff_work) && abs(diff_work) < opts$overlap_alert_diff_smd
       out_e <- c(out_e,
-        paste0("[DISCORDANT] Low CI overlap between ",
+        paste0(if (close_e2b) "[INFO]" else "[DISCORDANT]", " Low CI overlap between ",
                if (is.null(lab)) "min/max estimates" else lab$pair, ": ",
                # 2 dp, so a value just under the fence never prints AS the fence
                round(ov_i * 100, 2), "% (threshold: ",
-               opts$overlap_min * 100, "%)", mmsuf, rsuf, mn_i))
+               opts$overlap_min * 100, "%)", mmsuf,
+               if (close_e2b) paste0(", which differ by ", round(abs(diff_work), 3), " only") else "",
+               rsuf, mn_i))
     }
 
     # E3: Large difference between min and max ES
@@ -12922,8 +13134,7 @@
       v_pad <- if (!is.null(u_val_pad) && length(u_val_pad) >= i && is.finite(u_val_pad[i])) u_val_pad[i] else u_pad[i]
       if (.change_off_means(a, b, v_pad, mean_pad[i])) {
         discordant[i] <- TRUE
-        flags[[i]] <- .change_off_means_msg(u[i], pp_val[i], se0 = s0 / sqrt(nn), gap = abs(a - b),
-                                             sd0 = s0)
+        flags[[i]] <- .change_off_means_msg(u[i], pp_val[i], se0 = s0 / sqrt(nn), gap = abs(a - b))
         next
       }
       se <- u_se[i]
@@ -14178,15 +14389,21 @@
   for (i in which(d2_quiet_row)) {
     f_d[[i]] <- f_d[[i]][!grepl("^\\[(UNUSUAL|INFO)\\] SE outlier, (IQR|ratio) method", f_d[[i]])]
   }
-  # M, the minority sign of a pool, on the comparison representatives pool by pool, beside G: a
-  # row G already names for its direction (a direction outlier, or a pool evenly split) gets no
-  # second message for the same cause
-  g_namedR <- vapply(f_g[cmp_rep_i], function(m)
-    any(grepl("^\\[(UNUSUAL|INVALID)\\] Direction (conflict|outlier)", m)), logical(1))
+  # M, the minority sign of a pool, on the comparison representatives pool by pool, beside G. A row
+  # gets one message for its direction: that of M where it is an alert, because it gives what
+  # reversing the row does to the pooled estimate, else that of G where it is one
   zero_tableR <- zero_table_row[cmp_rep_i]
   f_m <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
     .flag_minority_sign(esR[idx], seR[idx], opts, measure, exp, skip = zero_tableR[idx],
-                        quiet = g_namedR[idx], info_used = info_usedR[idx])))
+                        info_used = info_usedR[idx])))
+  for (i in which(lengths(f_m) > 0 & lengths(f_g) > 0)) {
+    g_alert <- any(grepl("^\\[UNUSUAL\\] Direction (conflict|outlier)", f_g[[i]]))
+    if (g_alert && !any(startsWith(f_m[[i]], "[UNUSUAL]"))) {
+      f_m[[i]] <- character(0)
+    } else {
+      f_g[[i]] <- f_g[[i]][!grepl("^\\[(UNUSUAL|INFO)\\] Direction (conflict|outlier)", f_g[[i]])]
+    }
+  }
 
   # H: cross-row study duplication, reading study_id from raw_data. Always pass a
   # length-n vector so f_dup[[i]] is safe downstream. Scoped within group_key,
@@ -15522,8 +15739,7 @@
         # and the text of E11 under mdw, .change_off_means())
         # (the SE of the group's baseline mean with its SD and size as the routes read them, bD-05)
         chg_off_out[w_dz] <- .change_off_msgs(cs_a, rw(paste0("mean_pre_", arm)), rw(paste0("mean_", arm)),
-                                              rw(paste0("mean_change_", arm)), arm, se0 = s0a / sqrt(n_a),
-                                              sd0 = s0a)
+                                              rw(paste0("mean_change_", arm)), arm, se0 = s0a / sqrt(n_a))
         list(r = r_out, bad = bad_out, high = high_out, incoh = incoh_out, small = small_out,
              chg_off = chg_off_out, incoh_lab = incoh_lab_out, incoh_sd = incoh_sd_out,
              high_lab = high_lab_out, high_sd = high_sd_out)
@@ -15743,8 +15959,7 @@
         cs_cd <- .within_change_stats(raw_data, idx_cd, n_a, pre_a, post_a, arm = arm)
         cs_read14[[arm]] <- c(cs_read14[[arm]], list(list(rows = w_cd, cs = cs_cd)))
         m_cd <- .change_off_msgs(cs_cd, pre_a, post_a, rw_cd(paste0("mean_change_", arm)), arm,
-                                 se0 = sd_cd[[paste0("pre_", arm)]][idx_cd] / sqrt(n_a),
-                                 sd0 = sd_cd[[paste0("pre_", arm)]][idx_cd])
+                                 se0 = sd_cd[[paste0("pre_", arm)]][idx_cd] / sqrt(n_a))
         for (h in which(!is.na(m_cd))) f_chg14[[w_cd[h]]] <- c(f_chg14[[w_cd[h]]], m_cd[h])
       }
     }
@@ -16725,7 +16940,7 @@
     # of an endpoint and a change route as E14 reads it, beyond what chance gives between the two
     # estimands (yF-03 of the verification of 2026-11-29, decided by the maintainer on 2026-12-01:
     # endpoint means beside the t of the changes, "check group labeling" on 2.3% to 8.7% of correct
-    # rows whose two intervals overlapped). The gap is read on E14's chance SD, at estimand_gap_z_small
+    # rows whose two intervals overlapped). The gap is read on E14's chance SD, at direction_gap_z
     # at any size (thr5 of .e14_rows(), a pair with a median route at estimand_gap_z; decided by the
     # maintainer on 2026-12-01, sign errors first). Under the change-SD standardizer, a change route E14 cannot
     # bring to the SD of the scores (its correlation unknown) is read as it stands: the sign does not
@@ -16778,6 +16993,17 @@
           NA_real_
         } else mann_whitney_z[[rt]][row_idx_map[i]]
         if (!.mann_whitney_significant(z)) return(TRUE)
+      }
+      FALSE
+    }
+    # The table rebuilt from a chi-square close to 0 is the one closest to the expected counts, and its sign
+    # comes from their rounding to whole numbers: of 3184 tables, the sign was not the one asked in 15 to 50%
+    # from p = 0.70 on, in under 2% below. Such an end has no direction to compare (after 2.0.3)
+    null_chi_e5 <- function(i, a_rt, b_rt) {
+      for (rt in intersect(c("chisq", "chisq_pval"), as.character(c(a_rt, b_rt)))) {
+        v <- if (rt %in% colnames(raw_data) && !is.na(row_idx_map[i])) suppressWarnings(as.numeric(raw_data[[rt]][row_idx_map[i]])) else NA_real_
+        p <- if (rt == "chisq") stats::pchisq(v, 1, lower.tail = FALSE) else v
+        if (is.finite(p) && p >= 0.7) return(TRUE)
       }
       FALSE
     }
@@ -16837,7 +17063,7 @@
               a_md5 * b_md5 >= 0
           }
         }
-        if (!md_agree5 && !med_e5(i, mn_rt, mx_rt) && e5_reads(i, lab_mn, lab_mx) && !is.na(mn_v) && !is.na(mx_v) &&
+        if (!md_agree5 && !null_chi_e5(i, mn_rt, mx_rt) && !med_e5(i, mn_rt, mx_rt) && e5_reads(i, lab_mn, lab_mx) && !is.na(mn_v) && !is.na(mx_v) &&
             is.finite(mn_v) && is.finite(mx_v) &&
             mn_v < null_ref && mx_v > null_ref &&
             e5_dist(mn_v, mn_se, i, mn_rt, "min", sz_mn) >= dd_min &&
