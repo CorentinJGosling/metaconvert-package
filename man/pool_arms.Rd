@@ -72,6 +72,8 @@ correlation of the pooled arm is computed with an exact formula
 \item A statistic is pooled only when every arm reports it. Otherwise it is set to \code{NA}
 \item When every arm reports only a confidence interval for a mean, the intervals are set to
 \code{NA} because they cannot be pooled
+\item Each interval is read at the level given in \code{ci_level}. When the rows of a study have
+different levels, the intervals of the shared arm are converted to 95\%
 \item Paired statistics are set to \code{NA} because they cannot be pooled
 \item The statistics that compare two arms (\code{student_t}, \code{cohen_d}, \code{or}, ...) are set to
 \code{NA} because each describes one arm against the shared arm

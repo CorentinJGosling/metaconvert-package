@@ -224,6 +224,8 @@
     # measurement error (measure = "sem")
     "sem", "sem_se", "sem_ci_lo", "sem_ci_up", "sem_basis",
     "sdc", "sdc_level", "sdc_ci_lo", "sdc_ci_up",
+    # the confidence level of every interval of the row (95 when blank)
+    "ci_level",
     "sd_diff", "loa_lo", "loa_up", "scale_sd", "scale_sd_n", "retest_mean_diff",
     "alpha_type",
     "discard",

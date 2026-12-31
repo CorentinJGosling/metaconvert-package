@@ -17,7 +17,8 @@ es_from_md_change_ci(
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
   pre_post_to_smd = "cooper",
-  reverse_md_change
+  reverse_md_change,
+  ci_level = 95
 )
 }
 \arguments{
@@ -58,6 +59,11 @@ standardizes the difference comes from 10 participants, and less than 2\% from 5
 \code{"morris_dz"} (see \code{\link[=es_from_md_change_se]{es_from_md_change_se()}})}
 
 \item{reverse_md_change}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

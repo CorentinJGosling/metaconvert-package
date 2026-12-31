@@ -146,6 +146,7 @@ skip_on_cran()
   "[INVALID] 'n_measurements' =" = "label",
   "[INVALID] Average-measures ICC needs" = "label",
   "[INVALID] 'sdc_level' =" = "label",
+  "[INVALID] 'ci_level' =" = "label",
   "[INVALID] '%s' = %g: %s, so no standard error" = "label",
   "[INVALID] '%s' = %g: %s. The row is pooled" = "label",
   "[INVALID] 'n_response_categories' =" = "label",

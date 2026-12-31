@@ -438,6 +438,10 @@ es_from_means_se_pre_post_single_group <- function(mean_pre_exp, mean_exp,
 #'   larger asymmetry raises a warning and does not change the computation (the asymmetry is
 #'   the difference between the two half-widths, in percent of their mean)
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of each mean into a standard error (Cochrane Handbook,
@@ -492,7 +496,8 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
                                                     pre_post_to_smd = "bonett",
                                                     smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                     max_asymmetry = 10,
-                                                    reverse_means_pre_post) {
+                                                    reverse_means_pre_post,
+                                                   ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp", "mean_ci_lo_exp",
@@ -505,8 +510,11 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp",
                           "mean_ci_lo_exp", "mean_ci_up_exp", "n_exp", "r_pre_post_exp",
-                          "pre_post_to_smd", "smd_to_cor", "smd_var", "reverse_means_pre_post"),
+                          "pre_post_to_smd", "smd_to_cor", "smd_var", "reverse_means_pre_post",
+                          "ci_level"),
                         environment(), "es_from_means_ci_pre_post_single_group")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
   reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
@@ -523,8 +531,8 @@ es_from_means_ci_pre_post_single_group <- function(mean_pre_exp, mean_exp,
   # .ci_width() rather than a raw subtraction: a transposed bound describes the same
   # interval, so it must give the same standard error instead of a negative one that
   # sign-flips the mdw cross term downstream (R/internal_guards.R).
-  se_pre <- .ci_width(mean_pre_ci_lo_exp, mean_pre_ci_up_exp) / (2 * qt(0.975, df))
-  se_post <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(0.975, df))
+  se_pre <- .ci_width(mean_pre_ci_lo_exp, mean_pre_ci_up_exp) / (2 * qt(p_ci, df))
+  se_post <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(p_ci, df))
 
   es <- es_from_means_se_pre_post_single_group(
     mean_pre_exp = mean_pre_exp, mean_exp = mean_exp,
@@ -800,6 +808,10 @@ es_from_mean_change_se_single_group <- function(mean_change_exp, mean_change_se_
 #'   larger asymmetry raises a warning and does not change the computation (the asymmetry is
 #'   the difference between the two half-widths, in percent of their mean)
 #' @param reverse_mean_change If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of the mean change into a standard error, then
@@ -850,7 +862,8 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
                                                  max_asymmetry = 10,
                                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                                  pre_post_to_smd = "cooper",
-                                                 reverse_mean_change) {
+                                                 reverse_mean_change,
+                                                ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp", "n_exp",
@@ -862,7 +875,8 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp",
                           "n_exp", "r_pre_post_exp", "smd_to_cor", "smd_var",
-                          "pre_post_to_smd", "reverse_mean_change"),
+                          "pre_post_to_smd", "reverse_mean_change",
+                          "ci_level"),
                         environment(), "es_from_mean_change_ci_single_group")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change <- .read_flag_argument(reverse_mean_change, "reverse_mean_change",
@@ -895,7 +909,7 @@ es_from_mean_change_ci_single_group <- function(mean_change_exp,
     smd_var = smd_var,
     pre_post_to_smd = pre_post_to_smd,
     max_asymmetry = Inf,
-    reverse_means_pre_post = reverse_mean_change
+    reverse_means_pre_post = reverse_mean_change, ci_level = ci_level
   )
 
   es$info_used <- "mean_change_ci_single_group"

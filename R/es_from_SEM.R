@@ -81,28 +81,7 @@
 #' says so on the row.
 #' @noRd
 .sdc_z <- function(level) {
-  blank <- is.na(level) | (is.character(level) & !nzchar(trimws(level)))
-  if (is.character(level) || is.factor(level)) {
-    # A label such as "90%" or "MDC90" on a direct call (convert_df() reads the column
-    # as numeric): read its number. as.numeric() gave NA, which is the blank default,
-    # so "MDC90" was read as 95% and the SEM came out 16% too small (audit 2026-10-07).
-    s <- as.character(level)
-    m <- regexpr("[0-9]+([.,][0-9]+)?", s)
-    hit <- !is.na(m) & m > 0
-    lv <- rep(NA_real_, length(s))
-    lv[hit] <- as.numeric(sub(",", ".", regmatches(s, m), fixed = TRUE))
-  } else {
-    lv <- suppressWarnings(as.numeric(level))
-  }
-  unreadable <- !blank & is.na(lv)
-  if (any(unreadable)) {
-    warning("'sdc_level' could not be read (", paste(unique(level[unreadable]), collapse = ", "),
-            "); the standard error of measurement is returned as NA for that row.",
-            call. = FALSE)
-  }
-  big <- !is.na(lv) & lv > 1
-  lv[big] <- lv[big] / 100
-  lv[blank] <- 0.95
+  lv <- .read_level(level, "sdc_level", "the standard error of measurement is returned as NA for that row")
   # A level below 50% is no confidence level of an SDC: it is the critical value or the
   # multiplier typed in place of the level (1.96, 1.645, 2.77, read as 1.96% and giving an SEM
   # 56 to 80 times too large), so it gives no z (maintainer, QH11 of the broad audit of
@@ -172,14 +151,15 @@
 #' weight, is unchanged.
 #' @noRd
 .sem_output <- function(sem, df, se_nat, ci_lo, ci_up, sem_to_es, basis, type,
-                        n_sample, info_used) {
+                        n_sample, info_used, ci_level = 95) {
   n <- length(sem)
   z975 <- stats::qnorm(0.975)
   sem <- suppressWarnings(as.numeric(sem))
   valid <- is.finite(sem) & sem > 0
   se_nat <- .positive_or_na(se_nat)
   lo <- .ci_lower(ci_lo, ci_up); up <- .ci_upper(ci_lo, ci_up)
-  ci_ok <- valid & is.finite(lo) & is.finite(up) & lo > 0 & up > lo & sem >= lo & sem <= up
+  p_ci <- rep_len(.ci_p(ci_level), n)
+  ci_ok <- valid & is.finite(lo) & is.finite(up) & lo > 0 & up > lo & sem >= lo & sem <= up & !is.na(p_ci)
 
   fwd <- if (identical(sem_to_es, "log")) log else identity
   es <- rep(NA_real_, n); es[valid] <- fwd(sem[valid])
@@ -189,7 +169,7 @@
   se[i1] <- if (identical(sem_to_es, "log")) se_nat[i1] / sem[i1] else se_nat[i1]
   src[i1] <- "reported_se"
   i2 <- ci_ok & is.na(se)
-  se[i2] <- (fwd(up[i2]) - fwd(lo[i2])) / (2 * z975)
+  se[i2] <- (fwd(up[i2]) - fwd(lo[i2])) / (2 * stats::qnorm(p_ci[i2]))
   src[i2] <- "reported_ci"
   i3 <- valid & is.na(se) & is.finite(df)
   se[i3] <- if (identical(sem_to_es, "log")) sqrt(1 / (2 * df[i3])) else sem[i3] * sqrt(1 / (2 * df[i3]))
@@ -199,7 +179,8 @@
   es <- es + bc
   es_ci_lo <- es - z975 * se
   es_ci_up <- es + z975 * se
-  back <- ci_ok & !is.na(se)
+  # only a 95% interval is handed back as entered
+  back <- ci_ok & !is.na(se) & p_ci %in% .975
   es_ci_lo[back] <- fwd(lo[back]) + bc[back]; es_ci_up[back] <- fwd(up[back]) + bc[back]
 
   data.frame(
@@ -219,8 +200,8 @@
 #'
 #' @param sem Standard error of measurement, in the units of the instrument
 #' @param sem_se Standard error of the SEM, in the units of the instrument
-#' @param sem_ci_lo,sem_ci_up Bounds of the 95% confidence interval of the SEM, in the units
-#'   of the instrument
+#' @param sem_ci_lo,sem_ci_up Bounds of the 95% confidence interval of the SEM (see
+#'   `ci_level`), in the units of the instrument
 #' @param n_sample Number of participants the SEM was estimated on
 #' @param n_measurements Number of occasions or raters (k) behind a test-retest or
 #'   inter-rater SEM, 2 when missing. It is used only under `sem_df = "nk"`
@@ -239,6 +220,10 @@
 #' @param sem_df Degrees of freedom of the sampling variance of the SEM, `"n"` (the default)
 #'   for \eqn{n - 1} or `"nk"` for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
 #'   of [es_from_sem()])
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' An SEM is a standard deviation, in the units of the instrument (de Vet et al., 2006). It
@@ -301,7 +286,7 @@
 #' es_from_sem(sem = 2.1, n_sample = 120)
 #' es_from_sem(sem = 2.1, sem_ci_lo = 1.9, sem_ci_up = 2.4, n_sample = 120)
 es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measurements,
-                        n_items, sem_basis, sem_to_es = "log", sem_df = "n") {
+                        n_items, sem_basis, sem_to_es = "log", sem_df = "n", ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("sem", "sem_se", "sem_ci_lo", "sem_ci_up", "n_sample", "n_measurements",
@@ -325,14 +310,14 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
   if (!is.numeric(n_items) && !is.logical(n_items)) .size_or_na(n_items)
   args <- list(sem = sem, sem_se = sem_se, sem_ci_lo = sem_ci_lo, sem_ci_up = sem_ci_up,
                n_sample = n_sample, n_measurements = n_measurements,
-               n_items = n_items, sem_basis = sem_basis)
+               n_items = n_items, sem_basis = sem_basis, ci_level = ci_level)
   len <- max(lengths(args))
   a <- .recycle_rows(args, len, "es_from_sem")
   basis <- .normalise_sem_basis(a$sem_basis)
   k <- ifelse(basis == "internal_consistency", a$n_items, a$n_measurements)
   .sem_output(a$sem, .sem_df_value(a$n_sample, k, sem_df), a$sem_se, a$sem_ci_lo,
               a$sem_ci_up, sem_to_es, basis = basis, type = rep(NA_character_, len),
-              n_sample = a$n_sample, info_used = "sem")
+              n_sample = a$n_sample, info_used = "sem", ci_level = a$ci_level)
 }
 
 #' Convert a smallest detectable change reported by a study
@@ -348,15 +333,15 @@ es_from_sem <- function(sem, sem_se, sem_ci_lo, sem_ci_up, n_sample, n_measureme
 #'   \eqn{\sqrt{2} \times SEM}{sqrt(2) x SEM}, so 67 and 68 give z = 1
 #'
 #'   A level below 50% gives no SEM (for example 1.96 typed in place of 95)
-#' @param sdc_ci_lo,sdc_ci_up Bounds of the 95% confidence interval of the SDC (optional),
-#'   rescaled with it
+#' @param sdc_ci_lo,sdc_ci_up Bounds of the 95% confidence interval of the SDC (optional, see
+#'   `ci_level`), rescaled with it
 #' @return As [es_from_sem()], with `info_used = "sdc"`
 #' @export es_from_sdc
 #' @md
 #' @examples
 #' es_from_sdc(sdc = 5.7, sdc_level = 95, n_sample = 400)
 es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measurements,
-                        n_items, sem_basis, sem_to_es = "log", sem_df = "n") {
+                        n_items, sem_basis, sem_to_es = "log", sem_df = "n", ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("sdc", "sdc_ci_lo", "sdc_ci_up", "n_sample", "n_measurements",
@@ -379,7 +364,7 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
   if (!is.numeric(n_items) && !is.logical(n_items)) .size_or_na(n_items)
   args <- list(sdc = sdc, sdc_level = sdc_level, sdc_ci_lo = sdc_ci_lo, sdc_ci_up = sdc_ci_up,
                n_sample = n_sample, n_measurements = n_measurements,
-               n_items = n_items, sem_basis = sem_basis)
+               n_items = n_items, sem_basis = sem_basis, ci_level = ci_level)
   len <- max(lengths(args))
   a <- .recycle_rows(args, len, "es_from_sdc")
   mult <- .sdc_z(a$sdc_level) * sqrt(2)
@@ -388,7 +373,7 @@ es_from_sdc <- function(sdc, sdc_level, sdc_ci_lo, sdc_ci_up, n_sample, n_measur
   .sem_output(suppressWarnings(as.numeric(a$sdc)) / mult, .sem_df_value(a$n_sample, k, sem_df),
               rep(NA_real_, len), a$sdc_ci_lo / mult, a$sdc_ci_up / mult, sem_to_es,
               basis = basis, type = rep(NA_character_, len), n_sample = a$n_sample,
-              info_used = "sdc")
+              info_used = "sdc", ci_level = a$ci_level)
 }
 
 #' Convert the SD of test-retest differences or limits of agreement

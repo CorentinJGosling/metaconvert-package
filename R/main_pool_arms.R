@@ -48,6 +48,8 @@
 #' - A statistic is pooled only when every arm reports it. Otherwise it is set to `NA`
 #' - When every arm reports only a confidence interval for a mean, the intervals are set to
 #'   `NA` because they cannot be pooled
+#' - Each interval is read at the level given in `ci_level`. When the rows of a study have
+#'   different levels, the intervals of the shared arm are converted to 95%
 #' - Paired statistics are set to `NA` because they cannot be pooled
 #' - The statistics that compare two arms (`student_t`, `cohen_d`, `or`, ...) are set to
 #'   `NA` because each describes one arm against the shared arm
@@ -673,7 +675,7 @@ pool_arms <- function(x,
            unlist(.pool_cols("nexp"), use.names = FALSE),
            "n_sample", "n_cases", "n_controls", "baseline_risk", "baseline_rate",
            "n_cov_ancova", "cov_ancova_f", "cov_ancova_t", "hedges_g", "hedges_g_change",
-           "n_cat_improved"))
+           "n_cat_improved", "ci_level"))
 }
 
 # These columns read as convert_df() reads them (.check_data()): a factor by its labels, the
@@ -704,7 +706,8 @@ pool_arms <- function(x,
 # the pooling and of the split. Returns the rows with these values set to NA and the bits that
 # name them ("'time_exp' = -50 (row 2)").
 .pool_unreadable_values <- function(x, labs, method = "split", side = NULL) {
-  cols <- intersect(setdiff(.pool_numeric_names(), c("n_exp", "n_nexp", "n_sample")), colnames(x))
+  # (nor the level of the intervals: an infinite one is no level, convert_df() names it)
+  cols <- intersect(setdiff(.pool_numeric_names(), c("n_exp", "n_nexp", "n_sample", "ci_level")), colnames(x))
   pos <- .positive_columns()
   spread <- .pool_spread_cols()
   bits <- character(0)
@@ -1740,11 +1743,54 @@ pool_arms <- function(x,
   # which kinds each arm reports, as .time_point_sd() reads each one alone
   by_sd <- !is.na(.time_point_sd(sd, na, na, na, n)$value)
   by_se <- !is.na(.time_point_sd(na, se, na, na, n)$value)
-  by_ci <- !is.na(.time_point_sd(na, na, lo, up, n)$value)
-  tp <- .time_point_sd(sd, se, lo, up, n)
+  p_ci <- .ci_p_of(grp)   # each arm's interval at its own level ('ci_level')
+  by_ci <- !is.na(.time_point_sd(na, na, lo, up, n, p_ci)$value)
+  tp <- .time_point_sd(sd, se, lo, up, n, p_ci)
   read <- tp$value
   mixed <- nrow(grp) >= 2L && all(!is.na(read)) && !all(by_sd) && !all(by_se) && !all(by_ci)
   list(mixed = mixed, sd = read, from_ci = tp$kind %in% 3L)
+}
+
+# The rows of a study whose intervals have different confidence levels ('ci_level'), before their
+# pooling: the pooled row has one level, and its shared arm takes each value from the first row that
+# gives it. The arm-level intervals are brought to 95% about their mean, on the quantile their routes
+# read them with (t on n - 1, on the residual df of the model for an adjusted mean), which keeps the
+# SD each one gives. The intervals of a comparison are set to NA by the pooling. An interval whose
+# level is no confidence level gives no SD: it is read as missing, with a warning.
+.one_ci_level <- function(grp, labs) {
+  if (!"ci_level" %in% colnames(grp)) return(grp)
+  p <- .ci_p_of(grp)
+  if (all(p %in% .975) || (!anyNA(p) && all(abs(p - p[1]) < 1e-12)) || all(is.na(p))) return(grp)
+  q <- .q_or_na(ifelse(is.na(.get_col(grp, "n_cov_ancova")), 0, .get_col(grp, "n_cov_ancova")))
+  size <- function(s) {   # the shared arm's size can be given on another row
+    v <- .get_col(grp, paste0("n_", s))
+    if (length(unique(stats::na.omit(v))) == 1L) v[is.na(v)] <- stats::na.omit(v)[1]
+    v
+  }
+  n_s <- list(exp = size("exp"), nexp = size("nexp"))
+  lost <- FALSE
+  for (s in c("exp", "nexp")) {
+    for (stem in c("mean_", "mean_pre_", "mean_change_", "plot_mean_", "ancova_mean_", "plot_ancova_mean_")) {
+      df <- if (grepl("ancova", stem)) n_s$exp + n_s$nexp - 2 - q else n_s[[s]] - 1
+      df <- ifelse(is.finite(df) & df >= 1, df, NA_real_)
+      k <- ifelse(p %in% .975, 1, stats::qt(.975, df) / stats::qt(p, df))
+      m <- .get_col(grp, paste0(stem, s))
+      for (b in c("ci_lo_", "ci_up_")) {
+        cc <- paste0(stem, b, s)
+        if (!cc %in% colnames(grp)) next
+        v <- grp[[cc]]
+        lost <- lost | (is.na(p) & !is.na(v))
+        grp[[cc]] <- ifelse(p %in% .975, v, m + (v - m) * k)
+      }
+    }
+  }
+  if (any(lost)) {
+    warning(paste0("'ci_level' is not a confidence level on row(s) ", paste(labs[lost], collapse = ", "),
+                   " (", paste(grp[["ci_level"]][lost], collapse = ", "), "): the intervals of these ",
+                   "rows were read as missing."), call. = FALSE)
+  }
+  grp[["ci_level"]] <- 95
+  grp
 }
 
 # Pool one multi-arm group (method = "pool")
@@ -1757,6 +1803,8 @@ pool_arms <- function(x,
   # the shared arm read the same way on every row (gE-05), then quantile-only arms become means
   # and SDs, at their own n, the shared one at the size of the first row that gives it (gE-04;
   # see .convert_quantile_arms()); the pooled side's quantiles are consumed
+  # (the intervals of rows with different levels brought to one level first)
+  grp <- .one_ci_level(grp, if (!is.null(order_key) && order_key %in% colnames(grp)) grp[[order_key]] else seq_len(nrow(grp)))
   grp <- .fill_shared_arm(grp, other_side)
   # the pooled arms without spread, and their quantile columns, before the conversion consumes them
   flat_side <- .pool_flat_arm(grp, side)
@@ -2418,13 +2466,15 @@ pool_arms <- function(x,
     #            n_exp + n_nexp - 2 - q for BOTH arms, so the non-shared arm's interval
     #            moves too (by the quantile ratio only; its own n is unchanged);
     #   "se":    a figure's SE bar, no quantile.
-    .q975 <- function(df) ifelse(!is.na(df) & df >= 1, qt(.975, pmax(df, 1)), NA_real_)
+    # (at the level of the row's intervals, 'ci_level', which the split keeps)
+    p_ci <- .ci_p_of(grp)
+    .q_ci <- function(df) ifelse(!is.na(df) & df >= 1, qt(p_ci, pmax(df, 1)), NA_real_)
     n_own <- .get_col(grp, paste0("n_", side))
     q <- .get_col(grp, "n_cov_ancova")
     q <- .q_or_na(ifelse(is.na(q), 0, q))   # convert_df()'s q = 0 default; q < 0 refused
     ratio <- list(
-      arm = .q975(n_new - 1) / .q975(n_shared - 1),
-      model = .q975(n_own + n_new - 2 - q) / .q975(n_own + n_shared - 2 - q),
+      arm = .q_ci(n_new - 1) / .q_ci(n_shared - 1),
+      model = .q_ci(n_own + n_new - 2 - q) / .q_ci(n_own + n_shared - 2 - q),
       se = rep(1, k)
     )
     ci_pairs <- list(

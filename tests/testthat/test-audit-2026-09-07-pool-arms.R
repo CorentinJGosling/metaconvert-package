@@ -136,6 +136,8 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
                 "cohen_d_change_type",
                 # how many ordered categories count as improved, in both groups (2026-12-29)
                 "n_cat_improved",
+                # the level of the row's confidence intervals (2026-12-31)
+                "ci_level",
                 # the instrument and the possible range of its score (2026-11-03): the
                 # same for both arms, read by the checks only
                 "instrument", "score_min_possible", "score_max_possible")

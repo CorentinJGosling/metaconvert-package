@@ -16,7 +16,8 @@ es_from_linreg_b_ci(
   n_exp,
   n_nexp,
   cor_to_smd = "viechtbauer",
-  reverse_linreg_b
+  reverse_linreg_b,
+  ci_level = 95
 )
 }
 \arguments{
@@ -54,6 +55,11 @@ difference, \code{"viechtbauer"} (the default), \code{"cooper"} or \code{"mathur
 \code{\link[=es_from_pearson_r]{es_from_pearson_r()}})}
 
 \item{reverse_linreg_b}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

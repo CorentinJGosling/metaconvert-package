@@ -290,6 +290,10 @@ es_from_ancova_md_se <- function(ancova_md, ancova_md_se,
 #'   them, but not that of the correlations. The change is about 10% when the SD that
 #'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_ancova_md If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of the adjusted mean difference into a standard error,
@@ -339,7 +343,8 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
                                  cov_outcome_r, n_cov_ancova,
                                  n_exp, n_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
-                                 reverse_ancova_md) {
+                                 reverse_ancova_md,
+                                 ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up", "cov_outcome_r", "n_cov_ancova", "n_exp",
@@ -357,8 +362,11 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
   # every per-row argument recycled first, reverse flag included (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up", "cov_outcome_r",
                         "n_cov_ancova", "n_exp", "n_nexp", "smd_to_cor", "smd_var",
-                        "reverse_ancova_md"),
+                        "reverse_ancova_md",
+                        "ci_level"),
                         environment(), "es_from_ancova_md_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_md)) reverse_ancova_md <- rep(FALSE, length(ancova_md))
@@ -376,7 +384,7 @@ es_from_ancova_md_ci <- function(ancova_md, ancova_md_ci_lo, ancova_md_ci_up,
   # to blank md as its siblings do. Passed as NA, md came back without an SE (audit
   # 2026-11-06, nB-07; A-01 of 2026-11-02).
   q_use <- .q_or_na(n_cov_ancova)   # see .q_or_na()
-  ancova_md_se <- .ci_width(ancova_md_ci_lo, ancova_md_ci_up) / (2 * qt(0.975, n_exp + n_nexp - 2 - q_use))
+  ancova_md_se <- .ci_width(ancova_md_ci_lo, ancova_md_ci_up) / (2 * qt(p_ci, n_exp + n_nexp - 2 - q_use))
 
   es <- es_from_ancova_md_se(ancova_md = ancova_md,
                              ancova_md_se = ancova_md_se,

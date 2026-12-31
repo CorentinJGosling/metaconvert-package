@@ -976,6 +976,10 @@ es_from_or <- function(or, logor, n_cases, n_controls, n_sample,
 #'   or `"dipietrantonj"` (see [es_from_or_se()])
 #' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function computes the standard error of the log odds ratio from its 95% CI
@@ -1026,7 +1030,8 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
                           baseline_risk, small_margin_prop, n_exp, n_nexp,
                           n_cases, n_controls, n_sample, max_asymmetry = 10,
                           or_to_cor = "bonett", or_to_rr = "metaumbrella_cases",
-                          reverse_or) {
+                          reverse_or,
+                          ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("or", "or_ci_lo", "or_ci_up", "logor", "logor_ci_lo", "logor_ci_up", "baseline_risk",
@@ -1043,8 +1048,11 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   if (!missing(n_controls)) n_controls <- .count_or_na(n_controls)
   .recycle_present_args(c("or", "or_ci_lo", "or_ci_up", "logor", "logor_ci_lo", "logor_ci_up",
                           "baseline_risk", "small_margin_prop", "n_exp", "n_nexp", "n_cases",
-                          "n_controls", "n_sample", "reverse_or"),
+                          "n_controls", "n_sample", "reverse_or",
+                          "ci_level"),
                         environment(), "es_from_or_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   if (missing(or)) {
     or <- rep(NA_real_, length(logor))
   }
@@ -1109,7 +1117,7 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
     lo = ifelse(!is.na(or_ci_lo), or_ci_lo, logor_ci_lo),
     lo_log = is.na(or_ci_lo) & !is.na(logor_ci_lo),
     up = ifelse(!is.na(or_ci_up), or_ci_up, logor_ci_up),
-    up_log = is.na(or_ci_up) & !is.na(logor_ci_up), route = "es_from_or_ci"))
+    up_log = is.na(or_ci_up) & !is.na(logor_ci_up), p = p_ci, route = "es_from_or_ci"))
   on.exit(.fit_rec_set("or", old_rec), add = TRUE)
 
   or <- ifelse(is.na(or) & !is.na(logor), exp(logor), or)
@@ -1122,9 +1130,9 @@ es_from_or_ci <- function(or, or_ci_lo, or_ci_up, logor, logor_ci_lo, logor_ci_u
   lo_zero <- is.na(logor_ci_lo) & !is.na(or_ci_lo) & or_ci_lo == 0
   logor_ci_lo <- ifelse(is.na(logor_ci_lo) & !is.na(or_ci_lo) & !lo_zero, log(or_ci_lo), logor_ci_lo)
   logor_ci_up <- ifelse(is.na(logor_ci_up) & !is.na(or_ci_up), log(or_ci_up), logor_ci_up)
-  logor_se <- .ci_width(logor_ci_lo, logor_ci_up) / (2 * qnorm(.975))
+  logor_se <- .ci_width(logor_ci_lo, logor_ci_up) / (2 * qnorm(p_ci))
   half_up <- logor_ci_up - suppressWarnings(log(or))
-  logor_se <- ifelse(lo_zero & !is.na(half_up) & half_up > 0, half_up / qnorm(.975), logor_se)
+  logor_se <- ifelse(lo_zero & !is.na(half_up) & half_up > 0, half_up / qnorm(p_ci), logor_se)
 
   es <- es_from_or_se(
     or = or, logor_se = logor_se,

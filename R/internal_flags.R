@@ -1217,6 +1217,12 @@
                                   ancova_opts = list(),
                                   outcome_id = NULL) {
   n <- nrow(x)
+  # the quantile each entered interval of the row is read with ('ci_level', 95 when blank). An
+  # infinite level becomes 0, no level either (named below): set to missing with the other
+  # infinite values, it would be read as 95.
+  p_ci <- .ci_p_of(x)
+  .lvl_raw <- if ("ci_level" %in% colnames(x)) suppressWarnings(as.numeric(x[["ci_level"]])) else rep(NA_real_, n)
+  if (any(is.infinite(.lvl_raw))) x[["ci_level"]][is.infinite(.lvl_raw)] <- 0
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
   .cov_r_raw <- if ("cov_outcome_r" %in% colnames(x)) x$cov_outcome_r else NULL   # V22
@@ -2278,21 +2284,22 @@
     num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
     chr <- function(nm) if (nm %in% colnames(x)) as.character(x[[nm]]) else rep(NA_character_, n)
     if (!n) return(NULL)
+    lev <- num("ci_level")
     out <- tryCatch(suppressWarnings(switch(m,
       alpha = es_from_cronbach_alpha(
         cronbach_alpha = num("cronbach_alpha"), n_sample = num("n_sample"),
         n_items = num("n_items"), cronbach_alpha_se = num("cronbach_alpha_se"),
         cronbach_alpha_ci_lo = num("cronbach_alpha_ci_lo"),
-        cronbach_alpha_ci_up = num("cronbach_alpha_ci_up"),
+        cronbach_alpha_ci_up = num("cronbach_alpha_ci_up"), ci_level = lev,
         alpha_to_es = alpha_to_es, alpha_se_source = alpha_se_source),
       omega = es_from_omega(
         omega = num("omega"), omega_se = num("omega_se"), omega_ci_lo = num("omega_ci_lo"),
-        omega_ci_up = num("omega_ci_up"), n_sample = num("n_sample"), n_items = num("n_items"),
+        omega_ci_up = num("omega_ci_up"), ci_level = lev, n_sample = num("n_sample"), n_items = num("n_items"),
         omega_to_es = omega_to_es, omega_se_source = omega_se_source),
       icc = es_from_icc(
         icc = num("icc"), n_sample = num("n_sample"), n_measurements = num("n_measurements"),
         icc_type = chr("icc_type"), icc_se = num("icc_se"), icc_ci_lo = num("icc_ci_lo"),
-        icc_ci_up = num("icc_ci_up"), icc_to_es = icc_to_es, agreement_se = "compute"))),
+        icc_ci_up = num("icc_ci_up"), ci_level = lev, icc_to_es = icc_to_es, agreement_se = "compute"))),
       error = function(e) NULL)
     if (is.null(out) || nrow(out) != n) return(NULL)
     list(es = out[[m]], src = as.character(out[[paste0(m, "_se_source")]]))
@@ -4617,7 +4624,7 @@
   md2 <- m2_num("md_change"); se2 <- m2_num("md_change_se")
   w2 <- abs(m2_num("md_change_ci_up") - m2_num("md_change_ci_lo"))
   se2 <- ifelse(is.finite(se2) & se2 > 0, se2,
-                ifelse(is.finite(w2) & w2 > 0, w2 / (2 * ifelse(is.finite(df2), suppressWarnings(stats::qt(0.975, df2)), stats::qnorm(0.975))),
+                ifelse(is.finite(w2) & w2 > 0, w2 / (2 * ifelse(is.finite(df2), suppressWarnings(stats::qt(p_ci, df2)), stats::qnorm(p_ci))),
                        NA_real_))
   p2 <- m2_num("md_change_pval")
   t_p2 <- ifelse(is.finite(p2) & p2 > 0 & p2 < 1 & !.pval_is_bound(p2),
@@ -4735,7 +4742,6 @@
   # the check is advertised as not making).
   within_meas <- !is.null(measure) && tolower(measure) %in% c("mdw", "dw", "gw")
   if (within_meas) {
-    z_crit <- stats::qnorm(0.975)
     r_pp_exp  <- if ("r_pre_post_exp" %in% colnames(x)) {
       suppressWarnings(as.numeric(x[["r_pre_post_exp"]]))
     } else rep(NA_real_, n)
@@ -4767,8 +4773,11 @@
         indep_se <- sqrt(sde^2 / ne + sdn^2 / nn)
         if (!is.finite(indep_se) || indep_se <= 0) next
         implied_crit <- ((up - lo) / 2) / indep_se
+        # (at the level of the interval entered, the ci_level of the row)
+        if (is.na(p_ci[i])) next
+        z_crit <- stats::qnorm(p_ci[i])
         ev26[[sfx]][i] <- TRUE
-        t_crit <- stats::qt(0.975, ne + nn - 2)
+        t_crit <- stats::qt(p_ci[i], ne + nn - 2)
         matches <- (abs(implied_crit - z_crit) / z_crit <= paired_as_indep_tol) ||
                    (abs(implied_crit - t_crit) / t_crit <= paired_as_indep_tol)
         # Suppress a match that the row's OWN reported correlation explains: with
@@ -4781,7 +4790,7 @@
             if (is.finite(var_d) && var_d > 0) {
               paired_se <- sqrt(var_d) / sqrt(ne)
               crit_paired <- ((up - lo) / 2) / paired_se
-              t_paired <- stats::qt(0.975, ne - 1)
+              t_paired <- stats::qt(p_ci[i], ne - 1)
               if ((abs(crit_paired - z_crit) / z_crit <= paired_as_indep_tol) ||
                   (abs(crit_paired - t_paired) / t_paired <= paired_as_indep_tol)) {
                 matches <- FALSE
@@ -5243,7 +5252,7 @@
       cf_row[is.na(cf_row) & !is.na(x[[cf$col]])] <- cf$measure
       if (!identical(as.character(cf$src), "closed_form")) next
       arg_names <- c(cf$col, paste0(cf$col, c("_se", "_ci_lo", "_ci_up")),
-                     "n_sample", "n_items")
+                     "n_sample", "n_items", if ("ci_level" %in% colnames(x)) "ci_level")
       route_args <- setNames(lapply(arg_names, col_or_na), arg_names)
       route_args[[paste0(cf$measure, "_to_es")]] <- cf$scale
       route_args[[paste0(cf$measure, "_se_source")]] <- cf$src
@@ -6440,12 +6449,12 @@
       lo <- suppressWarnings(as.numeric(x[[rc$lo]])); up <- suppressWarnings(as.numeric(x[[rc$up]]))
       inside <- !is.na(rho_raw) & !is.na(lo) & !is.na(up) & lo <= rho_raw & rho_raw <= up
       ifelse(!is.na(lo) & !is.na(up),
-             ifelse(inside, pmin(rho_raw - lo, up - rho_raw), abs(up - lo) / 2) / stats::qnorm(.975),
+             ifelse(inside, pmin(rho_raw - lo, up - rho_raw), abs(up - lo) / 2) / stats::qnorm(p_ci),
              NA_real_)
     } else rep(NA_real_, n)
     pad_ci <- if (all(c(rc$lo, rc$up) %in% colnames(x))) {
       (pad47(rho_raw) + pmax(pad47(suppressWarnings(as.numeric(x[[rc$lo]]))),
-                             pad47(suppressWarnings(as.numeric(x[[rc$up]]))))) / stats::qnorm(.975)
+                             pad47(suppressWarnings(as.numeric(x[[rc$up]]))))) / stats::qnorm(p_ci)
     } else rep(0, n)
     pad_se <- if (rc$se %in% colnames(x)) pad47(suppressWarnings(as.numeric(x[[rc$se]]))) else rep(0, n)
     # the standard error and the interval the route reads (hG-06, above)
@@ -6469,17 +6478,17 @@
     } else rep(FALSE, n)
     use_form <- n_known & !agreement
     gate <- ifelse(use_form, pmin(1 - rho, 3 * (1 - rho) / sqrt(nn - 2)), 1 - rho)
-    for (src in list(list(v = se_r, what = paste0("'", rc$se, "'"), only_if_no_se = FALSE,
+    for (src in list(list(v = se_r, what = rep(paste0("'", rc$se, "'"), n), only_if_no_se = FALSE,
                           pad = pad_se),
-                     list(v = se_ci, what = paste0("'", rc$lo, "' / '", rc$up,
-                                                   "' (narrower half-width / 1.96)"),
+                     list(v = se_ci, what = paste0("'", rc$lo, "' / '", rc$up, "' (narrower half-width / ",
+                                                   format(round(stats::qnorm(p_ci), 2), nsmall = 2, trim = TRUE), ")"),
                           only_if_no_se = TRUE, pad = pad_ci))) {
       v <- src$v
       hit <- which(!is.na(rho) & rho < 1 & !is.na(v) & v > 0 & v > gate + src$pad &
                      (!src$only_if_no_se | is.na(se_r)))
       for (i in hit) {
         row_issues[[i]] <- c(row_issues[[i]], paste0(
-          "[UNUSUAL] ", src$what, " = ", signif(v[i], 3), " is above the ceiling of a ",
+          "[UNUSUAL] ", src$what[i], " = ", signif(v[i], 3), " is above the ceiling of a ",
           "raw-scale standard error for ", rc$lab, " = ", signif(rho[i], 3), " (",
           if (use_form[i]) paste0("3 (1 - ", rc$lab, ")/sqrt(n - 2) = ", signif(gate[i], 3),
                                   " at n = ", nn[i])
@@ -6528,7 +6537,7 @@
       rep60[by_se] <- se_r[by_se] / (1 - rho[by_se])
       what60[by_se] <- paste0("'", rc$se, "' gives")
       by_ci <- okk & !by_se & ci_used & is.finite(lo60) & is.finite(up60) & lo60 < 1 & up60 < 1 & lo60 != up60
-      rep60[by_ci] <- abs(log(1 - lo60[by_ci]) - log(1 - up60[by_ci])) / (2 * stats::qnorm(.975))
+      rep60[by_ci] <- abs(log(1 - lo60[by_ci]) - log(1 - up60[by_ci])) / (2 * stats::qnorm(p_ci[by_ci]))
       what60[by_ci] <- paste0("'", rc$lo, "' / '", rc$up, "' give")
       ratio60 <- rep60 / cf60
       for (i in which(is.finite(ratio60) & ratio60 > 0 & ratio60 < reliability_se_min_ratio & !avg60)) {
@@ -6738,6 +6747,36 @@
     }
   }
 
+  # An interval whose confidence level is no level ('ci_level'), as V57 for the SDC. The routes
+  # give it no standard error (.ci_p()), so without a message the row would lose its estimate in
+  # silence. The value is not blanked under correct_inputs: a blank is read as 95%, which is
+  # another claim. Named only on a row that has an interval the run can read (the intervals of a
+  # reliability coefficient, a SEM or an SDC under their own measure alone).
+  if ("ci_level" %in% colnames(x)) {
+    lvc <- .lvl_raw
+    bad_lv <- which(!is.na(lvc) & is.na(p_ci))
+    if (length(bad_lv)) {
+      ci_cc <- c(unlist(lapply(.ci_triplets(), `[`, c("lo", "up")), use.names = FALSE),
+                 paste0(rep(c("plot_mean_ci_", "plot_ancova_mean_ci_"), each = 4),
+                        c("lo_exp", "up_exp", "lo_nexp", "up_nexp")))
+      own_m <- c(cronbach_alpha = "alpha", omega = "omega", icc = "icc", sem = "sem", sdc = "sem")
+      stem <- sub("_ci_(lo|up)$", "", ci_cc)
+      if (!is.null(measure)) ci_cc <- ci_cc[!(stem %in% names(own_m)) | own_m[stem] %in% measure]
+      ci_cc <- intersect(ci_cc, colnames(x))
+      has_ci <- rowSums(!is.na(x[bad_lv, ci_cc, drop = FALSE])) > 0
+      for (i in bad_lv[has_ci]) {
+        lv_i <- if (lvc[i] > 1) lvc[i] / 100 else lvc[i]
+        why <- if (lv_i > 0 && lv_i < 0.5) {
+          " (below 50%, so probably a critical value typed in place of the level, such as 1.96 for a 95% interval)"
+        } else ""
+        row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
+          "[INVALID] 'ci_level' = %s is not a confidence level%s: give 99, 95, 90 or 80 (or 0.99, ",
+          "0.95, 0.90, 0.80), or leave it blank for 95. No standard error is read from the ",
+          "intervals of this row"), format(lvc[i]), why))
+      }
+    }
+  }
+
   # V59: an SEM route refused because the coefficient is not the observed score's
   # reliability (measure = "sem"; COLIVE audit 2026-09-27, C-1).
   #
@@ -6831,10 +6870,10 @@
                     is.finite(df60) & df60 >= 1)) {
       if (identical(sel60$route[i], "sem")) {
         se_i <- if (identical(sel60$se_source[i], "reported_se")) num60("sem_se")[i] / num60("sem")[i] else
-          abs(log(num60("sem_ci_up")[i]) - log(num60("sem_ci_lo")[i])) / (2 * stats::qnorm(0.975))
+          abs(log(num60("sem_ci_up")[i]) - log(num60("sem_ci_lo")[i])) / (2 * stats::qnorm(p_ci[i]))
         what <- if (identical(sel60$se_source[i], "reported_se")) "'sem_se' gives" else "'sem_ci_lo' / 'sem_ci_up' give"
       } else {
-        se_i <- abs(log(num60("sdc_ci_up")[i]) - log(num60("sdc_ci_lo")[i])) / (2 * stats::qnorm(0.975))
+        se_i <- abs(log(num60("sdc_ci_up")[i]) - log(num60("sdc_ci_lo")[i])) / (2 * stats::qnorm(p_ci[i]))
         what <- "'sdc_ci_lo' / 'sdc_ci_up' give"
       }
       ratio <- se_i / sqrt(1 / (2 * df60[i]))
@@ -10452,6 +10491,8 @@
 #' @param md_terms NULL, or the result of .md_print_terms(): the printed values each route's mean
 #'   difference is made of, whose rounding is taken off the gap of such a pair (condition a of the
 #'   maintainer's answer 1 of 2026-12-07)
+#' @param p_ci NULL (.975), or per row the probability of the quantile of the entered intervals
+#'   (`ci_level`, .ci_p())
 #' @return list of vectors of length n: `on` (TRUE: the minimum and the maximum are of two
 #'   plans, FALSE: of one, NA: the routes do not describe the row), the pair E14 reads (`mi`,
 #'   `ma`, `es_mi`, `es_ma` reported, `x_mi`, `x_ma` compared, `gap`, `chance`, `z`, `thr`,
@@ -10467,8 +10508,10 @@
                       med_to_mean = "luo", dz_row = NULL, dz_scaled = NULL, user_print = NULL,
                       r_imputed = NULL, r_free = NULL, pd_r_free = NULL, std_split = NULL,
                       pooled_chg = NULL, pool_sd = FALSE, cd_r_free = NULL, cd_raw = NULL,
-                      pval_bnd = NULL, se_base = NULL, df_base = NULL, md_terms = NULL) {
+                      pval_bnd = NULL, se_base = NULL, df_base = NULL, md_terms = NULL,
+                      p_ci = NULL) {
   n <- length(rows)
+  if (is.null(p_ci)) p_ci <- rep(.975, n)
   na_c <- rep(NA_character_, n); na_r <- rep(NA_real_, n); na_l <- rep(FALSE, n)
   out <- list(on = rep(NA, n), split = na_l, mi = na_c, ma = na_c, es_mi = na_r, es_ma = na_r,
               x_mi = na_r, x_ma = na_r, gap = na_r, chance = na_r, z = na_r, thr = na_r,
@@ -10622,7 +10665,7 @@
             ne_j <- if (is.null(rw$n_e)) at(n_e, i) else rw$n_e[[j]]
             nn_j <- if (is.null(rw$n_n)) at(n_n, i) else rw$n_n[[j]]
             if (is.finite(ne_j) && is.finite(nn_j) && min(ne_j, nn_j) >= 2) {
-              t_up <- max(1, stats::qt(0.975, min(ne_j, nn_j) - 1) / stats::qnorm(0.975))
+              t_up <- max(1, stats::qt(p_ci[i], min(ne_j, nn_j) - 1) / stats::qnorm(p_ci[i]), na.rm = TRUE)
             }
           }
           rep_v[k] <- ratio_se >= 0.8 * (1 - 1e-9) && ratio_se <= max(1.25, t_up) * (1 + 1e-9)
@@ -12386,9 +12429,11 @@
                                    mean_pre, mean_post, sd_pre, sd_post, n_arm, mean_pad,
                                    group_key, cmp_rep, cmp_key, opts, abs_only = FALSE,
                                    indep_flagged = NULL, r_explicit = FALSE, own = NULL,
-                                   u_from_ci = NULL, u_val_pad = NULL) {
+                                   u_from_ci = NULL, u_val_pad = NULL, p_ci = NULL) {
   n <- length(eligible)
   if (is.null(u_from_ci)) u_from_ci <- rep(FALSE, n)
+  # the quantile the entered interval was read with ('ci_level')
+  if (is.null(p_ci)) p_ci <- rep(.975, n)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
   done <- rep(FALSE, n)
@@ -12651,8 +12696,8 @@
       # fit across a pool. Both readings are kept. An entered SE is read as it is.
       r_t2_lo <- r_t2_hi <- NA_real_
       if (isTRUE(u_from_ci[i])) {
-        f1 <- stats::qnorm(0.975) / stats::qt(0.975, nn - 1)
-        f2 <- stats::qnorm(0.975) / stats::qt(0.975, 2 * nn - 2)
+        f1 <- stats::qnorm(p_ci[i]) / stats::qt(p_ci[i], nn - 1)
+        f2 <- stats::qnorm(p_ci[i]) / stats::qt(p_ci[i], 2 * nn - 2)
         sdc_t_v[i] <- sdc * f1
         sdc_t_pad_v[i] <- e * f1
         r_dz_t[i] <- r_of(sdc * f1)
@@ -12674,7 +12719,9 @@
           x + e >= min(o_lo, (1 - own_tol) * o_sdc, na.rm = TRUE) &&
             x - e <= max(o_hi, (1 + own_tol) * o_sdc, na.rm = TRUE)
         }
-        sdc_t <- sdc * stats::qnorm(0.975) / stats::qt(0.975, nn - 1)
+        sdc_t <- sdc * stats::qnorm(p_ci[i]) / stats::qt(p_ci[i], nn - 1)
+        # (an SE entered as such is read without a quantile, whatever the level)
+        if (is.na(sdc_t)) sdc_t <- sdc
         if (near_own_sd(sdc) || near_own_sd(sdc_t)) {
           own_row[i] <- TRUE
           flags[[i]] <- paste0(
@@ -13053,11 +13100,11 @@
     return(suffix == "_adjusted")
   }
 
-  # Shared columns (sample sizes, and the pooled SD, which the crude means_sd_pooled
-  # and the adjusted ancova_means_sd_pooled both read): appear in both
+  # Shared columns (sample sizes, the level of the intervals, and the pooled SD, which the crude
+  # means_sd_pooled and the adjusted ancova_means_sd_pooled both read): appear in both
   shared <- c("n_exp", "n_nexp", "n_sample", "n_cases", "n_controls",
               "n_cases_exp", "n_cases_nexp", "n_controls_exp", "n_controls_nexp",
-              "mean_sd_pooled")
+              "mean_sd_pooled", "ci_level")
   if (col %in% shared) return(TRUE)
 
   # Everything else is crude-only
@@ -14169,6 +14216,7 @@
       } else rep(NA_real_, n)
     }
     pos10 <- function(v) ifelse(is.finite(v) & v > 0, v, NA_real_)
+    p_ci10 <- .ci_p_of(raw_data)[row_idx_map]   # the level of the entered intervals ('ci_level')
     # an arm's SD from a plot: the SD bar, else the SE bar times sqrt(n), else the CI bar
     # (es_from_plot_means() / es_from_plot_ancova_means())
     plot_sd10 <- function(stem, arm, nn, df_ci) {
@@ -14179,7 +14227,7 @@
         ifelse(is.na(lo) & is.na(up), NA_real_, rowMeans(cbind(lo, up), na.rm = TRUE))
       }
       ci_se <- abs(rc10(paste0(stem, "_ci_up_", arm)) - rc10(paste0(stem, "_ci_lo_", arm))) /
-        (2 * suppressWarnings(stats::qt(0.975, df_ci)))
+        (2 * suppressWarnings(stats::qt(p_ci10, df_ci)))
       sd_b <- pos10(half("sd")); se_b <- pos10(half("se"))
       ifelse(!is.na(sd_b), sd_b, ifelse(!is.na(se_b), se_b * sqrt(nn), pos10(ci_se) * sqrt(nn)))
     }
@@ -14221,7 +14269,7 @@
     }
     anc_ci_sd10 <- function(arm, nn) {
       pos10(abs(rc10(paste0("ancova_mean_ci_up_", arm)) - rc10(paste0("ancova_mean_ci_lo_", arm))) /
-              (2 * suppressWarnings(stats::qt(0.975, df_mod)))) * sqrt(nn)
+              (2 * suppressWarnings(stats::qt(p_ci10, df_mod)))) * sqrt(nn)
     }
     welch_pooled_e10 <- list(
       means_sd = w_end_k(1L), means_se = w_end_k(2L), means_ci = w_end_k(3L),
@@ -14435,6 +14483,7 @@
     }
     ue <- raw_num("user_es_crude"); ul <- raw_num("user_ci_lo_crude")
     uh <- raw_num("user_ci_up_crude"); us <- raw_num("user_se_crude")
+    p_ci11 <- .ci_p_of(raw_data)[row_idx_map]   # the level of the entered interval ('ci_level')
     # printed precision: the decimals R stores, 0 for a whole number. The largest of a
     # set of values is the precision of the set (a trailing zero is not stored).
     dp_es <- .printed_dec_max(ue, ul, uh)
@@ -14743,9 +14792,11 @@
       # it was built with: 1.96 by hand, 1.959964 here, 0.002% that alone put an interval
       # printed to three decimals outside "any correlation from 0" when the review had
       # used a correlation of exactly 0 (7% of such rows in simulation).
+      # (at another level, its quantile rounded to two decimals as well: 2.58, 1.64)
+      z_ci11 <- stats::qnorm(p_ci11)
       se_pad11 <- ifelse(is.finite(us), 0.5 * 10^(-.printed_dec(us)),
-                         10^(-.printed_dec_max(ul, uh)) / (2 * stats::qnorm(0.975)) +
-                           abs(u11_se) * (1.96 / stats::qnorm(0.975) - 1))
+                         10^(-.printed_dec_max(ul, uh)) / (2 * z_ci11) +
+                           abs(u11_se) * abs(round(z_ci11, 2) / z_ci11 - 1))
       mean_pad11 <- 10^(-.printed_dec_max(mean_pre11, mean_post11))
       rev11 <- isTRUE(opts$ignore_sign_reversal) &&
         .rows_all_reversed(n_estimations, min_es_vec, max_es_vec, FALSE)
@@ -14767,7 +14818,8 @@
         # the entered SE was read from an interval (which may be built on t)
         u_from_ci = !is.finite(us) & is.finite(ul) & is.finite(uh),
         # the rounding of the entered mean change alone (mdw, the sister of bD-04)
-        u_val_pad = if (smd11) NULL else 0.5 * 10^(-.printed_dec(ue)))
+        u_val_pad = if (smd11) NULL else 0.5 * 10^(-.printed_dec(ue)),
+        p_ci = p_ci11)
       f_within <- w11$flags
     }
 
@@ -14827,13 +14879,13 @@
           same_chg <- abs(u11[i] - chg_val11[i]) <= max(own_tol11 * abs(chg_val11[i]), 2 * pad)
           sdc <- u11_se[i] * sqrt(nn)
           e <- (if (is.finite(us[i])) 0.5 * 10^(-.printed_dec(us[i])) else
-            10^(-.printed_dec_max(ul[i], uh[i])) / (2 * stats::qnorm(0.975))) * sqrt(nn)
+            10^(-.printed_dec_max(ul[i], uh[i])) / (2 * stats::qnorm(p_ci11[i]))) * sqrt(nn)
           if (!is.finite(e)) e <- 0
           near <- function(x) {
             x + e >= min(own11$sdc_lo[i], (1 - own_tol11) * o_sdc) &&
               x - e <= max(own11$sdc_hi[i], (1 + own_tol11) * o_sdc)
           }
-          if (same_chg && (near(sdc) || near(sdc * stats::qnorm(0.975) / stats::qt(0.975, nn - 1)))) {
+          if (same_chg && (near(sdc) || near(sdc * stats::qnorm(p_ci11[i]) / stats::qt(p_ci11[i], nn - 1)) %in% TRUE)) {
             u6_judged[i] <- u6_expl[i] <- TRUE
             f_within[[i]] <- c(f_within[[i]], paste0(
               "[INFO] Interval of the within-group mean change reproduced from the row's own ",
@@ -15482,7 +15534,8 @@
                          pd_r_free = eff_method %in% "morris_dz" & pd_type_row %in% "change_score",
                          std_split = std_split14, pooled_chg = pooled_chg14, pool_sd = isTRUE(pool_sd),
                          cd_r_free = eff_method %in% "morris_dz" & cd_type_row %in% "change_score",
-                         cd_raw = cd_type_row %in% "raw_score")
+                         cd_raw = cd_type_row %in% "raw_score",
+                         p_ci = .ci_p_of(raw_data)[row_idx_map])
     # the r note and the median note of the pair E14 reads and of the pair of one plan
     on14 <- e14_res$on %in% TRUE
     pick14 <- function(v) ifelse(on14, v, NA_character_)
@@ -16638,12 +16691,13 @@
   }
   routes <- suppressWarnings(list(
     sem = es_from_sem(sem = col("sem"), sem_se = col("sem_se"), sem_ci_lo = col("sem_ci_lo"),
-                      sem_ci_up = col("sem_ci_up"), n_sample = col("n_sample"),
+                      sem_ci_up = col("sem_ci_up"), ci_level = col("ci_level"), n_sample = col("n_sample"),
                       n_measurements = col("n_measurements"), n_items = col("n_items"),
                       sem_basis = col("sem_basis", TRUE), sem_to_es = sem_to_es,
                       sem_df = sem_df),
     sdc = es_from_sdc(sdc = col("sdc"), sdc_level = col("sdc_level"),
                       sdc_ci_lo = col("sdc_ci_lo"), sdc_ci_up = col("sdc_ci_up"),
+                      ci_level = col("ci_level"),
                       n_sample = col("n_sample"), n_measurements = col("n_measurements"),
                       n_items = col("n_items"), sem_basis = col("sem_basis", TRUE),
                       sem_to_es = sem_to_es, sem_df = sem_df),

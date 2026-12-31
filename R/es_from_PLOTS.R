@@ -24,6 +24,10 @@
 #' @param reverse_plot_means If `TRUE`, the direction of the effect sizes is reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function reads a standard deviation from the error bars of each group, then
@@ -85,7 +89,8 @@ es_from_plot_means <- function(n_exp, n_nexp,
                                plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp,
                                plot_mean_ci_up_exp, plot_mean_ci_up_nexp,
                                smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_means,
-                               n_sample) {
+                               n_sample,
+                               ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("n_exp", "n_nexp", "plot_mean_exp", "plot_mean_nexp", "plot_mean_sd_lo_exp",
@@ -112,7 +117,8 @@ es_from_plot_means <- function(n_exp, n_nexp,
                           "plot_mean_se_up_exp", "plot_mean_se_up_nexp",
                           "plot_mean_ci_lo_exp", "plot_mean_ci_lo_nexp",
                           "plot_mean_ci_up_exp", "plot_mean_ci_up_nexp",
-                          "smd_to_cor", "smd_var", "reverse_plot_means", "n_sample"),
+                          "smd_to_cor", "smd_var", "reverse_plot_means", "n_sample",
+                          "ci_level"),
                         environment(), "es_from_plot_means")
   # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
   if (!missing(n_sample)) {
@@ -143,13 +149,15 @@ es_from_plot_means <- function(n_exp, n_nexp,
     plot_mean_se_up_exp = plot_mean_se_up_exp, plot_mean_se_up_nexp = plot_mean_se_up_nexp,
     plot_mean_ci_lo_exp = plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp = plot_mean_ci_lo_nexp,
     plot_mean_ci_up_exp = plot_mean_ci_up_exp, plot_mean_ci_up_nexp = plot_mean_ci_up_nexp,
-    reverse_plot_means = reverse_plot_means),
+    reverse_plot_means = reverse_plot_means, ci_level = ci_level),
     .n_rows(n_exp, n_nexp, plot_mean_exp, plot_mean_nexp,
             plot_mean_sd_lo_exp, plot_mean_sd_lo_nexp, plot_mean_sd_up_exp, plot_mean_sd_up_nexp,
             plot_mean_se_lo_exp, plot_mean_se_lo_nexp, plot_mean_se_up_exp, plot_mean_se_up_nexp,
             plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp, plot_mean_ci_up_exp, plot_mean_ci_up_nexp),
     "es_from_plot_means")
   list2env(.a, environment())
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
 
   ## SD and SE ------ the mean of the half-widths each bar shows (.bar_half_width(), the one reading
   ## of a plotted bar, shared with pool_arms() and the input checks)
@@ -159,8 +167,8 @@ es_from_plot_means <- function(n_exp, n_nexp,
   mean_se_nexp <- .bar_half_width(plot_mean_nexp, plot_mean_se_lo_nexp, plot_mean_se_up_nexp)
 
   ## CI ------ the SE each interval implies, on the df es_from_means_ci() uses
-  mean_se_ci_exp  <- .ci_width(plot_mean_ci_lo_exp, plot_mean_ci_up_exp) / (2 * qt(.975, n_exp - 1))
-  mean_se_ci_nexp <- .ci_width(plot_mean_ci_lo_nexp, plot_mean_ci_up_nexp) / (2 * qt(.975, n_nexp - 1))
+  mean_se_ci_exp  <- .ci_width(plot_mean_ci_lo_exp, plot_mean_ci_up_exp) / (2 * qt(p_ci, n_exp - 1))
+  mean_se_ci_nexp <- .ci_width(plot_mean_ci_lo_nexp, plot_mean_ci_up_nexp) / (2 * qt(p_ci, n_nexp - 1))
 
   # Each arm resolves its own SD -- an SD bar, else an SE bar (SE * sqrt(n)), else a
   # CI bar -- so a figure drawing SD whiskers on one arm and SE whiskers on the other
@@ -230,6 +238,10 @@ es_from_plot_means <- function(n_exp, n_nexp,
 #'   reversed
 #' @param n_sample Total number of participants. With one group size, it gives the size of
 #'   the other group when at least two participants are left
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function reads a standard deviation from the error bars of each group, then
@@ -295,7 +307,8 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
                                       plot_ancova_mean_ci_up_exp, plot_ancova_mean_ci_up_nexp,
                                       cov_outcome_r, n_cov_ancova,
                                       smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_plot_ancova_means,
-                                      n_sample) {
+                                      n_sample,
+                                      ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("n_exp", "n_nexp", "plot_ancova_mean_exp", "plot_ancova_mean_nexp",
@@ -327,8 +340,11 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
                         "plot_ancova_mean_ci_lo_exp", "plot_ancova_mean_ci_lo_nexp",
                         "plot_ancova_mean_ci_up_exp", "plot_ancova_mean_ci_up_nexp", "cov_outcome_r",
                         "n_cov_ancova", "smd_to_cor", "smd_var", "reverse_plot_ancova_means",
-                        "n_sample"),
+                        "n_sample",
+                        "ci_level"),
                         environment(), "es_from_plot_ancova_means")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   # n_sample with one group size gives the other (.fill_one_arm(), gF-01)
   if (!missing(n_sample)) {
     .one <- .fill_one_arm(n_exp, n_nexp, n_sample)
@@ -363,8 +379,8 @@ es_from_plot_ancova_means <- function(n_exp, n_nexp,
 
   ## CI ------ the SE each interval implies, on the df es_from_ancova_means_ci() uses
   df_model <- n_exp + n_nexp - 2 - .q_or_na(n_cov_ancova)
-  ancova_se_ci_exp  <- .ci_width(plot_ancova_mean_ci_lo_exp, plot_ancova_mean_ci_up_exp) / (2 * qt(.975, df_model))
-  ancova_se_ci_nexp <- .ci_width(plot_ancova_mean_ci_lo_nexp, plot_ancova_mean_ci_up_nexp) / (2 * qt(.975, df_model))
+  ancova_se_ci_exp  <- .ci_width(plot_ancova_mean_ci_lo_exp, plot_ancova_mean_ci_up_exp) / (2 * qt(p_ci, df_model))
+  ancova_se_ci_nexp <- .ci_width(plot_ancova_mean_ci_lo_nexp, plot_ancova_mean_ci_up_nexp) / (2 * qt(p_ci, df_model))
 
   # Per-arm SD resolution, as in es_from_plot_means() above (SD bar, else SE bar, else
   # CI bar), so mixed bar types across the two arms are usable.

@@ -32,6 +32,10 @@
 #'   `n_sample` and `n_items` with the formula of alpha
 #' @param omega_to_es Analysis scale, `"bonett"` (the default), `"raw"` or
 #'   `"hakstian_whalen"`, as in [es_from_cronbach_alpha()]
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' ## Standard error
@@ -186,7 +190,8 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
                           omega_estimator = "unspecified",
                           omega_to_es = "bonett",
                           omega_se_source = "reported",
-                          omega_matrix = "unspecified") {
+                          omega_matrix = "unspecified",
+                          ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("omega", "omega_se", "omega_ci_lo", "omega_ci_up", "n_sample",
@@ -227,6 +232,8 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   omega_se <- rec(omega_se, "omega_se")
   omega_ci_lo <- rec(omega_ci_lo, "omega_ci_lo")
   omega_ci_up <- rec(omega_ci_up, "omega_ci_up")
+  ci_level <- rec(ci_level, "ci_level")
+  p_ci <- .ci_p(ci_level)
   n_sample <- rec(n_sample, "n_sample")
   n_items <- rec(n_items, "n_items")
   omega_type <- rec(omega_type, "omega_type")
@@ -301,7 +308,7 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   # An interval of zero width gives no standard error, and must leave the place to the
   # next source rather than take it: as a zero reported SE does, as es_from_sem() and
   # V63 inside convert_df() do (D-01, audit 2026-11-02).
-  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo
+  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo & !is.na(p_ci)
   ci_usable[is.na(ci_usable)] <- FALSE
   # An interval that does not bracket its own point estimate is self-contradictory, and
   # its width is not that estimate's precision. es_from_icc() already refuses it; this
@@ -313,7 +320,7 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   if (length(from_ci)) {
     t_lo <- fwd(ci_lo[from_ci])
     t_up <- fwd(ci_up[from_ci])
-    se[from_ci] <- abs(t_up - t_lo) / (2 * qnorm(0.975))
+    se[from_ci] <- abs(t_up - t_lo) / (2 * qnorm(p_ci[from_ci]))
   }
   # 3. Opt-in only: the (n, k) closed form borrowed from alpha. The default "reported"
   #    leaves this route off, so a bare omega keeps se = NA and stays visible but
@@ -370,6 +377,7 @@ es_from_omega <- function(omega, omega_se, omega_ci_lo, omega_ci_up,
   omega_ci_lo_out <- es - qnorm(0.975) * se
   omega_ci_up_out <- es + qnorm(0.975) * se
   hand_back <- transformable & !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains &
+    p_ci %in% .975 &
     !is.na(se)
   if (any(hand_back)) {
     lo_t <- fwd(ci_lo[hand_back]); up_t <- fwd(ci_up[hand_back])

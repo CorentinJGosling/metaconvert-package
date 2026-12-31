@@ -218,6 +218,10 @@ es_from_rd_se <- function(rd, rd_se,
 #' @param n_sample Total number of participants, not used in the computation
 #' @param baseline_risk Proportion of cases in the non-exposed group
 #' @param reverse_rd If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function computes the standard error of the risk difference from its 95% CI
@@ -256,7 +260,8 @@ es_from_rd_se <- function(rd, rd_se,
 es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
                           baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, n_sample,
-                          reverse_rd) {
+                          reverse_rd,
+                          ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("rd", "rd_ci_lo", "rd_ci_up", "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
@@ -285,12 +290,14 @@ es_from_rd_ci <- function(rd, rd_ci_lo, rd_ci_up,
   .a <- list(rd = rd, rd_ci_lo = rd_ci_lo, rd_ci_up = rd_ci_up,
              baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
              n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
-             reverse_rd = reverse_rd)
+             reverse_rd = reverse_rd, ci_level = ci_level)
   .a <- .recycle_rows(.a, do.call(.n_rows, .a), "es_from_rd_ci")
   list2env(.a, environment())
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   reverse_rd <- .read_flag_argument(reverse_rd, "reverse_rd", "es_from_rd_ci")
 
-  rd_se <- .ci_width(rd_ci_lo, rd_ci_up) / (2 * qnorm(.975))
+  rd_se <- .ci_width(rd_ci_lo, rd_ci_up) / (2 * qnorm(p_ci))
 
   es <- es_from_rd_se(
     rd = rd, rd_se = rd_se,

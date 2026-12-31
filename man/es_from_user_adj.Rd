@@ -38,7 +38,8 @@ es_from_user_adj(
   measure,
   user_es_measure_adj,
   reverse_user_es_adj,
-  user_pval_adj
+  user_pval_adj,
+  ci_level = 95
 )
 }
 \arguments{
@@ -147,6 +148,11 @@ accepted)}
 \item{user_pval_adj}{Two-sided p-value of the adjusted effect size, used only for or, rr,
 irr, hr (or their logarithms) and rd entered without a usable standard error or 95\% CI
 (see Details)}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

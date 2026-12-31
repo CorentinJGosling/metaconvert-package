@@ -22,7 +22,7 @@ not_numeric4 <- c(
   "smd_to_cor", "smd_var", "table_2x2_to_cor", "unit_type", "user_es_target_measure_crude",
   "user_es_target_measure_adj", "yates_chisq", "mann_whitney_pval_exact", "mann_whitney_pval_change_exact",
   "measure", "max_asymmetry", "level", "missing_as_zero",
-  "alpha_type", "icc_type", "cohen_d_change_type", "paired_d_type", "sem_basis", "sdc_level",
+  "alpha_type", "icc_type", "cohen_d_change_type", "paired_d_type", "sem_basis", "sdc_level", "ci_level",
   "user_es_measure_crude", "user_es_measure_adj", "user_es_original_measure_crude", "user_es_original_measure_adj")
 
 test_that("lot 4, yC-02: every numeric input of every exported route given as text or as a factor stops the call", {

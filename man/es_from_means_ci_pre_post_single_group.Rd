@@ -17,7 +17,8 @@ es_from_means_ci_pre_post_single_group(
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
   max_asymmetry = 10,
-  reverse_means_pre_post
+  reverse_means_pre_post,
+  ci_level = 95
 )
 }
 \arguments{
@@ -58,6 +59,11 @@ larger asymmetry raises a warning and does not change the computation (the asymm
 the difference between the two half-widths, in percent of their mean)}
 
 \item{reverse_means_pre_post}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

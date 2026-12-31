@@ -210,6 +210,10 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param reverse_md If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of the mean difference into a standard error (Cochrane
@@ -245,7 +249,8 @@ es_from_md_se <- function(md, md_se, n_exp, n_nexp, smd_to_cor = "viechtbauer",
 #' es_from_md_ci(md = 4, md_ci_lo = 2, md_ci_up = 6, n_exp = 20, n_nexp = 22)
 es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
                           smd_to_cor = "viechtbauer", smd_var = "borenstein",
-                          max_asymmetry = 10, reverse_md) {
+                          max_asymmetry = 10, reverse_md,
+                          ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("md", "md_ci_lo", "md_ci_up", "n_exp", "n_nexp"), environment(), "es_from_md_ci")) {
@@ -256,8 +261,11 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
   if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("md", "md_ci_lo", "md_ci_up", "n_exp", "n_nexp", "smd_to_cor",
-                          "smd_var", "reverse_md"),
+                          "smd_var", "reverse_md",
+                          "ci_level"),
                         environment(), "es_from_md_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   if (missing(reverse_md)) reverse_md <- rep(FALSE, length(md))
   reverse_md <- .read_flag_argument(reverse_md, "reverse_md", "es_from_md_ci")
 
@@ -266,7 +274,7 @@ es_from_md_ci <- function(md, md_ci_lo, md_ci_up, n_exp, n_nexp,
   # A transposed CI describes the same interval, so its width is the same; taken as
   # ci_up - ci_lo it would be negative and sign-flip d while md keeps its own sign.
   # See R/internal_guards.R.
-  md_se <- .ci_width(md_ci_lo, md_ci_up) / (2 * qt(0.975, n_exp + n_nexp - 2))
+  md_se <- .ci_width(md_ci_lo, md_ci_up) / (2 * qt(p_ci, n_exp + n_nexp - 2))
 
   es <- es_from_md_se(
     md = md, md_se = md_se,

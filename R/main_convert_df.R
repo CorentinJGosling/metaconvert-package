@@ -154,7 +154,7 @@
 #' @param unit_type Unit of the `unit_increase_iv` column under `cor_to_smd = "mathur"`.
 #'   `"raw_scale"` (the default) is the raw unit of the independent variable and `"sd"`
 #'   its SD
-#' @param max_asymmetry Largest asymmetry of a reported 95% CI, in percent (default 50).
+#' @param max_asymmetry Largest asymmetry of a reported CI, in percent (default 50).
 #'   The asymmetry of an interval is the difference between its two half-widths in
 #'   percent of their mean (on the log scale for a ratio)
 #'
@@ -229,6 +229,12 @@
 #'
 #' A row marked in the `discard` column (`TRUE`, 1 or "yes") is removed before the
 #' calculations (with a warning)
+#'
+#' ## Confidence intervals
+#'
+#' Every CI of `x` is read as a 95% CI, unless the column `ci_level` gives another level (99
+#' for a 99% CI). The level applies to all the CIs of the row, so CIs of two levels go on two
+#' rows. The CIs returned are always 95% CIs.
 #'
 #' ## Ordered categories
 #'
@@ -1526,7 +1532,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     logor_ci_lo = logor_ci_lo, logor_ci_up = logor_ci_up,
     n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
     or_to_rr = or_to_rr, or_to_cor = or_to_cor, reverse_or = reverse_or,
-    max_asymmetry = max_asymmetry
+    max_asymmetry = max_asymmetry,
+    ci_level = ci_level
   ))
   # A p-value of 0 -- what "p < 0.001" becomes when it is transcribed as a number --
   # sends qnorm(p/2) to -Inf and the recovered SE to exactly 0, i.e. an infinite
@@ -1604,7 +1611,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       mean_exp = mean_exp, mean_ci_lo_exp = mean_ci_lo_exp, mean_ci_up_exp = mean_ci_up_exp,
       mean_nexp = mean_nexp, mean_ci_lo_nexp = mean_ci_lo_nexp, mean_ci_up_nexp = mean_ci_up_nexp,
       smd_var = smd_var, smd_denom = smd_denom, smd_to_cor = smd_to_cor, reverse_means = reverse_means,
-      max_asymmetry = max_asymmetry
+      max_asymmetry = max_asymmetry,
+      ci_level = ci_level
     )
   )
   # The two arms report different kinds of dispersion (an SD in one, an SE or a 95% CI in
@@ -1646,7 +1654,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     plot_mean_ci_lo_exp = plot_mean_ci_lo_exp, plot_mean_ci_lo_nexp = plot_mean_ci_lo_nexp,
     plot_mean_ci_up_exp = plot_mean_ci_up_exp, plot_mean_ci_up_nexp = plot_mean_ci_up_nexp,
     smd_var = smd_var, smd_to_cor = smd_to_cor,
-    reverse_plot_means = reverse_plot_means, n_sample = n_sample
+    reverse_plot_means = reverse_plot_means, n_sample = n_sample,
+    ci_level = ci_level
   ))
   # PRE POST MEANS ----------------------------------------------
   es_means_sd_pre_post <- with(
@@ -1698,7 +1707,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       # the rounding of the printed values; the routes' own warning has no such margin and named
       # 5.7% of correct integer-printed intervals (broad audit of 59f8bb0, hD-02). The same on
       # the three other routes that warn on it (mean changes, and both single-group routes).
-      max_asymmetry = Inf
+      max_asymmetry = Inf,
+      ci_level = ci_level
     )
   )
   # A row whose time points or arms report different kinds of dispersion (an SD at
@@ -1828,7 +1838,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var,
     pool_sd = pool_sd,
     # read by the input checks only (hD-02, see es_from_means_ci_pre_post() above)
-    max_asymmetry = Inf
+    max_asymmetry = Inf,
+    ci_level = ci_level
   ))
   # the two arms report different kinds of dispersion for their mean change: as for the
   # endpoint means above, group sizes included (cF-02)
@@ -1885,7 +1896,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     pre_post_to_smd = pre_post_to_smd, smd_var = smd_var, smd_to_cor = smd_to_cor,
     # read by the input checks only (hD-02, see es_from_means_ci_pre_post() above)
     max_asymmetry = Inf,
-    reverse_means_pre_post = reverse_means_pre_post
+    reverse_means_pre_post = reverse_means_pre_post,
+    ci_level = ci_level
   ))
   # the two time points of the group report different kinds of dispersion: see the
   # two-group routes above (one group: its size as entered, cF-02)
@@ -1927,7 +1939,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # read by the input checks only (hD-02, see es_from_means_ci_pre_post() above)
     smd_to_cor = smd_to_cor, max_asymmetry = Inf,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var,
-    reverse_mean_change = reverse_mean_change
+    reverse_mean_change = reverse_mean_change,
+    ci_level = ci_level
   ))
 
   es_mean_change_pval_sg <- with(x, es_from_mean_change_pval_single_group(
@@ -1989,7 +2002,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_sample = n_sample, n_items = n_items,
     omega_type = omega_type, omega_estimator = omega_estimator,
     omega_to_es = omega_to_es, omega_se_source = omega_se_source,
-    omega_matrix = omega_matrix
+    omega_matrix = omega_matrix,
+    ci_level = ci_level
   ))
   es_alpha_sg <- with(x, es_from_cronbach_alpha(
     cronbach_alpha = cronbach_alpha, n_sample = n_sample,
@@ -1997,7 +2011,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     cronbach_alpha_se = cronbach_alpha_se,
     cronbach_alpha_ci_lo = cronbach_alpha_ci_lo,
     cronbach_alpha_ci_up = cronbach_alpha_ci_up,
-    alpha_to_es = alpha_to_es, alpha_se_source = alpha_se_source
+    alpha_to_es = alpha_to_es, alpha_se_source = alpha_se_source,
+    ci_level = ci_level
   ))
 
   # SEM (measure = "sem") -------------------------------------
@@ -2009,12 +2024,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   es_sem_rep <- with(x, es_from_sem(
     sem = sem, sem_se = sem_se, sem_ci_lo = sem_ci_lo, sem_ci_up = sem_ci_up,
     n_sample = n_sample, n_measurements = n_measurements, n_items = n_items,
-    sem_basis = sem_basis, sem_to_es = sem_to_es, sem_df = sem_df
+    sem_basis = sem_basis, sem_to_es = sem_to_es, sem_df = sem_df,
+    ci_level = ci_level
   ))
   es_sdc_rep <- with(x, es_from_sdc(
     sdc = sdc, sdc_level = sdc_level, sdc_ci_lo = sdc_ci_lo, sdc_ci_up = sdc_ci_up,
     n_sample = n_sample, n_measurements = n_measurements, n_items = n_items,
-    sem_basis = sem_basis, sem_to_es = sem_to_es, sem_df = sem_df
+    sem_basis = sem_basis, sem_to_es = sem_to_es, sem_df = sem_df,
+    ci_level = ci_level
   ))
   es_sem_sd_diff <- with(x, es_from_sd_diff(
     sd_diff = sd_diff, loa_lo = loa_lo, loa_up = loa_up, n_sample = n_sample,
@@ -2044,7 +2061,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     icc = icc, n_sample = n_sample,
     n_measurements = n_measurements, icc_type = icc_type,
     icc_se = icc_se, icc_ci_lo = icc_ci_lo, icc_ci_up = icc_ci_up,
-    icc_to_es = icc_to_es, agreement_se = icc_agreement_se
+    icc_to_es = icc_to_es, agreement_se = icc_agreement_se,
+    ci_level = ci_level
   ))
 
   es_paired_t <- with(x, es_from_paired_t(
@@ -2165,7 +2183,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
 
     smd_to_cor = smd_to_cor, reverse_md_change = reverse_md_change,
-    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var,
+    ci_level = ci_level
   ))
   es_md_change_pval <- with(x, es_from_md_change_pval(
     md_change = md_change, md_change_pval = md_change_pval, n_exp = n_exp, n_nexp = n_nexp,
@@ -2278,7 +2297,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   es_md_ci <- with(x, es_from_md_ci(
     md = md, md_ci_lo = md_ci_lo, md_ci_up = md_ci_up, n_exp = n_exp, n_nexp = n_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, reverse_md = reverse_md,
-    max_asymmetry = max_asymmetry
+    max_asymmetry = max_asymmetry,
+    ci_level = ci_level
   ))
   es_md_pval <- with(x, es_from_md_pval(
     md = md, md_pval = md_pval, n_exp = n_exp, n_nexp = n_nexp,
@@ -2325,7 +2345,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     ancova_mean_ci_lo_exp = ancova_mean_ci_lo_exp, ancova_mean_ci_up_exp = ancova_mean_ci_up_exp,
     ancova_mean_ci_lo_nexp = ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp = ancova_mean_ci_up_nexp,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova, n_exp = n_exp, n_nexp = n_nexp,
-    smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_ancova_means = reverse_ancova_means
+    smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_ancova_means = reverse_ancova_means,
+    ci_level = ci_level
   ))
   es_ancova_means_sd_pooled_adj <- with(x, es_from_ancova_means_sd_pooled_adj(
     ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
@@ -2350,7 +2371,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     plot_ancova_mean_ci_up_exp = plot_ancova_mean_ci_up_exp, plot_ancova_mean_ci_up_nexp = plot_ancova_mean_ci_up_nexp,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
     smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_plot_ancova_means = reverse_plot_ancova_means,
-    n_sample = n_sample
+    n_sample = n_sample,
+    ci_level = ci_level
   ))
   # ANCOVA MD ------------------------------------------------------------------
   es_ancova_md_sd <- with(x, es_from_ancova_md_sd(ancova_md = ancova_md, ancova_md_sd = ancova_md_sd,
@@ -2368,7 +2390,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
          cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
          n_exp = n_exp, n_nexp = n_nexp,
          smd_var = smd_var, smd_to_cor = smd_to_cor,
-         reverse_ancova_md = reverse_ancova_md))
+         reverse_ancova_md = reverse_ancova_md, ci_level = ci_level))
   es_ancova_md_pval <- with(x, es_from_ancova_md_pval(
         ancova_md = ancova_md,
         ancova_md_pval = ancova_md_pval,
@@ -2516,7 +2538,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,
     rr_ci_lo = rr_ci_lo, logrr_ci_lo = logrr_ci_lo, rr_ci_up = rr_ci_up, logrr_ci_up = logrr_ci_up, n_cases = n_cases, n_controls = n_controls,
     rr_to_or = rr_to_or, reverse_rr = reverse_rr,
-    max_asymmetry = max_asymmetry, n_sample = n_sample
+    max_asymmetry = max_asymmetry, n_sample = n_sample,
+    ci_level = ci_level
   ))
   es_rr_pval <- with(x, es_from_rr_pval(
     rr = rr, logrr = logrr, rr_pval = rr_pval,
@@ -2539,7 +2562,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     baseline_risk = baseline_risk,
     n_exp = n_exp, n_nexp = n_nexp,
     n_cases = n_cases, n_controls = n_controls, n_sample = n_sample,
-    reverse_rd = reverse_rd
+    reverse_rd = reverse_rd,
+    ci_level = ci_level
   ))
   es_rd_pval <- with(x, es_from_rd_pval(
     rd = rd, rd_pval = rd_pval,
@@ -2580,7 +2604,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_sample = n_sample, n_covariates = n_covariates,
     sd_iv = sd_iv, unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     n_exp = n_exp, n_nexp = n_nexp, cor_to_smd = cor_to_smd,
-    reverse_linreg_b = reverse_linreg_b
+    reverse_linreg_b = reverse_linreg_b,
+    ci_level = ci_level
   ))
   es_linreg_b_pval <- with(x, es_from_linreg_b_pval(
     linreg_b = linreg_b, linreg_b_pval = linreg_b_pval,
@@ -2622,7 +2647,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # 2026-11-07b, kB-06); icc_type is stored normalised above
     n_measurements = x$n_measurements, icc_type = x$icc_type,
     # the direction of the value entered (2.0.2)
-    reverse_user_es_crude = x$reverse_user_es_crude
+    reverse_user_es_crude = x$reverse_user_es_crude,
+    ci_level = x$ci_level
   )
   es_user_adj <- es_from_user_adj(
     user_es_original_measure_adj = x$user_es_original_measure_adj,
@@ -2648,7 +2674,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     n_measurements = x$n_measurements, icc_type = x$icc_type,
     reverse_user_es_adj = x$reverse_user_es_adj,
     # the p-value of an adjusted ratio or risk difference printed without its SE or CI
-    user_pval_adj = x$user_pval_adj
+    user_pval_adj = x$user_pval_adj,
+    ci_level = x$ci_level
   )
   # survival
   es_cases_time <- with(x, es_from_cases_time(
@@ -2675,7 +2702,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     mean_ci_lo_exp = mean_ci_lo_exp, mean_ci_up_exp = mean_ci_up_exp,
     mean_ci_lo_nexp = mean_ci_lo_nexp, mean_ci_up_nexp = mean_ci_up_nexp,
     n_exp = n_exp, n_nexp = n_nexp,
-    reverse_means_variability = reverse_means_variability
+    reverse_means_variability = reverse_means_variability,
+    ci_level = ci_level
   ))
   }, mcv_row_warning = function(w) {
     .fit_col$handler(w)

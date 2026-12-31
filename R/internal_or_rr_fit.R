@@ -48,12 +48,13 @@
 # when its length is the number of rows) and hands each row's values to the reconstruction.
 # Without a record the core route's own ratio and standard error are the printed values.
 # `route` names the exported function that left the record, for the refusals (I-2 of the
-# audit of 2026-11-15).
+# audit of 2026-11-15). `p` is the probability of the quantile the interval was built with, .975
+# for a 95% one (.ci_p(), the ci_level of the row).
 .or_rr_fit_env <- new.env(parent = emptyenv())
 
 .fit_rec <- function(kind, est, est_log = FALSE, lo = NA_real_, lo_log = FALSE,
                      up = NA_real_, up_log = FALSE, se = NA_real_, stat = NA_real_,
-                     route = NA_character_, rev = FALSE) {
+                     route = NA_character_, rev = FALSE, p = .975) {
   n <- length(est)
   f <- function(x) if (length(x) == n) x else rep_len(x, n)
   lo <- f(as.numeric(lo)); lo_log <- f(as.logical(lo_log))
@@ -70,7 +71,7 @@
   list(n = n, kind = f(kind), est = f(as.numeric(est)), est_log = f(as.logical(est_log)),
        lo = lo, lo_log = lo_log, up = up, up_log = up_log,
        se = f(as.numeric(se)), stat = f(as.numeric(stat)), route = route[1],
-       rev = f(as.logical(rev) %in% TRUE))
+       rev = f(as.logical(rev) %in% TRUE), p = f(as.numeric(p)))
 }
 
 # set a record for the next core call; returns the previous one, to restore on exit
@@ -103,13 +104,13 @@
 # a user ratio as entered: on the log scale when typed as a log, its interval when both
 # bounds are given and apart, else its standard error (always on the log scale)
 # (or its p-value, where that is what gave the standard error: `pval`, missing elsewhere)
-.fit_rec_user <- function(entered, es, lo, up, se, rev = FALSE, pval = NA_real_) {
+.fit_rec_user <- function(entered, es, lo, up, se, rev = FALSE, pval = NA_real_, p = .975) {
   is_log <- entered %in% c("logor", "logrr")
   has_p <- !is.na(rep_len(pval, length(es)))
   has_ci <- is.finite(lo) & is.finite(up) & lo != up & !has_p
   .fit_rec(ifelse(has_p, "pval", ifelse(has_ci, "ci", "se")), est = es, est_log = is_log, stat = pval,
            lo = ifelse(has_ci, lo, NA_real_), lo_log = is_log,
-           up = ifelse(has_ci, up, NA_real_), up_log = is_log, se = se, rev = rev)
+           up = ifelse(has_ci, up, NA_real_), up_log = is_log, se = se, rev = rev, p = p)
 }
 
 # one row of a record, as the list handed to .or_to_rr() / .rr_to_or()
@@ -118,7 +119,7 @@
     list(kind = rec$kind[i], est = rec$est[i], est_log = isTRUE(rec$est_log[i]),
          lo = rec$lo[i], lo_log = isTRUE(rec$lo_log[i]),
          up = rec$up[i], up_log = isTRUE(rec$up_log[i]),
-         se = rec$se[i], stat = rec$stat[i], rev = isTRUE(rec$rev[i]))
+         se = rec$se[i], stat = rec$stat[i], rev = isTRUE(rec$rev[i]), p = rec$p[i])
   })
 }
 
@@ -766,6 +767,12 @@
   list(status = if (any(out)) "ambiguous" else "ok", H = H)
 }
 
+# the probability of the quantile of the interval of a row (.975 for a 95% one), and the normal
+# quantiles its Woolf or Katz interval is read on: the exact one, and the ones used by hand, at 2
+# and 3 decimals (1.96 for 95%, 2.58 and 2.576 for 99%, 1.64 and 1.645 for 90%)
+.fit_p <- function(fit) if (is.null(fit$p) || is.na(fit$p)) .975 else fit$p
+.fit_z <- function(p) { z <- stats::qnorm(p); unique(c(z, round(z, 2), round(z, 3))) }
+
 # ---- odds ratio: the tables that give the printed values back --------------------------------
 # The readings run in stages, the cheap ones first, and the set of tables found stops at the
 # first disagreement beyond 10%: nothing can then undo "ambiguous". After the Woolf and
@@ -1078,8 +1085,10 @@
   }
 
   # kind "ci": the estimate and both printed bounds by one of W, P, C, S, E, M
-  # W, the Woolf interval at the exact normal quantile, then at 1.96
-  for (z in c(qnorm(.975), 1.96)) {
+  # W, the Woolf interval at the exact normal quantile, then at 1.96 (or that of its level)
+  p_ci <- .fit_p(fit)
+  tail_ci <- if (p_ci == .975) 0.025 else 1 - p_ci
+  for (z in .fit_z(p_ci)) {
     hit <- S
     if (has_lo) {
       hit <- .fit_runs_keep(hit, function(x, y) bound_run(x, y, z, -1) <= w_lo[2], "up")
@@ -1109,7 +1118,7 @@
     if (has_up) s <- .fit_runs_keep(.fit_runs_keep(s, up_down, "down"), up_up, "up")
     s
   }
-  q <- stats::qchisq(.95, 1)
+  q <- if (p_ci == .975) stats::qchisq(.95, 1) else stats::qnorm(p_ci)^2
   e_or <- or_run
   dv <- function(x, y, psi) .fit_dev(x, r1 - x, y, r2 - y, psi)
   wl <- w_lo + c(-1, 1) * .fit_w_prof(w_lo[2]); wu <- w_up + c(-1, 1) * .fit_w_prof(w_up[2])
@@ -1131,7 +1140,7 @@
       !is.na(d2) & d2 >= q
     }))
   if (.fit_more_methods) {
-    zc <- qnorm(.975)
+    zc <- qnorm(p_ci)
     wlc <- w_lo + c(-1, 1) * .fit_w_exact(w_lo[2]); wuc <- w_up + c(-1, 1) * .fit_w_exact(w_up[2])
     cr <- function(x, y, psi, h) .fit_corn(x, r1 - x, y, r2 - y, psi, h)
     for (shift in c(0.5, 0)) readings[[length(readings) + 1L]] <- local({
@@ -1157,10 +1166,10 @@
     }
   }
   # S, E and M, the exact intervals: L solves P(X >= x11) = 0.025, U solves P(X <= x11) =
-  # 0.025, the mid-p version counting half the probability of x11 (OpenEpi, Epi Info). Read
-  # on the tables of S and E with at most 2000 values of support and a Woolf interval of a
+  # 0.025 (`tail_ci` at another level), the mid-p version counting half the probability of x11
+  # (OpenEpi, Epi Info). Read on the tables of S and E with at most 2000 values of support and a Woolf interval of a
   # width the printed one can have (.fit_width_ok()).
-  width_ok <- .fit_width_ok(w_lo, w_up, has_lo, has_up)
+  width_ok <- .fit_width_ok(w_lo, w_up, has_lo, has_up, p_ci)
   # the tables of a set that pass a test of their Woolf width (`test`: width_ok, or the test of
   # the tables not read, .fit_width_unread()$ok), its two halves ("ge" and "le") read as runs:
   # the Woolf width falls up to x21 = r2 / 2 and rises after it
@@ -1195,7 +1204,7 @@
   # conditional MLE did not read, e_sets()), when their cells allow an exact interval of the
   # printed width (.fit_width_unread(): about 1 + q / (2 z) times the Woolf width, where the
   # prefilter of the readings takes 0.7 to 1.8 times)
-  wu <- .fit_width_unread(w_lo, w_up, has_lo, has_up)
+  wu <- .fit_width_unread(w_lo, w_up, has_lo, has_up, p_ci)
   unread <- function(cand, skip = .fit_runs()) {
     .fit_runs_n(by_width(beyond(cand), wu$ok)) > 0 || .fit_runs_n(by_width(skip, wu$ok)) > 0
   }
@@ -1206,13 +1215,13 @@
     # These tails rise (P(X >= x11)) or fall (P(X <= x11)) with x21.
     down <- function(x, y) vapply(seq_along(x), function(j) {
       m <- x[j] + y[j]
-      (!has_lo || wle[1] <= 0 || nc$upper(x[j], m, wle[1], mid) <= 0.025) &&
-        (!has_up || wue[1] <= 0 || nc$lower(x[j], m, wue[1], mid) >= 0.025)
+      (!has_lo || wle[1] <= 0 || nc$upper(x[j], m, wle[1], mid) <= tail_ci) &&
+        (!has_up || wue[1] <= 0 || nc$lower(x[j], m, wue[1], mid) >= tail_ci)
     }, logical(1))
     up <- function(x, y) vapply(seq_along(x), function(j) {
       m <- x[j] + y[j]
-      (!has_lo || nc$upper(x[j], m, wle[2], mid) >= 0.025) &&
-        (!has_up || nc$lower(x[j], m, wue[2], mid) <= 0.025)
+      (!has_lo || nc$upper(x[j], m, wle[2], mid) >= tail_ci) &&
+        (!has_up || nc$lower(x[j], m, wue[2], mid) <= tail_ci)
     }, logical(1))
     .fit_runs_keep(.fit_runs_keep(s, up, "up"), down, "down")
   }
@@ -1256,8 +1265,11 @@
 # cannot reach the printed width within 0.7 to 1.8 of it (0.5 to 2.2 for `loose`, used on the
 # first table of a walk) is not read further. The printed width is taken at the ends of the
 # windows of its bounds. `part` "ge" and "le" are the two halves of the test (the Woolf width
-# not too small, not too large).
-.fit_width_ok <- function(w_lo, w_up, has_lo, has_up) {
+# not too small, not too large). At another level than 95% (`p`, the probability of the quantile)
+# the ratio was measured between 0.99 and 1.8 for the exact and profile intervals at levels of
+# 68 to 99.9% (1200 tables a level, arms 3 to 1500, 2026-12-31): 0.5 to 2.2 are used, and 0.4 to 3
+# for `loose`.
+.fit_width_ok <- function(w_lo, w_up, has_lo, has_up, p = .975) {
   if (!has_lo || !has_up || w_lo[1] <= 0 || w_lo[2] <= 0) {
     return(function(x11, x12, x21, x22, loose = FALSE, part = "both") rep(TRUE, length(x11)))
   }
@@ -1266,9 +1278,9 @@
   p_min <- log(max(wup[1], 1e-300) / wlo[2])
   p_max <- if (wlo[1] > 0) log(wup[2] / wlo[1]) else Inf
   function(x11, x12, x21, x22, loose = FALSE, part = "both") {
-    ww <- 2 * qnorm(.975) * sqrt(1 / x11 + 1 / x12 + 1 / x21 + 1 / x22)
-    lo_r <- if (loose) 0.5 else 0.7
-    hi_r <- if (loose) 2.2 else 1.8
+    ww <- 2 * qnorm(p) * sqrt(1 / x11 + 1 / x12 + 1 / x21 + 1 / x22)
+    lo_r <- if (p != .975) (if (loose) 0.4 else 0.5) else if (loose) 0.5 else 0.7
+    hi_r <- if (p != .975) (if (loose) 3 else 2.2) else if (loose) 2.2 else 1.8
     switch(part, both = ww * hi_r >= p_min & ww * lo_r <= p_max, ge = ww * hi_r >= p_min,
            le = ww * lo_r <= p_max)
   }
@@ -1280,12 +1292,14 @@
 # meets the printed width, taken at the ends of the windows of its bounds as in .fit_width_ok().
 # Both 2 z q times the lower ratio and 2 z q times the upper one rise with q up to
 # .fit_unread_q_max (the first up to q = 1.78), so along x21 each half of the test holds up to
-# or from some x21, on each side of r2 / 2. Without both bounds every table is admitted.
+# or from some x21, on each side of r2 / 2. Without both bounds every table is admitted, and so it
+# is at another level than 95% (`p`), at which the constants were not measured: that can only
+# refuse more rows.
 # @return list(ok = function(x11, x12, x21, x22, part = "both" / "ge" / "le"), s_max = the
 #   largest S of an admitted table, for the reach of the conditional MLE in e_sets())
-.fit_width_unread <- function(w_lo, w_up, has_lo, has_up) {
+.fit_width_unread <- function(w_lo, w_up, has_lo, has_up, p = .975) {
   q_max <- .fit_unread_q_max
-  if (!has_lo || !has_up || w_lo[1] <= 0 || w_lo[2] <= 0) {
+  if (!has_lo || !has_up || w_lo[1] <= 0 || w_lo[2] <= 0 || p != .975) {
     return(list(ok = function(x11, x12, x21, x22, part = "both") rep(TRUE, length(x11)),
                 s_max = q_max^2))
   }
@@ -1470,7 +1484,7 @@
     H <- fs$H
     return(done(fs$status))
   }
-  for (z in c(qnorm(.975), 1.96)) {
+  for (z in .fit_z(.fit_p(fit))) {
     hit <- S
     if (!anyNA(w_lo)) {
       hit <- .fit_runs_keep(hit, function(x, y) ka(x, y, z)$lo <= w_lo[2], "up")

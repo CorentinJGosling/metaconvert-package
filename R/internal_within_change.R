@@ -239,11 +239,12 @@
   se_pad <- 0.5 * 10^(-.printed_dec(mc_se))
   from_sd("chg_se", n_ok, mc_se * sqn, (mc_se - se_pad) * sqn, (mc_se + se_pad) * sqn)
   w <- abs(mc_up - mc_lo); w_pad <- 10^(-.printed_dec_max(mc_lo, mc_up))
-  crit <- suppressWarnings(stats::qt(0.975, df1))
+  p_ci <- .ci_p_of(x)[idx]   # the level of the entered intervals ('ci_level')
+  crit <- suppressWarnings(stats::qt(p_ci, df1))
   # the route reads the interval on t with n - 1 degrees of freedom; a study that built it
   # on 1.96 had a larger SD, which the upper end allows for
   from_sd("chg_ci", n_ok, w / (2 * crit) * sqn, (w - w_pad) / (2 * crit) * sqn,
-          (w + w_pad) / (2 * stats::qnorm(0.975)) * sqn)
+          (w + w_pad) / (2 * stats::qnorm(p_ci)) * sqn)
 
   # paired t
   tt <- abs(num("paired_t_exp")); t_pad <- 0.5 * 10^(-.printed_dec(tt))
@@ -315,7 +316,7 @@
   if (!n) return(list(pre = numeric(0), post = numeric(0)))
   n_ok <- is.finite(n_arm) & n_arm >= 2
   sqn <- sqrt(ifelse(n_ok, n_arm, NA_real_))
-  q <- suppressWarnings(stats::qt(0.975, ifelse(n_ok, n_arm - 1, NA_real_)))
+  q <- suppressWarnings(stats::qt(.ci_p_of(x)[idx], ifelse(n_ok, n_arm - 1, NA_real_)))
   pad_sd <- 0.5 * 10^(-.printed_dec_max(cells$pre$sd, cells$post$sd))
   pad_se <- 0.5 * 10^(-.printed_dec_max(cells$pre$se, cells$post$se)) * sqn
   pad_ci <- 10^(-.printed_dec_max(cells$pre$lo, cells$pre$up, cells$post$lo, cells$post$up)) /
@@ -630,10 +631,11 @@
   put("md_se", ok_n & is.finite(mdc), se / sm, (se - se_pad) / sm, (se + se_pad) / sm, ok_md)
   lo <- num("md_change_ci_lo"); up <- num("md_change_ci_up"); w <- abs(up - lo)
   w_pad <- .print_pad_vec(lo) + .print_pad_vec(up)
-  crit <- suppressWarnings(stats::qt(0.975, df))
+  p_ci <- .ci_p_of(x)[idx]   # the level of the entered intervals ('ci_level')
+  crit <- suppressWarnings(stats::qt(p_ci, df))
   # the route reads the interval on t with N - 2 df; a study that built it on 1.96 had a larger SD
   put("md_ci", ok_n & is.finite(mdc), w / (2 * crit) / sm, (w - w_pad) / (2 * crit) / sm,
-      (w + w_pad) / (2 * stats::qnorm(0.975)) / sm, ok_md)
+      (w + w_pad) / (2 * stats::qnorm(p_ci)) / sm, ok_md)
   # a statistic read as a t: S_c = |difference| / (|t| sqrt(m))
   from_t <- function(k, v, v_lo, v_hi, dd, dd_pad, chg_ok, open = FALSE) {
     v <- abs(v); v_lo <- pmax(v_lo, 0)
@@ -1201,7 +1203,7 @@
     # the standard error of the mean change, as its routes read it: its SD, else its SE, else its
     # interval on t(n - 1), else its p-value (a bound such as 0.001 gives none)
     mcv <- num(paste0("mean_change_", g))
-    q <- suppressWarnings(stats::qt(0.975, ifelse(n_ok, nn - 1, NA_real_)))
+    q <- suppressWarnings(stats::qt(.ci_p_of(x), ifelse(n_ok, nn - 1, NA_real_)))
     se_mc <- .positive_or_na(num(paste0("mean_change_sd_", g))) / sqrt(nn)
     se_mc <- ifelse(is.finite(se_mc), se_mc, .positive_or_na(num(paste0("mean_change_se_", g))))
     w <- .ci_width(num(paste0("mean_change_ci_lo_", g)), num(paste0("mean_change_ci_up_", g)))

@@ -681,6 +681,10 @@ es_from_linreg_b_se <- function(linreg_b, linreg_b_se, n_sample, n_covariates,
 #'   difference, `"viechtbauer"` (the default), `"cooper"` or `"mathur"` (see
 #'   [es_from_pearson_r()])
 #' @param reverse_linreg_b If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function computes the standard error of the coefficient from its 95% CI, with the t
@@ -721,7 +725,8 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
                                 n_sample, n_covariates,
                                 sd_iv, unit_increase_iv, unit_type = "raw_scale",
                                 n_exp, n_nexp, cor_to_smd = "viechtbauer",
-                                reverse_linreg_b) {
+                                reverse_linreg_b,
+                                ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up", "n_sample", "n_covariates", "sd_iv",
@@ -738,8 +743,11 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   if (missing(n_covariates)) n_covariates <- 0
   n_covariates[is.na(n_covariates)] <- 0
   .recycle_present_args(c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up", "n_sample", "n_covariates", "sd_iv",
-                        "unit_increase_iv", "n_exp", "n_nexp", "reverse_linreg_b"),
+                        "unit_increase_iv", "n_exp", "n_nexp", "reverse_linreg_b",
+                        "ci_level"),
                         environment(), "es_from_linreg_b_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
 
   if (missing(reverse_linreg_b)) reverse_linreg_b <- rep(FALSE, length(linreg_b))
   reverse_linreg_b <- .read_flag_argument(reverse_linreg_b, "reverse_linreg_b", "es_from_linreg_b_ci")
@@ -761,7 +769,7 @@ es_from_linreg_b_ci <- function(linreg_b, linreg_b_ci_lo, linreg_b_ci_up,
   n_sample <- .total_from_arms(n_sample, n_exp, n_nexp)
   df <- n_sample - n_covariates - 2
   df[!is.na(n_covariates) & n_covariates < 0] <- NA_real_   # see .q_or_na()
-  linreg_b_se <- .ci_width(linreg_b_ci_lo, linreg_b_ci_up) / (2 * qt(.975, df))
+  linreg_b_se <- .ci_width(linreg_b_ci_lo, linreg_b_ci_up) / (2 * qt(p_ci, df))
   # the rows that carry the statistic, for the warnings of es_from_linreg_t() (fG-04)
   old_stat <- .linreg_stat_set(!is.na(linreg_b) & !is.na(linreg_b_ci_lo) & !is.na(linreg_b_ci_up))
   on.exit(.linreg_stat_set(old_stat), add = TRUE)

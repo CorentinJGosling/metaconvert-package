@@ -1069,6 +1069,12 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   dup <- duplicated(colnames(dat))
   if (any(dup)) dat <- dat[, !dup, drop = FALSE]
 
+  # one column for the level of every interval of the row, last on each sheet that has an interval
+  if (any(grepl("_ci_(lo|up)(_|$)", colnames(dat)))) {
+    dat$ci_level <- paste0("confidence level, in percent, of the CIs entered on the row when they are not 95% CIs (80, 90, 99...); ",
+                           "blank for 95. It applies to every CI of the row, whatever the '95% CI' of the other columns - numeric")
+  }
+
   if (extension == "data.frame") {
     dat
   } else if (extension != ".xlsx") {
@@ -1874,6 +1880,10 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
   } else {
     stop(paste0("Incorrect type_of_measure: ", type_of_measure))
   }
+
+  # an interval of another level is read with 'ci_level' (2026-12-31)
+  dat$name_input_data <- gsub("95% (CIs?|confidence intervals?)( around means \\(and means\\))?",
+                              "\\1\\2 (95%, or the level entered in ci_level)", dat$name_input_data)
 
   # list_input_data names the card of the web page that lists the input (audit 2026-11-02,
   # H-06: it pointed to numbered sections the page no longer has, and the number of the

@@ -266,13 +266,14 @@
 # CI to restore on the entered measure after dispatch (converters rebuild
 # t-based CIs; the entered slot must stay wald-z coherent with the recovered SE)
 .user_preserved_ci <- function(orig_measure_input, user_ci_lo, user_ci_up,
-                                es_val, se_val) {
+                                es_val, se_val, p_ci = .975) {
   # the canonical type of .user_normalise_type(), not the raw cell: 'OR ' and 'odds
   # ratio' are an OR here as in the dispatch (audit 2026-11-02b, C-02)
   orig <- .user_normalise_type(orig_measure_input)$type
   # a zero-width interval gives no variance and is not handed back either: the row takes
   # the standard error of its sizes where Q6 gives one (audit 2026-11-07, mB-01)
-  user_gave_ci <- !is.na(user_ci_lo) & !is.na(user_ci_up) & user_ci_lo != user_ci_up
+  # (nor an interval that is not a 95% one, `ci_level`: the 95% one of its standard error is built)
+  user_gave_ci <- !is.na(user_ci_lo) & !is.na(user_ci_up) & user_ci_lo != user_ci_up & p_ci %in% .975
   natural_ratio <- orig %in% c("or", "rr", "irr", "hr")
   # ratio originals without a user ci: converters already build log-scale CIs
   additive <- orig %in% c("d", "g", "md", "dw", "gw", "mdw", "r", "z", "rd", "rp", "zp")
@@ -327,7 +328,7 @@
 # Bounds at or beyond +/-1 have no z image and are left to the generic fallback (and
 # to the B1/V-bounds checks). A user-supplied se is never overwritten.
 .user_cor_from_ci <- function(orig_type, user_es, user_se, user_ci_lo, user_ci_up,
-                              es_val, se_val) {
+                              es_val, se_val, p_ci = .975) {
   # A partial correlation's interval is tanh(zp +/- 1.96 se) as well (es_from_linreg_t()
   # builds its own so), so 'rp' is read the same way (audit 2026-11-02b, C-04).
   idx <- which(orig_type %in% c("r", "rp") &
@@ -338,7 +339,7 @@
   z_lo <- .ci_lower(atanh(user_ci_lo[idx]), atanh(user_ci_up[idx]))
   z_up <- .ci_upper(atanh(user_ci_lo[idx]), atanh(user_ci_up[idx]))
   es_val[idx] <- ifelse(is.na(user_es[idx]), tanh((z_lo + z_up) / 2), user_es[idx])
-  z_se <- .ci_width(z_lo, z_up) / (2 * qnorm(.975))
+  z_se <- .ci_width(z_lo, z_up) / (2 * qnorm(rep_len(p_ci, length(orig_type))[idx]))
   se_val[idx] <- ifelse(is.na(user_se[idx]),
                         z_se * (1 - es_val[idx]^2),
                         se_val[idx])
@@ -783,8 +784,8 @@
 # mB-01); a single bound was handed back beside es + 1.96 SE on the other side, an interval
 # read from nothing that the CI-width check then called inconsistent (audit 2026-11-07b,
 # kA-04), where a typed value with the same cells gets the Wald interval.
-.user_passthrough_ci <- function(es_val, se_val, user_ci_lo, user_ci_up) {
-  read <- !is.na(user_ci_lo) & !is.na(user_ci_up) & user_ci_lo != user_ci_up
+.user_passthrough_ci <- function(es_val, se_val, user_ci_lo, user_ci_up, p_ci = .975) {
+  read <- !is.na(user_ci_lo) & !is.na(user_ci_up) & user_ci_lo != user_ci_up & p_ci %in% .975
   list(lo = ifelse(read, .ci_lower(user_ci_lo, user_ci_up), es_val - qnorm(.975) * se_val),
        up = ifelse(read, .ci_upper(user_ci_lo, user_ci_up), es_val + qnorm(.975) * se_val),
        read = read)
@@ -2357,6 +2358,10 @@
 #'   on the log scale
 #' @param user_ci_lo_crude Lower bound of the 95% CI of the effect size
 #' @param user_ci_up_crude Upper bound of the 95% CI of the effect size
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #' @param user_es_target_measure_crude Effect size measure of the output (one of the
 #'   measures of [convert_df()]). [convert_df()] sets it to its `measure` argument, and a
 #'   ratio named on either scale (`"or"` or `"logor"`) gives its columns on the log scale
@@ -2565,7 +2570,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                                 sd_iv, unit_increase_iv, unit_type,
                                 n_measurements, icc_type,
                                 measure, user_es_measure_crude,
-                                reverse_user_es_crude) {
+                                reverse_user_es_crude, ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("user_es_crude", "user_se_crude", "user_ci_lo_crude", "user_ci_up_crude", "n_exp", "n_nexp",
@@ -2636,7 +2641,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
                    user_ci_lo_crude, user_ci_up_crude, n_exp, n_nexp, n_sample,
                    n_cases, n_controls, baseline_risk, small_margin_prop,
                    sd_iv, unit_increase_iv, unit_type, n_measurements, icc_type,
-                   reverse_user_es_crude)
+                   reverse_user_es_crude, ci_level)
   .a <- .recycle_rows(list(
     user_es_original_measure_crude = user_es_original_measure_crude,
     user_es_crude = user_es_crude, user_se_crude = user_se_crude,
@@ -2647,9 +2652,11 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     small_margin_prop = small_margin_prop, sd_iv = sd_iv,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     n_measurements = n_measurements, icc_type = icc_type,
-    reverse_user_es_crude = reverse_user_es_crude), n_row, "es_from_user_crude")
+    reverse_user_es_crude = reverse_user_es_crude, ci_level = ci_level), n_row, "es_from_user_crude")
   list2env(.a, environment())
   len <- n_row
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
   arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_user_crude", names(formals(sys.function())))
   n_sample[arm_big] <- NA_real_
@@ -2676,7 +2683,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # See R/internal_guards.R.
   se_val <- ifelse(is.na(user_se_crude) &
                     !is.na(user_ci_lo_crude) & !is.na(user_ci_up_crude),
-    .ci_width(user_ci_lo_crude, user_ci_up_crude) / (2 * qnorm(.975)),
+    .ci_width(user_ci_lo_crude, user_ci_up_crude) / (2 * qnorm(p_ci)),
     .positive_or_na(user_se_crude)
   )
 
@@ -2734,7 +2741,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     log_up <- .ci_upper(log_lo_raw, log_up_raw)
     se_val[ratio_from_ci] <- ifelse(
       is.na(user_se_crude[ratio_from_ci]),
-      .ci_width(log_lo, log_up) / (2 * qnorm(.975)),
+      .ci_width(log_lo, log_up) / (2 * qnorm(p_ci[ratio_from_ci])),
       se_val[ratio_from_ci]
     )
     es_val[ratio_from_ci] <- ifelse(
@@ -2763,7 +2770,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     log_es <- log(user_es_crude[ratio_lo_zero])
     half <- log(user_ci_up_crude[ratio_lo_zero]) - log_es
     es_val[ratio_lo_zero] <- log_es
-    se_val[ratio_lo_zero] <- half / qnorm(.975)
+    se_val[ratio_lo_zero] <- half / qnorm(p_ci[ratio_lo_zero])
     ci_lo[ratio_lo_zero] <- log_es - half
     ci_up[ratio_lo_zero] <- log_es + half
     ot <- orig_type[ratio_lo_zero]
@@ -2790,7 +2797,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     rd_b <- 1 / user_ci_up_crude[nnt_ci]
     rd_lo <- pmin(rd_a, rd_b)
     rd_up <- pmax(rd_a, rd_b)
-    rd_se <- (rd_up - rd_lo) / (2 * qnorm(.975))
+    rd_se <- (rd_up - rd_lo) / (2 * qnorm(p_ci[nnt_ci]))
     nnt_pt <- ifelse(is.na(user_es_crude[nnt_ci]), 2 / (rd_lo + rd_up), user_es_crude[nnt_ci])
     es_val[nnt_ci] <- nnt_pt
     se_val[nnt_ci] <- ifelse(is.na(user_se_crude[nnt_ci]), rd_se * nnt_pt^2, se_val[nnt_ci])
@@ -2816,7 +2823,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # r: the reported interval is read on the Fisher-z scale, not the r scale. See
   # .user_cor_from_ci().
   cor_fix <- .user_cor_from_ci(orig_type, user_es_crude, user_se_crude,
-                               user_ci_lo_crude, user_ci_up_crude, es_val, se_val)
+                               user_ci_lo_crude, user_ci_up_crude, es_val, se_val, p_ci)
   es_val <- cor_fix$es; se_val <- cor_fix$se
 
   # NATURAL-scale types only. A row entered as or/rr/irr/hr with a usable positive CI
@@ -2970,7 +2977,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   if (length(passthrough_idx) > 0) {
     # the interval entered when both bounds are given and apart, else the Wald interval of
     # the standard error (see .user_passthrough_ci())
-    pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_crude, user_ci_up_crude)
+    pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_crude, user_ci_up_crude, p_ci)
     handed[passthrough_idx] <- pci$read[passthrough_idx]
     res[[target]][passthrough_idx] <- es_val[passthrough_idx]
     res[[paste0(target, "_se")]][passthrough_idx] <- se_val[passthrough_idx]
@@ -3005,7 +3012,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
     converted <- withCallingHandlers(.mcv_remap_rows(.with_fit_rec(
       .fit_slot_of(es_type),
       .fit_rec_user(orig_entered[idx], user_es_crude[idx], user_ci_lo_crude[idx],
-                    user_ci_up_crude[idx], user_se_crude[idx], rev = rev_in[idx]),
+                    user_ci_up_crude[idx], user_se_crude[idx], rev = rev_in[idx], p = p_ci[idx]),
       .dispatch_user_conversion(
       original_type = es_type,
       es_val = es_conv[idx], se_val = se_conv[idx],
@@ -3048,7 +3055,7 @@ es_from_user_crude <- function(user_es_original_measure_crude,
   # restore user ci on the entered measure
   pres <- .user_preserved_ci(user_es_original_measure_crude,
                               user_ci_lo_crude, user_ci_up_crude,
-                              es_val, se_val)
+                              es_val, se_val, p_ci)
   pres <- .user_rev_pres(pres, rev_in)
   for (es_type in unique(orig_type[has_known_type])) {
     prefixes <- .user_slot_prefixes(es_type)
@@ -3152,6 +3159,10 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   it is on the log scale
 #' @param user_ci_lo_adj Lower bound of the 95% CI of the adjusted effect size
 #' @param user_ci_up_adj Upper bound of the 95% CI of the adjusted effect size
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #' @param user_es_target_measure_adj Effect size measure of the output (one of the measures
 #'   of [convert_df()]). [convert_df()] sets it to its `measure` argument, and a ratio named
 #'   on either scale (`"or"` or `"logor"`) gives its columns on the log scale
@@ -3329,7 +3340,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               cov_outcome_r, n_cov_ancova,
                               n_measurements, icc_type,
                               measure, user_es_measure_adj,
-                              reverse_user_es_adj, user_pval_adj) {
+                              reverse_user_es_adj, user_pval_adj, ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("user_es_adj", "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj", "n_exp", "n_nexp",
@@ -3406,7 +3417,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                    user_ci_lo_adj, user_ci_up_adj, n_exp, n_nexp, n_sample,
                    n_cases, n_controls, baseline_risk, small_margin_prop,
                    sd_iv, unit_increase_iv, unit_type, cov_outcome_r, n_cov_ancova,
-                   n_measurements, icc_type, reverse_user_es_adj, user_pval_adj)
+                   n_measurements, icc_type, reverse_user_es_adj, user_pval_adj, ci_level)
   .a <- .recycle_rows(list(
     user_es_original_measure_adj = user_es_original_measure_adj,
     user_es_adj = user_es_adj, user_se_adj = user_se_adj,
@@ -3418,9 +3429,12 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
     n_measurements = n_measurements, icc_type = icc_type,
-    reverse_user_es_adj = reverse_user_es_adj, user_pval_adj = user_pval_adj), n_row, "es_from_user_adj")
+    reverse_user_es_adj = reverse_user_es_adj, user_pval_adj = user_pval_adj,
+    ci_level = ci_level), n_row, "es_from_user_adj")
   list2env(.a, environment())
   len <- n_row
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
   arm_big <- .arm_above_total(n_exp, n_nexp, n_sample, "es_from_user_adj", names(formals(sys.function())))
   n_sample[arm_big] <- NA_real_
@@ -3438,7 +3452,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # See es_from_user_crude() above and R/internal_guards.R.
   se_val <- ifelse(is.na(user_se_adj) &
                     !is.na(user_ci_lo_adj) & !is.na(user_ci_up_adj),
-    .ci_width(user_ci_lo_adj, user_ci_up_adj) / (2 * qnorm(.975)),
+    .ci_width(user_ci_lo_adj, user_ci_up_adj) / (2 * qnorm(p_ci)),
     .positive_or_na(user_se_adj)
   )
 
@@ -3485,7 +3499,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     log_up <- .ci_upper(log_lo_raw, log_up_raw)
     se_val[ratio_from_ci] <- ifelse(
       is.na(user_se_adj[ratio_from_ci]),
-      .ci_width(log_lo, log_up) / (2 * qnorm(.975)),
+      .ci_width(log_lo, log_up) / (2 * qnorm(p_ci[ratio_from_ci])),
       se_val[ratio_from_ci]
     )
     es_val[ratio_from_ci] <- ifelse(
@@ -3514,7 +3528,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     log_es <- log(user_es_adj[ratio_lo_zero])
     half <- log(user_ci_up_adj[ratio_lo_zero]) - log_es
     es_val[ratio_lo_zero] <- log_es
-    se_val[ratio_lo_zero] <- half / qnorm(.975)
+    se_val[ratio_lo_zero] <- half / qnorm(p_ci[ratio_lo_zero])
     ci_lo[ratio_lo_zero] <- log_es - half
     ci_up[ratio_lo_zero] <- log_es + half
     ot <- orig_type[ratio_lo_zero]
@@ -3541,7 +3555,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     rd_b <- 1 / user_ci_up_adj[nnt_ci]
     rd_lo <- pmin(rd_a, rd_b)
     rd_up <- pmax(rd_a, rd_b)
-    rd_se <- (rd_up - rd_lo) / (2 * qnorm(.975))
+    rd_se <- (rd_up - rd_lo) / (2 * qnorm(p_ci[nnt_ci]))
     nnt_pt <- ifelse(is.na(user_es_adj[nnt_ci]), 2 / (rd_lo + rd_up), user_es_adj[nnt_ci])
     es_val[nnt_ci] <- nnt_pt
     se_val[nnt_ci] <- ifelse(is.na(user_se_adj[nnt_ci]), rd_se * nnt_pt^2, se_val[nnt_ci])
@@ -3567,7 +3581,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # an estimate whose precision could not be recovered.
   # See es_from_user_crude() and .user_cor_from_ci().
   cor_fix <- .user_cor_from_ci(orig_type, user_es_adj, user_se_adj,
-                               user_ci_lo_adj, user_ci_up_adj, es_val, se_val)
+                               user_ci_lo_adj, user_ci_up_adj, es_val, se_val, p_ci)
   es_val <- cor_fix$es; se_val <- cor_fix$se
 
   # NATURAL-scale types only. A row entered as or/rr/irr/hr with a usable positive CI
@@ -3704,7 +3718,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   handed <- rep(FALSE, len)
   if (length(passthrough_idx) > 0) {
     # See es_from_user_crude() and .user_passthrough_ci() (kA-04).
-    pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_adj, user_ci_up_adj)
+    pci <- .user_passthrough_ci(es_val, se_val, user_ci_lo_adj, user_ci_up_adj, p_ci)
     handed[passthrough_idx] <- pci$read[passthrough_idx]
     res[[target]][passthrough_idx] <- es_val[passthrough_idx]
     res[[paste0(target, "_se")]][passthrough_idx] <- se_val[passthrough_idx]
@@ -3736,7 +3750,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
       .fit_slot_of(es_type),
       .fit_rec_user(orig_entered[idx], user_es_adj[idx], user_ci_lo_adj[idx],
                     user_ci_up_adj[idx], user_se_adj[idx], rev = rev_in[idx],
-                    pval = ifelse(se_from_p, user_pval_adj, NA_real_)[idx]),
+                    pval = ifelse(se_from_p, user_pval_adj, NA_real_)[idx], p = p_ci[idx]),
       .dispatch_user_conversion(
       original_type = es_type,
       es_val = es_conv[idx], se_val = se_conv[idx],
@@ -3780,7 +3794,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # restore user ci on the entered measure
   pres <- .user_preserved_ci(user_es_original_measure_adj,
                               user_ci_lo_adj, user_ci_up_adj,
-                              es_val, se_val)
+                              es_val, se_val, p_ci)
   pres <- .user_rev_pres(pres, rev_in)
   for (es_type in unique(orig_type[has_known_type])) {
     prefixes <- .user_slot_prefixes(es_type)

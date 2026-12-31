@@ -329,6 +329,10 @@ es_from_mean_change_se <- function(mean_change_exp, mean_change_se_exp,
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
 #'   and `"morris_dz"` divides by the SD of the change without it (see Details)
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of each mean change into a standard error, then
@@ -379,7 +383,8 @@ es_from_mean_change_ci <- function(mean_change_exp,
                                    r_pre_post_exp, r_pre_post_nexp,
                                    n_exp, n_nexp, max_asymmetry = 10,
                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", pre_post_to_smd = "cooper",
-                                   pool_sd = FALSE, reverse_mean_change) {
+                                   pool_sd = FALSE, reverse_mean_change,
+                                   ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("mean_change_exp", "mean_change_ci_lo_exp", "mean_change_ci_up_exp", "mean_change_nexp",
@@ -395,7 +400,8 @@ es_from_mean_change_ci <- function(mean_change_exp,
                           "mean_change_nexp", "mean_change_ci_lo_nexp", "mean_change_ci_up_nexp",
                           "r_pre_post_exp", "r_pre_post_nexp", "n_exp", "n_nexp",
                           "smd_to_cor", "smd_var", "pre_post_to_smd", "pool_sd",
-                          "reverse_mean_change"),
+                          "reverse_mean_change",
+                          "ci_level"),
                         environment(), "es_from_mean_change_ci")
   if (missing(reverse_mean_change)) reverse_mean_change <- rep(FALSE, length(mean_change_exp))
   reverse_mean_change <- .read_flag_argument(reverse_mean_change, "reverse_mean_change", "es_from_mean_change_ci")
@@ -438,7 +444,7 @@ es_from_mean_change_ci <- function(mean_change_exp,
     pre_post_to_smd = pre_post_to_smd,
     pool_sd = pool_sd,
     max_asymmetry = Inf,
-    reverse_means_pre_post = reverse_mean_change
+    reverse_means_pre_post = reverse_mean_change, ci_level = ci_level
   )
 
   es$info_used <- "mean_change_ci"

@@ -26,7 +26,8 @@ es_from_plot_ancova_means(
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
   reverse_plot_ancova_means,
-  n_sample
+  n_sample,
+  ci_level = 95
 )
 }
 \arguments{
@@ -69,6 +70,11 @@ reversed}
 
 \item{n_sample}{Total number of participants. With one group size, it gives the size of
 the other group when at least two participants are left}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

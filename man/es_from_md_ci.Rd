@@ -13,7 +13,8 @@ es_from_md_ci(
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
   max_asymmetry = 10,
-  reverse_md
+  reverse_md,
+  ci_level = 95
 )
 }
 \arguments{
@@ -42,6 +43,11 @@ standardizes the difference comes from 10 participants, and less than 2\% from 5
 checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)}
 
 \item{reverse_md}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

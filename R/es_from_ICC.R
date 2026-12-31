@@ -26,6 +26,10 @@
 #'   absolute-agreement ICC. `"compute"` (the default) returns it, and `"drop"` returns
 #'   `NA` so that the row is not pooled. The estimate and a reported standard error are
 #'   kept either way, and [convert_df()] offers the same choice as `icc_agreement_se`
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' ## Analysis scales
@@ -186,7 +190,8 @@
 es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
                         icc_se, icc_ci_lo, icc_ci_up,
                         icc_to_es = "bonett",
-                        agreement_se = "compute") {
+                        agreement_se = "compute",
+                        ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("icc", "n_sample", "n_measurements", "icc_se", "icc_ci_lo",
@@ -230,6 +235,8 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   icc_se         <- rec(icc_se, "icc_se")
   icc_ci_lo      <- rec(icc_ci_lo, "icc_ci_lo")
   icc_ci_up      <- rec(icc_ci_up, "icc_ci_up")
+  ci_level       <- rec(ci_level, "ci_level")
+  p_ci <- .ci_p(ci_level)
 
   # A non-positive dispersion cannot be a standard error; a transposed interval is
   # the same interval (R/internal_guards.R), as for omega.
@@ -370,7 +377,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   # An interval of zero width gives no standard error, and must leave the place to the
   # closed form rather than take it, as a zero reported SE does, as es_from_sem() and
   # V63 inside convert_df() do (D-01, audit 2026-11-02).
-  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo
+  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo & !is.na(p_ci)
   ci_usable[is.na(ci_usable)] <- FALSE
   # ... and the interval has to contain its own point estimate. When it does not, one
   # of the three reported numbers is a transcription error and which one cannot be
@@ -388,7 +395,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
                      !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains)
   if (length(from_ci)) {
     icc_es_se[from_ci] <-
-      abs(fwd(ci_up[from_ci], kv[from_ci]) - fwd(ci_lo[from_ci], kv[from_ci])) / (2 * qnorm(0.975))
+      abs(fwd(ci_up[from_ci], kv[from_ci]) - fwd(ci_lo[from_ci], kv[from_ci])) / (2 * qnorm(p_ci[from_ci]))
   }
 
   # 3. otherwise the closed-form (n, k) SE.
@@ -484,6 +491,7 @@ es_from_icc <- function(icc, n_sample, n_measurements, icc_type = "agreement",
   icc_ci_lo <- icc_es - qnorm(0.975) * icc_es_se
   icc_ci_up <- icc_es + qnorm(0.975) * icc_es_se
   hand_back <- valid_es & !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains &
+    p_ci %in% .975 &
     !is.na(icc_es_se)
   if (any(hand_back)) {
     lo_t <- fwd(ci_lo[hand_back], kv[hand_back]); up_t <- fwd(ci_up[hand_back], kv[hand_back])

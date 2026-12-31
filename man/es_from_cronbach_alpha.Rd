@@ -12,7 +12,8 @@ es_from_cronbach_alpha(
   cronbach_alpha_ci_lo,
   cronbach_alpha_ci_up,
   alpha_to_es = "bonett",
-  alpha_se_source = "closed_form"
+  alpha_se_source = "closed_form",
+  ci_level = 95
 )
 }
 \arguments{
@@ -35,6 +36,11 @@ of alpha, on the scale of the coefficient}
 standard error nor an interval. \code{"closed_form"} (the default) computes it with the
 \eqn{(n, k)} formula of the scale, and \code{"reported"} leaves it \code{NA}, so the row is
 visible but not pooled (see Details)}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with alpha on the scale of \code{alpha_to_es}, its standard error, its

@@ -19,7 +19,8 @@ es_from_rr_ci(
   rr_to_or = "metaumbrella",
   max_asymmetry = 10,
   reverse_rr,
-  n_sample
+  n_sample,
+  ci_level = 95
 )
 }
 \arguments{
@@ -63,6 +64,11 @@ checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)}
 two group sizes, or else of \code{n_cases} and \code{n_controls}, or else \code{n_sample}
 
 This total gives the missing group size and the missing number of cases or controls}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

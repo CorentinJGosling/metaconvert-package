@@ -80,7 +80,7 @@ hierarchy and each row gets one effect size}
 \item{verbose}{If \code{TRUE} (the default), the function prints messages. Set it to
 \code{FALSE} only after reading them once}
 
-\item{max_asymmetry}{Largest asymmetry of a reported 95\% CI, in percent (default 50).
+\item{max_asymmetry}{Largest asymmetry of a reported CI, in percent (default 50).
 The asymmetry of an interval is the difference between its two half-widths in
 percent of their mean (on the log scale for a ratio)
 
@@ -321,6 +321,13 @@ computed from the cells.
 
 A row marked in the \code{discard} column (\code{TRUE}, 1 or "yes") is removed before the
 calculations (with a warning)
+}
+
+\subsection{Confidence intervals}{
+
+Every CI of \code{x} is read as a 95\% CI, unless the column \code{ci_level} gives another level (99
+for a 99\% CI). The level applies to all the CIs of the row, so CIs of two levels go on two
+rows. The CIs returned are always 95\% CIs.
 }
 
 \subsection{Ordered categories}{

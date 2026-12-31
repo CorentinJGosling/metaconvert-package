@@ -49,8 +49,9 @@
   num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
   n1 <- num("n_exp"); n2 <- num("n_nexp")
   m1 <- num("mean_exp"); m2 <- num("mean_nexp"); p1 <- num("mean_pre_exp"); p2 <- num("mean_pre_nexp")
+  p_ci <- .ci_p_of(x)   # the level of the entered intervals ('ci_level')
   sd_of <- function(stem, arm, nn) {
-    q <- stats::qt(0.975, ifelse(is.finite(nn) & nn >= 2, nn - 1, NA_real_))
+    q <- stats::qt(p_ci, ifelse(is.finite(nn) & nn >= 2, nn - 1, NA_real_))
     ci <- .positive_or_na((num(paste0(stem, "_ci_up_", arm)) - num(paste0(stem, "_ci_lo_", arm))) / (2 * q)) * sqrt(nn)
     se <- .positive_or_na(num(paste0(stem, "_se_", arm))) * sqrt(nn)
     s <- .positive_or_na(num(paste0(stem, "_sd_", arm)))
@@ -308,8 +309,10 @@
   e <- num("etasq_adj"); e[!is.finite(e) | e < 0 | e >= 1] <- NA; pe <- .print_pad_vec(e)
   te <- function(v) sqrt(pmax(v, 0) * df / (1 - pmin(v, 1)))
   add("etasq_adj", te(e), te(e - pe), te(e + pe), show("etasq_adj", e))
-  half <- function(lo, up, d) (up - lo) / (2 * stats::qt(0.975, ifelse(is.finite(d) & d >= 1, d, NA_real_)))
-  pad2 <- function(lo, up) (.print_pad_vec(lo) + .print_pad_vec(up)) / (2 * 1.96)
+  p_ci <- .ci_p_of(x)   # the level of the entered intervals ('ci_level')
+  z_ci <- ifelse(p_ci %in% .975, 1.96, stats::qnorm(p_ci))
+  half <- function(lo, up, d) (up - lo) / (2 * stats::qt(p_ci, ifelse(is.finite(d) & d >= 1, d, NA_real_)))
+  pad2 <- function(lo, up) (.print_pad_vec(lo) + .print_pad_vec(up)) / (2 * z_ci)
   md <- num("ancova_md"); pmd <- .print_pad_vec(md); se <- num("ancova_md_se")
   ratio("ancova_md", md, se, pmd, .print_pad_vec(se), show("ancova_md", md, " with its SE"))
   lo <- num("ancova_md_ci_lo"); up <- num("ancova_md_ci_up")
@@ -558,17 +561,19 @@
   q <- ifelse(is.finite(tm$n_cov) & tm$n_cov >= 1, tm$n_cov, 1)
   N2 <- tm$n1 + tm$n2 - 2
   df <- ifelse(is.finite(N2 - q) & N2 - q >= 1, N2 - q, NA_real_)
-  half <- function(lo, up, d) (num(up) - num(lo)) / (2 * stats::qt(0.975, ifelse(is.finite(d) & d >= 1, d, NA_real_)))
+  p_ci <- .ci_p_of(x)   # the level of the entered intervals ('ci_level')
+  w_ci <- 2 * ifelse(p_ci %in% .975, 1.96, stats::qnorm(p_ci))
+  half <- function(lo, up, d) (num(up) - num(lo)) / (2 * stats::qt(p_ci, ifelse(is.finite(d) & d >= 1, d, NA_real_)))
   pads <- function(...) Reduce(`+`, lapply(c(...), function(nm) .print_pad_vec(num(nm))))
   se <- num("ancova_md_se"); pd <- pads("ancova_md_se"); txt <- ifelse(is.finite(se), "the SE of 'ancova_md'", NA_character_)
   put <- function(v, p, t) { i <- which(!is.finite(se) & is.finite(v)); se[i] <<- v[i]; pd[i] <<- p[i]; txt[i] <<- t }
-  put(half("ancova_md_ci_lo", "ancova_md_ci_up", df), pads("ancova_md_ci_lo", "ancova_md_ci_up") / 3.92, "the CI of 'ancova_md'")
+  put(half("ancova_md_ci_lo", "ancova_md_ci_up", df), pads("ancova_md_ci_lo", "ancova_md_ci_up") / w_ci, "the CI of 'ancova_md'")
   put(sqrt(num("ancova_mean_se_exp")^2 + num("ancova_mean_se_nexp")^2), pads("ancova_mean_se_exp", "ancova_mean_se_nexp") / sqrt(2),
       "the SEs of the adjusted means")
   # (on the df of the model, as es_from_ancova_means_ci() reads them)
   put(sqrt(half("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", df)^2 +
              half("ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp", df)^2),
-      pads("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp") / (3.92 * sqrt(2)),
+      pads("ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp") / (w_ci * sqrt(2)),
       "the CIs of the adjusted means")
   share <- ifelse(txt %in% c("the SEs of the adjusted means", "the CIs of the adjusted means"),
                   (tm$n1^2 + tm$n2^2) / (tm$n1 + tm$n2)^2, 1)

@@ -5,7 +5,7 @@
 - Added inputs for adjusted results with unadjusted SDs, and for ordered categories (see es_from_ordinal_counts())
 - Added flag_options outcome_id, which finds a line copied between two outcomes of one study
 - Flagged a baseline mean and SD repeated at the end point unless chance explains it
-- Added user_pval_adj, the p-value of an adjusted ratio or risk difference without SE or CI
+- Added user_pval_adj (p-value of an adjusted ratio) and ci_level (confidence level of entered intervals)
 
 # metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs

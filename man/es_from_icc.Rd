@@ -13,7 +13,8 @@ es_from_icc(
   icc_ci_lo,
   icc_ci_up,
   icc_to_es = "bonett",
-  agreement_se = "compute"
+  agreement_se = "compute",
+  ci_level = 95
 )
 }
 \arguments{
@@ -41,6 +42,11 @@ scale}
 absolute-agreement ICC. \code{"compute"} (the default) returns it, and \code{"drop"} returns
 \code{NA} so that the row is not pooled. The estimate and a reported standard error are
 kept either way, and \code{\link[=convert_df]{convert_df()}} offers the same choice as \code{icc_agreement_se}}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with the ICC on the \code{icc_to_es} scale, its standard error and confidence

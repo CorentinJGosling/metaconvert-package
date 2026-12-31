@@ -527,6 +527,10 @@ es_from_means_se_pre_post <- function(mean_pre_exp, mean_exp, mean_pre_se_exp, m
 #'   of that group before the difference. With `TRUE`, the difference is divided by one SD
 #'   pooled across the groups (see Details)
 #' @param reverse_means_pre_post If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of each mean into a standard error (Cochrane Handbook,
@@ -591,7 +595,8 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
                                       smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                       pre_post_to_smd = "bonett", max_asymmetry = 10,
                                       pool_sd = FALSE,
-                                      reverse_means_pre_post) {
+                                      reverse_means_pre_post,
+                                      ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("mean_pre_exp", "mean_exp", "mean_pre_ci_lo_exp", "mean_pre_ci_up_exp", "mean_ci_lo_exp",
@@ -609,8 +614,11 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
                           "mean_pre_ci_lo_nexp", "mean_pre_ci_up_nexp", "mean_ci_lo_nexp",
                           "mean_ci_up_nexp", "n_exp", "n_nexp", "r_pre_post_exp",
                           "r_pre_post_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
-                          "pool_sd", "reverse_means_pre_post"),
+                          "pool_sd", "reverse_means_pre_post",
+                          "ci_level"),
                         environment(), "es_from_means_ci_pre_post")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
 
   if (missing(reverse_means_pre_post)) reverse_means_pre_post <- rep(FALSE, length(mean_pre_exp))
   reverse_means_pre_post <- .read_flag_argument(reverse_means_pre_post, "reverse_means_pre_post",
@@ -634,10 +642,10 @@ es_from_means_ci_pre_post <- function(mean_pre_exp, mean_exp,
   # .ci_width() rather than a raw subtraction: a transposed bound describes the same
   # interval, so it must give the same standard error instead of a negative one that
   # sign-flips the md cross term downstream (R/internal_guards.R).
-  se_pre_exp <- .ci_width(mean_pre_ci_lo_exp, mean_pre_ci_up_exp) / (2 * qt(0.975, df_exp))
-  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(0.975, df_exp))
-  se_pre_nexp <- .ci_width(mean_pre_ci_lo_nexp, mean_pre_ci_up_nexp) / (2 * qt(0.975, df_nexp))
-  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(0.975, df_nexp))
+  se_pre_exp <- .ci_width(mean_pre_ci_lo_exp, mean_pre_ci_up_exp) / (2 * qt(p_ci, df_exp))
+  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(p_ci, df_exp))
+  se_pre_nexp <- .ci_width(mean_pre_ci_lo_nexp, mean_pre_ci_up_nexp) / (2 * qt(p_ci, df_nexp))
+  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(p_ci, df_nexp))
 
   es <- es_from_means_se_pre_post(
     mean_pre_exp = mean_pre_exp, mean_exp = mean_exp,

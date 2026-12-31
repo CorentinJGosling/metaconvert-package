@@ -18,6 +18,10 @@
 #'   visible but not pooled (see Details)
 #' @param alpha_to_es Analysis scale, `"bonett"` (the default), `"hakstian_whalen"` or
 #'   `"raw"` (see Details)
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' ## Analysis scales
@@ -131,7 +135,8 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
                                    cronbach_alpha_se, cronbach_alpha_ci_lo,
                                    cronbach_alpha_ci_up,
                                    alpha_to_es = "bonett",
-                                   alpha_se_source = "closed_form") {
+                                   alpha_se_source = "closed_form",
+                                   ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("cronbach_alpha", "n_sample", "n_items", "cronbach_alpha_se", "cronbach_alpha_ci_lo",
@@ -180,6 +185,8 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   cronbach_alpha_se <- rec(cronbach_alpha_se, "cronbach_alpha_se")
   cronbach_alpha_ci_lo <- rec(cronbach_alpha_ci_lo, "cronbach_alpha_ci_lo")
   cronbach_alpha_ci_up <- rec(cronbach_alpha_ci_up, "cronbach_alpha_ci_up")
+  ci_level <- rec(ci_level, "ci_level")
+  p_ci <- .ci_p(ci_level)
 
   # a non-positive dispersion cannot be a standard error; a transposed interval is the
   # same interval (R/internal_guards.R)
@@ -268,7 +275,7 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   # alpha alone accepted) must leave the place to the closed form rather than take it,
   # as a zero reported SE does, as es_from_sem() and V63 inside convert_df() do (D-01,
   # audit 2026-11-02).
-  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo
+  ci_usable <- ci_usable & is.finite(ci_lo) & is.finite(ci_up) & ci_up > ci_lo & !is.na(p_ci)
   ci_usable[is.na(ci_usable)] <- FALSE
   # An interval that does not bracket its own point estimate is self-contradictory, and
   # its width is not that estimate's precision. es_from_icc() already refuses it; the
@@ -279,7 +286,7 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
                      !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains)
   if (length(from_ci)) {
     alpha_es_se[from_ci] <-
-      abs(fwd(ci_up[from_ci]) - fwd(ci_lo[from_ci])) / (2 * qnorm(0.975))
+      abs(fwd(ci_up[from_ci]) - fwd(ci_lo[from_ci])) / (2 * qnorm(p_ci[from_ci]))
   }
 
   # 3. otherwise the closed-form (n, k) SE. n <= 2 makes the denominator (n - 2)
@@ -355,6 +362,7 @@ es_from_cronbach_alpha <- function(cronbach_alpha, n_sample, n_items,
   alpha_ci_lo <- alpha_es - qnorm(0.975) * alpha_es_se
   alpha_ci_up <- alpha_es + qnorm(0.975) * alpha_es_se
   hand_back <- valid_es & !is.na(ci_lo) & !is.na(ci_up) & ci_usable & contains &
+    p_ci %in% .975 &
     !is.na(alpha_es_se)
   if (any(hand_back)) {
     lo_t <- fwd(ci_lo[hand_back]); up_t <- fwd(ci_up[hand_back])

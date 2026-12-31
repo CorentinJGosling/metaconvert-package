@@ -130,7 +130,7 @@
 #' Worker of the three routes of a mean difference of the changes
 #'
 #' @param kind "se", "ci" or "pval"
-#' @param disp the dispersion of the md: list(se), list(lo, up) or list(p)
+#' @param disp the dispersion of the md: list(se), list(lo, up, level) or list(p)
 #' @noRd
 .md_change_worker <- function(md_change, kind, disp, n_exp, n_nexp, mean_change_exp,
                               mean_change_nexp, r_pre_post_exp, r_pre_post_nexp, smd_to_cor,
@@ -153,7 +153,7 @@
     ci = es_from_md_ci(md = md, md_ci_lo = suppressWarnings(as.numeric(disp$lo)),
                        md_ci_up = suppressWarnings(as.numeric(disp$up)),
                        n_exp = ne, n_nexp = nn, smd_to_cor = smd_to_cor, smd_var = smd_var,
-                       reverse_md = reverse),
+                       reverse_md = reverse, ci_level = disp$level),
     pval = es_from_md_pval(md = md, md_pval = suppressWarnings(as.numeric(disp$p)),
                            n_exp = ne, n_nexp = nn, smd_to_cor = smd_to_cor, smd_var = smd_var,
                            reverse_md = reverse)))
@@ -621,6 +621,10 @@ es_from_md_change_se <- function(md_change, md_change_se, n_exp, n_nexp,
 #' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
 #'   `"morris_dz"` (see [es_from_md_change_se()])
 #' @param reverse_md_change If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI into a standard error as [es_from_md_ci()] does, on a t
@@ -666,7 +670,8 @@ es_from_md_change_ci <- function(md_change, md_change_ci_lo, md_change_ci_up, n_
                                  r_pre_post_exp, r_pre_post_nexp,
                                  smd_to_cor = "viechtbauer", smd_var = "borenstein",
                                  pre_post_to_smd = "cooper",
-                                 reverse_md_change) {
+                                 reverse_md_change,
+                                 ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("md_change", "md_change_ci_lo", "md_change_ci_up", "n_exp", "n_nexp", "mean_change_exp",
@@ -681,14 +686,15 @@ es_from_md_change_ci <- function(md_change, md_change_ci_lo, md_change_ci_up, n_
   .recycle_present_args(c("md_change", "md_change_ci_lo", "md_change_ci_up", "n_exp", "n_nexp",
                           "mean_change_exp", "mean_change_nexp", "r_pre_post_exp",
                           "r_pre_post_nexp", "smd_to_cor", "smd_var", "pre_post_to_smd",
-                          "reverse_md_change"),
+                          "reverse_md_change",
+                          "ci_level"),
                         environment(), "es_from_md_change_ci")
   pre_post_to_smd <- .validate_change_t_method(pre_post_to_smd, "es_from_md_change_ci")
   na <- rep(NA_real_, length(md_change))
   .md_change_worker(
     md_change = md_change, kind = "ci",
     disp = list(lo = if (missing(md_change_ci_lo)) na else md_change_ci_lo,
-                up = if (missing(md_change_ci_up)) na else md_change_ci_up),
+                up = if (missing(md_change_ci_up)) na else md_change_ci_up, level = ci_level),
     n_exp = if (missing(n_exp)) NULL else n_exp,
     n_nexp = if (missing(n_nexp)) NULL else n_nexp,
     mean_change_exp = if (missing(mean_change_exp)) NULL else mean_change_exp,

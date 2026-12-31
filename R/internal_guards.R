@@ -759,3 +759,53 @@
   }
   res
 }
+
+# ---- the level of an interval --------------------------------------------------------------
+# A confidence level as a proportion: read as a percentage (99) or a proportion (0.99), a label
+# such as "90%" or "MDC90" by its number, a blank as 0.95. NA for a text without a number, with a
+# warning that names the argument `what` and what it `gives`. Shared by sdc_level (.sdc_z(),
+# R/es_from_SEM.R) and ci_level (.ci_p(), below).
+.read_level <- function(level, what, gives) {
+  blank <- is.na(level) | (is.character(level) & !nzchar(trimws(level)))
+  if (is.character(level) || is.factor(level)) {
+    # A label such as "90%" or "MDC90" on a direct call (convert_df() reads the column
+    # as numeric): read its number. as.numeric() gave NA, which is the blank default,
+    # so "MDC90" was read as 95% and the SEM came out 16% too small (audit 2026-10-07).
+    s <- as.character(level)
+    m <- regexpr("[0-9]+([.,][0-9]+)?", s)
+    hit <- !is.na(m) & m > 0
+    lv <- rep(NA_real_, length(s))
+    lv[hit] <- as.numeric(sub(",", ".", regmatches(s, m), fixed = TRUE))
+  } else {
+    lv <- suppressWarnings(as.numeric(level))
+  }
+  unreadable <- !blank & is.na(lv)
+  if (any(unreadable)) {
+    warning("'", what, "' could not be read (", paste(unique(level[unreadable]), collapse = ", "),
+            "); ", gives, ".", call. = FALSE)
+  }
+  big <- !is.na(lv) & lv > 1
+  lv[big] <- lv[big] / 100
+  lv[blank] <- 0.95
+  lv
+}
+
+# The probability of the quantile an entered interval is read with, from its level (`ci_level`,
+# 95 when blank): exactly .975 for 95, so that a sheet without the column gives the results it
+# gave, .995 for 99. A level below 50 (the critical value typed in place of the level, as for
+# sdc_level) or of 100 and above is no confidence level: NA, hence no standard error, and never
+# the 95% reading. Every route and check that reads an entered interval takes its quantile here.
+.ci_p <- function(level) {
+  if (is.null(level) || !length(level)) return(.975)
+  lv <- .read_level(level, "ci_level", "the interval gives no standard error for that row")
+  p <- 1 - (1 - lv) / 2
+  p[!is.na(lv) & abs(lv - 0.95) < 1e-9] <- .975
+  p[is.na(lv) | lv < 0.5 | lv >= 1] <- NA_real_
+  p
+}
+
+# the same for the rows of a data frame, .975 when it has no ci_level column
+.ci_p_of <- function(x) {
+  if (is.null(x) || !("ci_level" %in% colnames(x))) return(rep(.975, NROW(x)))
+  suppressWarnings(.ci_p(x[["ci_level"]]))
+}

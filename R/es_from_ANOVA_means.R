@@ -472,6 +472,10 @@ es_from_means_sd_pooled <- function(mean_exp, mean_nexp, mean_sd_pooled, n_exp, 
 #' @param max_asymmetry Not used by this function. The asymmetry of the intervals is
 #'   checked by \code{\link{convert_df}} (see its \code{max_asymmetry} argument)
 #' @param reverse_means If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of each mean into a standard error, with the t
@@ -516,7 +520,8 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
                              n_exp, n_nexp, smd_to_cor = "viechtbauer",
                              smd_var = "borenstein", smd_denom = "pooled",
                              max_asymmetry = 10,
-                             reverse_means) {
+                             reverse_means,
+                             ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("mean_exp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_nexp", "mean_ci_lo_nexp",
@@ -529,8 +534,11 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
   # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
   .recycle_present_args(c("mean_exp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_nexp",
                           "mean_ci_lo_nexp", "mean_ci_up_nexp", "n_exp", "n_nexp",
-                          "smd_to_cor", "smd_var", "smd_denom", "reverse_means"),
+                          "smd_to_cor", "smd_var", "smd_denom", "reverse_means",
+                          "ci_level"),
                         environment(), "es_from_means_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   if (missing(reverse_means)) reverse_means <- rep(FALSE, length(mean_exp))
   reverse_means <- .read_flag_argument(reverse_means, "reverse_means", "es_from_means_ci")
 
@@ -539,8 +547,8 @@ es_from_means_ci <- function(mean_exp, mean_ci_lo_exp, mean_ci_up_exp,
 
   # .ci_width(): a transposed interval is the same interval (it used to give a
   # negative SE, which the Glass branch then divided by)
-  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(0.975, df_exp))
-  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(0.975, df_nexp))
+  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(p_ci, df_exp))
+  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(p_ci, df_nexp))
 
   es <- es_from_means_se(
     n_exp = n_exp, n_nexp = n_nexp,

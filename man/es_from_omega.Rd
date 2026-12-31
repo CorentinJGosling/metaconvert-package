@@ -15,7 +15,8 @@ es_from_omega(
   omega_estimator = "unspecified",
   omega_to_es = "bonett",
   omega_se_source = "reported",
-  omega_matrix = "unspecified"
+  omega_matrix = "unspecified",
+  ci_level = 95
 )
 }
 \arguments{
@@ -52,6 +53,11 @@ estimate and is not pooled. \code{"closed_form"} computes the standard error fro
 \item{omega_matrix}{Correlations the omega was computed on, \code{"pearson"},
 \code{"polychoric"}, \code{"categorical"} or \code{"unspecified"} (the default). It changes no
 number (see Details)}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with omega on the \code{omega_to_es} scale, its standard error and confidence

@@ -16,12 +16,13 @@
 #'
 #' @param sd,se,ci_lo,ci_up the three kinds of dispersion of one time point (vectors)
 #' @param n the size of the arm
+#' @param p_ci the probability of the quantile the interval is read with (`ci_level`, .ci_p())
 #' @return list(value, kind)
 #' @noRd
-.time_point_sd <- function(sd, se, ci_lo, ci_up, n) {
+.time_point_sd <- function(sd, se, ci_lo, ci_up, n, p_ci = .975) {
   n_ok <- is.finite(n) & n >= 2
   from_se <- .positive_or_na(se) * sqrt(n)
-  q <- stats::qt(0.975, ifelse(n_ok, n - 1, 1))
+  q <- stats::qt(p_ci, ifelse(n_ok, n - 1, 1))
   from_ci <- ifelse(n_ok, .positive_or_na(.ci_width(ci_lo, ci_up) / (2 * q)) * sqrt(n), NA_real_)
   kind <- ifelse(!is.na(sd), 1L,
                  ifelse(!is.na(from_se), 2L, ifelse(!is.na(from_ci), 3L, NA_integer_)))
@@ -89,6 +90,7 @@
   col <- function(nm) {
     if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n_row)
   }
+  p_ci <- .ci_p_of(x)   # the level of the entered intervals ('ci_level')
   # the sizes as entered, read as the routes read them
   n_raw <- lapply(stats::setNames(arms, arms), function(arm) .size_or_na(col(paste0("n_", arm))))
   read_cells <- function(n_by_arm) {
@@ -100,7 +102,7 @@
         se <- col(paste0(stem, "_se_", arm))
         lo <- col(paste0(stem, "_ci_lo_", arm))
         up <- col(paste0(stem, "_ci_up_", arm))
-        res <- .time_point_sd(sd, se, lo, up, n_by_arm[[arm]])
+        res <- .time_point_sd(sd, se, lo, up, n_by_arm[[arm]], p_ci)
         cells[[paste(tp, arm, sep = "_")]] <- list(
           sd = res$value, kind = res$kind,
           has = cbind(sd = !is.na(sd), se = !is.na(se), ci = !is.na(lo) & !is.na(up)),
@@ -166,7 +168,7 @@
   }
   conv <- function(cc, k, nn) {
     n_ok <- is.finite(nn) & nn >= 2
-    q <- stats::qt(0.975, ifelse(n_ok, nn - 1, 1))
+    q <- stats::qt(p_ci, ifelse(n_ok, nn - 1, 1))
     from_se <- .positive_or_na(cc$raw$se) * sqrt(nn)
     from_ci <- ifelse(n_ok, .positive_or_na(.ci_width(cc$raw$lo, cc$raw$up) / (2 * q)) * sqrt(nn), NA_real_)
     ifelse(k %in% 1L, cc$raw$sd, ifelse(k %in% 2L, from_se, ifelse(k %in% 3L, from_ci, NA_real_)))

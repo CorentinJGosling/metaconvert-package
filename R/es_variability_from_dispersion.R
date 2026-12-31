@@ -237,6 +237,10 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
 #' @param n_nexp Number of participants in the non-exposed group
 #' @param reverse_means_variability If `TRUE`, the direction of the effect sizes is
 #'   reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of each mean into a standard error, then computes the
@@ -277,7 +281,8 @@ es_variab_from_means_se <- function(mean_exp, mean_nexp, mean_se_exp, mean_se_ne
 es_variab_from_means_ci <- function(mean_exp, mean_nexp,
                                     mean_ci_lo_exp, mean_ci_up_exp,
                                     mean_ci_lo_nexp, mean_ci_up_nexp,
-                                    n_exp, n_nexp, reverse_means_variability) {
+                                    n_exp, n_nexp, reverse_means_variability,
+                                    ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("mean_exp", "mean_nexp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_ci_lo_nexp",
@@ -290,8 +295,11 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
   # A scalar argument beside vector siblings is recycled before anything is sized
   # from it (audit 2026-10-07: rows 2..n used to take row 1's SE and CI).
   .recycle_present_args(c("mean_exp", "mean_nexp", "mean_ci_lo_exp", "mean_ci_up_exp", "mean_ci_lo_nexp",
-                        "mean_ci_up_nexp", "n_exp", "n_nexp", "reverse_means_variability"),
+                        "mean_ci_up_nexp", "n_exp", "n_nexp", "reverse_means_variability",
+                        "ci_level"),
                         environment(), "es_variab_from_means_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   if (missing(reverse_means_variability)) reverse_means_variability <- rep(FALSE, length(mean_ci_up_exp))
   reverse_means_variability <- .read_flag_argument(reverse_means_variability, "reverse_means_variability",
                                                    "es_variab_from_means_ci")
@@ -300,8 +308,8 @@ es_variab_from_means_ci <- function(mean_exp, mean_nexp,
   n_nexp <- ifelse(is.finite(n_nexp) & n_nexp >= 2, n_nexp, NA_real_)
 
   # .ci_width(): a transposed interval is the same interval
-  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(0.975, n_exp - 1))
-  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(0.975, n_nexp - 1))
+  se_exp <- .ci_width(mean_ci_lo_exp, mean_ci_up_exp) / (2 * qt(p_ci, n_exp - 1))
+  se_nexp <- .ci_width(mean_ci_lo_nexp, mean_ci_up_nexp) / (2 * qt(p_ci, n_nexp - 1))
 
   es <- es_variab_from_means_se(
     mean_exp = mean_exp, mean_nexp = mean_nexp,

@@ -35,7 +35,8 @@ es_from_user_crude(
   icc_type,
   measure,
   user_es_measure_crude,
-  reverse_user_es_crude
+  reverse_user_es_crude,
+  ci_level = 95
 )
 }
 \arguments{
@@ -132,6 +133,11 @@ accepted)}
 
 \item{reverse_user_es_crude}{\code{TRUE} for a value printed in the other direction. The value
 and its interval are then reversed (see Details)}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

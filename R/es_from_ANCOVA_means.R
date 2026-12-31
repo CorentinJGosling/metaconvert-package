@@ -321,6 +321,10 @@ es_from_ancova_means_se <- function(n_exp, n_nexp,
 #'   them, but not that of the correlations. The change is about 10% when the SD that
 #'   standardizes the difference comes from 10 participants, and less than 2% from 50
 #' @param reverse_ancova_means If `TRUE`, the direction of the effect sizes is reversed
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function converts the 95% CI of each adjusted mean into a standard error, with the t
@@ -370,7 +374,8 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
                                     ancova_mean_exp, ancova_mean_ci_lo_exp, ancova_mean_ci_up_exp,
                                     ancova_mean_nexp, ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp,
                                     cov_outcome_r, n_cov_ancova,
-                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means) {
+                                    smd_to_cor = "viechtbauer", smd_var = "borenstein", reverse_ancova_means,
+                                    ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp",
@@ -386,8 +391,11 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
   .recycle_present_args(c("n_exp", "n_nexp", "ancova_mean_exp", "ancova_mean_ci_lo_exp",
                         "ancova_mean_ci_up_exp", "ancova_mean_nexp", "ancova_mean_ci_lo_nexp",
                         "ancova_mean_ci_up_nexp", "cov_outcome_r", "n_cov_ancova",
-                        "smd_to_cor", "smd_var", "reverse_ancova_means"),
+                        "smd_to_cor", "smd_var", "reverse_ancova_means",
+                        "ci_level"),
                         environment(), "es_from_ancova_means_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   # |cov_outcome_r| = 1 gave d = 0 with SE = 0, above 1 a NaN (audit 2026-10-07)
   if (!missing(cov_outcome_r)) cov_outcome_r <- .open_cor_or_na(cov_outcome_r)
   if (missing(reverse_ancova_means)) reverse_ancova_means <- rep(FALSE, length(ancova_mean_exp))
@@ -398,8 +406,8 @@ es_from_ancova_means_ci <- function(n_exp, n_nexp,
   df_model <- n_exp + n_nexp - 2 - n_cov_ancova
 
   # .ci_width(): a transposed interval is the same interval, as in es_from_means_ci()
-  ancova_se_exp <- .ci_width(ancova_mean_ci_lo_exp, ancova_mean_ci_up_exp) / (2 * qt(0.975, df_model))
-  ancova_se_nexp <- .ci_width(ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp) / (2 * qt(0.975, df_model))
+  ancova_se_exp <- .ci_width(ancova_mean_ci_lo_exp, ancova_mean_ci_up_exp) / (2 * qt(p_ci, df_model))
+  ancova_se_nexp <- .ci_width(ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp) / (2 * qt(p_ci, df_model))
 
   es <- es_from_ancova_means_se(
     n_exp = n_exp, n_nexp = n_nexp,

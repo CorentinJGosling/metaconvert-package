@@ -350,6 +350,10 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #'   two group sizes, or else of `n_cases` and `n_controls`, or else `n_sample`
 #'
 #'   This total gives the missing group size and the missing number of cases or controls
+#' @param ci_level Confidence level, in percent, of the interval entered when it is not a 95%
+#'   one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+#'   and a level below 50 or of 100 and above gives no standard error. The intervals returned
+#'   are always 95% ones
 #'
 #' @details
 #' The function computes the standard error of the log risk ratio from its 95% CI
@@ -394,7 +398,8 @@ es_from_rr_se <- function(rr, logrr, logrr_se, baseline_risk,
 #' )
 es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_up, baseline_risk,
                           n_exp, n_nexp, n_cases, n_controls, rr_to_or = "metaumbrella",
-                          max_asymmetry = 10, reverse_rr, n_sample) {
+                          max_asymmetry = 10, reverse_rr, n_sample,
+                          ci_level = 95) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("rr", "rr_ci_lo", "rr_ci_up", "logrr", "logrr_ci_lo", "logrr_ci_up", "baseline_risk", "n_exp",
@@ -407,8 +412,11 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
   if (!missing(n_sample)) n_sample <- .size_or_na(n_sample)
   .recycle_present_args(c("rr", "rr_ci_lo", "rr_ci_up", "logrr", "logrr_ci_lo", "logrr_ci_up",
                           "baseline_risk", "n_exp", "n_nexp", "n_cases", "n_controls",
-                          "reverse_rr", "n_sample"),
+                          "reverse_rr", "n_sample",
+                          "ci_level"),
                         environment(), "es_from_rr_ci")
+  # the quantile of the interval entered (95% when its level is blank)
+  p_ci <- .ci_p(ci_level)
   if (missing(rr)) {
     rr <- rep(NA_real_, length(logrr))
   }
@@ -464,7 +472,7 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
     lo = ifelse(!is.na(rr_ci_lo), rr_ci_lo, logrr_ci_lo),
     lo_log = is.na(rr_ci_lo) & !is.na(logrr_ci_lo),
     up = ifelse(!is.na(rr_ci_up), rr_ci_up, logrr_ci_up),
-    up_log = is.na(rr_ci_up) & !is.na(logrr_ci_up), route = "es_from_rr_ci"))
+    up_log = is.na(rr_ci_up) & !is.na(logrr_ci_up), p = p_ci, route = "es_from_rr_ci"))
   on.exit(.fit_rec_set("rr", old_rec), add = TRUE)
 
   rr <- ifelse(is.na(rr) & !is.na(logrr), exp(logrr), rr)
@@ -475,9 +483,9 @@ es_from_rr_ci <- function(rr, rr_ci_lo, rr_ci_up, logrr, logrr_ci_lo, logrr_ci_u
   logrr_ci_lo <- ifelse(is.na(logrr_ci_lo) & !is.na(rr_ci_lo) & !lo_zero, log(rr_ci_lo), logrr_ci_lo)
   logrr_ci_up <- ifelse(is.na(logrr_ci_up) & !is.na(rr_ci_up), log(rr_ci_up), logrr_ci_up)
 
-  logrr_se <- .ci_width(logrr_ci_lo, logrr_ci_up) / (2 * qnorm(.975))
+  logrr_se <- .ci_width(logrr_ci_lo, logrr_ci_up) / (2 * qnorm(p_ci))
   half_up <- logrr_ci_up - suppressWarnings(log(rr))
-  logrr_se <- ifelse(lo_zero & !is.na(half_up) & half_up > 0, half_up / qnorm(.975), logrr_se)
+  logrr_se <- ifelse(lo_zero & !is.na(half_up) & half_up > 0, half_up / qnorm(p_ci), logrr_se)
   es <- es_from_rr_se(
     rr = rr, logrr_se = logrr_se,
     baseline_risk = baseline_risk, n_exp = n_exp, n_nexp = n_nexp,

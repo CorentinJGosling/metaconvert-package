@@ -13,7 +13,8 @@ es_variab_from_means_ci(
   mean_ci_up_nexp,
   n_exp,
   n_nexp,
-  reverse_means_variability
+  reverse_means_variability,
+  ci_level = 95
 )
 }
 \arguments{
@@ -35,6 +36,11 @@ es_variab_from_means_ci(
 
 \item{reverse_means_variability}{If \code{TRUE}, the direction of the effect sizes is
 reversed}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

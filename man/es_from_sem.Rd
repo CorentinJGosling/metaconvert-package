@@ -14,7 +14,8 @@ es_from_sem(
   n_items,
   sem_basis,
   sem_to_es = "log",
-  sem_df = "n"
+  sem_df = "n",
+  ci_level = 95
 )
 }
 \arguments{
@@ -22,8 +23,8 @@ es_from_sem(
 
 \item{sem_se}{Standard error of the SEM, in the units of the instrument}
 
-\item{sem_ci_lo, sem_ci_up}{Bounds of the 95\% confidence interval of the SEM, in the units
-of the instrument}
+\item{sem_ci_lo, sem_ci_up}{Bounds of the 95\% confidence interval of the SEM (see
+\code{ci_level}), in the units of the instrument}
 
 \item{n_sample}{Number of participants the SEM was estimated on}
 
@@ -48,6 +49,11 @@ reproduce pools computed on the raw scale}
 \item{sem_df}{Degrees of freedom of the sampling variance of the SEM, \code{"n"} (the default)
 for \eqn{n - 1} or \code{"nk"} for \eqn{(n - 1)(k - 1)} (see the section Degrees of freedom
 of \code{\link[=es_from_sem]{es_from_sem()}})}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with the SEM on the analysis scale (\code{sem}, \code{sem_se}, \code{sem_ci_lo},

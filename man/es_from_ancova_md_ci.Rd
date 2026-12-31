@@ -14,7 +14,8 @@ es_from_ancova_md_ci(
   n_nexp,
   smd_to_cor = "viechtbauer",
   smd_var = "borenstein",
-  reverse_ancova_md
+  reverse_ancova_md,
+  ci_level = 95
 )
 }
 \arguments{
@@ -47,6 +48,11 @@ them, but not that of the correlations. The change is about 10\% when the SD tha
 standardizes the difference comes from 10 participants, and less than 2\% from 50}
 
 \item{reverse_ancova_md}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns

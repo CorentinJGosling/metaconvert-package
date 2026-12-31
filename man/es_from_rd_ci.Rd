@@ -14,7 +14,8 @@ es_from_rd_ci(
   n_cases,
   n_controls,
   n_sample,
-  reverse_rd
+  reverse_rd,
+  ci_level = 95
 )
 }
 \arguments{
@@ -42,6 +43,11 @@ computation}
 \item{n_sample}{Total number of participants, not used in the computation}
 
 \item{reverse_rd}{If \code{TRUE}, the direction of the effect sizes is reversed}
+
+\item{ci_level}{Confidence level, in percent, of the interval entered when it is not a 95\%
+one (95 by default, and where it is missing). A proportion such as 0.99 is also accepted,
+and a level below 50 or of 100 and above gives no standard error. The intervals returned
+are always 95\% ones}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
