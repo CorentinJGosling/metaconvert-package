@@ -378,6 +378,24 @@
                     "n_controls_exp", "n_controls_nexp"),
       shared   = character(0)
     ),
+    # The difference between the two groups in slope: its duration is required and has no default;
+    # under md the baseline SDs and the group sizes are not asked (.row_required_columns())
+    slope_md_se = list(
+      specific = c("slope_md", "slope_md_se"),
+      shared   = c("slope_duration", "mean_pre_sd_exp", "mean_pre_sd_nexp", "n_exp", "n_nexp")
+    ),
+    slope_md_ci = list(
+      specific = c("slope_md", "slope_md_ci_lo", "slope_md_ci_up"),
+      shared   = c("slope_duration", "mean_pre_sd_exp", "mean_pre_sd_nexp", "n_exp", "n_nexp")
+    ),
+    slope_md_t = list(
+      specific = c("slope_md", "slope_md_t"),
+      shared   = c("slope_duration", "mean_pre_sd_exp", "mean_pre_sd_nexp", "n_exp", "n_nexp")
+    ),
+    slope_md_pval = list(
+      specific = c("slope_md", "slope_md_pval"),
+      shared   = c("slope_duration", "mean_pre_sd_exp", "mean_pre_sd_nexp", "n_exp", "n_nexp")
+    ),
     "2x2_sum" = list(
       specific = c("n_cases_exp", "n_cases_nexp"),
       shared   = c("n_exp", "n_nexp")
@@ -771,6 +789,11 @@
     cohen_d_change         = "Cohen's d of the changes of two groups (with cohen_d_change_type: 'change_score' or 'raw_score')",
     hedges_g_change        = "Hedges' g of the changes of two groups (with cohen_d_change_type: 'change_score' or 'raw_score')",
 
+    slope_md_se            = "Difference between the groups in slope + its SE (with slope_duration)",
+    slope_md_ci            = "Difference between the groups in slope + its CI (with slope_duration)",
+    slope_md_t             = "Difference between the groups in slope + its t (with slope_duration)",
+    slope_md_pval          = "Difference between the groups in slope + its p-value (with slope_duration)",
+
     mann_whitney_z         = "Mann-Whitney z",
     mann_whitney_u         = "Mann-Whitney U",
     mann_whitney_pval      = "Mann-Whitney p-value",
@@ -916,6 +939,8 @@
 
   # the routes of a rank test (R/es_from_MANN_WHITNEY.R): d, g, the correlations and the OR, no md
   rank_cat <- .mann_whitney_routes()
+  # the difference in slope, after every other route
+  slope_cat <- .slope_routes()
 
   or_cat  <- c("or", "or_se", "or_ci", "or_pval", "logreg_t")
   cor_cat <- c("pearson_r", "fisher_z", "spearman_r")
@@ -988,7 +1013,8 @@
                 # a t or F of the changes, or a d or g of the changes, gives the mean difference of
                 # the two mean changes of its row, which .row_required_columns() asks for under
                 # this measure; the difference of the mean changes is a mean difference
-                .change_t_routes(), .md_change_routes(), .change_d_routes())
+                .change_t_routes(), .md_change_routes(), .change_d_routes(),
+                slope_cat)
   md_adj <- c("ancova_means_sd", "ancova_means_se", "ancova_means_ci",
               "ancova_means_sd_pooled", "ancova_means_sd_pooled_adj", "ancova_means_plot",
               "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval",
@@ -998,11 +1024,11 @@
     measure,
     "md" = md_crude,
     "d" =, "g" =
-      c(smd_post, smd_paired, or_cat, cont_cat, cor_cat, phi_cat, rank_cat),
+      c(smd_post, smd_paired, or_cat, cont_cat, cor_cat, phi_cat, rank_cat, slope_cat),
     # the pre/post, mean-change and paired routes give an OR from their d (audit
     # 2026-11-02b, G-01: the hierarchy runs them, the maintainer's decision Q11 A)
     "logor" =, "or" =
-      c(or_cat, cont_cat, rr_cat, rd_cat, phi_cat, cor_cat, smd_post, smd_paired, rank_cat),
+      c(or_cat, cont_cat, rr_cat, rd_cat, phi_cat, cor_cat, smd_post, smd_paired, rank_cat, slope_cat),
     "logrr" =, "rr" =
       c(rr_cat, cont_cat, or_cat, rd_cat, phi_cat),
     "logirr" =, "irr" =
@@ -1012,7 +1038,7 @@
     "rd" =
       c(rd_cat, cont_cat, or_cat, rr_cat, irr_cat, phi_cat),
     "r" =, "z" =
-      c(cor_cat, cont_cat, or_cat, phi_cat, smd_post, smd_paired, rank_cat),
+      c(cor_cat, cont_cat, or_cat, phi_cat, smd_post, smd_paired, rank_cat, slope_cat),
     # Only the variability routes produce a VR: suggesting an SMD, figure or median
     # route told a user to extract data that could never yield the estimate.
     "logvr" =, "logcvr" =
@@ -3292,6 +3318,8 @@
     # (the routes that complete a group from n_sample carry their sizes as a set of alternatives,
     # bF-05, which are not asked either)
     sz_set <- function(s) any(s %in% c("n_exp", "n_nexp"))
+    # a difference in slope times its duration is a mean difference, without any SD or group size
+    for (m in intersect(.slope_routes(), names(method_cols))) method_cols[[m]]$shared <- "slope_duration"
     for (m in intersect(se_routes, names(method_cols))) {
       method_cols[[m]]$shared <- setdiff(method_cols[[m]]$shared, c("n_exp", "n_nexp"))
       sa <- Filter(Negate(sz_set), method_cols[[m]]$shared_any)
@@ -3441,6 +3469,9 @@
     md_change = 1.5, md_change_se = .612, md_change_ci_lo = .285, md_change_ci_up = 2.715,
     md_change_pval = .016, cohen_d_change = .5, hedges_g_change = .5,
     cohen_d_change_type = "change_score",
+    # their difference in slope, 0.5 per unit of time over 3 units
+    slope_md = .5, slope_md_se = .2, slope_md_ci_lo = .108, slope_md_ci_up = .892, slope_md_t = 2.5,
+    slope_md_pval = .012, slope_duration = 3,
     # a Mann-Whitney test of the two groups of 40 and 60 (U = 1200 + 2.4 x 142.1)
     mann_whitney_z = 2.4, mann_whitney_u = 1541, mann_whitney_pval = .0164, mann_whitney_z_change = 2.4,
     mann_whitney_u_change = 1541, mann_whitney_pval_change = .0164,
@@ -3501,6 +3532,7 @@
        c("ancova_mean_nexp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp"),
        c("md", "md_ci_lo", "md_ci_up"), c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up"),
        c("md_change", "md_change_ci_lo", "md_change_ci_up"),
+       c("slope_md", "slope_md_ci_lo", "slope_md_ci_up"),
        c("linreg_b", "linreg_b_ci_lo", "linreg_b_ci_up"), c("rd", "rd_ci_lo", "rd_ci_up"),
        c("or", "or_ci_lo", "or_ci_up"), c("rr", "rr_ci_lo", "rr_ci_up"),
        c("plot_mean_exp", "plot_mean_sd_lo_exp", "plot_mean_sd_up_exp"),

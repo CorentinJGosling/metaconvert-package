@@ -62,9 +62,9 @@ methods give one. \code{"auto"} (the default) and \code{"hierarchy"} take the fi
 a hierarchy (see Details)
 
 \code{"minimum"} and \code{"maximum"} take the smallest or the largest effect size. As in the
-hierarchy, a Mann-Whitney test, ordered categories, and an adjusted mean difference or
-two adjusted means with the unadjusted standard deviations of the outcome, are used only
-on a row where no other method gives the effect size}
+hierarchy, a Mann-Whitney test, ordered categories, a difference in slope, and an
+adjusted mean difference or two adjusted means with the unadjusted standard deviations of
+the outcome, are used only on a row where no other method gives the effect size}
 
 \item{selection_auto}{Built-in hierarchy that \code{es_selected = "auto"} uses for d, g
 and md, \code{"crude"} (the default), \code{"paired"} or \code{"adjusted"} (see Details)}
@@ -350,6 +350,25 @@ The improved participants are compared with all the others (see
 \code{\link[=es_from_ordinal_counts]{es_from_ordinal_counts()}}).
 }
 
+\subsection{Slope of a mixed model}{
+
+Trials with several visits often report the group by time coefficient of a mixed model in
+which time is a number, a difference between the two groups in points per week, per month or
+per visit. It goes in \code{slope_md}, with \code{slope_md_se}, \code{slope_md_ci_lo} and \code{slope_md_ci_up},
+\code{slope_md_t} or \code{slope_md_pval}.
+\itemize{
+\item \code{slope_duration} is the length of the period in the unit of time of the slope (36 for a
+slope per month over 36 months, 3 for a slope per visit over four visits)
+\item \code{mean_pre_sd_exp} and \code{mean_pre_sd_nexp} (or the SE or CI of the baseline means) give the
+standard deviation that standardizes the difference reached at the end of the period
+\item Without the duration the slope gives no effect size, and without the baseline SDs it gives
+a mean difference only. The \code{flags} column names the empty cell
+}
+
+A difference between the whole changes of the two groups goes in \code{md_change} (see
+\code{\link[=es_from_slope_md_se]{es_from_slope_md_se()}}).
+}
+
 \subsection{Correlations from a 2x2 table}{
 
 A 2x2 table gives a tetrachoric correlation. It is the correlation between two
@@ -374,7 +393,7 @@ one of them is not used (a pre-post correlation that differs between studies goe
 
 \subsection{Hierarchy}{
 
-Up to 98 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 102 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 
@@ -410,6 +429,7 @@ difference)
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
 \item Ordered categories (no mean difference)
+\item Difference between the two groups in slope
 }
 }
 
@@ -438,6 +458,7 @@ difference)
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
 \item Ordered categories (no mean difference)
+\item Difference between the two groups in slope
 }
 }
 
@@ -457,6 +478,7 @@ difference)
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
 \item Ordered categories (no mean difference)
+\item Difference between the two groups in slope
 }
 
 Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
@@ -484,9 +506,10 @@ hierarchy)
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
 \item Ordered categories
+\item Difference between the two groups in slope
 }
 
-The inputs of items 8 and 10 to 13 give an odds ratio through their standardized
+The inputs of items 8, 10 to 13 and 15 give an odds ratio through their standardized
 mean difference.
 }
 
@@ -536,6 +559,7 @@ that compare the changes of the two groups
 \item Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 standard deviations of the outcome (pooled, or one per group)
 \item Ordered categories
+\item Difference between the two groups in slope
 }
 }
 

@@ -35,9 +35,9 @@
 #'   a hierarchy (see Details)
 #'
 #'   `"minimum"` and `"maximum"` take the smallest or the largest effect size. As in the
-#'   hierarchy, a Mann-Whitney test, ordered categories, and an adjusted mean difference or
-#'   two adjusted means with the unadjusted standard deviations of the outcome, are used only
-#'   on a row where no other method gives the effect size
+#'   hierarchy, a Mann-Whitney test, ordered categories, a difference in slope, and an
+#'   adjusted mean difference or two adjusted means with the unadjusted standard deviations of
+#'   the outcome, are used only on a row where no other method gives the effect size
 #' @param table_2x2_to_cor Formula that gives a correlation from a 2x2 table. Only
 #'   `"tetrachoric"` is available (see Details)
 #' @param rr_to_or Formula that converts a risk ratio into an odds ratio,
@@ -254,6 +254,23 @@
 #' The improved participants are compared with all the others (see
 #' [es_from_ordinal_counts()]).
 #'
+#' ## Slope of a mixed model
+#'
+#' Trials with several visits often report the group by time coefficient of a mixed model in
+#' which time is a number, a difference between the two groups in points per week, per month or
+#' per visit. It goes in `slope_md`, with `slope_md_se`, `slope_md_ci_lo` and `slope_md_ci_up`,
+#' `slope_md_t` or `slope_md_pval`.
+#'
+#' - `slope_duration` is the length of the period in the unit of time of the slope (36 for a
+#'   slope per month over 36 months, 3 for a slope per visit over four visits)
+#' - `mean_pre_sd_exp` and `mean_pre_sd_nexp` (or the SE or CI of the baseline means) give the
+#'   standard deviation that standardizes the difference reached at the end of the period
+#' - Without the duration the slope gives no effect size, and without the baseline SDs it gives
+#'   a mean difference only. The `flags` column names the empty cell
+#'
+#' A difference between the whole changes of the two groups goes in `md_change` (see
+#' [es_from_slope_md_se()]).
+#'
 #' ## Correlations from a 2x2 table
 #'
 #' A 2x2 table gives a tetrachoric correlation. It is the correlation between two
@@ -276,7 +293,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 98 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 102 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -313,6 +330,7 @@
 #' 19. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
 #' 20. Ordered categories (no mean difference)
+#' 21. Difference between the two groups in slope
 #'
 #' #### Paired SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="paired"})
 #' 1. Effect size entered in `user_es_crude`
@@ -338,6 +356,7 @@
 #' 18. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
 #' 19. Ordered categories (no mean difference)
+#' 20. Difference between the two groups in slope
 #'
 #' #### Adjusted SMD or MD (\code{measure=c("d", "g", "md")} and \code{selection_auto="adjusted"})
 #' 1. Adjusted effect size entered in `user_es_adj`
@@ -354,6 +373,7 @@
 #' 11. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
 #' 12. Ordered categories (no mean difference)
+#' 13. Difference between the two groups in slope
 #'
 #' Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
 #' recover it from a standard error, an interval or a test statistic. When the covariate
@@ -378,8 +398,9 @@
 #' 13. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
 #' 14. Ordered categories
+#' 15. Difference between the two groups in slope
 #'
-#' The inputs of items 8 and 10 to 13 give an odds ratio through their standardized
+#' The inputs of items 8, 10 to 13 and 15 give an odds ratio through their standardized
 #' mean difference.
 #'
 #' #### Risk ratio (\code{measure=c("rr")})
@@ -421,6 +442,7 @@
 #' 19. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
 #' 20. Ordered categories
+#' 21. Difference between the two groups in slope
 #'
 #' #### Within-group SMD or MD (\code{measure=c("dw", "gw", "mdw")})
 #' 1. Effect size entered in `user_es_crude`
@@ -881,6 +903,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     cd_typed <- if ("cohen_d_change_type" %in% colnames(x)) {
       !is.na(.normalise_paired_d_type(x[, "cohen_d_change_type"]))
     } else rep(FALSE, nrow(x))
+    # The baseline SDs beside a difference in slope standardize it and read no correlation; they
+    # count with a baseline mean only (2026-12-31)
+    with_slope <- rowSums(!is.na(x[, grep("^slope_(md|duration)", colnames(x)), drop = FALSE])) > 0
     arm <- function(pattern) {
       # a statistic of the comparison of the two groups, which carries no group suffix (the t
       # or F of their changes), reads the correlation of both groups. No within-group route
@@ -890,11 +915,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       if (length(cc) == 0) return(rep(FALSE, nrow(x)))
       pd <- grepl("^paired_[dg]_", cc)
       cd <- cc %in% .change_d_routes()
+      bl <- grepl("^mean_pre_(sd|se|ci_lo|ci_up)_", cc)
       any_of <- function(sel) {
         if (!any(sel)) return(rep(FALSE, nrow(x)))
         rowSums(!is.na(x[, cc[sel], drop = FALSE])) > 0
       }
-      any_of(!pd & !cd) | (pd_typed & any_of(pd)) | (cd_typed & any_of(cd))
+      any_of(!pd & !cd & !bl) | (!with_slope & any_of(bl)) | (pd_typed & any_of(pd)) | (cd_typed & any_of(cd))
     }
     list(exp = arm("_exp$"), nexp = arm("_nexp$"))
   }
@@ -2531,6 +2557,32 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     improved_nexp = .ordinal$improved_nexp, n_nexp = .ordinal$n_nexp,
     reverse_ordinal = x$reverse_ordinal)
 
+  # The difference between the two groups in slope (R/es_from_SLOPE.R). It is standardized by the
+  # baseline SD: the SD entered, else that of the SE or of the CI of the baseline mean
+  .slope_sd <- function(arm) .time_point_sd(
+    x[[paste0("mean_pre_sd_", arm)]], x[[paste0("mean_pre_se_", arm)]], x[[paste0("mean_pre_ci_lo_", arm)]],
+    x[[paste0("mean_pre_ci_up_", arm)]], .size_or_na(x[[paste0("n_", arm)]]), .ci_p_of(x))$value
+  es_slope_md_se <- with(x, es_from_slope_md_se(
+    slope_md = slope_md, slope_md_se = slope_md_se,
+    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
+  ))
+  es_slope_md_ci <- with(x, es_from_slope_md_ci(
+    slope_md = slope_md, slope_md_ci_lo = slope_md_ci_lo, slope_md_ci_up = slope_md_ci_up, ci_level = ci_level,
+    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
+  ))
+  es_slope_md_t <- with(x, es_from_slope_md_t(
+    slope_md = slope_md, slope_md_t = slope_md_t,
+    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
+  ))
+  es_slope_md_pval <- with(x, es_from_slope_md_pval(
+    slope_md = slope_md, slope_md_pval = slope_md_pval,
+    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
+  ))
+
   # RR --------------------------------------------------------
   # n_sample completes the margins of the table behind the risk ratio by the rule of the OR
   # routes (.complete_margins(), I-1): the three routes took it since QJ7, convert_df() did not
@@ -2956,6 +3008,12 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # A table of ordered categories, last of all: it needs a limit between improved and not improved,
   # and a row that had an estimate keeps it (maintainer, 2026-12-29)
   ordinal_list_L38 = list(es_ordinal_counts = es_ordinal_counts)
+  # The difference between the two groups in slope, after every other route: the scores at the end,
+  # the changes and the adjusted estimates come first (maintainer, 2026-12-31)
+  slope_list_L39 = list(es_slope_md_se = es_slope_md_se,
+                        es_slope_md_ci = es_slope_md_ci,
+                        es_slope_md_t = es_slope_md_t,
+                        es_slope_md_pval = es_slope_md_pval)
 
   plot_raw_L21 = list(es_plot_means_raw)
   plot_adjusted_L22 = list(es_plot_ancova_means)
@@ -3026,6 +3084,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # after them, the ordered categories
   ORDINAL = ordinal_list_L38
 
+  # after them, the difference in slope of a mixed model
+  SLOPE = slope_list_L39
+
 
   if (es_selected == "auto") {
     if (measure %in% c("d", "g", "md")) {
@@ -3043,6 +3104,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                 RANK,
                 ANCOVA_crude_sd,
                 ORDINAL,
+                SLOPE,
                 #not used
                 RR, RD_stand, IRR, VAR)
 
@@ -3054,6 +3116,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                 RANK,
                 ANCOVA_crude_sd,
                 ORDINAL,
+                SLOPE,
                 #not used
                 RR, RD_stand, IRR, VAR)
       } else if (selection_auto == "paired") {
@@ -3063,6 +3126,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                 RANK,
                 ANCOVA_crude_sd,
                 ORDINAL,
+                SLOPE,
                 #not used
                 RR, RD_stand, IRR, VAR)
       } else {
@@ -3079,6 +3143,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               RANK,
               ANCOVA_crude_sd,
               ORDINAL,
+              SLOPE,
               #not used
               IRR, VAR)
 
@@ -3087,14 +3152,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               #not used
               SMD_post, SMD_paired,
               COR, SMD_adjusted,
-              IRR, VAR, ANCOVA_crude_sd, RANK)
+              IRR, VAR, ANCOVA_crude_sd, RANK, SLOPE)
 
     } else if (measure %in% c("logirr", "irr")) {
       res = c(USER_crude, IRR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR,
               CONT, COR, PHI, SMD_adjusted,
-              RR, RD_stand, VAR, ORDINAL, ANCOVA_crude_sd, RANK)
+              RR, RD_stand, VAR, ORDINAL, ANCOVA_crude_sd, RANK, SLOPE)
 
     } else if (measure %in% c("loghr", "hr")) {
       # HR: user input only
@@ -3104,13 +3169,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
-              VAR, ANCOVA_crude_sd, RANK)
+              VAR, ANCOVA_crude_sd, RANK, SLOPE)
 
     } else if (measure %in% c("rd")) {
       res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
-              VAR, ANCOVA_crude_sd, RANK)
+              VAR, ANCOVA_crude_sd, RANK, SLOPE)
 
     } else if (measure %in% c("r", "z")) {
       # As for the SMD family, OR and the raw 2x2 (CONT) are the sole gateway
@@ -3124,6 +3189,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               RANK,
               ANCOVA_crude_sd,
               ORDINAL,
+              SLOPE,
               #not used
               RR, RD_stand, IRR, VAR)
 
@@ -3133,7 +3199,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, VAR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
-              RR, IRR, ORDINAL, ANCOVA_crude_sd, RANK)
+              RR, IRR, ORDINAL, ANCOVA_crude_sd, RANK, SLOPE)
 
     } else if (.within_hier) {
       res = c(USER_crude, within_group_list_L25)
@@ -3183,6 +3249,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               RANK,
               ANCOVA_crude_sd,
               ORDINAL,
+              SLOPE,
               #not used
               IRR, VAR)
     } else if (measure %in% c("logrr", "rr")) {
@@ -3191,19 +3258,19 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               #not used
               SMD_post, SMD_paired,
               COR, SMD_adjusted,
-              IRR, VAR, ANCOVA_crude_sd, RANK)
+              IRR, VAR, ANCOVA_crude_sd, RANK, SLOPE)
     } else if (measure %in% c("logirr", "irr")) {
       res = c(USER_crude, IRR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR,
               CONT, COR, PHI, SMD_adjusted,
-              RR, RD_stand, VAR, ORDINAL, ANCOVA_crude_sd, RANK)
+              RR, RD_stand, VAR, ORDINAL, ANCOVA_crude_sd, RANK, SLOPE)
     } else if (measure %in% c("nnt", "rd")) {
       # Ratio-family targets: RD_stand is a legitimate source (RD -> OR/RR/NNT).
       res = c(USER_crude, RD_stand, CONT, OR, RR, IRR, PHI, USER_adjusted, ORDINAL,
               #not used
               SMD_post, SMD_paired, COR, SMD_adjusted,
-              VAR, ANCOVA_crude_sd, RANK)
+              VAR, ANCOVA_crude_sd, RANK, SLOPE)
     } else if (measure %in% c("r", "z")) {
       # OR and the raw 2x2 are the sole gateway into the correlation family;
       # RD_stand stays #not used (RD -> r/z not identified without an assumed
@@ -3214,6 +3281,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               RANK,
               ANCOVA_crude_sd,
               ORDINAL,
+              SLOPE,
               #not used
               RR, RD_stand, IRR, VAR)
     } else if (measure %in% c("logvr", "logcvr")) {
@@ -3222,7 +3290,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       res = c(USER_crude, VAR, USER_adjusted,
               #not used
               SMD_post, SMD_paired, OR, CONT, RD_stand, COR, PHI, SMD_adjusted,
-              RR, IRR, ORDINAL, ANCOVA_crude_sd, RANK)
+              RR, IRR, ORDINAL, ANCOVA_crude_sd, RANK, SLOPE)
     } else {
       # d/g/md targets. selection_auto (crude/adjusted/paired) does not apply
       # outside es_selected = "auto", so the crude ordering is used. OR and the
@@ -3235,6 +3303,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
               RANK,
               ANCOVA_crude_sd,
               ORDINAL,
+              SLOPE,
               #not used
               RR, RD_stand, IRR, VAR)
     }
@@ -3292,7 +3361,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    98
+    102
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you triggered a bug, please contact corentin.gosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))

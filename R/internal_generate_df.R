@@ -553,13 +553,13 @@
   sel_min <- col_min
   sel_max <- col_max
   # The same rule for the adjusted estimates standardized by an unadjusted SD, which come after
-  # every other route, the ranks included, and for the ordered categories, which come after them
-  # (maintainer, 2026-12-29).
+  # every other route, the ranks included, for the ordered categories, which come after them
+  # (maintainer, 2026-12-29), and for a difference in slope, the last of all (2026-12-31).
   if (main_es && es_selected %in% c("minimum", "maximum")) {
     v_sel <- as.matrix(df_value_min_max)
     lo_sel <- as.matrix(df_ci_lo_min_max)
     set_aside <- rep(FALSE, nrow(v_sel))
-    for (last in list(.ordinal_routes(), .ancova_crude_sd_routes(), .mann_whitney_routes())) {
+    for (last in list(.slope_routes(), .ordinal_routes(), .ancova_crude_sd_routes(), .mann_whitney_routes())) {
       last_col <- as.character(df_info_min_max[1, ]) %in% last
       if (!any(last_col) || all(last_col)) next
       other <- rowSums(!is.na(v_sel[, !last_col, drop = FALSE])) > 0

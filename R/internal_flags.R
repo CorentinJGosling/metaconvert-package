@@ -649,6 +649,8 @@
            "cronbach_alpha_se", "icc_se",
            # the standard error of the difference of the mean changes (2026-12-01)
            "md_change_se",
+           # and that of the difference in slope (2026-12-31)
+           "slope_md_se",
            "user_se_crude", "user_se_adj"))
 }
 
@@ -996,6 +998,7 @@
     # Mean differences (additive scale)
     list(val = "md",               lo = "md_ci_lo",               up = "md_ci_up",               scale = "additive"),
     list(val = "md_change",        lo = "md_change_ci_lo",        up = "md_change_ci_up",        scale = "additive"),
+    list(val = "slope_md",         lo = "slope_md_ci_lo",         up = "slope_md_ci_up",         scale = "additive"),
     list(val = "ancova_md",        lo = "ancova_md_ci_lo",        up = "ancova_md_ci_up",        scale = "additive"),
     # User input (scale depends on user_es_original_measure - detected at runtime)
     list(val = "user_es_crude",    lo = "user_ci_lo_crude",       up = "user_ci_up_crude",       scale = "user"),
@@ -1121,6 +1124,7 @@
     list(col = "mann_whitney_pval",     lo = 0, up = 1, label = "p-value"),
     list(col = "mann_whitney_pval_change", lo = 0, up = 1, label = "p-value"),
     list(col = "md_change_pval",        lo = 0, up = 1, label = "p-value"),
+    list(col = "slope_md_pval",         lo = 0, up = 1, label = "p-value"),
     list(col = "rr_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "rd_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "linreg_b_pval",         lo = 0, up = 1, label = "p-value"),
@@ -1161,6 +1165,8 @@
     # RD of 15 entered as a percentage took 99.99% of the weight of an NNT pool. Its CI
     # bounds are named in .validate_input_data() with the data kept (S9).
     list(col = "rd",       lo = -1, up = 1, label = "risk difference"),
+    # The length of the period of a slope
+    list(col = "slope_duration", lo = 0, up = Inf, open_lo = TRUE, label = "length of the period of the slope"),
     # The contrast of Mathur's conversion is an increase in the predictor (audit
     # 2026-11-02b, C-12): 0 gave d = 0 with a zero standard error, a negative value
     # reversed the sign of d with no flag.
@@ -2092,7 +2098,7 @@
                   or_pval = c("or", "logor"), rr_pval = c("rr", "logrr"),
                   linreg_b_pval = "linreg_b", mean_change_pval_exp = "mean_change_exp",
                   mean_change_pval_nexp = "mean_change_nexp", md_change_pval = "md_change",
-                  user_pval_adj = "user_es_adj")
+                  slope_md_pval = "slope_md", user_pval_adj = "user_es_adj")
   # (the p-value of an entered value is read for a ratio or a risk difference only)
   up_type <- .utype_eff("user_es_original_measure_adj", "adj")$type
   for (pc in names(ratio_p)) {
@@ -7178,6 +7184,12 @@
     }
   }
 
+  # The rows with a difference in slope (R/internal_flags_slope.R), under the measures it gives
+  if (n > 0L && (is.na(.m_req) || .m_req %in% c(.change_t_measures(), "or"))) {
+    f_sl <- .flag_slope_rows(x, .m_req, row_issues)
+    for (i in which(lengths(f_sl) > 0L)) row_issues[[i]] <- c(row_issues[[i]], f_sl[[i]])
+  }
+
   # V24's quantiles out of order, set to missing once every check has read them
   for (b in .v24_blank) for (cc in b$cols) x[[cc]][b$i] <- NA_real_
 
@@ -10589,7 +10601,10 @@
     # with skewed or heavy-tailed ones (audit/2026-11-25-mann-whitney/mesure_02_flags.txt). They are
     # left out as a represented value is (`xr` below), and no value the user entered takes one of
     # them as its twin. E5 reads them apart, where the test is significant.
-    rk <- rts %in% .mann_whitney_routes()
+    # So are the routes of a difference in slope: it is a slope over all the visits times the length
+    # of the period, on the baseline SD, and is read against the changes of the means by its own
+    # check (.flag_slope_rows()), which names the duration and the unit of time (2026-12-31).
+    rk <- rts %in% c(.mann_whitney_routes(), .slope_routes())
     # the pooled versions of the mean-change routes (yA-01), of the change plan
     ps <- .is_pooled_label(rts)
     des[ps] <- TRUE
@@ -14081,6 +14096,9 @@
     r_hi_row <- suppressWarnings(pmax(r_e_row, r_n_row, na.rm = TRUE))
     on_r <- iu_f %in% pp2_routes | (iu_f %in% chg2_routes & !(eff_method %in% "morris_dz"))
     r_floor <- ifelse(on_r, r_hi_row, NA_real_)
+    # the SE of a slope over several visits carries the correlation between them, which no column
+    # gives: the floor is read at a correlation of 0.95
+    r_floor[iu_f %in% .slope_routes()] <- 0.95
     on_pp2 <- which(iu_f %in% pp2_routes)
     if (length(on_pp2)) {
       # the SDs the route of the row reads, of its own kind of dispersion (1 SD, 2 SE, 3 CI: the

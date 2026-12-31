@@ -441,7 +441,11 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   cols_change_d = c("reverse_md_change", "md_change", "md_change_se",
                     "md_change_ci_lo", "md_change_ci_up", "md_change_pval",
                     "reverse_cohen_d_change", "cohen_d_change",
-                    "reverse_hedges_g_change", "hedges_g_change", "cohen_d_change_type")
+                    "reverse_hedges_g_change", "hedges_g_change", "cohen_d_change_type",
+                    # the group by time coefficient of a mixed model in which time is a number
+                    # (R/es_from_SLOPE.R)
+                    "reverse_slope_md", "slope_md", "slope_md_se", "slope_md_ci_lo", "slope_md_ci_up",
+                    "slope_md_t", "slope_md_pval", "slope_duration")
   inf_change_d = c(
   "whether the direction of the effect size generated from the difference of the mean changes should be flipped - logical",
   "difference between the mean changes (post minus pre) of the two groups, exposed minus non-exposed, often reported as the group by time interaction of a mixed model (not a difference at the end of the study, which goes in md) - numeric",
@@ -453,7 +457,15 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "Cohen's d comparing the mean changes (post minus pre) of the two groups, as reported by the study (not a d at the end of the study, which goes in cohen_d, nor a within-group d, which goes in paired_d_exp) - numeric",
   "whether the direction of the effect size generated from the Hedges' g of the changes should be flipped - logical",
   "Hedges' g comparing the mean changes of the two groups, as reported by the study (small-sample correction on n_exp + n_nexp - 2 degrees of freedom) - numeric",
-  "standard deviation that standardizes the d or g of the changes: 'change_score' (SD of the change scores) or 'raw_score' (baseline, follow-up, average or pooled SD of the raw scores, or d_rm); required, a value without it gives no effect size - character")
+  "standard deviation that standardizes the d or g of the changes: 'change_score' (SD of the change scores) or 'raw_score' (baseline, follow-up, average or pooled SD of the raw scores, or d_rm); required, a value without it gives no effect size - character",
+  "whether the direction of the effect size generated from the difference in slope should be flipped - logical",
+  "difference in slope between the two groups, exposed minus non-exposed, in points per unit of time: the group by time coefficient of a mixed model in which time is a number (not a difference between the whole changes, which goes in md_change); the baseline SDs go in mean_pre_sd_exp and mean_pre_sd_nexp - numeric",
+  "standard error of the difference in slope - numeric",
+  "lower bound of the 95% CI of the difference in slope - numeric",
+  "upper bound of the 95% CI of the difference in slope - numeric",
+  "t (or z) statistic of the difference in slope - numeric",
+  "two-tailed p-value of the difference in slope - numeric",
+  "length of the period in the unit of time of the slope: 36 for a slope per month over 36 months, 3 for a slope per visit over four visits; required, a slope without it gives no effect size - numeric")
 
   # The z, U and p-value of a Mann-Whitney test of two groups, and the z of such a test on the
   # changes of the two groups (R/es_from_MANN_WHITNEY.R). No mean difference comes from them, so
@@ -1470,6 +1482,32 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
       2:7] <- c("Hedges' g comparing the mean changes of two independent groups, with the type of its standardizer",
                 "Two groups: Cohen's d or Hedges' g of the changes. https://metaconvert.org/input.html",
                 "es_from_hedges_g_change()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+
+  # the difference between the two groups in slope (group by time coefficient of a mixed model)
+  dat[dat$hierarch_name == "slope_md_se",
+      2:7] <- c("Difference in slope between two independent groups (group by time coefficient of a mixed model), its standard error, the length of the period and the baseline standard deviations",
+                "Two groups: difference in slope. https://metaconvert.org/input.html",
+                "es_from_slope_md_se()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "slope_md_ci",
+      2:7] <- c("Difference in slope between two independent groups (group by time coefficient of a mixed model), its 95% confidence interval, the length of the period and the baseline standard deviations",
+                "Two groups: difference in slope. https://metaconvert.org/input.html",
+                "es_from_slope_md_ci()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "slope_md_t",
+      2:7] <- c("Difference in slope between two independent groups (group by time coefficient of a mixed model), its t statistic, the length of the period and the baseline standard deviations",
+                "Two groups: difference in slope. https://metaconvert.org/input.html",
+                "es_from_slope_md_t()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "slope_md_pval",
+      2:7] <- c("Difference in slope between two independent groups (group by time coefficient of a mixed model), its p-value, the length of the period and the baseline standard deviations",
+                "Two groups: difference in slope. https://metaconvert.org/input.html",
+                "es_from_slope_md_pval()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 

@@ -1,11 +1,11 @@
 # metaConvert (development version)
-- Checked each group's change statistic and the SE of an entered d or g
-- Checked an ANCOVA's F, adjusted difference and direction against the means of its row
+- Checked change statistics, ANCOVA results, and the SE of an entered d or g
 - Named adjusted statistics lacking cov_outcome_r, which cov_ancova_f or cov_ancova_t can now give
 - Added inputs for adjusted results with unadjusted SDs, and for ordered categories (see es_from_ordinal_counts())
 - Added flag_options outcome_id, which finds a line copied between two outcomes of one study
 - Flagged a baseline mean and SD repeated at the end point unless chance explains it
 - Added user_pval_adj (adjusted p-value), ci_level (level of the CIs), etasq_change (interaction partial eta squared)
+- Added slope_md and slope_duration: the difference in slope of a mixed model over its period
 
 # metaConvert 2.0.3
 - Fewer false alarms on correct pre/post rows, and new checks of mean changes and SDs

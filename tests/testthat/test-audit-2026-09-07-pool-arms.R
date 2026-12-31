@@ -138,6 +138,8 @@ test_that("every registered un-suffixed input is either recomputed, a setting, o
                 "n_cat_improved",
                 # the level of the row's confidence intervals (2026-12-31)
                 "ci_level",
+                # the length of the period of a slope, the same for both arms (2026-12-31)
+                "slope_duration",
                 # the instrument and the possible range of its score (2026-11-03): the
                 # same for both arms, read by the checks only
                 "instrument", "score_min_possible", "score_max_possible")

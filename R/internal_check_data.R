@@ -107,6 +107,10 @@
     "md_change_pval",
     "reverse_cohen_d_change", "cohen_d_change", "reverse_hedges_g_change", "hedges_g_change",
     "cohen_d_change_type",
+    # the difference between the two groups in slope, with its dispersion and the length of the
+    # period (R/es_from_SLOPE.R)
+    "reverse_slope_md", "slope_md", "slope_md_se", "slope_md_ci_lo", "slope_md_ci_up", "slope_md_t",
+    "slope_md_pval", "slope_duration",
     # the z, U and p-value of a Mann-Whitney test of two groups, and the z, U and p-value of such
     # a test on their changes (R/es_from_MANN_WHITNEY.R)
     "reverse_mann_whitney_z", "mann_whitney_z",

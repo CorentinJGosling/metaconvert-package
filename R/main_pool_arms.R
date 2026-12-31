@@ -619,6 +619,8 @@ pool_arms <- function(x,
     # the difference of the mean changes of the two groups, and a d or g of their changes
     "md_change", "md_change_se", "md_change_ci_lo", "md_change_ci_up", "md_change_pval",
     "cohen_d_change", "hedges_g_change",
+    # the difference of the two groups in slope
+    "slope_md", "slope_md_se", "slope_md_ci_lo", "slope_md_ci_up", "slope_md_t", "slope_md_pval",
     # the statistics of a Mann-Whitney test of the two groups
     "mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change",
     "mann_whitney_u_change", "mann_whitney_pval_change",
@@ -2689,6 +2691,8 @@ pool_arms <- function(x,
     # (and so does the dispersion of the difference of the mean changes, which is kept itself as
     # md is: md_change, and a d of the changes, do not contain n)
     "md_change_se", "md_change_ci_lo", "md_change_ci_up", "md_change_pval",
+    # (and that of the difference in slope)
+    "slope_md_se", "slope_md_ci_lo", "slope_md_ci_up", "slope_md_t", "slope_md_pval",
     # (and a Mann-Whitney statistic: its z, U and p-value depend on the two group sizes)
     "mann_whitney_z", "mann_whitney_u", "mann_whitney_pval", "mann_whitney_z_change",
     "mann_whitney_u_change", "mann_whitney_pval_change",
