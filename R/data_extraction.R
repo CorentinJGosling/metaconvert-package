@@ -420,7 +420,8 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   cols_change_t = c("reverse_student_t_change", "student_t_change",
                     "reverse_student_t_change_pval", "student_t_change_pval",
                     "reverse_anova_f_change", "anova_f_change",
-                    "reverse_anova_f_change_pval", "anova_f_change_pval")
+                    "reverse_anova_f_change_pval", "anova_f_change_pval",
+                    "reverse_etasq_change", "etasq_change")
   inf_change_t = c(
   "whether the direction of the effect size generated from the Student's t-test of the changes should be flipped - logical",
   "Student's t-test value comparing the mean changes (post minus pre) of the two groups, with equal variances (not the t-test of the post-test means, which goes in student_t, nor a paired t-test of one group) - numeric",
@@ -429,7 +430,9 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
   "whether the direction of the effect size generated from the group by time interaction F should be flipped - logical",
   "F-test value of the group by time interaction of a mixed ANOVA with two groups and two time points (not the F of the main effect of the group or of the time) - numeric",
   "whether the direction of the effect size generated from the p-value of the group by time interaction F should be flipped - logical",
-  "p-value of the group by time interaction of a mixed ANOVA with two groups and two time points - numeric")
+  "p-value of the group by time interaction of a mixed ANOVA with two groups and two time points - numeric",
+  "whether the direction of the effect size generated from the partial eta-squared of the group by time interaction should be flipped - logical",
+  "partial eta-squared of the group by time interaction of a mixed ANOVA with two groups and two time points (not the eta-squared of a comparison at one time point, which goes in etasq or etasq_adj) - numeric")
 
   # The difference of the mean changes of the two groups with its dispersion, and a d or g that
   # compares their changes with its standardizer (R/es_from_CHANGE_D.R). The routes also read
@@ -1429,6 +1432,12 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
       2:7] <- c("p-value of the group by time interaction of a mixed ANOVA (two groups, two time points)",
                 "Two groups: t or F comparing the changes. https://metaconvert.org/input.html",
                 "es_from_anova_f_change_pval()",
+                "D+G+MD", "OR+R+Z",
+                "Non-adjusted")
+  dat[dat$hierarch_name == "etasq_change",
+      2:7] <- c("Partial eta-squared of the group by time interaction of a mixed ANOVA (two groups, two time points)",
+                "Two groups: t or F comparing the changes. https://metaconvert.org/input.html",
+                "es_from_etasq_change()",
                 "D+G+MD", "OR+R+Z",
                 "Non-adjusted")
 

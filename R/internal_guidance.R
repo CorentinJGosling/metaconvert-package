@@ -197,6 +197,11 @@
       shared   = c("n_exp", "n_nexp"),
       optional = c("mean_change_exp", "mean_change_nexp")
     ),
+    etasq_change = list(
+      specific = c("etasq_change"),
+      shared   = c("n_exp", "n_nexp"),
+      optional = c("mean_change_exp", "mean_change_nexp")
+    ),
     # The difference of the mean changes of the two groups with its dispersion: its md and
     # standard error are those of the md routes, so under md and mdw the standard error needs no
     # group size (as md_se, hE-03); the d, g, correlations and OR need both
@@ -759,6 +764,7 @@
     anova_f_change         = "Group by time interaction F of a mixed ANOVA",
     student_t_change_pval  = "Two-group t of the mean changes, p-value",
     anova_f_change_pval    = "Group by time interaction F of a mixed ANOVA, p-value",
+    etasq_change           = "Partial eta squared of the group by time interaction",
     md_change_se           = "Difference of the mean changes + its SE",
     md_change_ci           = "Difference of the mean changes + its 95% CI",
     md_change_pval         = "Difference of the mean changes + its p-value",
@@ -3430,6 +3436,7 @@
     paired_f_pval_exp = .0002, paired_f_pval_nexp = .28, paired_d_exp = .67, paired_d_nexp = .15,
     paired_g_exp = .66, paired_g_nexp = .15, paired_d_type = "change_score",
     student_t_change = 2.45, student_t_change_pval = .016, anova_f_change = 6, anova_f_change_pval = .016,
+    etasq_change = .058,
     # the difference of the mean changes and the d of the changes of the same two groups of 40 and 60
     md_change = 1.5, md_change_se = .612, md_change_ci_lo = .285, md_change_ci_up = 2.715,
     md_change_pval = .016, cohen_d_change = .5, hedges_g_change = .5,

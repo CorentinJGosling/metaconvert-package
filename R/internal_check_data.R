@@ -100,6 +100,7 @@
     "reverse_student_t_change_pval", "student_t_change_pval",
     "reverse_anova_f_change", "anova_f_change",
     "reverse_anova_f_change_pval", "anova_f_change_pval",
+    "reverse_etasq_change", "etasq_change",
     # the difference of the mean changes of the two groups with its dispersion, and a d or g that
     # compares their changes with its standardizer (R/es_from_CHANGE_D.R)
     "reverse_md_change", "md_change", "md_change_se", "md_change_ci_lo", "md_change_ci_up",

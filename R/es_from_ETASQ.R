@@ -34,7 +34,8 @@
 #' computed here from it would be too large.
 #'
 #' Use the group means and SDs instead, and for an ANCOVA use [es_from_etasq_adj()] with the
-#' partial form.
+#' partial form. The partial eta-squared of a group by time interaction goes in
+#' [es_from_etasq_change()].
 #'
 #' @return
 #' A data frame with one row per input value. Each measure listed below has four columns

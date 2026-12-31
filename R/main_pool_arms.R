@@ -615,7 +615,7 @@ pool_arms <- function(x,
     "student_t", "student_t_pval", "anova_f", "anova_f_pval", "etasq", "etasq_adj",
     "pt_bis_r", "pt_bis_r_pval",
     # the t or F that compares the changes of the two groups
-    "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+    "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval", "etasq_change",
     # the difference of the mean changes of the two groups, and a d or g of their changes
     "md_change", "md_change_se", "md_change_ci_lo", "md_change_ci_up", "md_change_pval",
     "cohen_d_change", "hedges_g_change",
@@ -2685,7 +2685,7 @@ pool_arms <- function(x,
     "md_se", "md_ci_lo", "md_ci_up", "md_pval",
     "student_t", "student_t_pval", "anova_f", "anova_f_pval", "pt_bis_r_pval",
     # (the t or F that compares the changes of the two groups reads both group sizes too)
-    "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+    "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval", "etasq_change",
     # (and so does the dispersion of the difference of the mean changes, which is kept itself as
     # md is: md_change, and a d of the changes, do not contain n)
     "md_change_se", "md_change_ci_lo", "md_change_ci_up", "md_change_pval",

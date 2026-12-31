@@ -55,6 +55,7 @@ design <- function(r, s_e = 10, s_n = 12, ne = 30, nn = 34) {
       student_t_change_pval = c(mc, list(student_t_change_pval = p)),
       anova_f_change = c(mc, list(anova_f_change = t^2)),
       anova_f_change_pval = c(mc, list(anova_f_change_pval = p)),
+      etasq_change = c(mc, list(etasq_change = t^2 / (t^2 + ne + nn - 2))),
       md_change_se = list(md_change = md, md_change_se = se_md),
       md_change_ci = list(md_change = md, md_change_ci_lo = md - qt_ * se_md, md_change_ci_up = md + qt_ * se_md),
       md_change_pval = list(md_change = md, md_change_pval = p),
@@ -67,7 +68,8 @@ fn_of <- c(means_sd_pre_post = "es_from_means_sd_pre_post", means_se_pre_post = 
            mean_change_se = "es_from_mean_change_se", mean_change_ci = "es_from_mean_change_ci",
            mean_change_pval = "es_from_mean_change_pval", student_t_change = "es_from_student_t_change",
            student_t_change_pval = "es_from_student_t_change_pval", anova_f_change = "es_from_anova_f_change",
-           anova_f_change_pval = "es_from_anova_f_change_pval", md_change_se = "es_from_md_change_se",
+           anova_f_change_pval = "es_from_anova_f_change_pval", etasq_change = "es_from_etasq_change",
+           md_change_se = "es_from_md_change_se",
            md_change_ci = "es_from_md_change_ci", md_change_pval = "es_from_md_change_pval",
            cohen_d_change = "es_from_cohen_d_change", cohen_d_change_raw = "es_from_cohen_d_change",
            hedges_g_change = "es_from_hedges_g_change")

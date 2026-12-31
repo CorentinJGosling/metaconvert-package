@@ -907,7 +907,7 @@
     # metric with the two correlations under "cooper". Statistics of the comparison, without
     # a group suffix: .r_consuming_arms() counts them for both groups.
     "student_t_change", "student_t_change_pval",
-    "anova_f_change", "anova_f_change_pval",
+    "anova_f_change", "anova_f_change_pval", "etasq_change",
     # the z of a Mann-Whitney test of the changes, read as the t of the changes it gives
     # (es_from_mann_whitney_z_change()), and its U and p-value (2026-12-01)
     "mann_whitney_z_change", "mann_whitney_u_change", "mann_whitney_pval_change",
@@ -948,7 +948,7 @@
     # Psychometric counts
     "n_items", "n_measurements",
     # Statistics & other
-    "anova_f", "chisq", "etasq", "etasq_adj",
+    "anova_f", "chisq", "etasq", "etasq_adj", "etasq_change",
     "time_exp", "time_nexp", "baseline_rate",
     # F statistics and counts that were missing here: a negative value reached sqrt()
     # or a df expression with no flag (AUDIT-2026-09-07)
@@ -2138,7 +2138,7 @@
   # already caught by the non-negative-column check above. A large but valid
   # eta-squared that implies a huge SMD is surfaced downstream by the
   # post-computation Large-SMD check, so no separate plausibility tier is added here.
-  for (col in c("etasq", "etasq_adj")) {
+  for (col in c("etasq", "etasq_adj", "etasq_change")) {
     if (!col %in% colnames(x)) next
     vals <- x[[col]]
     bad <- which(!is.na(vals) & vals >= 1)

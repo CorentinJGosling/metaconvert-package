@@ -22,16 +22,16 @@
 # This file holds its own helpers on purpose: internal_guards.R and
 # internal_multiple_formulas.R are in the provenance of the simulation aggregates.
 
-#' The four routes of this file, as their rows' info_used
+#' The five routes of this file, as their rows' info_used
 #'
 #' Read by the checks that need to know that a route pools one SD of the change whatever
 #' pool_sd says (the note on the pooled standardizer, E14 under morris_dz).
 #' @noRd
 .change_t_routes <- function() {
-  c("student_t_change", "anova_f_change", "student_t_change_pval", "anova_f_change_pval")
+  c("student_t_change", "anova_f_change", "student_t_change_pval", "anova_f_change_pval", "etasq_change")
 }
 
-#' The measures the four routes give, as convert_df() stores them (the columns of their
+#' The measures the five routes give, as convert_df() stores them (the columns of their
 #' output: d, g, the correlations and the log odds ratio from .es_from_d(), and md)
 #'
 #' Read by convert_df() to show the warning and the flag of a sign contradiction only where
@@ -705,5 +705,137 @@ es_from_anova_f_change_pval <- function(anova_f_change_pval, n_exp, n_nexp,
     smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
     reverse = if (missing(reverse_anova_f_change_pval)) NULL else reverse_anova_f_change_pval,
     info = "anova_f_change_pval", stat_col = "anova_f_change_pval"
+  )
+}
+
+#' Convert the partial eta squared of the group by time interaction of a mixed ANOVA
+#'
+#' @param etasq_change Partial eta squared of the group by time interaction of a mixed ANOVA
+#'   with two groups and two time points. The eta squared of a comparison at one time point
+#'   goes in [es_from_etasq()] or [es_from_etasq_adj()]
+#' @param n_exp Number of participants in the exposed group
+#' @param n_nexp Number of participants in the non-exposed group
+#' @param mean_change_exp Mean change of the exposed group, when the study reports it (see
+#'   Details)
+#' @param mean_change_nexp Mean change of the non-exposed group, when the study reports it
+#' @param r_pre_post_exp Correlation between the baseline and follow-up scores of the
+#'   exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is 0.8
+#'   when missing
+#' @param r_pre_post_nexp Correlation between the baseline and follow-up scores of the
+#'   non-exposed group, used only by `"cooper"` (the default, also called `"morris_drm"`). It is
+#'   0.8 when missing
+#' @param smd_to_cor Formula that converts a standardized mean difference into a
+#'   correlation. `"viechtbauer"` (the default) gives a biserial correlation and
+#'   `"lipsey_cooper"` a point-biserial correlation (see [es_from_cohen_d()])
+#' @param smd_var Formula of the sampling variance of a standardized mean difference,
+#'   `"borenstein"` (the default) or `"hedges_olkin"` (also `"viechtbauer"`)
+#'
+#'   It changes the standard error of Cohen's d, Hedges' g and the odds ratio converted from
+#'   them, but not that of the correlations. The change is about 10% when the SD that
+#'   standardizes the difference comes from 10 participants, and less than 2% from 50
+#' @param pre_post_to_smd Formula that standardizes the change, `"cooper"` (the default) or
+#'   `"morris_dz"`. `"cooper"`, also called `"morris_drm"`, uses the pre-post correlation,
+#'   and `"morris_dz"` divides by the SD of the change without it (see
+#'   [es_from_student_t_change()])
+#' @param reverse_etasq_change If `TRUE`, the direction of the effect sizes is reversed
+#'
+#' @details
+#' The function converts the partial eta squared into the F of the interaction, then computes
+#' the effect sizes as [es_from_anova_f_change()]
+#' \deqn{df = n\_exp + n\_nexp - 2}
+#' \deqn{anova\_f\_change = \frac{etasq\_change * df}{1 - etasq\_change}}
+#'
+#' This inverts the identity \eqn{\eta_p^2 = F / (F + df)} of an F with one numerator degree
+#' of freedom. The function cannot detect the eta squared of a design with three or more
+#' groups or time points.
+#'
+#' Enter the F itself in [es_from_anova_f_change()] when the study prints it. An eta squared
+#' is printed with fewer significant digits: .047 stands for any F from 6.10 to 6.23 with 125
+#' degrees of freedom, and .01 for any F from 0.63 to 1.90.
+#'
+#' A generalized eta squared, or an eta squared computed on the total sum of squares, is
+#' smaller than the partial one and gives an effect size that is too small.
+#'
+#' ## Direction of the effect
+#' An eta squared has no sign. When the two mean changes are entered and
+#' differ, the effect sizes take the sign of their difference, and they are positive
+#' otherwise.
+#'
+#' `reverse_etasq_change` then reverses every effect size. Without the mean changes it is
+#' the only source of direction.
+#'
+#' The standardizers, the single SD pooled across the two groups and the mean difference
+#' are described in [es_from_student_t_change()].
+#'
+#' @references
+#' Huck, S. W., & McLean, R. A. (1975). Using a repeated measures ANOVA to analyze the data from a pretest-posttest design: A potentially confusing task. Psychological Bulletin, 82(4), 511-518. https://doi.org/10.1037/h0076767
+#'
+#' Morris, S. B., & DeShon, R. P. (2002). Combining effect size estimates in meta-analysis with repeated measures and independent-groups designs. Psychological Methods, 7(1), 105-125. https://doi.org/10.1037/1082-989X.7.1.105
+#'
+#' @return
+#' A data frame with one row per input value. Each measure listed below has four columns
+#' for the estimate, its standard error (`_se`) and the bounds of its 95% confidence
+#' interval (`_ci_lo`, `_ci_up`).
+#'
+#' Ratio measures are on the log scale, such as `logor`. The column `info_used` says which
+#' input was used.
+#'
+#' \tabular{ll}{
+#'  \code{natural effect size measure} \tab MD + D + G\cr
+#'  \tab \cr
+#'  \code{converted effect size measure} \tab OR + R + Z \cr
+#'  \tab \cr
+#'  \code{required input data} \tab See 'Two groups: t or F comparing the changes'\cr
+#'  \tab https://metaconvert.org/input.html\cr
+#'  \tab \cr
+#' }
+#'
+#' @export es_from_etasq_change
+#'
+#' @md
+#'
+#' @examples
+#' es_from_etasq_change(
+#'   etasq_change = 0.098, n_exp = 30, n_nexp = 34,
+#'   mean_change_exp = -6.1, mean_change_nexp = -2.4
+#' )
+es_from_etasq_change <- function(etasq_change, n_exp, n_nexp,
+                                 mean_change_exp, mean_change_nexp,
+                                 r_pre_post_exp, r_pre_post_nexp,
+                                 smd_to_cor = "viechtbauer", smd_var = "borenstein",
+                                 pre_post_to_smd = "cooper",
+                                 reverse_etasq_change) {
+  # an input given as text or as a factor stops the call, inputs of length 0 give a table of
+  # 0 rows (lot 4 of 2.0.2)
+  if (.numeric_inputs(c("etasq_change", "n_exp", "n_nexp", "mean_change_exp", "mean_change_nexp", "r_pre_post_exp",
+                        "r_pre_post_nexp"), environment(), "es_from_etasq_change")) {
+    return(.route_empty(sys.function(), environment()))
+  }
+  # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
+  if (!missing(n_exp)) n_exp <- .size_or_na(n_exp)
+  if (!missing(n_nexp)) n_nexp <- .size_or_na(n_nexp)
+  # every per-row argument recycled first (audit 2026-11-02b MAIN-02)
+  .recycle_present_args(c("etasq_change", "n_exp", "n_nexp", "mean_change_exp",
+                          "mean_change_nexp", "r_pre_post_exp", "r_pre_post_nexp",
+                          "smd_to_cor", "smd_var", "pre_post_to_smd",
+                          "reverse_etasq_change"),
+                        environment(), "es_from_etasq_change")
+  pre_post_to_smd <- .validate_change_t_method(pre_post_to_smd, "es_from_etasq_change")
+  # an eta squared is at least 0 and below 1
+  eta <- .etasq_or_na(suppressWarnings(as.numeric(etasq_change)))
+  df <- if (missing(n_exp) || missing(n_nexp)) rep(NA_real_, length(eta)) else n_exp + n_nexp - 2
+  f_stat <- ifelse(is.finite(df) & df > 0, eta * df / (1 - eta), NA_real_)
+
+  .change_t_worker(
+    t = sqrt(f_stat), signed = FALSE,
+    n_exp = if (missing(n_exp)) NULL else n_exp,
+    n_nexp = if (missing(n_nexp)) NULL else n_nexp,
+    mean_change_exp = if (missing(mean_change_exp)) NULL else mean_change_exp,
+    mean_change_nexp = if (missing(mean_change_nexp)) NULL else mean_change_nexp,
+    r_pre_post_exp = if (missing(r_pre_post_exp)) NULL else r_pre_post_exp,
+    r_pre_post_nexp = if (missing(r_pre_post_nexp)) NULL else r_pre_post_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse = if (missing(reverse_etasq_change)) NULL else reverse_etasq_change,
+    info = "etasq_change", stat_col = "etasq_change"
   )
 }

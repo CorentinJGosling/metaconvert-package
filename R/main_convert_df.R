@@ -276,7 +276,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 97 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 98 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -1773,7 +1773,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
       "paired_t_pval_exp", "paired_t_pval_nexp",
       "paired_f_pval_exp", "paired_f_pval_nexp",
       # the t or F that compares the changes of the two groups carries no pre/post SDs either
-      "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval",
+      "student_t_change", "student_t_change_pval", "anova_f_change", "anova_f_change_pval", "etasq_change",
       # nor the difference of the mean changes, nor a d or g comparing the changes
       "md_change", "cohen_d_change", "hedges_g_change",
       # nor the z, U or p-value of a Mann-Whitney test of the changes
@@ -2160,6 +2160,14 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
 
     smd_to_cor = smd_to_cor, reverse_anova_f_change_pval = reverse_anova_f_change_pval,
+    pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
+  ))
+  es_etasq_change <- with(x, es_from_etasq_change(
+    etasq_change = etasq_change, n_exp = n_exp, n_nexp = n_nexp,
+    mean_change_exp = mean_change_exp, mean_change_nexp = mean_change_nexp,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+
+    smd_to_cor = smd_to_cor, reverse_etasq_change = reverse_etasq_change,
     pre_post_to_smd = pre_post_to_smd_restricted, smd_var = smd_var
   ))
   # The difference of the mean changes of the two groups with its standard error, its 95% CI or
@@ -2870,12 +2878,13 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                            es_paired_f_pval = es_paired_f_pval)
 
   # The t and F that compare the changes of the two groups, in the order of anova_list_L11
-  # (t, F, then the p-values). The list goes at the end of SMD_paired, so a row that had an
+  # (t, F, the p-values, then the eta squared). The list goes at the end of SMD_paired, so a row that had an
   # estimate before these routes existed keeps exactly that one.
   change_t_list_L33 = list(es_student_t_change = es_student_t_change,
                            es_anova_f_change = es_anova_f_change,
                            es_student_t_change_pval = es_student_t_change_pval,
-                           es_anova_f_change_pval = es_anova_f_change_pval)
+                           es_anova_f_change_pval = es_anova_f_change_pval,
+                           es_etasq_change = es_etasq_change)
 
   # The difference of the mean changes of the two groups (its standard error, its CI, its
   # p-value), then a d or g that compares their changes: after the t and F of the changes, a d
@@ -3242,7 +3251,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     es_paired_f_pval, es_ancova_t_pval, es_ancova_f, es_ancova_f_pval, es_etasq_adj,
     # the F and the two p-values of a comparison of changes (their sign comes from the two
     # mean changes when the row gives them, from the reverse_* column alone otherwise)
-    es_anova_f_change, es_student_t_change_pval, es_anova_f_change_pval
+    es_anova_f_change, es_student_t_change_pval, es_anova_f_change_pval, es_etasq_change
   )
   warning_reverse = FALSE
   for (i in seq_along(df_sq_list)) {
@@ -3283,7 +3292,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    97
+    98
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you triggered a bug, please contact corentin.gosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))

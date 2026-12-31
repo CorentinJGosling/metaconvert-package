@@ -374,7 +374,7 @@ one of them is not used (a pre-post correlation that differs between studies goe
 
 \subsection{Hierarchy}{
 
-Up to 97 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 98 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 

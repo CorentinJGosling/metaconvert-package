@@ -592,13 +592,13 @@
 .two_group_change_stats <- function(x, idx, n_e, n_n, D_pp, D_pp_pad) {
   n <- length(idx)
   num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]])))[idx] else rep(NA_real_, n)
-  stat <- c("md_se", "md_ci", "t", "f", "d", "g", "md_p", "t_p", "f_p")
+  stat <- c("md_se", "md_ci", "t", "f", "d", "g", "md_p", "t_p", "f_p", "eta")
   col <- c("md_change_se", "md_change_ci_lo", "student_t_change", "anova_f_change", "cohen_d_change",
-           "hedges_g_change", "md_change_pval", "student_t_change_pval", "anova_f_change_pval")
+           "hedges_g_change", "md_change_pval", "student_t_change_pval", "anova_f_change_pval", "etasq_change")
   label <- c("the SE of the difference of the changes", "the confidence interval of the difference of the changes",
              "the t of the changes", "the F of the changes", "the d of the changes", "the g of the changes",
              "the p-value of the difference of the changes", "the p-value of the t of the changes",
-             "the p-value of the F of the changes")
+             "the p-value of the F of the changes", "the eta squared of the interaction")
   K <- length(stat)
   mk <- function(v = NA_real_) matrix(v, nrow = n, ncol = K, dimnames = list(NULL, stat))
   out <- list(stat = stat, col = col, label = label, present = mk(FALSE), sdc = mk(), sdc_lo = mk(),
@@ -667,6 +667,11 @@
   from_p("md_p", num("md_change_pval"), mdc, .print_pad_vec(mdc), ok_md)
   from_p("t_p", num("student_t_change_pval"), D, D_pad, ok_D)
   from_p("f_p", num("anova_f_change_pval"), D, D_pad, ok_D)
+  # a partial eta squared of the interaction: F = eta (N - 2) / (1 - eta)
+  eta <- num("etasq_change"); eta <- ifelse(eta >= 0 & eta < 1, eta, NA); eta_pad <- .print_pad_vec(eta)
+  t_eta <- function(e) sqrt(pmax(e, 0) * df / (1 - e))
+  from_t("eta", t_eta(eta), t_eta(eta - eta_pad), ifelse(eta + eta_pad < 1, t_eta(pmin(eta + eta_pad, 1)), Inf), D, D_pad,
+         ok_D)
   out
 }
 

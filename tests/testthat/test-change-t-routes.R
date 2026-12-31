@@ -105,7 +105,9 @@ test_that("the F, the p-value of the t and the p-value of the F give the |d| and
       student_t_change_pval = es_from_student_t_change_pval(D$p, D$ne, D$nn, pre_post_to_smd = pp,
                                                             r_pre_post_exp = 0.6, r_pre_post_nexp = 0.7),
       anova_f_change_pval = es_from_anova_f_change_pval(D$pf, D$ne, D$nn, pre_post_to_smd = pp,
-                                                        r_pre_post_exp = 0.6, r_pre_post_nexp = 0.7))
+                                                        r_pre_post_exp = 0.6, r_pre_post_nexp = 0.7),
+      etasq_change = es_from_etasq_change(D$f / (D$f + D$ne + D$nn - 2), D$ne, D$nn, pre_post_to_smd = pp,
+                                          r_pre_post_exp = 0.6, r_pre_post_nexp = 0.7))
     for (nm in names(alt)) {
       a <- alt[[nm]]
       expect_identical(as.character(a$info_used), nm)
@@ -207,7 +209,7 @@ test_that("r, z and the log odds ratio are those of the d, and smd_var does not 
                                 smd_to_cor = "lipsey_cooper")$r, tolerance = 1e-10)
 })
 
-# the four routes: their function, the name of their statistic and of their reverse flag, and a
+# the five routes: their function, the name of their statistic and of their reverse flag, and a
 # value of the statistic that describes one comparison (t = -2.6 at 30 and 34)
 .ct_routes <- list(
   student_t_change = list(stat = "student_t_change", value = -2.6),
@@ -215,7 +217,8 @@ test_that("r, z and the log odds ratio are those of the d, and smd_var does not 
   student_t_change_pval = list(stat = "student_t_change_pval",
                                value = 2 * stats::pt(2.6, 62, lower.tail = FALSE)),
   anova_f_change_pval = list(stat = "anova_f_change_pval",
-                             value = 2 * stats::pt(2.6, 62, lower.tail = FALSE)))
+                             value = 2 * stats::pt(2.6, 62, lower.tail = FALSE)),
+  etasq_change = list(stat = "etasq_change", value = 6.76 / (6.76 + 62)))
 # (called by its name, as a user calls it: the error of a size given as text names the route)
 .ct_call <- function(rt, ..., reverse = NULL, value = rt$value) {
   a <- c(stats::setNames(list(value), rt$stat), list(...))
@@ -434,6 +437,6 @@ test_that("the routes take no pool_sd and no n_sample, refuse a baseline standar
     est <- names(o)[paste0(names(o), "_se") %in% names(o)]
     expect_setequal(.change_t_measures(), est)
   }
-  # the four are exported
+  # the five are exported
   expect_true(all(paste0("es_from_", names(.ct_routes)) %in% getNamespaceExports("metaConvert")))
 })

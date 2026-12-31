@@ -60,6 +60,8 @@ test_that("yC-01: a direction flag given as text is read as convert_df() reads i
          r = "reverse_anova_f_change"),
     list(fn = "es_from_anova_f_change_pval", a = list(anova_f_change_pval = .014, n_exp = 20, n_nexp = 22),
          r = "reverse_anova_f_change_pval"),
+    list(fn = "es_from_etasq_change", a = list(etasq_change = .06, n_exp = 20, n_nexp = 22),
+         r = "reverse_etasq_change"),
     list(fn = "es_from_mann_whitney_z", a = list(mann_whitney_z = 2.4, n_exp = 40, n_nexp = 60),
          r = "reverse_mann_whitney_z"),
     list(fn = "es_from_mann_whitney_u", a = list(mann_whitney_u = 1541, n_exp = 40, n_nexp = 60),

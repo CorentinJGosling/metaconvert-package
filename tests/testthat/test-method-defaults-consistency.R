@@ -180,9 +180,10 @@ test_that("the justified divergences are exactly the pre_post_to_smd family", {
   # their statistic to the mean-change route and take its two standardizers, and so does the z of
   # a Mann-Whitney test of the changes (2026-11-29), which hands the t it gives to them
   expect_gte(nrow(d), 18L)
+  # (and the eta squared of the group by time interaction, 2026-12-31, read as its F)
   # (and the d, g and mean difference of the changes and the U and p-value of a Mann-Whitney test
   # of the changes, 2026-12-01, which hand their value to the t of the changes too)
-  expect_true(all(grepl(paste0("mean_change|paired|^es_from_(student_t|anova_f|cohen_d|hedges_g)_change|",
+  expect_true(all(grepl(paste0("mean_change|paired|^es_from_(student_t|anova_f|etasq|cohen_d|hedges_g)_change|",
                                "^es_from_md_change_(se|ci|pval)$|^es_from_mann_whitney_(z|u|pval)_change$"), d$fn)))
 })
 

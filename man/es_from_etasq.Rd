@@ -74,7 +74,8 @@ degrees of freedom and is defined on the residual SD of that model, so the effec
 computed here from it would be too large.
 
 Use the group means and SDs instead, and for an ANCOVA use \code{\link[=es_from_etasq_adj]{es_from_etasq_adj()}} with the
-partial form.
+partial form. The partial eta-squared of a group by time interaction goes in
+\code{\link[=es_from_etasq_change]{es_from_etasq_change()}}.
 }
 }
 \examples{

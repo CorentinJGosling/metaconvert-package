@@ -48,11 +48,11 @@ test_that("convert_df() reads the d and the g of the changes under d, g, r, z an
 
 test_that("the hierarchy: after the t and F of the changes and the md of the changes, no selection moves", {
   r <- .dp_q(convert_df(.dp_two(), measure = "g", verbose = FALSE))
-  expect_length(r, 97L)
+  expect_length(r, 98L)
   ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
   k <- match(c("student_t_change", "anova_f_change", "student_t_change_pval", "anova_f_change_pval",
-               "md_change_se", "md_change_ci", "md_change_pval", "cohen_d_change", "hedges_g_change"), ord)
-  expect_identical(k, k[1] + 0:8)
+               "etasq_change", "md_change_se", "md_change_ci", "md_change_pval", "cohen_d_change", "hedges_g_change"), ord)
+  expect_identical(k, k[1] + 0:9)
   # a row with another route keeps its estimate: the mean changes with their SDs, the t of the changes
   rows <- data.frame(study_id = c("a", "b"), n_exp = 30, n_nexp = 34,
                      mean_change_exp = c(-6.1, NA), mean_change_nexp = c(-2.4, NA),
