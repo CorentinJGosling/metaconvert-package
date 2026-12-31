@@ -2646,7 +2646,9 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     # the audit of 2026-11-07): it needs the covariate-outcome correlation and the count
     cov_outcome_r = x$cov_outcome_r, n_cov_ancova = x$n_cov_ancova,
     n_measurements = x$n_measurements, icc_type = x$icc_type,
-    reverse_user_es_adj = x$reverse_user_es_adj
+    reverse_user_es_adj = x$reverse_user_es_adj,
+    # the p-value of an adjusted ratio or risk difference printed without its SE or CI
+    user_pval_adj = x$user_pval_adj
   )
   # survival
   es_cases_time <- with(x, es_from_cases_time(

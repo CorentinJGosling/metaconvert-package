@@ -529,7 +529,8 @@
     user_input_adj = list(
       specific = c("user_es_adj"),
       shared   = c("user_es_original_measure_adj"),
-      shared_any = list("user_se_adj", c("user_ci_lo_adj", "user_ci_up_adj"))
+      # (the p-value: a ratio or a risk difference only, .row_required_columns())
+      shared_any = list("user_se_adj", c("user_ci_lo_adj", "user_ci_up_adj"), "user_pval_adj")
     ),
 
     # irr
@@ -2059,7 +2060,7 @@
           # a user column of that scope entered, or entered and set to missing by the
           # input checks (their messages quote it)
           u_any <- function(s) {
-            cols <- paste0(c("user_es_", "user_se_", "user_ci_lo_", "user_ci_up_"), s)
+            cols <- paste0(c("user_es_", "user_se_", "user_ci_lo_", "user_ci_up_", "user_pval_"), s)
             any(vapply(cols, function(nm) {
               v <- row_data[[nm]]
               !is.null(v) && length(v) == 1 && !is.na(v)
@@ -2087,6 +2088,8 @@
         # the measure an entered value is read as: its label, or the measure requested
         # when the label is empty (the documented passthrough)
         t_eff <- if (lab_set) u_typ$type else measure
+        # (the p-value of an adjusted ratio or risk difference gives a variance too)
+        has_var <- has_var || (u("user_pval_") && t_eff %in% .user_pval_types)
         cols_i <- .row_required_columns(method_cols, row_data, measure,
                                         if (has_u && !lab_set) t_eff else u_typ$type,
                                         icc_drop = icc_drop, sfx = sfx)
@@ -2684,7 +2687,10 @@
     paste0("the value in 'user_es_", sfx, "' (no type entered, read as '", .guidance_measure_label(type),
            "', the measure requested)")
   Who <- paste0(toupper(substr(who, 1, 1)), substring(who, 2))
-  no_var <- paste0(Who, " has neither a usable standard error nor a usable confidence interval")
+  # the p-value of an adjusted ratio or risk difference gives its standard error (2026-12-31)
+  p_read <- identical(sfx, "adj") && type %in% .user_pval_types
+  no_var <- paste0(Who, if (p_read) " has no usable standard error, confidence interval or p-value" else
+    " has neither a usable standard error nor a usable confidence interval")
   cols_txt <- function(x) {
     cs <- if (length(x) != 1 || is.na(x) || !nzchar(x)) character(0) else
       trimws(strsplit(x, "+", fixed = TRUE)[[1]])
@@ -2695,8 +2701,9 @@
   unreach <- paste0("The value entered as '", if (lab_set) raw_lab else .guidance_measure_label(type),
                     "' cannot be converted to '", .guidance_measure_label(measure), "' (see ?es_from_user_",
                     sfx, " for the conversions available)")
-  se_cols <- paste0("the standard error ('user_se_", sfx, "') or the interval ('user_ci_lo_", sfx,
-                    "' + 'user_ci_up_", sfx, "') the study reports")
+  se_cols <- paste0("the standard error ('user_se_", sfx, "')", if (p_read) ", " else " or ",
+                    "the interval ('user_ci_lo_", sfx, "' + 'user_ci_up_", sfx, "')",
+                    if (p_read) " or the p-value ('user_pval_adj')" else "", " the study reports")
   q_cov <- num("n_cov_ancova")
   smd <- type %in% c("d", "g", "md", "dw", "gw", "mdw")
   # a value without a variance (Q6) also gets an estimate from the standard error or the
@@ -3211,6 +3218,13 @@
   # z, the one its sample size gives (decision Q6 of the audit of 2026-11-07, mB-01): the
   # sizes are then a source of the variance like the SE or the interval, and a row with
   # them is not asked for an SE. An empty label is read as the measure requested.
+  # the p-value of an adjusted value gives a standard error for a ratio or a risk difference
+  # only (.user_pval_types): it is not offered on another type
+  if ("user_input_adj" %in% names(method_cols) &&
+      !((if (is.na(user_type)) measure else user_type) %in% .user_pval_types)) {
+    method_cols$user_input_adj$shared_any <- Filter(function(s) !identical(s, "user_pval_adj"),
+                                                    method_cols$user_input_adj$shared_any)
+  }
   u_shared_any <- function(sets) {
     for (m in intersect(c("user_input_crude", "user_input_adj"), names(method_cols))) {
       method_cols[[m]]$shared_any <<- c(method_cols[[m]]$shared_any, sets)

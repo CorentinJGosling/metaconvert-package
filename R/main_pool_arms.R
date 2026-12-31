@@ -601,7 +601,7 @@ pool_arms <- function(x,
   c(
     # user-entered effect sizes
     "user_es_crude", "user_se_crude", "user_ci_lo_crude", "user_ci_up_crude",
-    "user_es_adj", "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj",
+    "user_es_adj", "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj", "user_pval_adj",
     # SMD
     "cohen_d", "hedges_g", "cohen_d_adj",
     # regression
@@ -2630,7 +2630,7 @@ pool_arms <- function(x,
   # kept, and convert_df() rebuilds their uncertainty from the divided n.
   n_dependent <- c(
     "user_se_crude", "user_ci_lo_crude", "user_ci_up_crude",
-    "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj",
+    "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj", "user_pval_adj",
     "linreg_t", "linreg_b_se", "linreg_b_ci_lo", "linreg_b_ci_up", "linreg_b_pval", "logreg_t",
     "md_se", "md_ci_lo", "md_ci_up", "md_pval",
     "student_t", "student_t_pval", "anova_f", "anova_f_pval", "pt_bis_r_pval",

@@ -144,6 +144,7 @@
     "user_se_adj",
     "user_ci_lo_adj",
     "user_ci_up_adj",
+    "user_pval_adj",
     "reverse_user_es_adj",
     "cohen_d_adj",
     "etasq_adj", "reverse_etasq_adj",

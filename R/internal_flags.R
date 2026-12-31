@@ -1127,6 +1127,7 @@
     list(col = "or_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "md_pval",               lo = 0, up = 1, label = "p-value"),
     list(col = "ancova_md_pval",        lo = 0, up = 1, label = "p-value"),
+    list(col = "user_pval_adj",         lo = 0, up = 1, label = "p-value"),
     list(col = "pt_bis_r_pval",         lo = 0, up = 1, label = "p-value"),
     # Baseline risk must be a proportion (0-1), not a percentage
     list(col = "baseline_risk",          lo = 0, up = 1, label = "baseline risk (proportion)"),
@@ -2084,13 +2085,17 @@
   ratio_p <- list(md_pval = "md", ancova_md_pval = "ancova_md", rd_pval = "rd",
                   or_pval = c("or", "logor"), rr_pval = c("rr", "logrr"),
                   linreg_b_pval = "linreg_b", mean_change_pval_exp = "mean_change_exp",
-                  mean_change_pval_nexp = "mean_change_nexp", md_change_pval = "md_change")
+                  mean_change_pval_nexp = "mean_change_nexp", md_change_pval = "md_change",
+                  user_pval_adj = "user_es_adj")
+  # (the p-value of an entered value is read for a ratio or a risk difference only)
+  up_type <- .utype_eff("user_es_original_measure_adj", "adj")$type
   for (pc in names(ratio_p)) {
     if (!pc %in% colnames(x)) next
     est_cols <- intersect(ratio_p[[pc]], colnames(x))
     if (!length(est_cols)) next
     has_est <- Reduce(`|`, lapply(est_cols, function(cc) is.finite(suppressWarnings(as.numeric(x[[cc]])))))
     pv <- suppressWarnings(as.numeric(x[[pc]]))
+    if (identical(pc, "user_pval_adj")) has_est <- has_est & up_type %in% .user_pval_types
     bad <- which(!is.na(pv) & pv == 1 & has_est)
     for (i in bad) {
       row_issues[[i]] <- c(row_issues[[i]], sprintf(paste0(
@@ -2100,6 +2105,24 @@
         pc, if (correct_inputs) ", set to missing" else ""))
     }
     if (correct_inputs && length(bad) > 0) x[[pc]][bad] <- NA_real_
+  }
+
+  # The p-value of an adjusted value of another type is not read (2026-12-31): said where the row
+  # has no standard error or interval, so that the p goes in the column of its own statistic
+  if (all(c("user_pval_adj", "user_es_adj") %in% colnames(x)) &&
+      !(length(measure) && isTRUE(measure[1] %in% .no_adj_user))) {
+    ucell <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(x[[nm]])) else rep(NA_real_, n)
+    use <- ucell("user_se_adj")
+    has_v <- (is.finite(use) & use > 0) | (is.finite(ucell("user_ci_lo_adj")) & is.finite(ucell("user_ci_up_adj")))
+    for (i in which(is.finite(ucell("user_pval_adj")) & is.finite(ucell("user_es_adj")) & !has_v &
+                      !is.na(up_type) & !up_type %in% .user_pval_types)) {
+      row_issues[[i]] <- c(row_issues[[i]], paste0(
+        "[INFO] 'user_pval_adj' is not read for a value entered as '", up_type[i], "': a p-value gives the ",
+        "standard error of an adjusted or, rr, irr, hr or rd only",
+        if (up_type[i] %in% "md") ". The p-value of an adjusted mean difference goes in 'ancova_md_pval'" else
+          if (up_type[i] %in% c("d", "g")) paste0(". The p-value of an ANCOVA goes in 'ancova_t_pval' or ",
+                                                  "'ancova_f_pval'") else ""))
+    }
   }
 
   # V32: eta-squared must lie in [0, 1). A value >= 1 makes the Cohen's d conversion
@@ -10048,10 +10071,13 @@
 #' p-value columns (.route_pval_cols()) hold a value .pval_is_bound() reads as a bound.
 #' @param rows the routes of each row (a list of NULL or list(routes, ...))
 #' @param raw_data,idx the input data and the row of raw_data for each element of `rows`
+#' @param user_p per row, whether the p-value of the adjusted value the user entered gave its
+#'   standard error (the record of the user route, source "entered_pval")
 #' @return a list of character vectors, one per row
 #' @noRd
-.rows_pval_bound <- function(rows, raw_data, idx) {
+.rows_pval_bound <- function(rows, raw_data, idx, user_p = FALSE) {
   cache <- list()
+  user_p <- rep_len(user_p %in% TRUE, length(rows))
   lapply(seq_along(rows), function(i) {
     rr <- rows[[i]]
     if (is.null(rr) || is.na(idx[i])) return(character(0))
@@ -10064,6 +10090,10 @@
       if (!length(pc)) next
       p <- vapply(pc, function(cl) suppressWarnings(as.numeric(as.character(raw_data[[cl]][idx[i]]))), numeric(1))
       if (any(.pval_is_bound(p) %in% TRUE)) res <- c(res, u)
+    }
+    if (user_p[i] && "user_input_adj" %in% rr$routes &&
+        isTRUE(.pval_is_bound(suppressWarnings(as.numeric(raw_data$user_pval_adj[idx[i]]))))) {
+      res <- c(res, "user_input_adj")
     }
     res
   })
@@ -10139,22 +10169,27 @@
 #' @param info_used the route of each row
 #' @param raw_data,idx the input data and the row of raw_data for each element of info_used
 #' @param measure,eff_method,pool_sd the measure, the standardizer of each row, pool_sd
+#' @param user_p per row, whether the p-value of the adjusted value the user entered gave its
+#'   standard error (see .rows_pval_bound()): such a row is read as those of a p-value route
 #' @return list of character vectors (one per row)
 #' @noRd
-.flag_pval_bound <- function(info_used, raw_data, idx, measure, eff_method, pool_sd) {
+.flag_pval_bound <- function(info_used, raw_data, idx, measure, eff_method, pool_sd, user_p = FALSE) {
   n <- length(info_used)
   out <- vector("list", n)
   for (i in seq_len(n)) out[[i]] <- character(0)
   if (!n || is.null(raw_data)) return(out)
   iu <- as.character(info_used)
   fmt_p <- function(v) format(v, scientific = FALSE, drop0trailing = TRUE, trim = TRUE)
-  for (u in unique(iu[!is.na(iu) & grepl("pval", iu, fixed = TRUE)])) {
-    f <- .route_function(u)
+  user_p <- rep_len(user_p %in% TRUE, n)
+  p_row <- grepl("pval", iu, fixed = TRUE) | (iu %in% "user_input_adj" & user_p)
+  for (u in unique(iu[!is.na(iu) & p_row])) {
+    user_u <- identical(u, "user_input_adj")
+    f <- if (user_u) es_from_user_adj else .route_function(u)
     if (is.null(f)) next
     fm <- names(formals(f))
-    pcols <- .route_pval_cols(u, colnames(raw_data))
+    pcols <- if (user_u) intersect("user_pval_adj", colnames(raw_data)) else .route_pval_cols(u, colnames(raw_data))
     if (!length(pcols)) next
-    for (i in which(iu %in% u & !is.na(idx))) {
+    for (i in which(iu %in% u & p_row & !is.na(idx))) {
       p <- vapply(pcols, function(cl) suppressWarnings(as.numeric(as.character(raw_data[[cl]][idx[i]]))),
                   numeric(1))
       bnd <- pcols[.pval_is_bound(p)]
@@ -10164,6 +10199,7 @@
       names(args) <- cols
       if ("pre_post_to_smd" %in% fm) args$pre_post_to_smd <- rep_len(eff_method, n)[i]
       if ("pool_sd" %in% fm) args$pool_sd <- isTRUE(pool_sd)
+      if (user_u) args$user_es_target_measure_adj <- measure
       a1 <- args
       for (cl in bnd) a1[[cl]] <- p[[cl]] / 10
       ev <- function(a) {
@@ -11295,7 +11331,8 @@
                                         n_arms = NULL,
                                         e14 = NULL,
                                         e14_notes = NULL,
-                                        table_empty = NULL, std_split = NULL) {
+                                        table_empty = NULL, std_split = NULL,
+                                        user_p = NULL) {
   n <- length(n_estimations)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -11482,6 +11519,7 @@
       se_ratio <- max(min_se[i], max_se[i]) / min(min_se[i], max_se[i])
       wider <- if (min_se[i] >= max_se[i]) mi else ma
       pval_bound <- grepl("pval", wider, fixed = TRUE) ||
+        (identical(wider, "user_input_adj") && !is.null(user_p) && length(user_p) >= i && isTRUE(user_p[i])) ||
         (identical(wider, "or") &&
            !(!is.null(or_table_known) && length(or_table_known) >= i && isTRUE(or_table_known[i])))
       # the table of each route of the pair: the cells of the row for a 2x2 route, the record of
@@ -13584,6 +13622,11 @@
     key_u <- paste(user_no_se$row[est_u], user_no_se$scope[est_u], sep = "\r")
     route_ci_row <- !is.na(scope_u) & paste(res$row_id, scope_u, sep = "\r") %in% key_u
   }
+  # The rows whose adjusted user value took its standard error from its p-value (2026-12-31): the
+  # checks that set a p-value printed as a bound apart read them as a p-value route
+  user_p_row <- if (is.data.frame(user_no_se) && all(c("row", "scope", "source") %in% names(user_no_se))) {
+    res$row_id %in% user_no_se$row[user_no_se$source %in% "entered_pval" & user_no_se$scope %in% "adjusted"]
+  } else rep(FALSE, n)
   # The quantile each interval was built with (interface I-A6 of the second round of the
   # broad audit of 59f8bb0): a native route's from .generate_df() (.ci_crit<suffix>), a user
   # value's from the record of the user route (its ci_crit column, NA where the interval is
@@ -15429,7 +15472,7 @@
     se_base14 <- sqrt(va14 + vb14)
     df_base14 <- (va14 + vb14)^2 / (va14^2 / (nb_e14 - 1) + vb14^2 / (nb_n14 - 1))
     e14_res <- .e14_rows(measure, exp, rows14, e_min_info, e_max_info,
-                         pval_bnd = .rows_pval_bound(rows14, raw_data, row_idx_map),
+                         pval_bnd = .rows_pval_bound(rows14, raw_data, row_idx_map, user_p = user_p_row),
                          se_base = se_base14, df_base = df_base14,
                          md_terms = .md_print_terms(rows14, raw_data, row_idx_map),
                          suppressWarnings(as.numeric(n_exp_vec)), suppressWarnings(as.numeric(n_nexp_vec)),
@@ -15530,6 +15573,7 @@
                                      change_d_r_free = eff_method %in% "morris_dz" &
                                        cd_type_row %in% "change_score",
                                      within_handled = within_handled,
+                                     user_p = user_p_row,
                                      zero_cell = .b5_zero2x2,
                                      # the table a phi or chi-square route rebuilt (I-G1, eF-06)
                                      table_empty = if (is.null(table_empty_cell)) NULL else
@@ -15700,7 +15744,7 @@
   }
   # a p-value the route of the row reads that is as often a bound as a value (fE-06)
   f_pbound <- if (is.null(info_used)) vector("list", n) else
-    .flag_pval_bound(info_used, raw_data, row_idx_map, measure, eff_method, pool_sd)
+    .flag_pval_bound(info_used, raw_data, row_idx_map, measure, eff_method, pool_sd, user_p = user_p_row)
   # the standard errors of an entered effect and of the route whose change-score d it is
   if (any(p_n %in% 2)) {
     f_p <- .flag_internal_consistency(

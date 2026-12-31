@@ -753,6 +753,30 @@
   orig_entered %in% c("or", "rr", "irr", "hr") & !is.na(user_es) & user_es <= 0
 }
 
+# The types whose p-value gives a standard error ('user_pval_adj', 2026-12-31): the ratios on
+# either scale and the risk difference, whose test is a normal one, as or_pval, rr_pval and
+# rd_pval read it. The p-value of an adjusted mean difference is that of 'ancova_md_pval'
+# (Student's t, with the covariates in its degrees of freedom), and those of an ANCOVA have
+# their own columns.
+.user_pval_types <- c("or", "logor", "rr", "logrr", "irr", "logirr", "hr", "loghr", "rd")
+
+# The standard error of a value printed with its p-value alone: |x / z|, x on the scale of the
+# test (the logarithm of a ratio), z the normal quantile of the two-sided p. Read only where
+# the row has no usable standard error or interval (se_val missing), and where p can be
+# inverted (.pval_or_na(): not 0, nor 1 or more).
+# @return list(read = the rows whose p gives the standard error, se)
+.user_pval_se <- function(type, es_val, se_val, pval) {
+  p <- .pval_or_na(pval)
+  on <- type %in% .user_pval_types & !is.na(es_val) & is.na(se_val) & !is.na(p)
+  natural <- type %in% c("or", "rr", "irr", "hr")
+  on <- on & !(natural & !is.na(es_val) & es_val <= 0)
+  x <- es_val
+  x[on & natural] <- log(es_val[on & natural])
+  se <- rep(NA_real_, length(es_val))
+  se[on] <- .positive_or_na(abs(x[on] / qnorm(p[on] / 2, lower.tail = FALSE)))
+  list(read = !is.na(se), se = se)
+}
+
 # The interval a passthrough row hands back: the one entered when both bounds are given
 # and apart, otherwise the Wald interval of the standard error the row is read with (NA
 # without one). A zero-width interval, read as no variance, was rebuilt so (audit 2026-11-07,
@@ -1147,7 +1171,7 @@
 # record: none restates the route's conditions.
 .user_record <- function(res, target, suffix, typ, orig_type, has_known_type, entered, has_var,
                          se_entered, refused, dom, why, fit_ref, q6, ci_crit = NULL,
-                         br_entered = NULL) {
+                         br_entered = NULL, se_from_p = NULL) {
   rows <- which(entered)
   if (!length(rows)) return(.user_no_se_empty())
   len <- length(entered)
@@ -1222,7 +1246,9 @@
   out <- data.frame(row = as.integer(rows), scope = if (identical(suffix, "adj")) "adjusted" else "crude",
                     type = type[rows], blank = typ$blank[rows] %in% TRUE, estimate = est[rows],
                     source = ifelse(est[rows] & has_var[rows],
-                                    ifelse(se_entered[rows], "entered_se", "entered_ci"), NA_character_),
+                                    ifelse(se_entered[rows], "entered_se",
+                                           ifelse(rows %in% which(se_from_p %in% TRUE), "entered_pval", "entered_ci")),
+                                    NA_character_),
                     reason = ifelse(est[rows], NA_character_, reason[rows]),
                     needs = ifelse(est[rows], NA_character_, needs[rows]),
                     has_var = has_var[rows], df = as.numeric(why$df[rows]), stringsAsFactors = FALSE)
@@ -3113,8 +3139,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' Convert an adjusted effect size reported by a study
 #'
 #' @description
-#' Takes an adjusted effect size reported by a study, with its standard error or its 95% CI,
-#' and converts it into other measures where it can.
+#' Takes an adjusted effect size reported by a study, with its standard error, its 95% CI or
+#' (for a ratio or a risk difference) its p-value, and converts it into other measures where
+#' it can.
 #'
 #' @param user_es_original_measure_adj Type of the adjusted effect size entered (see
 #'   Details)
@@ -3185,6 +3212,9 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #'   accepted)
 #' @param reverse_user_es_adj `TRUE` for an adjusted value printed in the other direction
 #'   (see `reverse_user_es_crude` in [es_from_user_crude()])
+#' @param user_pval_adj Two-sided p-value of the adjusted effect size, used only for or, rr,
+#'   irr, hr (or their logarithms) and rd entered without a usable standard error or 95% CI
+#'   (see Details)
 #'
 #' @details
 #' The type of the value is handled as in [es_from_user_crude()]. Each type gives the same
@@ -3207,6 +3237,20 @@ es_from_user_crude <- function(user_es_original_measure_crude,
 #' \deqn{SD = \frac{user\_se\_adj / \sqrt{1/n\_exp + 1/n\_nexp}}{\sqrt{1 - cov\_outcome\_r^2}}}
 #'
 #' Without `cov_outcome_r` the md is kept but gives no d, g, r, z or logor
+#'
+#' ## Ratio or risk difference printed with its p-value alone
+#'
+#' The p-value gives the standard error as in [es_from_or_pval()], [es_from_rr_pval()] and
+#' [es_from_rd_pval()]. With \eqn{z} the normal quantile of `1 - user_pval_adj / 2`,
+#' \deqn{SE = \left|\frac{\log(ratio)}{z}\right| \quad or \quad SE = \left|\frac{rd}{z}\right|}
+#'
+#' The p-value is treated as exact. When the study prints a bound such as p < 0.001, the
+#' standard error is too large, and [summary.metaConvert()] says so in the flags of a
+#' p-value at a usual threshold.
+#'
+#' A standard error or a 95% CI entered beside the p-value is used first. The p-value of
+#' another adjusted statistic has its own column, such as `ancova_md_pval` for an adjusted
+#' mean difference.
 #'
 #' ## Value without a standard error
 #'
@@ -3285,13 +3329,13 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                               cov_outcome_r, n_cov_ancova,
                               n_measurements, icc_type,
                               measure, user_es_measure_adj,
-                              reverse_user_es_adj) {
+                              reverse_user_es_adj, user_pval_adj) {
   # an input given as text or as a factor stops the call, inputs of length 0 give a table of
   # 0 rows (lot 4 of 2.0.2)
   if (.numeric_inputs(c("user_es_adj", "user_se_adj", "user_ci_lo_adj", "user_ci_up_adj", "n_exp", "n_nexp",
                         "n_sample", "n_cases", "n_controls", "baseline_risk", "small_margin_prop", "sd_iv",
                         "unit_increase_iv", "cov_outcome_r", "n_cov_ancova",
-                        "n_measurements"), environment(), "es_from_user_adj")) {
+                        "n_measurements", "user_pval_adj"), environment(), "es_from_user_adj")) {
     return(.route_empty(sys.function(), environment()))
   }
   # a group of 0 or fewer participants is missing (Q-P2-1, audit of 2026-11-06)
@@ -3325,6 +3369,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   if (missing(user_se_adj)) user_se_adj <- rep(NA_real_, len)
   if (missing(user_ci_lo_adj)) user_ci_lo_adj <- rep(NA_real_, len)
   if (missing(user_ci_up_adj)) user_ci_up_adj <- rep(NA_real_, len)
+  if (missing(user_pval_adj)) user_pval_adj <- rep(NA_real_, len)
   if (missing(n_exp)) n_exp <- rep(NA_real_, len)
   if (missing(n_nexp)) n_nexp <- rep(NA_real_, len)
   if (missing(n_sample)) n_sample <- rep(NA_real_, len)
@@ -3361,7 +3406,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
                    user_ci_lo_adj, user_ci_up_adj, n_exp, n_nexp, n_sample,
                    n_cases, n_controls, baseline_risk, small_margin_prop,
                    sd_iv, unit_increase_iv, unit_type, cov_outcome_r, n_cov_ancova,
-                   n_measurements, icc_type, reverse_user_es_adj)
+                   n_measurements, icc_type, reverse_user_es_adj, user_pval_adj)
   .a <- .recycle_rows(list(
     user_es_original_measure_adj = user_es_original_measure_adj,
     user_es_adj = user_es_adj, user_se_adj = user_se_adj,
@@ -3373,7 +3418,7 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     unit_increase_iv = unit_increase_iv, unit_type = unit_type,
     cov_outcome_r = cov_outcome_r, n_cov_ancova = n_cov_ancova,
     n_measurements = n_measurements, icc_type = icc_type,
-    reverse_user_es_adj = reverse_user_es_adj), n_row, "es_from_user_adj")
+    reverse_user_es_adj = reverse_user_es_adj, user_pval_adj = user_pval_adj), n_row, "es_from_user_adj")
   list2env(.a, environment())
   len <- n_row
   # a group larger than n_sample gives no estimate (tB-03, .arm_above_total(), internal_guards.R)
@@ -3540,6 +3585,11 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   # A zero-width interval (lo == up) gave se = 0, an infinite weight that summary()
   # selected; no variance can be read from it (audit 2026-10-07)
   se_val[!is.na(se_val) & se_val <= 0] <- NA_real_
+  # The p-value of an adjusted ratio or risk difference printed without a standard error or an
+  # interval (2026-12-31), read as or_pval, rr_pval and rd_pval are (.user_pval_se())
+  pse <- .user_pval_se(ifelse(typ$blank %in% TRUE, target, orig_type), es_val, se_val, user_pval_adj)
+  se_from_p <- pse$read
+  se_val[se_from_p] <- pse$se[se_from_p]
   # A value with an empty label is a value of the measure requested (the passthrough). Under
   # d, g, r or z, one without a usable standard error or interval is read as that measure
   # typed, so that it takes the standard error a typed value takes (Q6 of 2026-11-07, the
@@ -3685,7 +3735,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
     converted <- withCallingHandlers(.mcv_remap_rows(.with_fit_rec(
       .fit_slot_of(es_type),
       .fit_rec_user(orig_entered[idx], user_es_adj[idx], user_ci_lo_adj[idx],
-                    user_ci_up_adj[idx], user_se_adj[idx], rev = rev_in[idx]),
+                    user_ci_up_adj[idx], user_se_adj[idx], rev = rev_in[idx],
+                    pval = ifelse(se_from_p, user_pval_adj, NA_real_)[idx]),
       .dispatch_user_conversion(
       original_type = es_type,
       es_val = es_conv[idx], se_val = se_conv[idx],
@@ -3788,7 +3839,8 @@ es_from_user_adj <- function(user_es_original_measure_adj,
   rec <- .user_record(
     res, target, "adj", typ, orig_type, has_known_type, entered, has_var,
     se_entered = !is.na(user_se_adj), refused = refused, dom = dom, why = why,
-    fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered)
+    fit_ref = fit_ref, q6 = nse$rec, ci_crit = ci_crit, br_entered = baseline_risk_entered,
+    se_from_p = se_from_p)
   rec <- .user_record_arm_above_total(rec, arm_big)
   attr(res, "user_no_se") <- .user_se_lifts(rec, "adj", target, function(k) {
     at <- function(v) if (length(v) == len) v[k] else v

@@ -37,7 +37,8 @@ es_from_user_adj(
   icc_type,
   measure,
   user_es_measure_adj,
-  reverse_user_es_adj
+  reverse_user_es_adj,
+  user_pval_adj
 )
 }
 \arguments{
@@ -142,6 +143,10 @@ accepted)}
 
 \item{reverse_user_es_adj}{\code{TRUE} for an adjusted value printed in the other direction
 (see \code{reverse_user_es_crude} in \code{\link[=es_from_user_crude]{es_from_user_crude()}})}
+
+\item{user_pval_adj}{Two-sided p-value of the adjusted effect size, used only for or, rr,
+irr, hr (or their logarithms) and rd entered without a usable standard error or 95\% CI
+(see Details)}
 }
 \value{
 A data frame with one row per input value. Each measure listed below has four columns
@@ -162,8 +167,9 @@ input was used.
 }
 }
 \description{
-Takes an adjusted effect size reported by a study, with its standard error or its 95\% CI,
-and converts it into other measures where it can.
+Takes an adjusted effect size reported by a study, with its standard error, its 95\% CI or
+(for a ratio or a risk difference) its p-value, and converts it into other measures where
+it can.
 }
 \details{
 The type of the value is handled as in \code{\link[=es_from_user_crude]{es_from_user_crude()}}. Each type gives the same
@@ -186,6 +192,21 @@ The standard error of an adjusted md gives the SD of the residuals of the model.
 \deqn{SD = \frac{user\_se\_adj / \sqrt{1/n\_exp + 1/n\_nexp}}{\sqrt{1 - cov\_outcome\_r^2}}}
 
 Without \code{cov_outcome_r} the md is kept but gives no d, g, r, z or logor
+}
+
+\subsection{Ratio or risk difference printed with its p-value alone}{
+
+The p-value gives the standard error as in \code{\link[=es_from_or_pval]{es_from_or_pval()}}, \code{\link[=es_from_rr_pval]{es_from_rr_pval()}} and
+\code{\link[=es_from_rd_pval]{es_from_rd_pval()}}. With \eqn{z} the normal quantile of \code{1 - user_pval_adj / 2},
+\deqn{SE = \left|\frac{\log(ratio)}{z}\right| \quad or \quad SE = \left|\frac{rd}{z}\right|}
+
+The p-value is treated as exact. When the study prints a bound such as p < 0.001, the
+standard error is too large, and \code{\link[=summary.metaConvert]{summary.metaConvert()}} says so in the flags of a
+p-value at a usual threshold.
+
+A standard error or a 95\% CI entered beside the p-value is used first. The p-value of
+another adjusted statistic has its own column, such as \code{ancova_md_pval} for an adjusted
+mean difference.
 }
 
 \subsection{Value without a standard error}{

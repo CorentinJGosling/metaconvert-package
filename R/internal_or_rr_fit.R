@@ -102,10 +102,12 @@
 
 # a user ratio as entered: on the log scale when typed as a log, its interval when both
 # bounds are given and apart, else its standard error (always on the log scale)
-.fit_rec_user <- function(entered, es, lo, up, se, rev = FALSE) {
+# (or its p-value, where that is what gave the standard error: `pval`, missing elsewhere)
+.fit_rec_user <- function(entered, es, lo, up, se, rev = FALSE, pval = NA_real_) {
   is_log <- entered %in% c("logor", "logrr")
-  has_ci <- is.finite(lo) & is.finite(up) & lo != up
-  .fit_rec(ifelse(has_ci, "ci", "se"), est = es, est_log = is_log,
+  has_p <- !is.na(rep_len(pval, length(es)))
+  has_ci <- is.finite(lo) & is.finite(up) & lo != up & !has_p
+  .fit_rec(ifelse(has_p, "pval", ifelse(has_ci, "ci", "se")), est = es, est_log = is_log, stat = pval,
            lo = ifelse(has_ci, lo, NA_real_), lo_log = is_log,
            up = ifelse(has_ci, up, NA_real_), up_log = is_log, se = se, rev = rev)
 }

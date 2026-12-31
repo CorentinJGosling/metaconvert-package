@@ -101,7 +101,9 @@ skip_on_cran()
       if (!identical(named, said)) bad$f <- c(bad$f, paste(tag, "| needs", rec$needs[k], "|", substr(gd, 1, 160)))
     }
     allowed <- c(if (!is.na(rec$needs[k])) trimws(strsplit(rec$needs[k], "+", fixed = TRUE)[[1]]),
-                 paste0(c("user_se_", "user_ci_lo_", "user_ci_up_"), sfx))
+                 paste0(c("user_se_", "user_ci_lo_", "user_ci_up_"), sfx),
+                 # the p-value of an adjusted ratio or risk difference gives its SE too (2026-12-31)
+                 if (sfx == "adj" && rec$type[k] %in% metaConvert:::.user_pval_types) "user_pval_adj")
     extra <- setdiff(.ug_asked(gd), allowed)
     if (length(extra)) bad$b <- c(bad$b, paste(tag, "| asks", paste(extra, collapse = ", "), "|",
                                                substr(gd, 1, 140)))

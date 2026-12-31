@@ -147,14 +147,16 @@ data_extraction_sheet <- function(measure = c("d", "g", "md", "dw", "gw", "mdw",
     "user_es_adj",
     "user_se_adj",
     "user_ci_lo_adj",
-    "user_ci_up_adj")
+    "user_ci_up_adj",
+    "user_pval_adj")
   inf_input_adjusted = c("TRUE to reverse the direction of the adjusted effect size entered and of its CI: its sign changes (a ratio becomes 1/x, a proportion 1 - p), and a reliability coefficient or an SEM is left as entered - logical",
                       "type of adjusted ES provided: d, g, or, logor, rr, logrr, r, z, rd, etc. - character",
                       "target ES of the conversion, read by es_from_user_adj() only: convert_df() uses its 'measure' argument - character",
                       "value of the adjusted effect size: an or, rr, irr or hr on its natural scale; a risk difference as control risk minus exposed risk (a protective effect is positive), the reverse of most software (set 'reverse_user_es_adj' to TRUE for a risk difference printed the other way) - numeric",
                       "standard error of the adjusted effect size; for an or, rr, irr or hr, the standard error of its logarithm - numeric",
                       "adjusted lower bound of the 95% CI of the effect size measure - numeric",
-                      "adjusted upper bound of the 95% CI of the effect size measure - numeric")
+                      "adjusted upper bound of the 95% CI of the effect size measure - numeric",
+                      "two-sided p-value of the adjusted effect size, used for an or, rr, irr, hr or rd printed without its standard error and its 95% CI - numeric")
 
   cols_means_post = c(
     # means post
@@ -1218,7 +1220,7 @@ see_input_data <- function(measure = c("all", "d", "g", "md", "or", "rr", "nnt",
                 "N/A",
                 "Non-adjusted")
   dat[dat$hierarch_name == "user_input_adj",
-      2:7] <- c("Adjusted effect size measure indicated by the user",
+      2:7] <- c("Adjusted effect size measure indicated by the user (with its SE, its 95% CI or, for a ratio or a risk difference, its p-value)",
                 "Adjusted: User's input. https://metaconvert.org/input.html",
                 "es_from_user_adj()",
                 "Any adjusted effect size measure", "N/A",
