@@ -99,7 +99,9 @@ test_that("Q-C6-1: a covariate count passed as NA reads as 0, like an omitted on
     ancova_md_pval = 0.001, ancova_mean_exp = 25, ancova_mean_nexp = 21, ancova_mean_sd_exp = 5,
     ancova_mean_sd_nexp = 6, ancova_mean_se_exp = 1.1, ancova_mean_se_nexp = 1.3,
     ancova_mean_ci_lo_exp = 22.7, ancova_mean_ci_up_exp = 27.3, ancova_mean_ci_lo_nexp = 18.3,
-    ancova_mean_ci_up_nexp = 23.7, ancova_mean_sd_pooled = 5.5, mean_sd_pooled = 6, mean_sd_exp = 6,
+    ancova_mean_ci_up_nexp = 23.7, ancova_mean_pre_exp = 20, ancova_mean_pre_nexp = 20,
+    ancova_mean_pre_ci_lo_exp = 17.7, ancova_mean_pre_ci_up_exp = 22.3, ancova_mean_pre_ci_lo_nexp = 17.3,
+    ancova_mean_pre_ci_up_nexp = 22.7, ancova_mean_sd_pooled = 5.5, mean_sd_pooled = 6, mean_sd_exp = 6,
     mean_sd_nexp = 6.5, cohen_d_adj = 0.5,
     plot_ancova_mean_exp = 25, plot_ancova_mean_nexp = 21, plot_ancova_mean_sd_lo_exp = 20,
     plot_ancova_mean_sd_lo_nexp = 15, cov_outcome_r = 0.4, n_exp = 20, n_nexp = 22)

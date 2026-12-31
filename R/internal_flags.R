@@ -632,6 +632,7 @@
     se = c("mean_se_exp", "mean_se_nexp",
            "mean_change_se_exp", "mean_change_se_nexp",
            "ancova_mean_se_exp", "ancova_mean_se_nexp",
+           "ancova_mean_pre_se_exp", "ancova_mean_pre_se_nexp",
            # omega_se is the ONLY route by which an omega row gets a weight,
            # so a zero there silently removes the study.
            "omega_se",
@@ -916,7 +917,9 @@
     # the difference of the mean changes of the two groups and a d or g of their changes,
     # read as the t of the changes they give (R/es_from_CHANGE_D.R; a d or g counts only with
     # its cohen_d_change_type, .r_consuming_arms())
-    "md_change", "cohen_d_change", "hedges_g_change"
+    "md_change", "cohen_d_change", "hedges_g_change",
+    # the adjusted baseline means of a mixed model, for the change since them
+    "ancova_mean_pre_exp", "ancova_mean_pre_nexp"
   )
 }
 
@@ -943,7 +946,7 @@
     # SEs
     "mean_se_exp", "mean_se_nexp", "mean_pre_se_exp", "mean_pre_se_nexp",
     "mean_change_se_exp", "mean_change_se_nexp",
-    "ancova_mean_se_exp", "ancova_mean_se_nexp",
+    "ancova_mean_se_exp", "ancova_mean_se_nexp", "ancova_mean_pre_se_exp", "ancova_mean_pre_se_nexp",
     "md_se", "ancova_md_se", "logor_se", "logrr_se", "logirr_se", "md_change_se",
     "rd_se", "omega_se", "icc_se", "cronbach_alpha_se", "linreg_b_se",
     "user_se_crude", "user_se_adj",
@@ -995,6 +998,8 @@
     list(val = "mean_change_nexp", lo = "mean_change_ci_lo_nexp", up = "mean_change_ci_up_nexp", scale = "additive"),
     list(val = "ancova_mean_exp",  lo = "ancova_mean_ci_lo_exp",  up = "ancova_mean_ci_up_exp",  scale = "additive"),
     list(val = "ancova_mean_nexp", lo = "ancova_mean_ci_lo_nexp", up = "ancova_mean_ci_up_nexp", scale = "additive"),
+    list(val = "ancova_mean_pre_exp",  lo = "ancova_mean_pre_ci_lo_exp",  up = "ancova_mean_pre_ci_up_exp",  scale = "additive"),
+    list(val = "ancova_mean_pre_nexp",  lo = "ancova_mean_pre_ci_lo_nexp",  up = "ancova_mean_pre_ci_up_nexp",  scale = "additive"),
     # Mean differences (additive scale)
     list(val = "md",               lo = "md_ci_lo",               up = "md_ci_up",               scale = "additive"),
     list(val = "md_change",        lo = "md_change_ci_lo",        up = "md_change_ci_up",        scale = "additive"),
@@ -7182,6 +7187,9 @@
       fa <- .flag_ancova_rows(xa, ancova_opts)
       for (k in seq_along(on_a)) row_issues[[on_a[k]]] <- c(row_issues[[on_a[k]]], fa[[k]])
     }
+    # and the standard errors of the adjusted baseline means against the unadjusted baseline SDs
+    f_ap <- .flag_ancova_pre_se(x)
+    for (i in which(lengths(f_ap) > 0L)) row_issues[[i]] <- c(row_issues[[i]], f_ap[[i]])
   }
 
   # The rows with a difference in slope (R/internal_flags_slope.R), under the measures it gives
@@ -10308,7 +10316,9 @@
 .route_uses_r <- function(routes, r_free = FALSE, pd_r_free = FALSE, cd_r_free = FALSE) {
   prepost_means <- c("means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
                      "means_sd_pre_post_single_group", "means_se_pre_post_single_group",
-                     "means_ci_pre_post_single_group")
+                     "means_ci_pre_post_single_group",
+                     # and the adjusted means at both times, which go through es_from_means_sd_pre_post()
+                     .ancova_pre_post_routes())
   change <- c("mean_change_sd", "mean_change_se", "mean_change_ci", "mean_change_pval",
               "paired_t", "paired_t_pval", "paired_f", "paired_f_pval",
               "mean_change_sd_single_group", "mean_change_se_single_group",
@@ -10344,7 +10354,9 @@
     "paired_d", "paired_g",
     # the t or F that compares the changes of the two groups, the difference of their mean changes
     # and a d or g of their changes
-    .change_pooled_routes())
+    .change_pooled_routes(),
+    # the adjusted means at both times
+    .ancova_pre_post_routes())
 }
 
 #' The label of a mean-change route called again with one SD of the change pooled over the two
@@ -14088,7 +14100,9 @@
                      # changes and a d or g of the changes, read as the t they give)
                      .change_pooled_routes(),
                      # the z, U and p-value of a Mann-Whitney test of the changes, read as that t
-                     .mann_whitney_change_routes())
+                     .mann_whitney_change_routes(),
+                     # the adjusted means at both times
+                     .ancova_pre_post_routes())
     r_n_row <- if ("r_pre_post_nexp" %in% colnames(raw_data)) {
       suppressWarnings(as.numeric(raw_data$r_pre_post_nexp[row_idx_map]))
     } else rep(NA_real_, n)
@@ -16025,7 +16039,7 @@
       # a t or F that compares the changes of the two groups always pools one SD of the change, as
       # the difference of the mean changes, a d or g of the changes and the statistics of a
       # Mann-Whitney test of the changes read as that t
-      .change_pooled_routes(), .mann_whitney_change_routes()
+      .change_pooled_routes(), .mann_whitney_change_routes(), .ancova_pre_post_routes()
     )
     valid_idx <- which(!is.na(info_used) & nchar(info_used) > 0 & !is.na(es))
     # P25: under pool_sd = TRUE the per-arm fallback contradicts the user's explicit
@@ -16082,7 +16096,7 @@
   for (i in seq_len(n)) f_change_t_pool[[i]] <- character(0)
   if (isTRUE(opts$enable_cross_row) && measure %in% c("d", "g") &&
       !is.null(info_used) && !isTRUE(pool_sd)) {
-    pooled_only_methods <- c(.change_pooled_routes(), .mann_whitney_change_routes())
+    pooled_only_methods <- c(.change_pooled_routes(), .mann_whitney_change_routes(), .ancova_pre_post_routes())
     # the routes that standardize each group by its own SD under pool_sd = FALSE
     per_arm_methods <- c(
       "means_sd_pre_post", "means_se_pre_post", "means_ci_pre_post",
@@ -16108,6 +16122,8 @@
           "a mean difference of the changes with its standard error"
         } else if (info_used[i] %in% .change_d_routes()) {
           "a d or g comparing the two groups' changes"
+        } else if (info_used[i] %in% .ancova_pre_post_routes()) {
+          "a set of adjusted means with the standard errors of one model"
         } else "a t or F comparing the two groups' changes"
         f_change_t_pool[[i]] <- if (has_per_arm) {
           paste0(

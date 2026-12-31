@@ -485,6 +485,7 @@ pool_arms <- function(x,
       list(mean = paste0("mean_change_", s),  n = paste0("n_", s)),
       list(mean = paste0("plot_mean_", s),    n = paste0("n_", s)),
       list(mean = paste0("ancova_mean_", s),  n = paste0("n_", s)),
+      list(mean = paste0("ancova_mean_pre_", s),  n = paste0("n_", s)),
       list(mean = paste0("plot_ancova_mean_", s), n = paste0("n_", s))
     ),
 
@@ -512,6 +513,10 @@ pool_arms <- function(x,
            n = paste0("n_", s)),
       list(se = paste0("ancova_mean_se_", s),
            sd = paste0("ancova_mean_sd_", s),    # note: may not exist directly
+           n = paste0("n_", s)),
+      # (an adjusted baseline has no SD column)
+      list(se = paste0("ancova_mean_pre_se_", s),
+           sd = paste0("ancova_mean_pre_sd_", s),
            n = paste0("n_", s))
     ),
 
@@ -520,6 +525,7 @@ pool_arms <- function(x,
       paste0("mean_pre_ci_lo_", s), paste0("mean_pre_ci_up_", s),
       paste0("mean_change_ci_lo_", s), paste0("mean_change_ci_up_", s),
       paste0("ancova_mean_ci_lo_", s), paste0("ancova_mean_ci_up_", s),
+      paste0("ancova_mean_pre_ci_lo_", s), paste0("ancova_mean_pre_ci_up_", s),
       paste0("plot_mean_ci_lo_", s), paste0("plot_mean_ci_up_", s),
       paste0("plot_ancova_mean_ci_lo_", s), paste0("plot_ancova_mean_ci_up_", s)
     ),
@@ -659,7 +665,7 @@ pool_arms <- function(x,
     reverse_means_variability = fix(arm("mean_")),
     reverse_means_pre_post = fix(arm("mean_pre_")),
     reverse_mean_change = fix(arm("mean_change_")),
-    reverse_ancova_means = fix(arm("ancova_mean_")),
+    reverse_ancova_means = c(fix(arm("ancova_mean_")), fix(arm("ancova_mean_pre_"))),
     reverse_plot_means = fix(plot("plot_mean_")),
     reverse_plot_ancova_means = fix(plot("plot_ancova_mean_")),
     reverse_2x2 = paste0(c("n_cases_", "n_controls_"), s),
@@ -1772,7 +1778,8 @@ pool_arms <- function(x,
   n_s <- list(exp = size("exp"), nexp = size("nexp"))
   lost <- FALSE
   for (s in c("exp", "nexp")) {
-    for (stem in c("mean_", "mean_pre_", "mean_change_", "plot_mean_", "ancova_mean_", "plot_ancova_mean_")) {
+    for (stem in c("mean_", "mean_pre_", "mean_change_", "plot_mean_", "ancova_mean_", "ancova_mean_pre_",
+                   "plot_ancova_mean_")) {
       df <- if (grepl("ancova", stem)) n_s$exp + n_s$nexp - 2 - q else n_s[[s]] - 1
       df <- ifelse(is.finite(df) & df >= 1, df, NA_real_)
       k <- ifelse(p %in% .975, 1, stats::qt(.975, df) / stats::qt(p, df))
@@ -2485,6 +2492,7 @@ pool_arms <- function(x,
       c("mean_change_ci_lo_", "mean_change_ci_up_", "mean_change_", "arm"),
       c("plot_mean_ci_lo_", "plot_mean_ci_up_", "plot_mean_", "arm"),
       c("ancova_mean_ci_lo_", "ancova_mean_ci_up_", "ancova_mean_", "model"),
+      c("ancova_mean_pre_ci_lo_", "ancova_mean_pre_ci_up_", "ancova_mean_pre_", "model"),
       c("plot_ancova_mean_ci_lo_", "plot_ancova_mean_ci_up_", "plot_ancova_mean_", "model"),
       c("plot_mean_se_lo_", "plot_mean_se_up_", "plot_mean_", "se"),
       c("plot_ancova_mean_se_lo_", "plot_ancova_mean_se_up_", "plot_ancova_mean_", "se")

@@ -19,6 +19,15 @@
 #' @noRd
 .slope_routes <- function() c("slope_md_se", "slope_md_ci", "slope_md_t", "slope_md_pval")
 
+#' The SD of the baseline scores of one group, as the row gives it: its SD, else the SE or the CI of
+#' the baseline mean
+#' @noRd
+.baseline_sd <- function(x, arm) {
+  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, nrow(x))
+  .time_point_sd(num(paste0("mean_pre_sd_", arm)), num(paste0("mean_pre_se_", arm)), num(paste0("mean_pre_ci_lo_", arm)),
+                 num(paste0("mean_pre_ci_up_", arm)), .size_or_na(num(paste0("n_", arm))), .ci_p_of(x))$value
+}
+
 #' Worker of the four routes of a difference in slope
 #'
 #' @param se the standard error of the slope, per row

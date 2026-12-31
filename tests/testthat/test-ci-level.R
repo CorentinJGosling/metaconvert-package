@@ -70,6 +70,12 @@
       plot_ancova_mean_exp = 12, plot_ancova_mean_ci_lo_exp = ae[1], plot_ancova_mean_ci_up_exp = ae[2],
       plot_ancova_mean_nexp = 9, plot_ancova_mean_ci_lo_nexp = an[1], plot_ancova_mean_ci_up_nexp = an[2],
       cov_outcome_r = .5, n_cov_ancova = 1, n_exp = 30, n_nexp = 35),
+    es_from_ancova_means_ci_pre_post = list(
+      ancova_mean_pre_exp = 12, ancova_mean_exp = 12, ancova_mean_pre_ci_lo_exp = ae[1], ancova_mean_pre_ci_up_exp = ae[2],
+      ancova_mean_ci_lo_exp = ae[1], ancova_mean_ci_up_exp = ae[2], ancova_mean_pre_nexp = 9, ancova_mean_nexp = 9,
+      ancova_mean_pre_ci_lo_nexp = an[1], ancova_mean_pre_ci_up_nexp = an[2], ancova_mean_ci_lo_nexp = an[1],
+      ancova_mean_ci_up_nexp = an[2], n_exp = 30, n_nexp = 35, cov_outcome_r = .4, n_cov_ancova = 1,
+      r_pre_post_exp = .7, r_pre_post_nexp = .7),
     es_from_slope_md_ci = list(slope_md = .4, slope_md_ci_lo = z(.4, .1)[1], slope_md_ci_up = z(.4, .1)[2],
                                slope_duration = 6, mean_pre_sd_exp = 5, mean_pre_sd_nexp = 6, n_exp = 30, n_nexp = 35),
     es_from_linreg_b_ci = list(linreg_b = .4, linreg_b_ci_lo = b[1], linreg_b_ci_up = b[2], n_sample = 60,

@@ -393,7 +393,7 @@ one of them is not used (a pre-post correlation that differs between studies goe
 
 \subsection{Hierarchy}{
 
-Up to 102 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
+Up to 104 calculation methods can estimate an effect size. \code{\link[=see_input_data]{see_input_data()}} and
 \url{https://metaconvert.org/input.html} show the measures that each type of input data
 gives.
 
@@ -448,7 +448,8 @@ that compare the changes of the two groups
 \item Median with quartiles or range (the five numbers first, then the quartiles, then the
 range)
 \item Post-test means extracted from a plot
-\item Adjusted (ANCOVA) estimates and the adjusted effect size entered in \code{user_es_adj}
+\item Adjusted (ANCOVA) estimates (the estimated marginal means at both times first) and the
+adjusted effect size entered in \code{user_es_adj}
 \item Odds ratio
 \item 2x2 table
 \item Pearson or Spearman correlation coefficient, or its Fisher's z
@@ -472,6 +473,8 @@ standard deviations of the outcome (pooled, or one per group)
 \item F- or t-test value (or partial eta-squared) from ANCOVA
 \item Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 \item Estimated marginal means from ANCOVA extracted from a plot
+\item Estimated marginal means at baseline and at the end, with a standard error or a confidence
+interval at both times
 \item The crude inputs, in the order of the crude hierarchy (its items 1 to 15)
 \item Mann-Whitney test statistics, then those of such a test on the changes (no mean
 difference)

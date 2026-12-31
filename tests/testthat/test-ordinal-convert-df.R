@@ -198,7 +198,7 @@ test_that("the entry comes after every other one and changes none", {
   # its place in every measure it gives
   for (m in c("d", "or", "rr", "rd", "nnt", "r")) {
     ord <- vapply(.oc_q(convert_df(o, measure = m, verbose = FALSE)), function(fr) as.character(unique(fr$info_used)[1]), "")
-    expect_identical(length(ord), 102L, info = m)
+    expect_identical(length(ord), 104L, info = m)
     before <- c("user_input_crude", "user_input_adj", "2x2", "or_se", "chisq",
                 if (m %in% c("d", "or", "r")) c("cohen_d", "ancova_t", "mann_whitney_z", "ancova_md_sd_crude"))
     expect_true(all(match(before, ord) < match("ordinal_counts", ord)), info = m)

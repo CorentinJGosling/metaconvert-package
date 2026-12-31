@@ -263,6 +263,44 @@
   c("ancova_f", "ancova_f_pval", "ancova_t", "ancova_t_pval", "ancova_md", "ancova_mean_exp", "etasq_adj", "cohen_d_adj")
 }
 
+#' The columns of the adjusted baseline means
+#' @noRd
+.ancova_pre_cols <- function() {
+  c(outer(c("ancova_mean_pre_", "ancova_mean_pre_se_", "ancova_mean_pre_ci_lo_", "ancova_mean_pre_ci_up_"),
+          c("exp", "nexp"), paste0))
+}
+
+#' The standard errors of the adjusted baseline means against the unadjusted baseline SDs of the row
+#'
+#' A covariate explains a part of the variance, so SE sqrt(n) is at most the SD of the scores. Well
+#' above it (30%, beyond the chance of 10 participants per group and an unbalanced covariate), an SD
+#' was probably entered as an SE, and the effect of the change would be read with an SD at the end
+#' that is sqrt(n) times too large.
+#' @noRd
+.flag_ancova_pre_se <- function(x, tol = 1.3) {
+  n <- nrow(x)
+  out <- rep(list(character(0)), n)
+  if (!n || !any(.ancova_pre_cols() %in% colnames(x))) return(out)
+  num <- function(nm) if (nm %in% colnames(x)) suppressWarnings(as.numeric(as.character(x[[nm]]))) else rep(NA_real_, n)
+  n1 <- num("n_exp"); n2 <- num("n_nexp")
+  q <- .q_or_na(ifelse(is.na(num("n_cov_ancova")), 0, num("n_cov_ancova")))
+  t_ci <- suppressWarnings(stats::qt(.ci_p_of(x), n1 + n2 - 2 - q))
+  se <- function(arm) {
+    v <- .positive_or_na(num(paste0("ancova_mean_pre_se_", arm)))
+    ifelse(is.na(v), .ci_width(num(paste0("ancova_mean_pre_ci_lo_", arm)), num(paste0("ancova_mean_pre_ci_up_", arm))) / (2 * t_ci), v)
+  }
+  sd0 <- .crude_sd_pooled(n1, n2, .baseline_sd(x, "exp"), .baseline_sd(x, "nexp"))
+  sd_a <- .crude_sd_pooled(n1, n2, se("exp") * sqrt(n1), se("nexp") * sqrt(n2))
+  for (i in which(is.finite(sd0) & is.finite(sd_a) & sd_a > tol * sd0)) {
+    col <- if (is.na(num("ancova_mean_pre_se_exp")[i])) "ancova_mean_pre_ci_lo_exp" else "ancova_mean_pre_se_exp"
+    out[[i]] <- paste0(
+      "[DISCORDANT] '", col, "': the dispersions of the adjusted baseline means give an SD of ", format(signif(sd_a[i], 3)),
+      ", above the unadjusted baseline SD of the row (", format(signif(sd0[i], 3)), "), which an adjusted mean cannot exceed ",
+      "beyond chance - check whether an SD was entered as a standard error")
+  }
+  out
+}
+
 #' The checks of the adjusted statistics of a set of rows
 #' @param x the rows of the input data with an adjusted statistic
 #' @param opts the flag_options `ancova_f_*` the user gave (the defaults fill the others)
@@ -384,7 +422,9 @@
   raw_sd <- means2 & raw_any
   resid_sd <- (has("ancova_mean_sd_exp") & has("ancova_mean_sd_nexp")) | has("ancova_mean_sd_pooled")
   md_raw <- has("ancova_md") & raw_any
-  opens <- if (measure == "md") list(ancova_md = md_raw, ancova_mean_exp = raw_sd) else list(
+  # the adjusted baseline means: the change needs the correlation, or the unadjusted baseline SDs
+  both_t <- means2 & has("ancova_mean_pre_exp") & has("ancova_mean_pre_nexp")
+  opens <- if (measure == "md") list(ancova_md = md_raw, ancova_mean_exp = raw_sd, ancova_mean_pre_exp = both_t) else list(
     ancova_f = has("ancova_f"), ancova_t = has("ancova_t"), ancova_f_pval = has("ancova_f_pval"),
     ancova_t_pval = has("ancova_t_pval"), etasq_adj = has("etasq_adj"), cohen_d_adj = has("cohen_d_adj"),
     ancova_md = has("ancova_md") & (has("ancova_md_se") | has("ancova_md_ci_lo") | has("ancova_md_pval") | has("ancova_md_sd") | md_raw),
@@ -455,7 +495,9 @@
     out[[i]] <- c(paste0(
       "[INFO] 'cov_outcome_r' is missing: no adjusted effect size is computed from ", paste0("'", cols, "'", collapse = ", "),
       ". Enter the within-group correlation between the covariate(s) and the outcome, or for a single covariate its F in 'cov_ancova_f' ",
-      "or its t in 'cov_ancova_t'", agree), out[[i]])
+      "or its t in 'cov_ancova_t'",
+      if (both_t[i]) paste0(". For the change since the adjusted baseline means, the unadjusted SDs of the baseline scores ",
+                            "('mean_pre_sd_exp' and 'mean_pre_sd_nexp') do as well") else "", agree), out[[i]])
   }
   out
 }

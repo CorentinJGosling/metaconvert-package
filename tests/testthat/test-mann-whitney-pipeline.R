@@ -56,26 +56,27 @@ test_that("convert_df() reads the four statistics under d, g, or, r and z, as th
   expect_equal(rec$mann_whitney_z_change, c(NA, NA, NA, 2.2))
 })
 
-test_that("the hierarchy has 102 methods, the routes of ranks at the end, and no selection moves", {
+test_that("the hierarchy has 104 methods, the routes of ranks at the end, and no selection moves", {
   d <- .mp_four()
   for (m in c("d", "g", "md", "or", "r", "z")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    # 102 since the routes of a slope, after them all (2026-12-31); 98 since the eta squared of an interaction (2026-12-31); 97 since the ordered categories, 96
+    # 104 since the adjusted means at both times, 102 since the routes of a slope, after them all (2026-12-31); 98 since the eta squared of an interaction (2026-12-31); 97 since the ordered categories, 96
     # since the adjusted results with unadjusted SDs (2026-12-29), both after the ranks;
     # 93 since the routes of the d, the md and the U and p of a Mann-Whitney test of the changes
     # (2026-12-01), 86 before
-    expect_length(r, 102L)
+    expect_length(r, 104L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
     k <- match(.mp_routes, ord)
     expect_identical(k, k[1] + 0:3, info = m)
     # right after every route that gives the measure: the adjusted user value, or the ANCOVA routes
+    # (the last of these are the adjusted means at both times, 2026-12-31)
     prev <- unname(ord[k[1] - 1L])
-    expect_true(prev %in% c("user_input_adj", "ancova_means_plot"), info = paste(m, prev))
+    expect_true(prev %in% c("user_input_adj", "ancova_means_plot", "ancova_means_ci_pre_post"), info = paste(m, prev))
   }
   # below the line under the measures they do not give, and the within-group lists keep their 11
   for (m in c("rr", "rd", "nnt", "irr", "logvr")) {
     r <- .mp_q(convert_df(d, measure = m, verbose = FALSE))
-    expect_length(r, 102L)
+    expect_length(r, 104L)
     ord <- vapply(r, function(fr) as.character(unique(fr$info_used)[1]), "")
     expect_identical(unname(tail(ord, 10)), c(.mp_routes, "mann_whitney_u_change", "mann_whitney_pval_change",
                                                metaConvert:::.slope_routes()), info = m)
@@ -393,7 +394,7 @@ test_that("the sheets and the table of input data list the columns where a route
   }
   expect_match(as.character(sh$mann_whitney_u[1]), "Wilcoxon W of SPSS is a sum of ranks", fixed = TRUE)
   tab <- suppressMessages(see_input_data(measure = "all", extension = "data.frame"))
-  expect_identical(nrow(tab), 102L)
+  expect_identical(nrow(tab), 104L)
   rows <- tab[match(.mp_routes, tab$hierarch_name), ]
   expect_false(anyNA(rows$hierarch_name))
   expect_identical(as.character(rows$list_input_data),

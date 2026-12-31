@@ -118,7 +118,9 @@ test_that("convert_df(): the two statistics under d, g, or, r and z, at the very
   k <- match(c("mann_whitney_z_change", "mann_whitney_u_change", "mann_whitney_pval_change"), ord)
   expect_identical(k, k[1] + 0:2)
   ordr <- vapply(.mwc_q(convert_df(d, measure = "rr", verbose = FALSE)), function(fr) as.character(unique(fr$info_used)[1]), "")
-  expect_identical(unname(tail(ordr, 2)), c("mann_whitney_u_change", "mann_whitney_pval_change"))
+  # (only the routes of a slope come behind them, 2026-12-31)
+  expect_identical(unname(tail(ordr, 6)), c("mann_whitney_u_change", "mann_whitney_pval_change",
+                                            metaConvert:::.slope_routes()))
   rec <- attr(r, "mann_whitney_z")
   expect_equal(rec$mann_whitney_u_change, c(.mwc_zu(6, 7, 5), NA), tolerance = 1e-12)
   expect_equal(rec$mann_whitney_pval_change, c(NA, stats::qnorm(0.015, lower.tail = FALSE)), tolerance = 1e-10)

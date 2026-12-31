@@ -470,6 +470,22 @@
                     "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp"),
       shared   = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova")
     ),
+    # the correlation with the covariate is not asked beside the unadjusted baseline SDs
+    # (.row_required_columns())
+    ancova_means_se_pre_post = list(
+      specific = c("ancova_mean_pre_exp", "ancova_mean_exp", "ancova_mean_pre_nexp", "ancova_mean_nexp",
+                    "ancova_mean_pre_se_exp", "ancova_mean_se_exp", "ancova_mean_pre_se_nexp", "ancova_mean_se_nexp"),
+      shared    = c("n_exp", "n_nexp", "cov_outcome_r"),
+      opened_by = .ancova_pre_cols()
+    ),
+    ancova_means_ci_pre_post = list(
+      specific = c("ancova_mean_pre_exp", "ancova_mean_exp", "ancova_mean_pre_nexp", "ancova_mean_nexp",
+                    "ancova_mean_pre_ci_lo_exp", "ancova_mean_pre_ci_up_exp", "ancova_mean_ci_lo_exp",
+                    "ancova_mean_ci_up_exp", "ancova_mean_pre_ci_lo_nexp", "ancova_mean_pre_ci_up_nexp",
+                    "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp"),
+      shared    = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova"),
+      opened_by = .ancova_pre_cols()
+    ),
     ancova_means_sd_pooled = list(
       specific = c("ancova_mean_exp", "ancova_mean_nexp", "mean_sd_pooled"),
       shared   = c("n_exp", "n_nexp", "cov_outcome_r", "n_cov_ancova")
@@ -848,6 +864,8 @@
     ancova_means_ci        = "ANCOVA adjusted means + CIs",
     ancova_means_sd_pooled = "ANCOVA adjusted means + pooled SD",
     ancova_means_sd_pooled_adj = "ANCOVA adjusted means + adjusted pooled SD",
+    ancova_means_se_pre_post = "ANCOVA adjusted means + SEs at baseline and at the end",
+    ancova_means_ci_pre_post = "ANCOVA adjusted means + CIs at baseline and at the end",
     ancova_means_plot      = "ANCOVA adjusted means + error bars (SD, SE or CI) from plot",
 
     ancova_t               = "ANCOVA t-value",
@@ -934,7 +952,7 @@
     "ancova_means_sd_pooled", "ancova_means_sd_pooled_adj", "ancova_means_plot",
     "ancova_t", "ancova_f", "ancova_t_pval", "ancova_f_pval",
     "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval",
-    .ancova_crude_sd_routes()
+    .ancova_crude_sd_routes(), .ancova_pre_post_routes()
   )
 
   # the routes of a rank test (R/es_from_MANN_WHITNEY.R): d, g, the correlations and the OR, no md
@@ -1018,7 +1036,7 @@
   md_adj <- c("ancova_means_sd", "ancova_means_se", "ancova_means_ci",
               "ancova_means_sd_pooled", "ancova_means_sd_pooled_adj", "ancova_means_plot",
               "ancova_md_sd", "ancova_md_se", "ancova_md_ci", "ancova_md_pval",
-              .ancova_crude_sd_routes())
+              .ancova_crude_sd_routes(), .ancova_pre_post_routes())
 
   crude_cats <- switch(
     measure,
@@ -3207,6 +3225,14 @@
     for (m in or_routes) need_conv(m, conv, sets)
     for (m in c("rd_se", "rd_ci", "rd_pval")) add_shared(m, "baseline_risk")
   }
+  # the unadjusted SDs of the baseline give what the covariate explains of the adjusted means
+  base_sd <- function(arm) has(paste0("mean_pre_sd_", arm)) || has(paste0("mean_pre_se_", arm)) ||
+    (has(paste0("mean_pre_ci_lo_", arm)) && has(paste0("mean_pre_ci_up_", arm)))
+  if (base_sd("exp") && base_sd("nexp")) {
+    for (m in intersect(.ancova_pre_post_routes(), names(method_cols))) {
+      method_cols[[m]]$shared <- setdiff(method_cols[[m]]$shared, "cov_outcome_r")
+    }
+  }
   for (m in intersect(.ordinal_routes(), names(method_cols))) {
     method_cols[[m]] <- .ordinal_required_columns(method_cols[[m]], row_data)
   }
@@ -3452,6 +3478,9 @@
     ancova_mean_exp = 10, ancova_mean_nexp = 8, ancova_mean_sd_exp = 3, ancova_mean_sd_nexp = 3.2,
     ancova_mean_se_exp = .47, ancova_mean_se_nexp = .41, ancova_mean_ci_lo_exp = 9,
     ancova_mean_ci_up_exp = 11, ancova_mean_ci_lo_nexp = 7.2, ancova_mean_ci_up_nexp = 8.8,
+    ancova_mean_pre_exp = 8, ancova_mean_pre_nexp = 8, ancova_mean_pre_se_exp = .47, ancova_mean_pre_se_nexp = .39,
+    ancova_mean_pre_ci_lo_exp = 7, ancova_mean_pre_ci_up_exp = 9, ancova_mean_pre_ci_lo_nexp = 7.2,
+    ancova_mean_pre_ci_up_nexp = 8.8,
     ancova_mean_sd_pooled = 3.1, beta_std = .25, beta_unstd = 2, sd_dv = 4,
     mean_pre_exp = 8, mean_pre_nexp = 8, mean_pre_sd_exp = 3, mean_pre_sd_nexp = 3,
     mean_pre_se_exp = .47, mean_pre_se_nexp = .39, mean_pre_ci_lo_exp = 7, mean_pre_ci_up_exp = 9,
@@ -3530,6 +3559,8 @@
        c("mean_change_nexp", "mean_change_ci_lo_nexp", "mean_change_ci_up_nexp"),
        c("ancova_mean_exp", "ancova_mean_ci_lo_exp", "ancova_mean_ci_up_exp"),
        c("ancova_mean_nexp", "ancova_mean_ci_lo_nexp", "ancova_mean_ci_up_nexp"),
+       c("ancova_mean_pre_exp", "ancova_mean_pre_ci_lo_exp", "ancova_mean_pre_ci_up_exp"),
+       c("ancova_mean_pre_nexp", "ancova_mean_pre_ci_lo_nexp", "ancova_mean_pre_ci_up_nexp"),
        c("md", "md_ci_lo", "md_ci_up"), c("ancova_md", "ancova_md_ci_lo", "ancova_md_ci_up"),
        c("md_change", "md_change_ci_lo", "md_change_ci_up"),
        c("slope_md", "slope_md_ci_lo", "slope_md_ci_up"),

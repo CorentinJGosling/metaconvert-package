@@ -293,7 +293,7 @@
 #'
 #' ## Hierarchy
 #'
-#' Up to 102 calculation methods can estimate an effect size. [see_input_data()] and
+#' Up to 104 calculation methods can estimate an effect size. [see_input_data()] and
 #' <https://metaconvert.org/input.html> show the measures that each type of input data
 #' gives.
 #'
@@ -346,7 +346,8 @@
 #' 10. Median with quartiles or range (the five numbers first, then the quartiles, then the
 #'     range)
 #' 11. Post-test means extracted from a plot
-#' 12. Adjusted (ANCOVA) estimates and the adjusted effect size entered in `user_es_adj`
+#' 12. Adjusted (ANCOVA) estimates (the estimated marginal means at both times first) and the
+#'     adjusted effect size entered in `user_es_adj`
 #' 13. Odds ratio
 #' 14. 2x2 table
 #' 15. Pearson or Spearman correlation coefficient, or its Fisher's z
@@ -367,13 +368,15 @@
 #' 6. F- or t-test value (or partial eta-squared) from ANCOVA
 #' 7. Adjusted mean difference from ANCOVA, with a standard error, a confidence interval or a p-value
 #' 8. Estimated marginal means from ANCOVA extracted from a plot
-#' 9. The crude inputs, in the order of the crude hierarchy (its items 1 to 15)
-#' 10. Mann-Whitney test statistics, then those of such a test on the changes (no mean
+#' 9. Estimated marginal means at baseline and at the end, with a standard error or a confidence
+#'    interval at both times
+#' 10. The crude inputs, in the order of the crude hierarchy (its items 1 to 15)
+#' 11. Mann-Whitney test statistics, then those of such a test on the changes (no mean
 #'     difference)
-#' 11. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
+#' 12. Adjusted mean difference or estimated marginal means from ANCOVA, with the unadjusted
 #'     standard deviations of the outcome (pooled, or one per group)
-#' 12. Ordered categories (no mean difference)
-#' 13. Difference between the two groups in slope
+#' 13. Ordered categories (no mean difference)
+#' 14. Difference between the two groups in slope
 #'
 #' Items 3 and 4 receive the standardizing SD directly, and the other ANCOVA inputs
 #' recover it from a standard error, an interval or a test statistic. When the covariate
@@ -1307,6 +1310,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   # without a V6 flag, without the r_defaulted attribute, and without the
   # (r-sensitive: ...) annotations in summary().
   .v6_arms <- .r_consuming_arms(x)
+  # the rows whose adjusted baseline means read r, and those where other data do: the note goes
+  # beside the estimate it speaks of, crude or adjusted
+  .v6_adj_cols <- intersect(c("ancova_mean_pre_exp", "ancova_mean_pre_nexp"), colnames(x))
+  .v6_adj <- rowSums(!is.na(x[, .v6_adj_cols, drop = FALSE])) > 0
+  .v6_raw <- Reduce(`|`, .r_consuming_arms(x[, setdiff(colnames(x), .v6_adj_cols), drop = FALSE]))
   .r_defaulted <- (.r_defaulted_exp & .v6_arms$exp) | (.r_defaulted_nexp & .v6_arms$nexp)
   for (i in which(.r_defaulted)) {
     # The quoted column name is load-bearing, not decoration: .v_flag_matches_scope()
@@ -1338,6 +1346,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                              " entered and set to missing"))
     msg <- sprintf("[INFO] Default r_pre_post = %s used (%s)",
                    r_pre_post[1], paste(.why, collapse = ", and "))
+    if (.v6_adj[i]) {
+      msg_adj <- sub(" used (", " used for 'ancova_mean_pre_exp' (", msg, fixed = TRUE)
+      msg <- if (.v6_raw[i]) paste(msg, msg_adj, sep = "; ") else msg_adj
+    }
     if (nzchar(validation$issues[i])) {
       validation$issues[i] <- paste(validation$issues[i], msg, sep = "; ")
     } else {
@@ -2382,6 +2394,36 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
     smd_var = smd_var, smd_to_cor = smd_to_cor, reverse_ancova_means = reverse_ancova_means,
     ci_level = ci_level
   ))
+  # the adjusted means at baseline and at the end: the difference in change. The unadjusted SD of the
+  # baseline scores is read as the slope reads it (.baseline_sd()), outside of with(x, ...), where a
+  # column named "x" would be read in place of the data
+  .base_sd_exp <- .baseline_sd(x, "exp")
+  .base_sd_nexp <- .baseline_sd(x, "nexp")
+  es_ancova_means_se_pre_post <- with(x, es_from_ancova_means_se_pre_post(
+    ancova_mean_pre_exp = ancova_mean_pre_exp, ancova_mean_exp = ancova_mean_exp,
+    ancova_mean_pre_nexp = ancova_mean_pre_nexp, ancova_mean_nexp = ancova_mean_nexp,
+    ancova_mean_pre_se_exp = ancova_mean_pre_se_exp, ancova_mean_se_exp = ancova_mean_se_exp,
+    ancova_mean_pre_se_nexp = ancova_mean_pre_se_nexp, ancova_mean_se_nexp = ancova_mean_se_nexp,
+    n_exp = n_exp, n_nexp = n_nexp, cov_outcome_r = cov_outcome_r,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+    mean_pre_sd_exp = .base_sd_exp, mean_pre_sd_nexp = .base_sd_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse_ancova_means = reverse_ancova_means
+  ))
+  es_ancova_means_ci_pre_post <- with(x, es_from_ancova_means_ci_pre_post(
+    ancova_mean_pre_exp = ancova_mean_pre_exp, ancova_mean_exp = ancova_mean_exp,
+    ancova_mean_pre_nexp = ancova_mean_pre_nexp, ancova_mean_nexp = ancova_mean_nexp,
+    ancova_mean_pre_ci_lo_exp = ancova_mean_pre_ci_lo_exp, ancova_mean_pre_ci_up_exp = ancova_mean_pre_ci_up_exp,
+    ancova_mean_ci_lo_exp = ancova_mean_ci_lo_exp, ancova_mean_ci_up_exp = ancova_mean_ci_up_exp,
+    ancova_mean_pre_ci_lo_nexp = ancova_mean_pre_ci_lo_nexp, ancova_mean_pre_ci_up_nexp = ancova_mean_pre_ci_up_nexp,
+    ancova_mean_ci_lo_nexp = ancova_mean_ci_lo_nexp, ancova_mean_ci_up_nexp = ancova_mean_ci_up_nexp,
+    n_cov_ancova = n_cov_ancova, ci_level = ci_level,
+    n_exp = n_exp, n_nexp = n_nexp, cov_outcome_r = cov_outcome_r,
+    r_pre_post_exp = r_pre_post_exp, r_pre_post_nexp = r_pre_post_nexp,
+    mean_pre_sd_exp = .base_sd_exp, mean_pre_sd_nexp = .base_sd_nexp,
+    smd_to_cor = smd_to_cor, smd_var = smd_var, pre_post_to_smd = pre_post_to_smd,
+    reverse_ancova_means = reverse_ancova_means
+  ))
   es_ancova_means_sd_pooled_adj <- with(x, es_from_ancova_means_sd_pooled_adj(
     ancova_mean_exp = ancova_mean_exp, ancova_mean_nexp = ancova_mean_nexp,
     ancova_mean_sd_pooled = ancova_mean_sd_pooled,
@@ -2559,27 +2601,24 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   # The difference between the two groups in slope (R/es_from_SLOPE.R). It is standardized by the
   # baseline SD: the SD entered, else that of the SE or of the CI of the baseline mean
-  .slope_sd <- function(arm) .time_point_sd(
-    x[[paste0("mean_pre_sd_", arm)]], x[[paste0("mean_pre_se_", arm)]], x[[paste0("mean_pre_ci_lo_", arm)]],
-    x[[paste0("mean_pre_ci_up_", arm)]], .size_or_na(x[[paste0("n_", arm)]]), .ci_p_of(x))$value
   es_slope_md_se <- with(x, es_from_slope_md_se(
     slope_md = slope_md, slope_md_se = slope_md_se,
-    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    slope_duration = slope_duration, mean_pre_sd_exp = .base_sd_exp, mean_pre_sd_nexp = .base_sd_nexp,
     n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
   ))
   es_slope_md_ci <- with(x, es_from_slope_md_ci(
     slope_md = slope_md, slope_md_ci_lo = slope_md_ci_lo, slope_md_ci_up = slope_md_ci_up, ci_level = ci_level,
-    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    slope_duration = slope_duration, mean_pre_sd_exp = .base_sd_exp, mean_pre_sd_nexp = .base_sd_nexp,
     n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
   ))
   es_slope_md_t <- with(x, es_from_slope_md_t(
     slope_md = slope_md, slope_md_t = slope_md_t,
-    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    slope_duration = slope_duration, mean_pre_sd_exp = .base_sd_exp, mean_pre_sd_nexp = .base_sd_nexp,
     n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
   ))
   es_slope_md_pval <- with(x, es_from_slope_md_pval(
     slope_md = slope_md, slope_md_pval = slope_md_pval,
-    slope_duration = slope_duration, mean_pre_sd_exp = .slope_sd("exp"), mean_pre_sd_nexp = .slope_sd("nexp"),
+    slope_duration = slope_duration, mean_pre_sd_exp = .base_sd_exp, mean_pre_sd_nexp = .base_sd_nexp,
     n_exp = n_exp, n_nexp = n_nexp, smd_to_cor = smd_to_cor, reverse_slope_md = reverse_slope_md
   ))
 
@@ -3015,6 +3054,11 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                         es_slope_md_t = es_slope_md_t,
                         es_slope_md_pval = es_slope_md_pval)
 
+  # The adjusted means at both times, the last of the adjusted routes (the end is read first, as the
+  # endpoint means are before the pre/post means) and the first of them with selection_auto = "paired"
+  ancova_pre_post_list_L40 = list(es_ancova_means_se_pre_post = es_ancova_means_se_pre_post,
+                                  es_ancova_means_ci_pre_post = es_ancova_means_ci_pre_post)
+
   plot_raw_L21 = list(es_plot_means_raw)
   plot_adjusted_L22 = list(es_plot_ancova_means)
   user_raw_L23 = list(es_user_crude)
@@ -3057,7 +3101,10 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
 
   SMD_adjusted = c(es_cohen_d_adj_L17, means_adjusted_list_L19a, md_adjusted_list_L20a,
                    means_adjusted_list_L19b, ancova_adjusted_list_L18,
-                   md_adjusted_list_L20b, plot_adjusted_L22)
+                   md_adjusted_list_L20b, plot_adjusted_L22, ancova_pre_post_list_L40)
+  if (selection_auto == "paired") {
+    SMD_adjusted = c(ancova_pre_post_list_L40, utils::head(SMD_adjusted, -length(ancova_pre_post_list_L40)))
+  }
 
   OR = c(or_list_L2)
 
@@ -3361,7 +3408,7 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
   } else if (measure %in% c("rp", "zp")) {
     5
   } else {
-    102
+    104
   }
   if (length(res) != expected_length) {
     stop ("failure to estimate all effect sizes (not expected, you triggered a bug, please contact corentin.gosling@parisnanterre.fr). Expected ", expected_length, ", got ", length(res))
