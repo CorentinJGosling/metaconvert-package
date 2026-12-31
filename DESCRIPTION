@@ -65,6 +65,7 @@ Suggests:
     MetaUtility,
     MASS,
     mvtnorm,
+    nlme,
     psych,
     psychmeta,
     tibble,
