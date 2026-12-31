@@ -32,7 +32,17 @@
     "Group of a single participant" = "^'?(n_exp|n_nexp)'? = 1:",
     "Duplicate study_id" = "^Duplicate study_id ",
     "Baseline imbalance" = "standardi[sz]ed baseline imbalance",
-    "Ratio of the SDs at baseline and at the end point" = "^'?mean_[a-z_]+'?/'?mean_[a-z_]+'? over ")
+    "Ratio of the SDs at baseline and at the end point" = "^'?mean_[a-z_]+'?/'?mean_[a-z_]+'? over ",
+    "Group sizes that the SDs and SEs do not give" = "^SDs and SEs of smaller groups",
+    "Group sizes that the proportions do not give" = "^Proportions of smaller groups",
+    "SD of the change too large" = "^SD of the change too large",
+    "Same means at the end point and for the change" = "^Same means at the end point",
+    "Entered SMD of another analysis" = "^Entered SMD of another analysis",
+    "Entered SMDs of another convention" = "^Entered SMDs of another convention",
+    "Entered mean difference of another analysis" = "^Entered mean difference of another analysis",
+    "Entered mean differences of another convention" = "^Entered mean differences of another convention",
+    "Ratio of the other reference category" = "^Ratio that is the inverse",
+    "Study in another unit" = "^Study in another unit")
   for (k in names(whole)) s[grepl(whole[[k]], s0)] <- k
   empty <- !nzchar(s)
   s[empty] <- substr(s0[empty], 1, 60)
@@ -43,17 +53,19 @@
 # effect of every method that reads it); alerts of two kinds are two reasons to open the report.
 .flag_kind <- function(name) {
   kinds <- c(
-    "copied" = "^Identical|copied into|^Baseline SD (repeated|copied)|reported by two|same cohort|^Duplicate",
-    "direction" = "^Sign |^Direction (outlier|conflict)|opposite|declared direction",
+    "size" = "^Group sizes that",
+    "copied" = "^Identical|copied into|^Baseline SD (repeated|copied)|reported by two|same cohort|^Duplicate|^Same means",
+    "direction" = "^Sign |^Direction (outlier|conflict)|opposite|declared direction|other reference category",
     "methods" = paste0("^Direction disagreement|CI overlap|^High dispersion|difference between two|min-max difference|",
                        "^Precision disagreement|differ beyond chance|^Mean change differs|^Change statistic|",
-                       "^Pre-post correlation|not attainable|^Within-group|^Difference that the means"),
+                       "^Pre-post correlation|not attainable|^Within-group|^Difference that the means|^Entered (SMD|mean difference)"),
     "interval" = "\\bSE\\b|\\bCI\\b|^Interval|standard error",
     "dispersion" = "\\bSDs?\\b|^Range|quantile|^Mean outside|^Baseline imbalance",
     "size" = "sample size|group size|single participant|^n_|[Pp]roportion|count|^Zero cell|2x2",
-    "effect" = "^ES outlier|^Large |^Out-of-range")
+    "effect" = "^ES outlier|^Large |^Out-of-range|^Study in another unit")
   out <- rep("other", length(name))
-  for (k in rev(names(kinds))) out[grepl(kinds[[k]], name, perl = TRUE)] <- k
+  # two of them can be of one kind: they are read by their rank
+  for (k in rev(seq_along(kinds))) out[grepl(kinds[[k]], name, perl = TRUE)] <- names(kinds)[k]
   out
 }
 

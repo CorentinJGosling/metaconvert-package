@@ -8,8 +8,9 @@ skip_on_cran()
   utils::capture.output(s <- suppressMessages(suppressWarnings(summary(convert_df(d, measure = m, verbose = FALSE, ...), flags = TRUE))))
   s
 }
-.l1_f <- function(d, m, ...) {
-  s <- .l1_s(d, m, ...)
+# the threshold of the imbalance (20 since the version after 2.0.3) is set below the ratio of these rows
+.l1_f <- function(d, m, ..., flag_options = list()) {
+  s <- .l1_s(d, m, ..., flag_options = c(flag_options, list(group_ratio_max = 10)))
   paste(c(s$flags_crude, s$flags_adjusted, s$flags), collapse = "; ")
 }
 

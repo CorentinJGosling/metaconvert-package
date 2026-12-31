@@ -225,12 +225,21 @@
 #' | `r_max` | 0.95 | Largest absolute r |
 #' | `log_or_max` | 5 | Largest absolute logOR, logRR, logIRR or logHR |
 #' | `n_min` | 10 | A smaller sample gets a note with `enable_informational = TRUE` |
-#' | `group_ratio_max` | 10 | Largest ratio of the larger group to the smaller one, for d, g, or, rr, nnt and rd |
+#' | `group_ratio_max` | 20 | Largest ratio of the larger group to the smaller one, for d, g, or, rr, nnt and rd |
 #' | `alpha_max`, `icc_max`, `omega_max` | 0.99 | A larger coefficient is flagged as near-perfect |
-#' | `se_event_floor` | `TRUE` | Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its number of events allows |
-#' | `se_event_floor_margin`, `se_event_floor_min_events`, `se_event_floor_min_n` | 0.75, 10, 20 | Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check |
+#' | `se_event_floor` | `TRUE` | Flags a log odds ratio, a log hazard ratio or a log risk ratio with an SE below what its number of events, or of participants when the events are unknown, allows |
+#' | `se_event_floor_margin`, `se_event_floor_min_events`, `se_event_floor_min_n` | 0.75, 4, 4 | Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check |
 #' | `se_two_group_floor` | `TRUE` | Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow, also when another method gives the estimate of the row |
 #' | `se_two_group_floor_margin`, `se_two_group_floor_info` | 0.7, 0.8 | Shares of that smallest SE below which the row is flagged and below which it gets a note |
+#' | `se_two_group_floor_small_n`, `se_two_group_floor_small_margin` | 12, 0.5 | With this number of participants in total or fewer, the row is flagged only below this lower share (see below) |
+#'
+#' The smallest SE is that of two independent groups. An adjusted analysis, change scores or a
+#' crossover trial can go below it. The lower share is for the crossover trials, often very small.
+#'
+#' Without the number of events, the smallest SE of a ratio is that of the most favourable number
+#' of events. An odds ratio needs 4 / sqrt(N) and a hazard ratio
+#' 2 / sqrt(N) for two groups of the same size. A hazard ratio of 14 participants cannot have
+#' an interval narrower than a factor of 2.9 on each side.
 #'
 #' To check the interval printed beside a d or g without using the value itself, enter
 #' both in the `user_*_crude` columns and call [convert_df()] with
@@ -464,7 +473,10 @@
 #' | `minority_sign_flip_min`, `minority_sign_flip_clear` | 2, 6 | How much better the reversed row must agree with the other rows for a note, and for an alert whatever the conclusion of the pool (see below) |
 #' | `se_convention` | `TRUE` | Flags the SE of a d or g entered by the user that is below the convention the other rows of its pool share (see below) |
 #' | `se_convention_min_rows`, `se_convention_share`, `se_convention_gap` | 4, 0.7, 0.1 | Smallest pool, smallest share of the other rows that follow one convention, and smallest gap below it (a proportion) for that check |
+#' | `direction_conflict_large_n` | 4 | A study with this many times the participants of the other studies (their median) gets a note instead of an alert (`Inf` switches this off, see below) |
 #' | `sign_convention` | `TRUE` | Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) |
+#' | `unit_ratio_max` | 5 | Flags a study of a pool of mean differences whose SDs, read from its SEs, are this many times above or below those of the others (see below) |
+#' | `decimal_sd_ratio` | 20 | Flags the SDs that lost their decimal point, this many times above the other SDs of the pool for the same means (see below) |
 #'
 #' Set `flag_group` when the sheet contains several outcomes or several meta-analyses.
 #'
@@ -483,6 +495,20 @@
 #' standard error entered as an SD is too small both ways. An SD on another instrument
 #' can be small as it is, but not once divided by its mean.
 #'
+#' An SD of 0.240 entered as 240 is far above the mean of its own group, while other studies
+#' with the same means have SDs that are not. These SDs are flagged, even when they are the majority of the
+#' pool, and the correct ones are then compared without them. No other study is needed when the SDs of both
+#' groups are whole numbers of 10 or more, 5 times their means or more, beside means with two decimals.
+#' `decimal_sd_ratio = Inf` switches both off.
+#'
+#' #### A study in another unit
+#'
+#' In a pool of mean differences, the SE and the group sizes of a row give the SD of the
+#' outcome. When four other studies or more agree on it (each within 3 times their median) and the
+#' rows of one study give an SD `unit_ratio_max` times above or below, all the rows of this study
+#' are flagged. Its values may be a percentage, a total, a standardized
+#' difference or another scale.
+#'
 #' #### Studies in opposite directions
 #'
 #' In a pool with significantly positive and significantly negative studies, the studies of
@@ -493,6 +519,10 @@
 #' Each side can also be asked for `direction_conflict_min` studies making up
 #' `direction_conflict_pct` percent of the pool, or for one study making up
 #' `direction_conflict_lone_pct` percent of it (`Inf` switches this second case off).
+#'
+#' A very large study, usually a cohort, that contradicts several small ones is noted and not
+#' flagged. It has `direction_conflict_large_n` times their median number of participants and an SE at least 2.5
+#' times smaller, and small studies are the ones that most often overestimate an effect.
 #'
 #' #### A row of the other sign
 #'
@@ -510,6 +540,9 @@
 #' by more than `minority_sign_flip_clear` (6 makes the reversed sign 20 times as likely as the
 #' printed one). It is noted otherwise. A row that the check of significant studies in opposite
 #' directions already flags gets no second message.
+#'
+#' The message says so when the two means of the row are negative and those of most of
+#' the other rows positive, which is a sign of a scale that runs the other way.
 #'
 #' #### Standard errors of the pool
 #'
@@ -586,6 +619,42 @@
 #' | `ancova_f_r_range` | -0.20 to 0.95 | Range of the correlation between the baseline score and the outcome read by the check of an ANCOVA against the means of its row (see below) |
 #' | `ancova_f_hi_mult`, `ancova_f_lo_mult` | 1.25, 0.5 | An F of the ANCOVA above this multiple of the largest F its row allows, or below this multiple of the smallest, is flagged |
 #' | `ancova_f_min`, `ancova_f_lo_min` | 0.5, 3.9 | No F below the first is flagged as too large, and none is flagged as too small when the smallest F its row allows is below the second |
+#' | `sd_se_n_ratio` | 0.9 | Flags the SDs and SEs of both groups that give group sizes below this share of those of the row (see below), or that are the same number |
+#' | `prop_n_ratio` | 0.95 | Same limit for the group sizes that the proportions and the numbers of events of both groups give |
+#' | `change_sd_ratio_max` | 2 | Largest ratio of the SD of the change to the only other SD known, at baseline or at the end point |
+#' | `entered_smd_gap` | 0.05 | Largest difference between an entered d or g and those that the means and SDs of the row give, or between an entered mean difference and that of its means, in SDs (see below) |
+#'
+#' Set `sd_se_n_ratio` and `prop_n_ratio` to `0`, and the last two to `Inf`, to switch these checks off.
+#'
+#' #### The numbers of one group
+#'
+#' An SE is the SD divided by the square root of the group size. The SD and the SE (or the
+#' CI) of a mean therefore give the number of participants measured. The row is flagged when an SD
+#' and its SE are the same number, because one of them is then in both places.
+#' It is also flagged when both groups give fewer participants than the row has, as when the participants
+#' randomised are entered instead of those measured. One group alone is not flagged, because the
+#' SEs of a model are often common to the two groups. The percentages and the numbers of events are read in the
+#' same way, and a percentage cut instead of rounded is accepted.
+#'
+#' The SD of a change is at most the sum of the SDs before and after. When only one of these is known,
+#' the SD of the change is compared with it. The row is also flagged when the mean changes of
+#' both groups are the means at the end point.
+#'
+#' #### An entered effect size and the means of its row
+#'
+#' An SMD in `cohen_d`, `hedges_g` or `user_es_crude` and the means of its row come from the same
+#' participants. They must agree, up to the rounding of the numbers and the choice of the SD, however small
+#' their difference is. The value is compared with the SMDs of the means at the end point, with Hedges'
+#' correction or not, divided by the pooled SD, the average SD, the SD of either group and the baseline
+#' SD. It is flagged when it is further than `entered_smd_gap` from all of them. A mean difference in
+#' `md` or `user_es_crude` is compared with the difference of the means in the same way.
+#'
+#' It is only noted when it is that of the changes or the value of another analysis of the
+#' row, and when half of the rows of a pool (three at least) differ from their means, because the review
+#' then uses another formula.
+#'
+#' A ratio that is the exact inverse of the one that the table of the row gives is noted too. It has the
+#' other reference category, or the two groups of the table are exchanged.
 #'
 #' #### An ANCOVA and the means of its row
 #'
@@ -668,7 +737,8 @@
 #' A mean, a mean difference, an SMD and a Fisher z are usually in the middle of their
 #' interval. One that is not, by more than `ci_asymmetry_max` percent of the mean half-width
 #' and more than the rounding of the printed values allows, is flagged, because one of the
-#' three values may have been typed wrong. An interval cut at the lowest possible score, or computed
+#' three values may have been typed wrong. The report can also print it so, which is then to
+#' note and not to correct. An interval cut at the lowest possible score, or computed
 #' on a log scale, is flagged too: its width does not give the right SE. On the other scales, the
 #' asymmetry is only noted, from the `max_asymmetry` of [convert_df()].
 #'

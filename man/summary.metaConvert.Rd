@@ -177,14 +177,23 @@ of both functions, so pass them to \code{\link[=convert_df]{convert_df()}} to ch
    \code{r_max} \tab 0.95 \tab Largest absolute r \cr
    \code{log_or_max} \tab 5 \tab Largest absolute logOR, logRR, logIRR or logHR \cr
    \code{n_min} \tab 10 \tab A smaller sample gets a note with \code{enable_informational = TRUE} \cr
-   \code{group_ratio_max} \tab 10 \tab Largest ratio of the larger group to the smaller one, for d, g, or, rr, nnt and rd \cr
+   \code{group_ratio_max} \tab 20 \tab Largest ratio of the larger group to the smaller one, for d, g, or, rr, nnt and rd \cr
    \code{alpha_max}, \code{icc_max}, \code{omega_max} \tab 0.99 \tab A larger coefficient is flagged as near-perfect \cr
-   \code{se_event_floor} \tab \code{TRUE} \tab Flags a log odds ratio or a log hazard ratio from binary data with an SE below what its number of events allows \cr
-   \code{se_event_floor_margin}, \code{se_event_floor_min_events}, \code{se_event_floor_min_n} \tab 0.75, 10, 20 \tab Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check \cr
+   \code{se_event_floor} \tab \code{TRUE} \tab Flags a log odds ratio, a log hazard ratio or a log risk ratio with an SE below what its number of events, or of participants when the events are unknown, allows \cr
+   \code{se_event_floor_margin}, \code{se_event_floor_min_events}, \code{se_event_floor_min_n} \tab 0.75, 4, 4 \tab Share of that smallest SE below which the SE is flagged, and smallest numbers of events and participants for the check \cr
    \code{se_two_group_floor} \tab \code{TRUE} \tab Compares the SE of a d or g entered by the user with the smallest SE that two independent groups allow, also when another method gives the estimate of the row \cr
    \code{se_two_group_floor_margin}, \code{se_two_group_floor_info} \tab 0.7, 0.8 \tab Shares of that smallest SE below which the row is flagged and below which it gets a note \cr
+   \code{se_two_group_floor_small_n}, \code{se_two_group_floor_small_margin} \tab 12, 0.5 \tab With this number of participants in total or fewer, the row is flagged only below this lower share (see below) \cr
 }
 
+
+The smallest SE is that of two independent groups. An adjusted analysis, change scores or a
+crossover trial can go below it. The lower share is for the crossover trials, often very small.
+
+Without the number of events, the smallest SE of a ratio is that of the most favourable number
+of events. An odds ratio needs 4 / sqrt(N) and a hazard ratio
+2 / sqrt(N) for two groups of the same size. A hazard ratio of 14 participants cannot have
+an interval narrower than a factor of 2.9 on each side.
 
 To check the interval printed beside a d or g without using the value itself, enter
 both in the \verb{user_*_crude} columns and call \code{\link[=convert_df]{convert_df()}} with
@@ -428,7 +437,10 @@ limit of \code{r_row_range} or above, but possible at that sample size, is only 
    \code{minority_sign_flip_min}, \code{minority_sign_flip_clear} \tab 2, 6 \tab How much better the reversed row must agree with the other rows for a note, and for an alert whatever the conclusion of the pool (see below) \cr
    \code{se_convention} \tab \code{TRUE} \tab Flags the SE of a d or g entered by the user that is below the convention the other rows of its pool share (see below) \cr
    \code{se_convention_min_rows}, \code{se_convention_share}, \code{se_convention_gap} \tab 4, 0.7, 0.1 \tab Smallest pool, smallest share of the other rows that follow one convention, and smallest gap below it (a proportion) for that check \cr
+   \code{direction_conflict_large_n} \tab 4 \tab A study with this many times the participants of the other studies (their median) gets a note instead of an alert (\code{Inf} switches this off, see below) \cr
    \code{sign_convention} \tab \code{TRUE} \tab Does not compare the methods of a row whose entered value follows a convention of its pool, for d and g (see below) \cr
+   \code{unit_ratio_max} \tab 5 \tab Flags a study of a pool of mean differences whose SDs, read from its SEs, are this many times above or below those of the others (see below) \cr
+   \code{decimal_sd_ratio} \tab 20 \tab Flags the SDs that lost their decimal point, this many times above the other SDs of the pool for the same means (see below) \cr
 }
 
 
@@ -447,6 +459,21 @@ a subscale and the total, or raw and T scores, have different SDs.
 \code{sd_cv_outlier} compares an SD both as it is and divided by its mean, because a
 standard error entered as an SD is too small both ways. An SD on another instrument
 can be small as it is, but not once divided by its mean.
+
+An SD of 0.240 entered as 240 is far above the mean of its own group, while other studies
+with the same means have SDs that are not. These SDs are flagged, even when they are the majority of the
+pool, and the correct ones are then compared without them. No other study is needed when the SDs of both
+groups are whole numbers of 10 or more, 5 times their means or more, beside means with two decimals.
+\code{decimal_sd_ratio = Inf} switches both off.
+}
+
+\subsection{A study in another unit}{
+
+In a pool of mean differences, the SE and the group sizes of a row give the SD of the
+outcome. When four other studies or more agree on it (each within 3 times their median) and the
+rows of one study give an SD \code{unit_ratio_max} times above or below, all the rows of this study
+are flagged. Its values may be a percentage, a total, a standardized
+difference or another scale.
 }
 
 \subsection{Studies in opposite directions}{
@@ -459,6 +486,10 @@ result among many studies. When the two sides are even, both are read this way.
 Each side can also be asked for \code{direction_conflict_min} studies making up
 \code{direction_conflict_pct} percent of the pool, or for one study making up
 \code{direction_conflict_lone_pct} percent of it (\code{Inf} switches this second case off).
+
+A very large study, usually a cohort, that contradicts several small ones is noted and not
+flagged. It has \code{direction_conflict_large_n} times their median number of participants and an SE at least 2.5
+times smaller, and small studies are the ones that most often overestimate an effect.
 }
 
 \subsection{A row of the other sign}{
@@ -477,6 +508,9 @@ The row is flagged when reversing it changes the conclusion of the pool of all t
 by more than \code{minority_sign_flip_clear} (6 makes the reversed sign 20 times as likely as the
 printed one). It is noted otherwise. A row that the check of significant studies in opposite
 directions already flags gets no second message.
+
+The message says so when the two means of the row are negative and those of most of
+the other rows positive, which is a sign of a scale that runs the other way.
 }
 
 \subsection{Standard errors of the pool}{
@@ -557,6 +591,44 @@ Pass these options to \code{\link[=convert_df]{convert_df()}}\tabular{lll}{
    \code{ancova_f_r_range} \tab -0.20 to 0.95 \tab Range of the correlation between the baseline score and the outcome read by the check of an ANCOVA against the means of its row (see below) \cr
    \code{ancova_f_hi_mult}, \code{ancova_f_lo_mult} \tab 1.25, 0.5 \tab An F of the ANCOVA above this multiple of the largest F its row allows, or below this multiple of the smallest, is flagged \cr
    \code{ancova_f_min}, \code{ancova_f_lo_min} \tab 0.5, 3.9 \tab No F below the first is flagged as too large, and none is flagged as too small when the smallest F its row allows is below the second \cr
+   \code{sd_se_n_ratio} \tab 0.9 \tab Flags the SDs and SEs of both groups that give group sizes below this share of those of the row (see below), or that are the same number \cr
+   \code{prop_n_ratio} \tab 0.95 \tab Same limit for the group sizes that the proportions and the numbers of events of both groups give \cr
+   \code{change_sd_ratio_max} \tab 2 \tab Largest ratio of the SD of the change to the only other SD known, at baseline or at the end point \cr
+   \code{entered_smd_gap} \tab 0.05 \tab Largest difference between an entered d or g and those that the means and SDs of the row give, or between an entered mean difference and that of its means, in SDs (see below) \cr
+}
+
+
+Set \code{sd_se_n_ratio} and \code{prop_n_ratio} to \code{0}, and the last two to \code{Inf}, to switch these checks off.
+\subsection{The numbers of one group}{
+
+An SE is the SD divided by the square root of the group size. The SD and the SE (or the
+CI) of a mean therefore give the number of participants measured. The row is flagged when an SD
+and its SE are the same number, because one of them is then in both places.
+It is also flagged when both groups give fewer participants than the row has, as when the participants
+randomised are entered instead of those measured. One group alone is not flagged, because the
+SEs of a model are often common to the two groups. The percentages and the numbers of events are read in the
+same way, and a percentage cut instead of rounded is accepted.
+
+The SD of a change is at most the sum of the SDs before and after. When only one of these is known,
+the SD of the change is compared with it. The row is also flagged when the mean changes of
+both groups are the means at the end point.
+}
+
+\subsection{An entered effect size and the means of its row}{
+
+An SMD in \code{cohen_d}, \code{hedges_g} or \code{user_es_crude} and the means of its row come from the same
+participants. They must agree, up to the rounding of the numbers and the choice of the SD, however small
+their difference is. The value is compared with the SMDs of the means at the end point, with Hedges'
+correction or not, divided by the pooled SD, the average SD, the SD of either group and the baseline
+SD. It is flagged when it is further than \code{entered_smd_gap} from all of them. A mean difference in
+\code{md} or \code{user_es_crude} is compared with the difference of the means in the same way.
+
+It is only noted when it is that of the changes or the value of another analysis of the
+row, and when half of the rows of a pool (three at least) differ from their means, because the review
+then uses another formula.
+
+A ratio that is the exact inverse of the one that the table of the row gives is noted too. It has the
+other reference category, or the two groups of the table are exchanged.
 }
 
 \subsection{An ANCOVA and the means of its row}{
@@ -643,7 +715,8 @@ meta-analysis the trial must be counted once.
 A mean, a mean difference, an SMD and a Fisher z are usually in the middle of their
 interval. One that is not, by more than \code{ci_asymmetry_max} percent of the mean half-width
 and more than the rounding of the printed values allows, is flagged, because one of the
-three values may have been typed wrong. An interval cut at the lowest possible score, or computed
+three values may have been typed wrong. The report can also print it so, which is then to
+note and not to correct. An interval cut at the lowest possible score, or computed
 on a log scale, is flagged too: its width does not give the right SE. On the other scales, the
 asymmetry is only noted, from the \code{max_asymmetry} of \code{\link[=convert_df]{convert_df()}}.
 }

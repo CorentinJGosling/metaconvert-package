@@ -1233,7 +1233,8 @@ convert_df <- function(x, measure = c("d", "g", "md", "dw", "gw", "mdw",
                                       outcome_id = flag_options$outcome_id,
                                       ci_asymmetry_max = if (is.null(flag_options$ci_asymmetry_max)) {
                                         .default_flag_options()$ci_asymmetry_max
-                                      } else flag_options$ci_asymmetry_max)
+                                      } else flag_options$ci_asymmetry_max,
+                                      row_opts = flag_options[intersect(.row_check_options(), names(flag_options))])
   x <- validation$data
   # Under correct_inputs = FALSE an infinite input is kept in the data, for inspection, but no
   # route reads it: a mean of Inf gave es = Inf beside a finite SE, a Cronbach's alpha of -Inf

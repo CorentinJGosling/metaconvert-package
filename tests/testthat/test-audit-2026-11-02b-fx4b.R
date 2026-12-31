@@ -286,7 +286,7 @@ test_that("F-11: no group-size imbalance flag on a within-group SMD", {
                     mean_exp = 23, mean_sd_exp = 5.4)
   expect_false(.has4(.run4(dat, measure = "dw"), "group size imbalance"))
   expect_false(.has4(.run4(dat, measure = "gw"), "group size imbalance"))
-  two <- data.frame(n_exp = 240, n_nexp = 20, mean_exp = 23, mean_nexp = 20, mean_sd_exp = 5,
+  two <- data.frame(n_exp = 480, n_nexp = 20, mean_exp = 23, mean_nexp = 20, mean_sd_exp = 5,
                     mean_sd_nexp = 5)
   expect_true(.has4(.run4(two, measure = "d"), "group size imbalance"))
 })

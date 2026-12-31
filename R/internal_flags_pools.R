@@ -1,5 +1,6 @@
-# Four checks between the rows of a pool, from the calibration of metaDETECT on the
-# EBIACT umbrella review (decided by the maintainer for 2.0.3 on 2026-12-12; prototypes in
+# Six checks between the rows of a pool. Two are described with their functions below: the study entered in
+# another unit (.flag_study_unit()) and the SDs that lost their decimal point (.lost_decimal()). The four
+# others come from the calibration of metaDETECT on the EBIACT umbrella review (decided by the maintainer for 2.0.3 on 2026-12-12; prototypes in
 # audit/2026-12-10-calibration-ebiact/scripts/etape6/, 42_convention.R, 43_cases_vides.R and
 # 50_m_signe_retourne.R; the lot in audit/2026-12-08-v203-cran/lot_cal/):
 #
@@ -135,10 +136,14 @@
 #' @param es,se effect (natural scale under `exp` for a ratio) and SE of the rows of the pool
 #' @param skip TRUE for a row neither read nor designated (an effect and SE of a table without any
 #'   event, .zero_event_table())
+#' @param mean_sign the sign the two means of each row share (NA: they differ, or are not known). A row
+#'   whose means are on the other side of 0 than those of most rows was measured, or entered, on a scale
+#'   of the other direction: the message says it. Alone it is no alert (mean changes and z scores do it on
+#'   correct rows)
 #' @return list of character vectors, one per row
 #' @noRd
 .flag_minority_sign <- function(es, se, opts, measure, exp = FALSE, skip = NULL,
-                                info_used = NULL) {
+                                info_used = NULL, mean_sign = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -204,6 +209,14 @@
                    n_maj, " of the ", k, " rows with an estimate are ", side_maj,
                    ". Reversed, the row would agree better with the other rows: it is ",
                    f2(abs(z)), " standard deviations from their prediction, ", f2(abs(zf)), " once reversed")
+    if (length(mean_sign) >= r && is.finite(mean_sign[r])) {
+      ms <- mean_sign[-r][is.finite(mean_sign[-r])]
+      if (length(ms) >= 3L && mean(ms != mean_sign[r]) >= 0.8) {
+        head <- paste0(head, ". Its two means are ", if (mean_sign[r] < 0) "negative" else "positive", " and those of ",
+                       sum(ms != mean_sign[r]), " of the ", length(ms), " other rows ",
+                       if (mean_sign[r] < 0) "positive" else "negative", ", as on a scale of the other direction")
+      }
+    }
     flags[[r]] <- if (changed) {
       paste0("[UNUSUAL] ", head, ". Reversing it changes the pooled estimate of these rows from ",
              pool_txt(full), " to ", pool_txt(flip),
@@ -440,4 +453,124 @@
       "all the intervals of a pool: check the interval and the group sizes of this row", msuf)
   }
   flags
+}
+
+#' A study in another unit than the rest of a pool of mean differences
+#'
+#' The SE of a mean difference over sqrt(1 / n1 + 1 / n2) is the SD of its outcome. In a pool of one
+#' outcome in one unit it varies little between studies. A study is flagged when the SD of its rows (their
+#' geometric mean) is `unit_ratio_max` times that of the other studies (their median) or more, or that
+#' many times less, and the other studies, four at least, are all within a factor of 3 of this median. Pools that mix
+#' outcomes fail the last condition and are left alone. The rows of one study are read together, as they
+#' share their unit, and so that a study of many rows does not become the reference.
+#'
+#' In 98 pools of one instrument in the corrected comparisons (904 studies), no study is 5 times above the
+#' others and 2 are 5 times below. In 62 pools of mean differences of published reviews, none is.
+#' @param es,se the estimates and SEs of the rows of the pool
+#' @param n1,n2,n_total the sizes of the groups, and of the row
+#' @param study the study of each row (a row without one is a study of its own)
+#' @return list of character vectors, one per row
+#' @noRd
+.flag_study_unit <- function(es, se, n1, n2, n_total, study, opts, measure) {
+  n <- length(es)
+  flags <- rep(list(character(0)), n)
+  if (!isTRUE(opts$enable_cross_row) || !identical(measure, "md") || !is.finite(opts$unit_ratio_max) || n < 5L) return(flags)
+  k <- ifelse(is.finite(n1) & is.finite(n2) & n1 > 0 & n2 > 0, sqrt(1 / n1 + 1 / n2),
+              ifelse(is.finite(n_total) & n_total > 0, 2 / sqrt(n_total), NA_real_))
+  l <- log(ifelse(is.finite(se) & se > 0, se, NA_real_) / k)
+  st <- as.character(study)
+  none <- is.na(st) | !nzchar(trimws(st))
+  st[none] <- paste0("\r", which(none))
+  ok <- is.finite(l)
+  if (length(unique(st[ok])) < 5L) return(flags)
+  by <- tapply(l[ok], st[ok], mean)
+  size <- tapply(abs(es[ok]), st[ok], stats::median)
+  f <- function(v) .row_fmt(v, 2)
+  for (s in names(by)) {
+    o <- by[names(by) != s]
+    med <- stats::median(o)
+    if (any(abs(o - med) > log(3)) || abs(by[[s]] - med) < log(opts$unit_ratio_max)) next
+    up <- by[[s]] > med
+    r_es <- size[[s]] / stats::median(size[names(size) != s])
+    rows <- which(ok & st == s)
+    msg <- paste0(
+      "[UNUSUAL] Study in another unit: the SD of the outcome is ", f(exp(by[[s]])),
+      if (length(rows) > 1L) paste0(" in the ", length(rows), " rows of this study") else " in this row",
+      ", ", f(exp(abs(by[[s]] - med))), " times ", if (up) "above" else "below", " that of the ", length(o),
+      " other studies (", f(exp(med)), ", from ", f(exp(min(o))), " to ", f(exp(max(o))), ")",
+      if (is.finite(r_es) && r_es > 0 && (r_es > 2) == up && (r_es > 2 || r_es < 0.5))
+        paste0(", and its effects are ", f(max(r_es, 1 / r_es)), " times ", if (up) "larger" else "smaller") else "",
+      ". ", if (up) "It may be a percentage, a total instead of a mean, or another scale" else
+        "It may be a standardized difference, a proportion or another scale", ", or an SE entered as an SD, or the reverse")
+    for (i in rows) flags[[i]] <- msg
+  }
+  flags
+}
+
+#' SDs without decimals beside means that have two
+#'
+#' 240 for 0.240, read on the row alone: the SDs of both groups are whole numbers of 10 or more and 5 times
+#' their means or more, and the means have two decimals or more. It needs no other study, so that a pool where
+#' every study has the error is seen too.
+#'
+#' On 30,782 correct rows (published reviews and corrected comparisons, end points and changes), none. Of 4,905
+#' correct rows whose SDs are below 1, 76% are seen once their point is removed.
+#' @param m1,m2,s1,s2 the means and SDs of the groups, `stem` the name of their columns
+#' @return character vector, the message of each row, NA for a row that is not concerned
+#' @noRd
+.sd_no_point <- function(m1, m2, s1, s2, stem) {
+  out <- rep(NA_character_, length(m1))
+  far <- function(s, m) is.finite(s) & is.finite(m) & s >= 10 & s == round(s) & s >= 5 * abs(m)
+  for (i in which(far(s1, m1) & far(s2, m2))) {
+    k <- max(.count_decimals(m1[i]), .count_decimals(m2[i]))
+    if (k < 2) next
+    out[i] <- paste0("[UNUSUAL] SD without its decimal point: '", stem, "_sd_exp' = ", .row_fmt(s1[i]), " and '", stem, "_sd_nexp' = ",
+                     .row_fmt(s2[i]), " are whole numbers, while the means have ", k, " decimals (", .row_fmt(m1[i]), " and ",
+                     .row_fmt(m2[i]), ") and are at least ", .row_fmt(min(c(s1[i] / abs(m1[i]), s2[i] / abs(m2[i]))), 2),
+                     " times smaller: check where the point is")
+  }
+  out
+}
+
+#' The SDs of a pool that lost their decimal point
+#'
+#' 240 for 0.240: the SD of one group is `decimal_sd_ratio` times or more the SDs of two other studies
+#' at least whose means are close to its own (within a factor of 3) and not smaller than two thirds of their SDs, and is 5
+#' times its own mean or more, in a pool whose means are all on one side of 0. The rows are compared with
+#' the studies of the same level, not with the median of the pool, which is wrong when several rows
+#' have the error. These rows are flagged and leave the reference of the other checks of the pool, so
+#' that the correct rows are not the odd ones.
+#'
+#' On published reviews: 2 wrong rows and no correct one. On the corrected comparisons: none. The rows whose
+#' SDs show it by themselves are those of .sd_no_point().
+#' @param m1,m2,s1,s2 the means and SDs of the groups
+#' @param study the study of each row
+#' @return character vector, the message of each row, NA for a row that is not concerned
+#' @noRd
+.lost_decimal <- function(m1, m2, s1, s2, study, opts) {
+  n <- length(m1)
+  out <- rep(NA_character_, n)
+  R <- opts$decimal_sd_ratio
+  if (!isTRUE(opts$enable_cross_row) || !n || !is.finite(R)) return(out)
+  st <- as.character(study)
+  none <- is.na(st) | !nzchar(trimws(st))
+  st[none] <- paste0("\r", which(none))
+  ok <- which(is.finite(m1) & is.finite(m2) & is.finite(s1) & is.finite(s2) & s1 > 0 & s2 > 0)
+  if (length(unique(st[ok])) < 3L) return(out)
+  m <- c(m1[ok], m2[ok]); s <- c(s1[ok], s2[ok]); i <- c(ok, ok); a <- rep(c("exp", "nexp"), each = length(ok))
+  if (!(all(m > 0) || all(m < 0))) return(out)
+  m <- abs(m)
+  txt <- vector("list", n)
+  for (j in which(s / m >= 5)) {
+    nb <- which(st[i] != st[i[j]] & m <= 3 * m[j] & m >= m[j] / 3 & s <= s[j] / R & s / m <= 1.5)
+    if (length(unique(st[i[nb]])) < 2L) next
+    ref <- stats::median(s[nb])
+    txt[[i[j]]] <- c(txt[[i[j]]], paste0("'mean_sd_", a[j], "' = ", .row_fmt(s[j]), " (", .row_fmt(s[j] / ref, 2),
+                                         " times the ", .row_fmt(ref, 2), " of ", length(unique(st[i[nb]])),
+                                         " other studies whose means are close)"))
+  }
+  hit <- lengths(txt) > 0L
+  out[hit] <- vapply(txt[hit], function(v) paste0(
+    "[UNUSUAL] SD without its decimal point: ", paste(v, collapse = ", "), ". It is ", "far above the mean of its own group: check where the point is"), "")
+  out
 }

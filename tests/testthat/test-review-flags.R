@@ -105,3 +105,16 @@ test_that("the messages of a cell are split and named", {
   expect_equal(.flag_kind(c("SE outlier", "SD outlier", "ES outlier", "Low CI overlap between min/max estimates", "Direction outlier", "Zero SD")),
                c("interval", "dispersion", "effect", "methods", "direction", "dispersion"))
 })
+
+test_that("the checks of the values of a row and of the other studies have a name and a kind", {
+  m <- c("[DISCORDANT] SDs and SEs of smaller groups: 'mean_sd_exp' = 0.42 and", "[DISCORDANT] Proportions of smaller groups: 'prop_cases_exp' = 0.4",
+         "[UNUSUAL] SD of the change too large: 0.7 (from", "[UNUSUAL] Same means at the end point and for the change: 'mean_change_exp' =",
+         "[DISCORDANT] Entered SMD that the means do not give: 'cohen_d' = 0.3", "[UNUSUAL] Study in another unit: the SD of the outcome",
+         "[INFO] Ratio that is the inverse of that of the row: 0.5")
+  n <- metaConvert:::.flag_name(m)
+  expect_identical(n, c("Group sizes that the SDs and SEs do not give", "Group sizes that the proportions do not give", "SD of the change too large",
+                        "Same means at the end point and for the change", "Entered SMD that the means do not give", "Study in another unit",
+                        "Ratio of the other reference category"))
+  expect_identical(metaConvert:::.flag_kind(n), c("size", "size", "dispersion", "copied", "methods", "effect", "direction"))
+  expect_identical(metaConvert:::.flag_kind(c("Group of a single participant", "Extreme group size imbalance")), c("size", "size"))
+})

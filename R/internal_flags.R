@@ -125,7 +125,9 @@
     alpha_max = 0.99, # C7
     icc_max = 0.99, # C8
     omega_max = 0.99, # C9
-    group_ratio_max = 10, # C10
+    # 20 since the version after 2.0.3 (10 before): cohorts with 10 to 20 times fewer exposed participants
+    # are ordinary, and no size was wrong among the corrected comparisons above either limit
+    group_ratio_max = 20, # C10
     direction_conflict_min = 2, # G1
     # G1: no share of the pool is asked for (10 and 20 up to 2.0.3), but the row must be significant at
     # the 1% level. On 713 published figures, the rows of the smaller significant side were errors on 40
@@ -135,6 +137,11 @@
     direction_conflict_lone_pct = 0, # G1, Inf to disable the lone tier
     direction_conflict_z = 2.58, # G1
     direction_conflict_info = TRUE, # G1
+    # G1: a row this many times larger than the median of the other rows of the pool (its number of participants),
+    # with an SE at least 2.5 times smaller, gets a note: one very large study opposed to small ones is a
+    # difference between studies. Of 4 such rows of published figures by the SE alone, 2 were correct, 4.4
+    # and 9.1 times larger, and 2 wrong, 1.1 and 3.4 times larger. Inf switches it off
+    direction_conflict_large_n = 4, # G1
     # M, the minority sign of a pool at two levels (the calibration of metaDETECT on EBIACT,
     # decided by the maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R): in a pool of
     # minority_sign_min_rows rows or more, a row of the sign of at most minority_sign_max_share of
@@ -189,8 +196,11 @@
     # check, 11 of 1226 clean rows flagged (9 of them per-unit HRs of a continuous score).
     se_event_floor = TRUE, # F4
     se_event_floor_margin = 0.75, # F4
-    se_event_floor_min_events = 10, # F4
-    se_event_floor_min_n = 20, # F4
+    # 4 and 4 since the version after 2.0.3 (10 and 20 before): the smallest SE of a table with 0.5 added to
+    # its cells is 0.89 times the bound at 6 to 8 participants, above the margin, and that of a Cox model is
+    # above the bound itself
+    se_event_floor_min_events = 4, # F4
+    se_event_floor_min_n = 4, # F4
     # F5: the smallest SE a d or g of two independent groups allows, read on the d or g
     # the user entered (crude scope). [UNUSUAL] below the margin, [INFO] below the
     # second threshold: an ANCOVA (SE x sqrt(1 - R^2)), change scores (x sqrt(2 (1 - r))
@@ -205,6 +215,11 @@
     se_two_group_floor = TRUE, # F5
     se_two_group_floor_margin = 0.7, # F5
     se_two_group_floor_info = 0.8, # F5
+    # F5 in very small trials: up to 12 participants, usually a crossover trial or changes, the alert
+    # starts at 0.5, which a pre-post correlation above 0.87 only goes below. On 234 reviews the rows between 0.5 and 0.8
+    # were as often correct as wrong (3 and 2), those below 0.5 all wrong (7)
+    se_two_group_floor_small_n = 12, # F5
+    se_two_group_floor_small_margin = 0.5, # F5
     # V12: 7 since the version after 2.0.3 (10 before, which the SD of one arm with its decimal point moved
     # crosses one time in two), where the SDs do not follow their means: a skewed score gives a small SD to the
     # arm of the small mean, and dividing each SD by its mean brings such a ratio back under sd_ratio_cv. On 713
@@ -235,6 +250,10 @@
     # their raw SDs instead, at sd_outlier_ratio (or sd_instrument_se_ratio)
     sd_cv_outlier = TRUE, # V27/D3
     sd_cv_outlier_ratio = 3, # V27/D3
+    # the SDs of a pool that lost their decimal point (.lost_decimal()) and the study of a pool of mean
+    # differences entered in another unit (.flag_study_unit()), R/internal_flags_pools.R
+    decimal_sd_ratio = 20,
+    unit_ratio_max = 5,
     # E13: a two-group pre/post SMD whose per-arm standardization (pool_sd = FALSE)
     # and pooled one differ in sign or by more than this; Inf switches the note off
     pool_sd_diff_max = 0.2, # E13
@@ -257,6 +276,14 @@
     # Read on 6,193 printed intervals of 234 reviews: 11 wrong values and 1 correct one above it,
     # beyond the rounding. max_asymmetry (convert_df()) keeps the note of the other scales
     ci_asymmetry_max = 20, # V4
+    # The values of one row against each other (R/internal_flags_rows.R, which gives the calibration of each):
+    # the number of participants an SD and an SE give, then a percentage and its events, as a share of the size
+    # of the row (both groups below it); the SD of the change over the one SD of the scores the row has; and the
+    # distance between an entered d or g and what the means of its row can give
+    sd_se_n_ratio = 0.9,
+    prop_n_ratio = 0.95,
+    change_sd_ratio_max = 2,
+    entered_smd_gap = 0.05,
     margin_range_min = 0.30, # V35
     # V44: floor_position bands. Measured in simulations/studies/11_reliability_se.R
     # (11e, 20 response distributions x C in {2,3,5,7}): the variance error c is
@@ -362,7 +389,8 @@
                     "range_iqr_lo_mult", "range_iqr_hi_mult",
                     "omega_hs_suspect_max", "overlap_tol", "reliability_se_min_ratio",
                     "ancova_f_r_range", "ancova_f_hi_mult", "ancova_f_lo_mult",
-                    "ancova_f_min", "ancova_f_lo_min", "outcome_id", "ci_asymmetry_max")
+                    "ancova_f_min", "ancova_f_lo_min", "outcome_id", "ci_asymmetry_max",
+                    .row_check_options())
     # read by BOTH tiers -- passing them to summary() retunes only the second
     # flag_group joined this list when convert_df() began passing it to
     # .validate_input_data(): it now scopes the Tier-1 cross-row checks (V35-V43) as
@@ -429,6 +457,7 @@
       if (ok_num && identical(nm, "r_implied_share")) ok_num <- v > 0 && v <= 1
       if (ok_num && nm %in% c("r_implied_rel_tolerance", "r_row_rel_tolerance",
                               "se_two_group_floor_margin", "se_two_group_floor_info",
+                              "se_two_group_floor_small_margin",
                               "pool_sd_diff_max")) ok_num <- v >= 0
       if (ok_num && identical(nm, "sd_cv_outlier_ratio")) ok_num <- v > 0
       # M (the minority sign of a pool): at least two rows, and a share of a pool strictly between 0
@@ -1510,6 +1539,7 @@
 #' @param max_asymmetry numeric, percentage threshold for CI asymmetry detection (default 10)
 #' @param ci_asymmetry_max numeric, the percentage from which the asymmetry is an alert on a scale whose
 #'   usual interval is symmetric (V4)
+#' @param row_opts the options of the checks of the values of one row (R/internal_flags_rows.R)
 #' @param verbose logical, if TRUE emit console messages for detected issues (default TRUE)
 #' @param correct_inputs logical, if TRUE (default) invalid values are set to missing;
 #'   if FALSE, values are flagged but preserved in the returned data.
@@ -1552,7 +1582,8 @@
                                   correct_inputs = TRUE,
                                   ancova_opts = list(),
                                   outcome_id = NULL,
-                                  ci_asymmetry_max = 20) {
+                                  ci_asymmetry_max = 20,
+                                  row_opts = list()) {
   n <- nrow(x)
   row_issues <- vector("list", n)
   for (i in seq_len(n)) row_issues[[i]] <- character(0)
@@ -3847,10 +3878,16 @@
     for (j in seq_along(checkable)) {
       i <- checkable[j]
       row_issues[[i]] <- c(row_issues[[i]], if (asym_pct[j] > own_threshold[j]) {
+        # the bound whose sign, once changed, puts the estimate back in the middle
+        sg4 <- if (own_threshold[j] >= 100) character(0) else c(
+          if (lo[i] != 0 && -lo[i] < val[i] && abs(val[i] - (up[i] - lo[i]) / 2) / ((up[i] + lo[i]) / 2) * 100 <= own_threshold[j] / 2) "lower",
+          if (up[i] != 0 && -up[i] > val[i] && abs(val[i] - (lo[i] - up[i]) / 2) / ((-up[i] - lo[i]) / 2) * 100 <= own_threshold[j] / 2) "upper")
         sprintf(paste0("[UNUSUAL] Asymmetric CI for '%s' (>%g%% asymmetry): %s is not in the middle of [%s, %s], ",
-                       "as it usually is on this scale - one of the three values may be wrong"),
+                       "as it usually is on this scale%s. One of the three values was typed wrong, or the report prints ",
+                       "it so: that is an anomaly of the study, to note and not to correct"),
                 tri$val, ci_asymmetry_max, format(val[i], digits = 7), format(lo[i], digits = 7),
-                format(up[i], digits = 7))
+                format(up[i], digits = 7),
+                if (length(sg4) == 1L) paste0(" (it is with the other sign of the ", sg4, " bound)") else "")
       } else if (asym_pct[j] > rounding_threshold[j]) {
         sprintf("[INFO] Asymmetric CI for '%s' (>%g%% asymmetry)", tri$val, max_asymmetry)
       })
@@ -5309,9 +5346,16 @@
         # the ratio beside its threshold at a precision that keeps it above (audit
         # 2026-11-07, mD-05: a ratio of 10.04 printed "10.0, threshold: 10")
         p12 <- .fmt_thr_pair(r, sd_ratio_max, below = FALSE)
+        # an SE or an interval of the row that gives both SDs back: the study prints them
+        printed <- all(vapply(pair, function(cc) .sd_given_back(x, cc, i), logical(1)))
         row_issues[[i]] <- c(row_issues[[i]],
-          sprintf("[UNUSUAL] Extreme SD ratio between arms: '%s' = %g, '%s' = %g (ratio: %s, threshold: %s). Possible variance/SD confusion or extraction error",
-                  pair[1], sd1[i], pair[2], sd2[i], p12[1], p12[2]))
+          sprintf("%s Extreme SD ratio between arms: '%s' = %g, '%s' = %g (ratio: %s, threshold: %s). %s",
+                  if (printed) "[INFO]" else "[UNUSUAL]", pair[1], sd1[i], pair[2], sd2[i], p12[1], p12[2],
+                  if (printed) {
+                    "The SEs or intervals of the row give the same SDs, so the study probably prints them: an anomaly of the study, to note and not to correct"
+                  } else {
+                    "One of them was typed wrong (a decimal point, a variance or an SE for an SD), or the report prints it so: that is an anomaly of the study, to note and not to correct"
+                  }))
       }
     }
   }
@@ -7589,6 +7633,18 @@
     }
   }
 
+  # The values of one row that come from the same participants (R/internal_flags_rows.R)
+  ro <- utils::modifyList(.default_flag_options()[.row_check_options()], row_opts)
+  if (n > 0L) {
+    smd_on <- is.na(.m_req) || .m_req %in% c("d", "g", "md", "r", "z", "or", "logor")
+    for (fr in list(.flag_arm_dispersion(x, ro$sd_se_n_ratio), .flag_arm_proportion(x, ro$prop_n_ratio),
+                    .flag_change_sd(x, ro$change_sd_ratio_max), .flag_change_is_endpoint(x),
+                    if (smd_on) .flag_entered_smd(x, ro$entered_smd_gap, v_group_key, .m_req),
+                    if (smd_on) .flag_entered_md(x, ro$entered_smd_gap, v_group_key, .m_req))) {
+      for (i in which(lengths(fr) > 0L)) row_issues[[i]] <- c(row_issues[[i]], fr[[i]])
+    }
+  }
+
   # V24's quantiles out of order, set to missing once every check has read them
   for (b in .v24_blank) for (cc in b$cols) x[[cc]][b$i] <- NA_real_
 
@@ -9659,12 +9715,14 @@
 #' @param info_used character vector of method names for traceability (optional)
 #' @param measure character, effect size measure type (optional)
 #' @param exp logical, whether values are on exponentiated scale
+#' @param n_total numeric vector, the number of participants of each row (NULL: a row far larger than
+#'   the others is not recognised, direction_conflict_large_n)
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_cross_row_direction_conflict <- function(es, ci_lo, ci_up, opts,
                                                 info_used = NULL,
                                                 measure = NULL,
-                                                exp = FALSE) {
+                                                exp = FALSE, n_total = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -9733,7 +9791,19 @@
   # a bound at the edge of its scale (an odds ratio of 0) gives no width: the row is read as it is
   z[!is.finite(z)] <- Inf
   strong <- z >= z_min
+  # one very large study opposed to small ones: a difference between studies more than an error
+  large <- rep(FALSE, n)
+  k_large <- if (is.null(opts$direction_conflict_large_n)) Inf else opts$direction_conflict_large_n
+  if (length(n_total) == n && is.finite(k_large)) {
+    se_g <- (sc(ci_up) - sc(ci_lo)) / (2 * stats::qnorm(0.975))
+    for (i in which(is.finite(n_total) & is.finite(se_g))) {
+      o <- setdiff(which(is.finite(n_total) & n_total > 0 & is.finite(se_g)), i)
+      if (length(o) < 3L) next
+      large[i] <- n_total[i] >= k_large * stats::median(n_total[o]) && se_g[i] <= stats::median(se_g[o]) / 2.5
+    }
+  }
   small_side <- c(if (majority != "pos") sig_pos, if (majority != "neg") sig_neg)
+  if (majority != "tie") strong[intersect(small_side, which(large))] <- FALSE
 
   build_msg <- function(i, dir) {
     msuf     <- if (!is.null(info_used)) .method_suffix(info_used[i]) else ""
@@ -9742,7 +9812,13 @@
     core <- paste0("this row is significantly ", dir_word, " (",
                    es_label, " = ", round(es[i], 3),
                    ", CI [", round(ci_lo[i], 3), ", ", round(ci_up[i], 3), "]", msuf, ")")
-    if (majority != dir && !strong[i]) {
+    if (majority != dir && majority != "tie" && large[i]) {
+      paste0("[INFO] Direction conflict in pool: ", core, ", while ", n_opp,
+             " significant row(s) point the opposite way. With ", format(n_total[i], trim = TRUE, scientific = FALSE),
+             " participants it is by far the largest study of the pool (median of the others ",
+             format(stats::median(n_total[-i], na.rm = TRUE), trim = TRUE, scientific = FALSE),
+             "): the large and the small studies may really differ")
+    } else if (majority != dir && !strong[i]) {
       paste0("[INFO] Direction conflict in pool: ", core, ", while ", n_opp,
              " significant row(s) point the opposite way, but at ", round(z[i], 2),
              " standard errors from the null chance can give it")
@@ -9925,11 +10001,12 @@
 #' (per-unit-slope HR pooled with binary HRs). F1: SE below m / sqrt(N), with m
 #' measure-specific. F2: SE above a measure-aware ceiling. F3 (loghr only): SE
 #' below sqrt(1/n_exp + 1/n_nexp), the minimum of sqrt(1/d_exp + 1/d_nexp) at
-#' d = n events. F4 (logor and loghr): SE below a margin times the smallest SE a
-#' two-group comparison allows given its events (see below). Neither F3 nor F4
-#' applies to logrr or logirr: Var(logRR) = 1/a - 1/n1 + 1/c - 1/n2 approaches 0
-#' as the events approach the arm sizes, and a recurrent-event IRR has more events
-#' than participants. The log OR has no such limit: Var(logOR) =
+#' d = n events. F4 (logor, loghr and logrr): SE below a margin times the smallest SE a
+#' two-group comparison allows given its events (see below). F3 does not apply to logrr, nor
+#' F3 and F4 to logirr: Var(logRR) = 1/a - 1/n1 + 1/c - 1/n2 approaches 0 as the events approach
+#' the arm sizes, and a recurrent-event IRR has more events than participants. A risk ratio
+#' other than 1 has a limit, because the larger risk is 1 at most: Var(logRR) is at least
+#' (1/RR - 1)/n1 below 1 and (RR - 1)/n2 above. The log OR has no such limit: Var(logOR) =
 #' 1/a + 1/b + 1/c + 1/d, so its SE is at least 2 sqrt(1/n_exp + 1/n_nexp)
 #' (reached at a = b = n_exp/2, c = d = n_nexp/2), 4/sqrt(N) with the total alone,
 #' 2/sqrt(E) with E events in all (1/a + 1/c >= 4/E) and 2/sqrt(N - E) with the
@@ -9938,7 +10015,8 @@
 #' J(N - 2) sqrt(1/n_exp + 1/n_nexp), the smallest SE of a d or g of two independent
 #' groups under every variance convention (the J^2 one of Borenstein is the smallest:
 #' J sqrt(1/n1 + 1/n2 + d^2/2N)), or 2 J(N - 2)/sqrt(N) with N alone (balanced arms
-#' minimise it). Only rows entered by the user are read: the package's own routes
+#' minimise it). The margin is lower up to se_two_group_floor_small_n participants, often a crossover
+#' trial. Only rows entered by the user are read: the package's own routes
 #' build an SE that never falls below it, except the ANCOVA (x sqrt(1 - R^2)) and
 #' pre/post ones (x sqrt(2 (1 - r)) at equal SDs), where that is legitimate.
 #' Skipped for unstandardized measures (md, nnt, rd, alpha, icc, prop).
@@ -9969,13 +10047,16 @@
 #' @param two_group_user logical vector (d / g), TRUE where the value is a d or g the user
 #'   entered in the crude scope (F5 reads only those rows; NULL = none). An entered value that
 #'   is not the estimate of its row is read in a second call
+#' @param es_log numeric vector, the log of the estimates where `es` is on the natural scale (F4 under
+#'   logrr; NULL: `es` is on the log scale)
 #' @return list of character vectors (one per row)
 #' @noRd
 .flag_se_sample_size <- function(es, se, measure, n_total, info_used = NULL,
                                   n_exp = NULL, n_nexp = NULL, cov_outcome_r = NULL,
                                   r_pre_post = NULL, n_events = NULL, zero_cell = NULL,
                                   binary_origin = NULL, opts = NULL, within_lead = NULL,
-                                  two_lead = NULL, r_floor = NULL, two_group_user = NULL) {
+                                  two_lead = NULL, r_floor = NULL, two_group_user = NULL,
+                                  es_log = NULL) {
   n <- length(es)
   flags <- vector("list", n)
   for (i in seq_len(n)) flags[[i]] <- character(0)
@@ -10040,7 +10121,10 @@
         head5 <- sprintf("SE = %s, floor = %s for %s (ratio %.2f)",
                          fmt5(se[i]), fmt5(floor5), basis5, ratio5)
         R5 <- cor5(sqrt(max(0, 1 - ratio5^2))); r5 <- cor5(1 - ratio5^2 / 2)
-        if (ratio5 < opts$se_two_group_floor_margin) {
+        margin5 <- if (N5 <= opts$se_two_group_floor_small_n) {
+          min(opts$se_two_group_floor_margin, opts$se_two_group_floor_small_margin)
+        } else opts$se_two_group_floor_margin
+        if (ratio5 < margin5) {
           flags[[i]] <- c(flags[[i]], sprintf(paste0(
             "[UNUSUAL] SE below the minimum for two independent groups: %s. Only an ",
             "adjusted analysis (a covariate correlated %s with the outcome), change scores ",
@@ -10204,7 +10288,7 @@
     # outcome: a log OR converted from an SMD or a correlation has pi/sqrt(3) times the
     # SMD's SE, below it, and lower still after an ANCOVA adjustment (Shum 2019 in the
     # supplement's example 6 at measure = "or"), so only binary rows are read.
-    if (isTRUE(opts$se_event_floor) && measure %in% c("logor", "loghr") &&
+    if (isTRUE(opts$se_event_floor) && measure %in% c("logor", "loghr", "logrr") &&
         (is.null(binary_origin) || isTRUE(binary_origin[i])) &&
         !any(grepl("Implausibly small SE|SE below theoretical minimum", flags[[i]])) &&
         !(length(zero_cell) >= i && isTRUE(zero_cell[i]))) {
@@ -10215,6 +10299,14 @@
       e_ok <- !is.na(e4) && e4 >= min_e
       arms_ok <- !is.na(n14) && !is.na(n24)
       n_ok <- !is.na(nt4) && nt4 >= min_n
+      # The variance of a log risk ratio, (1 - p1) / (n1 p1) + (1 - p2) / (n2 p2) with p1 / p2 = RR, falls
+      # as the risks rise, and the larger of the two is 1 at most: it is at least (1 / RR - 1) / n1 below 1 and
+      # (RR - 1) / n2 above. The size of the row stands for that of an unknown group, which it exceeds
+      lr4 <- if (is.null(es_log) || length(es_log) < i) es[i] else es_log[i]
+      n_rr <- if (is.finite(lr4) && lr4 < 0) n14 else n24
+      if (is.na(n_rr)) n_rr <- nt4
+      rr4 <- if (measure == "logrr" && is.finite(lr4) && !is.na(n_rr)) sqrt((exp(abs(lr4)) - 1) / n_rr) else NA_real_
+      if (measure == "logrr") e_ok <- FALSE
       # candidate floors and the basis each one is printed with
       floor4 <- c(
         events     = if (e_ok) 2 / sqrt(e4) else NA_real_,
@@ -10222,13 +10314,15 @@
                        2 / sqrt(nt4 - e4) else NA_real_,
         arms       = if (measure == "logor" && arms_ok && n_ok)
                        2 * sqrt(1 / n14 + 1 / n24) else NA_real_,
-        n_total    = if (n_ok && (measure == "logor" || (!e_ok && !arms_ok)))
-                       (if (measure == "logor") 4 else 2) / sqrt(nt4) else NA_real_)
+        n_total    = if (n_ok && (measure == "logor" || (measure == "loghr" && !e_ok && !arms_ok)))
+                       (if (measure == "logor") 4 else 2) / sqrt(nt4) else NA_real_,
+        ratio      = if (measure == "logrr") rr4 else NA_real_)
       basis4 <- c(
         events     = sprintf("%s events", fmt4(e4)),
         non_events = sprintf("%s non-events", fmt4(nt4 - e4)),
         arms       = sprintf("n_exp = %s, n_nexp = %s", fmt4(n14), fmt4(n24)),
-        n_total    = sprintf("N = %s", fmt4(nt4)))
+        n_total    = sprintf("N = %s", fmt4(nt4)),
+        ratio      = sprintf("a risk ratio of %s, %s participants", fmt4(signif(exp(lr4), 3)), fmt4(n_rr)))
       floor4 <- floor4[!is.na(floor4)]
       if (length(floor4) > 0) {
         k4 <- names(floor4)[which.max(floor4)]
@@ -14348,10 +14442,45 @@
     (res$adjusted_input %in% TRUE)[cmp_rep_i]
   } else NULL
 
+  # The SDs that lost their decimal point, and the study in another unit (R/internal_flags_pools.R), read on
+  # the crude end-point means and on the estimates of the pool. A row of the first kind leaves the
+  # reference of the outlier checks, and a row of either is not named by them again
+  study_u <- if ("study_id" %in% colnames(raw_data)) {
+    as.character(raw_data$study_id[row_idx_map])[cmp_rep_i]
+  } else rep(NA_character_, nR)
+  col_u <- function(nm) if (nm %in% colnames(raw_data)) {
+    suppressWarnings(as.numeric(raw_data[[nm]]))[row_idx_map][cmp_rep_i]
+  } else rep(NA_real_, nR)
+  crude_uR <- !identical(suffix, "_adjusted") & (if (is.null(adjusted_rowR)) rep(TRUE, nR) else !adjusted_rowR)
+  f_dec <- f_unit <- rep(list(character(0)), nR)
+  lost_dec <- rep(FALSE, nR)
+  if (measure %in% c("d", "g", "md") && any(crude_uR) && any(!is.na(es) & is.finite(es))) {
+    m1u <- ifelse(crude_uR, col_u("mean_exp"), NA_real_); m2u <- col_u("mean_nexp")
+    s1u <- col_u("mean_sd_exp"); s2u <- col_u("mean_sd_nexp")
+    f_dec <- .by_group_lab(group_keyR, group_key_userR, nR, function(idx) {
+      v <- .lost_decimal(m1u[idx], m2u[idx], s1u[idx], s2u[idx], study_u[idx], opts)
+      lapply(v, function(z) if (is.na(z)) character(0) else z)
+    })
+    if (is.finite(opts$decimal_sd_ratio)) {
+      own <- .sd_no_point(m1u, m2u, s1u, s2u, "mean")
+      own_c <- .sd_no_point(ifelse(crude_uR, col_u("mean_change_exp"), NA_real_), col_u("mean_change_nexp"),
+                            col_u("mean_change_sd_exp"), col_u("mean_change_sd_nexp"), "mean_change")
+      for (i in which(!is.na(own) | !is.na(own_c))) f_dec[[i]] <- c(own[i], own_c[i])[!is.na(c(own[i], own_c[i]))]
+    }
+    lost_dec <- lengths(f_dec) > 0L
+  }
+  esR_ref <- ifelse(lost_dec, NA_real_, esR); seR_ref <- ifelse(lost_dec, NA_real_, seR)
+  if (!is.null(sd_expR)) sd_expR[lost_dec] <- NA_real_
+  if (!is.null(sd_chg_expR)) sd_chg_expR[lost_dec] <- NA_real_
+  if (identical(measure, "md")) {
+    f_unit <- .by_group_lab(group_keyR, group_key_userR, nR, function(idx)
+      .flag_study_unit(esR_ref[idx], seR_ref[idx], n_expR[idx], n_nexpR[idx], n_totalR[idx], study_u[idx], opts, measure))
+  }
+
   f_d <- if (!any(!is.na(es) & is.finite(es))) {
     out <- vector("list", n); for (i in seq_len(n)) out[[i]] <- character(0); out
   } else .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
-    .flag_cross_row_outliers(esR[idx], seR[idx], opts, info_usedR[idx], measure,
+    .flag_cross_row_outliers(esR_ref[idx], seR_ref[idx], opts, info_usedR[idx], measure,
                              n_total = n_totalR[idx],
                              n_exp = n_expR[idx], n_nexp = n_nexpR[idx],
                              sd_exp = sd_expR[idx], sd_nexp = sd_nexpR[idx],
@@ -14368,9 +14497,18 @@
                              instrument = instrumentR[idx],
                              adjusted_row = adjusted_rowR[idx],
                              sd_chg_exp = sd_chg_expR[idx], sd_chg_nexp = sd_chg_nexpR[idx])))
+  f_unit <- .cmp_broadcast(f_unit); f_dec <- .cmp_broadcast(f_dec)
+  # effects of the size of the others beside an SE outlier: the SE is odd, not the unit
+  for (i in which(lengths(f_unit) > 0L)) {
+    if (!grepl(", and its effects are ", f_unit[[i]], fixed = TRUE) && any(grepl("^\\[(UNUSUAL|INFO)\\] SE outlier", f_d[[i]]))) {
+      f_unit[[i]] <- character(0)
+    }
+  }
+  for (i in which(lengths(f_unit) > 0L)) f_d[[i]] <- f_d[[i]][!grepl("^\\[(UNUSUAL|INFO)\\] (SE|SD) outlier", f_d[[i]])]
+  for (i in which(lengths(f_unit) + lengths(f_dec) > 0L)) f_d[[i]] <- c(f_dec[[i]], f_unit[[i]], f_d[[i]])
   f_g <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
     .flag_cross_row_direction_conflict(esR[idx], ci_loR[idx], ci_upR[idx], opts,
-                                       info_usedR[idx], measure, exp)))
+                                       info_usedR[idx], measure, exp, n_total = n_totalR[idx])))
 
   # D, the 2x2 tables without events (the calibration of metaDETECT on EBIACT, decided by the
   # maintainer for 2.0.3 on 2026-12-12; R/internal_flags_pools.R). The effect on the analysis
@@ -14393,9 +14531,10 @@
   # gets one message for its direction: that of M where it is an alert, because it gives what
   # reversing the row does to the pooled estimate, else that of G where it is one
   zero_tableR <- zero_table_row[cmp_rep_i]
+  mean_signR <- ifelse(col_u("mean_exp") * col_u("mean_nexp") > 0, sign(col_u("mean_exp")), NA_real_)
   f_m <- .cmp_broadcast(.by_group_lab(group_keyR, group_key_userR, nR, function(idx)
     .flag_minority_sign(esR[idx], seR[idx], opts, measure, exp, skip = zero_tableR[idx],
-                        info_used = info_usedR[idx])))
+                        info_used = info_usedR[idx], mean_sign = mean_signR[idx])))
   for (i in which(lengths(f_m) > 0 & lengths(f_g) > 0)) {
     g_alert <- any(grepl("^\\[UNUSUAL\\] Direction (conflict|outlier)", f_g[[i]]))
     if (g_alert && !any(startsWith(f_m[[i]], "[UNUSUAL]"))) {
@@ -14457,6 +14596,10 @@
     }
     (!is.na(iu4) & grepl("^(2x2|phi|chisq|or|rr|rd|logreg|cases_time)", iu4)) |
       (!is.na(um4) & um4 %in% c("or", "logor", "rr", "logrr", "rd", "nnt", "hr", "loghr"))
+  }
+  # the bound of a log risk ratio is that of a risk ratio of the study or of its table
+  if (identical(measure, "logrr") && !is.null(f4_binary)) {
+    f4_binary <- (!is.na(iu4) & grepl("^(2x2|rr)", iu4)) | (!is.na(um4) & um4 %in% c("rr", "logrr"))
   }
   # F5 reads the d or g a user entered in the crude scope: typed 'd' or 'g', or blank (the
   # passthrough keeps the value as the measure requested). A value typed as another
@@ -14600,7 +14743,7 @@
                               binary_origin = f4_binary, opts = opts,
                               within_lead = within_lead,
                               two_lead = two_lead, r_floor = r_floor,
-                              two_group_user = f5_user)
+                              two_group_user = f5_user, es_log = es_an)
   # F5 on a d or g the user entered beside the method that gives the estimate of the row (es_selected =
   # "hierarchy" with user_input_crude lower down): its interval is checked, and the estimate stays the one calculated
   user_r5 <- route_es[["user_input_crude"]]
@@ -17101,6 +17244,12 @@
     for (i in which(sign_conv$accept)) sign_conv$note[[i]] <- paste0(sign_conv$note[[i]], .gtxt(group_key[i]))
   }
 
+  # a ratio entered for the other reference category (R/internal_flags_rows.R)
+  inverse_note <- if (is.null(min_es_vec) || is.null(info_used)) rep(NA_character_, n) else {
+    .inverse_ratio(min_es_vec, max_es_vec, min_se_vec, max_se_vec, min_info_vec, max_info_vec, as.character(info_used),
+                   measure, exp, raw_data, row_idx_map)
+  }
+
   # Merge all flags per row (V-flags first, then A-F)
   # Under format_adjusted = "long" a row is one scope of its comparison (adjusted_input),
   # and the messages of the input checks are routed to it as the wide layout routes them
@@ -17156,7 +17305,13 @@
     # removed them all, the maintainer kept the checks of the row's own values on 2026-12-13) and
     # gets the note that says why
     if (!is.null(sign_conv) && isTRUE(sign_conv$accept[i])) {
-      combined <- c(combined[!.sign_convention_dropped(combined)], sign_conv$note[[i]])
+      combined <- c(combined[!.sign_convention_dropped(combined) &
+                               !grepl("^\\[DISCORDANT\\] Entered (SMD|mean difference)", combined)], sign_conv$note[[i]])
+    }
+    combined <- .settle_entered_smd(combined)
+    # a ratio of the study for the other reference category is no disagreement of the methods
+    if (!is.na(inverse_note[i])) {
+      combined <- c(combined[!.sign_convention_dropped(combined)], inverse_note[i])
     }
     if (length(combined) == 0) return("")
     paste(combined, collapse = "; ")

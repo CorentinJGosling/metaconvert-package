@@ -271,7 +271,9 @@ test_that("A: the sign of the pool counts every value a method gives back, so tw
     for (i in err) {
       expect_true(.cal_has(r$fl[[i]], "^\\[DISCORDANT\\] Direction disagreement: min ES = -0\\.[0-9]+, max ES = 0\\.[0-9]+ - check group labeling - min: user_input_crude, max: means_sd$"),
                   info = paste(k_err, i))
-      expect_true(.cal_has(r$fl[[i]], "^\\[DISCORDANT\\] (Zero|Low) CI overlap between min"), info = paste(k_err, i))
+      # the check of an entered SMD against its means says it in place of the overlap of the two intervals
+      expect_true(.cal_has(r$fl[[i]], "^\\[DISCORDANT\\] Entered SMD that the means do not give: .* The sign is the opposite one$"),
+                  info = paste(k_err, i))
     }
     for (i in setdiff(seq_len(8), err)) expect_false(.cal_disc(r$fl[[i]]), info = paste(k_err, i))
   }

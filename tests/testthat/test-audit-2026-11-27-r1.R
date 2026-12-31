@@ -41,12 +41,12 @@ test_that("bF-02: F2 and C10 read the group sizes the route read, a group comple
       expect_false(grepl("Implausibly large SE", s$flags_crude, fixed = TRUE), info = paste(mixed, nexp))
     }
   }
-  # C10 reads the sizes the route read: an md and its SE with n_exp 10 beside n_sample 200, the md_se route reading
-  # the control as 190 (ratio 19, beyond 10), as the same row with n_nexp = 190 entered
-  e <- data.frame(study_id = c("c10a", "c10b"), n_exp = 10, n_nexp = c(NA, 190), n_sample = 200, md = 2, md_se = 0.5)
+  # C10 reads the sizes the route read: an md and its SE with n_exp 10 beside n_sample 250, the md_se route reading
+  # the control as 240 (ratio 24, beyond 20), as the same row with n_nexp = 240 entered
+  e <- data.frame(study_id = c("c10a", "c10b"), n_exp = 10, n_nexp = c(NA, 240), n_sample = 250, md = 2, md_se = 0.5)
   fe <- .r1_f(e, "d")
   for (k in 1:2) {
-    expect_match(fe[k], "[INFO] Extreme group size imbalance: 10 vs 190 (ratio: 19.0, threshold: 10)", fixed = TRUE,
+    expect_match(fe[k], "[INFO] Extreme group size imbalance: 10 vs 240 (ratio: 24.0, threshold: 20)", fixed = TRUE,
                  info = paste(k))
   }
 })
